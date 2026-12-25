@@ -17,7 +17,16 @@ export function useConversation(conversationsUrl: string) {
         () => false,
         () => readJson(kept, 'text') !== null,
     );
-    const options = { conversationsUrl, t, onOpened: ({ id }: { id: string }) => writeJson(kept, id, 'text') };
+    const forget = () => {
+        removeStorage(kept);
+        setIsKept(false);
+    };
+    const options = {
+        conversationsUrl,
+        t,
+        onOpened: ({ id }: { id: string }) => writeJson(kept, id, 'text'),
+        onGone: forget,
+    };
     const [session] = useState(() => createConversation(options));
     useLayoutEffect(() => session.setOptions(options));
     useEffect(() => {
@@ -31,10 +40,15 @@ export function useConversation(conversationsUrl: string) {
         ...snapshot,
         session,
         opening: isKept && !snapshot.conversation && !snapshot.failure,
+        // One of the user's earlier conversations.
+        open: (id: string) => {
+            writeJson(kept, id, 'text');
+            setIsKept(true);
+            void session.open(id);
+        },
         // A new conversation, whose first message opens it.
         restart: () => {
-            removeStorage(kept);
-            setIsKept(false);
+            forget();
             session.clear();
         },
     };

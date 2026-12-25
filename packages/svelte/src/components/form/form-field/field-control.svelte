@@ -1,7 +1,10 @@
 <script module lang="ts">
     import type { Component } from 'svelte';
     import CheckboxField from '@/components/fields/checkbox.svelte';
+    import CheckboxListField from '@/components/fields/checkbox-list.svelte';
+    import RadioField from '@/components/fields/radio.svelte';
     import TextInputField from '@/components/fields/text-input.svelte';
+    import TextareaField from '@/components/fields/textarea.svelte';
     import { ToggleField } from '@/components/fields/toggle';
     import { chunks, valueChunk } from '@/components/form/form-chunks';
     import { lazyPart } from '@/lib/lazy';
@@ -17,12 +20,12 @@
         Toggle: ToggleField,
         Select: SelectControl,
         FileUpload: FileUploadControl,
-        Textarea: lazyPart(chunks.Textarea, 'TextareaField'),
+        Textarea: TextareaField,
         TreeSelect: lazyPart(chunks.TreeSelect, 'TreeSelectField'),
         DateTimePicker: lazyPart(chunks.DateTimePicker, 'DateTimePickerField'),
         TimePicker: lazyPart(chunks.TimePicker, 'TimePickerField'),
-        CheckboxList: lazyPart(chunks.CheckboxList, 'CheckboxListField'),
-        Radio: lazyPart(chunks.Radio, 'RadioField'),
+        CheckboxList: CheckboxListField,
+        Radio: RadioField,
         ToggleButtons: lazyPart(chunks.ToggleButtons, 'ToggleButtonsField'),
         TagsInput: lazyPart(chunks.TagsInput, 'TagsInputField'),
         KeyValue: lazyPart(chunks.KeyValue, 'KeyValueField'),

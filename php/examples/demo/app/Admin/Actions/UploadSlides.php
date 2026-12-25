@@ -8,11 +8,9 @@ use App\Models\Meetup;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Hidden;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Adds the speakers' decks to a meetup once it's over, beside those it holds, without opening its whole form. The event
@@ -22,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class UploadSlides extends Action
 {
-    protected string $model = Meetup::class;
-
     public function ability(): string
     {
         return 'update';
@@ -47,11 +43,11 @@ final class UploadSlides extends Action
             ]);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Meetup $meetup, UploadSlidesInput $input): ActionResult
     {
-        $record->forceFill([
-            'slides' => [...$record->slides, ...$input->slides],
-            'slide_names' => [...$record->slide_names, ...$input->slide_names],
+        $meetup->forceFill([
+            'slides' => [...$meetup->slides, ...$input->slides],
+            'slide_names' => [...$meetup->slide_names, ...$input->slide_names],
         ])->save();
 
         return ActionResult::success(__('Slides uploaded'));

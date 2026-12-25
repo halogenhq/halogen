@@ -1,0 +1,188 @@
+//! Spatie's [media library](spatie_medialibrary) in a Halogen panel: a field that uploads, orders, renames,
+//! crops and deletes the media of one collection of a record, thumbnails for a record's list and View
+//! page, and a Media page over every collection.
+//!
+//! The field keeps its value in Spatie's `media` table, through Halogen's related value:
+//!
+//! ```ignore
+//! use halogen_media_library::{MediaCollection, MediaUpload};
+//! use spatie_medialibrary::{Collection, Conversion};
+//!
+//! pub fn photos() -> Collection {
+//!     Collection::new("photos")
+//!         .accepts_mime_types(["image/jpeg", "image/png", "image/webp"])
+//!         .conversion(Conversion::new("thumb").width(320))
+//! }
+//!
+//! form.components((
+//!     TextInput::new(Meetup::title),
+//!     MediaUpload::related("photos", MediaCollection::new(photos()).preview("thumb").reorderable().image_editor()),
+//! ))
+//! ```
+//!
+//! The application's user says who sees the Media page and who changes the media there, through
+//! [`MediaUser`]. In a record's form, the record's own policy decides, as for any field.
+
+mod collection;
+mod field;
+mod links;
+mod page;
+mod placement;
+mod policy;
+mod thumbnails;
+
+use halogen::cluster::ClusterInfo;
+use halogen::custom::{CustomEntry, CustomField};
+use halogen::i18n::Label;
+use halogen::{AnyPanel, AssetModule, Cluster, CustomElements, Panel, PanelId, Plugin};
+use laravel::config::{Config, Env};
+use laravel::container::{Container, Registrar};
+use laravel::embed::Embedded;
+use laravel::foundation::{Providers, ServiceProvider};
+use laravel::http::middleware::ValidateSignature;
+pub use spatie_medialibrary;
+
+pub use self::collection::MediaCollection;
+pub use self::field::{Crop, KeptMedia, MediaItem, MediaUpload, MediaUploadLabels, MediaUploadProps, NewMedia};
+pub use self::page::{
+    DownloadMedia, MediaFile, MediaFiles, MediaKind, MediaResource, RegenerateConversions, RegenerateMedia,
+    RenameInput, RenameMedia,
+};
+pub use self::placement::Placement;
+pub use self::policy::{CheckUser, MediaPolicy, MediaUser};
+pub use self::thumbnails::{MediaThumbnails, MediaThumbnailsProps, Thumbnail, Thumbnails};
+
+/// The plugin's asset module and the files that it imports, which the crate embeds.
+const BUNDLE: Embedded = laravel::embed!("dist");
+// Spatie's provider serves its own assets under `media-library`, and laravel-rust replaces a namespace's assets when it
+// is registered again.
+const NAMESPACE: &str = "media-library-panel";
+
+/// Spatie's media library in the panel: the field's and the thumbnails' elements, and the Media page.
+#[derive(Clone, Default)]
+pub struct MediaLibraryPlugin {
+    cluster: Option<ClusterInfo>,
+    navigation_group: Option<Label>,
+    navigation_label: Option<Label>,
+    preview: Option<String>,
+    across_tenants: bool,
+}
+
+impl MediaLibraryPlugin {
+    /// Files the Media page in the application's cluster `C`, under its path and in its sub-navigation.
+    pub fn cluster<C: Cluster>(mut self) -> Self {
+        self.cluster = Some(ClusterInfo::of::<C>());
+        self
+    }
+
+    /// Files the Media page under the application's sidebar `group`.
+    pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+        self.navigation_group = Some(group.into());
+        self
+    }
+
+    /// Names the Media page's navigation item, "Media" by default.
+    pub fn navigation_label(mut self, label: impl Into<Label>) -> Self {
+        self.navigation_label = Some(label.into());
+        self
+    }
+
+    /// Previews each media of the Media page with its `conversion` once it exists, in place of the original.
+    pub fn preview(mut self, conversion: impl Into<String>) -> Self {
+        self.preview = Some(conversion.into());
+        self
+    }
+
+    /// Lets the Media page of a panel with tenants list every tenant's media, for a panel whose users who see the
+    /// page may see them all, such as the application's own staff. Without it, such a panel fails to boot.
+    pub fn across_tenants(mut self) -> Self {
+        self.across_tenants = true;
+        self
+    }
+
+    pub(crate) fn page_preview(&self) -> Option<&str> {
+        self.preview.as_deref()
+    }
+
+    fn placement(&self) -> Placement {
+        Placement {
+            cluster: self.cluster,
+            group: self.cluster.is_none().then(|| self.navigation_group.clone()).flatten(),
+            label: self.navigation_label.clone(),
+        }
+    }
+}
+
+impl<U: MediaUser, P: PanelId> Plugin<U, P> for MediaLibraryPlugin {
+    const ID: &'static str = "media-library";
+    // The schema version that the bundle in `dist` was built for, which its asset module lists too.
+    const SCHEMA: u32 = 1;
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
+    // Where `assert_plugin_conforms` reads the components' props schemas, in an application's tests as in the crate's.
+    const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
+    type Config = ();
+
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(SpatieMediaLibrary(spatie_medialibrary::service_provider()));
+        providers.add(MediaLibraryServiceProvider);
+    }
+
+    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        panel
+            .asset_module(
+                AssetModule::embedded(CustomElements, NAMESPACE, BUNDLE, "media-library.js")
+                    .components([MediaUpload::COMPONENT, <MediaThumbnails as CustomEntry>::COMPONENT])
+                    .stylesheets(["media-library.css"])
+                    .schema(1),
+            )
+            .configured_resource(MediaResource::<U>::with_configuration(self.placement()))
+    }
+
+    // Spatie's `media` table keeps no tenant, so the Media page would show one tenant's media to another's staff.
+    async fn boot(&self, panel: &AnyPanel<U>, _config: &()) -> laravel::Result<()> {
+        if panel.has_tenancy() && !self.across_tenants {
+            return Err(laravel::Error::msg(format!(
+                "the panel `{}` has tenants, and the Media page lists every tenant's media, since Spatie's `media` \
+                 table keeps no tenant: add the plugin with `MediaLibraryPlugin::default().across_tenants()` where \
+                 whoever sees the page may see them all, or leave it off this panel",
+                panel.id()
+            )));
+        }
+        Ok(())
+    }
+}
+
+// Every Spatie crate's provider is one type, `Package`, and laravel-rust registers an added provider of a type once.
+struct SpatieMediaLibrary<P>(P);
+
+impl<P: ServiceProvider> ServiceProvider for SpatieMediaLibrary<P> {
+    fn providers(&self, providers: &mut Providers) {
+        self.0.providers(providers);
+    }
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        self.0.config(config, env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        self.0.register(app);
+    }
+
+    async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        self.0.boot(app).await
+    }
+}
+
+/// The Media page's store and the route that serves a private collection's files where their disk signs no URL,
+/// once for the application, whichever panels add the plugin.
+struct MediaLibraryServiceProvider;
+
+impl ServiceProvider for MediaLibraryServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.instance(MediaFiles);
+        app.translations(laravel::embed!("lang"));
+        app.routing().routes(|route| {
+            route.get(links::FILE_ROUTE, links::serve).middleware(ValidateSignature);
+        });
+    }
+}

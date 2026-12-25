@@ -27,7 +27,7 @@ The `make:halogen-relation-manager` command writes a manager for a relationship.
 
 :::rust
 ```sh
-laravel make:halogen-relation-manager Customer orders --generate
+laravel make:halogen-relation-manager Customer orders
 ```
 :::
 
@@ -44,7 +44,7 @@ php artisan make:halogen-relation-manager Customer orders
 :::
 
 :::rust
-The `--generate` option reads the related table and fills in the form and the columns. Without it, you start with an empty manager.
+The command reads the related model and its table, and fills in the form and the columns. Run your migrations first.
 :::
 
 :::go
@@ -226,7 +226,7 @@ By default, the select searches the record's title and loads its options as the 
 
 ### Limiting the choices
 
-You may narrow the options using :rust[`query_with`]:go[`Scope`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
+You may narrow the options using :rust[`scope`]:go[`Scope`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/query]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -383,7 +383,7 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 ::include[../../php/examples/shop/docs/app/Relations/Shipping/CustomerOrders.php#resources/relation-managers/7]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-:rust[Implement the action for the manager's type, because an action belongs to one table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
+:rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
 
 ### Opening the form in a slide-over
 
@@ -423,7 +423,7 @@ The hooks around a write run in its transaction. If one throws an exception, Hal
 
 ### Adding validation rules
 
-Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rule`]:
+Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rules`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/rules]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -461,7 +461,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |
-| Choices | `preload`, `search_columns`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `Scope`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
+| Choices | `preload`, `search_columns`, `scope`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `Scope`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
 | Repeated links | `allow_duplicates` | `AllowDuplicates` | | Offer records that are already attached. |
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |
@@ -470,5 +470,5 @@ These methods build a relation manager and place it on its owner's pages.
 | Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | `saveRecord`, `deleteRecord` | Replace the write that updates or deletes a record. |
 | Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | `createdNotification`, `savedNotification` | Change the message after a write. |
 | Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |
-| Rules | `rules` | `RulesFunc` | `rule` | Add validation that depends on the user or the record. |
+| Rules | `rules` | `RulesFunc` | `rules` | Add validation that depends on the user or the record. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Make a record read-only with a reason. |

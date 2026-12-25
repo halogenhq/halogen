@@ -18,6 +18,7 @@
         submit,
         danger = false,
         onConfirm,
+        finalFocus,
     }: {
         open: boolean;
         title: string;
@@ -26,10 +27,17 @@
         danger?: boolean;
         // Runs after the visits in flight, which it would otherwise cancel.
         onConfirm: () => void;
+        // What takes the focus as the dialog closes, where a menu that closed opened it or the answer takes that away.
+        finalFocus?: (confirmed: boolean) => HTMLElement | null | undefined;
     } = $props();
     const t = useTranslator();
+    let confirmed = false;
+    $effect(() => {
+        if (open) confirmed = false;
+    });
 
     function confirm() {
+        confirmed = true;
         const run = onConfirm;
         void afterVisits().then(run);
         open = false;
@@ -37,7 +45,7 @@
 </script>
 
 <AlertDialog bind:open container={body}>
-    <AlertDialogContent>
+    <AlertDialogContent finalFocus={() => finalFocus?.(confirmed)}>
         <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
             {#if description}<AlertDialogDescription>{description}</AlertDialogDescription>{/if}

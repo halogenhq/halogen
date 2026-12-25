@@ -4,9 +4,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { act, cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Fragment, h } from 'vue';
-import TagsInputField from '@/components/fields/tags-input.vue';
-import { base, classes, controlled, field } from '@/test/fields';
+import BareTagsInputField from '@/components/fields/tags-input.vue';
+import { base, classes, controlled, field, framed } from '@/test/fields';
 import { announced, checkCombobox, vietnamese } from '@/test/combobox';
+
+const TagsInputField = framed(BareTagsInputField);
 
 afterEach(cleanup);
 

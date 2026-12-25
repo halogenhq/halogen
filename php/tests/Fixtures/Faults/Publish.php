@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Faults;
 
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
@@ -14,13 +13,10 @@ use Halogen\Tests\Fixtures\Desk\Assign;
 use Halogen\Tests\Fixtures\Desk\PublishInput;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post, PublishInput> */
 final class Publish extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -37,7 +33,7 @@ final class Publish extends Action
             ->extraFooterAction(Assign::class);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Post $record, PublishInput $input): null
     {
         $record->titel = $input->titel;
 

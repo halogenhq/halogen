@@ -4,8 +4,10 @@ import { http } from '@inertiajs/react';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MarkdownEditorField } from '@/components/fields/markdown-editor';
-import { base, controlled } from '@/test/fields';
+import { MarkdownEditorField as BareMarkdownEditorField } from '@/components/fields/markdown-editor';
+import { base, controlled, framed } from '@/test/fields';
+
+const MarkdownEditorField = framed(BareMarkdownEditorField);
 
 afterEach(() => {
     cleanup();

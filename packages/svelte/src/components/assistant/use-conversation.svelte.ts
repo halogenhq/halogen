@@ -18,10 +18,15 @@ export function useConversation(conversationsUrl: () => string) {
         () => false,
         () => readJson(kept, 'text') !== null,
     );
+    const forget = () => {
+        removeStorage(kept);
+        isKept.current = false;
+    };
     const session = useSession(createConversation, () => ({
         conversationsUrl: conversationsUrl(),
         t,
         onOpened: ({ id }: { id: string }) => writeJson(kept, id, 'text'),
+        onGone: forget,
     }));
     onMount(() => {
         const id = readJson(kept, 'text');
@@ -34,10 +39,15 @@ export function useConversation(conversationsUrl: () => string) {
         get opening() {
             return isKept.current && !conversation.current.conversation && !conversation.current.failure;
         },
+        // One of the user's earlier conversations.
+        open: (id: string) => {
+            writeJson(kept, id, 'text');
+            isKept.current = true;
+            void session.open(id);
+        },
         // A new conversation, whose first message opens it.
         restart: () => {
-            removeStorage(kept);
-            isKept.current = false;
+            forget();
             session.clear();
         },
     };

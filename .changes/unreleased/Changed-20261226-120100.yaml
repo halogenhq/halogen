@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In Rust, `scope` takes a function over the query alone, so a scope of your model fits as it is, as in `Tab::new("trending").scope(Post::trending)`. Tabs, lenses, query filters, relationship selects and filters, mentions and the modals of a relation manager have it beside `query_with`, which also passes the user. `TableWidget` and `CalendarWidget` have `scope` in place of `query_with`, and a named sort has `order_with`.'
+time: 2026-12-26T12:01:00.000000+07:00

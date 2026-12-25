@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { http, router, type HttpRequestConfig, type Page } from '@inertiajs/core';
+import { http, HttpResponseError, router, type HttpRequestConfig, type Page } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
     argumentRows,
@@ -46,8 +46,14 @@ const asked = () => fetch.mock.calls.map(([url, init]) => `${init?.method} ${Str
 
 function session() {
     const onOpened = vi.fn();
-    const conversation = createConversation({ conversationsUrl: '/admin/assistant/conversations', t, onOpened });
-    return { conversation, onOpened };
+    const onGone = vi.fn();
+    const conversation = createConversation({
+        conversationsUrl: '/admin/assistant/conversations',
+        t,
+        onOpened,
+        onGone,
+    });
+    return { conversation, onOpened, onGone };
 }
 
 beforeEach(() => {
@@ -238,6 +244,50 @@ describe('createConversation', () => {
         window.dispatchEvent(new Event('online'));
         expect(asked(), 'a run that ended is followed no more').toHaveLength(2);
         stop();
+    });
+
+    it('shows the conversation that the user opened last, and sends a message once it has opened', async () => {
+        const { conversation } = session();
+        const answers = new Map<string, (answer: unknown) => void>();
+        vi.spyOn(http.getClient(), 'request').mockImplementation(
+            ({ url }) => new Promise((resolve) => answers.set(url.slice(-2), resolve as never)),
+        );
+        const answer = (id: string) =>
+            answers.get(id)!({
+                status: 200,
+                headers: {},
+                data: JSON.stringify({ conversation: { id, title: id, lastMessageAt: '' }, messages: [] }),
+            });
+        const slow = conversation.open('c1');
+        const opened = conversation.open('c2');
+        fetch.mockResolvedValueOnce(stream(...answered('Here.')));
+        const said = conversation.send('Go on');
+        answer('c2');
+        await opened;
+        answer('c1');
+        await Promise.all([slow, said]);
+        expect(conversation.getSnapshot().conversation!.id).toBe('c2');
+        expect(asked()).toEqual(['POST /admin/assistant/conversations/c2/messages']);
+
+        const late = conversation.open('c1');
+        conversation.clear();
+        answer('c1');
+        await late;
+        expect(conversation.getSnapshot()).toMatchObject({ conversation: undefined, messages: [] });
+    });
+
+    it('says that a conversation was deleted meanwhile, and forgets it', async () => {
+        const { conversation, onGone } = session();
+        vi.spyOn(http.getClient(), 'request').mockRejectedValue(
+            new HttpResponseError('Not found', { status: 404, headers: {}, data: '{"message":"Not Found"}' }),
+        );
+        await conversation.open('c1');
+        expect(conversation.getSnapshot().failure).toEqual({ status: 404, message: 'assistant.history.gone' });
+        expect(onGone).toHaveBeenCalledOnce();
+
+        fetch.mockResolvedValueOnce(new Response('{}', { status: 404 }));
+        await conversation.send('Hi');
+        expect(onGone, 'a new conversation has none to forget').toHaveBeenCalledOnce();
     });
 
     it('says what a refused message failed with, and when to come back, and lets an ended session through', async () => {

@@ -64,7 +64,7 @@
         {/snippet}
     </Suspense>
 {:else}
-    <HostComponent name={widget.component} props={{ widget, data }}>
+    <HostComponent name={widget.component} props={{ widget, props: data }}>
         {#snippet fallback()}
             <Loading {widget} />
         {/snippet}

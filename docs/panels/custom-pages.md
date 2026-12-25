@@ -220,7 +220,7 @@ A page may show a list below its form. In this example, the page has no form at 
 ::include[../../php/examples/shop/docs/app/CustomPages/Report/LowStockPage.php#panels/pages/4]{meta='title="app/Admin/Pages/LowStockPage.php"'}
 
 :::rust
-The page uses the table of the product resource. You may choose the `columns`, narrow the records with `query_with` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
+The page uses the table of the product resource. You may choose the `columns`, narrow the records with `scope` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
 :::
 
 :::go
@@ -473,8 +473,8 @@ These belong to a page made of fields, tables and widgets:
 | Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Show widgets around the content. |
 | Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
 | Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | `title`, `subheading`, `submitLabel` | Change the title, the line below it and the button. |
-| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `slug`, `title`, `cluster` | Set the path and the name. |
-| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
+| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `#[Slug]`, `slug`, `title`, `cluster` | Set the path and the name. |
+| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `#[Navigation]`, `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Activity log | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave the page out. |
 | Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | `requiresTenantSubscription` | Require one, or make an exception. |

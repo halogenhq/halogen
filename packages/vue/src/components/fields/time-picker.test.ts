@@ -3,8 +3,10 @@ import { fireEvent, screen } from '@testing-library/vue';
 import { cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import TimePickerField from '@/components/fields/time-picker.vue';
-import { base, controlled, native } from '@/test/fields';
+import BareTimePickerField from '@/components/fields/time-picker.vue';
+import { base, controlled, native, framed } from '@/test/fields';
+
+const TimePickerField = framed(BareTimePickerField);
 
 afterEach(cleanup);
 

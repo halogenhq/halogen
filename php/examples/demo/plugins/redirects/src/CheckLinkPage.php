@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Redirects;
 
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
@@ -20,6 +22,8 @@ use Illuminate\Contracts\Session\Session;
  *
  * @extends FormPage<LinksOverview>
  */
+#[Navigation(icon: Icon::Search, sort: 3)]
+#[Slug('check-link')]
 final class CheckLinkPage extends FormPage
 {
     private const string CHECKED = 'redirects.checked';
@@ -27,11 +31,6 @@ final class CheckLinkPage extends FormPage
     protected string $data = LinksOverview::class;
 
     public function __construct(private readonly Redirects $plugin, private readonly Session $session) {}
-
-    public function slug(): string
-    {
-        return 'check-link';
-    }
 
     public function title(): string
     {
@@ -46,16 +45,6 @@ final class CheckLinkPage extends FormPage
     public function abilityModel(): string
     {
         return Redirect::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Search;
-    }
-
-    public function navigationSort(): int
-    {
-        return 3;
     }
 
     public function navigationGroup(): ?string

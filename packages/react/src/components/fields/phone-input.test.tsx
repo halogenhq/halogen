@@ -2,8 +2,10 @@
 import type { PhoneInput } from '@halogenhq/core';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PhoneInputField } from '@/components/fields/phone-input';
-import { base, controlled } from '@/test/fields';
+import { PhoneInputField as BarePhoneInputField } from '@/components/fields/phone-input';
+import { base, controlled, framed } from '@/test/fields';
+
+const PhoneInputField = framed(BarePhoneInputField);
 
 afterEach(cleanup);
 

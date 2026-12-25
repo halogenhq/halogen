@@ -48,9 +48,9 @@ it('leads home by the anvil', function () {
     expect(get('/admin/forge')->inertiaProps('panel.icons'))->toBe(['dashboardNavigationItem' => 'anvil']);
 });
 
-it('gives the lists of posts and meetups the whole window', function () {
+it('keeps the lists at the width of the panel', function () {
     actingAs(persona(Role::Editor));
 
-    expect(get('/admin/forge/posts')->inertiaProps('resource.maxContentWidth'))->toBe('full')
-        ->and(get('/admin/forge/meetups')->inertiaProps('resource.maxContentWidth'))->toBe('full');
+    expect(get('/admin/forge/posts')->inertiaProps('resource'))->not->toHaveKey('maxContentWidth')
+        ->and(get('/admin/forge/meetups')->inertiaProps('resource'))->not->toHaveKey('maxContentWidth');
 });

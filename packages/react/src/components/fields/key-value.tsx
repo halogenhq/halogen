@@ -1,20 +1,10 @@
-import {
-    errorId,
-    isBlankText,
-    keyValueOf,
-    keyValuePairs,
-    sameJson,
-    type FieldProps,
-    type KeyValue,
-} from '@halogenhq/core';
+import { isBlankText, keyValueOf, keyValuePairs, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
-import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
@@ -186,8 +176,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     }
 
     return (
-        <FieldSet data-invalid={!!error}>
-            <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
+        <>
             <div
                 ref={root}
                 tabIndex={-1}
@@ -212,9 +201,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                 )}
             </div>
             {sortable && <SortableInstructions id={instructions} />}
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </FieldSet>
+        </>
     );
 }
 

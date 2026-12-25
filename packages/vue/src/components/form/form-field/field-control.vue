@@ -1,7 +1,10 @@
 <script lang="ts">
 import type { Component } from 'vue';
 import CheckboxField from '@/components/fields/checkbox.vue';
+import CheckboxListField from '@/components/fields/checkbox-list.vue';
+import RadioField from '@/components/fields/radio.vue';
 import TextInputField from '@/components/fields/text-input.vue';
+import TextareaField from '@/components/fields/textarea.vue';
 import { ToggleField } from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
 import { lazyPart } from '@/lib/lazy';
@@ -17,12 +20,12 @@ const CONTROLS: Record<BuiltinControl['component'], Component> = {
     Toggle: ToggleField,
     Select: SelectControl,
     FileUpload: FileUploadControl,
-    Textarea: lazyPart(chunks.Textarea),
+    Textarea: TextareaField,
     TreeSelect: lazyPart(chunks.TreeSelect),
     DateTimePicker: lazyPart(chunks.DateTimePicker),
     TimePicker: lazyPart(chunks.TimePicker),
-    CheckboxList: lazyPart(chunks.CheckboxList),
-    Radio: lazyPart(chunks.Radio),
+    CheckboxList: CheckboxListField,
+    Radio: RadioField,
     ToggleButtons: lazyPart(chunks.ToggleButtons),
     TagsInput: lazyPart(chunks.TagsInput),
     KeyValue: lazyPart(chunks.KeyValue),

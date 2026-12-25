@@ -88,7 +88,14 @@ async fn a_script_can_t_sort_filter_or_group_posts_by_their_fees(app: Applicatio
     let admin = staff(Role::Admin).await?;
     let api = app.halogen().tenant(&forge).api(&admin);
 
-    for query in ["sort=fee", "filter%5Bfee%5D=100", "group=fee", "read=archive"] {
+    for query in [
+        "sort=fee",
+        "filter%5Bfee%5D=100",
+        "group=fee",
+        "tab=archive",
+        "lens=archive",
+        "tab=drafts&lens=by-editors",
+    ] {
         let response = api.request(Method::GET, &format!("/posts?{query}")).await;
         response.assert_problem_status(422);
         let problem = response.json();

@@ -86,8 +86,16 @@ impl<M, V, R> TreeSelect<M, V, R> {
 }
 
 impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
-    /// Narrows the records that the tree offers, and that a write may choose, as
-    /// [`Select::query_with`] does.
+    /// Narrows the records that the tree offers, and that a write may choose, as [`Select::scope`] does.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
+    {
+        self.spec.options_mut().set_scope(scope);
+        self
+    }
+
+    /// Narrows the records for the panel's user, as [`Select::query_with`] does.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

@@ -15,9 +15,7 @@ import { isBlank } from '@halogenhq/core/table';
 import { BrowserSuspense } from '@/components/suspense';
 import type { TextFormat } from '@/components/columns/text-column';
 import { EntryView } from '@/components/entries/entry';
-import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
 
 // Loaded on the first View page that shows Markdown or rich text, since it brings marked and DOMPurify.
@@ -45,8 +43,7 @@ export function FieldValue({
     const source = 'optionsSource' in component ? component.optionsSource : undefined;
     switch (component.component) {
         case 'TextInput':
-        case 'Textarea':
-            return <ReadOnlyText component={component} value={value} />;
+            return text({}, affixed(component, value));
         case 'Select':
         case 'Radio':
         case 'ToggleButtons':
@@ -137,51 +134,11 @@ export function FieldValue({
     }
 }
 
-// Keeps the text box's role, which names it by its label and says that it is read-only, and takes the focus as a
-// read-only input does.
-function ReadOnlyText({
-    component,
-    value,
-}: {
-    component: Extract<PresentedField, { component: 'TextInput' | 'Textarea' }>;
-    value: unknown;
-}) {
-    const labelId = `${component.name}-label`;
-    const blank = isBlank(value);
-    const prefix = component.component === 'TextInput' ? component.prefix : undefined;
-    const suffix = component.component === 'TextInput' ? component.suffix : undefined;
-    return (
-        <div className={cn('flex min-w-0', component.inlineLabel ? 'flex-row items-start gap-4' : 'flex-col gap-2')}>
-            <span
-                id={labelId}
-                className={cn(
-                    ENTRY_LABEL,
-                    component.hiddenLabel && 'sr-only',
-                    component.inlineLabel && 'w-32 shrink-0 pt-0.5 sm:w-40',
-                )}
-            >
-                {component.label}
-            </span>
-            <div
-                role="textbox"
-                tabIndex={0}
-                aria-readonly
-                aria-labelledby={labelId}
-                aria-multiline={component.component === 'Textarea' || undefined}
-                className={cn(
-                    'min-w-0 rounded-sm text-sm break-words whitespace-pre-line',
-                    blank ? 'text-muted-foreground' : 'text-foreground',
-                )}
-            >
-                {blank ? '—' : [prefix, String(value), suffix && spaced(suffix)].filter(Boolean).join('')}
-            </div>
-        </div>
-    );
-}
-
 // A unit in words stands apart from its number, as in "14 min", and a symbol doesn't, as in "14%".
-function spaced(suffix: string): string {
-    return /^\p{L}/u.test(suffix) ? `\u00a0${suffix}` : suffix;
+function affixed(component: Extract<PresentedField, { component: 'TextInput' }>, value: unknown): unknown {
+    if (isBlank(value)) return value;
+    const { prefix = '', suffix = '' } = component;
+    return `${prefix}${String(value)}${/^\p{L}/u.test(suffix) ? '\u00a0' : ''}${suffix}`;
 }
 
 function chosen(

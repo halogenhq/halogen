@@ -22,7 +22,7 @@ A notification is a short message for the user. You create one with a title:
 
 ::include[../../go/examples/shop/docs/panels/notifications/reference/notifications/saved.go#panels/notifications/reference-1]{meta='title="notifications/saved.go"'}
 
-::include[../../php/examples/shop/docs/panels/notifications.php#panels/notifications/reference-1]
+::include[../../php/examples/shop/docs/panels/saved.php#panels/notifications/reference-1]
 
 There are three ways to deliver it:
 

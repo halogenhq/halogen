@@ -17,6 +17,7 @@ use Docs\Integrations\CustomerResource;
 use Docs\Integrations\Feed;
 use Docs\Integrations\IntegrationsPanelProvider;
 use Docs\Integrations\Linked;
+use Docs\Integrations\Opened;
 use Docs\Integrations\OrderResource;
 use Docs\Integrations\ProfilePage;
 use Docs\Integrations\Restocked;
@@ -26,7 +27,6 @@ use Docs\Modals\Destructive;
 use Docs\Policies;
 use Docs\Results\Data\BookPickup;
 use Docs\Tenancy;
-use Halogen\Action\NoInput;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Panel;
@@ -131,7 +131,7 @@ it('lets AI add and edit a category, and keeps the customers from it', function 
 
 it('keeps the notes of an order from AI', function () {
     /** @var TestCase $this */
-    servesPrograms(Snippets::mcp(), Admin\OrderResource::class);
+    servesPrograms(Snippets::mcp(), Opened\OrderResource::class);
     $order = Order::query()->firstOrFail();
     $order->forceFill(['notes' => 'Ring twice'])->save();
 
@@ -214,7 +214,7 @@ it('lets an admin alone end the tokens of others', function () {
 it('answers a program with the reference of a pickup, and cancels an order', function () {
     $order = Order::query()->firstOrFail();
 
-    expect((new BookPickup)->handle($order, new NoInput)->data)->toBe(['reference' => "PU-{$order->number}"]);
-    (new Destructive\CancelOrder)->handle($order, new NoInput);
+    expect((new BookPickup)->handle($order)->data)->toBe(['reference' => "PU-{$order->number}"]);
+    (new Destructive\CancelOrder)->handle($order);
     expect($order->refresh()->status->value)->toBe('cancelled');
 });

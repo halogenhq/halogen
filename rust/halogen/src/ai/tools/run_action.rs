@@ -53,8 +53,10 @@ struct SelectionArgument {
     keys: Option<Vec<Key>>,
     #[serde(default)]
     all: bool,
-    /// A read named by describe-resources: one of the list's tabs or lenses.
-    read: Option<String>,
+    /// A tab from describe-resources, by name.
+    tab: Option<String>,
+    /// A lens from describe-resources, by name, in place of a tab.
+    lens: Option<String>,
     /// Words that each record matches.
     #[schemars(length(max = 1000))]
     search: Option<String>,
@@ -647,7 +649,8 @@ impl SelectionArgument {
     fn is_empty(&self) -> bool {
         !self.all
             && self.keys.as_ref().is_some_and(Vec::is_empty)
-            && self.read.is_none()
+            && self.tab.is_none()
+            && self.lens.is_none()
             && self.search.is_none()
             && self.filters.is_empty()
             && self.except.is_empty()
@@ -661,7 +664,8 @@ fn client_selection(selection: SelectionArgument) -> Result<RecordSelection, Ref
     let SelectionArgument {
         keys,
         all,
-        read,
+        tab,
+        lens,
         search,
         filters,
         except,
@@ -669,16 +673,19 @@ fn client_selection(selection: SelectionArgument) -> Result<RecordSelection, Ref
     let keys = keys.unwrap_or_default();
     match (all, keys.is_empty()) {
         (true, true) => Ok(RecordSelection::All {
-            read,
+            tab,
+            lens,
             search,
             filters,
             except: except.into_iter().map(Key::into_text).collect(),
         }),
-        (false, false) if read.is_none() && search.is_none() && filters.is_empty() && except.is_empty() => {
+        (false, false)
+            if tab.is_none() && lens.is_none() && search.is_none() && filters.is_empty() && except.is_empty() =>
+        {
             Ok(RecordSelection::Keys(keys.into_iter().map(Key::into_text).collect()))
         }
         _ => Err(invalid(
-            "A selection is `{ keys }`, or `{ all: true }` with an optional `search`, `filters` and `except`.",
+            "A selection is `{ keys }`, or `{ all: true }` with an optional `tab` or `lens`, `search`, `filters` and `except`.",
         )),
     }
 }

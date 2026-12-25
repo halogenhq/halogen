@@ -5,7 +5,7 @@ import FiltersForm from './filters-form.vue';
 import { visit, type DashboardFiltersProps } from './props';
 import { Button } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
-import { applied } from '@/components/widgets/dashboard-filters-loading';
+import { applied } from './filters-row';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 

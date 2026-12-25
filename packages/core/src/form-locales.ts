@@ -3,7 +3,7 @@ import type { FormField } from './components';
 import type { FieldState } from './expr';
 import { isObject } from './json';
 import type { FormValues } from './form-values';
-import type { FormLocales } from './contract.gen';
+import type { FormLocales, Operation } from './contract.gen';
 
 // A translatable field's value is the map of every content locale's, which the form shows one locale at a time.
 export function isTranslatable(field: FormField): boolean {
@@ -57,6 +57,25 @@ export function localeMarks(
             },
         ]),
     );
+}
+
+// The locales that a required field which the form shows needs a value in: those that the field names, or else the form's
+// first. A field that shows no required mark marks no locale.
+export function requiredLocales(
+    fields: readonly FormField[],
+    states: ReadonlyMap<string, FieldState>,
+    operation: Operation,
+    { available }: FormLocales,
+): string[] {
+    const needed = new Set(
+        fields.flatMap((field) => {
+            const state = states.get(field.name);
+            if (!isTranslatable(field) || state?.hidden || field.withoutRequiredMark) return [];
+            if (!field.required && !field.requiredOn?.includes(operation) && !state?.required) return [];
+            return field.requiredLocales ?? available.slice(0, 1).map(({ code }) => code);
+        }),
+    );
+    return available.flatMap(({ code }) => (needed.has(code) ? [code] : []));
 }
 
 function isBlank(value: unknown): boolean {

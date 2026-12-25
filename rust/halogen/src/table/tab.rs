@@ -160,12 +160,27 @@ impl<M> Tab<M> {
 }
 
 impl<M: HasQuery> Tab<M> {
-    /// Keeps the records that `query` keeps of the model's query for the panel's user, beside the
-    /// tab's columns' constraints, for a condition that no column holds, such as one on the time of
-    /// the request, as Filament's `modifyQueryUsing` does.
+    /// Keeps the records that `scope` keeps of the model's query, beside the tab's columns'
+    /// constraints, for a condition that no column holds, such as one on the time of the request, as
+    /// Filament's `modifyQueryUsing` does. A scope of the model fits as it is, as in
+    /// `scope(Post::trending)`.
     ///
     /// ```ignore
-    /// Tab::new("scheduled").query_with(|query, _user: &User| query.filter(Post::published_at.gt(Timestamp::now())))
+    /// Tab::new("scheduled").scope(|query| query.filter(Post::published_at.gt(Timestamp::now())))
+    /// ```
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(M::Query) -> M::Query + Send + Sync + 'static,
+    {
+        self.spec.closure = Some(QueryClosure::scope(scope));
+        self
+    }
+
+    /// Keeps the records that `query` keeps for the panel's user, as [`scope`](Self::scope) does for
+    /// everyone.
+    ///
+    /// ```ignore
+    /// Tab::new("mine").query_with(|query, user: &User| query.filter(Post::user_id.eq(user.id)))
     /// ```
     ///
     /// A guest's list runs none: the tab keeps no record for a guest.

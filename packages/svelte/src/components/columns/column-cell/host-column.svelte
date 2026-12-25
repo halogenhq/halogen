@@ -29,7 +29,7 @@
     <CellDescription text={description}>
         <CellLink {link}>
             <ValueTip text={tooltip} inLink class="relative hit-area cursor-default text-start">
-                <HostComponent name={column.component} props={{ column, value, record }} />
+                <HostComponent name={column.component} props={{ column, props: column.props, value, record }} />
             </ValueTip>
         </CellLink>
     </CellDescription>

@@ -119,21 +119,31 @@ pub mod clientactionset {
 }
 
 pub mod clientactioncopy {
+    //#region forms/field-basics/form-actions-5
     use halogen::Icon;
     use halogen::action::ClientAction;
-    use halogen::form::*;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
 
-    use crate::models::Product;
+    use crate::models::{Product, ProductPolicy};
 
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components([
-            //#region forms/field-basics/form-actions-5
-            TextInput::new(Product::sku).suffix_client_action(
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::sku).suffix_client_action(
                 ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy),
-            ),
-            //#endregion forms/field-basics/form-actions-5
-        ])
+            )])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
     }
+    //#endregion forms/field-basics/form-actions-5
 }
 
 pub mod availability {

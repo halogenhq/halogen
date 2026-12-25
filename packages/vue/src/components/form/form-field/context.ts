@@ -56,3 +56,10 @@ export type FormContext = {
 export type ListComponent = Extract<FieldComponent, { component: 'Repeater' | 'Builder' }>;
 
 export type BuiltinControl = Exclude<FieldComponent, ListComponent | { component: 'Hidden' }>;
+
+const only = (...names: BuiltinControl['component'][]) => new Set<BuiltinControl['component']>(names);
+
+// These come with the form, frame and all.
+export const STATIC = only('TextInput', 'Textarea', 'Checkbox', 'CheckboxList', 'Radio', 'Toggle');
+export const GROUPS = only('ToggleButtons', 'KeyValue');
+export const EDITORS = only('RichEditor', 'MarkdownEditor', 'CodeEditor');

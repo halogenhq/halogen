@@ -4,8 +4,10 @@ import { fireEvent } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
-import ColorPickerField from '@/components/fields/color-picker.svelte';
-import { base, controlled } from '@/test/fields';
+import BareColorPickerField from '@/components/fields/color-picker.svelte';
+import { base, controlled, framed } from '@/test/fields';
+
+const ColorPickerField = framed(BareColorPickerField);
 
 afterEach(cleanup);
 

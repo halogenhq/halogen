@@ -105,7 +105,7 @@ describe("a host's component", () => {
 
 class Notice extends HTMLElement {
     #props?: { text: string };
-    // What `id` and the props were as the element connected.
+    // What the props were as the element connected.
     connected?: unknown;
     controlId?: string;
     set props(props: { text: string }) {
@@ -127,7 +127,7 @@ describe('a custom element', () => {
         await defineHalogenElement('Notice');
         const onChange = vi.fn();
         const onBlur = vi.fn();
-        const props = reactive({ id: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
+        const props = reactive({ controlId: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
         draw('Notice', props);
         await nextTick();
         const element = screen.getByText<Notice>('Old links keep working.');

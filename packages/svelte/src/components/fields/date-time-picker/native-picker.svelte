@@ -1,10 +1,8 @@
 <script lang="ts">
-    import { errorId, type DateTimePicker, type FieldProps } from '@halogenhq/core';
+    import { type DateTimePicker, type FieldProps } from '@halogenhq/core';
     import { nativeText, toWire } from '@halogenhq/core/date-time';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { useTypedText } from '@/components/fields/use-typed-text.svelte';
     import Icon from '@/components/icon.svelte';
-    import { Field, FieldError } from '@/components/ui/field';
     import { Input } from '@/components/ui/input';
     import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
     import { cn } from '@/lib/cn';
@@ -52,28 +50,23 @@
     }
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    <div class="flex flex-wrap items-center gap-2" style={component.withoutTime ? inputWidth(component) : undefined}>
-        {#if component.prefixIcon || component.suffixIcon}
-            <InputGroup aria-disabled={disabled || undefined} class={box}>
-                <InputGroupInput {...control} bind:value={() => typed.current, type} class="dark:scheme-dark" />
-                {#if component.prefixIcon}
-                    <InputGroupAddon align="inline-start">
-                        <Icon name={component.prefixIcon} aria-hidden="true" />
-                    </InputGroupAddon>
-                {/if}
-                {#if component.suffixIcon}
-                    <InputGroupAddon align="inline-end">
-                        <Icon name={component.suffixIcon} aria-hidden="true" />
-                    </InputGroupAddon>
-                {/if}
-            </InputGroup>
-        {:else}
-            <Input {...control} bind:value={() => typed.current, type} class={cn('dark:scheme-dark', box)} />
-        {/if}
-        {#if note.current.offset}<ZoneNote id={note.current.zoneId!} offset={note.current.offset} />{/if}
-    </div>
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+<div class="flex flex-wrap items-center gap-2" style={component.withoutTime ? inputWidth(component) : undefined}>
+    {#if component.prefixIcon || component.suffixIcon}
+        <InputGroup aria-disabled={disabled || undefined} class={box}>
+            <InputGroupInput {...control} bind:value={() => typed.current, type} class="dark:scheme-dark" />
+            {#if component.prefixIcon}
+                <InputGroupAddon align="inline-start">
+                    <Icon name={component.prefixIcon} aria-hidden="true" />
+                </InputGroupAddon>
+            {/if}
+            {#if component.suffixIcon}
+                <InputGroupAddon align="inline-end">
+                    <Icon name={component.suffixIcon} aria-hidden="true" />
+                </InputGroupAddon>
+            {/if}
+        </InputGroup>
+    {:else}
+        <Input {...control} bind:value={() => typed.current, type} class={cn('dark:scheme-dark', box)} />
+    {/if}
+    {#if note.current.offset}<ZoneNote id={note.current.zoneId!} offset={note.current.offset} />{/if}
+</div>

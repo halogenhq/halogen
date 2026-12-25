@@ -1,17 +1,10 @@
-// Package tests holds the doctor's test of the page "Commands"
-// (docs/reference/commands.md).
 package tests
 
-import (
-	"testing"
-
-	"shop/tests"
-)
-
 //#region reference/commands/17
+import "testing"
 
 func TestTheShopPassesTheDoctor(t *testing.T) {
-	tests.New(t).Command("halogen:doctor --strict").AssertSuccessful()
+	New(t).Command("halogen:doctor --strict").AssertSuccessful()
 }
 
 //#endregion reference/commands/17

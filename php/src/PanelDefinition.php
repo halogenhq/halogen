@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Ai\ProgramSettings;
 use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\Look;
 use Halogen\Assistant\Assistant;
-use Halogen\Discussions\DiscussionReason;
-use Halogen\Discussions\DiscussionSettings;
+use Halogen\Collaboration\CollaborationSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\I18n\LanguageSettings;
@@ -20,8 +18,7 @@ use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
 use Halogen\Plugins\PanelPlugins;
-use Halogen\Security\ContentSecurityPolicy;
-use Halogen\Security\SessionLock;
+use Halogen\Security\SecuritySettings;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantSettings;
 use Halogen\Widgets\NoFilters;
@@ -52,11 +49,6 @@ final readonly class PanelDefinition
      * @param  RendererBundle|null  $renderer  Null for a panel that only programs use.
      * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  int  $exportsRetention  In days.
-     * @param  (Closure(Request): ?string)|null  $localeUsing
-     * @param  array<string, string>  $translations  The path of each language's.
-     * @param  (Closure(Request): ?string)|null  $timezoneUsing
-     * @param  int|null  $collaborationDrafts  How long one stays that nobody edits, in days. Null keeps none.
-     * @param  list<DiscussionReason>  $discussionMail
      * @param  list<string>  $discovers  The directories whose resources and pages are among the panel's.
      */
     public function __construct(
@@ -78,11 +70,6 @@ final readonly class PanelDefinition
         public array $shell,
         public string $filesDisk,
         public int $exportsRetention,
-        public ?string $locale,
-        public ?Closure $localeUsing,
-        public array $translations,
-        public ?string $timezone,
-        public ?Closure $timezoneUsing,
         public ?FormDefaults $formDefaults,
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
@@ -97,19 +84,14 @@ final readonly class PanelDefinition
         public Serving $serving,
         public TenantSettings $tenancy,
         public LanguageSettings $languages,
+        public CollaborationSettings $collaboration,
+        public SecuritySettings $security,
         public ProgramSettings $programs,
         public ?Assistant $assistant,
         public bool $keepsScreens,
         public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,
-        public ?int $collaborationDrafts,
-        public ?DiscussionSettings $discussions,
-        public array $discussionMail,
-        public ContentSecurityPolicy $contentSecurityPolicy,
-        public ?SessionLock $sessionLock,
-        public bool $encryptsHistory,
-        public bool $allowsPublicFilesDisk,
         public ?int $maxPendingUploadBytes,
         public bool $rendersOnServer,
         public array $discovers,

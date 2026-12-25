@@ -35,7 +35,7 @@ The installer wrote this test for you. It fails if two parts of the panel don't 
 
 ::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/tutorial-ship/tests-1]{meta='title="tests/panel_boots.rs"'}
 
-::include[../../go/examples/shop/docs/getting-started/tutorial-ship/tests/panel_test.go#getting-started/tutorial-ship/tests-1]{meta='title="admin/panel_test.go"'}
+::include[../../go/examples/shop/docs/getting-started/tutorial-ship/admin/panel_test.go#getting-started/tutorial-ship/tests-1]{meta='title="admin/panel_test.go"'}
 
 ::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#getting-started/tutorial-ship/tests-1]{meta='title="tests/Feature/AdminPanelTest.php"'}
 

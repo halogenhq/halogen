@@ -7,5 +7,5 @@ defineProps<CustomWidgetProps<PackingLineData>>();
 </script>
 
 <template>
-    <p>{{ data.pending }} waiting, {{ data.processing }} on the packing table</p>
+    <p>{{ props.pending }} waiting, {{ props.processing }} on the packing table</p>
 </template>

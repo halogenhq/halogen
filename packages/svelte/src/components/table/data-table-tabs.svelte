@@ -49,7 +49,6 @@
 >
     {#each tabs as tab (tab.name)}
         <TabsTrigger
-            class="after:bg-ring"
             value={tab.name}
             data-halogen-tab={tab.name}
             data-halogen-state={tab.name === active ? 'active' : 'inactive'}

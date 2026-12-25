@@ -450,6 +450,7 @@ func (c *customPage) show(p *panel, r *web.Request) *web.Response {
 		width = schema.NewNullable(c.width)
 	}
 
+	p.enterPage(r, schema.PageComponent(c.component))
 	page := pages.NewHostPage(c.component)
 	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
 	page.ActionBadges = actionBadges(c.bound, states)

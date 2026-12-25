@@ -66,8 +66,8 @@ func TestTheSystemChoiceFollowsTheHintUnlessThePanelForcesAMode(t *testing.T) {
 	if !strings.Contains(page, `class="h-full" data-appearance="light"`) {
 		t.Errorf("a panel of one light theme paints a page dark:\n%s", page)
 	}
-	if !strings.Contains(page, `"defaultThemeMode":"light"`) || !strings.Contains(page, `"withoutThemeSwitcher":true`) {
-		t.Errorf("the panel prop doesn't say the page is light without a choice:\n%s", page)
+	if !strings.Contains(page, `"withoutThemeSwitcher":true`) {
+		t.Errorf("the panel prop doesn't say that a user has no choice of theme:\n%s", page)
 	}
 }
 

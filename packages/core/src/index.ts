@@ -36,7 +36,9 @@ export { formatNumber, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, type Locale, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
+export { BAND_FOLDS_BELOW, countsBandChart, isBandOpen, WIDGETS_FOLD } from './counts-band';
 export {
+    pageStorageKey,
     userStorageKey,
     storageOwnerKey,
     SINGLE_KEYS,
@@ -106,7 +108,7 @@ export {
     errorId,
 } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { localeMarks } from './form-locales';
+export { localeMarks, requiredLocales } from './form-locales';
 export {
     type AutosaveStatus,
     type FieldSnapshot,
@@ -128,7 +130,7 @@ export {
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
-export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
 export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
@@ -147,7 +149,7 @@ export {
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState, peekUrl } from './record';
 export { listOf, withList } from './record-navigation';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
-export { type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
+export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';

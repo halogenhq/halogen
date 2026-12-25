@@ -148,7 +148,8 @@ final readonly class ProgramRecords
     }
 
     /**
-     * What a program asks of the list, whose `read` may name a lens.
+     * What a program asks of the list, or of the lens that it names. A lens that the resource lacks, or that comes with a
+     * tab, stays for the query to refuse.
      *
      * @param  array<string, mixed>  $asked
      * @return array{Exposed, ListTable, ListQuery}
@@ -157,9 +158,9 @@ final readonly class ProgramRecords
      */
     public function asked(Exposed $at, array $asked, string $list): array
     {
-        $lens = array_find($at->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === ($asked['read'] ?? null));
+        $lens = isset($asked['tab']) ? null : array_find($at->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === ($asked['lens'] ?? null));
         if ($lens !== null) {
-            unset($asked['read']);
+            unset($asked['lens']);
             $at = new Exposed($at->resource->through($lens), $at->access, $at->program);
         }
         $table = $this->tables->of($at->resource);

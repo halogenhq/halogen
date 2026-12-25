@@ -11,8 +11,8 @@ import (
 	"shop/policies"
 )
 
-// Products shows the available colors as swatches.
-func Products() *halogen.Resource[models.Product, models.User] {
+// CopyableColors shows the available colors as swatches.
+func CopyableColors() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
@@ -37,13 +37,3 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 var panels = halogen.For[models.User]()
-
-// Swatches shows each color the product comes in.
-func Swatches(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		//#region tables/color-column/swatches
-		table.NewColorColumn(&p.Colors),
-	//#endregion tables/color-column/swatches
-	)
-}

@@ -26,26 +26,18 @@ system-allocator = []
 # Quotes the lines of a writer's fee statement, which a staff action streams.
 csv = "1.4.0"
 halogen = { path = "../../halogen" }
-# The Backup plugin's release, on this repository's Halogen through the workspace's `[patch]`. It dumps
-# the database with the engine's own feature.
-halogen-backup = "0.3.0"
+# The official plugins. Backup dumps the database with the engine's own feature.
+halogen-backup = { path = "../../../plugins/backup/rust" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
-# The Health plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-health = "0.3.0"
-# The Media library plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-media-library = "0.3.0"
-# The Translatable plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-translatable = "0.3.0"
-# The Operations plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-operations = "0.3.0"
-# The Permissions plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-permissions = "0.3.0"
+halogen-health = { path = "../../../plugins/health/rust" }
+halogen-media-library = { path = "../../../plugins/media-library/rust" }
+halogen-translatable = { path = "../../../plugins/translatable/rust" }
+halogen-operations = { path = "../../../plugins/operations/rust" }
+halogen-permissions = { path = "../../../plugins/permissions/rust" }
 halogen-react = { path = "../../halogen-react", features = ["ssr"] }
-# The Settings plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-settings = "0.3.0"
-# The Tags plugin's release, on this repository's Halogen through the workspace's `[patch]`.
-halogen-tags = "0.3.0"
+halogen-settings = { path = "../../../plugins/settings/rust" }
+halogen-tags = { path = "../../../plugins/tags/rust" }
 halogen-svelte = { path = "../../halogen-svelte", features = ["ssr"] }
 halogen-vue = { path = "../../halogen-vue", features = ["ssr"] }
 # The Redirects plugin, a crate of the workspace, as an application adds a published plugin.

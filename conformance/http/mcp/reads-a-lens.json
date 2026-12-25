@@ -1,0 +1,175 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief's AI client reads the staff through the lens of the title's top writers, `lens`. A lens isn't a tab of the list, so `tab` refuses its name, and a call that names both is refused.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Staffing assistant",
+                    "scopes": ["read"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "agent"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "staff",
+                            "lens": "top-writers"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "resource": "staff",
+                            "records": {
+                                "$contains": [
+                                    {
+                                        "key": "$any",
+                                        "title": "$any",
+                                        "attributes": "$any",
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "count": "$any",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "staff",
+                            "tab": "top-writers"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "result": {
+                        "isError": true,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "staff",
+                            "tab": "editors",
+                            "lens": "top-writers"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "result": {
+                        "isError": true,
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

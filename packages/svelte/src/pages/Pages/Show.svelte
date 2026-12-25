@@ -47,7 +47,7 @@
 <script lang="ts">
     import { isBuiltin, type FormEndpoint, type Operation } from '@halogenhq/core';
     import { sectionHeadings } from '@halogenhq/core/form-layout';
-    import { cardsWidth } from '@halogenhq/core/page-cards';
+    import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
     import LockIcon from '@lucide/svelte/icons/lock';
     import { setContext } from 'svelte';
     import FileProps from '@/components/files/file-props.svelte';
@@ -72,6 +72,7 @@
     import { formWidth } from '@/lib/form-width';
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
+    import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import { useFormStatus } from '@/lib/use-form-status.svelte';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
     import { useUnsavedChanges } from '@/lib/use-unsaved-changes.svelte';
@@ -124,8 +125,10 @@
         components.some((component) => isBuiltin(component) && component.component === 'Section' && component.aside),
     );
     // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-    // the column of the cards under it.
-    const hasFormCard = $derived(isProfile && !!endpoint && !hasAside && !wizard);
+    // the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+    const phone = useIsBelow(() => 'sm');
+    const hasFormCard = $derived(!!endpoint && !wizard && (isProfile ? !hasAside : isOneCard(page.form, operation)));
+    const hasFooter = $derived(hasFormCard && (isProfile || !phone.current));
 
     // The links to the profile's sections, the form's and then the panel's own.
     const formHeadings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
@@ -161,7 +164,7 @@
 
 {#snippet saveButton(label?: string)}
     {#if endpoint}
-        <SubmitButton {@attach holdSave} size={hasFormCard ? 'default' : 'lg'} pending={status.saving.current}>
+        <SubmitButton {@attach holdSave} size={hasFooter ? 'default' : 'lg'} pending={status.saving.current}>
             {label ?? page.submitLabel ?? t('resources.form.save')}
         </SubmitButton>
     {/if}
@@ -179,6 +182,8 @@
         />
     {/if}
 {/snippet}
+
+{#snippet footer()}{@render saveButton()}{@render statusLine()}{/snippet}
 
 {#snippet fields()}
     <FileProps value={FORM_FILES}>
@@ -218,17 +223,14 @@
                     {/if}
                     <RenderHook hook="formStart" />
                     {#if hasFormCard}
-                        <div class={ASIDE_COLUMN}>
-                            <FormCard>
-                                {@render fields()}
-                                {#snippet footer()}{@render saveButton()}{@render statusLine()}{/snippet}
-                            </FormCard>
+                        <div class={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
+                            <FormCard footer={hasFooter ? footer : undefined}>{@render fields()}</FormCard>
                         </div>
                     {:else}
                         {@render fields()}
                     {/if}
                     <RenderHook hook="formEnd" />
-                    {#if endpoint && !hasFormCard && !wizard}
+                    {#if endpoint && !hasFooter && !wizard}
                         <FormActionsBar sticky class={cn(cardsWidth(components, operation), hasAside && ASIDE_COLUMN)}>
                             {@render saveButton()}
                             {@render statusLine()}

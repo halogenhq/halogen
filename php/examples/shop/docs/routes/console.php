@@ -10,8 +10,3 @@ Schedule::call(fn () => DatabaseNotification::query()->where('read_at', '<', now
     ->name('prune-notifications')
     ->daily();
 // #endregion panels/notifications/database-12
-
-// #region test-and-deploy/workers/6
-Schedule::command('halogen:prune')->daily();
-Schedule::command('queue:prune-batches')->daily();
-// #endregion test-and-deploy/workers/6

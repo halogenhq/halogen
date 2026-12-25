@@ -1,6 +1,7 @@
 import type { OneTimeCodeInput } from '@halogenhq/core';
 import { resetLayoutProps, setLayoutProps } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { FieldFrame } from '@/components/fields/field-frame';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -20,14 +21,16 @@ export function CodeField({ length, error, disabled }: { length: number; error?:
         autofocus: true,
     };
     return (
-        <OneTimeCodeInputField
-            component={component}
-            value={code}
-            onChange={(value) => setCode(value == null ? '' : String(value))}
-            id="mfa-code"
-            error={error}
-            disabled={disabled}
-        />
+        <FieldFrame component={component} id="mfa-code" value={code} error={error} disabled={disabled}>
+            <OneTimeCodeInputField
+                component={component}
+                value={code}
+                onChange={(value) => setCode(value == null ? '' : String(value))}
+                id="mfa-code"
+                error={error}
+                disabled={disabled}
+            />
+        </FieldFrame>
     );
 }
 

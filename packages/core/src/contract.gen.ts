@@ -11286,13 +11286,6 @@ export type RichEditorTool =
  */
 export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
 /**
- * How a table's search matches the searchable columns (D41).
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "SearchMode".
- */
-export type SearchMode = 'contains' | 'trigram' | 'fullText' | 'engine';
-/**
  * A built-in action in a form section's footer.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11552,11 +11545,6 @@ export interface Action {
      * Whether the action asks the user to confirm before it runs.
      */
     requiresConfirmation: boolean;
-    /**
-     * Whether a run needs the user's password, or their second factor, confirmed within the panel's
-     * timeout: a run without it leads to the confirm page first.
-     */
-    requiresPasswordConfirmation?: boolean;
     /**
      * Whether a run carries the version of the record as the page or the row showed it, which the
      * server compares with the record's current one before the action runs: a record action's in
@@ -14767,10 +14755,6 @@ export interface Table {
      */
     searchLabels?: string[];
     /**
-     * How the search matches the searchable columns, when not by the text that they contain.
-     */
-    searchMode?: SearchMode;
-    /**
      * Whether the search input searches only as it loses the focus or the user presses Enter,
      * rather than as the user types.
      */
@@ -14816,10 +14800,6 @@ export interface Table {
      * it, rather than returning to them.
      */
     withoutQueryPersistence?: boolean;
-    /**
-     * Whether the list offers no Views menu, though the panel keeps saved views.
-     */
-    withoutSavedViews?: boolean;
     /**
      * Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
      * as cards of label and value pairs.
@@ -15391,6 +15371,10 @@ export interface ScreenTable {
      */
     heading?: string;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
@@ -15398,10 +15382,6 @@ export interface ScreenTable {
      * How many records a page has.
      */
     per_page?: number;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15414,6 +15394,10 @@ export interface ScreenTable {
      * Columns apart by commas, each after a `-` for a descending order.
      */
     sort?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
     type: 'table';
     /**
      * How much of the screen's width it takes, all of it unless set.
@@ -15482,13 +15466,13 @@ export interface ScreenStat {
      */
     label: string;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15497,6 +15481,10 @@ export interface ScreenStat {
      * Words that each record matches.
      */
     search?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
 }
 /**
  * A chart of a resource's records, over time or by a column.
@@ -15542,13 +15530,13 @@ export interface ScreenChart {
      */
     last?: number;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15557,6 +15545,10 @@ export interface ScreenChart {
      * Words that each record matches.
      */
     search?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
     type: 'chart';
     /**
      * How much of the screen's width it takes, all of it unless set.
@@ -15867,13 +15859,6 @@ export type SidebarCollapsible = 'icon' | 'offcanvas' | 'none';
  */
 export type SubNavigationPosition = 'start' | 'end' | 'top';
 /**
- * The theme of the panel's pages, which the user menu's theme choice picks among.
- *
- * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
- * via the `definition` "ThemeMode".
- */
-export type ThemeMode = 'light' | 'dark' | 'system';
-/**
  * Where the user menu shows.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -15882,7 +15867,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type UserMenuPosition = 'sidebar' | 'topbar';
 
 /**
- * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
+ * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `pageHookProps` comes with each page that has such a hook, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
  */
 export interface HalogenContractV1Shared {
     [k: string]: unknown;
@@ -16292,10 +16277,6 @@ export interface Panel {
      */
     databaseNotifications?: DatabaseNotifications;
     /**
-     * The theme of a user who hasn't chosen one, the system's unless set.
-     */
-    defaultThemeMode?: ThemeMode;
-    /**
      * How much room the controls, rows and sections take: `comfortable` unless the panel sets
      * `compact`.
      */
@@ -16474,8 +16455,10 @@ export interface RenderHookComponent {
      */
     props: unknown;
     /**
-     * The key of the component's props in the optional shared prop `renderHookProps`, which the
-     * page asks for once the component shows, when each visit computes them for the user on the page.
+     * The key of the component's props when each visit computes them for the user on the page: in the shared
+     * prop `pageHookProps` for a hook above the page's content, which are `contentBefore`,
+     * `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, and in the optional shared prop
+     * `renderHookProps` for any other, which the page asks for once the component shows.
      */
     propsKey?: string;
     /**
@@ -16667,6 +16650,14 @@ export interface SharedProps {
         [k: string]: NavigationBadge;
     } | null;
     /**
+     * The props of the render hooks' components above the page's content that each visit computes for the user on the
+     * page, with its resource and its record, by their `propsKey`. A component scoped to resources or pages has props on
+     * those alone.
+     */
+    pageHookProps?: {
+        [k: string]: unknown;
+    };
+    /**
      * The panel, with the sidebar and the user menu of a member.
      */
     panel: Panel;
@@ -16676,9 +16667,8 @@ export interface SharedProps {
      */
     queuedRuns?: QueuedRun[] | null;
     /**
-     * The props of the render hooks' components that each visit computes for the user on the page,
-     * with its resource and its record, by their `propsKey`, once a page that shows one of them asks
-     * for them. A component scoped to resources has props on those resources' pages alone.
+     * The props of the other render hooks' components that each visit computes for the user on the
+     * page, by their `propsKey`, once a page that shows one of them asks for them. A component scoped to resources has props on those resources' pages alone.
      */
     renderHookProps?: {
         [k: string]: unknown;

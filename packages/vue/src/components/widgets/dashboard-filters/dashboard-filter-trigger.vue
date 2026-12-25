@@ -5,7 +5,7 @@ import { visit, type DashboardFiltersProps } from './props';
 import { Button } from '@/components/patterns/button';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { applied } from '@/components/widgets/dashboard-filters-loading';
+import { applied } from './filters-row';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 

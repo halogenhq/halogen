@@ -1,5 +1,5 @@
 name: Set up PHP
-description: Installs PHP and the versions that the composer.lock of the package, of The Forge and of Shop hold.
+description: Installs PHP and the versions that the composer.lock of the package, of The Forge, of Shop and of the plugins hold.
 inputs:
   php:
     description: The PHP release. The oldest that the package supports, by default.
@@ -25,3 +25,6 @@ runs:
     - shell: bash
       run: composer install --no-interaction --no-progress
       working-directory: php/examples/shop
+    - shell: bash
+      run: composer install --no-interaction --no-progress
+      working-directory: plugins

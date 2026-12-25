@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { waitFor } from '@testing-library/svelte';
 import { expect, it, vi } from 'vitest';
-import CodeEditorField from '@/components/fields/code-editor.svelte';
-import { RichEditorField } from '@/components/fields/rich-editor';
-import { base, controlled } from '@/test/fields';
+import BareCodeEditorField from '@/components/fields/code-editor.svelte';
+import { RichEditorField as BareRichEditorField } from '@/components/fields/rich-editor';
+import { base, controlled, framed } from '@/test/fields';
 import { part } from '@/test/parts';
+
+const RichEditorField = framed(BareRichEditorField);
+const CodeEditorField = framed(BareCodeEditorField);
 
 vi.mock('@halogenhq/core', async (original) => ({
     ...(await original<typeof import('@halogenhq/core')>()),

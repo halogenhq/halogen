@@ -10,7 +10,7 @@ import {
     type PagesShowProps,
 } from '@halogenhq/core';
 import { sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth, formPageWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -31,6 +31,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { Widgets } from '@/components/widgets/widget';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -96,12 +97,15 @@ export default function Show({
         (component) => isBuiltin(component) && component.component === 'Section' && component.aside,
     );
     // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-    // the column of the cards under it.
-    const hasFormCard = isProfile && !!endpoint && !hasAside && !hasWizard(components);
+    // the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+    const phone = useIsBelow('sm');
+    const hasFormCard =
+        !!endpoint && !hasWizard(components) && (isProfile ? !hasAside : isOneCard(page.form, operation));
+    const hasFooter = hasFormCard && (isProfile || !phone);
 
     const submit = (label?: string) =>
         endpoint && (
-            <SubmitButton ref={save} size={hasFormCard ? 'default' : 'lg'} pending={status.saving}>
+            <SubmitButton ref={save} size={hasFooter ? 'default' : 'lg'} pending={status.saving}>
                 {label ?? page.submitLabel ?? t('resources.form.save')}
             </SubmitButton>
         );
@@ -156,13 +160,15 @@ export default function Show({
                 <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: statusLine }}>
                     {hasFormCard ? (
-                        <div className={ASIDE_COLUMN}>
+                        <div className={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
                             <FormCard
                                 footer={
-                                    <>
-                                        {submit()}
-                                        {statusLine}
-                                    </>
+                                    hasFooter && (
+                                        <>
+                                            {submit()}
+                                            {statusLine}
+                                        </>
+                                    )
                                 }
                             >
                                 {fields}
@@ -173,7 +179,7 @@ export default function Show({
                     )}
                 </WizardActions>
                 <RenderHook hook="formEnd" />
-                {endpoint && !hasFormCard && !hasWizard(components) && (
+                {endpoint && !hasFooter && !hasWizard(components) && (
                     <FormActionsBar sticky className={cn(cardsWidth(components, operation), hasAside && ASIDE_COLUMN)}>
                         {submit()}
                         {statusLine}

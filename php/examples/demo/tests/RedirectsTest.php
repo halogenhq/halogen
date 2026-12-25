@@ -117,7 +117,7 @@ it("says under a post's heading which old links lead to it", function () {
     $page = "/admin/forge/posts/{$post->id}/edit";
     get($page)->assertSee('/vendor/redirects/redirects.css', escape: false);
     expect(hookedOn($page))->toContain('RedirectsNotice', 'BrokenLinksNotice')
-        ->and(hooksOf($page, 'Halogen/Resources/Edit')->json('props.renderHookProps'))->toContain([
+        ->and(data_get(get($page)->inertiaPage(), 'props.pageHookProps'))->toContain([
             'postPath' => '/read/',
             'oldLinks' => [$old],
             'kept' => 'Bài đổi tên vẫn giữ liên kết :path cũ.',

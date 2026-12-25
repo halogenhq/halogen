@@ -96,7 +96,7 @@ In Filament, a model without a policy is open to everyone who can use the panel,
 | `canAccessPanel()` on the user | :rust[The rule you pass to `Panel::new`]:go[The rule you pass to `halogen.NewPanel`]:php[The gate you pass to `accessFor`] |
 | A resource class | :rust[An `impl halogen::ResourceHooks` with `#[halogen::resource]`]:go[A function that returns `panels.NewResource[models.Product]()`]:php[A class that extends `Halogen\Resource`] |
 | `Select::make('category_id')->relationship('category', 'name')` | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name)`]:php[`Select::relationship($product->category->name)`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`]:php[A class that extends `Halogen\Action\Action`] |
+| `Action::make('ship')` | :rust[A type that implements `Action`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`]:php[A class that extends `Halogen\Action\Action`] |
 | `$get('featured')` in a closure | An [expression](../forms/conditional-fields.md), such as :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
 | `getEloquentQuery()` | :rust[`query`]:go[`Scope`, `QueryFunc`]:php[`query`] |
 | A plugin class | A [plugin](../plugins/index.md), registered with :rust[`plugin`]:go[`Plugins`]:php[`plugins`] |
@@ -116,6 +116,10 @@ In Filament, most methods accept a closure. In Halogen, the end of a method's na
 | Depending on the user | :rust[`visible_for`, with an ability]:go[`VisibleFor`, with an ability]:php[`visibleFor`, with an ability] |
 
 An expression runs in the browser as well as on the server, so the field appears at once, without a request. [Method Names](../reference/method-names.md) explains the other endings.
+
+:::php
+A method such as `required` takes no argument. PHP ignores one that you pass, so a field with `required(false)` is still required. PHPStan reports the call. Leave the method out instead.
+:::
 
 :::warning
 Only an ability protects a value. A field hidden in any other way is hidden from view, and its value is still sent to the browser.

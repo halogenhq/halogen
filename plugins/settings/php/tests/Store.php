@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Settings\Tests;
+
+use Halogen\Tenancy\Tenant;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @property int $id
+ * @property string $name
+ */
+final class Store extends Model implements Tenant
+{
+    public $timestamps = false;
+
+    protected $guarded = [];
+
+    public function tenantName(): string
+    {
+        return $this->name;
+    }
+}

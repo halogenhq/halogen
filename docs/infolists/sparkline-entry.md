@@ -19,9 +19,9 @@ A sparkline entry draws a small line of how something changes over time. For exa
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/sparkline_entry.rs#infolists/sparkline-entry/1]{meta='title="src/admin/resources/customers.rs" preview="Orders per month above a line with several peaks."'}
 
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/sparkline_entry.go#infolists/sparkline-entry/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/customer_resource.go#infolists/sparkline-entry/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/infolists/sparkline-entry.php#infolists/sparkline-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/SparklineEntry/CustomerResource.php#infolists/sparkline-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). A screen reader announces the lowest, the highest and the last value.
 

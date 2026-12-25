@@ -72,6 +72,9 @@
             "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/media-library/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it. Only the PHP
         // Forge's run needs `php`.
         "conformance/browser": {

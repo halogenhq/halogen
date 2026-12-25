@@ -24,11 +24,9 @@
     import { json } from '@codemirror/lang-json';
     import { Compartment } from '@codemirror/state';
     import { lineNumbers } from '@codemirror/view';
-    import { cspNonce, errorId, type CodeEditor, type FieldProps } from '@halogenhq/core';
+    import { cspNonce, type CodeEditor, type FieldProps } from '@halogenhq/core';
     import { minimalSetup } from 'codemirror';
     import { untrack } from 'svelte';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import { Field, FieldError } from '@/components/ui/field';
     import { InputGroup } from '@/components/ui/input-group';
     import { codeHighlighting } from '@/lib/code-highlight';
 
@@ -90,11 +88,6 @@
     $effect(() => view?.dispatch({ effects: [access.reconfigure(allowed), attributes.reconfigure(named)] }));
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    <InputGroup aria-disabled={disabled || undefined} class={disabled ? 'h-auto opacity-50' : 'h-auto'}>
-        <div {@attach start} class="min-h-32 w-full min-w-0 text-sm"></div>
-    </InputGroup>
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+<InputGroup aria-disabled={disabled || undefined} class={disabled ? 'h-auto opacity-50' : 'h-auto'}>
+    <div {@attach start} class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm"></div>
+</InputGroup>

@@ -97,6 +97,8 @@ import (
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	fileentry "shop/docs/infolists/file-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
+	colorentry "shop/docs/infolists/icon-entry/colors/admin"
+	imageentry "shop/docs/infolists/icon-entry/photos/admin"
 	infolistsindex "shop/docs/infolists/index/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	textentry "shop/docs/infolists/text-entry/admin"
@@ -124,6 +126,7 @@ import (
 	board "shop/docs/tables/board/admin"
 	calendar "shop/docs/tables/calendar/admin"
 	columnbasics "shop/docs/tables/column-basics/admin"
+	columncounts "shop/docs/tables/column-basics/counts/admin"
 	clientside "shop/docs/tables/custom-data/client-side/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
 	checkboxcolumn "shop/docs/tables/editable-cells/checkbox-column/admin"
@@ -144,6 +147,7 @@ import (
 	iconcolumn "shop/docs/tables/icon-column/admin"
 	colorcolumn "shop/docs/tables/icon-column/color-column/admin"
 	imagecolumn "shop/docs/tables/icon-column/image-column/admin"
+	imagephotos "shop/docs/tables/icon-column/image-column/photos/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
@@ -179,7 +183,7 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "conformance", "previ
 
 // Each previewed Go sample by its ID: the resource whose form, table or infolist it declares, or that lists its action.
 var scenes = map[string]func() resource{
-	"forms/layout/grid-and-flex-1":  customer(gridandflex.ContactForm),
+	"forms/layout/grid-and-flex-1":  func() resource { return gridandflex.Customers() },
 	"forms/layout/grid-and-flex-2":  product(gridandflex.NameAndSKUForm),
 	"forms/layout/grid-and-flex-4":  product(gridandflex.SidebarForm),
 	"forms/layout/fused-group-1":    customer(fusedgroup.LocationForm),
@@ -195,7 +199,7 @@ var scenes = map[string]func() resource{
 	"forms/layout/content-10":       order(content.RefundPolicyForm),
 	"forms/layout/content-11":       order(content.DeletionForm),
 	"forms/layout/content-12":       order(content.PackingStepsForm),
-	"forms/sections/1":              customer(sectionandfieldset.ContactForm),
+	"forms/sections/1":              func() resource { return sectionandfieldset.Customers() },
 	"forms/sections/5":              customer(sectionandfieldset.CompactForm),
 	"forms/sections/6":              customer(sectionandfieldset.SecondaryForm),
 	"forms/sections/7":              customer(sectionandfieldset.CollapsibleForm),
@@ -212,7 +216,7 @@ var scenes = map[string]func() resource{
 	"forms/sections/wizard-1":       order(wizard.OrderForm),
 	"forms/sections/wizard-2":       order(wizard.ReviewFirstForm),
 
-	"forms/checkbox-list/radio-3":                order(radio.Rates),
+	"forms/checkbox-list/radio-3":                func() resource { return radio.Orders() },
 	"forms/checkbox-list/radio-4":                order(radio.Shipping),
 	"forms/checkbox-list/radio-5":                order(radio.Wrapping),
 	"forms/checkbox-list/radio-default":          order(radio.StandardFirst),
@@ -221,7 +225,7 @@ var scenes = map[string]func() resource{
 	"forms/checkbox-list/radio-9":                order(radio.SingleRow),
 	"forms/checkbox-list/radio-10":               order(radio.StatusColumns),
 	"forms/checkbox-list/radio-11":               order(radio.DownColumns),
-	"forms/checkbox-list/toggle-buttons-3":       order(togglebuttons.OrderStatus),
+	"forms/checkbox-list/toggle-buttons-3":       func() resource { return togglebuttons.Orders() },
 	"forms/checkbox-list/toggle-buttons-default": product(togglebuttons.DraftFirst),
 	"forms/checkbox-list/toggle-buttons-4":       order(togglebuttons.GiftWrap),
 	"forms/checkbox-list/toggle-buttons-5":       customer(togglebuttons.Newsletters),
@@ -260,7 +264,7 @@ var scenes = map[string]func() resource{
 	"forms/repeater/28":                 order(repeater.ItemsForm),
 	"forms/repeater/30":                 category(repeater.ManualsForm),
 	"forms/repeater/join-rows":          supplier(suppliers.ProductsForm),
-	"forms/repeater/builder-1":          category(builder.PageForm),
+	"forms/repeater/builder-1":          func() resource { return builder.Categories() },
 	"forms/repeater/builder-columns":    category(builder.TwoColumnProductForm),
 	"forms/repeater/builder-labels":     category(builder.LabelledBlocksForm),
 	"forms/repeater/builder-previews":   category(builder.PreviewedBlocksForm),
@@ -272,7 +276,7 @@ var scenes = map[string]func() resource{
 	"forms/repeater/builder-collapsed":  category(builder.CollapsedBlocksForm),
 	"forms/repeater/builder-fixed":      category(builder.FixedBlocksForm),
 
-	"forms/toggle/checkbox-1":                               order(checkbox.GiftWrapForm),
+	"forms/toggle/checkbox-1":                               func() resource { return checkbox.Orders() },
 	"forms/toggle/checkbox-3":                               order(checkbox.WrappedByDefault),
 	"forms/date-time-picker/1":                              func() resource { return datetimepicker.Orders() },
 	"forms/date-time-picker/3":                              customer(datetimepicker.BirthdayForm),
@@ -290,7 +294,7 @@ var scenes = map[string]func() resource{
 	"forms/date-time-picker/time-picker-bounds":             order(timepicker.CourierHoursForm),
 	"forms/date-time-picker/time-picker-7":                  order(timepicker.NativeTimeForm),
 	"forms/date-time-picker/time-picker-3":                  order(timepicker.AfterWorkForm),
-	"forms/date-time-picker/date-range-picker-1":            product(daterangepicker.SalePeriodForm),
+	"forms/date-time-picker/date-range-picker-1":            func() resource { return daterangepicker.Products() },
 	"forms/date-time-picker/date-range-picker-3":            product(daterangepicker.SaleWindowForm),
 	"forms/date-time-picker/date-range-picker-end-labels":   product(daterangepicker.SaleEndsForm),
 	"forms/date-time-picker/date-range-picker-4":            product(daterangepicker.SaleHelpForm),
@@ -302,21 +306,21 @@ var scenes = map[string]func() resource{
 	"forms/date-time-picker/date-range-picker-minutes-step": product(daterangepicker.QuarterHourSaleForm),
 	"forms/date-time-picker/date-range-picker-calendar":     product(daterangepicker.SaleCalendarForm),
 	"forms/date-time-picker/date-range-picker-12":           product(daterangepicker.PricedSaleForm),
-	"forms/slider/1":                                        customer(slider.DiscountForm),
+	"forms/slider/1":                                        func() resource { return slider.Customers() },
 	"forms/slider/3":                                        customer(slider.DiscountRangeForm),
 	"forms/slider/4":                                        product(slider.StockLevelsForm),
-	"forms/icon-picker/1":                                   category(iconpicker.ShelfIconForm),
+	"forms/icon-picker/1":                                   func() resource { return iconpicker.Categories() },
 	"forms/icon-picker/only":                                category(iconpicker.GadgetIconForm),
 	"forms/icon-picker/default":                             category(iconpicker.PackageIconForm),
-	"forms/phone-input/1":                                   customer(phoneinput.PhoneForm),
+	"forms/phone-input/1":                                   func() resource { return phoneinput.Customers() },
 	"forms/phone-input/only":                                customer(phoneinput.DeliveryPhoneForm),
 	"forms/phone-input/national":                            customer(phoneinput.NationalPhoneForm),
-	"forms/slider/color-picker-1":                           category(colorpicker.AccentForm),
+	"forms/slider/color-picker-1":                           func() resource { return colorpicker.Categories() },
 	"forms/slider/color-picker-3":                           category(colorpicker.OklchAccentForm),
 	"forms/slider/color-picker-alpha":                       category(colorpicker.TranslucentAccentForm),
 	"forms/slider/color-picker-4":                           category(colorpicker.ShelfColorsForm),
 	"forms/slider/color-picker-5":                           category(colorpicker.BlueAccentForm),
-	"forms/tags-input/1":                                    customer(tagsinput.TagsForm),
+	"forms/tags-input/1":                                    func() resource { return tagsinput.Customers() },
 	"forms/tags-input/3":                                    product(tagsinput.KeywordsForm),
 	"forms/tags-input/suggestions":                          customer(tagsinput.SuggestedTagsForm),
 	"forms/tags-input/default":                              customer(tagsinput.WholesaleTagsForm),
@@ -325,7 +329,7 @@ var scenes = map[string]func() resource{
 	"forms/tags-input/7":                                    customer(tagsinput.ColoredTagsForm),
 	"forms/tags-input/9":                                    customer(tagsinput.OrderedTagsForm),
 	"forms/tags-input/10":                                   customer(tagsinput.MovableTagsForm),
-	"forms/tags-input/key-value-1":                          product(keyvalue.SpecificationsForm),
+	"forms/tags-input/key-value-1":                          func() resource { return keyvalue.Products() },
 	"forms/tags-input/key-value-labels":                     product(keyvalue.NamedSpecificationsForm),
 	"forms/tags-input/key-value-3":                          product(keyvalue.FixedSpecificationsForm),
 	"forms/tags-input/key-value-fixed-values":               product(keyvalue.LockedValuesForm),
@@ -342,7 +346,7 @@ var scenes = map[string]func() resource{
 	"forms/file-upload/links":                               product(fileupload.LinkedManualForm),
 	"forms/file-upload/without-deleting":                    product(fileupload.KeptManualForm),
 	"forms/file-upload/file-names":                          product(fileupload.OriginalNameForm),
-	"forms/text-input/textarea-1":                           order(textarea.OrderNotes),
+	"forms/text-input/textarea-1":                           func() resource { return textarea.Orders() },
 	"forms/text-input/textarea-3":                           order(textarea.FiveLines),
 	"forms/text-input/textarea-5":                           order(textarea.NarrowNotes),
 
@@ -370,7 +374,7 @@ var scenes = map[string]func() resource{
 	"actions/modals/5":                                          customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
 	"actions/modals/6":                                          productActions(modalsfooter.RestockOrActivate()),
 	"actions/placing-actions/2":                                 orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
-	"forms/checkbox-list/3":                                     customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/3":                                     func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/4":                                     customer(checkboxlist.EnumNewslettersForm),
 	"forms/checkbox-list/5":                                     customer(checkboxlist.SignedUpForm),
 	"forms/checkbox-list/6":                                     customer(checkboxlist.DescribedNewslettersForm),
@@ -382,7 +386,7 @@ var scenes = map[string]func() resource{
 	"forms/checkbox-list/bulk-toggleable":                       customer(checkboxlist.AllNewslettersForm),
 	"forms/checkbox-list/columns":                               customer(checkboxlist.TwoColumnsForm),
 	"forms/checkbox-list/grid-direction":                        customer(checkboxlist.DownColumnsForm),
-	"forms/expressions/1":                                       order(expressions.ShippedForm),
+	"forms/expressions/1":                                       func() resource { return expressions.Orders() },
 	"forms/expressions/filled":                                  product(expressions.SaleForm),
 	"forms/expressions/compare-fields":                          product(expressions.SalePriceForm),
 	"forms/expressions/count-gt":                                customer(expressions.NewslettersForm),
@@ -408,7 +412,7 @@ var scenes = map[string]func() resource{
 	"forms/text-input/34":                                       customer(textinput.CountryDefaultForm),
 	"forms/text-input/textarea-4":                               order(textarea.GrowingNotes),
 	"forms/text-input/textarea-11":                              order(textarea.Reception),
-	"forms/field-basics/1":                                      product(fieldbasics.ProductCode),
+	"forms/field-basics/1":                                      func() resource { return fieldbasics.Products() },
 	"forms/field-basics/2":                                      order(fieldbasics.OrderNumberForm),
 	"forms/field-basics/3":                                      product(fieldbasics.NameSectionForm),
 	"forms/field-basics/4":                                      customer(fieldbasics.InlinePhoneForm),
@@ -433,7 +437,7 @@ var scenes = map[string]func() resource{
 	"forms/index/2":                                             func() resource { return formsindex.Customers() },
 	"forms/index/form-state-1":                                  product(formstate.ProductCode),
 	"forms/form-actions/columns":                                order(formactions.NumberAndCopy),
-	"forms/rich-editor/1":                                       product(richeditor.DescriptionForm),
+	"forms/rich-editor/1":                                       func() resource { return richeditor.Products() },
 	"forms/rich-editor/3":                                       product(richeditor.ShortToolbarForm),
 	"forms/rich-editor/4":                                       product(richeditor.MenusForm),
 	"forms/rich-editor/5":                                       product(richeditor.PlainScriptForm),
@@ -441,16 +445,16 @@ var scenes = map[string]func() resource{
 	"forms/rich-editor/7":                                       product(richeditor.BrandColorsForm),
 	"forms/rich-editor/8":                                       product(richeditor.SizedDescriptionForm),
 	"forms/rich-editor/11":                                      product(richeditor.CardsForm),
-	"forms/rich-editor/code-editor-1":                           product(codeeditor.CodeForm),
+	"forms/rich-editor/code-editor-1":                           func() resource { return codeeditor.Products() },
 	"forms/rich-editor/code-editor-language":                    product(codeeditor.JSONForm),
 	"forms/rich-editor/code-editor-3":                           product(codeeditor.StructuredDataForm),
-	"forms/rich-editor/markdown-editor-1":                       order(markdowneditor.NotesForm),
+	"forms/rich-editor/markdown-editor-1":                       func() resource { return markdowneditor.Orders() },
 	"forms/rich-editor/markdown-editor-toolbar":                 order(markdowneditor.ShortToolbarForm),
 	"forms/rich-editor/markdown-editor-3":                       order(markdowneditor.NotesWithoutTablesForm),
 	"forms/rich-editor/markdown-editor-4":                       order(markdowneditor.SizedNotesForm),
 	"forms/rich-editor/markdown-editor-5":                       order(markdowneditor.PhotographedNotesForm),
 	"forms/rich-editor/markdown-editor-6":                       order(markdowneditor.GiftWrapNotesForm),
-	"forms/relationship-select/1":                               order(relationshipselect.CustomerForm),
+	"forms/relationship-select/1":                               func() resource { return relationshipselect.Orders() },
 	"forms/relationship-select/default":                         product(relationshipselect.AudioFirstForm),
 	"forms/relationship-select/4":                               product(relationshipselect.LinkedTagsForm),
 	"forms/relationship-select/5":                               product(relationshipselect.CategoryForm),
@@ -486,12 +490,12 @@ var scenes = map[string]func() resource{
 	"forms/text-input/20":                                       customer(textinput.CountryIconForm),
 	"forms/text-input/23":                                       product(textinput.GeneratedSlugForm),
 	"forms/text-input/24":                                       product(textinput.DollarsForm),
-	"forms/toggle/1":                                            product(toggle.FeaturedHelpForm),
+	"forms/toggle/1":                                            func() resource { return toggle.Products() },
 	"forms/toggle/3":                                            product(toggle.FeaturedForm),
 	"forms/toggle/5":                                            product(toggle.StarredForm),
 	"forms/toggle/6":                                            product(toggle.ColoredForm),
 	"forms/toggle/7":                                            product(toggle.LabelAboveForm),
-	"forms/validation/1":                                        product(validation.ProductForm),
+	"forms/validation/1":                                        func() resource { return validation.Products() },
 	"forms/validation/2":                                        order(validation.ShippedAtForm),
 	"forms/validation/required-with":                            product(validation.SaleForm),
 	"forms/validation/required-if-accepted":                     order(validation.GiftForm),
@@ -520,13 +524,13 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/5":                                    productInfolist(iconentry.StarredInfolist),
 	"infolists/icon-entry/6":                                    productInfolist(iconentry.InfoFeaturedInfolist),
 	"infolists/icon-entry/7":                                    productInfolist(iconentry.RedCrossInfolist),
-	"infolists/icon-entry/8":                                    orderInfolist(iconentry.OrderStatusInfolist),
+	"infolists/icon-entry/8":                                    func() resource { return iconentry.Orders() },
 	"infolists/icon-entry/9":                                    productInfolist(iconentry.FeaturedIconInfolist),
 	"infolists/icon-entry/10":                                   productInfolist(iconentry.MediumFeaturedInfolist),
 	"infolists/icon-entry/11":                                   customerInfolist(iconentry.ContactChannelsInfolist),
 	"infolists/icon-entry/image-entry-1":                        productInfolist(iconentry.PhotosInfolist),
 	"infolists/icon-entry/image-entry-4":                        productInfolist(iconentry.CoverInfolist),
-	"infolists/icon-entry/image-entry-5":                        productInfolist(iconentry.StoredPhotosInfolist),
+	"infolists/icon-entry/image-entry-5":                        func() resource { return imageentry.Products() },
 	"infolists/icon-entry/image-entry-7":                        productInfolist(iconentry.FallbackPhotoInfolist),
 	"infolists/icon-entry/image-entry-8":                        productInfolist(iconentry.RingedPhotosInfolist),
 	"infolists/image-entry/circular":                            productInfolist(iconentry.RoundPhotosInfolist),
@@ -534,14 +538,14 @@ var scenes = map[string]func() resource{
 	"infolists/image-entry/square":                              productInfolist(iconentry.SquarePhotosInfolist),
 	"infolists/image-entry/width":                               productInfolist(iconentry.WidePhotosInfolist),
 	"infolists/image-entry/wrap":                                productInfolist(iconentry.WrappedPhotosInfolist),
-	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
+	"infolists/icon-entry/color-entry-1":                        func() resource { return colorentry.Products() },
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
 	"infolists/icon-entry/stored":                               categoryInfolist(iconentry.ShelfIconInfolist),
 	"infolists/image-entry/openable":                            productInfolist(iconentry.OpenablePhotosInfolist),
-	"infolists/file-entry/manual":                               productInfolist(fileentry.ManualInfolist),
+	"infolists/file-entry/manual":                               func() resource { return fileentry.Products() },
 	"infolists/file-entry/list":                                 productInfolist(fileentry.PhotosInfolist),
 	"infolists/file-entry/file-names":                           productInfolist(fileentry.NamedManualInfolist),
-	"infolists/sparkline-entry/1":                               customerInfolist(iconentry.OrdersPerMonthInfolist),
+	"infolists/sparkline-entry/1":                               func() resource { return iconentry.Customers() },
 	"infolists/sparkline-entry/days":                            customerInfolist(iconentry.OrdersPerDayInfolist),
 	"infolists/sparkline-entry/sum":                             customerInfolist(iconentry.SpentPerMonthInfolist),
 	"infolists/sparkline-entry/color":                           customerInfolist(iconentry.GreenOrdersInfolist),
@@ -553,7 +557,7 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/progress-entry-6":                     customerInfolist(iconentry.LoyaltyInfolist),
 	"infolists/icon-entry/progress-entry-7":                     customerInfolist(iconentry.SpentInfolist),
 	"infolists/color-and-progress-entries/lower-is-better":      productInfolist(iconentry.MarginWarningInfolist),
-	"infolists/icon-entry/code-entry-1":                         productInfolist(iconentry.StructuredDataInfolist),
+	"infolists/icon-entry/code-entry-1":                         func() resource { return iconentry.Products() },
 	"infolists/code-and-key-value-entries/copyable":             productInfolist(iconentry.CopyableStructuredDataInfolist),
 	"infolists/icon-entry/key-value-entry-1":                    productInfolist(iconentry.SpecificationsInfolist),
 	"infolists/icon-entry/key-value-entry-4":                    productInfolist(iconentry.DetailedSpecificationsInfolist),
@@ -590,7 +594,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/32":                                   productInfolist(textentry.DescriptionInfolist),
 	"infolists/text-entry/attachments":                          productInfolist(textentry.IllustratedDescriptionInfolist),
 	"infolists/text-entry/33":                                   productInfolist(textentry.CategoryInfolist),
-	"infolists/text-entry/1":                                    customerInfolist(textentry.NameInfolist),
+	"infolists/text-entry/1":                                    func() resource { return textentry.Customers() },
 	"infolists/text-entry/without-wrap":                         orderInfolist(textentry.OneLineNotesInfolist),
 	"infolists/text-entry/clock-time":                           orderInfolist(textentry.DeliverAfterInfolist),
 	"infolists/text-entry/since":                                orderInfolist(textentry.PlacedAgoInfolist),
@@ -620,28 +624,28 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/icon-only":                              productTable(iconcolumn.IconsOnlyTable),
 	"tables/icon-column/11":                                     orderTable(iconcolumn.NotedTable),
 	"tables/icon-column/12":                                     orderTable(iconcolumn.OverdueTable),
-	"tables/sparkline-column/1":                                 customerTable(progresscolumn.OrdersPerMonthTable),
+	"tables/sparkline-column/1":                                 func() resource { return progresscolumn.Customers() },
 	"tables/sparkline-column/weeks":                             customerTable(progresscolumn.OrdersPerWeekTable),
 	"tables/sparkline-column/sum":                               customerTable(progresscolumn.SpentPerMonthTable),
 	"tables/sparkline-column/color":                             customerTable(progresscolumn.GreenOrdersTable),
 	"tables/sparkline-column/loaded":                            productTable(progresscolumn.ViewsTable),
-	"tables/board/1":                                            func() resource { return orders().Form(board.OrderForm).Table(board.OrdersTable) },
-	"tables/board/columns":                                      func() resource { return orders().Form(board.OrderForm).Table(board.OpenOrdersTable) },
-	"tables/board/colors":                                       func() resource { return orders().Form(board.OrderForm).Table(board.ColoredOrdersTable) },
-	"tables/board/icons":                                        func() resource { return orders().Form(board.OrderForm).Table(board.PicturedOrdersTable) },
+	"tables/board/1":                                            func() resource { return board.Orders() },
+	"tables/board/columns":                                      func() resource { return orders().Form(statusForm).Table(board.OpenOrdersTable) },
+	"tables/board/colors":                                       func() resource { return orders().Form(statusForm).Table(board.ColoredOrdersTable) },
+	"tables/board/icons":                                        func() resource { return orders().Form(statusForm).Table(board.PicturedOrdersTable) },
 	"tables/board/relationship":                                 func() resource { return products().Form(boardForm).Table(board.ProductsTable) },
-	"tables/calendar/1":                                         func() resource { return products().Form(calendar.ProductForm).Table(calendar.ProductsTable) },
-	"tables/calendar/end":                                       func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesTable) },
-	"tables/calendar/title":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesBySKUTable) },
-	"tables/calendar/color":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.GreenSalesTable) },
+	"tables/calendar/1":                                         func() resource { return calendar.Products() },
+	"tables/calendar/end":                                       func() resource { return products().Form(saleForm).Table(calendar.SalesTable) },
+	"tables/calendar/title":                                     func() resource { return products().Form(saleForm).Table(calendar.SalesBySKUTable) },
+	"tables/calendar/color":                                     func() resource { return products().Form(saleForm).Table(calendar.GreenSalesTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
 	"tables/icon-column/progress-column-6":                      productTable(progresscolumn.CostWarningTable),
 	"tables/icon-column/progress-column-9":                      customerTable(progresscolumn.SpentTable),
-	"tables/color-column/swatches":                              productTable(colorcolumn.Swatches),
+	"tables/color-column/swatches":                              func() resource { return colorcolumn.Products() },
 	"tables/icon-column/image-column-1":                         func() resource { return imagecolumn.Products() },
-	"tables/icon-column/image-column-3":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.DescribedPhotos(p)) }),
+	"tables/icon-column/image-column-3":                         func() resource { return imagephotos.Products() },
 	"tables/icon-column/image-column-7":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.PhotosOrPlaceholder(p)) }),
 	"tables/icon-column/image-column-8":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.SmallCover(p)) }),
 	"tables/icon-column/image-column-9":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.RoundStack(p)) }),
@@ -661,14 +665,14 @@ var scenes = map[string]func() resource{
 	"tables/text-column/text-formatting-currency":               orderTable(textformatting.OrderCurrency),
 	"tables/text-column/text-formatting-team":                   func() resource { return teamresource.Team().Table(textformatting.TeamPreferences) },
 	"tables/column-basics/1":                                    func() resource { return columnbasics.Customers() },
-	"tables/column-basics/2":                                    customerTable(columnbasics.OrdersTable),
+	"tables/column-basics/2":                                    func() resource { return columncounts.Customers() },
 	"tables/column-basics/3":                                    orderTable(columnbasics.TotalTable),
 	"tables/column-basics/4":                                    customerTable(columnbasics.YearTable),
 	"tables/column-basics/5":                                    orderTable(columnbasics.PlacedTable),
 	"tables/column-basics/6":                                    customerTable(columnbasics.EmailTable),
 	"tables/column-basics/12":                                   customerTable(columnbasics.AlignedOrdersTable),
-	"tables/icon-column/1":                                      func() resource { return iconcolumn.Orders() },
-	"tables/icon-column/3":                                      orderTable(iconcolumn.ThreeStatusesTable),
+	"tables/icon-column/1":                                      func() resource { return iconcolumn.StatusIcons() },
+	"tables/icon-column/3":                                      func() resource { return iconcolumn.Orders() },
 	"tables/icon-column/4":                                      orderTable(iconcolumn.PendingInAmberTable),
 	"tables/icon-column/5":                                      orderTable(iconcolumn.SmallIconsTable),
 	"tables/icon-column/6":                                      productTable(iconcolumn.FeaturedTable),
@@ -689,7 +693,7 @@ var scenes = map[string]func() resource{
 	"tables/custom-data/client-side-1":                          func() resource { return reordering.Categories().Table(clientside.CategoriesTable) },
 	"tables/reordering/1":                                       func() resource { return reordering.Categories() },
 	"tables/layout/5":                                           productTable(tablelayout.StockTable),
-	"tables/layout/heading":                                     productTable(tablelayout.CountTable),
+	"tables/layout/heading":                                     func() resource { return tablelayout.Products() },
 	"tables/layout/striped":                                     productTable(tablelayout.StripedTable),
 	"tables/layout/column-borders":                              productTable(tablelayout.BorderedTable),
 	"tables/layout/density":                                     productTable(tablelayout.ComfortableTable),
@@ -739,9 +743,9 @@ var scenes = map[string]func() resource{
 	"actions/modals/confirmation-4":                             orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
 	"actions/index/write-an-action-2":                           orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/field-basics/form-actions-4":                         product(formactions.SlugForm),
-	"forms/field-basics/form-actions-5":                         product(formactions.SKUForm),
+	"forms/field-basics/form-actions-5":                         func() resource { return formactions.Products() },
 	"tables/editable-cells/checkbox-column-1":                   func() resource { return checkboxcolumn.Products() },
-	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.Products() },
+	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.CopyableColors() },
 	"tables/icon-column/progress-column-1":                      func() resource { return progresscolumn.Products() },
 	"tables/icon-column/progress-column-5":                      productTable(progresscolumn.StockColorsTable),
 	"tables/icon-column/progress-column-7":                      productTable(progresscolumn.RunningLowTable),
@@ -895,7 +899,7 @@ var scenes = map[string]func() resource{
 	"tables/filters/without-deferred-filters":              orderTable(filterlayout.Immediate),
 	"tables/filters/filter-layout-5":                       orderTable(filterlayout.Modal),
 	"tables/filters/filter-layout-6":                       productTable(filterlayout.Inventory),
-	"tables/filters/query-builder-1":                       orderFilter(querybuilder.Rules),
+	"tables/filters/query-builder-1":                       func() resource { return querybuilder.Orders() },
 	"tables/query-builder/text":                            customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.AnyEmail(c)) }),
 	"tables/filters/query-builder-4":                       customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.Email(c)) }),
 	"tables/query-builder/number":                          productFilter(func(p *models.Product) *table.QueryBuilder { return ruled(querybuilder.Stock(p)) }),
@@ -904,7 +908,7 @@ var scenes = map[string]func() resource{
 	"tables/query-builder/select":                          orderFilter(func(o *models.Order) *table.QueryBuilder { return ruled(querybuilder.Stage(o)) }),
 	"tables/query-builder/relationship":                    customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.HasOrders(c)) }),
 	"tables/query-builder/nullable":                        customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.Region(c)) }),
-	"tables/grouping/1":                                    orderTable(grouping.OrdersTable),
+	"tables/grouping/1":                                    func() resource { return grouping.Orders() },
 	"tables/grouping/label":                                orderTable(grouping.ByDestination),
 	"tables/grouping/labels":                               orderTable(grouping.ByStage),
 	"tables/grouping/3":                                    orderTable(grouping.ByDay),
@@ -1405,6 +1409,16 @@ func productToolbar(actions ...action.Item) func() resource {
 			RecordActions().
 			ToolbarActions(actions...)
 	}
+}
+
+// A board writes the status through the form's field.
+func statusForm(o *models.Order) *form.Form {
+	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).Required())
+}
+
+// A calendar writes the start and the end of a sale through the form's fields.
+func saleForm(p *models.Product) *form.Form {
+	return form.New(form.NewDateTimePicker(&p.SaleStartsAt), form.NewDateTimePicker(&p.SaleEndsAt))
 }
 
 // A board writes the category through the form's field.

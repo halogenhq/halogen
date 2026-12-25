@@ -71,7 +71,7 @@ Use a typed argument for each relationship or operation.
 - Read through a relation with `TextColumn::relationship(Post::user, User::name)`. Bind a foreign key for input with `Select::relationship(Post::category_id, Category::name)`.
 - For `Repeater::has_many(Meetup::agenda_items)`, type the item form over the child. For `Repeater::belongs_to_many(User::categories, Category::name)`, the leading select chooses the related record and the rest of the item edits the join row. Check uniqueness, existence and the offered choices. Synchronize the links inside the owner's save transaction. See `form/fields/repeater_relationship.rs`.
 - Refer to an action by type, as in `suffix_action::<A>()` or `AiAccess::read().action::<Publish>()`. Use the panel type in a cross-panel URL such as `DraftResource::url_in::<Write>(ResourcePage::Index)`.
-- Accept query behavior through a closure. Compare `Tab::query_with`, `TernaryFilter::query` with `query_with`, `Sort::named` with `query_with` and `Table::search_with`. The caller's method name has no place on the wire.
+- Accept query behavior through a closure. Offer `scope` for a closure over the query alone and `query_with` for one that also takes the user, as `Tab` does. Compare `TernaryFilter::query` with `query_with`, `Sort::named` with `order_with` and `Table::search_with`. The caller's method name has no place on the wire.
 
 Add a useful `#[diagnostic::on_unimplemented]` to a bound a caller can miss. Show the supported declaration in the message and cover the failure in `rust/halogen/tests/ui/`. A macro argument error belongs at its span with a case in `rust/halogen-macros/tests/ui/`.
 

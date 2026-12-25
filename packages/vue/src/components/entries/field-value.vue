@@ -7,10 +7,18 @@ import {
     type SelectOption,
     type TextEntry,
 } from '@halogenhq/core';
+import { isBlank } from '@halogenhq/core/table';
 import type { TextFormat } from '@/components/columns/text-column';
 import { lazyPart } from '@/lib/lazy';
 
 type Shown = { component: EntryComponent; value: unknown };
+
+// A unit in words stands apart from its number, as in "14 min", and a symbol doesn't, as in "14%".
+function affixed(component: Extract<PresentedField, { component: 'TextInput' }>, value: unknown): unknown {
+    if (isBlank(value)) return value;
+    const { prefix = '', suffix = '' } = component;
+    return `${prefix}${String(value)}${/^\p{L}/u.test(suffix) ? '\u00a0' : ''}${suffix}`;
+}
 
 function chosen(
     component: { options?: SelectOption[]; optionGroups?: { options: SelectOption[] }[] },
@@ -38,6 +46,8 @@ function entryOf(component: PresentedField, value: unknown, optionLabel?: Option
     });
     const source = 'optionsSource' in component ? component.optionsSource : undefined;
     switch (component.component) {
+        case 'TextInput':
+            return text({}, affixed(component, value));
         case 'Select':
         case 'Radio':
         case 'ToggleButtons':
@@ -86,7 +96,6 @@ import { editorUrl } from '@halogenhq/core/rich-content';
 import { computed } from 'vue';
 import BrowserSuspense from '@/components/browser-suspense.vue';
 import { EntryView } from '@/components/entries/entry';
-import ReadOnlyText from '@/components/entries/read-only-text.vue';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // A View page without an infolist shows its form's fields this way, with no control, hint, placeholder or toolbar.
@@ -114,12 +123,7 @@ const editor = computed(() => {
 </script>
 
 <template>
-    <ReadOnlyText
-        v-if="component.component === 'TextInput' || component.component === 'Textarea'"
-        :component="component"
-        :value="value"
-    />
-    <BrowserSuspense v-else-if="editor">
+    <BrowserSuspense v-if="editor">
         <RichText v-slot="{ html }" v-bind="editor">
             <EntryView :component="shown.component" :value="html || null" />
         </RichText>

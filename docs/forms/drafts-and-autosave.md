@@ -93,13 +93,15 @@ If a save finds a wrong value, the form goes to the first one. It opens the [tab
 
 ## Keeping the buttons at the end of the form
 
-By default, the buttons stay at the bottom of the window. If a form is short, you may keep them below its fields using :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`]:php[`hasStickyFormActions`]:
+By default, the buttons stay at the bottom of the window. If a form is short, you may keep them at its end using :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`]:php[`hasStickyFormActions`]:
 
 ::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/categories.go#forms/drafts-and-autosave/1]{meta='title="admin/categories.go"'}
 
 ::include[../../php/examples/shop/docs/app/Forms/Saving/CategoryResource.php#forms/drafts-and-autosave/1]{meta='title="app/Admin/CategoryResource.php"'}
+
+If the whole form is one card, the buttons are in the footer of that card. The form of a [custom page](../panels/custom-pages.md) does the same without a setting, except on a phone, where its button stays at the bottom of the window.
 
 ## Testing an automatic save
 
@@ -118,6 +120,6 @@ For the other requests, see [testing resources](../testing/resources.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Automatic save | `autosave` on a resource | `Autosave` on a resource | `autosave` on a resource | Save the edit page after a pause. |
-| Buttons | `without_sticky_form_actions` on a resource | `WithoutStickyFormActions` on a resource | `hasStickyFormActions` on a resource | Keep the buttons below the fields. |
+| Buttons | `without_sticky_form_actions` on a resource | `WithoutStickyFormActions` on a resource | `hasStickyFormActions` on a resource | Keep the buttons at the end of the form. |
 | Warning | `without_unsaved_changes_alerts` on a panel | `WithoutUnsavedChangesAlerts` on a panel | `withoutUnsavedChangesAlerts` on a panel | Leave a changed form without a question. |
 | Encryption | `without_history_encryption` on a panel | `WithoutHistoryEncryption` on a panel | `withoutHistoryEncryption` on a panel | Keep drafts unencrypted in the history. |

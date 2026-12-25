@@ -1,0 +1,26 @@
+{
+    "name": "halogen/health",
+    "description": "The application's health checks on a page of a Halogen panel, over spatie/laravel-health.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "health", "monitoring"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-health"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-health": "^1.43"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Health\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Health\\HealthServiceProvider"]
+        }
+    }
+}

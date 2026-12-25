@@ -19,7 +19,7 @@ If your team plans by date, a calendar is easier to read than a list. It shows e
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/products.rs" preview="November 2026 with five products on the days that their sales start, two of them on November 27."'}
 
-::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/calendar/admin/resource.go#tables/calendar/1]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/app/Tables/Calendar/ProductResource.php#tables/calendar/1]{meta='title="app/Admin/ProductResource.php"'}
 
@@ -146,7 +146,7 @@ You may show the calendar of a resource on a [dashboard](../widgets/dashboards.m
 
 The resource's table must have a calendar of its own. The widget shows it across the width of the dashboard, to users who may list the records.
 
-You may narrow the records using :rust[`query_with`]:go[`Scope`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
+You may narrow the records using :rust[`scope`]:go[`Scope`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
 
 ## Available methods
 
@@ -166,5 +166,5 @@ You may narrow the records using :rust[`query_with`]:go[`Scope`]:php[`queryUsing
 |---|---|---|---|---|
 | Widget | `CalendarWidget::new` | `NewCalendarWidget` | `CalendarWidget` | Show the calendar of a resource. |
 | First view | `view` | `View` | `view` | Open on another view than the table's. |
-| Records | `query_with` | `Scope` | `queryUsing` | Narrow the records for good. |
+| Records | `scope` | `Scope` | `queryUsing` | Narrow the records for good. |
 | Filter | `filter` | `Filter` | `filter` | Set a filter to start with. |

@@ -18,9 +18,9 @@ A key-value field lets your team edit pairs of text in two columns. It suits dat
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/key_value.rs#forms/tags-input/key-value-1]{meta='title="src/admin/resources/products.rs" preview="A Specifications field with rows for Battery, Bluetooth and Weight."'}
 
-::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/products.go#forms/tags-input/key-value-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/tags-input/key-value/admin/resource.go#forms/tags-input/key-value-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/key-value.php#forms/tags-input/key-value-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/KeyValue/ProductResource.php#forms/tags-input/key-value-1]{meta='title="app/Admin/ProductResource.php"'}
 
 The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. :rust[The column's type is `Json<BTreeMap<String, String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[map[string]string]`, or a pointer to it.]:php[In your model, cast the column to `array`.]
 

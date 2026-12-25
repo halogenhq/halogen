@@ -32,7 +32,7 @@ final class HandlePanelRequests extends Middleware
         // It's the host's, for its own pages: it has no file of the panel's.
         config(['inertia.pages.ensure_pages_exist' => false]);
         // A browser's history keeps the pages of a user who logged out.
-        Inertia::encryptHistory($this->panel->encryptsHistory);
+        Inertia::encryptHistory($this->panel->security->encryptsHistory);
 
         $response = parent::handle($request, fn (Request $request): Response => $this->failure->answer($request, $next($request)));
         if ($request->hasHeader(Header::INERTIA) && $response instanceof RedirectResponse && ! $this->isHere($request, $response->getTargetUrl())) {

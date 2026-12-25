@@ -12,14 +12,16 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 | `halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.renderer::<React>()` |
 | `examples/demo` | The Forge, the reference application, with its Redirects plugin and the benchmark. It reads what every Forge shares from [`examples/forge`](../examples/forge/README.md) |
 | `examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
+| `../plugins/*/rust` | The [official plugins](../AGENTS.md#the-official-plugins)' crates, members of this workspace |
 
 ## Commands
 
 | Area | Command |
 |---|---|
-| Format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete`, `cargo deny check` |
+| Format and lints | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres`, `cargo machete . ../plugins`, `cargo deny check` |
 | Tests | `cargo test -p halogen --test parity`, `cargo test -p halogen-schema --test contract` for the contract, or any crate's. CI runs them with cargo-nextest. The compile-fail cases expect the errors of the toolchain that `rust-toolchain.toml` pins |
 | The Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
+| A plugin | `cargo test -p halogen-tags`, on SQLite or on `DATABASE_URL` |
 | Shop and the docs' samples | `cargo test -p halogen-shop` and `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` |
 
 Before a push that changes a crate, run `cargo fmt --all`, and `cargo clippy -p <crate> --all-targets -- -D warnings` in place of `cargo check`, which costs the same.

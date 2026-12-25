@@ -15,9 +15,9 @@ You add validation rules to the fields themselves. They apply when your team cre
 
 ::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/1]{meta='title="src/admin/resources/products.rs" preview="A Price of -5.00 with an error below it saying it must be at least 0."'}
 
-::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/validation/admin/resource.go#forms/validation/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Validation/ProductResource.php#forms/validation/1]{meta='title="app/Admin/ProductResource.php"'}
 
 If a value breaks a rule, nothing is saved and the error appears under the field. The server checks every rule. The browser checks many of them too, so your team often sees a mistake before sending the form.
 
@@ -283,7 +283,7 @@ To accept only some of the records, use :rust[`exists_in_where`]:go[`ExistsInWhe
 
 ## Using your own rules [#add-application-rules]
 
-You may add any Laravel rule to a field using :rust[`rule`]:go[`Rules`]:php[`rule`]. In this example, the text must be in capitals:
+You may add any Laravel rule to a field using :rust[`rule`]:go[`Rules`]:php[`rules`]. In this example, the text must be in capitals:
 
 ::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -364,7 +364,7 @@ The largest length, the largest number and the largest number of items share one
 :::php
 The largest length, the largest number and the largest number of items share the kind `RuleKind::Max`. The smallest ones share `RuleKind::Min`. If a field has two of them, your message replaces both.
 
-A rule added with `rule` has no kind. Write its message in the rule itself.
+A rule added with `rules` has no kind. Write its message in the rule itself.
 :::
 
 ## Checking a field as your team leaves it
@@ -395,7 +395,7 @@ These methods work on any field, except the one for lists:
 | Unique elsewhere | `unique_in`, `unique_in_where` | `UniqueIn`, `UniqueInWhere` | `uniqueIn`, `uniqueInWhere` | Refuse a value found in another model. |
 | Existing | `exists_in`, `exists_in_where` | `ExistsIn`, `ExistsInWhere` | `existsIn`, `existsInWhere` | Require a value found in another model. |
 | List | `distinct` | `Distinct` | `distinct` | Require a different value in each item. Only for a field inside a repeater or a builder. |
-| Laravel rules | `rule` | `Rules` | `rule` | Add a rule of Laravel or your own. |
+| Laravel rules | `rule` | `Rules` | `rules` | Add a rule of Laravel or your own. |
 | Name | `validation_attribute` | `ValidationAttribute` | `validationAttribute` | Change what messages call the field. |
 | Message | `validation_message` | `ValidationMessage` | `validationMessage` | Replace the message of a kind of rule. |
 | Timing | `live_validation`, `without_live_validation` | `LiveValidation`, `WithoutLiveValidation` | `liveValidation`, `withoutLiveValidation` | Check the field as someone leaves it, or on submission. |

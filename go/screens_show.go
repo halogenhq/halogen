@@ -34,7 +34,8 @@ var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":f
 	`"heading":{"type":"string","maxLength":120},` +
 	`"resource":{"type":"string","description":"A resource's slug, from describe-resources."},` +
 	`"parent":{"type":"string","description":"For a nested resource, the key of the parent record."},` +
-	`"read":{"type":"string","description":"One of the list's tabs or lenses, by name."},` +
+	`"tab":{"type":"string","description":"A tab from describe-resources, by name."},` +
+	`"lens":{"type":"string","description":"A lens from describe-resources, by name, in place of a tab."},` +
 	`"search":{"type":"string","maxLength":1000},` +
 	`"filters":{"type":"object","description":"Values by filter name, as list-records takes them."},` +
 	`"sort":{"type":"string","description":"A table's columns apart by commas, each after a - for a descending order."},` +
@@ -42,7 +43,7 @@ var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":f
 	`"columns":{"type":"array","items":{"type":"string"},"minItems":1,"description":"A table's columns, the list's own unless set."},` +
 	`"per_page":{"type":"integer","minimum":1,"maximum":50},` +
 	`"stats":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["label","resource","aggregate"],"properties":{` +
-	`"label":{"type":"string","minLength":1,"maxLength":120},"resource":{"type":"string"},"parent":{"type":"string"},"read":{"type":"string"},` +
+	`"label":{"type":"string","minLength":1,"maxLength":120},"resource":{"type":"string"},"parent":{"type":"string"},"tab":{"type":"string"},"lens":{"type":"string"},` +
 	`"search":{"type":"string","maxLength":1000},"filters":{"type":"object"},"aggregate":{"enum":["count","sum","avg","min","max"]},` +
 	`"column":{"type":"string"},"date":{"type":"string"},"days":{"type":"integer","minimum":1,"maximum":366}}}},` +
 	`"chart":{"enum":["line","bar","area","pie"]},` +
@@ -59,7 +60,7 @@ var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":f
 // screenTool is show-screen, which every run lists, with the widgets that the panel offers.
 func screenTool(offered []bind.Widget) assistant.ToolDefinition {
 	description := "Shows the user a screen of up to 12 parts, each a table, a row of stats, a chart, a record, a widget or a text, over the resources that describe-resources lists. " +
-		"A part carries a query, never data: a resource with its read, search and filters as list-records takes them, an aggregate (count, sum, avg, min or max) and its number column, " +
+		"A part carries a query, never data: a resource with its tab or lens, search and filters as list-records takes them, an aggregate (count, sum, avg, min or max) and its number column, " +
 		"and for a chart either a date column with an interval and how many buckets, or a column to group `by`. The answer gives each part's figures as the user sees them: quote those."
 	if len(offered) > 0 {
 		names := make([]string, len(offered))

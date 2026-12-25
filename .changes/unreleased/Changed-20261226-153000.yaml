@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** `Icon` draws only the icons that the server or an icon module gives. A component that picked a Lucide icon by its name must import it from its framework''s Lucide package. The bundles have 18,255 files fewer.'
+time: 2026-12-26T15:30:00.000000+07:00

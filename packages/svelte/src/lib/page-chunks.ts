@@ -1,16 +1,25 @@
 import {
+    BAND_FOLDS_BELOW,
+    countsBandChart,
+    isBandOpen,
     listOf,
     type Component,
     type InertiaPage,
     type Operation,
     type PageComponent,
+    type SharedProps,
     type Widget,
 } from '@halogenhq/core';
 import { chunks as controls, preload } from '@/components/form/form-chunks';
+import { isBelow } from '@/lib/use-breakpoint.svelte';
 import { isHalogenPage } from '@/lib/pages';
 
 // What only some of the panel's pages draw, each part from a chunk of its own.
 export const chunks = {
+    // The search and the list of shortcuts, which the layout starts once a page has drawn, so that the first letters typed
+    // find their field.
+    commandPalette: () => import('@/components/shell/command-palette/command-palette.svelte'),
+    shortcutSheet: () => import('@/components/shell/shortcut-sheet/shortcut-sheet.svelte'),
     // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
     statsOverview: () => import('@/components/widgets/stats-overview.svelte'),
     // A stat's range picker, on UI SDK's list box, which an overview without ranges never loads.
@@ -23,8 +32,6 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table.svelte'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.svelte'),
-    dashboardFilters: () => import('@/components/widgets/dashboard-filters.svelte'),
-    dashboardFilterTrigger: () => import('@/components/widgets/dashboard-filter-trigger.svelte'),
     headerActions: () => import('@/components/actions/page-header-actions.svelte'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.svelte'),
@@ -46,7 +53,7 @@ export const chunks = {
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
 type Drawn = { components: Component[] };
 
-const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => void } = {
+const starts: { [Name in PageComponent]?: (props: Props<Name> & SharedProps, url: string) => void } = {
     'Halogen/Auth/Login': ({ form }) => startForm(form),
     'Halogen/Auth/Register': ({ form }) => startForm(form),
     'Halogen/Auth/RequestPasswordReset': ({ form }) => startForm(form),
@@ -55,8 +62,6 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         if (!dashboard) return;
         startWidgets(dashboard.widgets);
         if (dashboard.headerActions?.length) void chunks.headerActions();
-        if (!dashboard.filters) return;
-        void (dashboard.filtersInModal ? chunks.dashboardFilterTrigger() : chunks.dashboardFilters());
         startForm(dashboard.filters);
     },
     'Halogen/Pages/Show': ({
@@ -77,8 +82,12 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },
-    'Halogen/Resources/Index': ({ resource, query, recordModal, headerWidgets, footerWidgets }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
+    'Halogen/Resources/Index': (props) => {
+        const { resource, query, recordModal, headerWidgets, footerWidgets } = props;
+        const band = resource && countsBandChart(resource.table, headerWidgets);
+        // While the window's class isn't known, the chart waits for the band to draw it.
+        const folded = band && !isBandOpen(props, isBelow(BAND_FOLDS_BELOW) ?? true) ? band : undefined;
+        startWidgets([...headerWidgets, ...footerWidgets].filter((widget) => widget !== folded));
         startLocales(resource?.table);
         if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();
         if (query?.layout === 'calendar') void chunks.tableCalendar();

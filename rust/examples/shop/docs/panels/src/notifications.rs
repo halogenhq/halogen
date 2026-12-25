@@ -5,13 +5,14 @@ pub mod return_feedback_action {
     use halogen::{Action, ActionDefinition, ActionResult, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct MarkAsShipped;
 
-    impl Action<OrderResource> for MarkAsShipped {
+    impl Action for MarkAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(

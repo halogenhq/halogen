@@ -20,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends Action<Post, SchedulePostInput> */
 final class SchedulePost extends Action implements FooterAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -47,9 +45,9 @@ final class SchedulePost extends Action implements FooterAction
         return new SchedulePostInput($parent instanceof PublishInput ? $parent->published_at : null);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $post, SchedulePostInput $input): ActionResult
     {
-        $record->forceFill(['stage' => Stage::Ready, 'published_at' => $input->publish_on, 'lock_version' => $record->lock_version + 1])->save();
+        $post->forceFill(['stage' => Stage::Ready, 'published_at' => $input->publish_on, 'lock_version' => $post->lock_version + 1])->save();
 
         return ActionResult::success(__('Scheduled'));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class Panel extends WireObject
 {
     /**
@@ -35,7 +36,6 @@ final readonly class Panel extends WireObject
         public array|Absent $creatableResources = Absent::Property,
         public string|Absent $darkModeBrandLogo = Absent::Property,
         public DatabaseNotifications|Absent $databaseNotifications = Absent::Property,
-        public ThemeMode|Absent $defaultThemeMode = Absent::Property,
         public EnvironmentIndicator|Absent $environment = Absent::Property,
         public Map|Absent $errorNotifications = Absent::Property,
         public GlobalSearch|Absent $globalSearch = Absent::Property,

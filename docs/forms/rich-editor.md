@@ -19,9 +19,9 @@ A rich editor lets your team format text as they would in a word processor. You 
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A Description editor holding a sentence with bold words and a list, under a toolbar of formatting buttons."'}
 
-::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/rich-editor/admin/resource.go#forms/rich-editor/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/RichEditor/ProductResource.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
 
@@ -296,10 +296,14 @@ The model needs a [resource](../resources/index.md) in the same panel. The edito
 The text stores the record's key and the name it had at that moment. If the record is renamed later, the mention keeps the old name.
 
 :::rust
-You may offer only some of the records using `query_with`. Your function receives the query and the user:
+You may offer only some of the records using `scope`. Your function receives the query:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/mentions-query]{meta='title="src/admin/resources/orders.rs"'}
+
+:::rust
+If the choice depends on the user, use `query_with`. Its function also receives the user.
+:::
 
 ## Inserting merge tags
 
@@ -397,7 +401,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Resizing | `resizable_images` | `ResizableImages` | `resizableImages` | Let the user resize images. |
 | Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | `withoutDeletingFilesWithRecord` | Keep images after their record. |
 | Custom blocks | `custom_block`, `CustomBlock` | `CustomBlock`, `NewCustomBlock`, `Icon`, `RenderFunc`, `PreviewFunc` | `customBlocks`, `CustomBlock` | Insert blocks of your own. |
-| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
+| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `scope`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
 | Merge tags | `merge_tags` | `MergeTags` | `mergeTags` | Insert values to fill in later. |
 | Collaboration | `collaborative` | `Collaborative` | `collaborative` | Write together. |
 | Extension | `extension`, `RichEditorExtension` | `Extension` | `extensions`, `RichContentExtension::make` | Add a TipTap extension. |

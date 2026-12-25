@@ -17,6 +17,7 @@
 </script>
 
 <script lang="ts">
+    import { clientSite } from '@halogenhq/core/ai-access';
     import { router } from '@inertiajs/svelte';
     import { untrack } from 'svelte';
     import { Narrowing, toggled } from '@/components/narrowing';
@@ -51,6 +52,7 @@
     }: OauthAuthorizeProps = $props();
     const t = useTranslator();
     const id = $props.id();
+    const site = $derived(clientSite(client));
     let ticked = $state.raw(untrack(() => scopes.map((scope) => scope.scope)));
     let chosenResources = $state.raw(untrack(() => (selectedResources.length > 0 ? selectedResources : null)));
     let chosenTenants = $state.raw(untrack(() => selectedTenants ?? null));
@@ -74,7 +76,18 @@
     </Avatar>
     <div class="flex min-w-0 flex-col">
         <span class="font-medium wrap-anywhere">{client.name}</span>
-        <span class="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
+        {#if site}
+            <a
+                href={site}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-fit text-sm wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+                {client.host}
+            </a>
+        {:else}
+            <span class="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
+        {/if}
     </div>
 </div>
 <p class="text-sm text-muted-foreground">{t('oauth.consent.host', { host: client.host })}</p>

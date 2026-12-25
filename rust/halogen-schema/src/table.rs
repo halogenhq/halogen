@@ -55,8 +55,8 @@ pub struct Table {
     /// rather than as the user types.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub search_on_blur: bool,
-    /// How the search matches the searchable columns, when not by the text that they contain.
-    #[serde(default, skip_serializing_if = "SearchMode::is_contains")]
+    /// How the search matches the searchable columns, which stays on the server.
+    #[serde(skip)]
     pub search_mode: SearchMode,
     /// The groups that the user may group the records by, `group=name`, each of which keeps its
     /// records together under a row of its own.
@@ -123,8 +123,9 @@ pub struct Table {
     /// placeholders of its rows at once, for a table whose query is slow.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub lazy_loaded: bool,
-    /// Whether the list offers no Views menu, though the panel keeps saved views.
-    #[serde(default, skip_serializing_if = "components::is_false")]
+    /// Whether the list offers no Views menu, though the panel keeps saved views. It stays on the
+    /// server, whose `savedViews` prop is `null`.
+    #[serde(skip)]
     pub without_saved_views: bool,
     /// How dense the rows are until the viewer chooses, compact without one.
     pub density: Option<TableDensity>,

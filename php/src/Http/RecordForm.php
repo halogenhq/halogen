@@ -280,7 +280,7 @@ final readonly class RecordForm
         if ($field->isTranslatable()) {
             return is_array($state) ? $state : null;
         }
-        $rules = [...$field->rules(), ...$this->rules->choices($field, new SubmittedForm($values, [], []))];
+        $rules = [...$field->validationRules(), ...$this->rules->choices($field, new SubmittedForm($values, [], []))];
         if (blank($state) || $this->validator->make([$field->name() => $state], [$field->name() => ['bail', ...$rules]])->fails()) {
             return null;
         }

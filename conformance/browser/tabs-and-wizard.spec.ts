@@ -97,3 +97,27 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await page.waitForURL(/\/admin\/forge\/issues\/\d+\/edit/);
     expect(precognition, 'the save itself is no Precognition request').toHaveLength(4);
 });
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test("the wizard's buttons stay at the end of the screen, the main one first", async ({ page, errors, run }) => {
+        errors.allow(/status of 422/);
+        await page.goto('/admin/forge/issues/create');
+        const next = page.getByRole('button', { name: 'Next' });
+        await expect(next, 'Next shows before the page scrolls').toBeInViewport({ ratio: 1 });
+
+        await page
+            .getByLabel('Number', { exact: true })
+            .fill(String(2_000_000 + (Number.parseInt(run, 36) % 1_000_000)));
+        const subject = page.getByLabel('Subject', { exact: true });
+        await subject.fill(`The Forge Weekly ${run}`);
+        await subject.press('Enter');
+        await page.waitForURL(/[?&]step=sections/);
+
+        await expect(next).toBeInViewport({ ratio: 1 });
+        await next.focus();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Back', exact: true }), 'Tab reaches Back').toBeFocused();
+    });
+});

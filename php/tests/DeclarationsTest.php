@@ -81,6 +81,7 @@ use Halogen\Tests\Fixtures\Desk\Byline;
 use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Faults\LedgerResource;
 use Halogen\Tests\Fixtures\Festival;
 use Halogen\Tests\Fixtures\Harbor;
 use Halogen\Tests\Fixtures\Models\Comment;
@@ -391,20 +392,7 @@ it('names the constructor where PHP leaves the arguments out of its errors', fun
 });
 
 it('names a resource that has no model', function () {
-    $nameless = new /** @extends Halogen\Resource<Post> */ class extends Resource
-    {
-        public function form(Columns $post): Form
-        {
-            return Form::make([]);
-        }
-
-        public function table(Columns $post): Table
-        {
-            return Table::make([]);
-        }
-    };
-
-    expect(fn () => $nameless->slug())->toThrow(LogicException::class, $nameless::class.' names no model. Declare it on the class, as in `protected string $model = ');
+    expect(fn () => (new LedgerResource)->slug())->toThrow(LogicException::class, LedgerResource::class.' names no model, and [App\Models\Ledger] is none. Declare it on the class, as in `protected string $model = Post::class;`.');
 });
 
 it('reports a model without a policy, and a policy that leaves out what the pages ask for', function () {

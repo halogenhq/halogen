@@ -192,7 +192,7 @@ To stop your team from clearing a value once it's set, use :rust[`without_select
 
 ### Choosing a related record
 
-You may let your team move a product to another category from the list. :rust[Pass the product's foreign key to `SelectColumn::relationship`, followed by the column that names a category:]:go[Start from the product's foreign key. Then pass the relationship to `Relationship`, followed by the name of the column that names a category:]:php[Pass the category's name, as in `$product->category->name`, to `SelectColumn::relationship`:]
+You may let your team move a product to another category from the list. :rust[Pass the product's foreign key to `SelectColumn::relationship`, followed by the column that names a category:]:go[Start from the product's foreign key. Then pass the relationship to `Relationship`, followed by a pointer to the field that names a category:]:php[Pass the category's name, as in `$product->category->name`, to `SelectColumn::relationship`:]
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/select_column.rs#tables/editable-cells/select-column-7]{meta='title="src/admin/resources/products.rs" preview="Two category selects, set to Headphones and Speakers."'}
 
@@ -206,7 +206,7 @@ The select offers the records that the category resource lists. They load when t
 - the user needs its :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] ability
 - the form needs a [relationship select](../forms/relationship-select.md) for the same value
 
-You can't add choices of your own to this select or disable some of them. If only some categories fit, limit them on the form's select with :rust[`query_with`]:go[`Scope`]:php[`queryUsing`]. :rust[The column still lists the others, but the server refuses them.]:go[The column still lists the others, but the server refuses them.]:php[The column then lists the same ones.]
+You can't add choices of your own to this select or disable some of them. If only some categories fit, limit them on the form's select with :rust[`scope`]:go[`Scope`]:php[`queryUsing`]. :rust[The column still lists the others, but the server refuses them.]:go[The column still lists the others, but the server refuses them.]:php[The column then lists the same ones.]
 
 ## Text inputs [#text-input-column]
 

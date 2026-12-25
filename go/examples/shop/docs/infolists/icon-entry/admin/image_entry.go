@@ -7,17 +7,6 @@ import (
 	"shop/models"
 )
 
-// StoredPhotosInfolist shows the photos that the public disk holds.
-func StoredPhotosInfolist(p *models.Product) *entries.Infolist {
-	return entries.New(
-		//#region infolists/icon-entry/image-entry-5
-		entries.NewImageEntry(&p.Images).
-			Alt("Photo of the product").
-			Disk("public"),
-		//#endregion infolists/icon-entry/image-entry-5
-	)
-}
-
 // CoverInfolist shows the first photo, which screen readers skip.
 func CoverInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(

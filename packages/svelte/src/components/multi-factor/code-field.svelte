@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { OneTimeCodeInput } from '@halogenhq/core';
+    import FieldFrame from '@/components/fields/field-frame.svelte';
     import OneTimeCodeInputField from '@/components/fields/one-time-code-input.svelte';
     import { useTranslator } from '@/lib/i18n';
 
@@ -18,11 +19,13 @@
     });
 </script>
 
-<OneTimeCodeInputField
-    id="mfa-code"
-    {component}
-    value={code}
-    {error}
-    {disabled}
-    onChange={(value: unknown) => (code = value == null ? '' : String(value))}
-/>
+<FieldFrame id="mfa-code" {component} value={code} {error} {disabled}>
+    <OneTimeCodeInputField
+        id="mfa-code"
+        {component}
+        value={code}
+        {error}
+        {disabled}
+        onChange={(value: unknown) => (code = value == null ? '' : String(value))}
+    />
+</FieldFrame>

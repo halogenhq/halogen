@@ -84,7 +84,7 @@ final class Textarea extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return ['string', ...$this->lengthRules(isNumber: false)];
     }

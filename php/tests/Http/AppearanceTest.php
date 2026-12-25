@@ -53,7 +53,7 @@ it('paints the look of the panel into its first page', function () {
         ->and((int) strpos($html, 'vendor/soft/theme.css'))->toBeLessThan((int) strpos($html, '<style'))
         ->and($props)->toMatchArray([
             'brandLogo' => '/logo.svg', 'darkModeBrandLogo' => '/logo-dark.svg', 'brandLogoHeight' => '1.75rem', 'brandLogoCollapsed' => '/mark.svg',
-            'density' => 'compact', 'defaultThemeMode' => 'dark', 'simplePageMaxContentWidth' => 'lg',
+            'density' => 'compact', 'simplePageMaxContentWidth' => 'lg',
             'environment' => ['color' => 'custom:teal', 'label' => 'testing'],
         ])
         ->and($props['icons'] ?? null)->toBe(['dashboardNavigationItem' => 'custom:shop-mark', 'userMenuLogoutButton' => 'custom:shop-sneaky', 'tablesSearchField' => 'binoculars'])

@@ -132,10 +132,17 @@ export function FilterIndicators({
                     filters={addable}
                     onAdd={add}
                     movesFocus={(filter) => !isOnOff(filter)}
-                    trigger={<Button variant="ghost" size="xs" className="text-muted-foreground" ref={addButton} />}
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            className="text-muted-foreground pointer-coarse:h-9"
+                            ref={addButton}
+                        />
+                    }
                 />
             )}
-            <Button variant="link" size="sm" className="h-6 px-1" onClick={onReset}>
+            <Button variant="link" size="sm" className="h-6 px-1 pointer-coarse:h-9" onClick={onReset}>
                 {t('table.filters.reset')}
             </Button>
         </FilterChips>

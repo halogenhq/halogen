@@ -49,7 +49,7 @@ Give the form and the table a function each, and pass their names to `Form` and 
 :::
 
 :::php
-Set `$model` to the class of your model. Laravel finds its [policy](../users/policies.md) as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
+A `CustomerResource` manages `App\Models\Customer`. If the names don't match, name the model in `$model`, as in `protected string $model = User::class;`. A plugin always does, since its models are its own. Laravel finds the [policy](../users/policies.md) of the model as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
 
 Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan which model it is, so it can report a column that doesn't exist or a field that can't hold its type.
 :::
@@ -62,10 +62,10 @@ If you already have a model, Halogen can write its resource for you. Run your mi
 
 :::rust
 ```sh
-laravel make:halogen-resource Customer --generate
+laravel make:halogen-resource Customer
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. Without this option, the form and the table start empty.
+Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. If the database can't be reached, it uses the model alone and tells you what is missing, such as the length of a text.
 :::
 
 :::go
@@ -102,13 +102,13 @@ The command writes the resource in `app/Admin`, for the `admin` panel. You may n
 To generate a resource for every model that doesn't have one, leave out the name and pass `--all`:
 
 ```sh
-laravel make:halogen-resource --all --generate
+laravel make:halogen-resource --all
 ```
 
 Halogen names each record by its `name` or `title` column. To use another one, such as the email address, pass it with `--record-title-attribute`:
 
 ```sh
-laravel make:halogen-resource Customer --generate --record-title-attribute email
+laravel make:halogen-resource Customer --record-title-attribute email
 ```
 
 Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).

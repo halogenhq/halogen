@@ -1,0 +1,26 @@
+{
+    "name": "halogen/settings",
+    "description": "Settings pages for a Halogen panel, over spatie/laravel-settings.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "settings"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-settings"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-settings": "^3.10"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Settings\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Settings\\SettingsServiceProvider"]
+        }
+    }
+}

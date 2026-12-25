@@ -26,7 +26,7 @@ These examples show how a few common lines look:
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`]:php[`label('SKU')`] |
 | `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple or a single field in an array]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewTextColumn(&o.Customer.Name)`]:php[`TextColumn::relationship($order->customer->name)`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
+| `Action::make('ship')` | :rust[A type that implements `Action`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`]:php[`callAction(MarkAsShipped::class, $order)`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
 | `getCreateAuthorizationResponse` | The :rust[`create`]:go[`Create`]:php[`create`] check of your policy |
@@ -41,7 +41,7 @@ These examples show how a few common lines look:
 | `filament:install --panels` | `halogen:install` |
 | `make:filament-user` | `make:halogen-user` |
 | `make:filament-panel` | :rust[`make:halogen-panel`]:go[`make:halogen-panel`]:php[`halogen:install warehouse`] |
-| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product --generate`]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
+| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product`, which always reads the model and its table]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
 | `make:filament-resource Category --simple` | :rust[`make:halogen-resource Category --simple`]:go[`make:halogen-resource Category --simple`]:php[`make:halogen-resource Category`, then return `true` from `isSimple`] |
 | `make:filament-relation-manager` | `make:halogen-relation-manager` |
 | `make:filament-page` | `make:halogen-page` |
@@ -144,14 +144,14 @@ A panel for several stores or teams uses these names. [Tenancy](../users/tenancy
 
 ## Resources
 
-:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationIcon`, is a method here. Only `$model` stays a property.] [Resource methods](resource-methods.md) lists the rest:
+:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationLabel`, is a method here. The icon, the group and the place in the sidebar are in the attribute `#[Navigation]`, and the address is in `#[Slug]`. Only `$model` stays a property, and a `PostResource` for `App\Models\Post` doesn't need it.] [Resource methods](resource-methods.md) lists the rest:
 
 | In Filament | In Halogen |
 |---|---|
 | `Resource`, `$model` | :rust[`#[halogen::resource]`, `model`, `policy`, `ResourceHooks`]:go[`panels.NewResource`, `Policy`]:php[`Resource`, `$model`] |
-| `$recordTitleAttribute`, `$slug` | :rust[`record_title_attribute`, `slug`]:go[`RecordTitleAttribute`, `Slug`]:php[`recordTitle`, `slug`] |
+| `$recordTitleAttribute`, `$slug` | :rust[`record_title_attribute`, `slug`]:go[`RecordTitleAttribute`, `Slug`]:php[`recordTitle`, `#[Slug]`] |
 | `$modelLabel`, `$pluralModelLabel` | :rust[`model_label`, `plural_model_label`]:go[`ModelLabel`, `PluralModelLabel`]:php[`modelLabel`, `pluralModelLabel`] |
-| `$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort` | :rust[`navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`]:php[`navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`] |
+| `$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort` | :rust[`navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`]:php[`navigationLabel`, and `#[Navigation]` for the icon, the group and the sort] |
 | `$navigationParentItem`, `$activeNavigationIcon` | :rust[`navigation_parent_item`, `navigation_active_icon`]:go[`NavigationParentItem`, `NavigationActiveIcon`]:php[`navigationParentItem`, `navigationActiveIcon`] |
 | `form` | :rust[`form`]:go[`Form`]:php[`form`] |
 | `table` | :rust[`table`]:go[`Table`]:php[`table`] |
@@ -188,7 +188,7 @@ These names belong to the pages you add beside your resources:
 
 | In Filament | In Halogen |
 |---|---|
-| `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` | :rust[`title`, `navigation_label`, `navigation_icon`, `navigation`]:go[`NewPage`, `NavigationLabel`, `NavigationIcon`, `WithoutNavigation`]:php[`title`, `navigationLabel`, `navigationIcon`, `hasNavigation`] |
+| `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` | :rust[`title`, `navigation_label`, `navigation_icon`, `navigation`]:go[`NewPage`, `NavigationLabel`, `NavigationIcon`, `WithoutNavigation`]:php[`title`, `navigationLabel`, `#[Navigation]`, `hasNavigation`] |
 | A page or dashboard of your own | :rust[`PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_ACTIVE_ICON`, `NAVIGATION_PARENT_ITEM`, `SHOULD_REGISTER_NAVIGATION`]:go[`NewCustomPage`, `NewDashboard`]:php[`Page`, `FormPage`, `CustomPage`, `Dashboard`] |
 | `getHeaderWidgets`, `getFooterWidgets` | :rust[`header_widgets`, `footer_widgets`]:go[`HeaderWidgets`, `FooterWidgets`]:php[`headerWidgets`, `footerWidgets`] |
 | `getRecordSubNavigation` | :rust[`record_sub_navigation`, `SubNavigation`]:go[`RecordSubNavigation`, `NewSubNavigation`]:php[`recordSubNavigation`, `SubNavigationPage`] |
@@ -238,7 +238,7 @@ These methods react to what the user types and check it:
 | `live(onBlur: true)`, `live(debounce: 500)` | :rust[`live_on_blur`, `live_debounced`]:go[`LiveOnBlur`, `LiveDebounced`]:php[`liveOnBlur`, `liveDebounced`] |
 | `suffixAction` | :rust[`suffix_action`]:go[`SuffixAction`, `action.NewFormAction`]:php[`suffixAction`, with a class that extends `FormAction`] |
 | `unique(ignoreRecord: true)` | :rust[`unique`]:go[`Unique`]:php[`unique`] |
-| `rules`, `regex` | :rust[`rules`, `regex`, `min_length`]:go[`Rules`, `Regex`, `MinLength`, `RulesFunc`]:php[`rule`, `regex`, `minLength`] |
+| `rules`, `regex` | :rust[`rules`, `regex`, `min_length`]:go[`Rules`, `Regex`, `MinLength`, `RulesFunc`]:php[`rules`, `regex`, `minLength`] |
 
 ## Tables
 
@@ -248,7 +248,7 @@ These names belong to the columns and rows of a table:
 |---|---|
 | `TextColumn`, `searchable`, `sortable` | :rust[`TextColumn`, `searchable`, `sortable`]:go[`NewTextColumn`, `Searchable`, `Sortable`]:php[`TextColumn`, `searchable`, `sortable`] |
 | `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewTextColumn(&o.Customer.Name)`]:php[`TextColumn::relationship`] |
-| `badge`, `color`, `icon` | :rust[`badge`, `labels`, `colors`, `icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
+| `badge`, `color`, `icon` | :rust[`badge`, `enum_labels`, `enum_colors`, `enum_icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
 | `money`, `dateTime`, `since` | :rust[`money("USD")`, `date_time`, `since`]:go[`Money("USD")`, `DateTime`, `Since`]:php[`money('USD')`, `dateTime`, `since`] |
 | `counts` | :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`] |
 | `color`, `description` | :rust[`color_with`, `description_with`]:go[`ColorFunc`, `DescriptionFunc`]:php[`colorUsing`, `description`, `descriptionUsing`] |
@@ -268,9 +268,9 @@ These methods decide which records a table shows and in which order:
 | `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`], with `search_columns[name]` in the address |
 | `searchUsing`, `Scout` | :rust[`search_mode`, `SearchMode::FullText`, `SearchMode::Trigram`, `search_with`, `search_engine`]:go[`SearchMode`, `SearchModeFullText`, `SearchModeTrigram`, `SearchFunc`]:php[`searchMode`, `SearchMode::FullText`, `SearchMode::Trigram`, `searchUsing`, `searchEngine`] |
 | `defaultSort` | :rust[`default_sort_by`, `Sort::desc`]:go[`DefaultSort`]:php[`defaultSort`, `defaultSortBy`] |
-| `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `OrderFunc`, `DefaultSortBy`]:php[`Sort::using`] |
+| `sortable` | :rust[`Sort::named`, `order_with`]:go[`NewNamedSort`, `OrderFunc`, `DefaultSortBy`]:php[`Sort::using`] |
 | `groups`, `defaultGroup` | :rust[`groups`, `Group`, `labels`, `default_group`]:go[`Groups`, `NewGroup`, `Labels`, `DefaultGroup`]:php[`groups`, `Group`, `labels`, `defaultGroup`] |
-| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `Scope`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
+| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `scope`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `Scope`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
 | `paginated`, `paginationMode` | :rust[`paginated`, `cursor_paginate`, `simple_paginate`]:go[`Paginated`, `CursorPaginate`, `SimplePaginate`]:php[`paginated`, `cursorPaginate`, `simplePaginate`] |
 | `maxSelectableRecords`, `selectCurrentPageOnly` | :rust[`max_selectable_records`, `select_current_page_only`]:go[`MaxSelectableRecords`, `SelectCurrentPageOnly`]:php[`maxSelectableRecords`, `selectCurrentPageOnly`] |
 | `poll('10s')` | :rust[`poll(Duration::from_secs(10))`]:go[`Poll(10 * time.Second)`]:php[`poll(10)`] |
@@ -290,7 +290,7 @@ These filters narrow a table:
 | `SelectFilter`, `relationship` | :rust[`SelectFilter::relationship`]:go[`NewRelationshipSelectFilter`]:php[`SelectFilter::relationship`] |
 | A range of dates | :rust[`DateFilter`]:go[`NewDateFilter`]:php[`DateFilter`] |
 | `TrashedFilter` | :rust[`TrashedFilter`]:go[`NewTrashedFilter`]:php[`TrashedFilter`] |
-| `Filter`, `query` | :rust[`QueryFilter`, `query_with`]:go[`NewQueryFilter`, `Scope`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
+| `Filter`, `query` | :rust[`QueryFilter`, `scope`, `query_with`]:go[`NewQueryFilter`, `Scope`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
 | `QueryBuilder`, `constraints` | :rust[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`]:go[`NewQueryBuilder`, `Constraints`, `NewTextConstraint`, `NewNumberConstraint`]:php[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`] |
 | `filtersLayout`, `deferFilters` | :rust[`filters_layout`, `FiltersLayout::AboveContent`, `defer_filters`]:go[`FiltersLayout`, `FiltersLayoutAboveContent`, `DeferFilters`]:php[`filtersLayout`, `FiltersLayout::AboveContent`, `deferFilters`] |
 
@@ -311,7 +311,7 @@ A view page shows these entries:
 
 | In Filament | In Halogen |
 |---|---|
-| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
+| `Action`, `action` | :rust[`Action`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
 | `schema` | :rust[`Input`, `schema`]:go[`action.Definition`, `Schema`]:php[`Input`, and `schema` in `definition`] |
 | `recordActions`, `toolbarActions` | :rust[`record_actions`, `toolbar_actions`]:go[`RecordActions`, `ToolbarActions`]:php[`recordActions`, `toolbarActions`] |
 | `getHeaderActions` | :rust[`index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions`]:go[`IndexHeaderActions`, `CreateHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`]:php[`indexHeaderActions`, `createHeaderActions`, `editHeaderActions`, `viewHeaderActions`] |
@@ -336,7 +336,7 @@ These names belong to a dashboard and what it shows:
 
 | In Filament | In Halogen |
 |---|---|
-| `Dashboard` | :rust[`dashboard`]:go[`NewDashboard`]:php[`Dashboard`, whose empty `slug` makes it the home page] |
+| `Dashboard` | :rust[`dashboard`]:go[`NewDashboard`]:php[`Dashboard`, whose empty `#[Slug('')]` makes it the home page] |
 | `Dashboard::getTitle` | :rust[`PanelPage::title`]:go[`Title`]:php[`title`] |
 | `HasFiltersForm`, `filtersForm` | :rust[`Filters`, `filters`]:go[`NewDashboard`, `Filters`]:php[`filtersForm`, with a class for `$filters`] |
 | `StatsOverviewWidget`, `Stat` | :rust[`StatsOverviewWidget`, `Stat::new`, `Stat::of`, `count`]:go[`NewStatsOverview`, `NewStat`, `NewStatAggregate`, `Count`, `Sum`]:php[`StatsOverviewWidget`, `Stat::make`, `Stat::count`, `Stat::sum`] |

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { BreadcrumbItem, NavigationGroup, Panel } from '@halogenhq/core';
+import type { BreadcrumbItem, NavigationGroup, Panel, RenderHookProps } from '@halogenhq/core';
+import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/vue3';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
@@ -131,18 +132,22 @@ describe('the page heading', () => {
         },
     );
 
-    it('keeps the skip link working while the heading waits for its notice', async () => {
+    it('draws with the props that a notice beside it computed, without a request', async () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        const { rerender } = await renderLayout('/admin/categories/1/edit', {
-            renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'notice', propsKey: 'notice', props: null }],
-        });
-        expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['renderHookProps'] }));
-        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-        await fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
-        expect(document.activeElement?.getAttribute('aria-busy')).toBe('true');
-        showPage('/admin', { ...page.props, renderHookProps: {} });
-        await rerender(() => h(AppLayout, { title: 'Categories' }, () => h('p', null, 'Content')));
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+        registerHalogenComponent('Notice', () =>
+            Promise.resolve({
+                default: ({ props }: RenderHookProps<{ count: number }>) => h('p', null, `${props.count} old links`),
+            }),
+        );
+        await renderLayout(
+            '/admin/categories/1/edit',
+            { renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'Notice', propsKey: '0', props: null }] },
+            null,
+            { pageHookProps: { 0: { count: 2 } } },
+        );
+        expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+        expect(await screen.findByText('2 old links')).toBeTruthy();
+        expect(reload).not.toHaveBeenCalled();
     });
 });
 
@@ -409,27 +414,6 @@ describe("the page's name in the top bar", () => {
         expect(action().closest('[data-page-actions-bar]')).toBeTruthy();
         await report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
         expect(action().closest('[data-halogen-page-header]')).toBeTruthy();
-    });
-
-    it("leaves the page's actions out of a phone's bar while the heading waits for its notice", async () => {
-        vi.spyOn(router, 'reload').mockImplementation(() => {});
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        const notice = {
-            hook: 'pageHeaderHeadingAfter',
-            component: 'notice',
-            propsKey: 'notice',
-            props: null,
-        } as const;
-        await renderLayout(
-            '/admin/categories',
-            { renderHooks: [notice] },
-            null,
-            {},
-            [],
-            h('button', null, 'New category'),
-        );
-        await report(above);
-        expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
     });
 
     it('stays out beside the open sidebar, whose item names the page', async () => {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class Visibility extends WireObject
 {
     /** @param  list<Operation>|Absent  $hiddenOn */

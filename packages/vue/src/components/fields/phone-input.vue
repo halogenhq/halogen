@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { errorId, textValue, type PhoneInput } from '@halogenhq/core';
+import { textValue, type PhoneInput } from '@halogenhq/core';
 import { formatPhone, movePhone, readPhone } from '@halogenhq/core/phone';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import PhoneCountry from '@/components/fields/phone-country.vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { useTypedText } from '@/components/fields/use-typed-text';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { elementOf } from '@/lib/element-of';
 
@@ -50,38 +48,33 @@ function move(next: string) {
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <InputGroup ref="group" :aria-disabled="disabled || undefined">
-            <InputGroupAddon align="inline-start">
-                <PhoneCountry
-                    :countries="component.countries"
-                    :country="country"
-                    :with-calling-code="component.format === 'national'"
-                    :locked="disabled || !!component.readOnly"
-                    :anchor="elementOf(group) ?? undefined"
-                    @change="move"
-                />
-            </InputGroupAddon>
-            <InputGroupInput
-                :id="id"
-                :name="component.name"
-                type="tel"
-                dir="ltr"
-                :value="text"
-                :required="component.required"
-                :disabled="disabled"
-                :read-only="component.readOnly ?? undefined"
-                :placeholder="component.placeholder ?? undefined"
-                :autocomplete="component.autocomplete ?? 'tel'"
-                class="tabular-nums rtl:text-end"
-                :aria-invalid="!!error"
-                :aria-describedby="ariaDescribedBy"
-                @value-change="type"
-                @blur="settle"
+    <InputGroup ref="group" :aria-disabled="disabled || undefined">
+        <InputGroupAddon align="inline-start">
+            <PhoneCountry
+                :countries="component.countries"
+                :country="country"
+                :with-calling-code="component.format === 'national'"
+                :locked="disabled || !!component.readOnly"
+                :anchor="elementOf(group) ?? undefined"
+                @change="move"
             />
-        </InputGroup>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+        </InputGroupAddon>
+        <InputGroupInput
+            :id="id"
+            :name="component.name"
+            type="tel"
+            dir="ltr"
+            :value="text"
+            :required="component.required"
+            :disabled="disabled"
+            :read-only="component.readOnly ?? undefined"
+            :placeholder="component.placeholder ?? undefined"
+            :autocomplete="component.autocomplete ?? 'tel'"
+            class="tabular-nums rtl:text-end"
+            :aria-invalid="!!error"
+            :aria-describedby="ariaDescribedBy"
+            @value-change="type"
+            @blur="settle"
+        />
+    </InputGroup>
 </template>

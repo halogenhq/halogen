@@ -9,7 +9,6 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\ResourceAction;
 use Halogen\Schema\Icon;
@@ -21,8 +20,6 @@ use Halogen\Schema\Icon;
  */
 final class CancelUnpaidOrders extends ResourceAction
 {
-    protected string $model = Order::class;
-
     public function __construct(private readonly OrderResource $orders) {}
 
     public function ability(): string
@@ -35,7 +32,7 @@ final class CancelUnpaidOrders extends ResourceAction
         return $action->label('Cancel unpaid orders')->icon(Icon::CircleX)->requiresConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $count = $this->orders->scopedQuery()
             ->where('status', OrderStatus::Pending)

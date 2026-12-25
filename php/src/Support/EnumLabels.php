@@ -9,6 +9,7 @@ use Halogen\Eloquent\Column;
 use Halogen\HasLabel;
 use Halogen\I18n\Words;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /** @internal */
 final class EnumLabels
@@ -34,9 +35,14 @@ final class EnumLabels
     {
         $labels = [];
         foreach ($cases as $case) {
-            $labels[$case->value] = $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
+            $labels[$case->value] = self::label($case);
         }
 
         return $labels;
+    }
+
+    public static function label(UnitEnum $case): string
+    {
+        return $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
     }
 }

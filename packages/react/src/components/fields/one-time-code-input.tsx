@@ -1,7 +1,5 @@
-import { errorId, textValue, type FieldProps, type OneTimeCodeInput } from '@halogenhq/core';
+import { textValue, type FieldProps, type OneTimeCodeInput } from '@halogenhq/core';
 import { useEffect, useRef } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 
 // With `submitOnCompletion` the form submits after the store holds the whole code.
@@ -18,8 +16,7 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
     }, [code, id, length]);
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <InputOTP
                 id={id}
                 name={name}
@@ -50,8 +47,6 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
                     </InputOTPGroup>
                 ))}
             </InputOTP>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

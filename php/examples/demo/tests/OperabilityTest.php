@@ -132,7 +132,7 @@ it('counts no rows to tell that it is ready', function () {
         $sql .= "{$query->sql}\n";
     });
     get('/admin/ready')->assertNoContent();
-    expect($sql)->not->toBe('')->not->toContain('count(');
+    expect($sql)->not->toBeEmpty()->and($sql)->not->toContain('count(');
 });
 
 it('advises a production application to cache what it boots', function () {

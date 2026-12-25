@@ -41,7 +41,8 @@ enum ArgumentType
             self::Selection => ['type' => 'object', 'properties' => [
                 'keys' => ['type' => 'array', 'items' => self::KEY],
                 'all' => ['type' => 'boolean'],
-                'read' => ['type' => 'string', 'description' => "A read named by describe-resources: one of the list's tabs or lenses."],
+                'tab' => ['type' => 'string', 'description' => 'A tab from describe-resources, by name.'],
+                'lens' => ['type' => 'string', 'description' => 'A lens from describe-resources, by name, in place of a tab.'],
                 'search' => ['type' => 'string', 'maxLength' => self::LONGEST_SEARCH, 'description' => 'Words that each record matches.'],
                 'filters' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Values by filter name, following the schemas in describe-resources.'],
                 'except' => ['type' => 'array', 'items' => self::KEY],

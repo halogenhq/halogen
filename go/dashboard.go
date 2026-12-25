@@ -459,6 +459,7 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	panel.enterPage(r, schema.PageComponentDashboard)
 	widgets := d.boundWidgets
 	data := inertia.Props{}
 	shown, err := panel.widgetProps(r, widgets, bind.WidgetRun{Filters: filters}, data)

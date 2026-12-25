@@ -20,9 +20,8 @@ use crate::table::columns::{CellStates, Loader, related_loader};
 use crate::table::{Column, ColumnSpec, HostFilter, Loaded, Stored, TableColumn, column};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
-/// a location. The component receives the field's props with `Props` as `component.props`, and
-/// the field's state, the JSON of its [`Value`](Self::Value), which it writes back for the form to
-/// decode.
+/// a location. The component receives `Props` as `props`, and the field's state, the JSON of its
+/// [`Value`](Self::Value), which it writes back for the form to decode.
 ///
 /// ```ignore
 /// #[derive(Serialize)]
@@ -119,7 +118,7 @@ fn json_schema_of<T: JsonSchema>() -> Schema {
 }
 
 /// A table column whose cells are a component of the host's asset module, which receives the
-/// cell's value and record, and `Props` as `column.props`, as [`CustomField`] describes.
+/// cell's value and record, and `Props` as `props`, as [`CustomField`] describes.
 pub trait CustomColumn: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
@@ -185,7 +184,7 @@ pub trait CustomColumn: 'static {
 }
 
 /// An entry that is a component of the host's asset module, which receives the record's value and
-/// `Props` as `component.props`, as [`CustomField`] describes.
+/// `Props` as `props`, as [`CustomField`] describes.
 pub trait CustomEntry: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
@@ -251,9 +250,8 @@ pub trait CustomEntry: 'static {
 }
 
 /// A table filter whose control is a component of the host's asset module, such as a map on which
-/// the user picks a place and a distance. The component receives the filter's schema with `Props`
-/// as `filter.props` and the filter's value, and writes back the [`Value`](Self::Value) as an object
-/// of its fields, which the list's query string carries as `filter[name][key]=value`.
+/// the user picks a place and a distance. The component receives `Props` as `props` and the
+/// filter's value, and writes back the [`Value`](Self::Value) as an object of its fields, which the list's query string carries as `filter[name][key]=value`.
 ///
 /// ```ignore
 /// #[derive(Input, Serialize, Deserialize)]
@@ -305,8 +303,7 @@ pub trait CustomFilter: 'static {
 
 /// A layout whose component of the host's asset module draws the components it holds, each of which
 /// the panel renders in a slot that the component places, such as a card with a stamp in its corner.
-/// The component receives the layout's schema with `Props` as `component.props`, and its children as
-/// slots, in their order.
+/// The component receives `Props` as `props`, and its children as slots, in their order.
 ///
 /// ```ignore
 /// pub struct Postcard;

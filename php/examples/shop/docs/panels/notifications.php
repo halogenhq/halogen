@@ -11,9 +11,10 @@ use Halogen\Schema\Status;
 
 return [
     'panels/notifications/reference-1' => function (): Notification {
-        // #region panels/notifications/reference-1
-        return Notification::make('Saved');
-        // #endregion panels/notifications/reference-1
+        /** @var Notification $saved */
+        $saved = require __DIR__.'/saved.php';
+
+        return $saved;
     },
     'panels/notifications/reference-2' => function (): Notification {
         // #region panels/notifications/reference-2

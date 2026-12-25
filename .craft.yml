@@ -1,5 +1,5 @@
-# One product version for the npm packages, the crates and the Go module (D8). The release workflow
-# (.github/workflows/release.yml) runs `craft prepare` and `craft publish`; Craft's docs are at
+# One product version for the npm packages, the crates, the Go module and the official plugins (D8, D99). The release
+# workflow (.github/workflows/release.yml) runs `craft prepare` and `craft publish`; Craft's docs are at
 # https://craft.sentry.dev.
 minVersion: '3.17.0'
 github:
@@ -13,10 +13,10 @@ changelog:
 versioning:
   policy: manual
 
-# Writes the version into every npm package under packages/, the internal dependencies on them (The Forge's and its
-# Redirects plugin's among them) and the lock file, then into the Cargo workspace's `workspace.package.version`, the
-# crates' requirements on each other and Cargo.lock (cargo-edit's `cargo set-version`). Craft's own bump writes only the
-# repository root's manifests, and the Cargo workspace is rust/.
+# Writes the version into every npm package under packages/, the internal dependencies on them (The Forge's and the
+# plugins' among them) and the lock file, then into the Cargo workspace's `workspace.package.version`, the crates'
+# requirements on each other and Cargo.lock (cargo-edit's `cargo set-version`), then into the requirement of each plugin's
+# go.mod. Craft's own bump writes only the repository root's manifests, and the Cargo workspace is rust/.
 preReleaseCommand: >-
   bash -c 'set -eu
   && npm version "$CRAFT_NEW_VERSION" --no-git-tag-version --no-workspaces-update --workspace packages
@@ -30,9 +30,12 @@ preReleaseCommand: >-
   "devDependencies.@halogenhq/svelte=$CRAFT_NEW_VERSION" --workspace halogen-forge
   && npm pkg set "devDependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
   "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-redirects
+  --workspace halogen-media-library --workspace halogen-tags
   && npm install --package-lock-only --ignore-scripts
   && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
-  "$CRAFT_NEW_VERSION"'
+  "$CRAFT_NEW_VERSION"
+  && for module in plugins/*/go; do
+  go mod edit -require="halogenhq.dev/halogen@v$CRAFT_NEW_VERSION" "$module/go.mod"; done'
 
 # The npm tarballs that the release workflow packs on the release branch.
 artifactProvider:

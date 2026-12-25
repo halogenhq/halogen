@@ -17,13 +17,11 @@
 </script>
 
 <script lang="ts">
-    import { errorId, isBlankText, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
+    import { isBlankText, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { untrack } from 'svelte';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
     import { Button } from '@/components/patterns/button';
-    import { FieldError, FieldSet } from '@/components/ui/field';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { useItemFocus } from '@/lib/use-item-focus.svelte';
@@ -122,65 +120,60 @@
     {/if}
 {/snippet}
 
-<FieldSet data-invalid={!!error}>
-    <FieldHeading {id} {component} legendId={`${id}-legend`} />
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div
-        bind:this={root}
-        tabindex={-1}
-        role="group"
-        aria-labelledby={`${id}-legend`}
-        class="@container grid gap-2 outline-none"
-    >
-        {#if rows.length > 0 && sortable}
-            <SortableList
-                keys={ids}
-                class={cn(
-                    'grid grid-cols-[auto_1fr_1fr_auto] gap-2',
-                    buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
-                )}
-                onReorder={(keys) => write(keys.map((key) => rows[ids.indexOf(key)]))}
-            >
-                {#snippet children(order)}
-                    <div aria-hidden="true" class={HEADING}>
-                        <span></span>
-                        <span>{keyLabel}</span>
-                        <span>{valueLabel}</span>
-                    </div>
-                    {#each order as key (key)}
-                        <SortableItem value={key} data-item="" class={LINE}>
-                            {@render line(key, { value: key, instructions })}
-                        </SortableItem>
-                    {/each}
-                {/snippet}
-            </SortableList>
-        {:else if rows.length > 0}
-            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+    bind:this={root}
+    tabindex={-1}
+    role="group"
+    aria-labelledby={`${id}-legend`}
+    class="@container grid gap-2 outline-none"
+>
+    {#if rows.length > 0 && sortable}
+        <SortableList
+            keys={ids}
+            class={cn(
+                'grid grid-cols-[auto_1fr_1fr_auto] gap-2',
+                buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
+            )}
+            onReorder={(keys) => write(keys.map((key) => rows[ids.indexOf(key)]))}
+        >
+            {#snippet children(order)}
                 <div aria-hidden="true" class={HEADING}>
+                    <span></span>
                     <span>{keyLabel}</span>
                     <span>{valueLabel}</span>
                 </div>
-                {#each ids as key (key)}
-                    <div data-item="" class={LINE}>{@render line(key)}</div>
+                {#each order as key (key)}
+                    <SortableItem value={key} data-item="" class={LINE}>
+                        {@render line(key, { value: key, instructions })}
+                    </SortableItem>
                 {/each}
+            {/snippet}
+        </SortableList>
+    {:else if rows.length > 0}
+        <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+            <div aria-hidden="true" class={HEADING}>
+                <span>{keyLabel}</span>
+                <span>{valueLabel}</span>
             </div>
-        {/if}
-        {#if !locked && !component.withoutAdding}
-            <Button
-                id={rows.length === 0 ? id : undefined}
-                type="button"
-                variant="outline"
-                size="sm"
-                class="w-fit"
-                data-item-add=""
-                onclick={add}
-            >
-                <PlusIcon aria-hidden="true" data-icon="inline-start" />
-                {t('forms.fields.key_value.add')}
-            </Button>
-        {/if}
-    </div>
-    {#if sortable}<SortableInstructions id={instructions} />{/if}
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</FieldSet>
+            {#each ids as key (key)}
+                <div data-item="" class={LINE}>{@render line(key)}</div>
+            {/each}
+        </div>
+    {/if}
+    {#if !locked && !component.withoutAdding}
+        <Button
+            id={rows.length === 0 ? id : undefined}
+            type="button"
+            variant="outline"
+            size="sm"
+            class="w-fit"
+            data-item-add=""
+            onclick={add}
+        >
+            <PlusIcon aria-hidden="true" data-icon="inline-start" />
+            {t('forms.fields.key_value.add')}
+        </Button>
+    {/if}
+</div>
+{#if sortable}<SortableInstructions id={instructions} />{/if}

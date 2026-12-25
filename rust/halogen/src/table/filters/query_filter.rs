@@ -66,7 +66,7 @@ impl<M, I> std::fmt::Debug for QueryFilter<M, I> {
 
 impl<M> QueryFilter<M> {
     /// The checkbox that reads `filter[name]`, which keeps the records that its
-    /// [`query_with`](Self::query_with) keeps while it is on.
+    /// [`scope`](Self::scope) or [`query_with`](Self::query_with) keeps while it is on.
     pub fn new(name: &'static str) -> Self {
         Self {
             spec: QueryFilterSpec {
@@ -110,6 +110,17 @@ impl<M> QueryFilter<M> {
 }
 
 impl<M: HasQuery> QueryFilter<M> {
+    /// Keeps the records that `scope` keeps of the model's query while the filter is on, as in
+    /// `scope(|query| query.filter(Product::stock.lt(10)))`, or `scope(Post::trending)` for a scope of
+    /// the model.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(M::Query) -> M::Query + Send + Sync + 'static,
+    {
+        self.spec.filter.set_closure(QueryClosure::scope(scope));
+        self
+    }
+
     /// Keeps the records that `query` keeps of the model's query for the panel's user while the
     /// filter is on, as in `query_with(|query, user: &User| query.filter(Post::user_id.eq(user.id)))`.
     pub fn query_with<U, F>(mut self, query: F) -> Self

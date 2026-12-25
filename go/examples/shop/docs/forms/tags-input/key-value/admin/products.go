@@ -7,17 +7,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/tags-input/key-value-1
-
-// SpecificationsForm lists the product's specifications.
-func SpecificationsForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewKeyValue(&p.Specifications),
-	)
-}
-
-//#endregion forms/tags-input/key-value-1
-
 //#region forms/tags-input/key-value-labels
 
 // NamedSpecificationsForm names the columns and suggests a row.

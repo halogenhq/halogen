@@ -8,17 +8,16 @@ function branches(items: TreeItemData[]): string[] {
 </script>
 
 <script setup lang="ts">
-import { errorId, type TreeSelect } from '@halogenhq/core';
+import { type TreeSelect } from '@halogenhq/core';
 import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { ChevronDownIcon } from '@lucide/vue';
 import { Tree } from '@ui-sdk/vue/tree';
 import { computed, ref, useTemplateRef } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { ClearButton } from '@/components/fields/select-parts';
 import TreeOptions from '@/components/fields/tree-options.vue';
 import SelectButton from '@/components/patterns/select.vue';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldDescription } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
@@ -71,52 +70,47 @@ function clear() {
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <div ref="box" class="relative">
-            <Popover v-model:open="open">
-                <PopoverTrigger>
-                    <template #render="{ props, children }">
-                        <SelectButton
-                            v-bind="props"
-                            :id="id"
-                            type="button"
-                            :disabled="disabled"
-                            :aria-invalid="!!error"
-                            :aria-describedby="ariaDescribedBy"
-                            class="max-md:text-base"
-                            @blur="emit('blur')"
-                        >
-                            <component :is="children" />
-                        </SelectButton>
-                    </template>
-                    <span :class="cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-8')">{{
-                        label
-                    }}</span>
-                    <ChevronDownIcon v-if="!disabled" class="text-muted-foreground" />
-                </PopoverTrigger>
-                <PopoverContent align="start" class="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
-                    <p v-if="failed" class="p-2 text-sm">{{ t('forms.fields.select.failed') }}</p>
-                    <p v-else-if="items.length === 0" class="p-2 text-sm text-muted-foreground">
-                        {{ loading ? t('forms.fields.select.searching') : t('forms.fields.select.empty') }}
-                    </p>
-                    <Tree
-                        v-else
-                        :aria-label="component.label"
-                        :items="items"
-                        :value="chosen"
-                        :default-expanded="component.expanded ? branches(items) : optionAncestors(options, chosen)"
-                        :expand-on-press="false"
-                        @value-change="choose"
+    <div ref="box" class="relative">
+        <Popover v-model:open="open">
+            <PopoverTrigger>
+                <template #render="{ props, children }">
+                    <SelectButton
+                        v-bind="props"
+                        :id="id"
+                        type="button"
+                        :disabled="disabled"
+                        :aria-invalid="!!error"
+                        :aria-describedby="ariaDescribedBy"
+                        class="max-md:text-base"
+                        @blur="emit('blur')"
                     >
-                        <TreeOptions :items="items" />
-                    </Tree>
-                </PopoverContent>
-            </Popover>
-            <ClearButton v-if="clearable" @click="clear" />
-        </div>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldDescription v-if="failed" role="alert">{{ t('forms.fields.select.failed') }}</FieldDescription>
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+                        <component :is="children" />
+                    </SelectButton>
+                </template>
+                <span :class="cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-8')">{{
+                    label
+                }}</span>
+                <ChevronDownIcon v-if="!disabled" class="text-muted-foreground" />
+            </PopoverTrigger>
+            <PopoverContent align="start" class="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
+                <p v-if="failed" class="p-2 text-sm">{{ t('forms.fields.select.failed') }}</p>
+                <p v-else-if="items.length === 0" class="p-2 text-sm text-muted-foreground">
+                    {{ loading ? t('forms.fields.select.searching') : t('forms.fields.select.empty') }}
+                </p>
+                <Tree
+                    v-else
+                    :aria-label="component.label"
+                    :items="items"
+                    :value="chosen"
+                    :default-expanded="component.expanded ? branches(items) : optionAncestors(options, chosen)"
+                    :expand-on-press="false"
+                    @value-change="choose"
+                >
+                    <TreeOptions :items="items" />
+                </Tree>
+            </PopoverContent>
+        </Popover>
+        <ClearButton v-if="clearable" @click="clear" />
+    </div>
+    <FieldDescription v-if="failed" role="alert">{{ t('forms.fields.select.failed') }}</FieldDescription>
 </template>

@@ -1,12 +1,10 @@
-import { isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
+import type { SavedScreen, ScreenSource } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { EllipsisIcon, RefreshCwIcon } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-import { SubmitButton } from '@/components/submit-button';
+import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/patterns/button';
-import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { RenameDialog } from '@/components/rename-dialog';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -16,8 +14,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
@@ -37,6 +33,21 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
     const writing = { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: toastErrors };
     const change = (changes: { shared?: boolean; pinned?: boolean }) =>
         saved && router.patch(saved.url, changes, { ...writing, preserveScroll: true, preserveState: true });
+
+    const rename = (url: string, title: string) =>
+        new Promise<boolean>((resolve) =>
+            router.patch(
+                url,
+                { title },
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: () => resolve(true),
+                    onError: toastErrors,
+                    onFinish: () => resolve(false),
+                },
+            ),
+        );
 
     return (
         <div className="flex items-center gap-2">
@@ -101,7 +112,12 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                 </DropdownMenu>
             )}
             {saved && screensUrl && dialog === 'rename' && (
-                <RenameDialog title={saved.title} url={saved.url} onClose={() => setDialog(null)} />
+                <RenameDialog
+                    title={saved.title}
+                    limit={TITLE_LIMIT}
+                    onRename={(title) => rename(saved.url, title)}
+                    onClose={() => setDialog(null)}
+                />
             )}
             {saved && screensUrl && (
                 <ConfirmDialog
@@ -115,65 +131,5 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                 />
             )}
         </div>
-    );
-}
-
-function RenameDialog({ title: current, url, onClose }: { title: string; url: string; onClose: () => void }) {
-    const t = useTranslator();
-    const id = useId();
-    const [open, setOpen] = useState(true);
-    const [title, setTitle] = useState(current);
-    const [processing, setProcessing] = useState(false);
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        if (isBlankText(title) || processing) return;
-        router.patch(
-            url,
-            { title },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onStart: () => setProcessing(true),
-                onSuccess: () => setOpen(false),
-                onError: toastErrors,
-                onFinish: () => setProcessing(false),
-            },
-        );
-    };
-
-    return (
-        <ResponsiveDialog
-            open={open}
-            onOpenChange={(next) => !processing && setOpen(next)}
-            onOpenChangeComplete={(next) => !next && onClose()}
-        >
-            <ResponsiveDialogContent className="sm:max-w-md!">
-                <form onSubmit={submit} className="contents">
-                    <DialogHeader>
-                        <DialogTitle>{t('screens.rename')}</DialogTitle>
-                    </DialogHeader>
-                    <Field>
-                        <FieldLabel htmlFor={`${id}-title`}>{t('screens.title_label')}</FieldLabel>
-                        <Input
-                            id={`${id}-title`}
-                            value={title}
-                            onValueChange={setTitle}
-                            maxLength={TITLE_LIMIT}
-                            required
-                            autoComplete="off"
-                        />
-                    </Field>
-                    <DialogFooter>
-                        <Button type="button" variant="outline" disabled={processing} onClick={() => setOpen(false)}>
-                            {t('actions.cancel')}
-                        </Button>
-                        <SubmitButton pending={processing} disabled={isBlankText(title)}>
-                            {t('screens.rename')}
-                        </SubmitButton>
-                    </DialogFooter>
-                </form>
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
     );
 }

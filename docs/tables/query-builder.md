@@ -15,9 +15,9 @@ A query builder is a [filter](filters.md) that your team puts together from rule
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel with two rules, Ships to starts with United and Status isn’t Cancelled, above the Add rule and Add “or” groups buttons."'}
 
-::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/resource.go#tables/filters/query-builder-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/query-builder.php#tables/filters/query-builder-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/QueryBuilder/OrderResource.php#tables/filters/query-builder-1]{meta='title="app/Admin/OrderResource.php"'}
 
 Each rule has a field, a comparison and, when it needs one, a value. A record must match every rule to stay in the table.
 

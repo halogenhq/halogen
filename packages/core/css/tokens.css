@@ -217,6 +217,12 @@
     --sticky-offset: calc(var(--header-height) + 2.75rem);
 }
 
+/* The room that an empty editor keeps for its text, which its placeholder has too. */
+:root {
+    --editor-min-height: 10rem;
+    --code-editor-min-height: 8rem;
+}
+
 /*
  * A small control's target, such as a row's menu button: an `::after` box around its middle, 24 px square for a mouse and
  * 44 px on a coarse pointer (WCAG 2.5.8 and 2.5.5), which moves nothing. The control must be positioned.

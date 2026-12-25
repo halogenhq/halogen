@@ -8,9 +8,7 @@ use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Stops the newsletter for the readers who asked support to, or for the whole list of a partner that closed.
@@ -19,8 +17,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class UnsubscribeSelected extends BulkAction
 {
-    protected string $model = Subscriber::class;
-
     public function ability(): string
     {
         return 'update';
@@ -36,8 +32,8 @@ final class UnsubscribeSelected extends BulkAction
             ->queued();
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Subscriber $subscriber): void
     {
-        $record->forceFill(['status' => SubscriberStatus::Unsubscribed])->save();
+        $subscriber->forceFill(['status' => SubscriberStatus::Unsubscribed])->save();
     }
 }

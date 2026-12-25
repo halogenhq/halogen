@@ -7,21 +7,17 @@ namespace Docs\Results;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
 use Halogen\Action\Step;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class ShipWithCarrier extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'ship';
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
         // #region actions/results/4
         return ActionResult::partial(

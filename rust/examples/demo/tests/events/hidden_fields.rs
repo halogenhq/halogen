@@ -70,7 +70,9 @@ impl halogen::ResourceHooks for LineUpResource {
 #[derive(Action)]
 struct Announce;
 
-impl Action<LineUpResource> for Announce {
+impl Action for Announce {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
@@ -609,7 +611,7 @@ async fn evenings_hold_what_each_role_sees(app: &Application) -> laravel::Result
         let read = api.get::<EveningResource>(evening.id).await;
         read.assert_ok();
         let mut places = vec![("the record", read.json())];
-        for (place, path) in [("the list", "/evenings"), ("the lens", "/evenings?read=by-keyword")] {
+        for (place, path) in [("the list", "/evenings"), ("the lens", "/evenings?lens=by-keyword")] {
             let listed = api.request(Method::GET, path).await;
             listed.assert_ok();
             let page: Value = listed.json();

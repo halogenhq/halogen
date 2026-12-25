@@ -49,7 +49,7 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add_with::<AssociateAction>(|associate| {
-            associate.query_with(|query, _: &User| query.filter(Issue::status.ne(IssueStatus::Sent)))
+            associate.scope(|query| query.filter(Issue::status.ne(IssueStatus::Sent)))
         })
     }
 
@@ -101,7 +101,7 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add_with::<AssociateAction>(|associate| {
-            associate.query_with(|query, _: &User| query.filter(Issue::status.ne(IssueStatus::Sent)))
+            associate.scope(|query| query.filter(Issue::status.ne(IssueStatus::Sent)))
         })
     }
 

@@ -1,5 +1,4 @@
 import {
-    hasLoadedProp,
     pageWidth,
     navigationItems,
     navigationPlace,
@@ -40,10 +39,9 @@ import {
     useIsDocked,
 } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
-import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WhenShown } from '@/components/when-shown';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useKeptList } from '@/hooks/use-kept-list';
@@ -54,13 +52,13 @@ import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { lazyExport } from '@/lib/lazy';
+import { lazyExport, loadParts } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
-// Loaded when first opened, since a page shows neither until the user asks for it.
-const CommandPalette = lazyExport(() => import('@/components/shell/command-palette'), 'CommandPalette');
-const ShortcutSheet = lazyExport(() => import('@/components/shell/shortcut-sheet'), 'ShortcutSheet');
+const CommandPalette = lazyExport(chunks.commandPalette, 'CommandPalette');
+const ShortcutSheet = lazyExport(chunks.shortcutSheet, 'ShortcutSheet');
 
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
@@ -107,17 +105,13 @@ function Shell({
     const record = panel.withoutBreadcrumbs ? undefined : recordCrumb(crumbs, tabs);
     const width = maxContentWidth ?? panel.maxContentWidth;
     const heading = useRef<HTMLElement | null>(null);
-    // Transfer focus from the placeholder only if the user left it there.
-    const focused = useRef(false);
     const [isHeadingPast, watchHeading] = useScrolledPast();
     const headingRef = useCallback(
         (node: HTMLElement | null) => {
             if (!node) return;
-            if (focused.current) node.focus({ preventScroll: true });
             heading.current = node;
             const stop = watchHeading(node);
             return () => {
-                focused.current = node === document.activeElement;
                 heading.current = null;
                 stop?.();
             };
@@ -128,6 +122,11 @@ function Shell({
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
+    // A boundary that suspends even for code that is there reveals it 300 ms later, so `loadParts` keeps it.
+    useEffect(
+        () => void loadParts((name) => name === 'CommandPalette' || name === 'ShortcutSheet').catch(() => {}),
+        [],
+    );
     const search = useCallback(() => openPalette(true), [openPalette]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
@@ -163,10 +162,8 @@ function Shell({
         );
     const isPhone = useIsBelow('sm');
     const isDocked = useIsDocked();
-    const headingWaits = renderHooksOn(page).some(needsHeadingProps) && !hasLoadedProp(page, 'renderHookProps');
     // The bar has no actions until the header can take them back, or it would hand them over without end.
-    const isActionsBarShown =
-        isPhone && !headingWaits && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
+    const isActionsBarShown = isPhone && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -251,25 +248,7 @@ function Shell({
                             {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
                             <div hidden={slowVisit} className="contents">
                                 <RenderHook hook="contentBefore" />
-                                {headingWaits ? (
-                                    <WhenShown
-                                        prop="renderHookProps"
-                                        eager
-                                        fallback={
-                                            <Skeleton
-                                                id={CONTENT_ID}
-                                                ref={headingRef}
-                                                tabIndex={-1}
-                                                aria-busy="true"
-                                                className="h-20 w-full"
-                                            />
-                                        }
-                                    >
-                                        {header}
-                                    </WhenShown>
-                                ) : (
-                                    header
-                                )}
+                                {header}
                                 <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PageFailed retry={retry} />}>
                                     {children}
                                 </ErrorBoundary>

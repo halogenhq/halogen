@@ -155,12 +155,12 @@ function change({ name }: Filter, value: FilterValue | undefined) {
             @add="add"
         >
             <template #trigger="{ props, children }">
-                <Button variant="ghost" size="xs" class="text-muted-foreground" v-bind="props">
+                <Button variant="ghost" size="xs" class="text-muted-foreground pointer-coarse:h-9" v-bind="props">
                     <component :is="children" />
                 </Button>
             </template>
         </AddFilterMenu>
-        <Button variant="link" size="sm" class="h-6 px-1" @click="$emit('reset')">
+        <Button variant="link" size="sm" class="h-6 px-1 pointer-coarse:h-9" @click="$emit('reset')">
             {{ t('table.filters.reset') }}
         </Button>
     </FilterChips>

@@ -13,15 +13,6 @@ import (
 	"shop/models"
 )
 
-// NotesForm writes the team's notes on an order.
-func NotesForm(o *models.Order) *form.Form {
-	return form.New(
-		//#region forms/rich-editor/markdown-editor-1
-		form.NewMarkdownEditor(&o.Notes),
-		//#endregion forms/rich-editor/markdown-editor-1
-	)
-}
-
 // ShortToolbarForm keeps the toolbar to emphasis, links and lists.
 func ShortToolbarForm(o *models.Order) *form.Form {
 	return form.New(

@@ -217,7 +217,7 @@ func TestAnActionThatAsksNothingOnThePanelStillWaitsForTheUser(t *testing.T) {
 		t.Fatal("the seed has no pending comment")
 	}
 	halogentest.FakeAssistant(t, client).Script(
-		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "tab": "pending"}}),
 	)
 
 	halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
@@ -236,7 +236,7 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 		t.Fatalf("The Forge has no posts: %v", err)
 	}
 	halogentest.FakeAssistant(t, client).Script(
-		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "tab": "pending"}}),
 		halogentest.TextReply("Approved."),
 	)
 	waiting, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "pending").Count(ctx)
@@ -354,7 +354,7 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 	events := eventtest.New(client)
 	viewer := tests.Staff(t, client.Context(), models.RoleViewer)
 	halogentest.FakeAssistant(t, client).Script(
-		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "tab": "pending"}}),
 		halogentest.TextReply("I may not."),
 	)
 

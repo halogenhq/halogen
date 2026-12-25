@@ -693,6 +693,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props.IconNodes = icons.Prop(props.Page, props.ActionStates, props.FormActions, props.MultiFactorAuthentication, props.SubNavigation)
+	p.enterPage(r, schema.PageComponentPagesShow)
 	return pages.Render(props, widgets)
 }
 

@@ -6,28 +6,28 @@ import type { ReactNode } from 'react';
 import type { NextMeetupData } from '../../../schemas/next-meetup.schema';
 import { PlaceLink } from './location';
 
-export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) {
-    const { words } = data;
-    if (!data.title) {
+export default function NextMeetup({ props }: CustomWidgetProps<NextMeetupData>) {
+    const { words } = props;
+    if (!props.title) {
         return <p className="text-sm text-muted-foreground">{words.none}</p>;
     }
     return (
         <div className="@container text-sm" data-next-meetup="">
             <div className="grid grid-cols-2 items-start gap-x-6 gap-y-4 @3xl:grid-cols-[minmax(0,1.4fr)_1fr_1fr_auto]">
                 <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 @3xl:col-span-1 @3xl:self-center">
-                    <p className="font-medium">{data.title}</p>
-                    <StatusBadge color={data.venue ? 'info' : 'gray'}>
-                        {data.venue ? words.inPerson : words.online}
+                    <p className="font-medium">{props.title}</p>
+                    <StatusBadge color={props.venue ? 'info' : 'gray'}>
+                        {props.venue ? words.inPerson : words.online}
                     </StatusBadge>
                 </div>
                 <Fact label={words.when}>
-                    <When startsAt={data.startsAt} />
+                    <When startsAt={props.startsAt} />
                 </Fact>
-                <Fact label={words.where}>{data.venue ?? words.online}</Fact>
+                <Fact label={words.where}>{props.venue ?? words.online}</Fact>
                 <div className="col-span-full flex flex-col items-start gap-2 pointer-coarse:gap-6 @3xl:col-span-1">
-                    {data.location && <PlaceLink location={data.location} zoom={15} openMap={words.openMap} />}
-                    {data.calendarUrl && (
-                        <Link href={data.calendarUrl} className="relative hit-area underline underline-offset-4">
+                    {props.location && <PlaceLink location={props.location} zoom={15} openMap={words.openMap} />}
+                    {props.calendarUrl && (
+                        <Link href={props.calendarUrl} className="relative hit-area underline underline-offset-4">
                             {words.calendar}
                         </Link>
                     )}

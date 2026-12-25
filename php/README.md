@@ -25,8 +25,6 @@ A resource describes one model: its form and its table. `php artisan make:haloge
 /** @extends \Halogen\Resource<Product> */
 class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function form(Columns $product): Form
     {
         return Form::make([

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 abstract readonly class Expression extends WireObject implements Expr
 {
     public function and(Expr $other): Expr

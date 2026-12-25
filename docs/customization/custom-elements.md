@@ -150,16 +150,16 @@ The properties depend on the kind of element:
 
 | Kind | Properties | Events |
 |---|---|---|
-| Field | `component`, `value`, `disabled`, `error`, `controlId`, `describedBy`, `options`, `upload`, `form` | `halogen-change` with the value, or `null` |
-| Column | `column`, `value`, `record` | |
-| Entry | `component`, `value`, and `form` inside a form | |
-| Filter | `filter`, `value`, `labelId` | `halogen-change` with an object, or `undefined` to clear the filter |
-| Layout | `component`, `slotNames`, and `form` inside a form | |
-| Widget | `widget`, `data` | |
+| Field | `props`, `component`, `value`, `disabled`, `error`, `controlId`, `describedBy`, `options`, `upload`, `form` | `halogen-change` with the value, or `null` |
+| Column | `props`, `column`, `value`, `record` | |
+| Entry | `props`, `component`, `value`, and `form` inside a form | |
+| Filter | `props`, `filter`, `value`, `labelId` | `halogen-change` with an object, or `undefined` to clear the filter |
+| Layout | `props`, `component`, `slotNames`, and `form` inside a form | |
+| Widget | `props`, `widget` | |
 | Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form | |
 | Page | `props`, `pageTitle`, `maxContentWidth` | `halogen-layout`, to change the title or the breadcrumbs |
 
-You find the data that you sent from the server in `component.props`, `column.props` or `filter.props`. A widget receives it as `data`, and a page or a render hook as `props`.
+Every kind receives the data that you sent from the server as `props`.
 
 The `props` of a page also have what every page of the panel receives, such as the user. To change the title or the breadcrumbs of a page, dispatch a `halogen-layout` event with one or both of them:
 

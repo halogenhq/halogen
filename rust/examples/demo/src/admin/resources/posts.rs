@@ -137,7 +137,6 @@ impl ResourceConfiguration for Shelf {
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = Post::title,
-    max_content_width = Width::Full,
     autosave = Duration::from_secs(5),
     globally_searchable_attributes = [Post::title, Post::excerpt],
     configuration = Shelf
@@ -344,7 +343,7 @@ impl halogen::ResourceHooks for PostResource {
                         Select::relationship(Post::reviewer_id, User::name)
                             .label("Reviewer")
                             .editable_for(ability!(PostPolicy::assign_reviewer))
-                            .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                            .scope(|query| query.filter(User::email_verified_at.is_not_null()))
                             .searchable_columns([User::name, User::email])
                             .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
                             .option_image_with(User::avatar_url)
@@ -570,7 +569,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge()
                     .enum_labels()
                     .enum_colors()
-                    .icons(Stage::icons())
+                    .enum_icons()
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
@@ -660,7 +659,7 @@ impl halogen::ResourceHooks for PostResource {
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
                     .label("Author")
-                    .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
+                    .scope(|query| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
                     .option_label_with(|writer: &User| match writer.role {
                         Role::Contributor => lang::get!(":name (freelance)", name = writer.name),
                         _ => writer.name.clone(),
@@ -732,7 +731,7 @@ impl halogen::ResourceHooks for PostResource {
                             Select::relationship(ReviewWait::reviewer_id, User::name)
                                 .label("Reviewer")
                                 .visible_for(ability!(UserPolicy::view_any))
-                                .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                                .scope(|query| query.filter(User::email_verified_at.is_not_null()))
                                 .searchable_columns([User::name, User::email])
                                 .column_span(1),
                             TextInput::new(ReviewWait::days)
@@ -834,9 +833,7 @@ impl halogen::ResourceHooks for PostResource {
                     Tab::new("scheduled")
                         .label("Scheduled")
                         .icon(Icon::Clock)
-                        .query_with(|query: Builder<Post>, _user: &User| {
-                            query.filter(Post::published_at.gt(Timestamp::now()))
-                        })
+                        .scope(|query: Builder<Post>| query.filter(Post::published_at.gt(Timestamp::now())))
                         .badge_count(),
                 ])
                 .empty_state_action::<SyncPartnerFeed>(),
@@ -888,19 +885,22 @@ impl halogen::ResourceHooks for PostResource {
 
     /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().add::<SubmitForReview>().group(
-            ActionGroup::new()
-                .group(
-                    ActionGroup::new()
-                        .label("Editorial")
-                        .add::<Feature>()
-                        .add::<ChangeAuthor>()
-                        .add::<CopyCategoryToSelected>(),
-                )
-                .add_url(open_original())
-                .add::<EditAction>()
-                .add::<DeleteAction>(),
-        )
+        actions
+            .add_with::<Publish>(Publish::or_schedule)
+            .add::<SubmitForReview>()
+            .group(
+                ActionGroup::new()
+                    .group(
+                        ActionGroup::new()
+                            .label("Editorial")
+                            .add::<Feature>()
+                            .add::<ChangeAuthor>()
+                            .add::<CopyCategoryToSelected>(),
+                    )
+                    .add_url(open_original())
+                    .add::<EditAction>()
+                    .add::<DeleteAction>(),
+            )
     }
 
     /// The partners' articles come in from above the whole shelf's list, by their feed or by their
@@ -1195,7 +1195,7 @@ impl PostResource {
     /// The actions that the post's edit and View pages both show first.
     fn post_header(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<Publish>()
+            .add_with::<Publish>(Publish::or_schedule)
             .add::<ChangeAuthor>()
             .add_url(open_original())
             .add_url(preview_post())

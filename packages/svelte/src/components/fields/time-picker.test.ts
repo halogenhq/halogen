@@ -4,8 +4,10 @@ import { fireEvent, textOf } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
-import TimePickerField from '@/components/fields/time-picker.svelte';
-import { base, controlled, native } from '@/test/fields';
+import BareTimePickerField from '@/components/fields/time-picker.svelte';
+import { base, controlled, native, framed } from '@/test/fields';
+
+const TimePickerField = framed(BareTimePickerField);
 
 afterEach(cleanup);
 

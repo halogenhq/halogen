@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\BulkAction;
 use Halogen\Action\BulkCollectionAction;
@@ -17,6 +18,8 @@ use Halogen\Form\Form;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Model;
+use ReflectionMethod;
+use ReflectionNamedType;
 
 /**
  * A resource that shows a sample's actions.
@@ -35,7 +38,7 @@ final class ActionSampleResource extends Resource
     }
 
     /**
-     * One place for the action, by what it runs on.
+     * One place for the action, on the model that its `handle()` takes.
      *
      * @param  class-string<HasDefinition<Model, *>>  $action
      */
@@ -43,10 +46,13 @@ final class ActionSampleResource extends Resource
     {
         /** @var HasDefinition<Model, Input> $handler */
         $handler = app()->make($action);
+        $type = ((new ReflectionMethod($action, 'handle'))->getParameters()[0] ?? null)?->getType();
+        $given = $type instanceof ReflectionNamedType ? $type->getName() : '';
+        $model = is_a($given, Model::class, true) ? $given : Order::class;
 
         return match (true) {
-            $handler instanceof BulkAction, $handler instanceof BulkCollectionAction => new self($handler->model(), Table::make([])->toolbarActions([$handler::class])),
-            default => new self($handler->model(), [$action], $handler instanceof ResourceAction),
+            $handler instanceof BulkAction, $handler instanceof BulkCollectionAction => new self($model, Table::make([])->toolbarActions([$handler::class])),
+            default => new self($model, [$action], $handler instanceof ResourceAction),
         };
     }
 

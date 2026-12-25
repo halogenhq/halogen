@@ -109,8 +109,8 @@ describe('RelationManagerForm', () => {
             ] as Component[],
         } as Form);
         expect(textOf(screen.getByRole('note'))).toContain('The post is published.');
-        const field = await screen.findByRole('textbox', { name: 'Title' });
-        expect(field.getAttribute('aria-readonly')).toBe('true');
+        const field = await screen.findByRole('group', { name: 'Title' });
+        expect(screen.queryByRole('textbox')).toBeNull();
         const form = within(field.closest('form')!);
         expect(form.queryByRole('button', { name: 'Save changes' })).toBeNull();
         expect(form.getByRole('button', { name: 'Close' })).toBeDefined();

@@ -1,22 +1,36 @@
 //! The samples of docs/tables/query-builder.md.
 
 pub mod usage {
-    use crate::models::*;
+    //#region tables/filters/query-builder-1
     use halogen::HasOptions;
+    use halogen::form::{Form, TextInput};
     use halogen::table::{
         DateConstraint, QueryBuilder, SelectConstraint, Table, TextColumn, TextConstraint,
     };
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns([TextColumn::new(Order::number)]).filters([
-            //#region tables/filters/query-builder-1
-            QueryBuilder::new().label("Rules").constraints((
-                TextConstraint::new(Order::shipping_country).label("Ships to"),
-                SelectConstraint::new(Order::status).options(OrderStatus::options()),
-                DateConstraint::new(Order::placed_at).label("Placed"),
-            )),
-            //#endregion tables/filters/query-builder-1
-        ])
+
+    use crate::models::{Order, OrderPolicy, OrderStatus};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([TextInput::new(Order::number).required()])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns([TextColumn::new(Order::number)])
+                .filters([QueryBuilder::new().label("Rules").constraints((
+                    TextConstraint::new(Order::shipping_country).label("Ships to"),
+                    SelectConstraint::new(Order::status).options(OrderStatus::options()),
+                    DateConstraint::new(Order::placed_at).label("Placed"),
+                ))])
+        }
     }
+    //#endregion tables/filters/query-builder-1
 }
 
 pub mod textconstraint {

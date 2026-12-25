@@ -1,0 +1,58 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SpatieTagsInputProps",
+    "description": "What the `SpatieTagsInput` field receives as its props from the server's `SpatieTagsInputProps`, and under `$defs` the `SpatieTagsInputValue` that it writes: the tags of the field's type that the record carries.",
+    "type": "object",
+    "properties": {
+        "labels": {
+            "$ref": "#/$defs/SpatieTagsInputLabels"
+        }
+    },
+    "required": ["labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "SpatieTagsInputLabels": {
+            "description": "The words that the field shows, in the reader's language. `:name` is a tag's name, which the field fills.",
+            "type": "object",
+            "properties": {
+                "remove": {
+                    "description": "The button that takes a tag off the record, such as \"Remove :name\".",
+                    "type": "string"
+                },
+                "create": {
+                    "description": "The suggestion that adds the typed name as a new tag, such as \"Create “:name”\".",
+                    "type": "string"
+                },
+                "empty": {
+                    "description": "What the suggestions say when the type has no tag that the typed name matches, such as \"No tags match.\"",
+                    "type": "string"
+                }
+            },
+            "required": ["remove", "create", "empty"],
+            "additionalProperties": false
+        },
+        "SpatieTagsInputValue": {
+            "description": "The tags of the field's type that the record carries, in their order. A save keeps these, creates the new ones and takes the type's others off the record.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/SpatieTagsInputTag"
+            }
+        },
+        "SpatieTagsInputTag": {
+            "description": "A tag that exists, by its `id`, with its `name` in the reader's locale, or a new one by its `name` alone, which a save creates in the saving user's locale for a user whom the field lets.",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "The tag's key, absent for a new tag.",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "The tag's name.",
+                    "type": "string"
+                }
+            },
+            "required": ["name"],
+            "additionalProperties": false
+        }
+    }
+}

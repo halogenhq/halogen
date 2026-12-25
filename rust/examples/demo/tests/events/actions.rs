@@ -327,7 +327,9 @@ impl halogen::ResourceHooks for ToursWithoutTransactions {
 #[derive(halogen::Action)]
 pub struct AddThenSkipFull;
 
-impl BulkAction<ToursWithoutTransactions> for AddThenSkipFull {
+impl BulkAction for AddThenSkipFull {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup>) -> ActionDefinition<Meetup> {
@@ -353,7 +355,9 @@ impl BulkAction<ToursWithoutTransactions> for AddThenSkipFull {
 #[derive(halogen::Action)]
 pub struct AddThenFailFull;
 
-impl BulkAction<ToursWithoutTransactions> for AddThenFailFull {
+impl BulkAction for AddThenFailFull {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup>) -> ActionDefinition<Meetup> {

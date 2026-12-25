@@ -1,0 +1,26 @@
+parameters:
+    level: 8
+    paths:
+        - backup/php/src
+        - backup/php/tests
+        - health/php/src
+        - health/php/tests
+        - media-library/php/src
+        - media-library/php/tests
+        - operations/php/src
+        - operations/php/tests
+        - permissions/php/src
+        - permissions/php/tests
+        - settings/php/src
+        - settings/php/tests
+        - tags/php/src
+        - tags/php/tests
+        - translatable/php/src
+        - translatable/php/tests
+    excludePaths:
+        - operations/php/tests/migrations
+    ignoreErrors:
+        # laravel-translatable names its methods in a trait alone, which no type says that a model uses.
+        -
+            message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model::(isTranslatableAttribute|getTranslations?|setTranslation|forgetTranslation|useFallbackLocale|getFallbackLocale)\(\)\.$#'
+            path: translatable/php/src/TranslatableDriver.php

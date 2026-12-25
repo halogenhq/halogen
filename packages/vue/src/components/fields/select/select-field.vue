@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { errorId, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import { type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import { toKey, toKeys, toList } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { computed } from 'vue';
-import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
+import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps, FieldValue } from '@/components/fields/props';
 import type { Choice } from '@/components/fields/select-parts';
 import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldDescription } from '@/components/ui/field';
 import { useLanguage, useTranslator } from '@/lib/i18n';
 import PlainMultiple from './plain-multiple.vue';
 import PlainSingle from './plain-single.vue';
@@ -92,15 +92,8 @@ const groups = computed(() =>
           ],
 );
 
-// Chips take the start of their box, and a prefix the place before it.
-const hasAffixes = computed(
-    () => !!(component.prefix || component.prefixIcon || component.suffix || component.suffixIcon),
-);
-const hasChips = computed(
-    () => !!component.multiple && (remote.value || !!component.searchable || !!component.reorderable),
-);
 const isInside = useLabelInside(() => component);
-const labelInside = computed(() => isInside.value && !hasAffixes.value && !hasChips.value);
+const labelInside = computed(() => isInside.value && hasRoomForLabel(component));
 
 function labelOf(key: string) {
     const option = options.value.find((option) => option.value === key);
@@ -186,48 +179,43 @@ const singleControl = computed(() => (component.searchable ? SearchableSingle : 
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading v-if="!labelInside" :id="id" :component="component" />
-        <RelationshipMultiple
-            v-if="remote && component.multiple"
-            :key="search"
-            :choice="choice"
-            :value="toList(shown)"
-            :labels="Array.isArray(optionLabel) ? optionLabel : []"
-            :related="related"
-            @change="change"
-            @blur="emit('blur')"
-        />
-        <RelationshipSingle
-            v-else-if="remote"
-            :key="search"
-            :choice="choice"
-            :value="toKey(shown)"
-            :label="typeof optionLabel === 'string' ? optionLabel : undefined"
-            :related="related"
-            @change="change"
-            @blur="emit('blur')"
-        />
-        <component
-            :is="listControl"
-            v-else-if="component.multiple"
-            :choice="choice"
-            :value="toList(shown)"
-            @change="change"
-            @blur="emit('blur')"
-        />
-        <component
-            :is="singleControl"
-            v-else
-            :choice="choice"
-            :value="toKey(shown)"
-            @change="change"
-            @blur="emit('blur')"
-        />
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldDescription v-if="dependent?.failed" role="alert">
-            {{ t('forms.fields.select.failed') }}
-        </FieldDescription>
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+    <RelationshipMultiple
+        v-if="remote && component.multiple"
+        :key="search"
+        :choice="choice"
+        :value="toList(shown)"
+        :labels="Array.isArray(optionLabel) ? optionLabel : []"
+        :related="related"
+        @change="change"
+        @blur="emit('blur')"
+    />
+    <RelationshipSingle
+        v-else-if="remote"
+        :key="search"
+        :choice="choice"
+        :value="toKey(shown)"
+        :label="typeof optionLabel === 'string' ? optionLabel : undefined"
+        :related="related"
+        @change="change"
+        @blur="emit('blur')"
+    />
+    <component
+        :is="listControl"
+        v-else-if="component.multiple"
+        :choice="choice"
+        :value="toList(shown)"
+        @change="change"
+        @blur="emit('blur')"
+    />
+    <component
+        :is="singleControl"
+        v-else
+        :choice="choice"
+        :value="toKey(shown)"
+        @change="change"
+        @blur="emit('blur')"
+    />
+    <FieldDescription v-if="dependent?.failed" role="alert">
+        {{ t('forms.fields.select.failed') }}
+    </FieldDescription>
 </template>

@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { chunks as parts, startChunks } from '@/lib/page-chunks';
 
+const narrow = vi.hoisted(() => ({ value: false as boolean | undefined }));
+vi.mock('@/lib/use-breakpoint', () => ({ isBelow: () => narrow.value }));
+
 // The chunks that a call starts, by their maps' names.
 let started: string[];
 
@@ -39,7 +42,7 @@ describe("a page's chunks", () => {
         expect(start('Halogen/Auth/Register', { form: form(field('Select')) })).toEqual(['Select']);
     });
 
-    it("start with a dashboard's figures, charts, tables, filters and header actions", () => {
+    it("start with a dashboard's figures, charts, tables, filters' controls and header actions", () => {
         const dashboard = {
             widgets: [{ component: 'StatsOverviewWidget' }, { component: 'ChartWidget' }, { component: 'TableWidget' }],
             filters: form(field('DateTimePicker')),
@@ -49,7 +52,6 @@ describe("a page's chunks", () => {
             'DateTimePicker',
             'chart',
             'chartDrawing',
-            'dashboardFilters',
             'headerActions',
             'statsOverview',
             'tableWidget',
@@ -96,6 +98,24 @@ describe("a page's chunks", () => {
             'Select',
             'recordModal',
         ]);
+    });
+
+    it("leave out the chart beside a list's counts while it is folded, and keep another's", () => {
+        const tab = { name: 'all', label: 'All', badgeCount: true };
+        const resource = { form: form(), table: { columns: [], tabs: [tab, { ...tab, name: 'due' }] } };
+        const chart = { name: 'week', component: 'ChartWidget' };
+        const props = { ...frame, resource, headerWidgets: [chart] };
+        expect(start('Halogen/Resources/Index', props)).toEqual(['chart', 'chartDrawing']);
+        narrow.value = true;
+        expect(start('Halogen/Resources/Index', props)).toEqual([]);
+        expect(start('Halogen/Resources/Index', { ...props, footerWidgets: [{ ...chart, name: 'month' }] })).toEqual([
+            'chart',
+            'chartDrawing',
+        ]);
+        // WebKit runs the bundle before the theme's stylesheet has given the breakpoint its width.
+        narrow.value = undefined;
+        expect(start('Halogen/Resources/Index', props)).toEqual([]);
+        narrow.value = false;
     });
 
     it('start with the phone numbers that a list shows', () => {

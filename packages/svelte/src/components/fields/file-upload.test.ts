@@ -6,8 +6,10 @@ import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
 import { accepted } from '@/components/fields/file-drop-zone.svelte';
-import { FileUploadField } from '@/components/fields/file-upload';
-import { base, controlled } from '@/test/fields';
+import { FileUploadField as BareFileUploadField } from '@/components/fields/file-upload';
+import { base, controlled, framed } from '@/test/fields';
+
+const FileUploadField = framed(BareFileUploadField);
 
 afterEach(cleanup);
 
@@ -167,13 +169,13 @@ describe('FileUploadField', () => {
         await waitFor(() => expect(second.onChange).toHaveBeenLastCalledWith(['a.pdf', 't-c.pdf']));
     });
 
-    it('takes no more files than maxFiles, and uploads maxParallelUploads of them at once', async () => {
+    it('says how few files it takes, takes no more than maxFiles, and uploads maxParallelUploads of them at once', async () => {
         const { request, release } = serve();
-        const decks = { ...base, name: 'decks', multiple: true, maxFiles: 3, maxParallelUploads: 1 };
+        const decks = { ...base, name: 'decks', multiple: true, minFiles: 2, maxFiles: 3, maxParallelUploads: 1 };
         const { onChange } = controlled(['a.pdf'], (props) =>
             part(FileUploadField, { component: decks, target: posts, ...props }),
         );
-        expect(screen.getByText('Up to 3 files')).toBeTruthy();
+        expect(screen.getByText('At least 2 files').parentElement!.textContent).toContain('up to 3 files');
         await choose(pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'));
         expect(screen.queryByText('d.pdf')).toBeNull();
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));

@@ -1,15 +1,32 @@
 //! The samples of docs/infolists/file-entry.md.
 
 pub mod manual {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components([
-            //#region infolists/file-entry/manual
-            FileEntry::new(Product::manual).disk("public"),
-            //#endregion infolists/file-entry/manual
-        ])
+    //#region infolists/file-entry/manual
+    use halogen::entries::{FileEntry, Infolist};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required()])
+        }
+
+        fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+            infolist.components([FileEntry::new(Product::manual).disk("public")])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
     }
+    //#endregion infolists/file-entry/manual
 }
 
 pub mod list {

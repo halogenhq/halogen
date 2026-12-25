@@ -13,21 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/sparkline-column/1
-
-// OrdersPerMonthTable draws how each customer's orders come in.
-func OrdersPerMonthTable(c *models.Customer) *table.Table {
-	return table.New(
-		table.NewTextColumn(&c.Name),
-		table.NewSparklineColumn(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
-			Per(schema.IntervalMonth).
-			Last(12).
-			Label("Orders per month"),
-	)
-}
-
-//#endregion tables/sparkline-column/1
-
 // OrdersPerWeekTable draws each customer's last eight weeks.
 func OrdersPerWeekTable(c *models.Customer) *table.Table {
 	return table.New(

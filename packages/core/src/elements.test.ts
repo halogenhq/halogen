@@ -16,14 +16,9 @@ customElements.define(
 
 const form = {} as HostForm;
 
-it('names the properties that an element has already as the contract does', () => {
-    const { properties, listeners } = bindElement('x-field', {
-        id: 'title',
-        title: 'Posts',
-        ariaDescribedBy: 'title-error',
-        value: null,
-    });
-    expect(properties).toEqual({ controlId: 'title', pageTitle: 'Posts', describedBy: 'title-error', value: null });
+it("sets a page's title under a name that no element has", () => {
+    const { properties, listeners } = bindElement('x-field', { controlId: 'title', title: 'Posts', value: null });
+    expect(properties).toEqual({ controlId: 'title', pageTitle: 'Posts', value: null });
     expect(listeners).toEqual({});
 });
 

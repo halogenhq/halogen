@@ -33,17 +33,29 @@ pub mod usage {
 }
 
 pub mod alt {
-    use crate::models::Product;
+    //#region tables/icon-column/image-column-3
+    use halogen::form::{Form, TextInput};
     use halogen::table::{ImageColumn, Table};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns([
-            //#region tables/icon-column/image-column-3
-            ImageColumn::new(Product::images)
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required()])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([ImageColumn::new(Product::images)
                 .alt("Product photo")
-                .disk("public"),
-            //#endregion tables/icon-column/image-column-3
-        ])
+                .disk("public")])
+        }
     }
+    //#endregion tables/icon-column/image-column-3
 }
 
 pub mod decorative {

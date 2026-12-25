@@ -11,7 +11,8 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
     await expect(page.getByRole('note'), 'the reason shows above the form').toContainText(
         'Only editors change the settings',
     );
-    await expect(page.getByRole('textbox', { name: 'Site name' }), 'the fields are read-only').not.toBeEditable();
+    await expect(page.getByRole('group', { name: 'Site name' }), 'the fields show as text').toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Site name' }), 'and take no input').toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save changes' }), 'and there is no submit').toHaveCount(0);
 
     // The form's submit, sent anyway with the session's XSRF token, as the panel's client sends it.

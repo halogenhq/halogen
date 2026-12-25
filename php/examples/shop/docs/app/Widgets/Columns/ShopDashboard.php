@@ -7,18 +7,15 @@ namespace Docs\Widgets\Columns;
 // #region widgets/dashboards/2
 use App\Admin\Widgets\OrdersByStatus;
 use App\Admin\Widgets\RevenuePerWeek;
+use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
 
+#[Slug('')]
 final class ShopDashboard extends Dashboard
 {
     public function ability(): string
     {
         return 'open-admin';
-    }
-
-    public function slug(): string
-    {
-        return '';
     }
 
     public function columns(): array

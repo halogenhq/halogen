@@ -165,7 +165,6 @@ pub mod use_live_fields_in_a_modal {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
@@ -177,7 +176,9 @@ pub mod use_live_fields_in_a_modal {
         pub tracking_number: String,
     }
 
-    impl Action<OrderResource> for ShipWithCarrier {
+    impl Action for ShipWithCarrier {
+        type Model = Order;
+        type User = User;
         type Input = ShipInput;
 
         fn definition(

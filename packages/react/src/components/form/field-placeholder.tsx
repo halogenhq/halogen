@@ -1,11 +1,27 @@
-import { isBuiltin, type DateRangePicker } from '@halogenhq/core';
+import { isBuiltin, type DateRangePicker, type FieldComponent, type FileUpload } from '@halogenhq/core';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { use } from 'react';
 import { LabelsInside } from '@/components/fields/field-label';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
 
-const BOX = 'h-8 rounded-lg';
+// The padding is the toolbar's rows and the box's edges.
+const EDITOR_HEIGHTS = {
+    RichEditor: 'min-h-(--editor-min-height) pt-11.75 pointer-coarse:pt-15.75',
+    MarkdownEditor: 'min-h-(--editor-min-height) pt-11.75',
+    CodeEditor: 'min-h-(--code-editor-min-height) pt-0.5',
+};
+
+// The avatar's zone is a row beside its portrait, and an empty one of any other layout has its icon above its words.
+function fileFieldHeight({ avatar }: FileUpload, value: FormDataConvertible) {
+    const isEmpty = Array.isArray(value) ? value.length === 0 : !value;
+    if (avatar) return 'h-18';
+    return isEmpty ? 'h-38' : 'h-27';
+}
+
+const BOX = 'h-8 rounded-lg pointer-coarse:h-11';
 
 // Placeholders of what loads from a chunk of its own, as high as what they stand in for.
 export function ControlPlaceholder() {
@@ -13,12 +29,48 @@ export function ControlPlaceholder() {
 }
 
 // A control's that draws its label inside its box.
-export function LabelledPlaceholder({ label }: { label: string }) {
+function LabelledPlaceholder({ label }: { label: string }) {
     return (
         <Skeleton className={cn(BOX, 'flex items-center ps-2 pe-37 text-sm font-medium whitespace-nowrap')}>
             {label}
         </Skeleton>
     );
+}
+
+// A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar, and a file
+// field's as its zone, with the row of a file that it holds. A locked one has neither.
+export function FramedPlaceholder({
+    component,
+    value,
+    disabled,
+    labelInside,
+}: {
+    component: FieldComponent;
+    value: FormDataConvertible;
+    disabled: boolean;
+    labelInside: boolean;
+}) {
+    const t = useTranslator();
+    if (labelInside) return <LabelledPlaceholder label={component.label} />;
+    if (disabled || component.readOnly) return <ControlPlaceholder />;
+    switch (component.component) {
+        case 'RichEditor':
+        case 'MarkdownEditor':
+        case 'CodeEditor':
+            return (
+                <Skeleton
+                    role="status"
+                    className={cn('box-content rounded-lg', EDITOR_HEIGHTS[component.component])}
+                    style={{ minHeight: 'minHeight' in component ? (component.minHeight ?? undefined) : undefined }}
+                >
+                    <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
+                </Skeleton>
+            );
+        case 'FileUpload':
+            return <Skeleton aria-hidden="true" className={cn('rounded-lg', fileFieldHeight(component, value))} />;
+        default:
+            return <ControlPlaceholder />;
+    }
 }
 
 export function RangeFieldPlaceholder({ component }: { component: DateRangePicker }) {

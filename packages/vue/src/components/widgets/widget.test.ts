@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { chartColor } from '@halogenhq/core';
+import { chartColor, type Widget } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, type Component, type FunctionalComponent } from 'vue';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
+import ListBand from '@/components/widgets/list-band.vue';
 import { Widgets } from '@/components/widgets/widget';
 import { page } from '@/test/page';
 import { render as mount } from '@/test/render';
@@ -160,6 +161,23 @@ describe('Widgets', () => {
         cleanup();
         await render(Widgets, list);
         expect(screen.getByRole('button', { name: 'Show This week' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("folds a list's band until its chart has room beside the counts, and remembers the user's choice", async () => {
+        const widget: Widget = { name: 'posts', component: 'ChartWidget', heading: 'Posts per week' };
+        const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+        const isOpen = async () => {
+            await render(ListBand, { widget });
+            return !!screen.queryByRole('button', { name: 'Hide Posts per week' });
+        };
+        expect(await isOpen()).toBe(false);
+        await fireEvent.click(screen.getByRole('button', { name: 'Show Posts per week' }));
+        cleanup();
+        expect(await isOpen()).toBe(true);
+        cleanup();
+        localStorage.clear();
+        width.mockReturnValue(1600);
+        expect(await isOpen()).toBe(true);
     });
 
     it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {

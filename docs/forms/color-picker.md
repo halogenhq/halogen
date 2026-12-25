@@ -18,9 +18,9 @@ A color picker lets your team choose a color, and saves its code in a text colum
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/color_picker.rs#forms/slider/color-picker-1]{meta='title="src/admin/resources/categories.rs" preview="An open Color picker with blue chosen and the input holding #1d4ed8."'}
 
-::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/categories.go#forms/slider/color-picker-1]{meta='title="admin/categories.go"'}
+::include[../../go/examples/shop/docs/forms/slider/color-picker/admin/resource.go#forms/slider/color-picker-1]{meta='title="admin/categories.go"'}
 
-::include[../../php/examples/shop/docs/forms/color-picker.php#forms/slider/color-picker-1]{meta='title="app/Admin/CategoryResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/ColorPicker/CategoryResource.php#forms/slider/color-picker-1]{meta='title="app/Admin/CategoryResource.php"'}
 
 The square in the input opens the picker. If someone already knows the code, they may type it instead.
 

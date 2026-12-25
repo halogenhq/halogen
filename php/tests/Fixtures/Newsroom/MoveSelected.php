@@ -6,17 +6,13 @@ namespace Halogen\Tests\Fixtures\Newsroom;
 
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Article, MoveInput> */
 final class MoveSelected extends BulkAction
 {
-    protected string $model = Article::class;
-
     public function ability(): string
     {
         return 'update';
@@ -30,7 +26,7 @@ final class MoveSelected extends BulkAction
         ]);
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Article $record, MoveInput $input): void
     {
         $record->update(['issue_id' => $input->issue_id ?? $input->number]);
     }

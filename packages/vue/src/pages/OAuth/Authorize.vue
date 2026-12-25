@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { translator, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
+import { clientSite } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/vue3';
 import { computed, ref, useId } from 'vue';
 import { Narrowing, toggled } from '@/components/narrowing';
@@ -51,6 +52,7 @@ const {
 } = defineProps<Props>();
 const t = useTranslator();
 const id = useId();
+const site = computed(() => clientSite(client));
 const ticked = ref(scopes.map((scope) => scope.scope));
 const chosenResources = ref(selectedResources.length > 0 ? selectedResources : null);
 const chosenTenants = ref(selectedTenants ?? null);
@@ -83,7 +85,15 @@ function answer(allow: boolean) {
         </Avatar>
         <div class="flex min-w-0 flex-col">
             <span class="font-medium wrap-anywhere">{{ client.name }}</span>
-            <span class="text-sm wrap-anywhere text-muted-foreground">{{ client.host }}</span>
+            <a
+                v-if="site"
+                :href="site"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-fit text-sm wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >{{ client.host }}</a
+            >
+            <span v-else class="text-sm wrap-anywhere text-muted-foreground">{{ client.host }}</span>
         </div>
     </div>
     <p class="text-sm text-muted-foreground">{{ t('oauth.consent.host', { host: client.host }) }}</p>

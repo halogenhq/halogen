@@ -3,20 +3,36 @@
 pub mod code_editor;
 pub mod markdown_editor;
 
+pub mod usage {
+    //#region forms/rich-editor/1
+    use halogen::form::{Form, RichEditor};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([RichEditor::new(Product::description)])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
+    }
+    //#endregion forms/rich-editor/1
+}
+
 /// The options of a product's description.
 pub mod options {
     use halogen::Icon;
     use halogen::form::*;
 
     use crate::models::Product;
-
-    pub fn usage(form: Form<Product>) -> Form<Product> {
-        form.components([
-            //#region forms/rich-editor/1
-            RichEditor::new(Product::description),
-            //#endregion forms/rich-editor/1
-        ])
-    }
 
     pub fn toolbar_buttons(form: Form<Product>) -> Form<Product> {
         form.components([
@@ -312,7 +328,7 @@ pub mod mentions {
     use halogen::form::*;
     use halogen::rich_content::Mentions;
 
-    use crate::models::{Order, Product, ProductStatus, User};
+    use crate::models::{Order, Product, ProductStatus};
 
     pub fn searched(form: Form<Order>) -> Form<Order> {
         form.components([
@@ -328,11 +344,9 @@ pub mod mentions {
     pub fn narrowed(form: Form<Order>) -> Form<Order> {
         form.components([
             //#region forms/rich-editor/mentions-query
-            RichEditor::new(Order::notes).mentions(
-                Mentions::new(Product::name).query_with(|products, _user: &User| {
-                    products.filter(Product::status.eq(ProductStatus::Active))
-                }),
-            ),
+            RichEditor::new(Order::notes).mentions(Mentions::new(Product::name).scope(
+                |products| products.filter(Product::status.eq(ProductStatus::Active)),
+            )),
             //#endregion forms/rich-editor/mentions-query
         ])
     }

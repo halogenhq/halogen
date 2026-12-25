@@ -1,0 +1,40 @@
+name: compatibility
+
+# The plugin directory reads from here what it checks of each package. By hand, it checks a release: an application on
+# each Halogen release that the package allows boots the plugin, on every renderer.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, such as 0.3.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: rust
+      package: halogen-translatable
+      plugin: halogen_translatable::Translatable
+      version: ${{ inputs.version }}
+
+  go:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: go
+      package: github.com/halogenhq/halogen-translatable/go
+      plugin: translatable.New
+      version: ${{ inputs.version }}
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/translatable
+      plugin: Halogen\Translatable\CheckTranslatable::on
+      mode: panel
+      version: ${{ inputs.version }}

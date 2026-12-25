@@ -80,17 +80,25 @@ impl HookPage {
     }
 }
 
-const PAGE: &str = "halogen.render_hook_page";
+// A page whose handler names no component computes the props of the hooks of other pages too.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Place {
+    component: Option<String>,
+    page: HookPage,
+}
 
-pub(crate) fn enter(page: HookPage) {
+const PLACE: &str = "halogen.render_hook_place";
+
+pub(crate) fn enter(component: impl Into<String>, page: HookPage) {
     if laravel::context::Context::current().is_some() {
-        laravel::context::add_hidden(PAGE, page);
+        let component = Some(component.into());
+        laravel::context::add_hidden(PLACE, Place { component, page });
     }
 }
 
-fn current_page() -> HookPage {
+fn current_place() -> Place {
     laravel::context::Context::current()
-        .and_then(|_| laravel::context::get_hidden(PAGE))
+        .and_then(|_| laravel::context::get_hidden(PLACE))
         .unwrap_or_default()
 }
 
@@ -170,9 +178,10 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
         self
     }
 
-    /// The props that the component receives for the logged-in user on the page it renders on, which
-    /// each visit computes once a page that shows the component asks for them, such as a count of the
-    /// user's records, or the redirects of the post whose edit page it heads:
+    /// The props that the component receives for the logged-in user on the page it renders on, such as
+    /// a count of the user's records, or the redirects of the post whose edit page it heads. In a hook
+    /// [above the page's content](RenderHook::is_above_content), they come with the page, which waits
+    /// for them. In any other, the page asks for them once the component shows:
     ///
     /// ```ignore
     /// .props_with(|_user: User, page: HookPage| async move {
@@ -252,26 +261,37 @@ pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
     slugs: &BTreeMap<TypeId, String>,
     user: &U,
+    above_content: bool,
 ) -> laravel::Result<BTreeMap<String, Value>> {
-    props_on(hooks, slugs, user, &current_page()).await
+    props_on(hooks, slugs, user, above_content, &current_place()).await
 }
 
 async fn props_on<U: Clone + Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
     slugs: &BTreeMap<TypeId, String>,
     user: &U,
-    page: &HookPage,
+    above_content: bool,
+    Place { component, page }: &Place,
 ) -> laravel::Result<BTreeMap<String, Value>> {
     let mut props = BTreeMap::new();
     for hook in hooks {
         let (Some(key), Some(compute)) = (&hook.item.props_key, &hook.props_with) else {
             continue;
         };
-        if renders_on(hook, slugs, page) && is_shown(hook, Some(user)).await? {
+        if hook.item.hook.is_above_content() == above_content
+            && component.as_ref().is_none_or(|component| has_page(hook, component))
+            && renders_on(hook, slugs, page)
+            && is_shown(hook, Some(user)).await?
+        {
             props.insert(key.clone(), compute(user.clone(), page.clone()).await?);
         }
     }
     Ok(props)
+}
+
+fn has_page<U>(hook: &RegisteredHook<U>, component: &str) -> bool {
+    let pages = &hook.item.pages;
+    pages.is_empty() || pages.iter().any(|page| String::from(*page) == component)
 }
 
 fn renders_on<U>(hook: &RegisteredHook<U>, slugs: &BTreeMap<TypeId, String>, page: &HookPage) -> bool {
@@ -283,8 +303,10 @@ fn renders_on<U>(hook: &RegisteredHook<U>, slugs: &BTreeMap<TypeId, String>, pag
         })
 }
 
-pub(crate) fn has_lazy_props<U>(hooks: &[RegisteredHook<U>]) -> bool {
-    hooks.iter().any(|hook| hook.props_with.is_some())
+pub(crate) fn computes_props<U>(hooks: &[RegisteredHook<U>], above_content: bool) -> bool {
+    hooks
+        .iter()
+        .any(|hook| hook.props_with.is_some() && hook.item.hook.is_above_content() == above_content)
 }
 
 async fn is_shown<U: Send + Sync + 'static>(hook: &RegisteredHook<U>, member: Option<&U>) -> laravel::Result<bool> {
@@ -414,13 +436,34 @@ mod tests {
         lazy.item.props_key = Some("0".into());
         lazy.props_with = Some(Arc::new(|(), _| Box::pin(async { Ok(json!({ "count": 3 })) })));
         let hooks = [lazy, hook(RenderHook::BodyEnd)];
-        assert!(has_lazy_props(&hooks));
+        assert!(computes_props(&hooks, false));
+        assert!(!computes_props(&hooks, true));
         let slugs = BTreeMap::new();
-        assert_eq!(
-            ready(props_on(&hooks, &slugs, &(), &HookPage::default())).unwrap(),
-            BTreeMap::from([("0".to_owned(), json!({ "count": 3 }))])
-        );
+        let props = |above_content| ready(props_on(&hooks, &slugs, &(), above_content, &Place::default())).unwrap();
+        assert_eq!(props(false), BTreeMap::from([("0".to_owned(), json!({ "count": 3 }))]));
+        assert_eq!(props(true), BTreeMap::new());
         assert_eq!(ready(visible(&hooks, &slugs, None)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_hook_of_other_pages_computes_no_props() {
+        let mut banner = hook(RenderHook::ContentBefore);
+        banner.item.props_key = Some("0".into());
+        banner.item.pages = vec![schema::PageComponent::ResourcesEdit];
+        banner.props_with = Some(Arc::new(|(), _| Box::pin(async { Ok(json!({})) })));
+        let hooks = [banner];
+        let computed = |component: Option<schema::PageComponent>| {
+            let place = Place {
+                component: component.map(String::from),
+                page: HookPage::default(),
+            };
+            ready(props_on(&hooks, &BTreeMap::new(), &(), true, &place))
+                .unwrap()
+                .len()
+        };
+        assert_eq!(computed(Some(schema::PageComponent::ResourcesEdit)), 1);
+        assert_eq!(computed(Some(schema::PageComponent::ResourcesIndex)), 0);
+        assert_eq!(computed(None), 1);
     }
 
     #[test]
@@ -434,7 +477,10 @@ mod tests {
         }));
         let hooks = [banner];
         let slugs = BTreeMap::from([(TypeId::of::<Posts>(), "posts".to_owned())]);
-        let props_on_page = |page: HookPage| ready(props_on(&hooks, &slugs, &(), &page)).unwrap();
+        let props_on_page = |page: HookPage| {
+            let place = Place { component: None, page };
+            ready(props_on(&hooks, &slugs, &(), true, &place)).unwrap()
+        };
         assert_eq!(
             props_on_page(HookPage::record("posts", json!(42))),
             BTreeMap::from([("0".to_owned(), json!({ "post": 42 }))])

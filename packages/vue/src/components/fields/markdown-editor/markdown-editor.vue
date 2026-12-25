@@ -4,18 +4,16 @@ const previews = new Map<string, string>();
 </script>
 
 <script setup lang="ts">
-import { errorId, type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
+import { type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
 import { markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage } from '@halogenhq/core/rich-content';
 import { matchesShortcut } from '@ui-sdk/core';
 import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import AttachmentStatus from '@/components/fields/attachment-status.vue';
 import EditorToolbar from '@/components/fields/editor-toolbar.vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import ToolButton from '@/components/fields/tool-button.vue';
 import { useAttachments } from '@/components/fields/use-attachments';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { elementOf } from '@/lib/element-of';
@@ -100,76 +98,67 @@ function pick(event: Event) {
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <InputGroup class="h-auto">
-            <Tabs
-                :value="tab"
-                class="w-full gap-0"
-                @value-change="(next: string | null) => next !== null && (tab = next)"
-            >
-                <InputGroupAddon align="block-start" class="border-b">
-                    <TabsList variant="line">
-                        <TabsTrigger value="write">{{ t('forms.fields.editor.write') }}</TabsTrigger>
-                        <TabsTrigger value="preview">{{ t('forms.fields.editor.preview') }}</TabsTrigger>
-                    </TabsList>
+    <InputGroup class="h-auto">
+        <Tabs :value="tab" class="w-full gap-0" @value-change="(next: string | null) => next !== null && (tab = next)">
+            <InputGroupAddon align="block-start" class="border-b">
+                <TabsList variant="line">
+                    <TabsTrigger value="write">{{ t('forms.fields.editor.write') }}</TabsTrigger>
+                    <TabsTrigger value="preview">{{ t('forms.fields.editor.preview') }}</TabsTrigger>
+                </TabsList>
+            </InputGroupAddon>
+            <TabsContent value="write" keep-mounted>
+                <InputGroupAddon v-if="!locked" align="block-start" class="border-b">
+                    <EditorToolbar
+                        :groups="component.toolbarButtons"
+                        :label="t('forms.fields.editor.toolbar', { label: component.label })"
+                    >
+                        <template #tool="{ tool }">
+                            <ToolButton
+                                v-if="tool !== 'attachFiles' || target"
+                                :label="t(TOOLS[tool].label)"
+                                :keys="TOOLS[tool].keys"
+                                @run="run(tool)"
+                            >
+                                <component :is="TOOLS[tool].icon" aria-hidden="true" />
+                            </ToolButton>
+                        </template>
+                    </EditorToolbar>
                 </InputGroupAddon>
-                <TabsContent value="write" keep-mounted>
-                    <InputGroupAddon v-if="!locked" align="block-start" class="border-b">
-                        <EditorToolbar
-                            :groups="component.toolbarButtons"
-                            :label="t('forms.fields.editor.toolbar', { label: component.label })"
-                        >
-                            <template #tool="{ tool }">
-                                <ToolButton
-                                    v-if="tool !== 'attachFiles' || target"
-                                    :label="t(TOOLS[tool].label)"
-                                    :keys="TOOLS[tool].keys"
-                                    @run="run(tool)"
-                                >
-                                    <component :is="TOOLS[tool].icon" aria-hidden="true" />
-                                </ToolButton>
-                            </template>
-                        </EditorToolbar>
-                    </InputGroupAddon>
-                    <InputGroupTextarea
-                        :id="id"
-                        ref="box"
-                        :name="component.name"
-                        :required="component.required"
-                        :disabled="disabled"
-                        :readonly="component.readOnly ?? undefined"
-                        :placeholder="component.placeholder ?? undefined"
-                        :maxlength="component.maxLength ?? undefined"
-                        :minlength="component.minLength ?? undefined"
-                        :model-value="text"
-                        :aria-invalid="!!error"
-                        :aria-describedby="ariaDescribedBy"
-                        spellcheck="true"
-                        class="block min-h-40 w-full resize-y font-mono"
-                        :style="size"
-                        @update:model-value="(next: string | number | undefined) => write(String(next ?? ''))"
-                        @keydown="onKeydown"
-                        @blur="emit('blur')"
-                    />
-                </TabsContent>
-                <TabsContent value="preview" class="min-h-40 overflow-y-auto px-2.5 py-2" :style="size">
-                    <MarkdownPreview v-if="tab === 'preview'" :markdown="text" :previews="previews" />
-                </TabsContent>
-            </Tabs>
-        </InputGroup>
-        <input
-            v-if="target"
-            ref="picker"
-            type="file"
-            hidden
-            tabindex="-1"
-            multiple
-            :accept="component.fileAttachmentsAcceptedFileTypes?.join(',') || 'image/*'"
-            @change="pick"
-        />
-        <AttachmentStatus :uploading="uploading" :failure="failure" />
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+                <InputGroupTextarea
+                    :id="id"
+                    ref="box"
+                    :name="component.name"
+                    :required="component.required"
+                    :disabled="disabled"
+                    :readonly="component.readOnly ?? undefined"
+                    :placeholder="component.placeholder ?? undefined"
+                    :maxlength="component.maxLength ?? undefined"
+                    :minlength="component.minLength ?? undefined"
+                    :model-value="text"
+                    :aria-invalid="!!error"
+                    :aria-describedby="ariaDescribedBy"
+                    spellcheck="true"
+                    class="block min-h-(--editor-min-height) w-full resize-y font-mono"
+                    :style="size"
+                    @update:model-value="(next: string | number | undefined) => write(String(next ?? ''))"
+                    @keydown="onKeydown"
+                    @blur="emit('blur')"
+                />
+            </TabsContent>
+            <TabsContent value="preview" class="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2" :style="size">
+                <MarkdownPreview v-if="tab === 'preview'" :markdown="text" :previews="previews" />
+            </TabsContent>
+        </Tabs>
+    </InputGroup>
+    <input
+        v-if="target"
+        ref="picker"
+        type="file"
+        hidden
+        tabindex="-1"
+        multiple
+        :accept="component.fileAttachmentsAcceptedFileTypes?.join(',') || 'image/*'"
+        @change="pick"
+    />
+    <AttachmentStatus :uploading="uploading" :failure="failure" />
 </template>

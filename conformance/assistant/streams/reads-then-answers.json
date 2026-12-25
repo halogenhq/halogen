@@ -21,7 +21,7 @@
             "title": "List the ready posts",
             "input": {
                 "resource": "posts",
-                "read": "ready"
+                "tab": "ready"
             }
         },
         {
@@ -83,7 +83,7 @@
             "toolName": "list-records",
             "input": {
                 "resource": "posts",
-                "read": "ready"
+                "tab": "ready"
             },
             "dynamic": true,
             "title": "List the ready posts"
@@ -155,7 +155,7 @@
                 "state": "output-available",
                 "input": {
                     "resource": "posts",
-                    "read": "ready"
+                    "tab": "ready"
                 },
                 "title": "List the ready posts",
                 "output": {

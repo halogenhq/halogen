@@ -1,4 +1,4 @@
-import { type Chart, type Widget } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
 import { Deferred, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -22,7 +22,7 @@ const ChartKey = lazyExport(chunks.chart, 'ChartKey');
 export function ListBand({ widget, counts }: { widget: Widget; counts: Slot }) {
     const t = useTranslator();
     const phone = useIsBelow('sm');
-    const { shown, toggle } = useFold();
+    const { shown, toggle } = useFold(BAND_FOLDS_BELOW);
     const [withData, setWithData] = useState(false);
     const id = useId();
     const title = useId();

@@ -359,7 +359,9 @@ macro_rules! action {
         #[derive(halogen::Action)]
         struct $name;
 
-        impl halogen::Action<Posts> for $name {
+        impl halogen::Action for $name {
+            type Model = Post;
+            type User = Editor;
             type Input = $input;
 
             fn definition($definition: ActionDefinition<Post, $input>) -> ActionDefinition<Post, $input> {
@@ -382,7 +384,9 @@ macro_rules! bulk_action {
         #[derive(halogen::Action)]
         struct $name;
 
-        impl BulkAction<Posts> for $name {
+        impl BulkAction for $name {
+            type Model = Post;
+            type User = Editor;
             type Input = ();
 
             fn definition($definition: ActionDefinition<Post>) -> ActionDefinition<Post> {

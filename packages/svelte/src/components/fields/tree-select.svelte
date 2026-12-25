@@ -8,14 +8,13 @@
 </script>
 
 <script lang="ts">
-    import { errorId, type FieldProps, type TreeSelect } from '@halogenhq/core';
+    import { type FieldProps, type TreeSelect } from '@halogenhq/core';
     import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { Tree } from '@ui-sdk/svelte/tree';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { ClearButton } from '@/components/fields/select-parts';
     import SelectButton from '@/components/patterns/select.svelte';
-    import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+    import { FieldDescription } from '@/components/ui/field';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
     import { cn } from '@/lib/cn';
     import { useJson } from '@/lib/http.svelte';
@@ -74,52 +73,47 @@
     }
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    <div bind:this={box} class="relative">
-        <Popover bind:open>
-            <PopoverTrigger>
-                {#snippet render({ props })}
-                    <SelectButton
-                        {...props}
-                        {id}
-                        type="button"
-                        {disabled}
-                        aria-invalid={!!error}
-                        aria-describedby={ariaDescribedBy}
-                        class="max-md:text-base"
-                        onblur={onBlur}
-                    >
-                        <span class={cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-8')}>
-                            {label}
-                        </span>
-                        {#if !disabled}<ChevronDownIcon class="text-muted-foreground" />{/if}
-                    </SelectButton>
-                {/snippet}
-            </PopoverTrigger>
-            <PopoverContent align="start" class="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
-                {#if failed}
-                    <p class="p-2 text-sm">{t('forms.fields.select.failed')}</p>
-                {:else if items.length === 0}
-                    <p class="p-2 text-sm text-muted-foreground">
-                        {loaded.loading ? t('forms.fields.select.searching') : t('forms.fields.select.empty')}
-                    </p>
-                {:else}
-                    <Tree
-                        aria-label={component.label}
-                        {items}
-                        bind:value={() => chosen, choose}
-                        defaultExpanded={component.expanded ? branches(items) : optionAncestors(options, chosen)}
-                        expandOnPress={false}
-                    >
-                        <TreeOptions {items} />
-                    </Tree>
-                {/if}
-            </PopoverContent>
-        </Popover>
-        {#if clearable}<ClearButton onclick={clear} />{/if}
-    </div>
-    <FieldHelperText {id} {component} {value} />
-    {#if failed}<FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>{/if}
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+<div bind:this={box} class="relative">
+    <Popover bind:open>
+        <PopoverTrigger>
+            {#snippet render({ props })}
+                <SelectButton
+                    {...props}
+                    {id}
+                    type="button"
+                    {disabled}
+                    aria-invalid={!!error}
+                    aria-describedby={ariaDescribedBy}
+                    class="max-md:text-base"
+                    onblur={onBlur}
+                >
+                    <span class={cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-8')}>
+                        {label}
+                    </span>
+                    {#if !disabled}<ChevronDownIcon class="text-muted-foreground" />{/if}
+                </SelectButton>
+            {/snippet}
+        </PopoverTrigger>
+        <PopoverContent align="start" class="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
+            {#if failed}
+                <p class="p-2 text-sm">{t('forms.fields.select.failed')}</p>
+            {:else if items.length === 0}
+                <p class="p-2 text-sm text-muted-foreground">
+                    {loaded.loading ? t('forms.fields.select.searching') : t('forms.fields.select.empty')}
+                </p>
+            {:else}
+                <Tree
+                    aria-label={component.label}
+                    {items}
+                    bind:value={() => chosen, choose}
+                    defaultExpanded={component.expanded ? branches(items) : optionAncestors(options, chosen)}
+                    expandOnPress={false}
+                >
+                    <TreeOptions {items} />
+                </Tree>
+            {/if}
+        </PopoverContent>
+    </Popover>
+    {#if clearable}<ClearButton onclick={clear} />{/if}
+</div>
+{#if failed}<FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>{/if}

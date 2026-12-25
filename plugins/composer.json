@@ -1,0 +1,81 @@
+{
+    "name": "halogen/plugins",
+    "description": "The tests of Halogen's plugins in PHP, on this repository's Halogen.",
+    "license": "MIT",
+    "type": "project",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../php",
+            "options": {
+                "reference": "none",
+                "versions": {
+                    "halogen/halogen": "dev-main"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "./*",
+            "options": {
+                "reference": "none",
+                "versions": {
+                    "halogen/backup": "dev-main",
+                    "halogen/health": "dev-main",
+                    "halogen/media-library": "dev-main",
+                    "halogen/operations": "dev-main",
+                    "halogen/permissions": "dev-main",
+                    "halogen/settings": "dev-main",
+                    "halogen/tags": "dev-main",
+                    "halogen/translatable": "dev-main"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "dev-main",
+        "halogen/backup": "dev-main",
+        "halogen/health": "dev-main",
+        "halogen/media-library": "dev-main",
+        "halogen/operations": "dev-main",
+        "halogen/permissions": "dev-main",
+        "halogen/settings": "dev-main",
+        "halogen/tags": "dev-main",
+        "halogen/translatable": "dev-main"
+    },
+    "require-dev": {
+        "larastan/larastan": "3.16.0",
+        "laravel/mcp": "^1.4",
+        "laravel/pint": "1.33.0",
+        "laravel/sanctum": "^4.5",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4",
+        "phpstan/phpstan": "2.4.0",
+        "spatie/laravel-schedule-monitor": "^4.3.5"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\Backup\\Tests\\": "backup/php/tests/",
+            "Halogen\\Health\\Tests\\": "health/php/tests/",
+            "Halogen\\MediaLibrary\\Tests\\": "media-library/php/tests/",
+            "Halogen\\Operations\\Tests\\": "operations/php/tests/",
+            "Halogen\\Permissions\\Tests\\": "permissions/php/tests/",
+            "Halogen\\Settings\\Tests\\": "settings/php/tests/",
+            "Halogen\\Tags\\Tests\\": "tags/php/tests/",
+            "Halogen\\Translatable\\Tests\\": "translatable/php/tests/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.1"
+        }
+    }
+}

@@ -7,15 +7,6 @@ import (
 	"shop/models"
 )
 
-//#region infolists/text-entry/1
-
-// NameInfolist shows a customer's name.
-func NameInfolist(c *models.Customer) *entries.Infolist {
-	return entries.New(entries.NewTextEntry(&c.Name))
-}
-
-//#endregion infolists/text-entry/1
-
 //#region infolists/text-entry/phone
 
 // PhoneInfolist shows a customer's number with a link that calls it.

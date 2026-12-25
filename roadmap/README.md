@@ -34,8 +34,7 @@ It came out on 2026-12-25. Left:
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. The port is written against Laravel's `0.x` and waits for the tag ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10).
 
 1. The eight `spatie-laravel-*` crates, which Halogen's Rust plugins build on.
-2. Halogen, in every language.
-3. Halogen's eight plugins.
+2. Halogen, in every language, with its eight plugins.
 
 What Laravel has released by then, such as API resources, MCP or password confirmation, replaces Halogen's own where it covers it (T82.9).
 
@@ -84,7 +83,7 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.8.0 | 1.0 | Step 2 | |
 | 1.0.0 | 1.x | Step 3 | |
 
-The crates, the npm packages, the Go module and the Composer package share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
+The crates, the npm packages, the Go module, the Composer package and the official plugins share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
 
 ### Releasing
 
@@ -95,11 +94,11 @@ The [release workflow](../.github/workflows/release.yml) has two stages, `prepar
 3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
 4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
 
-`publish` first checks that npm has each package and that Halogen Bot reaches `halogenhq/halogen-php`. It verifies the crates and publishes each one that crates.io lacks. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+`publish` first checks that npm has each package and that Halogen Bot may push to the split repositories: `halogenhq/halogen-php` and one for each official plugin, such as `halogenhq/halogen-tags`. It verifies the crates, the plugins' among them, and publishes each one that crates.io lacks, in the order of their dependencies. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
 
-The `split` job follows. It splits `php/` at `vX.Y.Z` with `git subtree split` and pushes that commit to `halogenhq/halogen-php` as the tag `vX.Y.Z`, which Packagist reads. A release from `main` moves that repository's `main` to it too, unless it's past it. The lines 0.5 and 0.6 have no PHP package.
+The `split` job follows. It commits the files of `php/` at `vX.Y.Z` to `halogenhq/halogen-php`, and those of each `plugins/<name>` to `halogenhq/halogen-<name>`, on that repository's `main`, with the tag `vX.Y.Z`, which Packagist reads, and for a plugin `go/vX.Y.Z`, which Go's proxy reads (D99). A line's patch goes on the release that it follows and leaves `main` alone. The lines 0.5 and 0.6 have no split, and 0.7 has PHP's alone.
 
-The commit that starts a minor on `main` sets `extra.branch-alias` in `php/composer.json` to its line, such as `0.8.x-dev`, and runs `composer update --lock` there. The `composer` job refuses a release of another line. Craft writes no version into `php/`.
+The commit that starts a minor on `main` sets `extra.branch-alias` in `php/composer.json` to its line, such as `0.8.x-dev`, and what each `plugins/*/composer.json` requires of `halogen/halogen`, such as `^0.8`. It runs `composer update --lock` in `php/` and `composer update 'halogen/*'` in `plugins/`. The `composer` job refuses a release of another line. Craft writes no version into a `composer.json`, but does write what each plugin's `go.mod` requires.
 
 npm and crates.io take the job's OIDC token through trusted publishing, which each package names `release.yml` and its `release` environment for.
 
@@ -110,7 +109,7 @@ Dispatch it again as long as no npm package is out. The crates' step skips what 
 - **npm:** publish each missing package with `npm publish --access public <tarball>` and your own login. The tarballs are in the `npm-packages` artifact of the release branch's run: `gh run download <run> -n npm-packages`.
 - **The GitHub release `vX.Y.Z`:** on `release/X.Y.Z`, run `craft publish X.Y.Z --target 'github[product]'` with a `GITHUB_TOKEN` that may write the repository's contents.
 - **The tag `go/vX.Y.Z`:** `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`. Never move a `v` or `go/v` tag. A bad version of the module takes a `retract` in the next release's `go.mod`.
-- **The PHP package:** when `split` alone failed, run it again: `gh run rerun <run> --failed`. It pushes only what is missing. When `publish` failed after `vX.Y.Z`, `split` didn't start, so push the tag from a full clone: `git push https://github.com/halogenhq/halogen-php "$(git subtree split -P php vX.Y.Z):refs/tags/vX.Y.Z"`. For a release from `main`, push the same commit to `refs/heads/main`. If that is refused, push the split of `origin/main` once the release has merged. Never force either.
+- **The PHP package and the plugins' Go modules and PHP packages:** when `split` alone failed, run it again: `gh run rerun <run> --failed`. It leaves out each repository that has the tag. When `publish` failed after `vX.Y.Z`, `split` didn't start, so run the script of its step "Push each split" from a full clone at `vX.Y.Z`, with `VERSION`, `BASE` and `SPLITS`, the names of the repositories. Never force a push.
 - **The release's title:** `gh release edit vX.Y.Z --title X.Y.Z`.
 - **The branch:** merge `release/X.Y.Z` into the base with `git merge --no-ff`, push the base and delete the release branch.
 

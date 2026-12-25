@@ -19,11 +19,11 @@ function endSale() {
 <template>
     <div class="flex items-center gap-2">
         <Input
-            :id="field.id"
+            :id="field.controlId"
             inputmode="decimal"
             :value="field.value ?? ''"
             :disabled="field.disabled"
-            :aria-describedby="field.ariaDescribedBy"
+            :aria-describedby="field.describedBy"
             :aria-invalid="Boolean(field.error)"
             @blur="field.onBlur?.()"
             @value-change="field.onChange($event || null)"

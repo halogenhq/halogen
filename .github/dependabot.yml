@@ -28,7 +28,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: gomod
-    directories: ['/go', '/go/tools', '/go/examples/*', '/go/examples/demo/plugins/redirects']
+    directories: ['/go', '/go/tools', '/go/examples/*', '/go/examples/demo/plugins/redirects', '/plugins/*/go']
     schedule:
       interval: weekly
     cooldown:
@@ -42,7 +42,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: composer
-    directories: ['/php', '/php/examples/demo', '/php/examples/shop']
+    directories: ['/php', '/php/examples/demo', '/php/examples/shop', '/plugins']
     schedule:
       interval: weekly
     cooldown:

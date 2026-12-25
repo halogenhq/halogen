@@ -320,10 +320,17 @@ describe("A page header's actions (U8)", () => {
             expect(await menuItems()).toEqual(['Archive', 'Edit']);
         });
 
-        it('keeps the actions by the title when none is the main one', async () => {
+        it('keeps a lone action by the title in its own style', async () => {
             await render(() => h(PageDockProvider, null, () => [header([archive], 'edit')]));
             expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
+            expect(controls()).toEqual(['Archive', 'Discussion']);
+        });
+
+        it('puts several actions in the menu, with none of them docked', async () => {
+            await render(() => h(PageDockProvider, null, () => [header([archive, edit], 'none')]));
+            expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
             expect(controls()).toEqual(['More', 'Discussion']);
+            expect(await menuItems()).toEqual(['Archive', 'Edit']);
         });
 
         it("puts them all in the menu of the form's bar, whose Save is the main one", async () => {
@@ -338,7 +345,7 @@ describe("A page header's actions (U8)", () => {
             expect(await menuItems()).toEqual(['Publish', 'Archive', 'Delete']);
         });
 
-        it("keeps a list's New beside its menu", async () => {
+        it("keeps a list's New beside its other action", async () => {
             await render(() =>
                 h(
                     PageHeader,
@@ -353,7 +360,7 @@ describe("A page header's actions (U8)", () => {
                     },
                 ),
             );
-            expect(controls()).toEqual(['More', 'New post']);
+            expect(controls()).toEqual(['Sync partner feed', 'New post']);
         });
     });
 

@@ -4,28 +4,9 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
-
-//#region forms/sections/1
-
-// ContactForm puts the contact details under a heading of their own.
-func ContactForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewSection("Contact").
-			Description("Where the shop reaches the customer about an order.").
-			Icon(schema.IconMail).
-			Columns(2).
-			Schema(
-				form.NewTextInput(&c.Email).Email().Required(),
-				form.NewTextInput(&c.Phone).Tel(),
-			),
-	)
-}
-
-//#endregion forms/sections/1
 
 //#region forms/sections/4
 

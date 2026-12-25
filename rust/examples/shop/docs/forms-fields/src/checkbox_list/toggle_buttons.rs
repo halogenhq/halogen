@@ -1,15 +1,27 @@
 //! The samples of docs/forms/toggle-buttons.md.
 
 pub mod options_1 {
-    use crate::models::Order;
+    //#region forms/checkbox-list/toggle-buttons-3
     use halogen::form::{Form, ToggleButtons};
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components([
-            //#region forms/checkbox-list/toggle-buttons-3
-            ToggleButtons::new(Order::status).enum_options(),
-            //#endregion forms/checkbox-list/toggle-buttons-3
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([ToggleButtons::new(Order::status).enum_options()])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion forms/checkbox-list/toggle-buttons-3
 }
 
 pub mod boolean {

@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { TableTab, Widget } from './contract.gen';
-import { countsBandChart } from './counts-band';
+import { countsBandChart, isBandOpen } from './counts-band';
 
 const tab = (name: string, badgeCount = true): TableTab => ({ name, label: name, badgeCount });
 const chart: Widget = { name: 'week', component: 'ChartWidget' };
@@ -20,4 +20,17 @@ test('a list keeps its tabs and its chart apart when one of the tabs has no coun
 test('a chart that shows from a width of its own keeps its own card', () => {
     const wide: Widget = { ...chart, visibleFrom: 'lg' };
     expect(countsBandChart({ tabs: [tab('all'), tab('due')] }, [wide])).toBeUndefined();
+});
+
+test('the band starts folded in a narrow window, until the user chooses', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null });
+    const page = { panel: { path: '/admin' }, resource: { slug: 'posts' }, auth: { user: { id: 7 } } };
+    expect(isBandOpen(page, true)).toBe(false);
+    expect(isBandOpen(page, false)).toBe(true);
+    kept.set('halogen:header-widgets:7:/admin/posts', 'open');
+    expect(isBandOpen(page, true)).toBe(true);
+    kept.set('halogen:header-widgets:7:/admin/posts', 'collapsed');
+    expect(isBandOpen(page, false)).toBe(false);
+    vi.unstubAllGlobals();
 });

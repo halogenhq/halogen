@@ -49,11 +49,13 @@ You don't need to call a method for this.
 
 You may set the lowest and highest number of files using :rust[`min_files` and `max_files`]:go[`MinFiles` and `MaxFiles`]:php[`minFiles` and `maxFiles`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/count]{meta='title="src/admin/resources/products.rs" preview="An empty Images field that says it takes up to 8 files."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/count]{meta='title="src/admin/resources/products.rs" preview="An empty Images field that says how many files it takes."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/count]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/count]{meta='title="app/Admin/ProductResource.php"'}
+
+The field tells your team both numbers before they upload anything.
 
 ### Reordering files
 

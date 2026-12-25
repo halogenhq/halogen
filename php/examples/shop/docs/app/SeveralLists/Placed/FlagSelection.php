@@ -8,14 +8,11 @@ use Docs\SeveralLists\FlagForAdmin;
 // #region resources/listing-records/placements
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Model> */
 final class FlagSelection extends BulkAction
 {
-    protected string $model = Model::class;
-
     public function ability(): string
     {
         return 'view';
@@ -29,7 +26,7 @@ final class FlagSelection extends BulkAction
             ->failureNotificationTitle('Could not flag the selection');
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Model $record): void
     {
         FlagForAdmin::flag($record);
     }

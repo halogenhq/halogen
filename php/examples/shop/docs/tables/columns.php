@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Order;
+use Docs\Tables\Columns\CustomerResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\ContainerSize;
@@ -37,11 +38,7 @@ return [
         TextColumn::make($customer->phone)->toggleableHiddenByDefault(),
         // #endregion tables/column-basics/8
     ]),
-    'tables/column-basics/2' => Table::make([
-        // #region tables/column-basics/2
-        TextColumn::count($customer->orders)->label('Orders'),
-        // #endregion tables/column-basics/2
-    ]),
+    'tables/column-basics/2' => (new CustomerResource)->table($customer),
     'tables/column-basics/3' => Table::make([
         TextColumn::make($order->number),
         // #region tables/column-basics/3

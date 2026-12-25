@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The official plugins, such as Tags, have Halogen''s version and changelog, and their issues are in Halogen''s repository. The release of a plugin after 0.3 has Halogen''s number, so move both together. The names of the packages stay the same.'
+time: 2026-12-26T21:00:00.000000+07:00

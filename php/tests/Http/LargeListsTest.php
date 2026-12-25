@@ -179,8 +179,7 @@ it('searches by words that an index finds', function (SearchMode $mode) {
     repair(['title' => 'Radio']);
     repair(['title' => 'Ấm nước thế kỷ']);
 
-    expect(data_get(bench(), 'resource.table.searchMode'))->toBe($mode === SearchMode::FullText && DB::getDriverName() === 'sqlite' ? null : $mode->value)
-        ->and(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
+    expect(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
         ->and(titlesFound('search=%22old+kettle%22'))->toBe(['The old kettle'])
         ->and(titlesFound('search=kettle+ada'))->toBe(['The old kettle'])
         ->and(titlesFound('search=kettle+41'))->toBe(['A kettle lamp'])
@@ -237,15 +236,13 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
         ->and(titlesFound('search='.rawurlencode("Pho\u{031B}\u{0309}")))->toBe(['B', 'C'])
         ->and($asked[1])->toBe(['Phở', 1001])
         ->and(bench('search=anything')['searchCapped'])->toBeFalse()
-        ->and(bench('search=many')['searchCapped'])->toBeTrue()
-        ->and(data_get(bench(), 'resource.table.searchMode'))->toBe('engine');
+        ->and(bench('search=many')['searchCapped'])->toBeTrue();
 
     // The engine indexes a column that an editor doesn't see.
     $asked = [];
     switchTo(user('editor', 'other@example.com'));
     expect(titlesFound('search=d'))->toBe(['D'])
-        ->and($asked)->toBe([])
-        ->and(data_get(bench(), 'resource.table'))->not->toHaveKey('searchMode');
+        ->and($asked)->toBe([]);
 });
 
 it('asks the engine of each list that a request builds', function () {

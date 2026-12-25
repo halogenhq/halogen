@@ -20,9 +20,9 @@ A stats overview shows a few figures side by side, each on a card of its own. Yo
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/2]{meta='preview="Two stat cards, Warehouses showing 2 and Carrier showing Parcelway."'}
 
-::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/2]{meta='title="admin/widgets/stats.go"'}
+::include[../../go/examples/shop/docs/widgets/stats/widgets/warehouses.go#widgets/stats/2]{meta='title="admin/widgets/warehouses.go"'}
 
-::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/2]
+::include[../../php/examples/shop/docs/app/Widgets/Written/Warehouses.php#widgets/stats/2]{meta='title="app/Admin/Widgets/Warehouses.php"'}
 
 Each stat has a label and a value. They appear in the order you pass them.
 

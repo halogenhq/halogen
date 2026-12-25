@@ -11,17 +11,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/date-time-picker/date-range-picker-1
-
-// SalePeriodForm picks when the sale starts and ends.
-func SalePeriodForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt),
-	)
-}
-
-//#endregion forms/date-time-picker/date-range-picker-1
-
 //#region forms/date-time-picker/date-range-picker-3
 
 // SaleWindowForm names the whole range.

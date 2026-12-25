@@ -1,0 +1,26 @@
+{
+    "name": "halogen/backup",
+    "description": "The application's backups on a page of a Halogen panel, over spatie/laravel-backup.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "backup"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-backup"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-backup": "^10.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Backup\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Backup\\BackupServiceProvider"]
+        }
+    }
+}

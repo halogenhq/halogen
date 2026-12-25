@@ -9,9 +9,11 @@ const parts = createParts(stepper, { root: 'ol', step: 'button' });
 import type { Step } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
 import { computed, inject, ref, useTemplateRef, watch, type FunctionalComponent } from 'vue';
+import FormActionsBar from '@/components/form/form-actions-bar.vue';
 import { WizardActions } from '@/components/layouts/wizard-actions';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { useIsBelow } from '@/lib/use-breakpoint';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { useQueryKey } from '@/lib/use-query-key';
 import type { WizardProps } from './props';
@@ -21,6 +23,7 @@ import WizardButtons from './wizard-buttons.vue';
 const { component, operation, steps, validate, validating, processing } = defineProps<WizardProps>();
 defineSlots<{ step: (scope: { step: Step }) => unknown }>();
 const t = useTranslator();
+const phone = useIsBelow('sm');
 const actions = inject(WizardActions, null);
 const isLocal = !!actions?.local;
 
@@ -147,10 +150,11 @@ const DOT = ' · ';
         <div :key="open" ref="body" role="group" :aria-label="current.step.label" tabindex="-1" class="outline-none">
             <slot name="step" :step="current.step" />
         </div>
-        <div v-if="actions?.footer === undefined" class="flex flex-wrap gap-2">
-            <WizardButtons v-bind="buttons"><Submit /></WizardButtons>
+        <!-- On a desk the bar would be a card in the form's own. -->
+        <FormActionsBar v-if="actions?.footer === undefined" :sticky="phone">
+            <WizardButtons v-bind="buttons" main-first><Submit /></WizardButtons>
             <Cancel />
-        </div>
+        </FormActionsBar>
         <!-- The footer is in the same form, so Enter in a field still presses the wizard's button. -->
         <Teleport v-else-if="actions.footer" :to="actions.footer">
             <Cancel />

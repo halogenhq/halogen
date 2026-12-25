@@ -31,6 +31,17 @@
 /go/examples/demo/plugins/redirects/lang/vi.json linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
+/plugins/*/*/dist/** linguist-generated
+/plugins/*/*/resources/js/** linguist-generated
+/plugins/*/ui/** -linguist-generated
+/plugins/backup/go/lang/** linguist-generated
+/plugins/media-library/go/lang/** linguist-generated
+/plugins/media-library/php/lang/** linguist-generated
+/plugins/media-library/rust/lang/** linguist-generated
+/plugins/permissions/go/lang/** linguist-generated
+/plugins/tags/go/lang/** linguist-generated
+/plugins/tags/php/lang/** linguist-generated
+/plugins/tags/rust/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
 /php/resources/contract/v1/** linguist-generated

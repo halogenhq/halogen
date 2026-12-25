@@ -1,0 +1,54 @@
+[package]
+name = "halogen-media-library"
+version.workspace = true
+description = "Spatie's media library in a Halogen panel: a media field, thumbnails and a Media page."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-media-library"
+homepage = "https://halogenhq.dev/plugins/media-library"
+keywords = ["halogen", "halogen-plugin", "media"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, the bundle in `dist`, which it embeds, `lang`, its translations, which it
+# embeds too, and `resources`, with its components' props schemas. `cargo package --list` shows them.
+include = ["/src", "/dist", "/lang", "/resources", "/README.md", "/LICENSE"]
+
+[lints]
+workspace = true
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+# A disk on S3, with Spatie's public object visibility.
+s3 = ["laravel-rust/s3", "spatie-laravel-medialibrary/s3"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
+schemars = { workspace = true, features = ["derive"] }
+serde.workspace = true
+serde_json.workspace = true
+spatie-laravel-medialibrary = "0.1.14"
+tempfile = "3"
+tokio = { workspace = true, features = ["fs", "io-util"] }
+tracing.workspace = true
+uuid = "1"
+
+[dev-dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.7.0" }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+spatie-laravel-package-tools = "0.1.10"
+
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+spatie-laravel-medialibrary = "spatie_medialibrary"
+spatie-laravel-package-tools = "spatie_package_tools"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

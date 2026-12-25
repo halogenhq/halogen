@@ -25,8 +25,6 @@ use Illuminate\Validation\Rule;
  */
 final class DeliveryResource extends ResourceWithoutPages
 {
-    protected string $model = Delivery::class;
-
     protected ?string $input = ReportedDelivery::class;
 
     public function __construct(private readonly CurrentTenant $publication) {}

@@ -62,8 +62,10 @@ pub struct ScreenTable {
     pub parent: Option<Value>,
     /// How many records a page has.
     pub per_page: Option<u32>,
-    /// One of the list's tabs or lenses, by name.
-    pub read: Option<String>,
+    /// One of the list's tabs, by name. Never with `lens`.
+    pub tab: Option<String>,
+    /// One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+    pub lens: Option<String>,
     /// Words that each record matches.
     pub search: Option<String>,
     /// Columns apart by commas, each after a `-` for a descending order.
@@ -120,8 +122,10 @@ pub struct ScreenStat {
     pub filters: Map<String, Value>,
     /// The key of the parent's record, for a nested resource.
     pub parent: Option<Value>,
-    /// One of the list's tabs or lenses, by name.
-    pub read: Option<String>,
+    /// One of the list's tabs, by name. Never with `lens`.
+    pub tab: Option<String>,
+    /// One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+    pub lens: Option<String>,
     /// Words that each record matches.
     pub search: Option<String>,
 }
@@ -171,8 +175,10 @@ pub struct ScreenChart {
     pub last: Option<u32>,
     /// The key of the parent's record, for a nested resource.
     pub parent: Option<Value>,
-    /// One of the list's tabs or lenses, by name.
-    pub read: Option<String>,
+    /// One of the list's tabs, by name. Never with `lens`.
+    pub tab: Option<String>,
+    /// One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+    pub lens: Option<String>,
     /// Words that each record matches.
     pub search: Option<String>,
     /// How much of the screen's width it takes, all of it unless set.

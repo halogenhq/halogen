@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Product;
+use Docs\Forms\KeyValue\ProductResource;
 use Docs\Models\Setting;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -12,11 +13,7 @@ $product = new Columns(Product::class);
 $setting = new Columns(Setting::class);
 
 return [
-    'forms/tags-input/key-value-1' => Form::make([
-        // #region forms/tags-input/key-value-1
-        KeyValue::make($product->specifications),
-        // #endregion forms/tags-input/key-value-1
-    ]),
+    'forms/tags-input/key-value-1' => (new ProductResource)->form($product),
     'forms/tags-input/key-value-labels' => Form::make([
         // #region forms/tags-input/key-value-labels
         KeyValue::make($product->specifications)

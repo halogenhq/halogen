@@ -7,18 +7,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/slider/1
-
-// DiscountForm slides the customer's discount.
-func DiscountForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewSlider(&c.Discount).
-			HelperText("Percent off every order the customer places."),
-	)
-}
-
-//#endregion forms/slider/1
-
 //#region forms/slider/3
 
 // DiscountRangeForm bounds the discount.

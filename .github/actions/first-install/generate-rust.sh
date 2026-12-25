@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # The email verification that `halogen:install --ai` needs, as in docs/users/registration.md#email-verification.
-laravel make:halogen-resource User --generate
+laravel make:halogen-resource User
 sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
 grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
 sed -i 's|^    route\.get("/", welcome::show);$|&\n    route.get("/verify-email/{id}/{hash}", verify);|' src/routes/web.rs
@@ -28,7 +28,7 @@ while read -r command; do
   target/debug/my-app $command </dev/null
 done <<'COMMANDS'
 halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai
-make:halogen-exporter User --generate
+make:halogen-exporter User
 make:halogen-importer User
 make:halogen-widget SalesOverview
 make:halogen-widget SalesChart --chart

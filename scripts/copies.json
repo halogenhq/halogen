@@ -98,6 +98,52 @@
         "build": "npm run build --workspace halogen-forge"
     },
     {
+        "source": "plugins/media-library/ui/dist",
+        "targets": {
+            "rust": "plugins/media-library/rust/dist",
+            "go": "plugins/media-library/go/dist",
+            "php": "plugins/media-library/php/dist"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/media-library/ui/lang",
+        "targets": {
+            "rust": "plugins/media-library/rust/lang",
+            "go": "plugins/media-library/go/lang",
+            "php": "plugins/media-library/php/lang"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/media-library/ui/resources/js",
+        "targets": {
+            "rust": "plugins/media-library/rust/resources/js",
+            "go": "plugins/media-library/go/resources/js",
+            "php": "plugins/media-library/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/tags/ui/src",
+        "targets": { "rust": "plugins/tags/rust/dist", "go": "plugins/tags/go/dist", "php": "plugins/tags/php/dist" },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/tags/ui/lang",
+        "targets": { "rust": "plugins/tags/rust/lang", "go": "plugins/tags/go/lang", "php": "plugins/tags/php/lang" },
+        "writer": "ci"
+    },
+    {
+        "source": "plugins/tags/ui/resources/js",
+        "targets": {
+            "rust": "plugins/tags/rust/resources/js",
+            "go": "plugins/tags/go/resources/js",
+            "php": "plugins/tags/php/resources/js"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "contract/v1",
         "targets": {
             "rust": "rust/halogen-schema/contract/v1",
@@ -248,6 +294,16 @@
             "go": "go/internal/themecheck/theme-contract.json",
             "php": "php/resources/theme-contract.json"
         },
+        "writer": "author"
+    },
+    {
+        "source": "plugins/backup/rust/lang/vi.json",
+        "targets": { "go": "plugins/backup/go/lang/vi.json" },
+        "writer": "author"
+    },
+    {
+        "source": "plugins/permissions/rust/lang/vi.json",
+        "targets": { "go": "plugins/permissions/go/lang/vi.json" },
         "writer": "author"
     }
 ]

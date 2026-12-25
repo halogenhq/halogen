@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Halogen\Action\ActionChange;
-use Halogen\Action\NoInput;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityProblems;
@@ -175,7 +174,7 @@ it('logs what an action reported beyond the record\'s columns, under its label',
     $restore = "/ledger/posts/{$one->id}/activity/".logged()[0]->id.'/restore';
     postJson($restore, ['fields' => ['licence_key'], 'version' => getJson($restore)->assertOk()->json('version')])->assertUnprocessable();
     expect(data_get(getJson($restore)->json(), 'changes.*.new'))->toBe(['Rust in production']);
-    expect(fn () => (new License)->handle($one, new NoInput))->toThrow(LogicException::class, 'nothing runs on one record here');
+    expect(fn () => (new License)->handle($one))->toThrow(LogicException::class, 'nothing runs on one record here');
 });
 
 it('leaves no entry of a write that fails, or of what isn\'t logged', function () {

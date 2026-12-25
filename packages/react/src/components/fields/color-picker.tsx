@@ -1,4 +1,4 @@
-import { errorId, type ColorFormat, type ColorPicker, type FieldProps } from '@halogenhq/core';
+import { type ColorFormat, type ColorPicker, type FieldProps } from '@halogenhq/core';
 import { parseColor } from '@ui-sdk/react/color';
 import {
     ColorPickerArea,
@@ -13,8 +13,6 @@ import {
 } from '@ui-sdk/react/color-picker';
 import { SlashIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
@@ -41,8 +39,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
     const [group, setGroup] = useState<HTMLDivElement | null>(null);
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <InputGroup ref={setGroup} aria-disabled={disabled || undefined}>
                 <InputGroupAddon align="inline-start">
                     <ColorPickerRoot
@@ -146,8 +143,6 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                     </InputGroupAddon>
                 )}
             </InputGroup>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

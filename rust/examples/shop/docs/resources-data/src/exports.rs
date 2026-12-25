@@ -1,6 +1,7 @@
 //! The samples of docs/resources/exporting.md and importing.md.
 
 pub mod offer_export {
+    //#region resources/exports/1
     use halogen::export::ExportAction;
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
@@ -13,11 +14,9 @@ pub mod offer_export {
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for ProductResource {
-        //#region resources/exports/1
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action
         }
-        //#endregion resources/exports/1
 
         fn form(form: Form<Product>) -> Form<Product> {
             form.components([TextInput::new(Product::name).required().max_length(255)])
@@ -35,6 +34,7 @@ pub mod offer_export {
             ))
         }
     }
+    //#endregion resources/exports/1
 }
 
 pub mod select_data_formatting {
@@ -267,6 +267,7 @@ pub mod collect_export_options {
 }
 
 pub mod import_customers {
+    //#region resources/exports/imports-1
     use halogen::form::{Form, TextInput};
     use halogen::import::{ImportAction, ImportColumn};
     use halogen::table::{Table, TextColumn};
@@ -279,7 +280,6 @@ pub mod import_customers {
         record_title_attribute = Customer::name
     )]
     impl halogen::ResourceHooks for CustomerResource {
-        //#region resources/exports/imports-1
         fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
             action
                 .columns([
@@ -299,7 +299,6 @@ pub mod import_customers {
                 ])
                 .resolve_record(Customer::email)
         }
-        //#endregion resources/exports/imports-1
 
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
@@ -317,6 +316,7 @@ pub mod import_customers {
             ))
         }
     }
+    //#endregion resources/exports/imports-1
 }
 
 pub mod update_matching_records_only {

@@ -6,9 +6,10 @@
 // title that he typed stays. On a phone the assistant covers the page, over everything else, and the table stacks as
 // cards; Escape closes it, and the sidebar closes as its link opens the screens, which show uncovered. Chi Vo, a
 // moderator, approves the pending comments that she filed for the run and undoes it from the step. Dung Hoang, a
-// viewer, is refused with who may, and a question that the script doesn't know says that it is a script. An answer
-// that a poisoned record would lead to, with an image and links out of the panel, makes no request out of it. Minh and
-// Chi read the panel in Vietnamese, whose missing messages are Halogen's English.
+// viewer, is refused with who may, and a question that the script doesn't know says that it is a script. She also
+// opens an earlier conversation from the panel's header, renames it and deletes another. An answer that a poisoned
+// record would lead to, with an image and links out of the panel, makes no request out of it. Minh and Chi read the
+// panel in Vietnamese, whose missing messages are Halogen's English.
 import type { Locator, Page } from '@playwright/test';
 
 import { fill, translated, words } from './forge';
@@ -274,6 +275,81 @@ test('a viewer is offered the question that shows a refusal, and one that the sc
         else await expect(other).not.toContainText(question);
     }
     await audit(page, 'the assistant after a refusal');
+});
+
+test('a viewer opens an earlier conversation, renames it, and deletes the one that another tab shows', async ({
+    page,
+    context,
+    errors,
+}) => {
+    // The other tab writes to the conversation that this one deleted.
+    errors.allow(/status of 404/);
+    // A retry finds the conversations of the run before.
+    const run = Date.now();
+    const spring = `Who wrote the spring issue ${run}`;
+    const summer = `When does the summer issue ${run} close`;
+    const renamed = `Spring writers ${run}`;
+    await signIn(page, 'viewer');
+    await page.goto('/admin/forge');
+    const panel = await openAssistant(page, en);
+    await ask(panel, en, spring);
+    await panel.getByRole('button', { name: en['assistant.new'], exact: true }).click();
+    await ask(panel, en, summer);
+
+    const history = panel.getByRole('button', { name: en['assistant.history.title'], exact: true });
+    const list = page.getByRole('dialog', { name: en['assistant.history.title'], exact: true });
+    const row = (title: string) => list.getByRole('button', { name: new RegExp(`^${title}`) });
+    const menu = (title: string) =>
+        list.getByRole('button', { name: en['table.actions.open_for'].replace(':title', title), exact: true });
+    const choose = async (title: string, item: string) => {
+        await menu(title).click();
+        await page.getByRole('menuitem', { name: item, exact: true }).click();
+    };
+    await history.focus();
+    await page.keyboard.press('Enter');
+    await expect(row(summer)).toHaveAttribute('aria-current', 'true');
+    await expect(list).toBeFocused();
+    await audit(page, "the user's conversations");
+
+    // Another tab opens the conversation that this one deletes.
+    const other = await context.newPage();
+    await other.goto('/admin/forge');
+    const beside = await openAssistant(other, en);
+    await expect(answers(beside, en)).toHaveCount(1);
+
+    await choose(spring, en['screens.rename']);
+    const rename = page.getByRole('dialog', { name: en['screens.rename'], exact: true });
+    await rename.getByRole('textbox', { name: en['screens.title_label'], exact: true }).fill(renamed);
+    await page.keyboard.press('Enter');
+    await expect(rename).toBeHidden();
+    await expect(row(renamed)).toBeVisible();
+    await expect(menu(renamed), 'the focus goes back to what opened the dialog').toBeFocused();
+
+    const question = page.getByRole('alertdialog');
+    await choose(summer, en['actions.delete']);
+    await page.keyboard.press('Escape');
+    await expect(menu(summer), 'and so it does where the user cancels').toBeFocused();
+    await choose(summer, en['actions.delete']);
+    await expect(question).toContainText(en['screens.delete.heading'].replace(':title', summer));
+    await question.getByRole('button', { name: en['actions.delete'], exact: true }).click();
+    await expect(row(summer)).toHaveCount(0);
+    await expect(row(renamed), 'the focus goes to the next conversation').toBeFocused();
+    await expect(answers(panel, en), 'the deleted one was open').toHaveCount(0);
+
+    await page.keyboard.press('Enter');
+    await expect(list).toBeHidden();
+    await expect(panel.getByRole('article').filter({ hasText: spring })).toBeVisible();
+    await expect(panel.getByRole('textbox', { name: en['assistant.composer.label'], exact: true })).toBeFocused();
+
+    await beside
+        .getByRole('textbox', { name: en['assistant.composer.label'], exact: true })
+        .fill('And the autumn one?');
+    await other.keyboard.press('Enter');
+    await expect(beside.getByText(en['assistant.history.gone'], { exact: true })).toBeVisible();
+    await other.reload();
+    await expect(
+        (await openAssistant(other, en)).getByRole('list', { name: en['assistant.suggestions'] }),
+    ).toBeVisible();
 });
 
 // The words of an answer that a poisoned record led the model to write, as the panel's stream sends them, which the

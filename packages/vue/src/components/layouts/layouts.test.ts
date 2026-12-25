@@ -276,6 +276,19 @@ describe('WizardLayout', () => {
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 
+    it.each([
+        [390, true],
+        [1280, false],
+    ])('puts its main button first, in the bar of a phone (%i px)', async (width, docked) => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width);
+        const schema = [{ ...wizard[0], startStep: 'comment' }] as Component[];
+        draw(() => h(Form, { schema, overrides: {} }));
+        const back = await screen.findByRole('button', { name: 'Back' });
+        const create = screen.getByRole('button', { name: 'Create' });
+        expect(!!create.closest('[data-sticky-action-bar]')).toBe(docked);
+        expect(create.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('gives the focus to the step that opens once the button that opened it leaves', async () => {
         const validate = vi.fn<FormStore['validate']>();
         draw(() => h(Form, { schema: wizard, overrides: { validate } }));
@@ -417,8 +430,8 @@ describe('WizardLayout', () => {
         expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
         expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
         // Each step heads its part as a section does, so the page keeps one heading scale.
-        expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
-        expect(screen.getByLabelText('Body')).not.toBeNull();
+        expect(await screen.findByRole('group', { name: 'Post' })).not.toBeNull();
+        expect(screen.getByRole('group', { name: 'Body' })).not.toBeNull();
     });
 });
 

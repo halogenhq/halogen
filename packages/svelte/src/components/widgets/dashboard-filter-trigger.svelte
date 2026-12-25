@@ -2,7 +2,7 @@
     import { Button } from '@/components/patterns/button';
     import { FilterButton } from '@/components/patterns/filter-button';
     import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-    import { applied } from '@/components/widgets/dashboard-filters-loading';
+    import { applied } from './dashboard-filters/filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import FiltersForm from './dashboard-filters/filters-form.svelte';

@@ -114,18 +114,12 @@ const appearance: CalendarOptions = {
     className: 'text-sm',
     tableHeaderClass: 'bg-card-muted',
     dayHeaderClass: 'border border-transparent',
-    dayHeaderInnerClass: ({ isNarrow }) =>
-        cn(
-            'flex items-center font-medium text-muted-foreground tabular-nums',
-            isNarrow ? 'flex-col px-0.5 py-1.5' : 'gap-1.5 px-3 py-2',
-        ),
     dayHeaderDividerClass: 'border-b border-border',
-    dayRowClass: line,
     dayCellClass: ({ isOther }) => cn(line, isOther && 'bg-muted/50'),
     dayLaneClass: line,
     dayLaneInnerClass: 'mx-0.5',
     slotLaneClass: ({ isMinor }) => cn(line, isMinor && 'border-dotted'),
-    slotHeaderClass: 'justify-end border border-transparent',
+    slotHeaderClass: 'min-h-[calc(1rem+1px)] justify-end border border-transparent',
     slotHeaderInnerClass: ({ isFirst }) =>
         cn('relative -top-2 px-2 text-end text-xs text-muted-foreground tabular-nums', isFirst && 'invisible'),
     slotHeaderDividerClass: 'border-e border-border',
@@ -172,6 +166,17 @@ const appearance: CalendarOptions = {
             isOther && 'text-muted-foreground',
         ),
 };
+
+// The sizes that the calendar sets once it has measured itself, given to the browser from the first paint: a week of the
+// month is a sixth of its ratio of 1.35, a day's head stacks in a column of up to 80 px, and a slot is a label high.
+const sizes = (view: CalendarView): CalendarOptions => ({
+    dayRowClass: cn(line, view === 'month' && 'min-h-[calc(100cqw/8.1)]'),
+    dayHeaderInnerClass: cn(
+        'flex items-center gap-1.5 px-3 py-2 font-medium text-muted-foreground tabular-nums',
+        view !== 'day' &&
+            '@max-[38.5rem]/calendar:flex-col @max-[38.5rem]/calendar:gap-0 @max-[38.5rem]/calendar:px-0.5 @max-[38.5rem]/calendar:py-1.5',
+    ),
+});
 
 // A list's records on the days that they take, which the user moves, resizes and opens, and where they select a time
 // for a new one. The days come with the records, so the calendar draws again for each period.
@@ -427,6 +432,7 @@ export function DataTableCalendar({
                 <FullCalendar
                     key={`${view} ${date}`}
                     {...appearance}
+                    {...sizes(view)}
                     blockEventClass={cn(
                         'border text-foreground hover:brightness-97 dark:hover:brightness-110',
                         colorClass(color, 'event'),

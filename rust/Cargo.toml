@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    # By name: Dependabot reads `halogen*` as the directories inside `halogen`.
+    # By name: Dependabot reads `halogen*` as the directories inside `halogen`, and `../plugins/*/rust` as none.
     "halogen",
     "halogen-macros",
     "halogen-react",
@@ -13,6 +13,14 @@ members = [
     "examples/demo/themes/*",
     "examples/shop",
     "examples/shop/docs/*",
+    "../plugins/backup/rust",
+    "../plugins/health/rust",
+    "../plugins/media-library/rust",
+    "../plugins/operations/rust",
+    "../plugins/permissions/rust",
+    "../plugins/settings/rust",
+    "../plugins/tags/rust",
+    "../plugins/translatable/rust",
 ]
 
 [workspace.package]
@@ -61,7 +69,3 @@ debug = false
 [workspace.metadata.cargo-machete.renamed]
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
-
-# The Forge's published plugins build on this commit's Halogen, as the Forge does.
-[patch.crates-io]
-halogen = { path = "halogen" }

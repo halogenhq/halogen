@@ -6,6 +6,8 @@ namespace Halogen;
 
 use Halogen\Action\Item;
 use Halogen\Action\PageAction;
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Slug;
 use Halogen\I18n\Words;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Schema\Width;
@@ -34,7 +36,7 @@ abstract class PanelPage
     /** The page's place in the panel's URLs. */
     public function slug(): string
     {
-        return $this->name()->id();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->id();
     }
 
     public function title(): string

@@ -1,16 +1,28 @@
 //! The samples of docs/forms/checkbox.md.
 
 pub mod usage {
-    use crate::models::Order;
+    //#region forms/toggle/checkbox-1
     use halogen::form::{Checkbox, Form};
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components([
-            //#region forms/toggle/checkbox-1
-            Checkbox::new(Order::gift_wrap)
-                .helper_text("Ships without its prices on the packing slip."),
-            //#endregion forms/toggle/checkbox-1
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([Checkbox::new(Order::gift_wrap)
+                .helper_text("Ships without its prices on the packing slip.")])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion forms/toggle/checkbox-1
 }
 
 pub mod default {
@@ -44,7 +56,6 @@ pub mod accepted {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderStatus, User};
 
     /// Cancels an open order, once the team has refunded its payment.
@@ -57,7 +68,9 @@ pub mod accepted {
         pub dispatched: bool,
     }
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = CancelOrderInput;
 
         fn definition(

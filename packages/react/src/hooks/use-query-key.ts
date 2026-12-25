@@ -1,4 +1,4 @@
-import { readJson, resolveUrl, userStorageKey, writeJson } from '@halogenhq/core';
+import { readJson, resolveUrl, pageStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useBrowserState } from '@/hooks/use-hydrated';
@@ -61,5 +61,5 @@ export function useQueryKey(
 export function useRememberedKey(name: string | null | undefined) {
     const { panel, auth, resource } = usePage<{ resource?: { slug: string } }>().props;
     if (!name) return null;
-    return userStorageKey(name, { auth, panel }, `${panel?.path ?? ''}/${resource?.slug ?? ''}`);
+    return pageStorageKey(name, { auth, panel, resource });
 }

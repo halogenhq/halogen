@@ -5,16 +5,13 @@ declare(strict_types=1);
 namespace Docs\Tutorial\SetUp;
 
 // #region getting-started/tutorial/set-up-12
+use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
 
+// The panel's home.
+#[Slug('')]
 class ShopDashboard extends Dashboard
 {
-    // The panel's home.
-    public function slug(): string
-    {
-        return '';
-    }
-
     public function ability(): string
     {
         return 'open-admin';

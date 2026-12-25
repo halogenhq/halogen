@@ -1,4 +1,4 @@
-//! The magazine's side of the Backup plugin (`halogen-backup`, from a repository of its own): the database
+//! The magazine's side of the Backup plugin (`halogen-backup`): the database
 //! and the published covers and portraits, archived each night on a disk of their own, which the admins
 //! download when the host loses the server.
 

@@ -5,7 +5,7 @@ use laravel::lang;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::{MeetupResource, VenueResource};
+use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupKind, MeetupPolicy, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
@@ -25,7 +25,9 @@ pub struct ScheduleMeetupInput {
     pub ends_at: Option<Timestamp>,
 }
 
-impl Action<VenueResource> for ScheduleMeetup {
+impl Action for ScheduleMeetup {
+    type Model = Venue;
+    type User = User;
     type Input = ScheduleMeetupInput;
 
     fn definition(

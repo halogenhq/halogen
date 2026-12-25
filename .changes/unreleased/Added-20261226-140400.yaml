@@ -1,0 +1,3 @@
+kind: Added
+body: '`@halogenhq/core/assistant` exports `createConversationList`, and `createConversation` takes `onGone`.'
+time: 2026-12-26T14:04:00.000000+07:00

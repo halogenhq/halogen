@@ -14,7 +14,7 @@ const THUMB = 'size-4 rounded-full border-2 border-white bg-(--color-picker-colo
 </script>
 
 <script setup lang="ts">
-import { errorId, type ColorPicker } from '@halogenhq/core';
+import { type ColorPicker } from '@halogenhq/core';
 import { SlashIcon, XIcon } from '@lucide/vue';
 import { parseColor } from '@ui-sdk/vue/color';
 import {
@@ -29,9 +29,7 @@ import {
     ColorPickerSwatchItem,
 } from '@ui-sdk/vue/color-picker';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { elementOf } from '@/lib/element-of';
@@ -51,105 +49,95 @@ const group = useTemplateRef<ComponentPublicInstance>('group');
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <InputGroup ref="group" :aria-disabled="disabled || undefined">
-            <InputGroupAddon align="inline-start">
-                <ColorPickerRoot
-                    :value="color ?? START[format]"
-                    :space="SPACES[format]"
-                    :disabled="disabled"
-                    :read-only="component.readOnly ?? undefined"
-                    :aria-label="component.label"
-                    @value-change="(next: string) => write(next)"
-                >
-                    <Popover>
-                        <!-- 24px, the smallest target WCAG 2.2 allows (2.5.8). -->
-                        <PopoverTrigger
-                            :aria-label="t('forms.fields.color.pick')"
-                            :aria-controls="id"
-                            :disabled="disabled"
-                            class="relative size-6 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border disabled:cursor-not-allowed"
-                        >
-                            <ColorPickerSwatch v-if="color" class="absolute inset-0 bg-(--color-picker-color)" />
-                            <span
-                                v-else
-                                aria-hidden="true"
-                                :title="t('forms.fields.color.empty')"
-                                class="absolute inset-0"
-                            >
-                                <SlashIcon class="size-full text-destructive" />
-                            </span>
-                        </PopoverTrigger>
-                        <PopoverContent :anchor="elementOf(group) ?? undefined" align="start" class="w-64">
-                            <ColorPickerArea
-                                :aria-label="t('forms.fields.color.area', { label: component.label })"
-                                class="relative h-36 w-full rounded-md bg-(image:--color-area-background)"
-                            >
-                                <ColorPickerAreaCanvas v-if="format === 'oklch'" class="absolute inset-0" />
-                                <ColorPickerAreaThumb :class="THUMB" />
-                            </ColorPickerArea>
-                            <ColorPickerSlider
-                                channel="hue"
-                                :aria-label="t('forms.fields.color.hue')"
-                                class="relative h-3 w-full rounded-full bg-(image:--color-slider-background)"
-                            >
-                                <ColorPickerSliderThumb :class="THUMB" />
-                            </ColorPickerSlider>
-                            <ColorPickerSlider
-                                v-if="component.alpha"
-                                channel="alpha"
-                                :aria-label="t('forms.fields.color.alpha')"
-                                class="relative h-3 w-full rounded-full alpha-track"
-                            >
-                                <ColorPickerSliderThumb :class="THUMB" />
-                            </ColorPickerSlider>
-                            <ColorPickerSwatches
-                                v-if="component.swatches?.length"
-                                :aria-label="t('forms.fields.color.swatches')"
-                                class="flex flex-wrap gap-1.5"
-                            >
-                                <ColorPickerSwatchItem
-                                    v-for="swatch in component.swatches"
-                                    :key="swatch"
-                                    :value="swatch"
-                                    class="size-6 cursor-pointer rounded-sm border border-border bg-(--color-picker-color) data-[selected]:ring-2 data-[selected]:ring-ring"
-                                />
-                            </ColorPickerSwatches>
-                        </PopoverContent>
-                    </Popover>
-                </ColorPickerRoot>
-            </InputGroupAddon>
-            <InputGroupInput
-                :id="id"
-                :name="component.name"
-                :value="text"
-                :required="component.required"
+    <InputGroup ref="group" :aria-disabled="disabled || undefined">
+        <InputGroupAddon align="inline-start">
+            <ColorPickerRoot
+                :value="color ?? START[format]"
+                :space="SPACES[format]"
                 :disabled="disabled"
                 :read-only="component.readOnly ?? undefined"
-                :placeholder="component.placeholder ?? START[format]"
-                :pattern="format === 'hex' ? HEX : undefined"
-                spellcheck="false"
-                autocomplete="off"
-                class="font-mono"
-                :aria-invalid="!!error"
-                :aria-describedby="ariaDescribedBy"
-                @value-change="write"
-                @blur="emit('blur')"
-            />
-            <InputGroupAddon v-if="component.nullable && text !== '' && !component.readOnly" align="inline-end">
-                <InputGroupButton
-                    size="icon-xs"
-                    :aria-label="t('forms.fields.color.clear')"
-                    :aria-controls="id"
-                    :disabled="disabled"
-                    @click="write('')"
-                >
-                    <XIcon />
-                </InputGroupButton>
-            </InputGroupAddon>
-        </InputGroup>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+                :aria-label="component.label"
+                @value-change="(next: string) => write(next)"
+            >
+                <Popover>
+                    <!-- 24px, the smallest target WCAG 2.2 allows (2.5.8). -->
+                    <PopoverTrigger
+                        :aria-label="t('forms.fields.color.pick')"
+                        :aria-controls="id"
+                        :disabled="disabled"
+                        class="relative size-6 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border disabled:cursor-not-allowed"
+                    >
+                        <ColorPickerSwatch v-if="color" class="absolute inset-0 bg-(--color-picker-color)" />
+                        <span v-else aria-hidden="true" :title="t('forms.fields.color.empty')" class="absolute inset-0">
+                            <SlashIcon class="size-full text-destructive" />
+                        </span>
+                    </PopoverTrigger>
+                    <PopoverContent :anchor="elementOf(group) ?? undefined" align="start" class="w-64">
+                        <ColorPickerArea
+                            :aria-label="t('forms.fields.color.area', { label: component.label })"
+                            class="relative h-36 w-full rounded-md bg-(image:--color-area-background)"
+                        >
+                            <ColorPickerAreaCanvas v-if="format === 'oklch'" class="absolute inset-0" />
+                            <ColorPickerAreaThumb :class="THUMB" />
+                        </ColorPickerArea>
+                        <ColorPickerSlider
+                            channel="hue"
+                            :aria-label="t('forms.fields.color.hue')"
+                            class="relative h-3 w-full rounded-full bg-(image:--color-slider-background)"
+                        >
+                            <ColorPickerSliderThumb :class="THUMB" />
+                        </ColorPickerSlider>
+                        <ColorPickerSlider
+                            v-if="component.alpha"
+                            channel="alpha"
+                            :aria-label="t('forms.fields.color.alpha')"
+                            class="relative h-3 w-full rounded-full alpha-track"
+                        >
+                            <ColorPickerSliderThumb :class="THUMB" />
+                        </ColorPickerSlider>
+                        <ColorPickerSwatches
+                            v-if="component.swatches?.length"
+                            :aria-label="t('forms.fields.color.swatches')"
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <ColorPickerSwatchItem
+                                v-for="swatch in component.swatches"
+                                :key="swatch"
+                                :value="swatch"
+                                class="size-6 cursor-pointer rounded-sm border border-border bg-(--color-picker-color) data-[selected]:ring-2 data-[selected]:ring-ring"
+                            />
+                        </ColorPickerSwatches>
+                    </PopoverContent>
+                </Popover>
+            </ColorPickerRoot>
+        </InputGroupAddon>
+        <InputGroupInput
+            :id="id"
+            :name="component.name"
+            :value="text"
+            :required="component.required"
+            :disabled="disabled"
+            :read-only="component.readOnly ?? undefined"
+            :placeholder="component.placeholder ?? START[format]"
+            :pattern="format === 'hex' ? HEX : undefined"
+            spellcheck="false"
+            autocomplete="off"
+            class="font-mono"
+            :aria-invalid="!!error"
+            :aria-describedby="ariaDescribedBy"
+            @value-change="write"
+            @blur="emit('blur')"
+        />
+        <InputGroupAddon v-if="component.nullable && text !== '' && !component.readOnly" align="inline-end">
+            <InputGroupButton
+                size="icon-xs"
+                :aria-label="t('forms.fields.color.clear')"
+                :aria-controls="id"
+                :disabled="disabled"
+                @click="write('')"
+            >
+                <XIcon />
+            </InputGroupButton>
+        </InputGroupAddon>
+    </InputGroup>
 </template>

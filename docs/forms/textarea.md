@@ -18,9 +18,9 @@ A textarea lets your team write several lines of plain text, such as the deliver
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/textarea.rs#forms/text-input/textarea-1]{meta='title="src/admin/resources/orders.rs" preview="A Notes textarea with separate lines for leaving the parcel at the front desk and asking for the concierge."'}
 
-::include[../../go/examples/shop/docs/forms/text-input/textarea/admin/orders.go#forms/text-input/textarea-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/text-input/textarea/admin/resource.go#forms/text-input/textarea-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/textarea.php#forms/text-input/textarea-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Textarea/OrderResource.php#forms/text-input/textarea-1]{meta='title="app/Admin/OrderResource.php"'}
 
 The line breaks are saved with the text. If your team needs headings, links or lists, use a [rich editor](rich-editor.md).
 

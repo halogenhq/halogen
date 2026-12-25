@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Infolists\Published;
 
+// #region infolists/index/2
 use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Eloquent\Column;
@@ -20,8 +21,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;
@@ -32,7 +31,6 @@ final class ProductResource extends Resource
         return Form::make([TextInput::make($product->name)->required()]);
     }
 
-    // #region infolists/index/2
     public function infolist(Columns $product): Infolist
     {
         return Infolist::make([
@@ -49,10 +47,10 @@ final class ProductResource extends Resource
             TextEntry::make($product->stock)->numeric(0)->suffix(' units'),
         ]);
     }
-    // #endregion infolists/index/2
 
     public function table(Columns $product): Table
     {
         return Table::make([TextColumn::make($product->name)]);
     }
 }
+// #endregion infolists/index/2

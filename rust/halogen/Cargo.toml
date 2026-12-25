@@ -55,7 +55,7 @@ jsonschema.workspace = true
 # rmcp's tools describe their inputs with.
 schemars.workspace = true
 percent-encoding = "2"
-# Reads the host's files for the generators: the models for `make:halogen-resource --generate`, and the places where
+# Reads the host's files for the generators: the models for `make:halogen-resource`, and the places where
 # the code they add goes.
 syn = { version = "3", features = ["full", "visit"], optional = true }
 # The byte ranges of those places, which syn's spans hold only with `span-locations`.

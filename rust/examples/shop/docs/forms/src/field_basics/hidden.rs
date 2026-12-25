@@ -57,16 +57,29 @@ pub mod hiddennew {
 }
 
 pub mod default {
-    use crate::models::{Order, ShippingMethod};
+    //#region forms/field-basics/hidden-3
     use halogen::form::{Form, Hidden};
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components([
-            //#region forms/field-basics/hidden-3
-            // The counter's form takes orders that the customer collects.
-            Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup),
-            //#endregion forms/field-basics/hidden-3
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy, ShippingMethod};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([
+                Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
+            ])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion forms/field-basics/hidden-3
 }
 
 pub mod notes {

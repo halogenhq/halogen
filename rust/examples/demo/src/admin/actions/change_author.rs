@@ -19,7 +19,9 @@ pub struct ChangeAuthorInput {
     pub user_id: i64,
 }
 
-impl Action<PostResource> for ChangeAuthor {
+impl Action for ChangeAuthor {
+    type Model = Post;
+    type User = User;
     type Input = ChangeAuthorInput;
 
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {

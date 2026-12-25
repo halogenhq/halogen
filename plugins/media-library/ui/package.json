@@ -1,0 +1,25 @@
+{
+    "name": "halogen-media-library",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "rm -rf dist && cp -R src dist && tailwindcss -i css/media-library.css -o dist/media-library.css --minify",
+        "check": "stylelint '{css,dist}/*.css'",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@halogenhq/conformance": "0.7.0",
+        "@halogenhq/core": "0.7.0",
+        "@inertiajs/core": "^3.12.0",
+        "@tailwindcss/cli": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "axe-core": "^4.14.1",
+        "jsdom": "^31.3.0",
+        "stylelint": "^18.2.0",
+        "tailwindcss": "^4.3.5",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
+    }
+}

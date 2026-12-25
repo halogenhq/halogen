@@ -11,8 +11,10 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationGroup as Schema;
 use Halogen\Schema\NavigationItem as ItemSchema;
+use Halogen\Support\EnumLabels;
+use UnitEnum;
 
-/** A group of the sidebar. An item joins it by its label, which the `lang` files may translate. */
+/** A group of the sidebar. An item joins it by its label, which the `lang` files may translate, or by a case of an enum. */
 final class NavigationGroup
 {
     private Icon|CustomIcon|null $icon = null;
@@ -21,11 +23,11 @@ final class NavigationGroup
 
     private bool $isCollapsed = false;
 
-    private function __construct(private readonly string $label) {}
+    private function __construct(private readonly UnitEnum|string $group) {}
 
-    public static function make(string $label): self
+    public static function make(UnitEnum|string $group): self
     {
-        return new self($label);
+        return new self($group);
     }
 
     /** What stands for the group while the sidebar is collapsed to its icons. */
@@ -54,7 +56,13 @@ final class NavigationGroup
     /** @internal */
     public function label(): string
     {
-        return Words::text($this->label);
+        return self::labelOf($this->group);
+    }
+
+    /** @internal */
+    public static function labelOf(UnitEnum|string $group): string
+    {
+        return is_string($group) ? Words::text($group) : EnumLabels::label($group);
     }
 
     /**

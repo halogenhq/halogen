@@ -106,11 +106,20 @@ impl<M, R> Select<M, RelatedKeys, R> {
 }
 
 impl<M, V, R: HasQuery> Select<M, V, R> {
-    /// Narrows the records that the select offers, and that a write may choose, with `modify`, which
-    /// takes the query of the related model's records, in its resource's `query` scope, and the
-    /// panel's user, as in
-    /// `modify_query(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`. The
-    /// options keep their order by title after any order that `modify` gives.
+    /// Narrows the records that the select offers, and that a write may choose, with `scope`, which
+    /// takes the query of the related model's records, in its resource's `query` scope, as in
+    /// `scope(|query| query.filter(Category::archived.eq(false)))`. The options keep their order by
+    /// title after any order that `scope` gives.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
+    {
+        self.spec.options_mut().set_scope(scope);
+        self
+    }
+
+    /// Narrows the records for the panel's user, as [`scope`](Self::scope) does for everyone, as in
+    /// `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
@@ -398,6 +407,13 @@ mod tests {
         let ann = json!({ "id": 7, "name": "Ann" });
         let user = ErasedRecord::new("users", &User);
         assert_eq!(options.option(&user, &ann, "id").label, "Ann (ann@example.com)");
+
+        let scoped = Select::<Post, _, _>::relationship(Post::ID, User::NAME).scope(|mut query| {
+            query.push("authors".to_owned());
+            query
+        });
+        let scoped = scoped.spec.field.relationship().unwrap();
+        assert_eq!(scoped.modified(&1).unwrap(), ["authors"]);
 
         let plain = Select::relationship(Post::ID, User::NAME);
         let plain = plain.spec.field.relationship().unwrap();

@@ -157,7 +157,6 @@ func Orders() *Resource[models.Order] {
 		).
 		// AI clients and the assistant read the orders without their notes,
 		// ship them, and delete one once the user confirms it.
-		//#region integrations/resource-access/orders
 		AI(func(o *models.Order) *ai.Access {
 			return ai.NewReadAccess().
 				Description("Orders awaiting shipment or already with the carrier.").
@@ -166,6 +165,5 @@ func Orders() *Resource[models.Order] {
 				BulkAction[MarkSelectedAsShipped]().
 				WithoutFields(&o.Notes)
 		}).
-		//#endregion integrations/resource-access/orders
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
 }

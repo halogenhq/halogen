@@ -348,7 +348,7 @@ The first one lets a [search](../tables/searching.md) for "cafe" find "Café" on
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.go"'}
+::include[../../go/examples/shop/database/migrations/create_unaccent_extension.go#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 ::include[../../php/examples/shop/docs/database/tutorial/create_unaccent_extension.php#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.php"'}
 

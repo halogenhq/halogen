@@ -295,7 +295,13 @@ function filterControl(props: FilterProps & { labelId: string }) {
         return (
             <HostComponent<CustomFilterProps>
                 name={filter.component}
-                props={{ filter, value: props.value, onChange: props.onChange, labelId: props.labelId }}
+                props={{
+                    filter,
+                    props: filter.props,
+                    value: props.value,
+                    onChange: props.onChange,
+                    labelId: props.labelId,
+                }}
                 fallback={<Skeleton aria-hidden="true" className="h-8 w-full" />}
             />
         );

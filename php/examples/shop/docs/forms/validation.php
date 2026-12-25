@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Forms\Validation\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
@@ -29,13 +30,7 @@ $product = new Columns(Product::class);
 $category = new Columns(Category::class);
 
 return [
-    'forms/validation/1' => Form::make([
-        // #region forms/validation/1
-        TextInput::make($product->name)->required()->maxLength(255),
-        TextInput::make($product->sku)->label('SKU')->required()->maxLength(32),
-        TextInput::make($product->price)->prefix('$')->required()->minValue(0),
-        // #endregion forms/validation/1
-    ]),
+    'forms/validation/1' => (new ProductResource)->form($product),
     'forms/validation/2' => Form::make([
         // #region forms/validation/2
         Select::enum($order->status),
@@ -188,16 +183,16 @@ return [
     ]),
     'forms/validation/5' => Form::make([
         // #region forms/validation/5
-        TextInput::make($product->sku)->rule('uppercase'),
+        TextInput::make($product->sku)->rules(['uppercase']),
         // #endregion forms/validation/5
     ]),
     'forms/validation/6' => Form::make([
         // #region forms/validation/6
-        Select::enum($order->status)->rule(function (string $attribute, mixed $value, Closure $fail): void {
+        Select::enum($order->status)->rules([function (string $attribute, mixed $value, Closure $fail): void {
             if ($value === OrderStatus::Cancelled->value && Auth::user()?->isAdmin() !== true) {
                 $fail('Only an admin may cancel an order.');
             }
-        }),
+        }]),
         // #endregion forms/validation/6
     ]),
     'forms/validation/7' => Form::make([

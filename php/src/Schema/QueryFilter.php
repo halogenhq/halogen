@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class QueryFilter extends WireObject implements BuiltinFilter
 {
     protected const array TAGS = ['component' => 'QueryFilter'];

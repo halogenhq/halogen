@@ -1,9 +1,10 @@
 import type { FieldBase, FieldProps } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { tick } from 'svelte';
+import { tick, type Component } from 'svelte';
 import { vi } from 'vitest';
+import FieldFrame from '@/components/fields/field-frame.svelte';
 import { box, draw } from '@/test/draw.svelte';
-import type { Drawn } from '@/test/parts';
+import { component, part, type Drawn } from '@/test/parts';
 
 export const base: FieldBase = { name: 'title', label: 'Title', required: false };
 
@@ -16,6 +17,16 @@ export const options = [
 ];
 
 export type Contract = Omit<FieldProps<unknown>, 'component'>;
+
+// A control as a form draws it, within its field's frame.
+export const framed = <Props extends FieldProps<any>>(
+    Control: Component<Props>,
+    frame: { group?: boolean; labelInside?: boolean } = {},
+) =>
+    component((props: Props) => () => {
+        const { component, id, value, error, disabled } = props;
+        return part(FieldFrame, { ...frame, component, id, value, error, disabled }, () => part(Control, { ...props }));
+    });
 
 // Holds the value, as the form store does. `onChange` records what the field writes, and `set` writes a value from
 // elsewhere, as a reset does.

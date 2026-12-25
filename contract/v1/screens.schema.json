@@ -187,13 +187,13 @@
                     "minimum": 1,
                     "maximum": 366
                 },
+                "lens": {
+                    "description": "One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.",
+                    "type": "string"
+                },
                 "parent": {
                     "$ref": "./records.schema.json#/$defs/RecordKey",
                     "description": "The key of the parent's record, for a nested resource."
-                },
-                "read": {
-                    "description": "One of the list's tabs or lenses, by name.",
-                    "type": "string"
                 },
                 "resource": {
                     "description": "The resource's slug.",
@@ -203,6 +203,10 @@
                     "description": "Words that each record matches.",
                     "type": "string",
                     "maxLength": 1000
+                },
+                "tab": {
+                    "description": "One of the list's tabs, by name. Never with `lens`.",
+                    "type": "string"
                 },
                 "type": {
                     "const": "chart"
@@ -516,13 +520,13 @@
                     "minLength": 1,
                     "maxLength": 120
                 },
+                "lens": {
+                    "description": "One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.",
+                    "type": "string"
+                },
                 "parent": {
                     "$ref": "./records.schema.json#/$defs/RecordKey",
                     "description": "The key of the parent's record, for a nested resource."
-                },
-                "read": {
-                    "description": "One of the list's tabs or lenses, by name.",
-                    "type": "string"
                 },
                 "resource": {
                     "description": "The resource's slug.",
@@ -532,6 +536,10 @@
                     "description": "Words that each record matches.",
                     "type": "string",
                     "maxLength": 1000
+                },
+                "tab": {
+                    "description": "One of the list's tabs, by name. Never with `lens`.",
+                    "type": "string"
                 }
             },
             "required": [
@@ -616,6 +624,10 @@
                     "type": "string",
                     "maxLength": 120
                 },
+                "lens": {
+                    "description": "One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.",
+                    "type": "string"
+                },
                 "parent": {
                     "$ref": "./records.schema.json#/$defs/RecordKey",
                     "description": "The key of the parent's record, for a nested resource."
@@ -625,10 +637,6 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 50
-                },
-                "read": {
-                    "description": "One of the list's tabs or lenses, by name.",
-                    "type": "string"
                 },
                 "resource": {
                     "description": "The resource's slug.",
@@ -641,6 +649,10 @@
                 },
                 "sort": {
                     "description": "Columns apart by commas, each after a `-` for a descending order.",
+                    "type": "string"
+                },
+                "tab": {
+                    "description": "One of the list's tabs, by name. Never with `lens`.",
                     "type": "string"
                 },
                 "type": {

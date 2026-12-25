@@ -25,6 +25,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
@@ -75,7 +76,6 @@ use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
-use Halogen\Schema\Width;
 use Halogen\Table\Calendar;
 use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
@@ -93,10 +93,9 @@ use SortDirection;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Meetup> */
+#[Navigation(icon: Icon::CalendarDays, group: Desk::Events, sort: 1)]
 final class MeetupResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Meetup::class;
-
     // The meetups are in Hanoi, wherever the organiser is.
     private const string TIMEZONE = 'Asia/Ho_Chi_Minh';
 
@@ -108,26 +107,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function isScopedToTenant(): bool
     {
         return false;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Events->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::CalendarDays;
-    }
-
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function navigationBadge(): ?NavigationBadge
@@ -297,7 +276,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->splitKeys(SplitKey::Space, SplitKey::Comma)
                             ->color(Color::Info)
                             ->maxItems(6)
-                            ->tagRules('alpha_dash', 'max:30'),
+                            ->tagRules(['alpha_dash', 'max:30']),
                         TagsInput::separated($meetup->keywords, ','),
                     ]),
                 ]),

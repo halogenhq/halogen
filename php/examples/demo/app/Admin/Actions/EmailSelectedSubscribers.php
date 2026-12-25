@@ -11,7 +11,6 @@ use App\Models\User;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -26,8 +25,6 @@ use Illuminate\Support\Facades\Mail;
  */
 final class EmailSelectedSubscribers extends BulkCollectionAction
 {
-    protected string $model = Subscriber::class;
-
     public function ability(): string
     {
         return 'update';
@@ -46,7 +43,8 @@ final class EmailSelectedSubscribers extends BulkCollectionAction
             ->queued();
     }
 
-    public function handle(Collection $records, Input $input): ActionResult
+    /** @param Collection<int, Subscriber> $records */
+    public function handle(Collection $records, EmailSubscribersInput $input): ActionResult
     {
         $editor = Auth::user();
         assert($editor instanceof User);

@@ -168,9 +168,8 @@ pub mod query {
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns([TextColumn::new(Product::name)]).filters([
                 //#region tables/filters/select-filter-8
-                SelectFilter::relationship(Product::category, Category::name).query_with(
-                    |query, _user: &User| query.filter(Category::parent_id.is_not_null()),
-                ),
+                SelectFilter::relationship(Product::category, Category::name)
+                    .scope(|query| query.filter(Category::parent_id.is_not_null())),
                 //#endregion tables/filters/select-filter-8
             ])
         }

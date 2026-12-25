@@ -1,7 +1,9 @@
-// Package plugins contains the examples for docs/plugins/build-a-plugin.md.
+// Package plugins contains the settings of docs/plugins/build-a-plugin.md and
+// docs/reference/configuration.md.
 package plugins
 
 //#region extending/build-a-plugin/reference-4
+//#region reference/configuration/1
 import (
 	"fmt"
 
@@ -27,4 +29,5 @@ func (*StockAlerts) Install(app *laravel.Registrar) error {
 	return nil
 }
 
+//#endregion reference/configuration/1
 //#endregion extending/build-a-plugin/reference-4
