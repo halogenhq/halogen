@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docs\Navigation\Order;
 
 use App\Models\Product;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -15,13 +16,9 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Product> */
+#[Navigation(group: 'Catalog')]
 final class ProductResource extends Resource
 {
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;

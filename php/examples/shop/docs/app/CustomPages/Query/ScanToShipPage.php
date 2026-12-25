@@ -8,10 +8,12 @@ use App\Admin\OrderResource;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use Docs\CustomPages\Scan\ShipScanned;
+use Halogen\Attributes\Navigation;
 use Halogen\CustomPage;
 use Halogen\Schema\Icon;
 use Illuminate\Http\Request;
 
+#[Navigation(icon: Icon::ScanBarcode, group: 'Sales')]
 final class ScanToShipPage extends CustomPage
 {
     public function __construct(private readonly OrderResource $orders) {}
@@ -29,16 +31,6 @@ final class ScanToShipPage extends CustomPage
     public function title(): string
     {
         return 'Scan to ship';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ScanBarcode;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Sales';
     }
 
     public function component(): string

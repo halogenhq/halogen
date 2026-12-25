@@ -27,7 +27,7 @@ As the menu grows, you may put related items in groups. Name the groups on the p
 
 ::include[../../php/examples/shop/docs/app/Navigation/Groups/AdminPanelProvider.php#panels/navigation/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A resource joins a group with its own :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] option, as [shown below](#arranging-the-items).
+A resource joins a group with its own :rust[`navigation_group`]:go[`NavigationGroup`]:php[`group`] option, as [shown below](#arranging-the-items).
 
 ## Grouping items [#declare-navigation-groups]
 
@@ -35,6 +35,10 @@ Items without a group come first in the sidebar. The groups follow in the order 
 
 :::rust
 The groups in this example are an enum, so a misspelt group doesn't compile. You may also use plain text. To add one group at a time, use `navigation_group`.
+:::
+
+:::php
+Instead of a text, you may pass the case of an enum, as in `NavigationGroup::make(Desk::Newsroom)`. A resource then uses the same case, so PHPStan finds a misspelt group. The name of the case becomes the label. For another label, implement `HasLabel` on the enum.
 :::
 
 An :rust[`icon`]:go[`Icon`]:php[`icon`] represents the group when the sidebar is collapsed. When the sidebar is open, you see the icon of each item instead.
@@ -60,11 +64,17 @@ Each resource decides how its own item looks and where it goes. You may set thes
 ::include[../../php/examples/shop/docs/app/Navigation/Items/CategoryResource.php#panels/navigation/4]{meta='title="app/Admin/CategoryResource.php"'}
 
 - :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] changes the text, which is otherwise the plural name of the resource.
-- :rust[`navigation_icon`]:go[`NavigationIcon`]:php[`navigationIcon`] sets the icon, and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`]:php[`navigationActiveIcon`] sets another one for when the page is open.
-- :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] puts the item in a group.
-- :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`] sets its place in the group. Lower numbers come first, and items without a number come last.
+- :rust[`navigation_icon`]:go[`NavigationIcon`]:php[The `icon` of `#[Navigation]`] sets the icon, and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`]:php[`navigationActiveIcon`] sets another one for when the page is open.
+- :rust[`navigation_group`]:go[`NavigationGroup`]:php[Its `group`] puts the item in a group.
+- :rust[`navigation_sort`]:go[`NavigationSort`]:php[Its `sort`] sets its place in the group. Lower numbers come first, and items without a number come last.
 
 :rust[A page has the same options.]:go[A page has the same options, except `NavigationActiveIcon` and `NavigationParentItem`. To set those, [replace the page's item](#changing-an-existing-item).]:php[A page has the same options.]
+
+:::php
+If the icon, the group or the place depends on the user, the language or the request, return it from the method `navigationIcon`, `navigationGroup` or `navigationSort` instead. A method wins over the attribute.
+
+A class without the attribute takes the one of its parent. If it has its own, that one counts as a whole, so repeat what you want to keep.
+:::
 
 If you don't want an item at all, :rust[use `navigation = false`]:go[use `WithoutNavigation`]:php[return `false` from `hasNavigation`]. The page stays available to anyone who has its link and may open it.
 
@@ -208,7 +218,7 @@ A cluster has a title, which also gives its slug. You may set `Slug`, `Navigatio
 :::
 
 :::php
-The cluster's name and address come from the class's name, so `CatalogCluster` gives **Catalog** at `catalog`. You may override `slug`, `title`, `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort` and `breadcrumb`. The `php artisan make:halogen-cluster Catalog` command writes such a class.
+The cluster's name and address come from the class's name, so `CatalogCluster` gives **Catalog** at `catalog`. `#[Navigation]` sets its icon, group and place, and `#[Slug]` its address. You may override `title`, `navigationLabel` and `breadcrumb`. The `php artisan make:halogen-cluster Catalog` command writes such a class.
 :::
 
 Then tell each resource which cluster it belongs to, using :rust[`cluster`]:go[`Cluster`]:php[`cluster`]:
@@ -219,7 +229,7 @@ Then tell each resource which cluster it belongs to, using :rust[`cluster`]:go[`
 
 ::include[../../php/examples/shop/docs/app/Navigation/Cluster/ProductResource.php#panels/navigation/clusters-2]{meta='title="app/Admin/ProductResource.php"'}
 
-Products are then at `/admin/catalog/products`. You don't register the cluster itself, because it appears with its first member. The members are in the order of their :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`].
+Products are then at `/admin/catalog/products`. You don't register the cluster itself, because it appears with its first member. The members are in the order of their :rust[`navigation_sort`]:go[`NavigationSort`]:php[`sort`].
 
 When someone opens `/admin/catalog`, they go to the first page they may see. If there is none, they get a `403` response.
 

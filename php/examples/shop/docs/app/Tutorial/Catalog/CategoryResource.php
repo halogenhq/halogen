@@ -6,6 +6,7 @@ namespace Docs\Tutorial\Catalog;
 
 // #region getting-started/tutorial/products-10
 use App\Models\Category;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -18,26 +19,12 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Category> */
+#[Navigation(icon: Icon::FolderTree, group: 'Catalog', sort: 2)]
 class CategoryResource extends Resource
 {
     public function isSimple(): bool
     {
         return true;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::FolderTree;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function recordTitle(Columns $category): Column

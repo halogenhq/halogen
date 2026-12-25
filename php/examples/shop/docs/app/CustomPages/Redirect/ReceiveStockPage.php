@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use Docs\CustomPages\Receiving\Arrival;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
@@ -20,6 +21,7 @@ use Halogen\Schema\Status;
 use Illuminate\Support\Str;
 
 /** @extends FormPage<Arrival> */
+#[Navigation(icon: Icon::PackagePlus)]
 final class ReceiveStockPage extends FormPage
 {
     protected string $data = Arrival::class;
@@ -32,11 +34,6 @@ final class ReceiveStockPage extends FormPage
     public function abilityModel(): string
     {
         return Product::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::PackagePlus;
     }
 
     public function form(Columns $arrival): Form

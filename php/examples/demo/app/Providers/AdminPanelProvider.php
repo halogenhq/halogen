@@ -193,28 +193,28 @@ final class AdminPanelProvider extends PanelProvider
             ->activityLogRetention(365)
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
-                NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
-                NavigationGroup::make(Desk::Events->value)->icon(Icon::CalendarDays)->collapsible(),
-                NavigationGroup::make(Desk::Audience->value)->icon(Icon::Mail)->collapsible(),
-                NavigationGroup::make(Desk::Administration->value)->icon(Icon::Settings)->collapsed(),
+                NavigationGroup::make(Desk::Newsroom)->icon(Icon::Newspaper)->collapsible(),
+                NavigationGroup::make(Desk::Events)->icon(Icon::CalendarDays)->collapsible(),
+                NavigationGroup::make(Desk::Audience)->icon(Icon::Mail)->collapsible(),
+                NavigationGroup::make(Desk::Administration)->icon(Icon::Settings)->collapsed(),
             ])
             ->navigationItems([
                 NavigationItem::make('New post')
                     ->urlUsing(fn (): string => PostResource::createUrl())
                     ->icon(Icon::FilePlus)
-                    ->group(Desk::Newsroom->value)
+                    ->group(Desk::Newsroom)
                     ->sort(1)
                     ->visibleFor('create', Post::class),
                 NavigationItem::make('Analytics')
                     ->url('https://analytics.google.com/')
                     ->openUrlInNewTab()
                     ->icon(Icon::ChartLine)
-                    ->group(Desk::Administration->value)
+                    ->group(Desk::Administration)
                     ->visibleFor('view-analytics'),
                 NavigationItem::make('Activity')
                     ->urlUsing(fn (): string => ActivityLog::url())
                     ->icon(Icon::Activity)
-                    ->group(Desk::Administration->value)
+                    ->group(Desk::Administration)
                     ->visibleFor('view-activity'),
             ])
             // The plugin keeps the old links of the posts. Its pages join the website's settings.

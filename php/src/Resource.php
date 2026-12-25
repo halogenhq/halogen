@@ -15,6 +15,8 @@ use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -137,7 +139,7 @@ abstract class Resource
     /** The resource's place in the panel's URLs. */
     public function slug(): string
     {
-        return $this->name()->slug();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->slug();
     }
 
     public function modelLabel(): string

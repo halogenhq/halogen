@@ -7,6 +7,7 @@ namespace Docs\Tutorial\Catalog;
 // #region getting-started/tutorial/products-9
 use App\Enums\ProductStatus;
 use App\Models\Product;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
@@ -29,25 +30,11 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Product> */
+#[Navigation(icon: Icon::Package, group: 'Catalog', sort: 1)]
 class ProductResource extends Resource
 {
     // The letters and numbers of any alphabet, with single hyphens between them.
     private const string SLUG = '^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$';
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Package;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
-    }
 
     public function recordTitle(Columns $product): Column
     {

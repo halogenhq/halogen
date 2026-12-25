@@ -24,6 +24,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -57,6 +58,7 @@ use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Comment> */
+#[Navigation(icon: Icon::MessageSquare, group: Desk::Newsroom, sort: 2)]
 final class CommentResource extends Resource implements HasNavigationBadge
 {
     public function recordTitle(Columns $comment): Column
@@ -85,21 +87,6 @@ final class CommentResource extends Resource implements HasNavigationBadge
     public function tenantOwnershipRelationship(Columns $comment): Relation
     {
         return $comment->post;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Newsroom->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::MessageSquare;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function navigationBadge(): ?NavigationBadge

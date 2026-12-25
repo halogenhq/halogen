@@ -9,6 +9,7 @@ use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Assistant\AssistantProblems;
+use Halogen\Attributes\AttributeProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
@@ -67,6 +68,7 @@ final readonly class PanelChecks
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
+            ...AttributeProblems::of($resources),
             ...$this->container->make(AbilityList::class, ['panel' => $panel, 'resources' => $resources])->problems(),
             ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),

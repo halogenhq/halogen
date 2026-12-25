@@ -6,6 +6,7 @@ namespace Docs\Navigation\Order;
 
 // #region resources/labels-and-urls/3
 use App\Models\Category;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -16,31 +17,17 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Category> */
+#[Navigation(icon: Icon::FolderTree, group: 'Catalog', sort: 2)]
 final class CategoryResource extends Resource
 {
-    public function navigationIcon(): Icon
-    {
-        return Icon::FolderTree;
-    }
-
     public function navigationActiveIcon(): Icon
     {
         return Icon::FolderOpen;
     }
 
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
     public function navigationParentItem(): string
     {
         return ProductResource::class;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function recordTitle(Columns $category): Column

@@ -6,6 +6,7 @@ namespace App\Write;
 
 use App\Models\User;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\AiAccess;
 use Halogen\Form\Form;
@@ -16,16 +17,12 @@ use Halogen\Schema\Status;
 use Illuminate\Container\Attributes\CurrentUser;
 
 /** @extends FormPage<Byline> */
+#[Slug('profile')]
 final class ProfilePage extends FormPage
 {
     protected string $data = Byline::class;
 
     public function __construct(#[CurrentUser] private readonly ?User $user) {}
-
-    public function slug(): string
-    {
-        return 'profile';
-    }
 
     public function title(): string
     {

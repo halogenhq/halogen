@@ -6,6 +6,7 @@ namespace App\Admin\Pages;
 
 use App\Models\User;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Authorization\PanelAbilities;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @extends RecordPage<User, MemberAccess>
  */
+#[Navigation(icon: Icon::ShieldCheck)]
 final class AccessPage extends RecordPage
 {
     protected string $data = MemberAccess::class;
@@ -33,11 +35,6 @@ final class AccessPage extends RecordPage
     public function title(): string
     {
         return __('Access');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ShieldCheck;
     }
 
     public function form(Columns $access): Form

@@ -7,6 +7,7 @@ namespace Docs\Tenancy\Pages;
 // #region users-and-access/tenant-pages/3
 use App\Models\Store;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -18,16 +19,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /** @extends FormPage<RegisterStoreData> */
+#[Slug('new')]
 final class RegisterStorePage extends FormPage
 {
     protected string $data = RegisterStoreData::class;
 
     public function __construct(private readonly CurrentTenant $current) {}
-
-    public function slug(): string
-    {
-        return 'new';
-    }
 
     public function title(): string
     {

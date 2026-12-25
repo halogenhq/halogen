@@ -13,6 +13,7 @@ use Halogen\Action\ExportAction;
 use Halogen\Action\Page;
 use Halogen\Action\ViewAction;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -35,6 +36,7 @@ use Halogen\Table\ToggleColumn;
  *
  * @extends \Halogen\Resource<AgendaItem>
  */
+#[Navigation(icon: Icon::ListOrdered)]
 final class AgendaItemResource extends Resource implements HasNavigationBadge
 {
     public function parentRelationship(Columns $item): Relation
@@ -55,11 +57,6 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
     public function navigationLabel(): string
     {
         return __('Agenda');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ListOrdered;
     }
 
     /** The slots that no speaker has agreed to yet, which the editors chase before the programme goes to print. */

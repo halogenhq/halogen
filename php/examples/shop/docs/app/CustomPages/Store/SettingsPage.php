@@ -6,6 +6,7 @@ namespace Docs\CustomPages\Store;
 
 // #region panels/pages/settings-store
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -14,6 +15,7 @@ use Halogen\Notification;
 use Halogen\Schema\Icon;
 
 /** @extends FormPage<StoreSettings> */
+#[Navigation(icon: Icon::Settings)]
 final class SettingsPage extends FormPage
 {
     protected string $data = StoreSettings::class;
@@ -28,11 +30,6 @@ final class SettingsPage extends FormPage
     public function submitAbility(): string
     {
         return 'change-settings';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Settings;
     }
 
     public function form(Columns $settings): Form

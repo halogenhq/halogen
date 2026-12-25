@@ -12,6 +12,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -34,6 +35,7 @@ use Halogen\Table\TextColumn;
 use Illuminate\Database\Query\Builder;
 
 /** @extends \Halogen\Resource<Category> */
+#[Navigation(icon: Icon::Folder, group: Desk::Newsroom, sort: 3)]
 final class CategoryResource extends Resource
 {
     public function recordTitle(Columns $category): Column
@@ -49,21 +51,6 @@ final class CategoryResource extends Resource
     public function tenantOwnershipRelationship(Columns $category): Relation
     {
         return $category->publication;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Newsroom->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Folder;
-    }
-
-    public function navigationSort(): int
-    {
-        return 3;
     }
 
     public function navigationParentItem(): string

@@ -12,6 +12,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |
 | `src/RelatedValues` | A field's value that no column of the record holds: `RelatedValue`, which a host or a plugin extends, the interfaces that say what else it does, and what each gets. `Http/RelatedFields` reads, checks and writes them for a form |
 | `src/RichContent` | A rich editor's content: what the sanitizer keeps (`ContentRules`, `ContentHtml`), Markdown, custom blocks, and `RichContentRenderer`, which a host shows it with |
+| `src/Attributes` | What a host's class says of itself for everyone: `Navigation` and `Slug`, which the base methods read through `ClassAttributes`, and what the boot refuses of them. Labels and whatever a user or a request decides stay methods |
 | `src/Navigation` | The sidebar's groups and items, the user menu's, the badges, and `Sidebar` and `NavigationProblems`, which build and check them |
 | `src/{PanelPage,FormPage,CustomPage,Dashboard,RecordPage,RecordFormPage,Cluster,AssetModule}.php` | The pages that a host adds, to the panel or to a record, the clusters that hold them and the scripts of its own components |
 | `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |

@@ -6,6 +6,7 @@ namespace Docs\Reference;
 
 // #region resources/definition/1
 use App\Models\Order;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -19,21 +20,12 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Order> */
+#[Navigation(icon: Icon::ShoppingCart, group: 'Sales')]
 final class OrderResource extends Resource
 {
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ShoppingCart;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Sales';
     }
 
     public function maxContentWidth(): Width

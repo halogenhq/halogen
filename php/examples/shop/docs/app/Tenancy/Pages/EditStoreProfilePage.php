@@ -7,6 +7,7 @@ namespace Docs\Tenancy\Pages;
 // #region users-and-access/tenant-pages/5
 use App\Models\Store;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -16,16 +17,12 @@ use Halogen\Tenancy\CurrentTenant;
 use LogicException;
 
 /** @extends FormPage<EditStoreProfileData> */
+#[Slug('store')]
 final class EditStoreProfilePage extends FormPage
 {
     protected string $data = EditStoreProfileData::class;
 
     public function __construct(private readonly CurrentTenant $current) {}
-
-    public function slug(): string
-    {
-        return 'store';
-    }
 
     public function title(): string
     {

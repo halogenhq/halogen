@@ -6,6 +6,7 @@ namespace Docs\Tutorial\Customers;
 
 // #region getting-started/tutorial-orders/customers-3
 use App\Models\Customer;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -16,23 +17,9 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Customer> */
+#[Navigation(icon: Icon::Users, group: 'Sales', sort: 2)]
 class CustomerResource extends Resource
 {
-    public function navigationIcon(): Icon
-    {
-        return Icon::Users;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Sales';
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
-    }
-
     public function recordTitle(Columns $customer): Column
     {
         return $customer->name;

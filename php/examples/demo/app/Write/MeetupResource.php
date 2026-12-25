@@ -6,6 +6,7 @@ namespace App\Write;
 
 use App\Admin\MeetupResource as StaffMeetupResource;
 use App\Models\Meetup;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -24,21 +25,12 @@ use SortDirection;
  *
  * @extends \Halogen\Resource<Meetup>
  */
+#[Navigation(icon: Icon::CalendarDays, sort: 2)]
 final class MeetupResource extends Resource implements HasNavigationBadge
 {
     public function isScopedToTenant(): bool
     {
         return false;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::CalendarDays;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function navigationBadge(): ?NavigationBadge

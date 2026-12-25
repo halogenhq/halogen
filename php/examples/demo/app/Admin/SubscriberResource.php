@@ -16,6 +16,7 @@ use Halogen\Action\ExportBulkAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -61,6 +62,7 @@ use Illuminate\Support\Str;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Subscriber> */
+#[Navigation(icon: Icon::Mail, group: Desk::Audience, sort: 1)]
 final class SubscriberResource extends Resource
 {
     public function recordTitle(Columns $subscriber): Column
@@ -71,21 +73,6 @@ final class SubscriberResource extends Resource
     public function tenantOwnershipRelationship(Columns $subscriber): Relation
     {
         return $subscriber->publication;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Audience->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Mail;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function globalSearch(Columns $subscriber): GlobalSearch

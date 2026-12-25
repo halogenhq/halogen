@@ -27,6 +27,8 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\Ai\AiAccess;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
@@ -58,16 +60,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends \Halogen\Resource<User> */
+#[Navigation(icon: Icon::Users, group: Desk::Administration)]
+#[Slug('staff')]
 final class StaffResource extends Resource
 {
     protected string $model = User::class;
 
     private const string NEWSROOM = 'Asia/Ho_Chi_Minh';
-
-    public function slug(): string
-    {
-        return 'staff';
-    }
 
     public function modelLabel(): string
     {
@@ -109,16 +108,6 @@ final class StaffResource extends Resource
     public function isRestorable(): bool
     {
         return true;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Administration->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Users;
     }
 
     public function ai(Columns $user): AiAccess

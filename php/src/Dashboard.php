@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Action\Input;
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Http\Catalog;
@@ -69,7 +71,7 @@ abstract class Dashboard extends PanelPage
 
     public function slug(): string
     {
-        return $this->named()->id();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->named()->id();
     }
 
     public function title(): string

@@ -39,6 +39,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Ai\ActionTool;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -126,6 +127,7 @@ use Illuminate\Support\Facades\URL;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Post> */
+#[Navigation(icon: Icon::Newspaper, group: Desk::Newsroom, sort: 1)]
 class PostResource extends Resource
 {
     use RefusesTakenSlug;
@@ -179,24 +181,9 @@ class PostResource extends Resource
         return true;
     }
 
-    public function navigationGroup(): string
-    {
-        return Desk::Newsroom->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Newspaper;
-    }
-
     public function maxContentWidth(): Width
     {
         return Width::Full;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     /** An editor's AI client checks the posts, tags them and publishes the ready ones. What a writer earns never reaches one. */

@@ -12,6 +12,7 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
 use Illuminate\Contracts\Auth\Authenticatable;
+use UnitEnum;
 
 /** An item that the panel adds to the sidebar, or the item of a resource, a page or a cluster with settings of its own. */
 final class NavigationItem
@@ -24,7 +25,7 @@ final class NavigationItem
 
     public private(set) Icon|CustomIcon|null $activeIcon = null;
 
-    public private(set) ?string $group = null;
+    public private(set) UnitEnum|string|null $group = null;
 
     public private(set) ?int $sort = null;
 
@@ -90,9 +91,9 @@ final class NavigationItem
         return $this;
     }
 
-    public function group(string $label): self
+    public function group(UnitEnum|string $group): self
     {
-        $this->group = $label;
+        $this->group = $group;
 
         return $this;
     }

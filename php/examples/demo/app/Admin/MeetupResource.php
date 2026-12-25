@@ -25,6 +25,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
@@ -93,6 +94,7 @@ use SortDirection;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Meetup> */
+#[Navigation(icon: Icon::CalendarDays, group: Desk::Events, sort: 1)]
 final class MeetupResource extends Resource implements HasNavigationBadge
 {
     // The meetups are in Hanoi, wherever the organiser is.
@@ -108,24 +110,9 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         return false;
     }
 
-    public function navigationGroup(): string
-    {
-        return Desk::Events->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::CalendarDays;
-    }
-
     public function maxContentWidth(): Width
     {
         return Width::Full;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function navigationBadge(): ?NavigationBadge

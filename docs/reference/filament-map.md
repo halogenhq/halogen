@@ -144,14 +144,14 @@ A panel for several stores or teams uses these names. [Tenancy](../users/tenancy
 
 ## Resources
 
-:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationIcon`, is a method here. Only `$model` stays a property, and a `PostResource` for `App\Models\Post` doesn't need it.] [Resource methods](resource-methods.md) lists the rest:
+:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationLabel`, is a method here. The icon, the group and the place in the sidebar are in the attribute `#[Navigation]`, and the address is in `#[Slug]`. Only `$model` stays a property, and a `PostResource` for `App\Models\Post` doesn't need it.] [Resource methods](resource-methods.md) lists the rest:
 
 | In Filament | In Halogen |
 |---|---|
 | `Resource`, `$model` | :rust[`#[halogen::resource]`, `model`, `policy`, `ResourceHooks`]:go[`panels.NewResource`, `Policy`]:php[`Resource`, `$model`] |
-| `$recordTitleAttribute`, `$slug` | :rust[`record_title_attribute`, `slug`]:go[`RecordTitleAttribute`, `Slug`]:php[`recordTitle`, `slug`] |
+| `$recordTitleAttribute`, `$slug` | :rust[`record_title_attribute`, `slug`]:go[`RecordTitleAttribute`, `Slug`]:php[`recordTitle`, `#[Slug]`] |
 | `$modelLabel`, `$pluralModelLabel` | :rust[`model_label`, `plural_model_label`]:go[`ModelLabel`, `PluralModelLabel`]:php[`modelLabel`, `pluralModelLabel`] |
-| `$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort` | :rust[`navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`]:php[`navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`] |
+| `$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort` | :rust[`navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`]:go[`NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`]:php[`navigationLabel`, and `#[Navigation]` for the icon, the group and the sort] |
 | `$navigationParentItem`, `$activeNavigationIcon` | :rust[`navigation_parent_item`, `navigation_active_icon`]:go[`NavigationParentItem`, `NavigationActiveIcon`]:php[`navigationParentItem`, `navigationActiveIcon`] |
 | `form` | :rust[`form`]:go[`Form`]:php[`form`] |
 | `table` | :rust[`table`]:go[`Table`]:php[`table`] |
@@ -188,7 +188,7 @@ These names belong to the pages you add beside your resources:
 
 | In Filament | In Halogen |
 |---|---|
-| `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` | :rust[`title`, `navigation_label`, `navigation_icon`, `navigation`]:go[`NewPage`, `NavigationLabel`, `NavigationIcon`, `WithoutNavigation`]:php[`title`, `navigationLabel`, `navigationIcon`, `hasNavigation`] |
+| `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` | :rust[`title`, `navigation_label`, `navigation_icon`, `navigation`]:go[`NewPage`, `NavigationLabel`, `NavigationIcon`, `WithoutNavigation`]:php[`title`, `navigationLabel`, `#[Navigation]`, `hasNavigation`] |
 | A page or dashboard of your own | :rust[`PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_ACTIVE_ICON`, `NAVIGATION_PARENT_ITEM`, `SHOULD_REGISTER_NAVIGATION`]:go[`NewCustomPage`, `NewDashboard`]:php[`Page`, `FormPage`, `CustomPage`, `Dashboard`] |
 | `getHeaderWidgets`, `getFooterWidgets` | :rust[`header_widgets`, `footer_widgets`]:go[`HeaderWidgets`, `FooterWidgets`]:php[`headerWidgets`, `footerWidgets`] |
 | `getRecordSubNavigation` | :rust[`record_sub_navigation`, `SubNavigation`]:go[`RecordSubNavigation`, `NewSubNavigation`]:php[`recordSubNavigation`, `SubNavigationPage`] |
@@ -336,7 +336,7 @@ These names belong to a dashboard and what it shows:
 
 | In Filament | In Halogen |
 |---|---|
-| `Dashboard` | :rust[`dashboard`]:go[`NewDashboard`]:php[`Dashboard`, whose empty `slug` makes it the home page] |
+| `Dashboard` | :rust[`dashboard`]:go[`NewDashboard`]:php[`Dashboard`, whose empty `#[Slug('')]` makes it the home page] |
 | `Dashboard::getTitle` | :rust[`PanelPage::title`]:go[`Title`]:php[`title`] |
 | `HasFiltersForm`, `filtersForm` | :rust[`Filters`, `filters`]:go[`NewDashboard`, `Filters`]:php[`filtersForm`, with a class for `$filters`] |
 | `StatsOverviewWidget`, `Stat` | :rust[`StatsOverviewWidget`, `Stat::new`, `Stat::of`, `count`]:go[`NewStatsOverview`, `NewStat`, `NewStatAggregate`, `Count`, `Sum`]:php[`StatsOverviewWidget`, `Stat::make`, `Stat::count`, `Stat::sum`] |

@@ -205,9 +205,9 @@ These methods build a record's pages and arrange their links.
 | Save | `submit` | `SubmitFunc` | `submit` | Write the validated data. |
 | Permission to open | `policy`, `authorize` | `VisibleFor` | `ability` | Check another ability than the resource's View. |
 | Permission to save | `authorize_submit` | `SubmitFor` | `submitAbility` | Check another ability than the resource's Update. |
-| URL | `slug`, `url` | `Slug`, `URL` | `slug`, `url` | Change the path or link to the page. |
+| URL | `slug`, `url` | `Slug`, `URL` | `#[Slug]`, `slug`, `url` | Change the path or link to the page. |
 | Related records' URL | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page. |
-| Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | `title`, `navigationIcon` | Change the link's text and icon. |
+| Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | `title`, `#[Navigation]`, `navigationIcon` | Change the link's text and icon. |
 | Heading | `heading` | `HeadingFunc` | `heading` | Write the heading from the record. |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Button | `submit_label` | `SubmitLabel` | `submitLabel` | Change the text of the button. |

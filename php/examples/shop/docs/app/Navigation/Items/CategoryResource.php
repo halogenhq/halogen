@@ -7,6 +7,7 @@ namespace Docs\Navigation\Items;
 // #region panels/navigation/4
 
 use App\Models\Category;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,21 +18,12 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Category> */
+#[Navigation(icon: Icon::FolderTree, group: 'Catalog')]
 final class CategoryResource extends Resource
 {
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
     public function navigationParentItem(): string
     {
         return ProductResource::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::FolderTree;
     }
 
     public function navigationActiveIcon(): Icon

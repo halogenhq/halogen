@@ -6,6 +6,7 @@ namespace Docs\Navigation\Cluster;
 
 // #region panels/navigation/clusters-2
 use App\Models\Product;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,21 +18,12 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Product> */
+#[Navigation(icon: Icon::Package, sort: 1)]
 final class ProductResource extends Resource
 {
     public function cluster(): string
     {
         return CatalogCluster::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Package;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function recordTitle(Columns $product): Column

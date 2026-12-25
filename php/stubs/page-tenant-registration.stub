@@ -4,6 +4,7 @@ namespace {{ namespace }};
 
 use {{ tenantModel }};
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -15,16 +16,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /** @extends FormPage<{{ data }}> */
+#[Slug('new')]
 class {{ class }} extends FormPage
 {
     protected string $data = {{ data }}::class;
 
     public function __construct(private readonly CurrentTenant $tenants) {}
-
-    public function slug(): string
-    {
-        return 'new';
-    }
 
     public function title(): string
     {

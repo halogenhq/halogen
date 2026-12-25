@@ -7,6 +7,7 @@ namespace App\Admin\Pages;
 use App\Models\User;
 use Halogen\Accounts\EmailChange;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
 use Halogen\Form\AiAccess;
@@ -26,16 +27,12 @@ use Illuminate\Support\Str;
 use function Halogen\Form\field;
 
 /** @extends FormPage<ProfileData> */
+#[Slug('profile')]
 final class ProfilePage extends FormPage
 {
     protected string $data = ProfileData::class;
 
     public function __construct(#[CurrentUser] private readonly ?User $user) {}
-
-    public function slug(): string
-    {
-        return 'profile';
-    }
 
     public function title(): string
     {

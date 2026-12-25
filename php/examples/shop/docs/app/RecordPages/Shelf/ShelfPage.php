@@ -8,6 +8,7 @@ namespace Docs\RecordPages\Shelf;
 use App\Models\Category;
 use App\Models\Product;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
@@ -19,14 +20,10 @@ use Halogen\Schema\Icon;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordFormPage<Product, Shelf> */
+#[Navigation(icon: Icon::Warehouse)]
 final class ShelfPage extends RecordFormPage
 {
     protected string $data = Shelf::class;
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Warehouse;
-    }
 
     public function form(Columns $shelf): Form
     {

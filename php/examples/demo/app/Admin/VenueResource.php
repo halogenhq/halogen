@@ -16,6 +16,7 @@ use App\Models\Venue;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ImageEntry;
@@ -54,6 +55,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Venue> */
+#[Navigation(icon: Icon::MapPin, group: Desk::Events, sort: 2)]
 final class VenueResource extends Resource
 {
     // Where the magazine runs its meetups.
@@ -67,21 +69,6 @@ final class VenueResource extends Resource
     public function isScopedToTenant(): bool
     {
         return false;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Events->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::MapPin;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function globalSearch(Columns $venue): GlobalSearch

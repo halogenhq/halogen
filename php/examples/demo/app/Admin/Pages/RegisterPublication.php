@@ -7,6 +7,7 @@ namespace App\Admin\Pages;
 use App\Models\Publication;
 use App\Models\User;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -22,16 +23,12 @@ use Illuminate\Support\Facades\DB;
  *
  * @extends FormPage<NewPublication>
  */
+#[Slug('new')]
 final class RegisterPublication extends FormPage
 {
     protected string $data = NewPublication::class;
 
     public function __construct(#[CurrentUser] private readonly ?User $user, private readonly CurrentTenant $tenants) {}
-
-    public function slug(): string
-    {
-        return 'new';
-    }
 
     public function title(): string
     {

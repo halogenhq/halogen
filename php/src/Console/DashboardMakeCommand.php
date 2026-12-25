@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\Attributes\Slug;
+use Halogen\Dashboard;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Support\Str;
 
@@ -56,15 +58,8 @@ final class DashboardMakeCommand extends GeneratorCommand
     {
         return strtr(parent::buildClass($name), [
             '{{ ability }}' => $this->panelAbility(),
-            '{{ slug }}' => $this->option('home') ? <<<'PHP'
-                    // The panel's home.
-                    public function slug(): string
-                    {
-                        return '';
-                    }
-
-
-                PHP : '',
+            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", [...($this->option('home') ? [Slug::class] : []), Dashboard::class])),
+            '{{ home }}' => $this->option('home') ? "// The panel's home.\n#[Slug('')]\n" : '',
         ]);
     }
 

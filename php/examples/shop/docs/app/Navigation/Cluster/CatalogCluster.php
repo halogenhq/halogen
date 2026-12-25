@@ -5,19 +5,10 @@ declare(strict_types=1);
 namespace Docs\Navigation\Cluster;
 
 // #region panels/navigation/clusters-1
+use Halogen\Attributes\Navigation;
 use Halogen\Cluster;
 use Halogen\Schema\Icon;
 
-final class CatalogCluster extends Cluster
-{
-    public function navigationIcon(): Icon
-    {
-        return Icon::Store;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
-    }
-}
+#[Navigation(icon: Icon::Store, sort: 2)]
+final class CatalogCluster extends Cluster {}
 // #endregion panels/navigation/clusters-1

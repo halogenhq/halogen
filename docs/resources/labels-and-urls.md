@@ -15,7 +15,7 @@ filament: Resource
 
 By default, Halogen names a resource after its model. The `User` model gives you a list called **Users** at `/admin/users`.
 
-If your team calls each user a team member, you may change the names of one record and of the list using :rust[`model_label`]:go[`ModelLabel`]:php[`modelLabel`] and :rust[`plural_model_label`]:go[`PluralModelLabel`]:php[`pluralModelLabel`]. The :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] method names the sidebar item, and :rust[`slug`]:go[`Slug`]:php[`slug`] sets the address:
+If your team calls each user a team member, you may change the names of one record and of the list using :rust[`model_label`]:go[`ModelLabel`]:php[`modelLabel`] and :rust[`plural_model_label`]:go[`PluralModelLabel`]:php[`pluralModelLabel`]. The :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] method names the sidebar item, and :rust[`slug`]:go[`Slug`]:php[the `#[Slug]` attribute] sets the address:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs" preview="A Team list with a searchable Name column showing Olivia Martin and Sam Rivera."'}
 
@@ -29,7 +29,7 @@ The model keeps its name. You may change the labels later without changing the a
 
 ## Arranging the sidebar
 
-You may put related resources together using :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`], and choose the order of the groups using :rust[`navigation_groups`]:go[`NavigationGroups`]:php[`navigationGroups`] on the panel:
+You may put related resources together using :rust[`navigation_group`]:go[`NavigationGroup`]:php[the `group` of `#[Navigation]`], and choose the order of the groups using :rust[`navigation_groups`]:go[`NavigationGroups`]:php[`navigationGroups`] on the panel:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
@@ -37,9 +37,9 @@ You may put related resources together using :rust[`navigation_group`]:go[`Navig
 
 ::include[../../php/examples/shop/docs/app/Navigation/Groups/AdminPanelProvider.php#panels/navigation/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Inside a group, :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`] puts lower numbers first. To place Categories under Products, register both in the same group and set :rust[`navigation_parent_item`]:go[`NavigationParentItem`]:php[`navigationParentItem`] on Categories.
+Inside a group, :rust[`navigation_sort`]:go[`NavigationSort`]:php[`sort`] puts lower numbers first. To place Categories under Products, register both in the same group and set :rust[`navigation_parent_item`]:go[`NavigationParentItem`]:php[`navigationParentItem`] on Categories.
 
-:rust[`navigation_icon`]:go[`NavigationIcon`]:php[`navigationIcon`] sets the item's icon, and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`]:php[`navigationActiveIcon`] another one for while the user is on that page:
+:rust[`navigation_icon`]:go[`NavigationIcon`]:php[The attribute's `icon`] sets the item's icon, and :rust[`navigation_active_icon`]:go[`NavigationActiveIcon`]:php[`navigationActiveIcon`] another one for while the user is on that page:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -343,7 +343,7 @@ Set `Slug` on a [page](../panels/custom-pages.md) or cluster to keep its path. U
 :::
 
 :::php
-Return the path of a [page](../panels/custom-pages.md) or cluster from its `slug` method to keep it. Pass a name to `name` in an action's definition, and return one from a widget's `name` method, to keep their identifiers stable.
+Put `#[Slug]` on a [page](../panels/custom-pages.md) or cluster to keep its path. If the path comes from your configuration, return it from the `slug` method instead. Pass a name to `name` in an action's definition, and return one from a widget's `name` method, to keep their identifiers stable.
 :::
 
 See the [route catalogue](../shared/routes.md) for account pages, assets, health checks, HTTP methods and throttles. In the [query string](../shared/records-and-queries.md), `page=2` opens the second page of a list. For a table on another page, use `table[page]=2`.
@@ -355,10 +355,10 @@ These methods name resources, build links and keep paths stable across the panel
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Labels | `model_label`, `plural_model_label`, `navigation_label` | `ModelLabel`, `PluralModelLabel`, `NavigationLabel`, `Labels` | `modelLabel`, `pluralModelLabel`, `navigationLabel` | Name one record, the list and the sidebar item. |
-| Path | `slug` | `Slug` | `slug` | Set a stable URL segment. |
-| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` | `navigationGroups`, `navigationGroup` | Order groups and choose one. |
-| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` | `navigationParentItem`, `navigationSort` | Nest or order items. |
-| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | `navigationIcon`, `navigationActiveIcon` | Set the usual and active icons. |
+| Path | `slug` | `Slug` | `#[Slug]`, `slug` | Set a stable URL segment. |
+| Groups | `navigation_groups`, `navigation_group` | `NavigationGroups`, `NavigationGroup` | `navigationGroups`, `#[Navigation]`, `navigationGroup` | Order groups and choose one. |
+| Placement | `navigation_parent_item`, `navigation_sort` | `NavigationParentItem`, `NavigationSort` | `navigationParentItem`, `#[Navigation]`, `navigationSort` | Nest or order items. |
+| Icons | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | `#[Navigation]`, `navigationIcon`, `navigationActiveIcon` | Set the usual and active icons. |
 | Visibility | `navigation = false` | `WithoutNavigation` | `hasNavigation` | Keep the routes and hide the item. |
 | Cluster | `cluster` | `Cluster` | `cluster` | Share a path and navigation. |
 | Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` | `navigationBadge`, `scopedQuery` | Count records for the user or parent. |
@@ -378,6 +378,6 @@ These methods name resources, build links and keep paths stable across the panel
 | Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` | `ReservedSlug` | Check whether a tenant may use a path. |
 | Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` | `middleware`, `authMiddleware` | Run middleware on all routes or on those behind the login. |
 | Language | `locale`, `locale_with` | `Locale`, `LocaleFunc` | `locale`, `localeUsing` | Choose the language for the panel or request. |
-| Page and cluster paths | `slug`, `SLUG` | `Slug` | `slug` | Fix the path of a page or cluster. |
+| Page and cluster paths | `slug`, `SLUG` | `Slug` | `#[Slug]`, `slug` | Fix the path of a page or cluster. |
 | Page links | `url`, `url_in` | `URL`, `URLIn`, `PageURL`, `PageURLIn` | `url` | Link to a schema or custom page. |
 | Action and widget names | `id`, `name` | `Name` | `name` | Keep the same identifier through a rename. |

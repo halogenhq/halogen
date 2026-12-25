@@ -71,7 +71,7 @@ final class NavigationProblems
                 $this->link("navigationItems(): the item [{$item->label}]", $item->url);
                 $this->ability("navigationItems(): the item [{$item->label}]", $item->ability, $item->abilityModel);
                 if ($item->parent !== null) {
-                    $this->parent("the item [{$item->label}]", null, $item->group, $item->parent);
+                    $this->parent("the item [{$item->label}]", null, $item->group === null ? null : NavigationGroup::labelOf($item->group), $item->parent);
                 }
 
                 continue;
@@ -174,7 +174,9 @@ final class NavigationProblems
 
     private function groupOf(string $class): ?string
     {
-        return $this->own[$class]->group ?? $this->members[$class]->navigationGroup();
+        $group = $this->own[$class]->group ?? $this->members[$class]->navigationGroup();
+
+        return $group === null ? null : NavigationGroup::labelOf($group);
     }
 
     /** @return list<class-string<Cluster>> */

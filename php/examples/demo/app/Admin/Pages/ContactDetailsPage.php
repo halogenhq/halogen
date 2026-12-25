@@ -6,6 +6,7 @@ namespace App\Admin\Pages;
 
 use App\Models\User;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\RuleKind;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @extends RecordFormPage<User, Contact>
  */
+#[Navigation(icon: Icon::Mail)]
 final class ContactDetailsPage extends RecordFormPage
 {
     protected string $data = Contact::class;
@@ -28,11 +30,6 @@ final class ContactDetailsPage extends RecordFormPage
     public function title(): string
     {
         return __('Contact details');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Mail;
     }
 
     public function form(Columns $contact): Form

@@ -6,6 +6,7 @@ namespace Docs\Labels;
 
 // #region resources/labels-and-urls/1
 use App\Models\User;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -15,13 +16,9 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<User> */
+#[Slug('team')]
 final class UserResource extends Resource
 {
-    public function slug(): string
-    {
-        return 'team';
-    }
-
     public function modelLabel(): string
     {
         return 'team member';

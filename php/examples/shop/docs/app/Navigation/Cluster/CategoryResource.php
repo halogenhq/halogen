@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docs\Navigation\Cluster;
 
 use App\Models\Category;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -15,21 +16,12 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Category> */
+#[Navigation(icon: Icon::FolderTree, sort: 2)]
 final class CategoryResource extends Resource
 {
     public function cluster(): string
     {
         return CatalogCluster::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::FolderTree;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function recordTitle(Columns $category): Column

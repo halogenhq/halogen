@@ -7,6 +7,8 @@ namespace Docs\Stores;
 // #region resources/record-stores/2
 use App\Models\ProductPhoto;
 use App\Stores\ProductPhotos;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,16 +19,13 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<ProductPhoto> */
+#[Navigation(icon: Icon::Images)]
+#[Slug('photos')]
 final class PhotoResource extends Resource
 {
     protected string $model = ProductPhoto::class;
 
     protected ?string $recordStore = ProductPhotos::class;
-
-    public function slug(): string
-    {
-        return 'photos';
-    }
 
     public function modelLabel(): string
     {
@@ -41,11 +40,6 @@ final class PhotoResource extends Resource
     public function navigationLabel(): string
     {
         return 'Photos';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Images;
     }
 
     public function recordTitle(Columns $photo): Column

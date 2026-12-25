@@ -150,7 +150,9 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `isn't in kebab case` | Use small letters, digits and single dashes, as in `media-files`. |
-| `has the slug` | Return another `slug` from one of the two resources. |
+| `has the slug` | Give one of the two resources another `#[Slug]`. |
+| `answers in its place` | A parent class has the method, so the attribute on your class does nothing. Override the method instead. |
+| `has no group and no sort` | A page of a record only takes an `icon` in `#[Navigation]`. |
 | `has no policy, so the panel lets nobody reach it` | Write a [policy](../users/policies.md) with `php artisan make:policy`. |
 | `asks for the ability` … `lacks` | Add this method to the policy. |
 | `names no model` | The name of the resource leads to no model in `App\Models`. Rename the resource, or declare the model on it, as in `protected string $model = Product::class;`. |
