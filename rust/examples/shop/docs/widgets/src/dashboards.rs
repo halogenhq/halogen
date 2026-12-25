@@ -688,7 +688,7 @@ pub mod query_narrowing {
         //#region widgets/dashboards/table-widgets-3
         // The large orders, which the team checks before they ship.
         TableWidget::<OrderResource>::new()
-            .query_with(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
+            .scope(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
         //#endregion widgets/dashboards/table-widgets-3
     }
 }

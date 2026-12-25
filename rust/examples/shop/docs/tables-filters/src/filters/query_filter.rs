@@ -7,11 +7,9 @@ pub mod usage {
     pub fn table(table: Table<Product>) -> Table<Product> {
         table.columns([TextColumn::new(Product::name)]).filters([
             //#region tables/filters/query-filter-1
-            QueryFilter::new("low_stock").label("Low stock").query_with(
-                |query: Builder<Product>, _user: &User| {
-                    query.filter(Product::stock.lt(10))
-                },
-            ),
+            QueryFilter::new("low_stock")
+                .label("Low stock")
+                .scope(|query: Builder<Product>| query.filter(Product::stock.lt(10))),
             //#endregion tables/filters/query-filter-1
         ])
     }
@@ -27,9 +25,7 @@ pub mod toggle {
             QueryFilter::new("low_stock")
                 .label("Low stock")
                 .toggle()
-                .query_with(|query: Builder<Product>, _user: &User| {
-                    query.filter(Product::stock.lt(10))
-                }),
+                .scope(|query: Builder<Product>| query.filter(Product::stock.lt(10))),
             //#endregion tables/filters/query-filter-toggle
         ])
     }
@@ -42,15 +38,14 @@ pub mod default {
     pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns([TextColumn::new(Order::number)]).filters([
             //#region tables/filters/query-filter-4
-            QueryFilter::new("open")
-                .label("To ship")
-                .default()
-                .query_with(|query: Builder<Order>, _user: &User| {
+            QueryFilter::new("open").label("To ship").default().scope(
+                |query: Builder<Order>| {
                     query.filter(
                         Order::status
                             .is_in([OrderStatus::Pending, OrderStatus::Processing]),
                     )
-                }),
+                },
+            ),
             //#endregion tables/filters/query-filter-4
         ])
     }

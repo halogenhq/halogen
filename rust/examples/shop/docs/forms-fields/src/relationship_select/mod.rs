@@ -74,7 +74,7 @@ pub mod selecttree {
 }
 
 pub mod query {
-    use crate::models::{Customer, Order, User};
+    use crate::models::{Customer, Order};
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components([
@@ -82,9 +82,7 @@ pub mod query {
             // The phone line serves Canada, so its orders go to Canadian customers.
             Select::relationship(Order::customer_id, Customer::name)
                 .required()
-                .query_with(|query, _user: &User| {
-                    query.filter(Customer::country.eq("Canada"))
-                }),
+                .scope(|query| query.filter(Customer::country.eq("Canada"))),
             //#endregion forms/relationship-select/6
         ])
     }

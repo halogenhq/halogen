@@ -20,9 +20,7 @@ use laravel::validation::Rule;
 
 use crate::admin::Department;
 use crate::admin::plugins::{ReorderPoint, ReorderPoints};
-use crate::models::{
-    Category, Product, ProductPolicy, ProductStatus, ProductTag, Tag, User,
-};
+use crate::models::{Category, Product, ProductPolicy, ProductStatus, ProductTag, Tag};
 
 /// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between
 /// single dashes, as "Café Crème" gives `café-crème`.
@@ -298,9 +296,7 @@ impl halogen::ResourceHooks for ProductResource {
                 QueryFilter::new("low_stock")
                     .label("Low stock")
                     .toggle()
-                    .query_with(|query: Builder<Product>, _user: &User| {
-                        query.filter(Product::stock.lt(10))
-                    }),
+                    .scope(|query: Builder<Product>| query.filter(Product::stock.lt(10))),
             ))
     }
 

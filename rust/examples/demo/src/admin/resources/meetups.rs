@@ -543,9 +543,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label("Upcoming")
                     .toggle()
                     .default()
-                    .query_with(|query: Builder<Meetup>, _user: &User| {
-                        query.filter(Meetup::starts_at.ge(Timestamp::now()))
-                    }),
+                    .scope(|query: Builder<Meetup>| query.filter(Meetup::starts_at.ge(Timestamp::now()))),
                 // Two nights in one city share its readers, so an organizer looks around a place before booking it.
                 QueryFilter::new("near")
                     .label("Near a place")
@@ -588,7 +586,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .color(Color::custom("chlorine")),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
-            .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
+            .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).order_with(
                 |query: Builder<Meetup>, direction: Direction| {
                     query
                         .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))

@@ -226,7 +226,7 @@ By default, the select searches the record's title and loads its options as the 
 
 ### Limiting the choices
 
-You may narrow the options using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
+You may narrow the options using :rust[`scope`]:go[`QueryFunc`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/query]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -461,7 +461,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |
-| Choices | `preload`, `search_columns`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
+| Choices | `preload`, `search_columns`, `scope`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
 | Repeated links | `allow_duplicates` | `AllowDuplicates` | | Offer records that are already attached. |
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |

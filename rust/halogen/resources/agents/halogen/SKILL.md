@@ -79,7 +79,8 @@ The suffix says what a setter takes and where that runs, the same in every build
 | `without_x()` | Nothing. It turns off a default | Nowhere | `without_inline()` |
 | `x_on(operation)` | An `Operation` | On the server | `hidden_on(Operation::Edit)` |
 | `x_when(expression)` | A condition on the form's state | In the browser and on the server | `visible_when(field(Product::featured).is_true())` |
-| `x_with(closure)` | A closure | On the server | `label_with(..)`, `query_with(..)` |
+| `x_with(closure)` | A closure | On the server | `label_with(..)`, `query_with(\|query, user: &User\| ..)` |
+| `scope(function)` | A function over the query | On the server, for every user | `scope(\|query\| query.filter(Product::stock.lt(10)))` |
 | `x_for(ability)` | A policy's method | On the server, for each request's user | `visible_for(ProductPolicy::view_cost)` |
 | `x_from(size)` | A `ContainerSize` | In the browser, by the container's width | `visible_from(ContainerSize::Md)` |
 

@@ -28,12 +28,12 @@ impl SortDirection {
 }
 
 /// A level of a table's [`default_sort_by`](super::Table::default_sort_by): a column of the model
-/// `M` and its direction, or a named sort, which its [`query_with`](Sort::query_with) orders.
+/// `M` and its direction, or a named sort, which its [`order_with`](Sort::order_with) orders.
 ///
 /// ```ignore
 /// table.default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
 /// table.default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)
-///     .query_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))])
+///     .order_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))])
 /// ```
 pub struct Sort<M> {
     name: &'static str,
@@ -64,9 +64,9 @@ impl<M> Sort<M> {
         Self::column(column.name(), SortDirection::Desc)
     }
 
-    /// Sorts as its [`query_with`](Self::query_with) orders the query, in `direction`: an order that
+    /// Sorts as its [`order_with`](Self::order_with) orders the query, in `direction`: an order that
     /// no column holds, such as the upcoming meetups soonest first and then the past ones.
-    /// `sort=name` asks for it too. Without `query_with`, it orders nothing, which the panel refuses
+    /// `sort=name` asks for it too. Without `order_with`, it orders nothing, which the panel refuses
     /// at boot.
     pub fn named(name: &'static str, direction: SortDirection) -> Self {
         Self {
@@ -98,8 +98,8 @@ impl<M> Sort<M> {
 impl<M: HasQuery> Sort<M> {
     /// Orders a named sort's records with `order`, which takes the model's query and the direction
     /// that the level or the query string asks for, as Filament's `sortable(query: ..)` does:
-    /// `query_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))`.
-    pub fn query_with<F>(mut self, order: F) -> Self
+    /// `order_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))`.
+    pub fn order_with<F>(mut self, order: F) -> Self
     where
         F: Fn(M::Query, Direction) -> M::Query + Send + Sync + 'static,
     {
@@ -131,7 +131,7 @@ pub enum SortTarget {
     /// The model columns, or relation columns, in turn, as a column's
     /// [`sortable_by`](super::TextColumn::sortable_by) names them.
     Columns(Vec<&'static str>),
-    /// A named sort's [`query_with`](Sort::query_with).
+    /// A named sort's [`order_with`](Sort::order_with).
     Query(SortCallback),
 }
 
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn a_named_sorts_closure_gets_the_direction() {
         let next = Sort::<Post>::named("next_occurrence", SortDirection::Asc)
-            .query_with(|mut query, direction| {
+            .order_with(|mut query, direction| {
                 query.push(format!("next occurrence {direction:?}"));
                 query
             })

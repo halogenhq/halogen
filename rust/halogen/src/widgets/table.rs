@@ -40,7 +40,7 @@ use crate::{ModelResource, PanelUser, Resource};
 ///     async fn content(context: &Context<'_, Self>) -> laravel::Result<TableWidget<OrderResource>> {
 ///         Ok(TableWidget::new()
 ///             .columns((Order::number, Order::total))
-///             .query_with(|query| query.filter(Order::status.eq(Status::Open)))
+///             .scope(|query| query.filter(Order::status.eq(Status::Open)))
 ///             .default_sort(Order::created_at, SortDirection::Desc)
 ///             .limit(5)
 ///             .record_actions())
@@ -129,16 +129,16 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 
-    /// Narrows the records to those that `query_with` keeps of the resource's query scope for the user,
+    /// Narrows the records to those that `scope` keeps of the resource's query for the user,
     /// such as `|query| query.filter(Comment::status.eq(Status::Pending))`. The table's search,
     /// filters and sort apply within them. The closure captures what it reads of the widget's
     /// context.
-    pub fn query_with(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
+    pub fn scope(mut self, scope: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
     where
         R::Model: Model,
     {
         self.defaults.query = Some(Box::new(move |model_query: ModelQuery| {
-            ModelQuery::new(query(model_query.downcast()))
+            ModelQuery::new(scope(model_query.downcast()))
         }));
         self
     }

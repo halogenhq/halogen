@@ -48,7 +48,7 @@ impl Filter {
         }
     }
 
-    /// Whether the filter keeps the records through its `query_with` alone, as a
+    /// Whether the filter keeps the records through its `scope` or `query_with` alone, as a
     /// [`QueryFilter`](super::QueryFilter), a [`TernaryFilter::query`](super::TernaryFilter::query)
     /// and a custom filter do.
     pub fn is_query(&self) -> bool {
@@ -61,7 +61,7 @@ impl Filter {
     }
 
     /// The model column the filter constrains, or `None` for a filter that keeps the records
-    /// through its `query_with`, and a [`QueryBuilder`](super::QueryBuilder), whose rules constrain
+    /// through its own query, and a [`QueryBuilder`](super::QueryBuilder), whose rules constrain
     /// several.
     pub fn column(&self) -> Option<&'static str> {
         self.column
@@ -358,7 +358,7 @@ pub enum Constraint {
     Any(Vec<Constraint>),
     /// The constraint doesn't hold, as a query builder's inverse operator asks.
     Not(Box<Constraint>),
-    /// A filter's, a tab's or the search's `query_with` closure narrows the query, with what it is
+    /// A filter's, a tab's or the search's closure narrows the query, with what it is
     /// given bound: the filter's value, the ternary filter's choice, or the search.
     Query(QueryCallback),
     /// The record's key is one of those that the query of a filter that

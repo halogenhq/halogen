@@ -254,9 +254,18 @@ impl<R> Mentions<R> {
 }
 
 impl<R: HasQuery> Mentions<R> {
-    /// Narrows the records with `modify`, which takes the query of `R`'s records, in its resource's
-    /// query scope, and the panel's user, as in
-    /// `modify_query(|query, _: &User| query.filter(User::role.ne(Role::Viewer)))`.
+    /// Narrows the records with `scope`, which takes the query of `R`'s records, in its resource's query
+    /// scope, as in `scope(|query| query.filter(User::role.ne(Role::Viewer)))`.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
+    {
+        self.options.set_scope(scope);
+        self
+    }
+
+    /// Narrows the records for the panel's user, as [`scope`](Self::scope) does for everyone, as in
+    /// `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

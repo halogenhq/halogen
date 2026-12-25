@@ -350,8 +350,8 @@ A slider's `set a min_value below its max_value` means that it has no room to mo
 
 | Message | What to do |
 |---|---|
-| `filter keeps every record` | Give the filter a `query_with`. |
-| `sort orders nothing` | Give the named sort a `query_with`. |
+| `filter keeps every record` | Give the filter a `query_with`, or a `scope` if it's a `QueryFilter` without a form. |
+| `sort orders nothing` | Give the named sort an `order_with`. |
 | `query_with` … `but the panel's user is` | Accept the panel's user type in your function. |
 | `can't filter through` | Write the relationship directly in `table()`, as in `Product::category`. |
 | `can't search` … `write its column` | Write the column directly in `table()`, as in `Product::sku`. |

@@ -623,7 +623,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             impl Bound<'_> {
                 /// The records of the related resource's scope for `user` that the header's `action`, its
                 /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-                /// yet, unless the action allows duplicates, as its `query_with` narrows them.
+                /// yet, unless the action allows duplicates, as its `scope` or `query_with` narrows them.
                 fn linkable_records(
                     &self,
                     user: &#user,

@@ -625,7 +625,7 @@ impl fmt::Debug for Modal {
             .field("pick_from_table", &self.pick_from_table)
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
-            .field("query_with", &self.scope.is_some())
+            .field("scope", &self.scope.is_some())
             .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
@@ -673,16 +673,29 @@ impl<N> ManagerModal<N> {
     }
 
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
-    /// of the records the owner has none of yet, in the related resource's `query` scope, and the
-    /// panel's user, as in `query_with(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
-    pub fn query_with<U, F>(mut self, scope: F) -> Self
+    /// of the records the owner has none of yet, in the related resource's `query` scope, as in
+    /// `scope(|query| query.filter(Tag::archived.eq(false)))`.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        N: HasQuery,
+        F: Fn(N::Query) -> N::Query + Send + Sync + 'static,
+    {
+        let mut options = RecordOptions::new("", OPTIONS_LIMIT);
+        options.set_scope(scope);
+        self.modal.scope = Some(options);
+        self
+    }
+
+    /// Narrows the records to pick for the panel's user, as [`scope`](Self::scope) does for everyone,
+    /// as in `query_with(|query, user: &User| query.filter(Tag::user_id.eq(user.id)))`.
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         N: HasQuery,
         U: Send + Sync + 'static,
         F: Fn(N::Query, &U) -> N::Query + Send + Sync + 'static,
     {
         let mut options = RecordOptions::new("", OPTIONS_LIMIT);
-        options.set_modify_query(scope);
+        options.set_modify_query(modify);
         self.modal.scope = Some(options);
         self
     }
@@ -911,7 +924,7 @@ impl<M: ModelResource> HeaderActions<M> {
         assert!(
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `pick_from_table`, \
-             `search_columns`, `query_with` or `allow_duplicates`"
+             `search_columns`, `scope`, `query_with` or `allow_duplicates`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,

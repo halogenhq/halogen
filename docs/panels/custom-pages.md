@@ -220,7 +220,7 @@ A page may show a list below its form. In this example, the page has no form at 
 ::include[../../php/examples/shop/docs/app/CustomPages/Report/LowStockPage.php#panels/pages/4]{meta='title="app/Admin/Pages/LowStockPage.php"'}
 
 :::rust
-The page uses the table of the product resource. You may choose the `columns`, narrow the records with `query_with` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
+The page uses the table of the product resource. You may choose the `columns`, narrow the records with `scope` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
 :::
 
 :::go

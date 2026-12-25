@@ -229,7 +229,7 @@ pub mod choose_records_to_attach {
     use laravel::db::Builder;
 
     use super::attach_existing_records_2::ProductsRelationManager;
-    use crate::models::{Product, ProductStatus, User};
+    use crate::models::{Product, ProductStatus};
 
     pub mod search {
         use super::*;
@@ -255,7 +255,7 @@ pub mod choose_records_to_attach {
             actions: HeaderActions<ProductsRelationManager>,
         ) -> HeaderActions<ProductsRelationManager> {
             actions.add_with::<AttachAction>(|attach| {
-                attach.query_with(|products: Builder<Product>, _user: &User| {
+                attach.scope(|products: Builder<Product>| {
                     products.filter(Product::status.eq(ProductStatus::Active))
                 })
             })

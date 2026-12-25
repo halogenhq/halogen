@@ -57,7 +57,7 @@ pub mod active_products {
     use halogen::form::{Form, MorphToSelect, MorphToSelectType};
 
     use super::banner_model::Banner;
-    use crate::models::{Product, ProductStatus, User};
+    use crate::models::{Product, ProductStatus};
 
     pub fn form(form: Form<Banner>) -> Form<Banner> {
         form.components([MorphToSelect::new(
@@ -67,7 +67,7 @@ pub mod active_products {
                 //#region forms/relationship-select/morph-to-select-active-products
                 MorphToSelectType::new(Product::name)
                     .label("Catalog product")
-                    .query_with(|products, _: &User| {
+                    .scope(|products| {
                         products.filter(Product::status.eq(ProductStatus::Active))
                     })
                     .searchable_columns([Product::name, Product::sku])

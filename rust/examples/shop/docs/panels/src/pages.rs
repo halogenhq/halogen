@@ -285,7 +285,7 @@ pub mod show_table_under_form {
             Some(PageTable::resource(
                 TableWidget::<ProductResource>::new()
                     .columns((Product::name, Product::sku, Product::stock))
-                    .query_with(|query| query.filter(Product::stock.lt(10)))
+                    .scope(|query| query.filter(Product::stock.lt(10)))
                     .default_sort(Product::stock, SortDirection::Asc),
             ))
         }

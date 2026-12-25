@@ -176,7 +176,7 @@ pub(super) fn choosable(
     Ok(matching.filter(key.clone().is_in(offered.select_column(key))))
 }
 
-// The records of the viewer's scope that a relationship offers: as its `modify_query` narrows them, without the record
+// The records of the viewer's scope that a relationship offers: as it narrows them, without the record
 // being edited when it ignores it.
 fn offered(engine: &dyn ResourceEngine, options: &RecordOptions) -> laravel::Result<ModelQuery> {
     let query = engine.query()?;
@@ -192,10 +192,7 @@ fn selectable(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) 
 }
 
 fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
-    match engine.viewer().user() {
-        Some(user) => options.modify_query(records, user),
-        None => Ok(records),
-    }
+    options.modify_query(records, engine.viewer().user())
 }
 
 fn searched(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {

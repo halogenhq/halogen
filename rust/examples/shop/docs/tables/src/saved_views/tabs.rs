@@ -95,7 +95,7 @@ pub mod keep_records_through_a_closure {
             //#region tables/saved-views/tabs-3
             Tab::new("late")
                 .constraint(Order::shipped_at, Is::Null)
-                .query_with(|query: Builder<Order>, _user: &User| {
+                .scope(|query: Builder<Order>| {
                     query.filter(Order::placed_at.lt(Timestamp::now() - 3.days()))
                 }),
             //#endregion tables/saved-views/tabs-3

@@ -48,12 +48,12 @@ impl<R: ModelResource> CalendarWidget<R> {
         self
     }
 
-    /// Narrows the records as [`TableWidget::query_with`] does.
-    pub fn query_with(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
+    /// Narrows the records as [`TableWidget::scope`] does.
+    pub fn scope(mut self, scope: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
     where
         R::Model: Model,
     {
-        self.table = self.table.query_with(query);
+        self.table = self.table.scope(scope);
         self
     }
 

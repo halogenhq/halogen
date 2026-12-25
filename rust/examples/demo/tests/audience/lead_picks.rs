@@ -116,8 +116,7 @@ impl PickMeetupPolicy {
 fn leads() -> (MorphToSelectType<Post>, MorphToSelectType<Meetup>) {
     (
         MorphToSelectType::new(Post::title),
-        MorphToSelectType::new(Meetup::title)
-            .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null())),
+        MorphToSelectType::new(Meetup::title).scope(|meetups| meetups.filter(Meetup::cancelled_at.is_null())),
     )
 }
 

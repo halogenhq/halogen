@@ -10,22 +10,22 @@ use super::{ErasedRecord, RecordFn};
 use crate::form::FormSpec;
 use crate::schema;
 
-// A relationship's `modify_query`, with the types that it takes.
+// A relationship's closure over its records' query, with the types that it takes: no user for a scope.
 #[derive(Clone)]
 struct ModifyQuery {
     query_type: &'static str,
-    user_type: &'static str,
+    user_type: Option<&'static str>,
     run: Arc<ModifyFn>,
 }
 
-type ModifyFn = dyn Fn(AnyQuery, ErasedUser<'_>) -> Option<AnyQuery> + Send + Sync;
+type ModifyFn = dyn Fn(AnyQuery, Option<ErasedUser<'_>>) -> Option<AnyQuery> + Send + Sync;
 
 // A narrowing's closure over the query of its resource's model.
 pub(crate) type Narrow = Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>;
 
 /// Which records of a related model a relationship offers as its options, and how it labels them,
 /// which [`ResourceReads::record_options`](super::ResourceReads::record_options) reads from the related model's resource: the records of its
-/// query scope, narrowed by the relationship's `modify_query`, whose search columns contain the
+/// query scope, narrowed by the relationship's `scope` or `query_with`, whose search columns contain the
 /// search, without the record being edited when the relationship ignores it, ordered by the title
 /// column and then the key, a page of `limit` at a time, and labelled by the title or by the
 /// relationship's `option_label`.
@@ -114,25 +114,33 @@ impl RecordOptions {
         self.page
     }
 
-    // `query`, a query of the related model, as the relationship's `modify_query` narrows it for `user`.
-    pub(crate) fn modify_query(&self, query: ModelQuery, user: ErasedUser<'_>) -> laravel::Result<ModelQuery> {
-        let Some(modify) = &self.modify_query else {
-            return Ok(query);
+    // `query`, a query of the related model, as the relationship narrows it for `user`. A closure that takes the user
+    // has none to run with for a guest.
+    pub(crate) fn modify_query(&self, query: ModelQuery, user: Option<ErasedUser<'_>>) -> laravel::Result<ModelQuery> {
+        let modify = match &self.modify_query {
+            Some(modify) if modify.user_type.is_none() || user.is_some() => modify,
+            _ => return Ok(query),
         };
         let given = query.type_name();
         query.through(&|query| (modify.run)(query, user)).ok_or_else(|| {
             laravel::Error::msg(format!(
-                "a relationship's `modify_query` takes a `{}` and a `{}`, its related model's query and the panel's \
+                "a relationship's `query_with` takes a `{}` and a `{}`, its related model's query and the panel's \
                  user, not a `{given}` and a `{}`",
                 modify.query_type,
-                modify.user_type,
-                user.type_name(),
+                modify.user_type.unwrap_or("guest"),
+                user.map_or("guest", ErasedUser::type_name),
             ))
         })
     }
 
     pub(crate) fn modifies_query(&self) -> bool {
         self.modify_query.is_some()
+    }
+
+    pub(crate) fn narrows_by_user(&self) -> bool {
+        self.modify_query
+            .as_ref()
+            .is_some_and(|modify| modify.user_type.is_some())
     }
 
     // The option of `record`, a related record, whose JSON is `json` and whose key column is `key`: its key, as text,
@@ -155,6 +163,14 @@ impl RecordOptions {
         self.search_columns.extend(columns);
     }
 
+    pub(crate) fn set_scope<Q: Send + 'static>(&mut self, scope: impl Fn(Q) -> Q + Send + Sync + 'static) {
+        self.modify_query = Some(ModifyQuery {
+            query_type: type_name::<Q>(),
+            user_type: None,
+            run: Arc::new(move |query, _| Some(Box::new(scope(*query.downcast::<Q>().ok()?)))),
+        });
+    }
+
     pub(crate) fn set_modify_query<Q, U, F>(&mut self, modify: F)
     where
         Q: Send + 'static,
@@ -163,9 +179,9 @@ impl RecordOptions {
     {
         self.modify_query = Some(ModifyQuery {
             query_type: type_name::<Q>(),
-            user_type: type_name::<U>(),
+            user_type: Some(type_name::<U>()),
             run: Arc::new(move |query, user| {
-                let user = user.downcast_ref::<U>()?;
+                let user = user?.downcast_ref::<U>()?;
                 Some(Box::new(modify(*query.downcast::<Q>().ok()?, user)))
             }),
         });
@@ -302,7 +318,7 @@ impl fmt::Debug for RecordOptions {
 impl RecordOptions {
     pub(crate) fn modified<U: std::any::Any + Send + Sync>(&self, user: &U) -> Option<Vec<String>> {
         let modify = self.modify_query.as_ref().expect("the relationship modifies its query");
-        let query = (modify.run)(Box::<Vec<String>>::default(), ErasedUser::new(user))?;
+        let query = (modify.run)(Box::<Vec<String>>::default(), Some(ErasedUser::new(user)))?;
         Some(*query.downcast().expect("the closure's query"))
     }
 }

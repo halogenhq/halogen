@@ -296,10 +296,14 @@ The model needs a [resource](../resources/index.md) in the same panel. The edito
 The text stores the record's key and the name it had at that moment. If the record is renamed later, the mention keeps the old name.
 
 :::rust
-You may offer only some of the records using `query_with`. Your function receives the query and the user:
+You may offer only some of the records using `scope`. Your function receives the query:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/mentions-query]{meta='title="src/admin/resources/orders.rs"'}
+
+:::rust
+If the choice depends on the user, use `query_with`. Its function also receives the user.
+:::
 
 ## Inserting merge tags
 
@@ -397,7 +401,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Resizing | `resizable_images` | `ResizableImages` | `resizableImages` | Let the user resize images. |
 | Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | `withoutDeletingFilesWithRecord` | Keep images after their record. |
 | Custom blocks | `custom_block`, `CustomBlock` | `CustomBlock`, `NewCustomBlock`, `Icon`, `RenderFunc`, `PreviewFunc` | `customBlocks`, `CustomBlock` | Insert blocks of your own. |
-| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
+| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `scope`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
 | Merge tags | `merge_tags` | `MergeTags` | `mergeTags` | Insert values to fill in later. |
 | Collaboration | `collaborative` | `Collaborative` | `collaborative` | Write together. |
 | Extension | `extension`, `RichEditorExtension` | `Extension` | `extensions`, `RichContentExtension::make` | Add a TipTap extension. |

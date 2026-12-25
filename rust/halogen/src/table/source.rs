@@ -314,7 +314,7 @@ impl TableSpec {
             ),
             (
                 !self.query_filters().is_empty() || self.has_query_callbacks(),
-                "a filter whose `query_with` narrows a model's query",
+                "a filter whose `scope` or `query_with` narrows a model's query",
             ),
             (
                 self.has_search_callback(),
@@ -322,7 +322,7 @@ impl TableSpec {
             ),
             (
                 !self.named_sorts().is_empty(),
-                "a named sort, whose `query_with` orders a model's query",
+                "a named sort, whose `order_with` orders a model's query",
             ),
         ];
         model_only

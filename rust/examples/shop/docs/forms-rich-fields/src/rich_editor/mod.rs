@@ -312,7 +312,7 @@ pub mod mentions {
     use halogen::form::*;
     use halogen::rich_content::Mentions;
 
-    use crate::models::{Order, Product, ProductStatus, User};
+    use crate::models::{Order, Product, ProductStatus};
 
     pub fn searched(form: Form<Order>) -> Form<Order> {
         form.components([
@@ -328,11 +328,9 @@ pub mod mentions {
     pub fn narrowed(form: Form<Order>) -> Form<Order> {
         form.components([
             //#region forms/rich-editor/mentions-query
-            RichEditor::new(Order::notes).mentions(
-                Mentions::new(Product::name).query_with(|products, _user: &User| {
-                    products.filter(Product::status.eq(ProductStatus::Active))
-                }),
-            ),
+            RichEditor::new(Order::notes).mentions(Mentions::new(Product::name).scope(
+                |products| products.filter(Product::status.eq(ProductStatus::Active)),
+            )),
             //#endregion forms/rich-editor/mentions-query
         ])
     }

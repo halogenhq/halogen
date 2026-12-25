@@ -346,7 +346,7 @@ A widget often has less room than the list. The :rust[`columns`]:go[`Columns`]:p
 
 ### Choosing the records
 
-To show only some of the records, change the query using the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method. The user can't leave this selection:
+To show only some of the records, change the query using the :rust[`scope`]:go[`QueryFunc`]:php[`queryUsing`] method. The user can't leave this selection:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/table-widgets-3]{meta='title="src/admin/widgets/large_orders.rs"'}
 
@@ -476,7 +476,7 @@ These methods choose what a table widget shows.
 | Table | `TableWidget::new` | `NewTableWidget` | `TableWidget::$resource` | Shows the table of a resource. |
 | Row actions | `record_actions` | `RecordActions` | `recordActions` | Adds the actions of each row. |
 | Columns | `columns` | `Columns` | `columns` | Chooses the columns and their order. |
-| Records | `query_with` | `QueryFunc` | `queryUsing` | Narrows the records for good. |
+| Records | `scope` | `QueryFunc` | `queryUsing` | Narrows the records for good. |
 | Tab | `tab` | `Tab` | `tab` | Opens a tab to start with. |
 | Filter | `filter` | `Filter` | `filter` | Sets a filter to start with. |
 | Sort | `default_sort` | `DefaultSort` | `defaultSort` | Sets the sort to start with. |
