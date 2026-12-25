@@ -116,6 +116,7 @@ In a relation manager:
 
 - A row’s action asks its own policy, then the related record’s update. The first of them that refuses is the refusal that the row shows, as a tooltip, as a notification or by leaving the action out.
 - `DeleteAction` and `DeleteBulkAction` ask for no confirmation where the related resource keeps what it deletes, as in that resource’s own list.
+- A request for a row’s action answers for the owner first. An owner that the user may not see or change answers with its own status, whether or not the action exists.
 
 A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
 
