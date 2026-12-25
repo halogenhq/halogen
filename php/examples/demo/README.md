@@ -1,19 +1,15 @@
 # The Forge in PHP
 
-The Forge is Halogen's reference application: a software magazine and its community. This directory is the PHP Forge, on [Laravel](https://laravel.com). [`examples/forge`](../../../examples/forge/README.md) holds what every Forge shares:
+[The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. This is the one on [Laravel](https://laravel.com), with the staff's panel at `/admin`, the writers' portal at `/write` and the magazine's website.
 
-- [the domain](../../../examples/forge/README.md#the-domain), its roles and the publisher's two titles;
-- [the logins](../../../examples/forge/README.md#logins), each with the password `password`, and the second factors of the admin and the editor;
-- [the frontend](../../../examples/forge/README.md#building-the-frontend), which `public/build` links to;
-- [the coverage map](../../../examples/forge/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language.
-
-[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves, and The Forge serves what it has: the staff's panel at `/admin`, the contributors' portal at `/write`, and the magazine's website, with its home page, its posts and the house style. The coverage map leaves the PHP cell of a missing feature empty.
+[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/README.md#coverage-map), which leads from a feature to its code.
 
 ## Serving the app
 
-Run the commands in `php/examples/demo`. The seed empties the database.
+The seed empties the database, which is SQLite unless `.env` names another.
 
 ```sh
+cd php/examples/demo
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -23,30 +19,39 @@ php artisan migrate:fresh --seed
 php artisan serve --port=8071
 ```
 
-Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
+Open `http://localhost:8071/admin`. Log in as `test@example.com`, the admin, with the password `password` and the recovery code `forgeadmin-singlecode`. `author@example.com` needs no second factor, and also opens the writers' portal at `/write`. [Logins](../../../examples/forge/README.md#logins) lists every account.
 
-- `FORGE_RENDERER=vue` in `.env` draws the panels with Vue in place of React, and `svelte` with Svelte.
-- `php artisan queue:work --queue=default,mail` runs the queued actions, the imports, the exports and the broadcasts.
-- The assistant answers from its script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
-- To draw the first page on the server, run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true` and run `php artisan inertia:start-ssr`.
-- For live updates, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), and run `php artisan reverb:start`. Without Reverb the lists poll.
+Start with **Posts**, then the dashboard and the meetups' calendar.
+
+### Options
+
+- **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte` in `.env`.
+- **Queued work.** `php artisan queue:work --queue=default,mail,search` runs the queued actions, imports, exports, broadcasts, mail and search index.
+- **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), then run `php artisan reverb:start`. Without Reverb the lists poll.
+- **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
+- **Server rendering.** Run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true`, then run `php artisan inertia:start-ssr`.
+- **Log in with GitHub.** Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to an OAuth app whose callback is `/admin/auth/github/callback`.
+- **The partners' feed.** `PARTNER_FEED_URL` is its address.
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `app/Providers` | The staff's panel, its gate and the names of the polymorphic types |
-| `app/Admin` | The panel's resources and the desks that group them, with what the staff run (`Actions`), the Settings page and the records' own pages (`Pages`) in its cluster (`Clusters`), and the map's field, column and entry (`Components`) |
+| `app/Providers` | The two panels, the gate and the names of the polymorphic types |
+| `app/Admin` | The staff's panel: its resources, and in their folders its actions, pages, clusters, filters, relation managers, widgets and dashboards |
+| `app/Admin/Components` | The PHP half of the map's field, column and entry |
 | `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
-| `app/Admin/Assistant` | The assistant's script, which answers its questions without a provider's key, from `resources/assistant/script.json`, a copy of `conformance/assistant/script.json` |
-| `plugins/redirects` | The Redirects plugin, a package of its own that Composer installs from its path |
-| `themes/forge` | The house style that both panels lay over their stylesheet, a copy of `examples/forge/theme/theme.css` |
-| `routes/web.php`, `app/Http` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address. Their views are in `resources/views` |
-| `app/Events` | What the mailing and the website tell the panel's lists |
+| `app/Admin/Assistant` | The assistant's script. It reads `resources/assistant/script.json`, a copy of `conformance/assistant/script.json` |
+| `app/Write` | The writers' portal and its sign-up |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
-| `lang/vi.json`, `public` | Links to the magazine's words in Vietnamese, its logos and icons, and the build of its components and theme, in `examples/forge`. The panels read what the magazine calls its columns from `examples/forge/lang/overrides` |
-| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk. The files that the records name are in `examples/forge/media` |
-| `config` | The partners' feed, whose address is `PARTNER_FEED_URL`, the GitHub login's `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, whose callback is `/admin/auth/github/callback`, the assistant's `AI_PROVIDER`, the public demo's `DEMO_*`, and the posts whose links the Redirects plugin keeps |
+| `app/Stores` | Media, a record store over the articles' images |
+| `app/Events` | What the mailing and the website tell the panel's lists |
+| `routes/web.php`, `app/Http`, `resources/views` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address |
+| `plugins/redirects` | The Redirects plugin, a package that Composer installs from its path |
+| `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
+| `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
+| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk. The seed's files are in `examples/forge/media` |
+| `config` | The settings of the services above, and the posts whose links the Redirects plugin keeps |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 
@@ -58,22 +63,19 @@ vendor/bin/phpstan analyse
 vendor/bin/pest
 ```
 
-The tests start each time from the seed, on SQLite in memory.
+Each test starts from the seed, on SQLite in memory.
 
-- `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package, as CI does before the tests.
-- `RedirectsTest` holds what the plugin keeps, and who reaches it.
+- `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
+- With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.
+- `UploadsTest` covers the magazine's files. Every test shares the seed's files, on fake disks.
 - `ActionsTest` and `DeskActionsTest` run the desks' actions, with the services that they call faked.
-- `WebsiteTest` reads the website as a guest and as each role, and files a reader's comment.
-- `ListsTest`, `RecordPagesTest` and `SubscribersTest` cover Top writers and the archive, a colleague's contact details, and the readers' double opt-in.
-- `RealtimeTest` reads what each page follows, and what a write, a send and a published post broadcast.
-- `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.
-- `OperabilityTest` runs `halogen:doctor` on the magazine, asks its readiness route, and checks what a reload of a page's shared props reads.
+- `OperabilityTest` runs `halogen:doctor` on the magazine and asks its readiness route.
 
-With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one worker of Octane's, so that what a request leaves behind reaches the next. The night runs it.
+The other tests are named for what they cover, such as `WebsiteTest`, `RealtimeTest` and `RedirectsTest`.
 
 ## Running the browser scenarios
 
-The suite of `conformance/browser` runs against the PHP Forge with `HALOGEN_LANGUAGE=php`. It takes `php` from `PATH`, seeds the database that `DATABASE_URL` names, and starts Reverb and PHP's own server with eight workers. Set up `.env` first, as [above](#serving-the-app), and use a database that the suite can empty.
+Set up `.env` as [above](#serving-the-app), start Docker, and name a database that the suite can empty. The suite takes `php` from your `PATH`, and starts Reverb and PHP's own server with eight workers.
 
 ```sh
 npm ci
@@ -84,14 +86,16 @@ npx playwright test --project='*-chromium'
 npm run trace
 ```
 
-`server-rendering.spec.ts` doesn't run, since the PHP implementation renders no page on the server. [The shared README](../../../examples/forge/README.md#running-the-browser-scenarios) has the ports and the other variables.
+[The shared README](../../../examples/forge/README.md#running-the-browser-scenarios) has the ports and the other variables.
 
 ## Running the benchmark
 
-The benchmark has the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark), but for the query plans, the summaries and the search in the posts. It times each case under PHP-FPM and under Octane, with one worker each and Laravel's caches on, and reports its latency, CPU time, queries, policy calls and response size. It empties the database, whose name must contain `bench`.
+The benchmark times the requests that the staff make most, with the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark), except the query plans, the summaries and the search in the posts. It runs each case under PHP-FPM and under Octane, with one worker each and Laravel's caches on. It reports latency, CPU time, queries, policy calls and response size.
+
+It empties the database, whose name must contain `bench`.
 
 ```sh
 DB_CONNECTION=pgsql DB_DATABASE=halogen_bench BENCH_ROWS=10000 bench/run.sh
 ```
 
-It takes `php-fpm` and [`frankenphp`](https://frankenphp.dev) from `PATH`. Stop the tests first, since it caches the application's configuration in `bootstrap/cache` until it ends.
+It needs `php-fpm` and [`frankenphp`](https://frankenphp.dev) in your `PATH`. Stop the tests first: until it ends, it keeps the application's configuration cached in `bootstrap/cache`.
