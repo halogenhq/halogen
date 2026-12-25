@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-Before 1.0, only the latest minor release of Halogen receives features, bug fixes and security fixes. To receive them, move to each minor release with its [upgrade guide](upgrade/index.md).
+Before 1.0, features and bug fixes go to the latest minor release of Halogen. The minor before the latest gets security fixes for 30 days after the latest came out. To keep receiving fixes, move to each minor release with its [upgrade guide](upgrade/index.md).
 
 From 1.0, features go to the latest major release. The major release before it receives bug fixes until the next one comes out. It receives security fixes for one year after its successor came out.
 
@@ -22,7 +22,7 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 | Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support |
 |---|---|---|---|---|
 | 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported |
-| 0.6 | 0.5 | 0.5 | None | Ended |
+| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 |
 | 0.5 | 0.4 | 0.4 | None | Ended |
 | 0.4 | 0.4 | None | None | Ended |
 | 0.3 and 0.2 | 0.3 | None | None | Ended |
