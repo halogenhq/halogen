@@ -4,7 +4,7 @@ import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
 import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
-import { initialValue, type FormValues } from './form-values';
+import { initialValue, isLocked, transformState, type FormValues } from './form-values';
 import type {
     Component,
     EditSuggestion,
@@ -164,6 +164,27 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
         }
         shown.set(name, field);
         return field;
+    };
+}
+
+// The store as `form` has it, for what reads it by its methods. That is the store itself but while a part takes over what
+// the server drew, which the form may have changed since.
+export function storeAt(store: FormStore, form: FormSnapshot): FormStore {
+    if (form === store.getSnapshot()) return store;
+    const getSnapshot = () => form;
+    const isFieldLocked = (name: string) => {
+        const field = form.fields.find((candidate) => candidate.name === name);
+        const state = form.states.get(name);
+        return !field || isLocked(field, form.operation) || !!state?.hidden || !!state?.disabled;
+    };
+    return {
+        ...store,
+        getSnapshot,
+        getField: fieldReader(getSnapshot),
+        actionState: (action) =>
+            action.transform
+                ? transformState(action.transform, form.operation, isFieldLocked)
+                : store.actionState(action),
     };
 }
 

@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hydrate, tick, unmount } from 'svelte';
+import { flushSync, hydrate, tick, unmount } from 'svelte';
 import PanelApp from '@/components/panel-app.svelte';
 import { whenLoaded } from '@/lib/loading';
 import { appOptions, loadPage } from '@/lib/panel-app';
@@ -21,6 +21,14 @@ import { scenePage } from '../preview/scene-page';
 
 vi.unmock('@inertiajs/svelte');
 vi.unmock('@/lib/panel-context.svelte');
+
+// What the browser's lazy parts wait for before their code comes.
+const code = vi.hoisted(() => ({ arrives: Promise.resolve() }));
+vi.mock('@/lib/lazy', async (original) => {
+    const actual = await original<typeof import('@/lib/lazy')>();
+    const held: typeof actual.lazyPart = (load, name) => actual.lazyPart(() => code.arrives.then(load), name);
+    return { ...actual, lazyPart: held };
+});
 
 const VERSION = 'build-1';
 
@@ -195,6 +203,43 @@ const pages: [string, Page][] = [
             }),
         ),
     ],
+    [
+        'a form whose tab holds a field that another shows',
+        page(
+            'Halogen/Resources/Create',
+            resourcePage({
+                resourcePage: 'create',
+                record: undefined,
+                resource: {
+                    ...base,
+                    form: {
+                        columns: { default: 1 },
+                        components: [
+                            { component: 'TextInput', name: 'title', label: 'Title' },
+                            {
+                                component: 'Tabs',
+                                children: [
+                                    {
+                                        component: 'Tab',
+                                        label: 'Address',
+                                        children: [
+                                            {
+                                                component: 'TextInput',
+                                                name: 'slug',
+                                                label: 'Slug',
+                                                visibleWhen: { op: 'filled', field: 'title' },
+                                            },
+                                            { component: 'TextInput', name: 'path', label: 'Path' },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                } as unknown as Resource,
+            }),
+        ),
+    ],
     ['the home without a dashboard', page('Halogen/Dashboard', list, { dashboard: null })],
     ['the activity log', page('Halogen/Activity/Index', list, { recordUrls: {} })],
     [
@@ -287,7 +332,8 @@ const quoted = (value: unknown) =>
           : String(value);
 
 // Takes the server's markup over as `app.ts` does, and answers what Svelte found to differ.
-async function takeOver({ body }: InertiaAppSSRResponse) {
+// `onceTakenOver` runs in the same task.
+async function takeOver({ body }: InertiaAppSSRResponse, onceTakenOver?: () => void) {
     const problems: string[] = [];
     const report = (...values: unknown[]) => {
         if (/hydrat/i.test(values.map(String).join(' '))) problems.push(values.map(quoted).join(' '));
@@ -306,6 +352,7 @@ async function takeOver({ body }: InertiaAppSSRResponse) {
         setup: ({ el, App, props }) => {
             app = hydrate(PanelApp, { target: el!, props: { App, props }, context: providePanel() });
             markHydrated();
+            onceTakenOver?.();
         },
     });
     await vi.waitFor(() => expect(whenLoaded()).toBeUndefined(), 10_000);
@@ -315,6 +362,44 @@ async function takeOver({ body }: InertiaAppSSRResponse) {
 }
 
 describe("the server's render of a page", () => {
+    // First, while none of the parts has its code.
+    it.each([
+        [
+            'a form whose tab holds a field that another shows',
+            () => {
+                const title = document.querySelector<HTMLInputElement>('input[name="title"]')!;
+                title.value = 'Rust';
+                title.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+            () => expect(document.querySelector('input[name="slug"]')!.closest('[hidden]')).toBeNull(),
+        ],
+        [
+            'cards whose rows share a menu',
+            () => document.querySelector<HTMLElement>('main [role="checkbox"]')!.click(),
+            () =>
+                expect(document.querySelectorAll('main li [role="checkbox"][aria-checked="true"]')).not.toHaveLength(0),
+        ],
+        [
+            'optimistic-actions.json a bulk action whose selected rows show its outcome at once',
+            () => document.querySelector<HTMLElement>('tbody [role="checkbox"]')!.click(),
+            () => expect(document.querySelector('main [role="region"]')).not.toBeNull(),
+        ],
+    ])('%s hydrates with its parts, so that what the user changes at once finds them', async (name, change, shows) => {
+        const at = pages.findIndex(([candidate]) => candidate.endsWith(name));
+        let arrive = () => {};
+        code.arrives = new Promise((resolve) => (arrive = resolve));
+        const hydrated = takeOver(rendered[at]!, () => {
+            flushSync();
+            change();
+        });
+        await vi.dynamicImportSettled();
+        change();
+        expect(app).toBeUndefined();
+        arrive();
+        expect(await hydrated).toEqual([]);
+        await vi.waitFor(shows);
+    });
+
     it.each(pages.map(([name], at) => [name, at] as const))('%s hydrates without a difference', async (_, at) => {
         const answer = rendered[at];
         expect(answer).not.toBeNull();

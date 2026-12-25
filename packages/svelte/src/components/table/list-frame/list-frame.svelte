@@ -157,7 +157,9 @@
             </Tabs>
         {:else}
             {#if headsCard && isHeaded}
-                <div class="flex flex-col gap-0.5 px-4 pt-3"><ListHeading {...heading} /></div>
+                <div class="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
+                    <ListHeading {...heading} />
+                </div>
             {/if}
             {#if !embedded}
                 <RenderHook hook="listRecordsTabsEnd" />
