@@ -1,14 +1,16 @@
-# halogen/operations
+# Halogen Operations for Laravel PHP
 
-What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on its queues, the jobs that failed for good, the batches and the scheduled tasks. The [repository's README](../README.md) says what each page shows, what it keeps out and where the languages differ.
+Follow your application's queues, failed jobs, batches and scheduled tasks in a [Halogen](https://halogenhq.dev) panel.
 
-## Installation
+## Install
+
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/operations
 ```
 
-Say who sees the queued work and who changes it, in a service provider of your application:
+Say who may see the queued work and who may change it, in a service provider:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -20,9 +22,9 @@ public function boot(): void
 }
 ```
 
-Nobody sees or changes anything until the gate defines both. The queue serves every tenant, so allow your own staff, never a tenant's admin. `manageOperations` retries and forgets a failed job, retries a batch's failed jobs and cancels a batch, for those who also have `viewOperations`.
+Nobody sees the pages until you define them. The queues serve every tenant, so allow only your own staff.
 
-Then add the plugin to the panel, in its provider:
+Add the plugin to the panel, in its provider:
 
 ```php
 use Halogen\Operations\Operations;
@@ -31,31 +33,53 @@ return Panel::make('admin')
     ->plugins([Operations::make()]);
 ```
 
-The pages read what Laravel keeps, through its own drivers:
+A Laravel application starts with the tables of the failed jobs and the batches. If yours doesn't have them, run `php artisan make:queue-failed-table`, `php artisan make:queue-batches-table` and `php artisan migrate`.
 
-| Page | Reads |
+## The pages
+
+| Page | What you see and do |
 |---|---|
-| Queues | Your connections in `config/queue.php`, on any of Laravel's queue drivers |
-| Failed jobs | `queue.failed`: a table, a file or DynamoDB |
-| Batches | `queue.batching`: a table, or the newest 500 batches in DynamoDB |
+| Queues | How many jobs wait, are delayed and are running on each queue, on any of Laravel's queue drivers. It refreshes every 10 seconds |
+| Failed jobs | The jobs that failed for good. Open one to see its error. Retry or delete one, or a selection |
+| Batches | Each batch's progress and failed jobs. Cancel a batch, or retry its failed jobs |
+| Schedule | Each scheduled task, with its last run, its next run and whether it's healthy. [Turn it on](#the-schedule-page) first |
 
-A new Laravel application has the tables. An older one makes them with `php artisan make:queue-failed-table` and `php artisan make:queue-batches-table`. A retry holds one of your cache's [atomic locks](https://laravel.com/docs/cache#atomic-locks).
+The sidebar shows the number of failed jobs, and of scheduled tasks that failed or are late.
 
-## Settings
+- A retry puts the job back on its own queue with all its tries. If two people retry one job at once, it's queued once.
+- Cancelling a batch stops only the jobs that [check for it](https://laravel.com/docs/queues#cancelling-batches).
+- Laravel cancels a batch when a job fails, unless the batch [allows failures](https://laravel.com/docs/queues#allowing-failures). A job with the `SkipIfBatchCancelled` middleware does nothing in a cancelled batch, even when you retry it.
+
+A job's payload never shows, since it may hold a token or a customer's data. An error can quote it, so it shows only on the page of its own job.
+
+## Options
 
 | Setter | What it does |
 |---|---|
-| `navigationGroup('Administration')` | Files the pages in your sidebar group, in place of Operations |
-| `cluster(BackOfficeCluster::class)` | Files them in your cluster |
-| `queues(['redis:mail', 'redis:images'])` | Counts the jobs of these queues too, beside the default connection's own. Each is named as `queue:monitor` names it |
-| `scheduleMonitor()` | Adds the [Schedule page](#the-schedule-page) |
-| `horizon()` | Leaves the queues, the failed jobs and the batches to [Horizon](#beside-horizon) |
+| `queues(['redis:mail', 'redis:images'])` | Shows these queues too, named as in `queue:monitor`. Without it, the page shows only the default connection's own queue |
+| `scheduleMonitor()` | Adds the Schedule page |
+| `horizon()` | Leaves out Queues, Failed jobs and Batches, for an application with [Horizon](#with-horizon) |
+| `navigationGroup('Administration')` | Puts the pages in this sidebar group instead of Operations |
+| `cluster(BackOfficeCluster::class)` | Puts them in your cluster |
 
-## Beside Horizon
+## The Schedule page
 
-[Horizon](https://laravel.com/docs/horizon) has a dashboard for the queues that it runs on Redis: the workload and the wait of each queue, its workers, the throughput and the run times, the pending and completed jobs, the tags, the failed jobs with a retry, and the batches with a retry of their failed jobs. The plugin repeats none of the workers, the metrics, the tags or the completed jobs.
+The page uses Spatie's [laravel-schedule-monitor](https://github.com/spatie/laravel-schedule-monitor), which records each run of a task:
 
-If Horizon runs all your queues, leave them to it. The plugin then adds the Schedule page alone, which Horizon doesn't have:
+```shell
+composer require spatie/laravel-schedule-monitor
+php artisan vendor:publish --provider="Spatie\ScheduleMonitor\ScheduleMonitorServiceProvider" --tag="schedule-monitor-migrations"
+php artisan migrate
+php artisan schedule-monitor:sync
+```
+
+Then add the page with `Operations::make()->scheduleMonitor()`.
+
+Run `schedule-monitor:sync` after each deploy. Until then, a task shows as "Not synced".
+
+## With Horizon
+
+If [Horizon](https://laravel.com/docs/horizon) runs all your queues, let its dashboard show them, and link to it from the panel:
 
 ```php
 use Halogen\Navigation\NavigationItem;
@@ -72,34 +96,26 @@ return Panel::make('admin')
     ]);
 ```
 
-Keep the plugin's pages where another driver than Redis runs some of your queues, where the panel's users have no access to Horizon, or where you retry or forget a selection of failed jobs, cancel a batch, or keep who did it in the panel's activity log. Those are what Horizon's dashboard lacks.
+Keep the plugin's pages if another driver than Redis runs some of your queues, or if your panel's users can't open Horizon.
 
-## Failed jobs
+## Roles
 
-A retry runs `queue:retry`: the job goes back to its own queue with all its tries, and the failure is forgotten. Two retries of one job at the same time queue it once. A job that can't be queued stays in the list, and your application's exception handler gets the error.
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), these are the plugin's. The gate still has to allow the user too.
 
-## Batches
+| Ability | Allows | Your gate's ability |
+|---|---|---|
+| `Gate::view_operations` | Opening Queues and Schedule | `viewOperations` |
+| `OperationsPolicy::view_any` | Opening Failed jobs and Batches | `viewOperations` |
+| `OperationsPolicy::view` | Opening a job or a batch, with its error | `viewOperations` |
+| `OperationsPolicy::delete` | Deleting failed jobs | `manageOperations` |
+| `OperationsPolicy::retry` | Retrying a failed job, or a batch's | `manageOperations` |
+| `OperationsPolicy::cancel` | Cancelling a batch | `manageOperations` |
 
-Laravel cancels a batch when its first job fails, unless the batch [allows failures](https://laravel.com/docs/queues#allowing-failures). The list shows it as **Cancelled** with its failed jobs, and **Retry failed jobs** still queues them. A job with the `SkipIfBatchCancelled` middleware does nothing in a cancelled batch, so its retry has no effect.
-
-Cancelling a batch stops only the jobs that [check for it](https://laravel.com/docs/queues#cancelling-batches), as in Laravel.
-
-## The Schedule page
-
-The page reads Spatie's [laravel-schedule-monitor](https://github.com/spatie/laravel-schedule-monitor), which records each run of a task:
-
-```shell
-composer require spatie/laravel-schedule-monitor
-php artisan vendor:publish --provider="Spatie\ScheduleMonitor\ScheduleMonitorServiceProvider" --tag="schedule-monitor-migrations"
-php artisan migrate
-php artisan schedule-monitor:sync
-```
-
-Run `schedule-monitor:sync` in each deployment: until then, a task is **Not synced**. A task is **Late** by the monitor's own rule, once its next run is due and its grace time has passed. The sidebar counts the tasks that failed or are late.
+If your panel has an [activity log](https://halogenhq.dev/php/docs/0.x/resources/activity-log), it records who did each of these.
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys), which come before the plugin's:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
@@ -107,29 +123,23 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 }
 ```
 
-[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+[`lang/vi.json`](lang/vi.json) lists every text. A text without a translation shows in English.
+
+## Limits
+
+- The `sync`, `deferred` and `background` connections keep no jobs, so they have no card.
+- If your batches are in DynamoDB, the page lists the newest 500.
 
 ## Compatibility
 
 | halogen/halogen | halogen/operations |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=operations vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-operations/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-operations/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)
