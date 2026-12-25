@@ -63,9 +63,9 @@ Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you 
 Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
-You don't need Node to run a panel.:rust[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:go[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:php[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]
+You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
 
-In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
+In production, serve the panel over HTTPS. The panel encrypts the pages that the browser keeps in its history, and browsers only allow that on HTTPS and on `localhost`.
 
 ## Choosing a renderer
 
@@ -99,9 +99,9 @@ This table shows how your panel names each one:
 | Svelte | `Halogen\Svelte\Svelte` | `->renderer(Svelte::class)` |
 :::
 
-The installer writes this line for you. In these docs, a sample that shows a whole panel uses React, so keep your own line when you copy one.
+The installer writes this line for you. The samples in these docs use React, so keep your own line when you copy a whole panel.
 
-You may change the renderer later. Your resources and pages stay as they are, and only the components and pages that you drew yourself have to be written again.
+You may change the renderer later. You then write again only the components and pages that you drew yourself.
 
 ## Installing Halogen [#add-the-dependencies-and-command-provider]
 
@@ -188,7 +188,7 @@ If the `gh` tool is signed in, the installer may ask you to star the repository.
 
 ### Installing optional features
 
-Some features keep their data in your database. :rust[Pass their flags to the installer, and it writes the migrations they need:]:go[Pass their flags to the installer, and it writes the migrations they need:]:php[Pass their flags to the installer, and it writes the migrations they need:]
+Some features keep their data in your database. Pass their flags to the installer, and it writes the migrations they need:
 
 :::rust
 ```sh
@@ -356,35 +356,27 @@ You may read more about this rule in [Users](../users/index.md).
 
 ## Fixing a problem [#development]
 
-:::rust
-Halogen comes with a command that checks your panel, your database and your settings:
+This command checks your panel, your database and your settings:
 
+:::rust
 ```sh
 laravel halogen:doctor
 ```
-
-It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 :::
 
 :::go
-Halogen comes with a command that checks your panel, your database and your settings:
-
 ```sh
 laravel halogen:doctor
 ```
-
-It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 :::
 
 :::php
-Halogen comes with a command that checks your panel, your database and your settings:
-
 ```sh
 php artisan halogen:doctor
 ```
+:::
 
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
-:::
 
 - :rust[**The application doesn't start.**]:go[**The application doesn't start.**]:php[**The panel shows an error.**] :rust[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:go[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:php[While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]
 - **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.

@@ -13,9 +13,11 @@ related:
 
 ## Introduction
 
-Halogen is an admin panel framework for Laravel, in Rust, Go and PHP. You describe your forms, tables and actions in :rust[Rust]:go[Go]:php[PHP], next to the models they belong to, and Halogen turns them into a fast single-page panel for your team. There is no frontend code to write until you want some.
+Open-source admin panels for Laravel. Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
 
-Most panels start with a **resource**: one model, with a page to list its records and a page to create or edit them. This is what a customer list looks like:
+You write the panel in :rust[Rust]:go[Go]:php[PHP], inside your own application. You only write frontend code if you want a component of your own.
+
+Most panels start with a **resource**, which gives one model its pages: a list, and a form to create and edit records. This one lists customers:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs" preview="A list of three customers with their email under the name and how many orders each has placed."'}
 
@@ -23,27 +25,25 @@ Most panels start with a **resource**: one model, with a page to list its record
 
 ::include[../../php/examples/shop/docs/app/Introduction/CustomerResource.php#getting-started/index/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots]:php[by your editor, by PHPStan or by the test of your panel], not by the person using the panel.
+Your team can search and sort this list, and the form checks what they type. The columns come from your model, so a typo or a wrong type is found :rust[when you compile]:go[when you compile or start the application]:php[by your editor, by PHPStan or by the test of your panel], before anyone opens the page.
 
 ## Where to start
 
 - **You have an application already.** [Install Halogen](installation.md), then follow the [quickstart](quickstart.md) to add your first resource.
 - **You want to learn by building.** The [tutorial](../tutorial/catalog.md) builds the admin of a small store called Shop, from an empty application to a deployed panel.
-- **You know Filament.** Many names will be familiar. [Coming from Filament](coming-from-filament.md) shows what is the same and what isn't.
+- **You know Filament.** [Coming from Filament](coming-from-filament.md) shows what is the same and what isn't.
 - **You work with a coding agent.** [Install the skill](ai-coding-agents.md), so it reads the docs of the version you use.
 
-If you'd like to understand what happens behind a page before you build one, read [How It Works](how-it-works.md).
+To see what happens behind a page, read [How It Works](how-it-works.md).
 
 ## Try the example store [#example-apps]
 
 ![The orders list of Shop, with customer names and shipping actions.](../../art/orders-light.webp)
 
-Shop is the application that the tutorial builds, and most examples in these docs come from it. The version you run here has a few things that the tutorial leaves out, such as customer imports and stock alerts.
-
-The commands below use `migrate:fresh`, which drops every table first.
+Shop is the application that the tutorial builds, and most examples in these docs come from it. The finished store also has a few things that the tutorial leaves out, such as customer imports and stock alerts.
 
 :::warning
-Use a database that holds nothing you need.:rust[ If your shell sets `DATABASE_URL`, check that value too, because it is used instead of the one in `.env`.]
+The commands below use `migrate:fresh`, which drops every table first. Use a database that holds nothing you need.:rust[ If your shell sets `DATABASE_URL`, check that value too, because it is used instead of the one in `.env`.]
 :::
 
 Start by cloning the repository:
@@ -89,13 +89,18 @@ php artisan serve --port=8080
 ```
 :::
 
-Open `http://localhost:8080/admin`. You can log in as Olivia, an admin, with `admin@example.com`, or as Sam, a member of the staff, with `staff@example.com`. The password is `password` for both. Open a product as each of them: Olivia sees a **Cost** field and Sam doesn't, because the policy says so.
+Open `http://localhost:8080/admin` and log in as one of these users. The password is `password` for both:
+
+- Olivia, an admin, with `admin@example.com`
+- Sam, a member of the staff, with `staff@example.com`
+
+Open a product as each of them. Olivia sees a **Cost** field and Sam doesn't, because the policy hides it from the staff.
 
 For a larger example, look at The Forge, the admin of a software magazine. Its :rust[[README](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)]:php[[README](https://github.com/halogenhq/halogen/blob/main/php/examples/demo/README.md)] explains how to run it.
 
 ## If you're new to Laravel
 
-Halogen builds on Laravel's own models, migrations and policies, so it helps to know those three first. The Laravel documentation covers each one:
+Halogen builds on three parts of Laravel, so read about them first:
 
 :::rust
 - [Migrations](https://laravel.com/rust/docs/0.x/migrations) create your tables.

@@ -11,12 +11,12 @@ related:
 
 ## Introduction
 
-A coding agent often knows an older version of a library, or guesses. Halogen gives it two things to work from:
+A coding agent often knows an older version of a library, or guesses. Halogen gives yours two things to work from:
 
 - A **skill**, which tells the agent how Halogen code is written.
 - A **development server**, which lets it read the docs of your version and look at your own panel.
 
-Both are for you while you write code. :rust[If you want an AI client to work with your panel's records, see the [MCP server](../ai-and-api/mcp-server.md) instead.]:go[If you want an AI client to work with your panel's records, see the [MCP server](../ai-and-api/mcp-server.md) instead.]:php[Neither gives an AI client your panel's records.]
+Both help you write code, and neither can read your panel's records. To let an AI app work with the records, turn on the [MCP server](../ai-and-api/mcp-server.md) instead.
 
 ## Installing the skill
 
@@ -146,11 +146,11 @@ When it waits for input, it works. Stop it with `Ctrl+C`, then add it to your ag
 In any other environment, Halogen doesn't add the command, even if the package is installed there.
 :::
 
-The agent and the server talk through standard output, so nothing else may write to it. That is why `LOG_CHANNEL` is `stderr` here.
+The agent reads the server's standard output, so nothing else may write to it. `LOG_CHANNEL=stderr` keeps your log out of it.
 
 ## What your agent can do
 
-You ask in your own words, and the agent chooses the tool. For example, you may ask it who can ship a pending order, or why a column is missing for the staff.
+Ask in your own words, and the agent chooses the tool. For example, ask who can ship a pending order, or why the staff don't see a column.
 
 | Tool | What it does |
 |---|---|

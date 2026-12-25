@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-Before your team builds on Halogen, you may want to know who stands behind it. This page answers that, and links to where you can check each answer.
+Before your team builds on Halogen, find out here who maintains it and how it is checked. Each answer links to where you can check it yourself.
 
 ## Who maintains it
 
@@ -72,15 +72,15 @@ No successor is named. This is what you would still have:
 
 You wouldn't receive fixes any more, or a version for the next release of Laravel. Each minor release of Halogen [runs on one of Laravel](support-policy.md#laravel-versions), so you would have to do that work yourself.
 
-A few features do reach other servers, and only if you use them. The [assistant](../ai-and-api/assistant.md) calls the AI provider you choose. The `halogen:doctor` command downloads a list of plugin problems from GitHub when you [ask for it](../production/health-checks.md#running-the-checks-in-a-release).
+A few features do reach other servers, and only if you use them. The [assistant](../ai-and-api/assistant.md) calls the AI provider you choose.:rust[ The `halogen:doctor` command downloads a list of plugin problems from GitHub when you [ask for it](../production/health-checks.md#running-the-checks-in-a-release).]:go[ The `halogen:doctor` command downloads a list of plugin problems from GitHub when you [ask for it](../production/health-checks.md#running-the-checks-in-a-release).]
 
 ## Before version 1.0
 
-Halogen follows the rules of the [support policy](support-policy.md#what-a-release-may-change). A few things are worth knowing before you choose it:
+Halogen follows the rules of the [support policy](support-policy.md#what-a-release-may-change). Know these things before you choose it:
 
 - **Breaking changes.** Until 1.0, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
 - **Few users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
-- **Nightly checks.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/ci.yml?query=event%3Aschedule).
+- **Nightly checks.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/nightly.yml).
 :::rust
 - **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
 :::
