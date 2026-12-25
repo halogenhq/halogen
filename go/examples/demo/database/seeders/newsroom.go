@@ -222,7 +222,7 @@ var spam = []string{
 }
 
 // The Redirects plugin's old links lead here.
-const postPath = "/posts/"
+const postPath = "/read/forge/"
 
 // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
 func newsroom(ctx context.Context) error {

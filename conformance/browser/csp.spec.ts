@@ -103,7 +103,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     // The Redirects plugin's banner on a post's edit page, which its module defines as a custom element and loads like
     // any asset module.
     await visit(page, '/admin/forge/posts/1/edit');
-    await expect(page.getByText('Renamed posts keep their old /posts/ links.')).toBeVisible();
+    await expect(page.getByText('Renamed posts keep their old /read/ links.')).toBeVisible();
 
     // A post's View page, and the error page of a post that isn't there, inside the layout.
     const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));

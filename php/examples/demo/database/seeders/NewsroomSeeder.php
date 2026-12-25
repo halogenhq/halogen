@@ -196,7 +196,8 @@ final class NewsroomSeeder extends Seeder
 
         // Three published posts were retitled once they ran, and the website's feed moved.
         foreach (array_slice($published, 0, 3) as $post) {
-            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "/posts/{$post->slug}-first-look", 'to_path' => "/posts/{$post->slug}"]);
+            $link = "/read/{$forge->slug}/{$post->slug}";
+            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
         }
         Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
 

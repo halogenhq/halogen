@@ -159,7 +159,7 @@ func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
 func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	if err := model.Create(ctx, &redirects.Redirect{FromPath: "/posts/rust-weekly", ToPath: "/posts/rust-in-2027"}); err != nil {
+	if err := model.Create(ctx, &redirects.Redirect{FromPath: "/read/forge/rust-weekly", ToPath: "/read/forge/rust-in-2027"}); err != nil {
 		t.Fatal(err)
 	}
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().AssertPropMissing("renderHookProps")

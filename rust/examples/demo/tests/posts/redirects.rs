@@ -57,8 +57,8 @@ async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<
         "redirects",
         json!({
             "post_id": post.id,
-            "from_path": "/posts/rust-in-2026",
-            "to_path": "/posts/rust-in-2027",
+            "from_path": "/read/forge/rust-in-2026",
+            "to_path": "/read/forge/rust-in-2027",
             "status": "moved_permanently",
         }),
     )
@@ -66,7 +66,10 @@ async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<
 
     // A save that keeps the headline keeps no other link.
     retitle(&app, &editor, &post, "Rust in 2027").await?;
-    assert_eq!(links().await?, [link("/posts/rust-in-2026", "/posts/rust-in-2027")]);
+    assert_eq!(
+        links().await?,
+        [link("/read/forge/rust-in-2026", "/read/forge/rust-in-2027")]
+    );
     Ok(())
 }
 
@@ -80,8 +83,8 @@ async fn every_old_link_leads_straight_to_the_latest(app: Application) -> larave
     assert_eq!(
         links().await?,
         [
-            link("/posts/first-take", "/posts/third-take"),
-            link("/posts/second-take", "/posts/third-take"),
+            link("/read/forge/first-take", "/read/forge/third-take"),
+            link("/read/forge/second-take", "/read/forge/third-take"),
         ],
         "a reader of the first link takes one redirect"
     );
@@ -91,8 +94,8 @@ async fn every_old_link_leads_straight_to_the_latest(app: Application) -> larave
     assert_eq!(
         links().await?,
         [
-            link("/posts/second-take", "/posts/first-take"),
-            link("/posts/third-take", "/posts/first-take"),
+            link("/read/forge/second-take", "/read/forge/first-take"),
+            link("/read/forge/third-take", "/read/forge/first-take"),
         ]
     );
     Ok(())
@@ -110,8 +113,8 @@ async fn the_longest_headline_keeps_its_link(app: Application) -> laravel::Resul
     assert_eq!(
         links().await?,
         [
-            link(&format!("/posts/{longest}"), "/posts/short-take"),
-            link(&format!("/posts/{other}"), "/posts/short-take"),
+            link(&format!("/read/forge/{longest}"), "/read/forge/short-take"),
+            link(&format!("/read/forge/{other}"), "/read/forge/short-take"),
         ]
     );
     Ok(())
@@ -123,14 +126,15 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
     let masthead = Masthead::hire().await?;
     let renamed = draft(&masthead.editor, "Old take").await?;
     retitle(&app, &masthead.editor, &renamed, "New take").await?;
-    create!(Redirect::factory() { from_path: "/posts/spring-sale", to_path: "/subscribe" }).await?;
+    create!(Redirect::factory() { from_path: "/read/forge/spring-sale", to_path: "/subscribe" }).await?;
     let mine = draft(&masthead.contributor, "Mine").await?;
     let kept = links().await?;
 
-    for (title, leads_to) in [("Old take", "/posts/new-take"), ("Spring sale", "/subscribe")] {
+    for (title, leads_to) in [("Old take", "/read/forge/new-take"), ("Spring sale", "/subscribe")] {
         let slug = title.to_lowercase().replace(' ', "-");
-        let refusal =
-            format!("The address \"/posts/{slug}\" is an old link that leads to {leads_to}. Choose another title.");
+        let refusal = format!(
+            "The address \"/read/forge/{slug}\" is an old link that leads to {leads_to}. Choose another title."
+        );
         let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(mine.id);
         app.halogen()
             .tenant(&forge)
@@ -254,7 +258,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
 async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let masthead = Masthead::hire().await?;
-    create!(Redirect::factory() { from_path: "/posts/rust-in-2026", to_path: "/posts/rust-in-2027" }).await?;
+    create!(Redirect::factory() { from_path: "/read/forge/rust-in-2026", to_path: "/read/forge/rust-in-2027" }).await?;
     let check = |link: &str, user| {
         app.halogen()
             .tenant(&forge)
@@ -264,7 +268,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     };
 
     check(
-        "https://theforge.example/posts/rust-in-2026/?utm_source=mail",
+        "https://theforge.example/read/forge/rust-in-2026/?utm_source=mail",
         &masthead.viewer,
     )
     .follow_redirects()
@@ -272,13 +276,13 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     .assert_halogen()
     .assert_notified(
         Status::Success,
-        "/posts/rust-in-2026 leads to /posts/rust-in-2027, with a 301",
+        "/read/forge/rust-in-2026 leads to /read/forge/rust-in-2027, with a 301",
     );
-    check("/posts/rust-in-2027", &masthead.editor)
+    check("/read/forge/rust-in-2027", &masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "/posts/rust-in-2027 has no redirect");
+        .assert_notified(Status::Info, "/read/forge/rust-in-2027 has no redirect");
 
     app.halogen()
         .tenant(&forge)
@@ -287,9 +291,9 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_halogen()
-        .equals("record.link", "/posts/rust-in-2027")
-        .equals("record.answer", "/posts/rust-in-2027 has no redirect")
-        .equals("record.post_links", "/posts/{slug}")
+        .equals("record.link", "/read/forge/rust-in-2027")
+        .equals("record.answer", "/read/forge/rust-in-2027 has no redirect")
+        .equals("record.post_links", "/read/…")
         .equals("record.kept", 1)
         .equals("page.submitLabel", "Check");
     for user in [&masthead.author, &masthead.moderator] {
@@ -300,7 +304,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
             .acting_as_past_challenge(user)
             .await
             .assert_forbidden();
-        check("/posts/rust-in-2026", user).await.assert_forbidden();
+        check("/read/forge/rust-in-2026", user).await.assert_forbidden();
     }
     Ok(())
 }
@@ -309,9 +313,11 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
 async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let lower = create!(Redirect::factory() { from_path: "/posts/pho_bo", to_path: "/posts/beef-noodles" }).await?;
-    let upper = create!(Redirect::factory() { from_path: "/Posts/PHO", to_path: "/posts/noodles" }).await?;
-    let accented = create!(Redirect::factory() { from_path: "/posts/phở", to_path: "/posts/noodle-soup" }).await?;
+    let lower =
+        create!(Redirect::factory() { from_path: "/read/forge/pho_bo", to_path: "/read/forge/beef-noodles" }).await?;
+    let upper = create!(Redirect::factory() { from_path: "/Read/forge/PHO", to_path: "/read/forge/noodles" }).await?;
+    let accented =
+        create!(Redirect::factory() { from_path: "/read/forge/phở", to_path: "/read/forge/noodle-soup" }).await?;
     let found = |search: &'static str| {
         app.halogen()
             .tenant(&forge)
@@ -321,7 +327,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
             .acting_as_past_challenge(&editor)
     };
 
-    found("/posts/pho")
+    found("/read/forge/pho")
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -360,6 +366,6 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
         .iter()
         .map(|record| record["from_path"].as_str().expect("an old link"))
         .collect();
-    assert_eq!(paths, ["/Posts/PHO", "/posts/pho_bo", "/posts/phở"]);
+    assert_eq!(paths, ["/Read/forge/PHO", "/read/forge/pho_bo", "/read/forge/phở"]);
     Ok(())
 }

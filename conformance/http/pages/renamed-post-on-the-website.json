@@ -1,0 +1,46 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A reader follows a renamed post's old link on the website. An editor's better headline moves the post, and its old address answers a 301 to where the post is, with the reader's query string. An older link of the post leads there at once, and the other title, which has no such post, answers 404. When the post takes its first headline back, its page answers there again and the other address leads to it.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-in-practice" },
+            "response": { "status": 200 }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-in-practice-first-look" },
+            "response": { "status": 301, "redirect": "/read/forge/react-19-in-practice" }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/3", "persona": "editor", "inertia": true, "from": "/admin/forge/posts/3/edit", "json": { "title": "React 19, a year on", "excerpt": "What a year with it changed.", "version": 0 } },
+            "response": { "status": 303 }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-in-practice", "query": { "utm_source": "mail" } },
+            "response": { "status": 301, "headers": { "cache-control": "$any" }, "redirect": "/read/forge/react-19-a-year-on?utm_source=mail" }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-in-practice-first-look" },
+            "response": { "status": 301, "redirect": "/read/forge/react-19-a-year-on" }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-a-year-on" },
+            "response": { "status": 200 }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/anvil/react-19-in-practice" },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/3", "persona": "editor", "inertia": true, "from": "/admin/forge/posts/3/edit", "json": { "title": "React 19 in practice", "excerpt": "What a year with it changed.", "version": 1 } },
+            "response": { "status": 303 }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-in-practice" },
+            "response": { "status": 200 }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/react-19-a-year-on" },
+            "response": { "status": 301, "redirect": "/read/forge/react-19-in-practice" }
+        }
+    ]
+}

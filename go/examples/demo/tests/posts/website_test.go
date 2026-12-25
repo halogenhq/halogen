@@ -1,6 +1,7 @@
 package posts
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"demo/admin"
 	"demo/models"
 	"demo/tests"
+	"redirects"
 )
 
 // The website reads a post outside the panels, at its title's slug and its
@@ -72,6 +74,18 @@ func TestTheWebsiteShowsAPublicPostUnderItsTitlesSlugAndItsOwn(t *testing.T) {
 
 	// Any other address is a 404, outside the panels as inside them.
 	guest.Get("/forge/posts/" + public.Slug).AssertNotFound()
+}
+
+func TestTheWebsiteFollowsNoStoredAddressThatTheRedirectsFormRefuses(t *testing.T) {
+	client := tests.New(t)
+	guest := client.NewBrowser()
+	for i, address := range []string{"//elsewhere.example", `/\elsewhere.example`, "/\t/elsewhere.example", "https://elsewhere.example"} {
+		from := fmt.Sprintf("/offer-%d", i)
+		if err := model.Create(client.Context(), &redirects.Redirect{FromPath: from, ToPath: address}); err != nil {
+			t.Fatal(err)
+		}
+		guest.Get(from).AssertNotFound()
+	}
 }
 
 func TestAPublicPostCarriesThePublishersJSONLDWhichNoValueBreaksOutOf(t *testing.T) {

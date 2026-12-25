@@ -61,10 +61,10 @@ pub async fn broken_links<R: PostLinks>() -> laravel::Result<Vec<Redirect>> {
         .order_by(Redirect::id.asc())
         .get()
         .await?;
-    let slugs: HashSet<String> = R::slugs().await?.into_iter().collect();
+    let endings: HashSet<String> = R::link_endings().await?.into_iter().collect();
     Ok(redirects
         .into_iter()
-        .filter(|redirect| !slugs.contains(&redirect.to_path[post_path.len()..]))
+        .filter(|redirect| !endings.contains(&redirect.to_path[post_path.len()..]))
         .collect())
 }
 

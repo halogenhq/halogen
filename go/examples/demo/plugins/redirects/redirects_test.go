@@ -53,9 +53,11 @@ type post struct {
 
 type links struct{}
 
-func (links) TitleField() string       { return "title" }
-func (links) Slug(title string) string { return str.Slug(title) }
-func (links) Slugs(ctx context.Context) ([]string, error) {
+func (links) TitleField() string { return "title" }
+func (links) LinkEnding(_ context.Context, _ int64, title string) (string, error) {
+	return str.Slug(title), nil
+}
+func (links) LinkEndings(ctx context.Context) ([]string, error) {
 	return model.Query[post]().Pluck[string](ctx, "slug")
 }
 
@@ -119,7 +121,7 @@ func options() laravel.Options {
 
 func newApp(t *testing.T, env map[string]string) *laraveltest.Client {
 	t.Helper()
-	vars := map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}
+	vars := map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"), "REDIRECTS_POST_PATH": "/posts/"}
 	for name, value := range env {
 		vars[name] = value
 	}
@@ -340,10 +342,13 @@ func TestEachPanelThatAddsThePluginChecksThePostPathAgainstItsOwn(t *testing.T) 
 func TestALinkIsCheckedByItsPath(t *testing.T) {
 	for link, want := range map[string]string{
 		" https://theforge.example/posts/a-headline/?utm_source=mail#comments ": "/posts/a-headline",
-		"/posts/a-headline":        "/posts/a-headline",
-		"posts/a-headline":         "/posts/a-headline",
-		"https://theforge.example": "/",
-		"/":                        "/",
+		"/posts/a-headline":                         "/posts/a-headline",
+		"posts/a-headline":                          "/posts/a-headline",
+		"https://theforge.example/b%C3%A0i-c%C5%A9": "/bài-cũ",
+		"/share?url=https://example.com/a":          "/share",
+		"/%00":                                      "/%00",
+		"https://theforge.example":                  "/",
+		"/":                                         "/",
 	} {
 		if got := redirects.PathOf(link); got != want {
 			t.Errorf("PathOf(%q) is %q, want %q", link, got, want)
@@ -357,7 +362,7 @@ func TestCheckALinkSaysWhereItLeads(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := client.ActingAs(viewer).From("/admin/check-link")
-	reader.Get("/admin/check-link").AssertOK().AssertProp("record.post_links", "/posts/{slug}").AssertProp("record.kept", float64(1)).
+	reader.Get("/admin/check-link").AssertOK().AssertProp("record.post_links", "/posts/…").AssertProp("record.kept", float64(1)).
 		AssertProp("record.link", "").AssertProp("record.answer", "").AssertProp("page.submitLabel", "Check")
 	link := "https://theforge.example/posts/a-headline/?utm_source=mail"
 	leads := reader.PatchJSON("/admin/check-link", map[string]any{"link": link}).AssertOK()

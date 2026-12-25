@@ -23,11 +23,11 @@ test("the plugin's stylesheet styles its banner", async ({ page }) => {
 });
 
 test("the editors' notice counts the redirects that lead nowhere", async ({ page, run }) => {
-    const from = `/posts/gone-${run}`;
+    const from = `/read/forge/gone-${run}`;
     await signIn(page, 'admin');
     await page.goto('/admin/forge/website/redirects/create');
     await page.getByLabel('Old link', { exact: true }).fill(from);
-    await page.getByLabel('Leads to', { exact: true }).fill(`/posts/nowhere-${run}`);
+    await page.getByLabel('Leads to', { exact: true }).fill(`/read/forge/nowhere-${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // The save waits for the page's other requests, such as its realtime channels' authorizations, and leaving the page
     // before it lands would cancel it.

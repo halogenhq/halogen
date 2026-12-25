@@ -2,13 +2,10 @@
 package routes
 
 import (
-	"net/http"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
-	"go.laravel.com/web"
 
 	"demo/handlers/comments"
 	"demo/handlers/login"
@@ -26,7 +23,8 @@ import (
 // post before it's published, which only the signed link of the panel's
 // Preview opens, the form that readers comment on a post with, throttled so
 // that no one floods the moderation queue, a public post under its title's
-// slug and its own, and a 404 for any other address.
+// slug and its own, and the redirect of an old link or a 404 for any other
+// address.
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", welcome.Show).Name("home")
 	route.Get("/style-guide", styleguide.Show).Name("style-guide")
@@ -44,5 +42,5 @@ func Web(route *routing.Router, _ *config.Config) {
 	// /admin/{tenant}/posts as closely, and the router refuses both.
 	route.Get("/read/{publication}/{post:slug}", posts.Show).Name("posts.show")
 
-	route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })
+	route.Fallback(posts.Missing)
 }
