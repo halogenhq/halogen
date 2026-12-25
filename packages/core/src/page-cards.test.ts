@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { formPageWidth, listCount, mainColumn, pageCards, sharedZone } from './page-cards';
+import { formPageWidth, isOneCard, listCount, mainColumn, pageCards, sharedZone } from './page-cards';
 import type { Component, FieldBase, Form } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
@@ -18,6 +18,27 @@ describe('formPageWidth', () => {
         expect(formPageWidth(form(plain.components, { maxWidth: 'lg' }), 'edit', [])).toBe('lg');
         expect(formPageWidth(plain, 'edit', [[{ name: 'comments' }]])).toBeUndefined();
         expect(formPageWidth(form([field('RichEditor')]), 'edit', [])).toBeUndefined();
+    });
+});
+
+describe('isOneCard', () => {
+    const section = (props = {}) => ({ component: 'Section', children: [field('TextInput')], ...props }) as Component;
+    const is = (components: Component[], props = {}) => isOneCard({ components, columns: 1, ...props } as Form, 'edit');
+
+    it('holds for fields alone and for one section', () => {
+        expect(is([field('TextInput'), field('Select')])).toBe(true);
+        expect(is([section()])).toBe(true);
+        expect(is([section({ hiddenOn: ['edit'] }), field('TextInput')])).toBe(true);
+    });
+
+    it("doesn't for more cards, a title beside its fields, a layout's own card or a table of contents", () => {
+        expect(is([])).toBe(false);
+        expect(is([section(), section()])).toBe(false);
+        expect(is([section(), field('TextInput')])).toBe(false);
+        expect(is([section({ aside: true })])).toBe(false);
+        expect(is([{ component: 'Tabs', children: [] } as Component])).toBe(false);
+        expect(is([{ component: 'Flex', children: [section(), section()] } as Component])).toBe(false);
+        expect(is([section()], { tableOfContents: true })).toBe(false);
     });
 });
 

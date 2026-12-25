@@ -4,6 +4,7 @@
     import { Button } from '@/components/patterns/button';
     import { Kbd } from '@/components/ui/kbd';
     import { useTranslator } from '@/lib/i18n';
+    import { chunks } from '@/lib/page-chunks';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import { paletteKeys } from './palette-keys';
@@ -24,6 +25,8 @@
     aria-haspopup="dialog"
     aria-keyshortcuts={hint.ariaKeyshortcuts}
     onclick={() => onOpen()}
+    onpointerdown={() => void chunks.commandPalette()}
+    onfocus={() => void chunks.commandPalette()}
     class="md:w-56 md:justify-start md:text-muted-foreground"
 >
     <SearchIcon aria-hidden="true" />

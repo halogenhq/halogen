@@ -21,11 +21,14 @@ import { LIVE_FIELDS, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';
+import { framed } from '@/test/fields';
 
 vi.mock('@/lib/realtime', () => ({ realtime: { connect: vi.fn() } }));
 
 // Under the boundary that a form gives it, which waits for the host's extensions.
-const RichEditorField = component((props: RichEditorProps) => () => part(Suspense, {}, () => part(LoadedField, props)));
+const RichEditorField = framed(
+    component((props: RichEditorProps) => () => part(Suspense, {}, () => part(LoadedField, props))),
+);
 
 afterEach(() => {
     cleanup();

@@ -3,9 +3,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { act, cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import KeyValueField from '@/components/fields/key-value.vue';
+import BareKeyValueField from '@/components/fields/key-value.vue';
 import { toast } from '@/lib/toast';
-import { base, classes, controlled, field } from '@/test/fields';
+import { base, classes, controlled, field, framed } from '@/test/fields';
+
+const KeyValueField = framed(BareKeyValueField, { group: true });
 
 vi.mock('@/lib/toast', async (original) => ({
     ...(await original<typeof import('@/lib/toast')>()),

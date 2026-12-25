@@ -1,15 +1,9 @@
 <script module lang="ts">
     import { lazyPart } from '@/lib/lazy';
+    import { chunks } from '@/lib/page-chunks';
 
-    // Loaded when first opened, since a page shows neither until the user asks for it.
-    const CommandPalette = lazyPart(
-        () => import('@/components/shell/command-palette/command-palette.svelte'),
-        'CommandPalette',
-    );
-    const ShortcutSheet = lazyPart(
-        () => import('@/components/shell/shortcut-sheet/shortcut-sheet.svelte'),
-        'ShortcutSheet',
-    );
+    const CommandPalette = lazyPart(chunks.commandPalette, 'CommandPalette');
+    const ShortcutSheet = lazyPart(chunks.shortcutSheet, 'ShortcutSheet');
 
     // Field ids are column names, so the skip link's target is prefixed.
     const CONTENT_ID = 'halogen-content';
@@ -115,6 +109,10 @@
 
     const palette = $state({ open: false, loaded: false });
     const sheet = $state({ open: false, loaded: false });
+    onMount(() => {
+        void chunks.commandPalette();
+        void chunks.shortcutSheet();
+    });
     const openPalette = () => void Object.assign(palette, { open: true, loaded: true });
     const openSheet = () => void Object.assign(sheet, { open: true, loaded: true });
     useKeyBindings(() => [

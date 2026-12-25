@@ -36,7 +36,9 @@ export { formatNumber, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, type Locale, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
+export { BAND_FOLDS_BELOW, countsBandChart, isBandOpen, WIDGETS_FOLD } from './counts-band';
 export {
+    pageStorageKey,
     userStorageKey,
     storageOwnerKey,
     SINGLE_KEYS,

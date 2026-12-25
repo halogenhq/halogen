@@ -9,11 +9,18 @@ export type StorageOwner = {
     panel?: { tenant?: { url: string } | null } | null;
 };
 
+type PageOwner = StorageOwner & { panel?: { path: string } | null; resource?: { slug: string } | null };
+
 // On the page at `path`, as `halogen:list:7:/admin/posts`, or
 // `halogen:list:7@https://example.com/admin/forge:/admin/posts` under the tenant of that URL. The path holds what else
 // scopes the state, such as the panel.
 export function userStorageKey(name: string, owner: StorageOwner, path: string) {
     return `halogen:${name}:${storageOwnerKey(owner) ?? 'guest'}:${path}`;
+}
+
+// On the page's resource, or on its panel without one.
+export function pageStorageKey(name: string, page: PageOwner) {
+    return userStorageKey(name, page, `${page.panel?.path ?? ''}/${page.resource?.slug ?? ''}`);
 }
 
 // The user's ID, and under a tenant its URL too, as `7@https://example.com/admin/forge`. `undefined` for a guest.

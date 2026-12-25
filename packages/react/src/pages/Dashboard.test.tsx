@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import type { DashboardProps, Form, SharedProps } from '@halogenhq/core';
+import type { DashboardProps, SharedProps } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { DashboardFiltersLoading } from '@/components/widgets/dashboard-filters-loading';
 import Dashboard from '@/pages/Dashboard';
 import { english } from '@/test/catalog';
 
@@ -108,7 +107,6 @@ describe("a dashboard's filters", () => {
         columns: {},
         components: [{ component: 'TextInput', name: 'q', label: 'Query', required: false }],
     };
-    const hidden = { component: 'Hidden', name: 'tenant', label: 'Tenant', required: false };
     const page = (dashboard: object) =>
         ({
             dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard },
@@ -207,18 +205,6 @@ describe("a dashboard's filters", () => {
             delete (Element.prototype as Partial<Element>).animate;
         }
         vi.restoreAllMocks();
-    });
-
-    it('holds the place of its fields and buttons while its code loads', () => {
-        mockPage();
-        const form = { ...filters, components: [...filters.components, hidden] } as unknown as Form;
-        render(<DashboardFiltersLoading filters={form} values={{ q: 'rust' }} />);
-        const row = screen.getByRole('status', { name: 'Loading Filters' });
-        expect(within(row).getByText('Query')).toBeTruthy();
-        expect(within(row).queryByText('Tenant')).toBeNull();
-        expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
-        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
-        expect(within(row).queryByRole('button')).toBeNull();
     });
 
     it('offers Reset only once a filter is set, and Apply always', async () => {

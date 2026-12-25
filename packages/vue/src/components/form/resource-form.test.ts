@@ -67,6 +67,22 @@ describe('ResourceForm', () => {
         expect(bar.className.includes('--form-width')).toBe(narrow);
     });
 
+    it.each([
+        ["one card in the card's footer", [text('title', 'Title')], true],
+        [
+            'several cards under them',
+            [text('title', 'Title'), { component: 'Section', heading: 'Cover', children: [text('line', 'Line')] }],
+            false,
+        ],
+    ])('keeps the buttons at the end of %s, once the resource takes them off the window', (_, components, inCard) => {
+        const resource = issues(false);
+        resource.form = { ...resource.form, components: components as Component[] };
+        draw(() => h(ResourceForm, { resource }));
+        const button = screen.getByRole('button', { name: 'Create' });
+        expect(!!button.closest('[data-slot="card-footer"]')).toBe(inCard);
+        expect(button.closest('[data-sticky-action-bar]')).toBeNull();
+    });
+
     it("moves a locked record's wizard between steps without asking the server to validate (B2)", async () => {
         const fetch = vi.spyOn(globalThis, 'fetch');
         draw(() => h(ResourceForm, { resource: issues(true), record: { id: 1, title: 'Spring' } }));

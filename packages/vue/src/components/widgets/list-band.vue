@@ -6,7 +6,7 @@ const ChartKey = lazyPart(() => import('@/components/widgets/chart/chart-key.vue
 </script>
 
 <script setup lang="ts">
-import type { Chart, Widget } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, inject, ref, useId, type ComponentPublicInstance } from 'vue';
@@ -27,7 +27,7 @@ const { widget } = defineProps<{ widget: Widget }>();
 
 const t = useTranslator();
 const phone = useIsBelow('sm');
-const { shown, toggle } = useFold();
+const { shown, toggle } = useFold(BAND_FOLDS_BELOW);
 const withData = ref(false);
 const id = useId();
 const title = useId();

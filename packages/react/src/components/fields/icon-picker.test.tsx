@@ -2,8 +2,10 @@
 import { http } from '@inertiajs/core';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IconPickerField } from '@/components/fields/icon-picker';
-import { base, controlled } from '@/test/fields';
+import { IconPickerField as BareIconPickerField } from '@/components/fields/icon-picker';
+import { base, controlled, framed } from '@/test/fields';
+
+const IconPickerField = framed(BareIconPickerField);
 
 const node = [['path', { d: 'M0 0' }]];
 const request = vi.fn();

@@ -1,6 +1,5 @@
 import {
     avatarClass,
-    errorId,
     type FieldProps,
     type FileDetails,
     type FileUpload,
@@ -16,14 +15,12 @@ import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
-import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -355,8 +352,7 @@ export function FileUploadField(props: Props) {
     };
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             {layout === 'avatar' ? (
                 <div className="flex items-center gap-4">
                     {listed ? (
@@ -392,9 +388,7 @@ export function FileUploadField(props: Props) {
             )}
             {viewer}
             {sortable && <SortableInstructions id={instructions} />}
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

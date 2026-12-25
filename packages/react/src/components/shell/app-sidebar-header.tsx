@@ -34,6 +34,7 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -149,6 +150,8 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
+            onPointerDown={() => void chunks.commandPalette()}
+            onFocus={() => void chunks.commandPalette()}
             className="md:w-56 md:justify-start md:text-muted-foreground"
         >
             <SearchIcon aria-hidden="true" />

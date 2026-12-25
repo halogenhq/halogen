@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
-import { base, classes, controlled, field, options } from '@/test/fields';
+import { ToggleButtonsField as BareToggleButtonsField } from '@/components/fields/toggle-buttons';
+import { base, classes, controlled, field, options, framed } from '@/test/fields';
+
+const ToggleButtonsField = framed(BareToggleButtonsField, { group: true });
 
 afterEach(cleanup);
 

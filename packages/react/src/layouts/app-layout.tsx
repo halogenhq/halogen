@@ -54,13 +54,13 @@ import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { lazyExport } from '@/lib/lazy';
+import { lazyExport, loadParts } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
-// Loaded when first opened, since a page shows neither until the user asks for it.
-const CommandPalette = lazyExport(() => import('@/components/shell/command-palette'), 'CommandPalette');
-const ShortcutSheet = lazyExport(() => import('@/components/shell/shortcut-sheet'), 'ShortcutSheet');
+const CommandPalette = lazyExport(chunks.commandPalette, 'CommandPalette');
+const ShortcutSheet = lazyExport(chunks.shortcutSheet, 'ShortcutSheet');
 
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
@@ -128,6 +128,11 @@ function Shell({
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
+    // A boundary that suspends even for code that is there reveals it 300 ms later, so `loadParts` keeps it.
+    useEffect(
+        () => void loadParts((name) => name === 'CommandPalette' || name === 'ShortcutSheet').catch(() => {}),
+        [],
+    );
     const search = useCallback(() => openPalette(true), [openPalette]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');

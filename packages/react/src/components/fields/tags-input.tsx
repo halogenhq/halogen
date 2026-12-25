@@ -1,15 +1,6 @@
-import {
-    isBlankText,
-    trim,
-    colorClass,
-    errorId,
-    type FieldProps,
-    type SplitKey,
-    type TagsInput,
-} from '@halogenhq/core';
+import { isBlankText, trim, colorClass, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState, type KeyboardEvent } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { CHIPS_BOX, ValueChips } from '@/components/fields/value-chips';
 import {
     Combobox,
@@ -20,7 +11,6 @@ import {
     ComboboxList,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-import { Field, FieldError } from '@/components/ui/field';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -56,8 +46,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     };
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <Combobox
                 multiple
                 allowCustomValue
@@ -114,8 +103,6 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                     </ComboboxList>
                 </ComboboxContent>
             </Combobox>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

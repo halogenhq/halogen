@@ -25,7 +25,7 @@
         type FormValues,
     } from '@halogenhq/core';
     import { fieldOf, focusError } from '@halogenhq/core/form-control';
-    import { cardsWidth } from '@halogenhq/core/page-cards';
+    import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
     import { usePage } from '@inertiajs/svelte';
     import { setContext, untrack } from 'svelte';
     import FormActionsBar from '@/components/form/form-actions-bar.svelte';
@@ -36,6 +36,7 @@
     import PanelLink from '@/components/panel-link.svelte';
     import Banner from '@/components/patterns/banner.svelte';
     import { Button } from '@/components/patterns/button';
+    import FormCard from '@/components/patterns/form-card.svelte';
     import { LIVE_FIELDS, RecordPresence, type LiveFields } from '@/components/presence-avatars';
     import RecordChangedBanner from '@/components/record-changed-banner.svelte';
     import { RenderHook } from '@/components/render-hook';
@@ -153,6 +154,8 @@
     // The button that sent the last save.
     let submitter = $state.raw<HTMLElement | null>(null);
     const wizard = $derived(hasWizard(resource.form.components));
+    const operation = $derived(record ? 'edit' : 'create');
+    const oneCard = $derived(!wizard && !resource.formActionsAreSticky && isOneCard(resource.form, operation));
 
     function holdSave(element: HTMLElement) {
         saveButton = element;
@@ -180,7 +183,7 @@
         if (!status.saving.current || autosave.current === 'saving') return null;
         return submitter?.getAttribute('name') === ANOTHER ? 'another' : 'save';
     });
-    const size = $derived(wizard ? 'default' : 'lg');
+    const size = $derived(wizard || oneCard ? 'default' : 'lg');
 
     function retry() {
         // The button goes with the failure.
@@ -259,6 +262,27 @@
     {/if}
 {/snippet}
 
+{#snippet buttons()}{@render submit()}{@render cancelAndStatus()}{/snippet}
+
+{#snippet formFields()}
+    <FormRenderer
+        {store}
+        resourceUrl={base}
+        {optionLabels}
+        {entryUrls}
+        columns={resource.form.columns}
+        recordKey={key}
+        files={{
+            target: { resource: resource.slug, record: key },
+            urls: fileUrls,
+            downloadUrls,
+            details: fileDetails,
+        }}
+        tableOfContents={resource.form.tableOfContents}
+        fillsPage
+    />
+{/snippet}
+
 <form bind:this={form} novalidate class={formWidth(resource.form)} {onsubmit} {onfocusin} {onfocusout}>
     <div class="flex flex-col gap-3 sm:gap-5">
         <RecordPresence {presence} />
@@ -279,30 +303,20 @@
             </Banner>
         {/if}
         <RenderHook hook="formStart" />
-        <FormRenderer
-            {store}
-            resourceUrl={base}
-            {optionLabels}
-            {entryUrls}
-            columns={resource.form.columns}
-            recordKey={key}
-            files={{
-                target: { resource: resource.slug, record: key },
-                urls: fileUrls,
-                downloadUrls,
-                details: fileDetails,
-            }}
-            tableOfContents={resource.form.tableOfContents}
-            fillsPage
-        />
+        {#if oneCard}
+            <div class={cardsWidth(resource.form.components, operation)}>
+                <FormCard footer={buttons}>{@render formFields()}</FormCard>
+            </div>
+        {:else}
+            {@render formFields()}
+        {/if}
         <RenderHook hook="formEnd" />
-        {#if !wizard}
+        {#if !wizard && !oneCard}
             <FormActionsBar
                 sticky={!!resource.formActionsAreSticky}
-                class={cardsWidth(resource.form.components, record ? 'edit' : 'create')}
+                class={cardsWidth(resource.form.components, operation)}
             >
-                {@render submit()}
-                {@render cancelAndStatus()}
+                {@render buttons()}
             </FormActionsBar>
         {/if}
     </div>

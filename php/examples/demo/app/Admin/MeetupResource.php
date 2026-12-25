@@ -75,7 +75,6 @@ use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
-use Halogen\Schema\Width;
 use Halogen\Table\Calendar;
 use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
@@ -118,11 +117,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function navigationIcon(): Icon
     {
         return Icon::CalendarDays;
-    }
-
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
     }
 
     public function navigationSort(): int
