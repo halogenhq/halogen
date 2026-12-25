@@ -1,3 +1,3 @@
 kind: Fixed
-body: The command palette no longer says that no record matches above the pages and actions that do.
+body: 'The command palette no longer says that nothing matches when it has found pages or actions.'
 time: 2026-12-23T03:38:00.000000+07:00

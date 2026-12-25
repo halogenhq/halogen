@@ -54,7 +54,7 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
                 maxLength={1000}
                 className="text-ellipsis"
             />
-            <InputGroupAddon>
+            <InputGroupAddon className="@max-xs/list:hidden">
                 <AliasedIcon alias="tablesSearchField" fallback={SearchIcon} aria-hidden="true" />
             </InputGroupAddon>
             {value !== '' ? (

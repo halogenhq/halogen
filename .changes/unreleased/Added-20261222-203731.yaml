@@ -1,3 +1,3 @@
 kind: Added
-body: A deleted repeater item, block or key-value row can be put back from a toast. The focus moves to an added item's first field, and after a delete to the next item.
+body: 'If you delete a repeater item, a block or a key-value row by mistake, a toast lets you put it back. When you add an item, you can type in its first field right away.'
 time: 2026-12-23T03:37:31.996124+07:00

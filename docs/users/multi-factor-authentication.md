@@ -13,7 +13,7 @@ related:
 
 A password may leak. With multi-factor authentication, logging in also takes something that only the user has, such as their phone.
 
-You may offer it by passing the factors to your panel's :rust[`multi_factor_authentication`]:go[`MultiFactorAuthentication`]:php[`multiFactorAuthentication`] method. In this example, the :rust[`app`]:go[`App`]:php[`app`] method lets each user turn on an authenticator app:
+You offer it by passing the factors to your panel's :rust[`multi_factor_authentication`]:go[`MultiFactorAuthentication`]:php[`multiFactorAuthentication`] method. In this example, the :rust[`app`]:go[`App`]:php[`app`] method lets each user turn on an authenticator app:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/turn-on]{meta='title="src/admin/mod.rs"'}
 
@@ -21,7 +21,7 @@ You may offer it by passing the factors to your panel's :rust[`multi_factor_auth
 
 ::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/turn-on]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Users turn a factor on from a section of their [profile](profile.md). A panel without a profile page can't offer one, so it fails to boot. :rust[It also does if two of your factors have the same ID.]:go[It also does if you offer no factor, or two with the same ID.]:php[It also does if you offer no factor.]
+Users turn a factor on from a section of their [profile](profile.md). A panel without a profile page can't offer one, so it fails to boot. :rust[It also does if two of your factors have the same ID.]:go[It also does if you offer no factor, or two with the same ID.]:php[It also does if you offer no factor. If two of your factors have the same ID, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on.]
 
 You may choose between three built-in factors, and offer more than one:
 
@@ -31,7 +31,7 @@ You may choose between three built-in factors, and offer more than one:
 
 ## Preparing the user model
 
-Halogen saves each user's factors in columns of your users table. Add the columns with a migration, for the factors that you offer:
+Halogen saves each user's factors in columns of your users table. Add the columns in a migration, for the factors that you offer:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/3]{meta='title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"'}
 
@@ -64,14 +64,14 @@ The page is at `{panel}/multi-factor-authentication/challenge`. A JSON request g
 :::
 
 :::php
-Your application may have the [two-factor authentication of Laravel Fortify](https://laravel.com/docs/fortify#two-factor-authentication) too, as Laravel's starter kits do. After a password, a user answers one challenge and not two:
+Your application may also have the [two-factor authentication of Laravel Fortify](https://laravel.com/docs/fortify#two-factor-authentication), as Laravel's starter kits do. After a password, a user answers one challenge and not two:
 
 - If they turned on a factor of the panel, the panel asks for it.
 - If they only turned on Fortify's, the panel sends them to your application's challenge page. The right code leads them back to the panel.
 
-A user who [logs in with a passkey](#sign-in-with-a-passkey) skips both. If the panel requires a factor, Fortify's doesn't count as one.
+This needs Fortify's `twoFactorAuthentication` feature, and the same guard in `config/fortify.php` as your panel's.
 
-This needs Fortify's `twoFactorAuthentication` feature, and the same guard in `config/fortify.php` as your panel's. Fortify only asks after a password, so a user who logs in with a [social account](social-login.md) isn't asked for its code. If they need a second step there too, [require a factor of the panel](#requiring-a-second-factor).
+Fortify only asks after a password. A user who logs in with a [passkey](#sign-in-with-a-passkey) or a [social account](social-login.md) isn't asked for its code, and it doesn't count if the panel requires a factor. If they need a second step after a social login too, [require a factor of the panel](#requiring-a-second-factor).
 :::
 
 ## Requiring a second factor
@@ -100,7 +100,7 @@ Everyone else may still turn a factor on themselves.
 
 ## Using an authenticator app
 
-The app shows a six-digit code that changes every 30 seconds. To set it up, the user scans a QR code on their profile and types the first code. Halogen also accepts the code just before and just after, in case the phone's clock is a little off. A code works once, and so do the codes before it.
+The app shows a six-digit code that changes every 30 seconds. To set it up, the user scans a QR code on their profile and types the first code. In case the phone's clock is a little off, Halogen also accepts the code just before and the one just after. A code works once, and using it ends the codes before it.
 
 ### Naming your panel in the app
 
@@ -114,7 +114,7 @@ The app lists your panel under its brand name. You may show another name using t
 
 ### Giving recovery codes
 
-If users lose their phone, they may log in with another factor or with a recovery code. You may give out these codes using the :rust[`recoverable`]:go[`Recoverable`]:php[`recoverable`] method. Each code works once:
+A user who loses their phone may still log in with another factor, or with a recovery code. You may give out these codes using the :rust[`recoverable`]:go[`Recoverable`]:php[`recoverable`] method. Each code works once:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
 
@@ -146,7 +146,7 @@ Halogen sends the code when the page that asks for it first opens. If the user h
 
 :rust[Implement `From<&User> for Address`]:go[Add a `MailAddress` method to your user]:php[Your user needs Laravel's `Notifiable` trait. Add a `routeNotificationForMail` method] to choose where the code goes. The mail is queued, so make sure a [queue worker](../production/queues-and-files.md) is running.
 
-A user may ask for another code. Halogen sends at most two per minute, and the first one counts. In each browser, only the last code that it asked for works. A code from one browser doesn't work in another.
+A user may ask for another code. Halogen sends at most two per minute, counting the first one. Only the last code works, and only in the browser that asked for it.
 
 ## Offering passkeys
 
@@ -182,15 +182,15 @@ You may also let users log in with a passkey alone, using the panel's :rust[`pas
 
 ::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/passkey-login]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The login page then has a **Log in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [login limits](login.md) still apply. An unknown passkey takes as long to refuse as a known one.
+The login page then has a **Log in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [limit on failed logins](login.md#limit-failed-logins) still applies to the network.
 
 This method needs passkeys and the panel's own login page. Password managers may find where users manage their passkeys at `/.well-known/passkey-endpoints`.
 
 ## Changing a factor
 
-Turning a factor on or off is sensitive, so the panel first asks the user to [confirm who they are](profile.md). The same is true when they replace their recovery codes. A JSON request without a recent confirmation gets a `423`.
+Before a user turns a factor on or off, or replaces their recovery codes, the panel asks them to [confirm who they are](profile.md). A JSON request without a recent confirmation gets a `423`.
 
-If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). :rust[The panel's own login pages record the login for this. If your application has its own login page, call `halogen::accounts::record_login(&session, &user)` after you log the user in.]:go[The panel's own login pages record the login for this. If your application has its own login page, call `accounts.RecordLogin(r, user)` after you log the user in.]:php[A login on your application's own page counts too, if it uses Laravel's `Auth`.]
+If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). :rust[If your application has its own login page, call `halogen::accounts::record_login(&session, &user)` after you log the user in, so that this login counts too.]:go[If your application has its own login page, call `accounts.RecordLogin(r, user)` after you log the user in, so that this login counts too.]:php[A login on your application's own page counts too, if it uses Laravel's `Auth`.]
 
 ## Writing your own factor
 
@@ -202,7 +202,7 @@ If your team uses another device or service, you may write a provider for it. In
 
 ::include[../../php/examples/shop/docs/app/Users/Factors/KeyFobs.php#users-and-access/mfa/custom-provider]{meta='title="app/Admin/KeyFobs.php"'}
 
-When a user logs in, Halogen asks each provider whether they turned it on. If they turned on several, they only need to pass one. Halogen prepares the one that they choose, and then checks their answer. Every try counts toward the five per minute.
+When a user logs in, Halogen asks each provider whether they turned it on. If they turned on several, they only need to pass one. Every try counts toward the five per minute.
 
 Here is what each method does:
 
@@ -260,7 +260,7 @@ You may also add it to the panel itself, using `MultiFactorAuthenticationProvide
 
 ## Asking for a code in your own pages
 
-For an action of the panel, you don't need to write anything. Call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] on it, as the [profile page](profile.md) shows. Halogen then asks for the user's factor, or for their password if they have none.
+For an action of the panel, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] on it, as the [profile page](profile.md) shows. Halogen then asks for the user's factor, or for their password if they have none.
 
 :::rust
 A page outside the panel may use the same factors. Tell the factor who is asked, on which page and in which session, using a `Challenge`. Here, the shop mails a code before it shows its bank details:

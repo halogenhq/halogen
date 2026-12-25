@@ -19,7 +19,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await page.goto(PROFILE);
 
     const name = `Claude Code ${run}`;
-    const section = page.getByRole('region', { name: 'Truy cập AI' });
+    const section = page.getByRole('region', { name: 'Quyền truy cập của AI' });
     const modal = page.getByRole('dialog', { name: 'Mã mới' });
     await section.getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);
@@ -88,7 +88,7 @@ test("an admin revokes a contributor's token from his Staff page", async ({ brow
     await bao.goto(PROFILE);
     const name = `Deploy script ${run}`;
     const modal = bao.getByRole('dialog', { name: 'Mã mới' });
-    await bao.getByRole('region', { name: 'Truy cập AI' }).getByRole('button', { name: 'Mã mới' }).click();
+    await bao.getByRole('region', { name: 'Quyền truy cập của AI' }).getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
     await bao.waitForURL((url) => url.pathname === '/admin/confirm-password');

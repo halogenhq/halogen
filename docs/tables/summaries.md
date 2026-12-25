@@ -24,7 +24,7 @@ When the table is [grouped](grouping.md), each group gets its own summary too. I
 
 ## Showing a sum or an average
 
-:rust[`Sum`]:go[`NewSum`]:php[`Sum`] adds up the values, and :rust[`Average`]:go[`NewAverage`]:php[`Average`] finds their mean. To show both, pass them together:
+To add up the values, use :rust[`Sum`]:go[`NewSum`]:php[`Sum`]. To find their average, use :rust[`Average`]:go[`NewAverage`]:php[`Average`]. You may pass both together:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/summaries/average]{meta='title="src/admin/resources/products.rs" preview="Two products above a Sum of 1,246 and an Average of 623 for This page, then 1,366 and 455.33 for All products."'}
 
@@ -50,7 +50,7 @@ On a decimal column, such as a price, both are exact. The average has as many de
 
 ## Showing a range or a count
 
-:rust[`Range`]:go[`NewRange`]:php[`Range`] shows the lowest and the highest value. :rust[`Count`]:go[`NewCount`]:php[`Count`] shows how many records have a value, so here it tells your team how many orders have shipped:
+To show the lowest and the highest value, use :rust[`Range`]:go[`NewRange`]:php[`Range`]. To show how many records have a value, use :rust[`Count`]:go[`NewCount`]:php[`Count`]. Here, the count tells your team how many orders have shipped:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-2]{meta='title="src/admin/resources/orders.rs" preview="Two orders above their range, Nov 14, 2026 to Nov 20, 2026, and a Count of 1 shipped order."'}
 
@@ -104,7 +104,7 @@ This needs a table that reads from a model. A table with [custom data](custom-da
 
 ## Changing the label and number format
 
-You may rename a summary using the :rust[`label`]:go[`Label`]:php[`label`] method. Numbers follow the panel's language, but the :rust[`locale`]:go[`Locale`]:php[`locale`] method can set another format. It takes a language tag, such as `de-DE`:
+You may rename a summary using :rust[`label`]:go[`Label`]:php[`label`]. Numbers follow the panel's language, unless you pass a language tag such as `de-DE` to :rust[`locale`]:go[`Locale`]:php[`locale`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-4]{meta='title="src/admin/resources/products.rs" preview="A Stock column with its sum labelled Units, written as 1.246 and 1.366."'}
 

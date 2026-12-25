@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'An action that the user undid from the assistant says so in its step, after a reload too, and its Undo leaves once it was used or its ten minutes passed. The model reads of it with the next message.'
+body: 'When you undo what the assistant did, the conversation says so and the assistant knows about it. **Undo** goes away once you''ve used it, or after ten minutes.'
 time: 2026-12-23T18:00:00.000000+07:00

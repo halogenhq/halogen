@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-A policy holds your answers to what a user may do with one kind of record. Each question is called an ability. A resource with a model always needs four of them:
+A policy says what a user may do with one kind of record. It answers one question at a time, and each question is called an ability. Most policies answer these four:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
 
@@ -19,7 +19,7 @@ A policy holds your answers to what a user may do with one kind of record. Each 
 
 ::include[../../php/examples/shop/app/Policies/OrderPolicy.php#users-and-access/policies/1]{meta='title="app/Policies/OrderPolicy.php"'}
 
-This page goes through every ability that Halogen knows. If you haven't written a policy before, start with the [authorization page](authorization.md). It also explains how to give a reason and how to limit the records.
+This page lists every ability that Halogen asks about, and what happens when your policy doesn't have it. If you haven't written a policy yet, start with [Authorization](authorization.md). That page also shows how to give a reason and how to limit the records that a user sees.
 
 ## Abilities of a resource [#resource-abilities]
 
@@ -30,23 +30,33 @@ This page goes through every ability that Halogen knows. If you haven't written 
 - :rust[`update`]:go[`Update`]:php[`update`] changes a record, also from an editable column of the table.
 - :rust[`delete`]:go[`Delete`]:php[`delete`] deletes a record. When a user deletes several, Halogen asks about each one.
 
-If you forget one of them, :rust[your application doesn't compile]:go[the panel fails to boot]:php[the panel's test fails, and Laravel refuses the operation]. This way, no operation stays open by accident.
-
 :::rust
-A resource that [reads from another service](../resources/custom-data-sources.md) only needs `view_any`, and the ones for what its store can do.
+Every resource with a model needs all four. If you forget one, your application doesn't compile, so no operation stays open by accident.
 :::
 
 :::go
-A resource that [reads from another service](../resources/custom-data-sources.md) only needs `ViewAny`, and the ones for what its store can do. In a panel for guests, `GuestViewAny` may take the place of `ViewAny`.
+Every resource with a model needs all four. If you forget one, the panel fails to boot, so no operation stays open by accident.
 :::
 
 :::php
-A resource that [reads from another service](../resources/custom-data-sources.md) only needs `viewAny`, `view` and the ones for what its store can change.
+Every resource with a model needs `viewAny` and `delete`. It needs `create` if it has a Create page, and `update` if it has an Edit page or its policy has no `view`. If you forget one, the panel's test fails, and Laravel refuses the operation.
+:::
+
+:::rust
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs `view_any`, and the abilities for what its store can do.
+:::
+
+:::go
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs `ViewAny`, and the abilities for what its store can do. In a panel for guests, `GuestViewAny` may take the place of `ViewAny`.
+:::
+
+:::php
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs `viewAny`, `view` and the abilities for what its store can change.
 :::
 
 ### Reading a record, its history and the trash
 
-The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:
+You may add the other abilities when you need them. Here, the staff can't open an archived product, and nobody may delete a product for good:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/records]{meta='title="src/models/product.rs"'}
 
@@ -55,9 +65,9 @@ The other abilities are optional, and you add them when you need them. In this e
 ::include[../../php/examples/shop/docs/app/Policies/ViewsProduct.php#users-and-access/policies/records]{meta='title="app/Policies/ProductPolicy.php"'}
 
 - :rust[`view`]:go[`View`]:php[`view`] opens a record to read it. Without it, the users who may edit a record may also read it.
-- :rust[`replicate`]:go[`Replicate`]:php[`replicate`] limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). A copy always needs :rust[`view`]:go[`View`]:php[`view`] and :rust[`create`]:go[`Create`]:php[`create`] too. Without it, those two decide.
+- :rust[`replicate`]:go[`Replicate`]:php[`replicate`] limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). Without it, everyone who may read a record and create one may copy it. A copy always needs both of these.
 - :rust[`view_activity`]:go[`ViewActivity`]:php[`viewActivity`] shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
-- :rust[`restore`]:go[`Restore`]:php[`restore`] and :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`] take a record out of the trash, or remove it for good. :rust[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:go[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:php[You need them if your resource offers the actions that [restore records](../resources/deleting-records.md) or delete them for good.]
+- :rust[`restore`]:go[`Restore`]:php[`restore`] takes a record out of the trash, and :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`] removes it for good. :rust[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:go[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:php[You need each one if your resource offers [its action](../resources/deleting-records.md).]
 
 ### Working with the whole list
 
@@ -70,11 +80,11 @@ These abilities are about the list, so they don't receive a record:
 ::include[../../php/examples/shop/docs/app/Policies/CategoryPolicy.php#users-and-access/policies/lists]{meta='title="app/Policies/CategoryPolicy.php"'}
 
 - :rust[`reorder`]:go[`Reorder`]:php[`reorder`] lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
-- :rust[`export`]:go[`Export`]:php[`export`] downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- :rust[`export`]:go[`Export`]:php[`export`] downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can never export it.
 - :rust[`import`]:go[`Import`]:php[`import`] adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
 - :rust[`share_views`]:go[`ShareViews`]:php[`shareViews`] shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
 
-Importing also asks :rust[`create`]:go[`Create`]:php[`create`] or :rust[`update`]:go[`Update`]:php[`update`] for each row of the file.
+An import also asks :rust[`create`]:go[`Create`]:php[`create`] or :rust[`update`]:go[`Update`]:php[`update`] for each row of the file.:php[ Its user must be able to see the list too.]
 
 ### Discussing a record
 
@@ -91,7 +101,7 @@ If your team may [discuss a record](../panels/collaboration.md), you may choose 
 
 ### Revoking a colleague's AI access
 
-If your users connect AI tools to the panel, an admin may see and revoke their [access tokens](../ai-and-api/access-tokens.md) and the AI tools that they connected. Add this ability to the policy of your users' resource:
+If your users connect AI tools to the panel, you may let an admin see and revoke their [access tokens](../ai-and-api/access-tokens.md) and the AI tools that they connected. Add this ability to the policy of your users' resource:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/revoke-ai-access]{meta='title="src/models/user.rs"'}
 
@@ -99,7 +109,7 @@ If your users connect AI tools to the panel, an admin may see and revoke their [
 
 ::include[../../php/examples/shop/docs/app/Policies/RevokesAiAccess.php#users-and-access/policies/revoke-ai-access]{meta='title="app/Policies/UserPolicy.php"'}
 
-Both are on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAIAccess`]:php[`revokeAiAccess`], nobody sees those of another user.
+The admin finds both on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAIAccess`]:php[`revokeAiAccess`], nobody sees those of another user.
 
 ### Letting guests read
 
@@ -136,34 +146,34 @@ A page of your own asks two questions: who may open it, and who may save its for
 | [Dashboard](../widgets/dashboards.md) | `ability` | |
 :::
 
-To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users]:php[its `ability`. The policy of the model in `abilityModel` answers it, or a gate if the page names no model. Users] who are refused don't see the page in the sidebar.
+To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method]:php[its `ability`. Halogen asks the policy of the model in `abilityModel`, or a gate if the page names no model]. A user who is refused doesn't see the page in the sidebar.
 
-To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. If you leave it out, everyone who may open the page may save it. :rust[On the page of a record, the default is the users who may edit the record.]:go[On the page of a record, the default is the users who may edit the record.]:php[On the page of a record, the default is the users who may edit the record.] A user who may open the page but not save it sees the form without being able to change it.
+To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. By default, everyone who may open the page may save it. On the page of a record, the default is the users who may edit the record. A user who may open the page but not save it sees the form and can't change it.
 
-A handler only runs for a user who may also open the page. The pages linked in the table show an example of each.
+A handler only runs for a user who may also open the page.
 
 :::rust
-A page with a discussion names its moderators with `moderate_discussion`.
+If a page has a discussion, name its moderators with `moderate_discussion`. Without it, there are none.
 :::
 
 :::go
-A page with a discussion names its moderators with `ModerateDiscussionFor`.
+If a page has a discussion, name its moderators with `ModerateDiscussionFor`. Without it, there are none.
 :::
 
 :::php
-A page with a discussion names the ability of its moderators in `moderateDiscussionAbility`.
+If a page has a discussion, name the ability of its moderators in `moderateDiscussionAbility`. Without it, there are none.
 :::
 
 ## Access to actions
 
-An [action](../actions/index.md) :rust[asks its own `authorize` method, not the resource's policy. The method receives the user and what the action works on:]:go[asks its own `Authorize` method, not the resource's policy. The method receives the user and what the action works on:]:php[names an ability in its `ability` method, and Halogen asks the policy for it. The policy's method receives the user and what the action works on:]
+:rust[An [action](../actions/index.md) asks its own `authorize` method, not the resource's policy. The method receives the user and what the action works on:]:go[An [action](../actions/index.md) asks its own `Authorize` method, not the resource's policy. The method receives the user and what the action works on:]:php[An [action](../actions/index.md) names an ability in its `ability` method, and Halogen asks the policy for it. The policy's method receives the user and what the action works on:]
 
 - An action on a row, or on a selection, receives each record.
-- An action in a form receives the record:rust[, or `None` on the Create page.]:go[, or `nil` on the Create page.]:php[. On the Create page there is none, so an ability that takes a record keeps the action off that page.]
+- An action in a form receives the record:rust[, or `None` on the Create page.]:go[, or `nil` on the Create page.]:php[. The Create page has no record, so an ability that takes one keeps the action off that page.]
 - An action of a page, a resource or the panel has no record.
 
 :::rust
-Which trait you implement decides this:
+This depends on the trait that you implement:
 
 | Where the action is | Trait |
 |---|---|
@@ -178,7 +188,7 @@ Which trait you implement decides this:
 :::
 
 :::php
-Which class you extend decides this:
+This depends on the class that you extend:
 
 | Where the action is | Class |
 |---|---|
@@ -206,41 +216,23 @@ The `check` method of a resource asks for one record. Use `check_create` to ask 
 
 ## Access to other parts of the panel
 
-:rust[Many parts have a `visible_for` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:go[Many parts have a `VisibleFor` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:php[Many parts have a `visibleFor` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]
+Many parts have a :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:
 
-:::rust
 - [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
 - [Links in actions](../actions/index.md) and in the [navigation](../panels/navigation.md)
 - [Widgets](../widgets/index.md)
 - [Render hooks](../customization/render-hooks.md)
 - The [assistant](../ai-and-api/assistant.md)
-
-Two features of the panel have a method of their own. `share_screens_for` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `activity_log_page` chooses who may open the [activity log](../resources/activity-log.md).
-:::
-
-:::go
-- [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
-- [Links in actions](../actions/index.md) and in the [navigation](../panels/navigation.md)
-- [Widgets](../widgets/index.md)
-- [Render hooks](../customization/render-hooks.md)
-- The [assistant](../ai-and-api/assistant.md)
-
-Two features of the panel have a method of their own. `ShareScreensFor` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `ActivityLogPage` chooses who may open the [activity log](../resources/activity-log.md).
-:::
 
 :::php
-- [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
-- [Links in actions](../actions/index.md) and in the [navigation](../panels/navigation.md)
-- [Widgets](../widgets/index.md)
-
-The panel's `activityLogPageFor` method names the ability that opens the [activity log](../resources/activity-log.md).
-
-You may name any method of the policy, as the [authorization page](authorization.md#field-authorization) shows.
+You may name any method of the policy, as [Authorization](authorization.md#field-authorization) shows. The assistant takes the name of a gate instead.
 :::
+
+Two features have a method of their own. :rust[`share_screens_for`]:go[`ShareScreensFor`]:php[`shareScreensFor`] chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and :rust[`activity_log_page`]:go[`ActivityLogPage`]:php[`activityLogPageFor`] chooses who may open the [activity log](../resources/activity-log.md).
 
 ## Available methods
 
-You always need these:
+:rust[You always need these:]:go[You always need these:]:php[Most resources need these:]
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

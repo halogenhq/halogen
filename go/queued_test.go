@@ -14,12 +14,16 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/turn/turntest"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -270,4 +274,27 @@ func TestABulkRunOutOfTimeBeforeItsFirstRecordAttemptedNone(t *testing.T) {
 			t.Errorf("%s reports %v, not %v", c.name, got, c.want)
 		}
 	}
+}
+
+func TestARunCanceledWhileTheStoreTakesItsLockGoesOnTheQueue(t *testing.T) {
+	store := turntest.New()
+	client := laraveltest.New(t, laravel.Options{
+		Cache:    store,
+		Jobs:     []any{queuedRunChunk[storyUser]{}, queuedRunFinished[storyUser]{}},
+		Services: func(*config.Env, *laravel.App) any { return &registry.Panels{} },
+	})
+	queued := queuetest.New(client)
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
+	if problems := panel.engine.languages.boot(); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	pages := &resourcePages{panel: panel.engine}
+	ctx, cancel := context.WithCancel(auth.WithUser(client.Context(), &storyUser{ID: 1}))
+	store.Cancel = cancel
+	run := actionRun{action: &bind.Action{Schema: schema.Action{Name: "rebuild"}, WithoutOverlapping: true}}
+	_, batch, err := pages.enqueue(submit(http.MethodPost, "{}").WithContext(ctx), run, queuedPage, nil, "maintenance")
+	if err != nil || batch == "" {
+		t.Errorf("the run answered the batch %q, %v", batch, err)
+	}
+	queued.AssertBatchCount(1)
 }

@@ -1,3 +1,3 @@
 kind: Fixed
-body: The query builder moves the focus to the rule that you add, and to the next one as you remove one.
+body: 'When you add or remove a rule in the query builder, the focus goes to the new rule or to the next one.'
 time: 2026-12-23T04:16:00.000000+07:00

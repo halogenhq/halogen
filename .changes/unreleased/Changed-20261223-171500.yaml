@@ -1,3 +1,3 @@
 kind: Changed
-body: A resource whose Delete buttons, on a row and in the headers of a record's pages, have a different `delete_with` (`DeleteFunc` in Go) no longer starts. They share one URL, so each of them ran the row's. The Edit page's default Delete counts.
+body: 'The panel doesn''t start if a resource''s Delete buttons have different `delete_with` functions (`DeleteFunc` in Go). All of them used to run the row''s. The Edit page has a Delete button by default, so [give it the same function](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#checking-your-delete-buttons).'
 time: 2026-12-23T17:15:00.000000+07:00

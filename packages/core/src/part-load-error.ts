@@ -14,3 +14,25 @@ export function resetFailedParts(): void {
     for (const reset of failed) reset();
     failed.clear();
 }
+
+const LEAVING_MS = 10_000;
+
+let leftAt = -Infinity;
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', () => (leftAt = performance.now()));
+    window.addEventListener('pageshow', () => (leftAt = -Infinity));
+}
+
+// Loads a part's code. WebKit cancels the imports of a page that the user leaves, which shows until the next one
+// answers, and those that start after the user left too. Such a part didn't fail, so it keeps waiting. A page that
+// stays after all, as a download's does, tells of the failure late.
+export async function loadShown<M>(load: () => Promise<M>): Promise<M> {
+    try {
+        return await load();
+    } catch (error) {
+        const wait = leftAt + LEAVING_MS - performance.now();
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        throw error;
+    }
+}

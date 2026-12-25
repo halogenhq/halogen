@@ -19,11 +19,11 @@ Once your panel has [tenants](tenancy.md), such as the stores of our shop, a men
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-This page shows what else you may offer around a store: a page to open one, a page to edit it, its own domain, and a subscription.
+You may also add a page to open a store, a page to edit it, a domain for each store, and a subscription.
 
 ## The tenant menu
 
-When a user switches to another store, they stay on the same page. If they were looking at a single record, they go to its list instead, as the record belongs to the first store.
+When a user switches to another store, they stay on the same page. If they were looking at a single record, they go to its list instead, because the record belongs to the first store.
 
 ### Running an action from the menu
 
@@ -101,10 +101,10 @@ php artisan make:halogen-page RegisterStore --tenant-registration
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Pages/RegisterStoreData.php#users-and-access/tenant-pages/3]{meta='title="app/Admin/Pages/RegisterStoreData.php"'}
 
-This page is outside any store, at :rust[`/admin/new`]:go[`/shops/new`]:php[`/admin/new`] in this example. :rust[Three]:go[Three]:php[Four] things matter on it:
+This page is outside any store, at :rust[`/admin/new`]:go[`/shops/new`]:php[`/admin/new`] in this example. When you write yours, take care of these:
 
 - The slug becomes part of the address, so it must be unique. This form only accepts small letters, digits and dashes.
-- The panel uses some words for addresses of its own, such as `new` and `login`. :rust[`tenancy::is_reserved_slug` tells you whether a slug is one of them. It doesn't know the slugs of your own pages.]:go[`tenancy.IsReservedSlug` tells you whether a slug is one of them. It doesn't know the slugs of your own pages.]:php[The `ReservedSlug` rule refuses them, whatever their capitals. You may pass it a message of your own.]
+- The panel uses some words for addresses of its own, such as `new` and `login`. :rust[`tenancy::is_reserved_slug` tells you whether a slug is one of them. It doesn't know the slug of this page if you choose another than `new`, or the routes that you add yourself.]:go[`tenancy.IsReservedSlug` tells you whether a slug is one of them. It doesn't know the slug of this page if you choose another than `new`, or the routes that you add yourself.]:php[The `ReservedSlug` rule refuses them, whatever their capitals. You may pass it a message of your own. It doesn't know the routes that you add yourself.]
 :php[- The ability, `create-store` here, decides who may open a store. Define it with [Laravel's gate](index.md#panel-access). Until you do, nobody may.]
 - Add the user to the store before you send them there with :rust[`tenancy::url`]:go[`tenancy.URL`]:php[`CurrentTenant::url`]. Otherwise they get a `404`.
 
@@ -128,11 +128,11 @@ Register the pages using :rust[`tenant_registration`]:go[`TenantRegistration`]:p
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/6]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The tenant menu links to them, for the users that each page's own rule allows. They don't appear in the sidebar. Give the store's page another slug than the user's [profile](profile.md).
+The tenant menu links to each page for the users who may open it. The pages don't appear in the sidebar. Give the store's page another slug than the user's [profile](profile.md).
 
 ## Giving each store a domain [#domains]
 
-Instead of putting the store in the path, you may give each one its own address, such as `audio.shop.example.com`. Pass the pattern to :rust[`tenant_domain`]:go[`TenantDomain`]:php[`tenantDomain`]:
+You may give each store its own address, such as `audio.shop.example.com`, instead of putting it in the path. Pass the pattern to :rust[`tenant_domain`]:go[`TenantDomain`]:php[`tenantDomain`]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/tenant_pages.rs#users-and-access/tenant-pages/domains-1]{meta='title="src/admin/mod.rs"'}
 
@@ -140,7 +140,7 @@ Instead of putting the store in the path, you may give each one its own address,
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/domains-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The pattern is a host with at least two parts, without `https://` or a port. One whole part must be `{tenant}`, so `shop-{tenant}.example.com` doesn't work. Halogen replaces it with the store's route key. This means that you can't also use :rust[`tenant_slug_attribute` or `tenant_route_prefix`]:go[`TenantSlugAttribute` or `TenantRoutePrefix`]:php[`tenantRoutePrefix` or choose another column for the address].
+The pattern is a host with at least two parts, without `https://` or a port. One whole part must be `{tenant}`, so `shop-{tenant}.example.com` doesn't work. Halogen replaces it with the store's route key, so you can't also use :rust[`tenant_slug_attribute` or `tenant_route_prefix`]:go[`TenantSlugAttribute` or `TenantRoutePrefix`]:php[`tenantRoutePrefix` or choose another column for the address].
 
 Write each store's route key in lowercase letters, digits and hyphens, since it becomes part of a host.:php[ A store with another key, such as `Audio`, has no address, so nobody can open it in the panel.]
 
@@ -194,7 +194,7 @@ The tenant menu then has a **Billing** item. The page is at `billing` under the 
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/billing-slug]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Use a single word that no page or resource uses yet.
+Use a single word of letters, digits, dashes and underscores that no page or resource uses yet.
 
 ### Closing the panel until a store pays
 
@@ -206,7 +206,9 @@ By default, a store may use the panel without a subscription. To change that, us
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/billing-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action.:rust[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.]:go[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.]:php[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) gives the error `subscription_required`.] The billing page, logout, both profiles and the actions of the tenant menu stay open.
+If a store hasn't paid, its users can't open a page, save or run an action. Halogen sends them to the billing page with a `303` redirect and a message that says why. A JSON request gets a `402`. So does a request to the [HTTP API](../ai-and-api/http-api.md). A tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.
+
+The billing page, logout, both profiles and the actions of the tenant menu stay open.
 
 ### Choosing which pages need it
 

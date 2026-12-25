@@ -65,7 +65,7 @@
         maxlength={1000}
         onkeydown={onKeydown}
     />
-    <InputGroupAddon>
+    <InputGroupAddon class="@max-xs/list:hidden">
         <AliasedIcon alias="tablesSearchField" fallback={SearchIcon} aria-hidden="true" />
     </InputGroupAddon>
     {#if value !== ''}

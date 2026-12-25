@@ -2,13 +2,13 @@ blank_issues_enabled: false
 contact_links:
   - name: Questions
     url: https://github.com/halogenhq/halogen/discussions/categories/q-a
-    about: Ask usage questions in Discussions Q&A.
+    about: Ask how to do something.
   - name: Feature ideas
     url: https://github.com/halogenhq/halogen/discussions/categories/ideas
-    about: Propose features in Discussions Ideas.
+    about: Suggest a feature.
   - name: Security
     url: https://github.com/halogenhq/halogen/security/advisories/new
-    about: Report vulnerabilities privately.
+    about: Report a vulnerability in private.
   - name: Docs
     url: https://halogenhq.dev/docs
-    about: Read setup and API guides.
+    about: Read the documentation.

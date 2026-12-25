@@ -23,7 +23,7 @@ An image column shows a photo or a list of photos in each row. Pass the field to
 
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/icon-column/image-column-3]{meta='title="app/Admin/ProductResource.php"'}
 
-Screen readers announce the description in place of each image. If the row already says everything the image conveys, you may use :rust[`decorative`]:go[`Decorative`]:php[`decorative`] to let screen readers skip it:
+A screen reader announces the description in place of each photo. If the row already says what the photo shows, you may use :rust[`decorative`]:go[`Decorative`]:php[`decorative`] to let screen readers skip it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-4]
 
@@ -43,15 +43,15 @@ Use either `Alt` or `Decorative`. Halogen checks the choice when the panel regis
 Use either `alt` or `decorative`. Halogen checks the choice when the panel starts.
 :::
 
-See [columns](columns.md) to change the heading or choose who may see the photos.
+To change the heading or choose who may see the photos, see [columns](columns.md).
 
 ## Reading files from a disk
 
-A [file upload](../forms/file-upload.md) saves a path on a disk. The :rust[`disk`]:go[`Disk`]:php[`disk`] method tells Halogen where to find the file, so it can turn each path into a URL.
+A [file upload](../forms/file-upload.md) saves a path on a disk, and Halogen turns it into a URL. Pass the same disk to :rust[`disk`]:go[`Disk`]:php[`disk`]. If the values are already URLs, leave it out.
 
-By default, files on the `public` disk have public URLs. On other disks, Halogen signs URLs for 30 minutes and only sends them for records the user may view.
+:rust[By default, files on the `public` disk have public URLs.]:go[By default, files on the `public` disk have public URLs.]:php[By default, files on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes, and only sends them for records the user may view.
 
-If you keep public photos on another disk, you may tell Halogen to use public URLs with :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
+If you keep public photos on another disk, you may ask for public URLs using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-6]
 
@@ -59,7 +59,7 @@ If you keep public photos on another disk, you may tell Halogen to use public UR
 
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/icon-column/image-column-6]{meta='title="app/Admin/ProductResource.php"'}
 
-If you set the visibility without naming a disk, Halogen uses the default disk. Leave out both options if the values are already URLs.
+If you set the visibility without naming a disk, Halogen uses the default disk.
 
 :::php
 A related record's photos need a disk with public URLs. Otherwise, the panel won't start.
@@ -67,13 +67,15 @@ A related record's photos need a disk with public URLs. Otherwise, the panel won
 
 ### Showing a fallback image
 
-By default, a product without photos shows a gray square with an image icon. You may give it a picture using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`PLACEHOLDER_URL`]:go[`placeholderURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`, even though the photos come from a disk:
+By default, a product without photos shows a gray square with an image icon. You may give it a picture using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`PLACEHOLDER_URL`]:go[`placeholderURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-7]{meta='preview="An Images column with headphones in the first row and a gray placeholder picture in the second."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-7]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/icon-column/image-column-7]{meta='title="app/Admin/ProductResource.php"'}
+
+The fallback is always a URL, even if the photos come from a disk.
 
 ## Sizing the images
 
@@ -85,7 +87,7 @@ By default, images are 40 pixels tall and keep their proportions. You may set th
 
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/image-column/dimensions]{meta='title="app/Admin/ProductResource.php"'}
 
-To give both sides the same length, use :rust[`image_size`]:go[`ImageSize`]:php[`imageSize`]. If the field holds a list, :rust[`limit`]:go[`Limit`]:php[`limit`] shows the first few photos and a count of the others:
+To give both sides the same length, use :rust[`image_size`]:go[`ImageSize`]:php[`imageSize`]. If the field holds a list, you may also show the first few photos and count the others using :rust[`limit`]:go[`Limit`]:php[`limit`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-8]{meta='preview="A 32-pixel thumbnail followed by a count of two more photos."'}
 
@@ -95,9 +97,9 @@ To give both sides the same length, use :rust[`image_size`]:go[`ImageSize`]:php[
 
 ## Showing several photos
 
-The methods in this section that stack or wrap photos need a field that holds a list, as :rust[`limit`]:go[`Limit`]:php[`limit`] does.
+To stack, limit or wrap photos, the field must hold a list.
 
-You may crop each photo to a square using :rust[`square`]:go[`Square`]:php[`square`]. If there are several photos, the :rust[`stacked`]:go[`Stacked`]:php[`stacked`] method overlaps them to save space:
+You may crop each photo to a square using :rust[`square`]:go[`Square`]:php[`square`]. If there are several photos, :rust[`stacked`]:go[`Stacked`]:php[`stacked`] overlaps them to save space:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-1]{meta='preview="A Photos column with two overlapping square thumbnails and a count of one more photo."'}
 
@@ -107,9 +109,9 @@ You may crop each photo to a square using :rust[`square`]:go[`Square`]:php[`squa
 
 ### Overlapping round photos
 
-To crop photos to circles, use :rust[`circular`]:go[`Circular`]:php[`circular`]. By default, each stacked image overlaps the last by 8 pixels and has a 2-pixel ring around it.
+To crop photos to circles, use :rust[`circular`]:go[`Circular`]:php[`circular`]. By default, each stacked photo overlaps the last by 8 pixels and has a 2-pixel ring around it.
 
-You may change both measurements using :rust[`overlap`]:go[`Overlap`]:php[`overlap`] and :rust[`ring`]:go[`Ring`]:php[`ring`]. The ring may be between 0 and 8 pixels wide:
+You may change both using :rust[`overlap`]:go[`Overlap`]:php[`overlap`] and :rust[`ring`]:go[`Ring`]:php[`ring`]. The ring may be between 0 and 8 pixels wide:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-9]{meta='preview="Three round thumbnails overlapping by 12 pixels, each separated by a 3-pixel ring."'}
 
@@ -119,7 +121,7 @@ You may change both measurements using :rust[`overlap`]:go[`Overlap`]:php[`overl
 
 ### Wrapping onto another line
 
-If you want to see each photo in full, you may let the images wrap using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
+If you want to see each photo in full, you may let them continue on another line using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/wrap]{meta='preview="Aria Wireless Headphones beside three square thumbnails, with two on the first line and one below."'}
 
@@ -129,7 +131,7 @@ If you want to see each photo in full, you may let the images wrap using :rust[`
 
 ## Choosing the photo on a card [#card_image]
 
-When the table shows [cards](columns.md#cards), the first image column visible by default supplies the picture. If you choose which columns appear on the card, give the image a place too. The :rust[`card_image`]:go[`CardImage`]:php[`cardImage`] method puts the first photo beside the title:
+When the table shows [cards](columns.md#cards), a card uses the first image column that isn't hidden by default. If you choose which columns appear on the card, give the image a place too. The :rust[`card_image`]:go[`CardImage`]:php[`cardImage`] method puts the first photo beside the title:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/card]{meta='preview="Photos and the name Aria Wireless Headphones. On a narrow screen, the first photo sits beside the name on a card."'}
 
@@ -147,9 +149,9 @@ You may let your team open a photo in full size over the list using :rust[`opena
 
 ::include[../../php/examples/shop/docs/tables/image-column.php#tables/image-column/openable]{meta='title="app/Admin/ProductResource.php"'}
 
-A click on a photo then opens it in place of the record. In the viewer, your team may zoom in, download the photo and walk through the others of the same row with the arrow keys. A stack of photos opens at the first one. The [file entry](../infolists/file-entry.md#opening-a-file) opens its files in the same viewer.
+A click on a photo then opens the photo and not the record. In the viewer, your team may zoom in, download the photo and walk through the others of the same row with the arrow keys. A stack of photos opens at the first one. The [file entry](../infolists/file-entry.md#opening-a-file) uses the same viewer.
 
-The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. This costs one read from the disk for each photo in the list, so use fewer rows on a page if the disk is remote.
+The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. This costs one read from the disk for each photo in the list, so show fewer rows on a page if the disk is remote.
 
 This method needs a disk or a visibility. The panel won't start without one.
 

@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'The release workflow of a repository that `make:halogen-theme` writes keeps npm''s cache out of the job that publishes. In a theme that you have, set `package-manager-cache: false` on the `setup-node` step of `.github/workflows/release.yml`.'
+body: 'The release workflow of a new theme from `make:halogen-theme` publishes without npm''s cache. In a theme that you already have, set `package-manager-cache: false` on the `setup-node` step of `.github/workflows/release.yml`.'
 time: 2026-12-23T17:37:50.611023+07:00

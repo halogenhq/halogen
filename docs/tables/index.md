@@ -16,9 +16,9 @@ api:
 
 ## Introduction
 
-A table shows the records on a resource's list page. Each row represents one record. You choose which values your team can compare and which actions they can take.
+A table shows the records on a resource's list page, one in each row. You choose which values your team can compare and which actions they can take.
 
-Which headphones are available, and what do they cost? To answer both questions, the shop lists each product's name, category, price and status. As in Filament, you may define the table alongside the resource's form:
+Which headphones are available, and what do they cost? To answer both questions, the shop lists each product's name, category, price and status:
 
 ::include[../../rust/examples/shop/docs/tables/src/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and Display buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
 
@@ -26,12 +26,12 @@ Which headphones are available, and what do they cost? To answer both questions,
 
 ::include[../../php/examples/shop/docs/app/Pages/Catalog/ProductResource.php#tables/index/2]{meta='title="app/Admin/ProductResource.php"'}
 
-The SKU appears under the name so your team can tell similar products apart. They can choose **Active** in the status filter and click **Price** to see the cheapest products first.
+The SKU appears under the name, so your team can tell similar products apart. They can choose **Active** in the status filter and click **Price** to see the cheapest products first.
 
 ## Choosing the columns
 
 :::rust
-The resource's `table` method receives a `Table` for your model. Pass your columns to `columns` in the order you want them to appear. You may mix up to 32 columns in a tuple or pass an array or vector of one type.
+The resource's `table` method receives a `Table` for your model. Pass your columns to `columns` in the order you want them to appear. You may mix up to 32 columns in a tuple, or pass an array or vector of one type.
 
 Each column names the model column it reads. For example, the compiler checks that `Product::price` holds a number before you can call `money`.
 :::
@@ -39,28 +39,21 @@ Each column names the model column it reads. For example, the compiler checks th
 :::go
 Pass `ProductsTable` to the resource's `Table` method. Halogen calls it with a pointer to an empty product, called a probe. Pass your columns to `table.New` in the order you want them to appear.
 
-A pointer such as `&p.Price` tells Halogen which field to read on each product. Halogen checks each field when the panel registers, so a mistake such as a date format on a name stops the panel from starting.
+Each column takes a pointer to the field it reads, such as `&p.Price`. Halogen checks each field when the panel registers, so a mistake such as a date format on a name stops the panel from starting.
 :::
 
 :::php
 The resource's `table` method receives the columns of your model. Pass the ones you want to show to `Table::make`, in the order they should appear.
 
-A property such as `$product->price` tells Halogen which column to read. Halogen checks each column when the panel starts, so a misspelled name stops it from starting.
+Each column takes a property such as `$product->price`. Halogen checks each one when the panel starts, so a misspelled name stops it from starting.
 :::
 
-A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.:rust[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]:go[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]:php[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]
+Choose a column by what your team needs to see:
 
-:::rust
-You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
-:::
-
-:::go
-You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
-:::
-
-:::php
-You may also show [photos](image-column.md) and [icons](icon-column.md).
-:::
+- A [text column](text-column.md) shows text, a price in dollars or a status as a badge.
+- A [relationship column](relationship-columns.md) shows the category's name or counts a customer's orders. It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.
+- There are also columns for [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md).
+- An [editable column](editable-columns.md) lets your team change a value in place, for example while they count stock in the warehouse.
 
 ### Adding columns to an existing table
 
@@ -88,11 +81,9 @@ A table that starts with `Table::new` can't hold relationship columns. Add those
 
 ## Finding records
 
-The server starts with the resource's query scope and checks access to the list and its columns. The table tells Halogen which searches, filters and sorts to accept. For example, the price column allows sorting, so Halogen can order products by the stored amount even though the cell includes a dollar sign.
+Your team can only search, filter and sort in the ways you allow. You may add a [search box](searching.md) for a name, or a [filter](filters.md) for a condition your team uses often. The :rust[`filters`]:go[`Filters`]:php[`filters`] method in the first example adds a choice of product statuses.
 
-Use a [policy](columns.md#restricting-access-to-a-column) to keep a value private. Hiding a column in the browser only saves space.
-
-You may add a [search box](searching.md) for a name or a [filter](filters.md) for a condition your team uses often. The :rust[`filters`]:go[`Filters`]:php[`filters`] method in the example adds a choice of product statuses.
+A user only sees the records that the [resource's scope](../resources/index.md) gives them. To keep a value from some users, use a [policy](columns.md#restricting-access-to-a-column). Hiding a column in the browser only saves space.
 
 ## Where to go next
 
@@ -100,7 +91,7 @@ You may add a [search box](searching.md) for a name or a [filter](filters.md) fo
 - [Group orders by customer](grouping.md) and total their values.
 - Show orders on a [board](board.md) by their status, or sales on a [calendar](calendar.md).
 - [Arrange products as cards](layout.md) or let your team [reorder records](reordering.md) by hand.
-- [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it locally.
+- [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it by itself.
 
 ## Available methods
 

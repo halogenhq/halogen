@@ -1,13 +1,24 @@
 name: Bug report
-description: Report a reproducible problem with Halogen.
+description: Something in Halogen doesn't work as it should.
 body:
   - type: dropdown
     id: language
     attributes:
       label: Language
       options:
+        - PHP
         - Rust
         - Go
+    validations:
+      required: true
+  - type: dropdown
+    id: renderer
+    attributes:
+      label: Renderer
+      options:
+        - React
+        - Vue
+        - Svelte
     validations:
       required: true
   - type: input
@@ -19,21 +30,21 @@ body:
   - type: input
     id: framework-version
     attributes:
-      label: laravel-rust or go.laravel.com version
+      label: Laravel version
     validations:
       required: true
   - type: input
     id: database
     attributes:
       label: Database engine
-      description: Include the engine and version, or write "not applicable".
+      description: The engine and its version, or "none" if the bug has nothing to do with it.
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
       label: Steps to reproduce
-      description: List the steps from setup to the failure.
+      description: From a fresh setup to the failure.
     validations:
       required: true
   - type: textarea
@@ -46,13 +57,13 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      description: Include relevant error messages or logs with secrets removed.
+      description: Add the error messages or logs, without your secrets.
     validations:
       required: true
   - type: input
     id: reproduction-link
     attributes:
       label: Minimal reproduction link
-      description: Link a small repository or example that reproduces the problem.
+      description: A small repository or a snippet that shows the bug.
     validations:
       required: true
