@@ -119,16 +119,21 @@ export function find(query: Query): Promise<HTMLElement[]> {
     return screen.findAllByText(typeof text === 'object' ? message(text) : text, undefined, wait);
 }
 
-// Registers the hooks that give each test a container in the document and collect what it logs as errors.
+// Registers the hooks that give each test a container in the document and collect the errors that it logs and reports.
 export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | Promise<Unmount>) {
     const errors: unknown[][] = [];
     let container: HTMLElement | undefined;
     let unmount: Unmount | undefined;
     let logged: MockInstance<typeof console.error> | undefined;
+    const report = (event: ErrorEvent) => {
+        event.preventDefault();
+        errors.push([event.error]);
+    };
 
     beforeEach(() => {
         errors.length = 0;
         logged = vi.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
+        window.addEventListener('error', report);
         container = document.body.appendChild(document.createElement('div'));
     });
 
@@ -137,6 +142,7 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
         unmount = undefined;
         container?.remove();
         logged?.mockRestore();
+        window.removeEventListener('error', report);
     });
 
     return {

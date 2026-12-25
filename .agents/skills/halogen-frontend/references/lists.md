@@ -28,6 +28,7 @@ What these decide of their data is in core's `./table`:
 |---|---|
 | `table-cells.ts` | `tableColumns`, the columns that show, link and pin, the spans of the column groups, and the classes of a column's cells |
 | `table-rows.ts` | `rowRules`, where a row leads, whether it can be selected and whether a click does more, the column that holds its link, its tint, and whether the records show as cards |
+| `table-measure.ts` | `watchPinnedOffsets`, `watchStickyHeader`, the header that stays in view, and `watchTableFit`, the fit of a table too wide for its box. The shadows over the scrolled edges are the root's `watchScrollEdges` |
 
 Beside them:
 
@@ -36,7 +37,7 @@ Beside them:
 | `hooks/use-list-session.ts` | The list's `createListSession` |
 | `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
-| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the fit of a table too wide for its box |
+| `hooks/use-table-scrolling.ts` | Runs core's watchers over the table |
 | `components/patterns/tip.tsx` | `NameTip`, the name and shortcut of an icon alone, `Tip`, and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |

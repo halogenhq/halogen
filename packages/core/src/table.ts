@@ -35,6 +35,7 @@ export {
     underGroupClass,
     verticalClass,
 } from './table-cells';
+export { watchPinnedOffsets, watchStickyHeader, watchTableFit } from './table-measure';
 export {
     type RowRules,
     cellUrl,

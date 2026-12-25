@@ -176,6 +176,7 @@ describe('the host registry', () => {
     });
 
     it('shows a component that no asset module registers as unknown', () => {
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         renderForm([{ ...picker, component: 'Missing' } as Component]);
         expect(screen.getByRole('alert').textContent).toBe(
             "Unknown component MissingThis part didn't load. Reload the page.",
@@ -183,7 +184,7 @@ describe('the host registry', () => {
     });
 
     it('shows a component whose code fails to load as unknown, and loads it again on request', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const load = vi.fn().mockRejectedValueOnce(new Error('404')).mockResolvedValue({ default: PointPicker });
         registerHalogenComponent('BrokenPicker', load);
         renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as Component, picker]);
@@ -202,6 +203,8 @@ describe('the host registry', () => {
 
     it('keeps what a component throws in its place, and draws it again on request', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
+        const failures = vi.fn((event: ErrorEvent) => event.preventDefault());
+        window.addEventListener('error', failures);
         let broken = true;
         registerHalogenComponent('Gauge', () =>
             Promise.resolve({
@@ -217,7 +220,11 @@ describe('the host registry', () => {
                 <p>Beside it</p>
             </PanelProvider>,
         );
-        expect((await screen.findByRole('alert')).textContent).toContain('This part stopped working. Reload the page.');
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            "Failed component GaugeThis part stopped working. Try again, or reload the page. The browser's console has the error.",
+        );
+        expect(failures.mock.calls.map(([event]) => (event.error as Error).message)).toEqual(['no reading']);
+        window.removeEventListener('error', failures);
         expect(screen.getByText('Beside it')).toBeTruthy();
 
         broken = false;

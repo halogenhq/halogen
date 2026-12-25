@@ -21,8 +21,8 @@ export type ButtonProps = Omit<ComponentProps<typeof RegistryButton>, 'children'
 const DISCLOSURE = 'not-hover:not-[[aria-haspopup]]:aria-expanded:bg-transparent';
 
 // The registry's button with a pending state. A link takes the primary that reads as text, which a panel's own light
-// primary isn't, and `data-size` is what a coarse pointer sizes it by (`app.css`). The registry's `transition-all`
-// would animate the `visibility` that a toolbar hides it by.
+// primary isn't, and `data-size` is what a coarse pointer sizes it by (core's `controls.css`). The registry's
+// `transition-all` would animate the `visibility` that a toolbar hides it by.
 export function Button({ variant, size = 'default', pending, disabled, className, children, ...props }: ButtonProps) {
     return (
         <RegistryButton

@@ -51,6 +51,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { HostFormProvider } from '@/hooks/use-form-context';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -403,7 +404,9 @@ function ActionForm(props: ActionFormProps) {
                 }}
             >
                 <FieldGroup className={className} aria-busy={loading || undefined}>
-                    <RenderHook hook="actionModalContentBefore" />
+                    <HostFormProvider value={store}>
+                        <RenderHook hook="actionModalContentBefore" />
+                    </HostFormProvider>
                     {loading && (
                         <>
                             <span className="sr-only">{t('actions.modal.loading', { label: heading })}</span>
@@ -436,7 +439,9 @@ function ActionForm(props: ActionFormProps) {
                             />
                         </WizardActions>
                     )}
-                    <RenderHook hook="actionModalContentAfter" />
+                    <HostFormProvider value={store}>
+                        <RenderHook hook="actionModalContentAfter" />
+                    </HostFormProvider>
                 </FieldGroup>
                 {footer(wizard && !loading ? <div ref={setWizardFooter} className={MODAL_FOOTER} /> : buttons)}
             </form>

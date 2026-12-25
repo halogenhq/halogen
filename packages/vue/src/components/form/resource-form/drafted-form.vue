@@ -42,6 +42,7 @@ import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useFieldFocus } from '@/lib/use-field-focus';
 import { useFormStatus } from '@/lib/use-form-status';
+import { provideHostForm } from '@/lib/use-form-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useKeyBindings } from '@/lib/use-key-bindings';
 import { useLiveRecord } from '@/lib/use-live-record';
@@ -110,6 +111,7 @@ const store = useFormStore(() => {
         address: page.url,
     };
 });
+provideHostForm(store);
 const fields = useFormSelector(store, (form) => form.fields);
 const busy = useFormSelector(store, (form) => form.processing || form.uploading);
 const autosave = useFormSelector(store, (form) => form.autosave);

@@ -36,6 +36,7 @@ The installer adds no table by itself. Some features need one, and you add its m
 | [Activity log](../resources/activity-log.md) | `halogen_activity_log` |
 | [Saved views](../tables/tabs-and-saved-views.md#saved-views) | `saved_views` |
 | [Discussions and shared drafts](../panels/collaboration.md) | `halogen_discussion_messages`, `halogen_collaboration_drafts` |
+| [Imports](../resources/importing.md) | `halogen_import_rows`, and Laravel's own `job_batches` |
 | [Assistant](../ai-and-api/assistant.md) | `halogen_conversations` and its messages and tokens, `halogen_screens` |
 | [Access tokens](../ai-and-api/access-tokens.md) | `halogen_access_tokens` |
 | [OAuth](../ai-and-api/oauth.md) | Tables that start with `halogen_oauth_` |

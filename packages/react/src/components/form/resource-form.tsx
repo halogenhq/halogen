@@ -41,6 +41,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormStatus } from '@/hooks/use-form-status';
+import { HostFormProvider } from '@/hooks/use-form-context';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -333,7 +334,9 @@ function DraftedForm({
                         {t('resources.form.draft_restored')}
                     </Banner>
                 )}
-                <RenderHook hook="formStart" />
+                <HostFormProvider value={store}>
+                    <RenderHook hook="formStart" />
+                </HostFormProvider>
                 <WizardActions
                     value={{
                         submit,
@@ -355,7 +358,9 @@ function DraftedForm({
                         )}
                     </LiveFieldsContext>
                 </WizardActions>
-                <RenderHook hook="formEnd" />
+                <HostFormProvider value={store}>
+                    <RenderHook hook="formEnd" />
+                </HostFormProvider>
                 {!wizard && !oneCard && (
                     <FormActionsBar
                         sticky={!!resource.formActionsAreSticky}

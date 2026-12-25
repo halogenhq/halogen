@@ -46,6 +46,7 @@
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useFieldFocus } from '@/lib/use-field-focus.svelte';
     import { useFormStatus } from '@/lib/use-form-status.svelte';
+    import { provideHostForm } from '@/lib/use-form-context';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
     import { useKeyBindings } from '@/lib/use-key-bindings.svelte';
     import { useLiveRecord } from '@/lib/use-live-record.svelte';
@@ -111,6 +112,7 @@
             address: page.url,
         };
     });
+    provideHostForm(store);
     const fields = useFormSelector(store, (form) => form.fields);
     const busy = useFormSelector(store, (form) => form.processing || form.uploading);
     const autosave = useFormSelector(store, (form) => form.autosave);

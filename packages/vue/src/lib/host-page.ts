@@ -1,5 +1,6 @@
 import {
     breadcrumbItems,
+    reportFailure,
     translator,
     type CustomPageProps,
     type HalogenLayoutDetail,
@@ -82,8 +83,8 @@ export async function hostPage(name: string): Promise<Component> {
         let page: CustomPage;
         try {
             page = (await load()).default as CustomPage;
-        } catch (error) {
-            console.error(`halogen: the code of the page ${name} failed to load:`, error);
+        } catch (cause) {
+            reportFailure(new Error(`halogen: the code of the page ${name} failed to load`, { cause }));
             return missingPage(name, true);
         }
         // As Inertia does of a page, so that the props that it doesn't declare stay off its element.

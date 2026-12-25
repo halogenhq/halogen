@@ -1,15 +1,7 @@
-import { directionOf, placeOf, translator, type Auth, type Panel, type Place, type Translator } from '@halogenhq/core';
+import { directionOf, placeOf, translator, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { createContext, use, useMemo, type Context, type ReactNode } from 'react';
 import { useKept } from '@/hooks/use-kept';
-
-export type Locale = {
-    t: Translator;
-    language: string;
-    timeZone: string;
-    formattingLocale: string;
-    direction: 'ltr' | 'rtl';
-};
 
 export const PanelContext = createContext<Panel | null>(null);
 export const AuthContext = createContext<Auth | null>(null);

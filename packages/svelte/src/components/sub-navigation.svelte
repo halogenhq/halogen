@@ -7,7 +7,12 @@
 </script>
 
 <script lang="ts">
-    import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
+    import {
+        watchScrollEdges,
+        type NavigationBadge,
+        type SubNavigationItem,
+        type SubNavigationPosition,
+    } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import Icon from '@/components/icon.svelte';
@@ -21,7 +26,6 @@
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import { useKeptList } from '@/lib/use-kept-list.svelte';
     import { useSelectedTabInView } from '@/lib/use-selected-tab-in-view.svelte';
-    import { watchScrollEdges } from '@/lib/use-table-scrolling.svelte';
 
     // UI SDK's route tabs: each item is a link, the open page selects its own, and the visit that a link starts updates
     // the selection, so the tabs change nothing themselves. Manual activation keeps the arrow keys from starting a visit

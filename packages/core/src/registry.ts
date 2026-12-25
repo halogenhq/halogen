@@ -2,6 +2,7 @@ import { isBuiltinName } from './components';
 import type { AssetModule, RenderHookComponent } from './contract.gen';
 import type { Translator } from './i18n';
 import { placeOf, renderHooksAt } from './render-hooks';
+import { reportFailure } from './report-failure';
 
 // `@halogenhq/core/registry`: the host's components, pages and icons, by the names that the server's custom classes
 // give them. The page's import map resolves it to the panel's own copy, so that the host's asset modules fill the
@@ -111,11 +112,14 @@ export function defineHalogenElement(name: string): Promise<string | undefined> 
             ? element.load().then(
                   () => {
                       if (customElements.get(element.tag)) return element.tag;
-                      console.error(`halogen: the module of ${name} defines no custom element ${element.tag}`);
+                      reportFailure(
+                          new Error(`halogen: the module of ${name} defines no custom element ${element.tag}`),
+                      );
                       return undefined;
                   },
-                  (error: unknown) => {
-                      console.error(`halogen: the module of the custom element ${element.tag} failed to load:`, error);
+                  (cause: unknown) => {
+                      const failure = `halogen: the module of the custom element ${element.tag} failed to load`;
+                      reportFailure(new Error(failure, { cause }));
                       return undefined;
                   },
               )
@@ -173,7 +177,7 @@ function linkStylesheet(href: string): Promise<void> {
     const loading = new Promise<void>((resolve) => {
         link.addEventListener('load', () => resolve());
         link.addEventListener('error', () => {
-            console.error("halogen: an asset module's stylesheet failed to load:", href);
+            reportFailure(new Error(`halogen: an asset module's stylesheet failed to load: ${href}`));
             resolve();
         });
     });
@@ -189,9 +193,9 @@ function loadModule({ url, stylesheets = [] }: AssetModule): Promise<void> {
         module = Promise.all([
             import(/* @vite-ignore */ url).then(
                 () => undefined,
-                (error: unknown) => {
+                (cause: unknown) => {
                     failed.add(url);
-                    console.error('halogen: an asset module failed to load:', url, error);
+                    reportFailure(new Error(`halogen: an asset module failed to load: ${url}`, { cause }));
                 },
             ),
             ...stylesheets.map(linkStylesheet),
@@ -244,7 +248,8 @@ export function describeMissing(t: Translator, name: string, modules: AssetModul
     if (!modules.some((module) => failed.has(module.url)) && !reported.has(name)) {
         reported.add(name);
         const urls = modules.map((module) => module.url).join(', ');
-        console.error(`halogen: no asset module registers ${name}. The panel loads ${urls || 'none'}.`);
+        const failure = `halogen: no asset module registers ${name}. The panel loads ${urls || 'none'}.`;
+        reportFailure(new Error(failure));
     }
     return t('errors.descriptions.module_failed');
 }
