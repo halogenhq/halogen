@@ -49,3 +49,10 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-media-library/go
       plugin: medialibrary.New[medialibrary.CheckUser]
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/media-library
+      plugin: Halogen\MediaLibrary\CheckMediaLibrary::make

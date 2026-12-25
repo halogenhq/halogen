@@ -6,9 +6,10 @@
 @source '../src/*.js';
 
 /*
- * Dims the image around the crop, as the panel's `shadow-scrim` does. Tailwind's shadows register their variables with
+ * Dims the image around the crop, as the panel's image editor does. Tailwind's shadows register their variables with
  * a literal white, which the stylesheets' color rule refuses.
  */
 @utility crop-scrim {
-    box-shadow: 0 0 0 9999px var(--overlay);
+    --crop-scrim: rgb(0 0 0 / 0.5);
+    box-shadow: 0 0 0 9999px var(--crop-scrim);
 }

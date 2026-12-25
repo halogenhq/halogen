@@ -1,6 +1,6 @@
 [package]
 name = "halogen-media-library"
-version = "0.2.0"
+version = "0.3.0"
 description = "Spatie's media library in a Halogen panel: a media field, thumbnails and a Media page."
 readme = "README.md"
 edition = "2024"
@@ -22,7 +22,7 @@ database-sqlite = ["laravel-rust/database-sqlite"]
 s3 = ["laravel-rust/s3", "spatie-laravel-medialibrary/s3"]
 
 [dependencies]
-halogen = { version = "0.6.0", default-features = false }
+halogen = { version = "0.7.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
@@ -34,8 +34,8 @@ tracing = "0.1"
 uuid = "1"
 
 [dev-dependencies]
-halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0"
+halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.7.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 spatie-laravel-package-tools = "0.1.10"

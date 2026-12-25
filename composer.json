@@ -1,0 +1,48 @@
+{
+    "name": "halogen/media-library",
+    "description": "Spatie's media library in a Halogen panel, over spatie/laravel-medialibrary.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "media", "uploads"],
+    "support": {
+        "source": "https://github.com/halogenhq/halogen-media-library"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-medialibrary": "^11.25"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/mcp": "^1.4",
+        "laravel/pint": "^1.33",
+        "laravel/sanctum": "^4.5",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\MediaLibrary\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\MediaLibrary\\Tests\\": "php/tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Halogen\\MediaLibrary\\MediaLibraryServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "vendor-dir": "php/vendor"
+    }
+}

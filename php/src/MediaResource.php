@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\MediaLibrary;
+
+use Halogen\Action\DeleteAction;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Resource;
+use Halogen\Schema\Icon;
+use Halogen\Table\CustomColumn;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use SortDirection;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+/**
+ * The media of every collection of every record. A record's form adds them.
+ *
+ * @extends \Halogen\Resource<Media>
+ */
+final class MediaResource extends Resource
+{
+    public function __construct(private readonly MediaLibrary $plugin)
+    {
+        $this->model = Files::model();
+    }
+
+    /** An application may have a resource of its own at `media`. */
+    public function slug(): string
+    {
+        return 'media-library';
+    }
+
+    public function modelLabel(): string
+    {
+        return __('media');
+    }
+
+    public function pluralModelLabel(): string
+    {
+        return __('media');
+    }
+
+    public function navigationLabel(): string
+    {
+        return $this->plugin->navigationLabel ?? __('Media');
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Images;
+    }
+
+    public function navigationGroup(): ?string
+    {
+        return $this->plugin->navigationGroup;
+    }
+
+    public function cluster(): ?string
+    {
+        return $this->plugin->cluster;
+    }
+
+    public function isScopedToTenant(): bool
+    {
+        return false;
+    }
+
+    public function hasCreatePage(): bool
+    {
+        return false;
+    }
+
+    public function hasEditPage(): bool
+    {
+        return false;
+    }
+
+    public function hasViewPage(): bool
+    {
+        return false;
+    }
+
+    public function recordTitle(Columns $media): Column
+    {
+        return $media->name;
+    }
+
+    public function form(Columns $media): Form
+    {
+        return Form::make([]);
+    }
+
+    public function table(Columns $media): Table
+    {
+        return Table::make([
+            CustomColumn::loaded('preview', MediaLibrary::THUMBNAILS, $this->previews(...))->label(__('Image')),
+            TextColumn::make($media->name)->label(__('Name'))->description($media->file_name)->searchable()->sortable(),
+            TextColumn::make($media->model_type)->label(__('Owner'))->descriptionUsing(fn (Media $one): string => (string) $one->model_id),
+            TextColumn::make($media->collection_name)->label(__('Collection'))->badge(),
+            TextColumn::computed('kind', MediaKind::of(...))->label(__('Type'))->badge(),
+            TextColumn::make($media->size)->label(__('Size'))->divideBy(1024)->numeric(0)->suffix(__(' KB')),
+            TextColumn::computed('conversions', fn (Media $one): array => array_keys(array_filter($one->generated_conversions)))->label(__('Conversions'))->badge()->placeholder(__('None')),
+            // @phpstan-ignore property.notFound (Of Spatie's migration.)
+            TextColumn::make($media->created_at)->label(__('Added'))->since(),
+        ])
+            ->searchable([$media->file_name])
+            ->filters([
+                SelectFilter::make($media->model_type)->label(__('Owner'))->optionsUsing(fn (): array => $this->held('model_type')),
+                SelectFilter::make($media->collection_name)->label(__('Collection'))->optionsUsing(fn (): array => $this->held('collection_name')),
+                SelectFilter::query('kind')->label(__('Type'))->options(array_combine(array_column(MediaKind::cases(), 'value'), array_map(fn (MediaKind $kind): string => $kind->label(), MediaKind::cases())))
+                    ->queryUsing(fn (Builder $query, array $kinds) => MediaKind::from($kinds[0])->narrow($query)),
+            ])
+            ->defaultSort($media->id, SortDirection::Descending)
+            ->recordActions([DownloadMedia::class, RenameMedia::class, RegenerateConversions::class, DeleteAction::make()])
+            ->emptyStateHeading(__('No media'))
+            ->emptyStateDescription(__('The media that a record\'s form uploads show here.'))
+            ->emptyStateIcon(Icon::Images);
+    }
+
+    public function deleteRecord(Model $record): bool
+    {
+        return Files::delete($record);
+    }
+
+    /**
+     * @param  Collection<int, Media>  $page
+     * @return iterable<array-key, list<array{url: string|null, name: string}>>
+     */
+    private function previews(Collection $page): iterable
+    {
+        $links = new Links;
+
+        return $page->toBase()->mapWithKeys(fn (Media $media): array => [$media->id => [['url' => $links->preview($media, $this->plugin->preview), 'name' => $media->name]]]);
+    }
+
+    /** @return array<string> The values of the column that the media have, each its own label. */
+    private function held(string $column): array
+    {
+        return $this->model::query()->distinct()->orderBy($column)->pluck($column, $column)->all();
+    }
+}
