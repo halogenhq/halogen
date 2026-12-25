@@ -1,10 +1,10 @@
-# halogen/media-library
+# Halogen Media Library for Laravel PHP
 
-The media of [spatie/laravel-medialibrary](https://spatie.be/docs/laravel-medialibrary) in a [Halogen](https://github.com/halogenhq/halogen) panel. A field uploads, orders, renames, crops and deletes the media of one collection of a record. Thumbnails show them in a list and on the View page. A Media page lists the media of every collection. The [repository's README](../README.md) says where the languages differ.
+Upload images and files to the records of your [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-medialibrary](https://spatie.be/docs/laravel-medialibrary).
 
-laravel-medialibrary itself stores the files, checks them against the collection, makes the conversions and deletes a record's media with it. The plugin changes none of it.
+## Install
 
-## Installation
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/media-library
@@ -21,7 +21,7 @@ return Panel::make('admin')
     ->plugins([MediaLibrary::make()->navigationGroup('Content')]);
 ```
 
-Then say who sees the Media page, and who changes the media there, with a policy of Spatie's model. Laravel finds none for a package's model by itself, so register yours in a service provider. Without one nobody opens the page:
+Say who may open the Media page and change the files there with a policy of Spatie's model. Register it in a service provider:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -30,11 +30,11 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 Gate::policy(Media::class, MediaPolicy::class);
 ```
 
-The page lists the media of every record, so answer for the application's own staff. `withoutMediaPage()` leaves it out.
+The page lists the files of every record, so allow only your own staff. Without the policy, nobody can open the page.
 
-## The field
+## Define a collection
 
-A collection is what your model adds in Spatie's `registerMediaCollections()`. Its types, its limit and its disk are the field's rules, so they live in one place:
+Define the collection in your model, as [Spatie's documentation](https://spatie.be/docs/laravel-medialibrary) shows. The field follows its types, its limit and its disk:
 
 ```php
 use Spatie\MediaLibrary\HasMedia;
@@ -47,7 +47,9 @@ class Meetup extends Model implements HasMedia
 
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection('photos')->useDisk('public')->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+        $this->addMediaCollection('photos')
+            ->useDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
     }
 
     public function registerMediaConversions(?Media $media = null): void
@@ -57,7 +59,11 @@ class Meetup extends Model implements HasMedia
 }
 ```
 
-The resource names the collection for its field, its column and its entry:
+Always name the types that you accept. A collection without them takes any file.
+
+## Add the field
+
+Name the collection once in the resource, and use it in the form:
 
 ```php
 use Halogen\MediaLibrary\MediaCollection;
@@ -74,7 +80,26 @@ public function form(Columns $meetup): Form
         self::photos()->input($meetup->input('photos'))->label('Photos'),
     ]);
 }
+```
 
+The field takes every setter of a field. Whoever may edit the record may change its files.
+
+| `MediaCollection` | What it does |
+|---|---|
+| `preview('thumb')` | Shows this conversion of each file. Until it's made, an image shows its original |
+| `maxFiles(12)` | Allows at most this many files |
+| `maxSize(2048)` | Allows files of at most this many kilobytes. Spatie's `max_file_size` applies too |
+| `reorderable()` | Lets the user change the order |
+| `imageEditor()` | Lets the user crop an image |
+| `visibility(FileVisibility::Private)` | Serves the files at links that expire, or at permanent URLs |
+
+The model's own `singleFile()` and `onlyKeepLatest()` also limit the field.
+
+A save applies all the changes at once: uploads, names, order, crops and deletions. If the save fails, the uploaded files are removed. A crop changes the conversions and keeps the original, so you can crop again later.
+
+## Show thumbnails
+
+```php
 public function table(Columns $meetup): Table
 {
     return Table::make([TextColumn::make($meetup->title), self::photos()->column('photo_wall', limit: 3)]);
@@ -86,57 +111,48 @@ public function infolist(Columns $meetup): Infolist
 }
 ```
 
-`input()` returns a field with every setter of a field, and the record's policy decides who changes it. A column and an entry check nothing of their own, so give them the field's `visibleFor()`.
+If the field has a `visibleFor`, give the column and the entry the same one.
 
-| `MediaCollection` | What it does |
-|---|---|
-| `preview('thumb')` | Previews each media with the conversion once it exists, and before then with the original of an image |
-| `maxFiles(12)` | Holds at most this many media, kept and new together, below the model's own `onlyKeepLatest()` |
-| `maxSize(2048)` | Takes files of at most this many kilobytes, which the upload checks before Spatie's `max_file_size` |
-| `visibility(FileVisibility::Private)` | Serves the media at links that expire, or at permanent URLs |
-| `reorderable()` | Lets the user reorder the media |
-| `imageEditor()` | Lets the user crop an image |
+## Public and private files
 
-- A save keeps the media that the value names, in its order, renames and crops them, adds the new files and deletes the collection's other media.
-- A media of another record or another collection is refused at its place, as `photos.1`.
-- A save that fails leaves none of its new files behind, and the files that it would delete go once it commits.
-- A crop is Spatie's `manualCrop` manipulation of the media's every conversion. The original stays whole.
-- A `ReplicateAction` copies the media, whose conversions are made again.
-- A program that writes the record through the panel's API or its MCP server orders, renames, crops and deletes the media. It uploads none.
+Files on the disk named `public` are public. Files on any other disk are private. `visibility()` changes this for one collection.
 
-## Private files
+- A public file shows at its disk's URL.
+- A private file shows at a link that expires after thirty minutes, and only people who can see the record get the link. This works on every disk, also on one that can't sign URLs.
 
-The media of the disk named `public` are public, and those of any other disk are private, unless `visibility()` says otherwise. A private media never shows at a permanent URL. Where its disk signs URLs, as S3 and a local disk with `serve` do, a page gets the disk's temporary URL. Elsewhere the plugin's signed route `/media-library/files/{media}` streams it. Both last thirty minutes, and only a page of a user who may see the media has one.
+If the files are on another host, such as S3, allow the host as an image source of the panel.
 
-Spatie's `Media` model adds the permanent `original_url` to its JSON. The panel never sends the model. Mind it in code of your own.
-
-Media on another host, such as S3, needs that host among the panel's image sources.
+Spatie's `Media` model puts the permanent `original_url` in its JSON. The panel never sends the model. Watch for it in your own code.
 
 ## The Media page
 
-It lists the media of every collection at `/admin/media-library`, newest first, with their owner, collection, type, size and conversions, and filters by the first three. The search finds a media by its name or its file's.
+The Media page, at `/admin/media-library`, lists the files of every collection, newest first. You can search by name, and filter by the kind of record, collection and type.
 
-| Action | The policy's method |
+| Action | Your policy's method |
 |---|---|
-| **Download** | `view` |
-| **Rename**, which keeps the file's name | `update` |
-| **Regenerate conversions**, on the queue, three times an hour for a user and a media | `update` |
-| **Delete**, with the files | `delete` |
+| **Download** the original | `view` |
+| **Rename** it. The name of the file on the disk stays the same | `update` |
+| **Regenerate conversions**, at most three times an hour for each user and file | `update` |
+| **Delete** the file | `delete` |
 
 | `MediaLibrary` | What it does |
 |---|---|
-| `navigationGroup('Content')` | Files the page in your sidebar group |
-| `navigationLabel('Files')` | Names its item |
-| `cluster(ContentCluster::class)` | Files it in your cluster instead |
-| `preview('thumb')` | Previews each media with this conversion |
+| `navigationGroup('Content')` | Puts the page in this sidebar group |
+| `navigationLabel('Files')` | Names the page in the sidebar, "Media" by default |
+| `cluster(ContentCluster::class)` | Puts the page in a cluster instead of a group |
+| `preview('thumb')` | Chooses the conversion that the page shows |
 | `withoutMediaPage()` | Leaves the page out |
-| `acrossTenants()` | Lets the page of a panel with tenants list every tenant's media |
+| `acrossTenants()` | Allows the page in a panel with tenants |
 
-Spatie's table says of no media which tenant it belongs to, so a panel with tenants refuses to boot with the page unless you call `acrossTenants()` or `withoutMediaPage()`. A record's field keeps to its record, in a panel with tenants or without.
+## Tenants
+
+A record's files follow the record, so the field and the thumbnails are safe in a panel with tenants.
+
+The Media page isn't split by tenant. A panel with tenants doesn't start until you accept this with `acrossTenants()`, or leave the page out with `withoutMediaPage()`. Accept it only where everyone who can open the page may see the files of every tenant.
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's `lang/<locale>.json`, which comes before the plugin's:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
@@ -144,29 +160,24 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 }
 ```
 
-[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+[`lang/vi.json`](lang/vi.json) lists every text. A text without a translation shows in English.
+
+## Limits
+
+- The panel's API and its MCP server can order, rename, crop and delete a record's files. They can't upload one.
+- A deleted file can't be restored.
+- The components of Media Library Pro aren't included.
 
 ## Compatibility
 
 | halogen/halogen | halogen/media-library |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names. `dist`, `lang` and `resources/js` are what `ui/` builds, so change them there.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=media vendor/bin/phpunit
-```
-
-The tests make small images with PHP's `gd` extension. They run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-media-library/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-media-library/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)
