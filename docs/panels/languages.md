@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A panel speaks :rust[English]:go[English]:php[your application's language] unless you choose another language using the :rust[`locale`]:go[`Locale`]:php[`locale`] method. Vietnamese is included as well, so you only have to name it:
+By default, a panel speaks :rust[English]:go[English]:php[your application's language]. You may choose another language using the :rust[`locale`]:go[`Locale`]:php[`locale`] method. Vietnamese is included as well, so you only have to name it:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/vietnamese]{meta='title="src/admin/mod.rs"'}
 
@@ -23,7 +23,7 @@ A panel speaks :rust[English]:go[English]:php[your application's language] unles
 
 ::include[../../php/examples/shop/docs/app/Languages/Snippets.php#panels/languages/vietnamese]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-For any other language, you [supply the translations](#translations). Each person on your team may also have a language, a time zone and a number format of their own. This page explains how to set each of them.
+For any other language, you [supply the translations](#translations). Each person on your team may also have a language, a time zone and a number format of their own.
 
 Translating the panel is different from translating your records. If your store describes its products in several languages, read about [translatable fields](../forms/translatable-fields.md).
 
@@ -49,7 +49,7 @@ The file holds each message by its key:
 ```
 :::
 
-Each message has a key. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. Words that start with a colon, such as `:count`, stay as they are, because Halogen replaces them with a value.
+Each message has a key. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value.
 
 A message that contains a number has one form for each case of the language. English and Spanish have `one` and `other`. Other languages may have more.
 
@@ -60,7 +60,7 @@ If you'd rather translate the whole panel in one file, use the [`halogen:lang`](
 laravel halogen:lang es
 ```
 
-There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. What you pass to `translations` comes first when both have a message.
+There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. If both have a message, the one you pass to `translations` is used.
 :::
 
 :::go
@@ -70,10 +70,14 @@ If you'd rather translate the whole panel in one file, use the [`halogen:lang`](
 laravel halogen:lang es
 ```
 
-There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. What you pass to `Translations` comes first when both have a message.
+There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. If both have a message, the one you pass to `Translations` is used.
 :::
 
-If a message is missing, the user sees it in English. If a key doesn't exist, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel's test fails], so a typing mistake never goes unnoticed.
+:::php
+If you'd rather translate the whole panel in one file, put the translations in `lang/es.json`. There the key is the English text, as in every JSON language file of Laravel. If both have a message, the one you pass to `translations` is used.
+:::
+
+If a message is missing, the user sees it in English. If a key doesn't exist, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel's test fails], so you notice a typing mistake.
 
 :::rust
 The application also doesn't start if a language of the panel has no messages at all.
@@ -163,11 +167,11 @@ If your team speaks more than one language, list them using :rust[`locales`]:go[
 
 The choice appears when you list at least two. The panel's own language must be one of them. A user may switch at any time without losing what they typed.
 
-The browser remembers the choice in a cookie. To keep it with the user instead, so that it follows them to another computer, save it in :rust[`on_locale_changed`]:go[`OnLocaleChanged`]:php[`onLocaleChanged`] as this example does.
+By default, the browser remembers the choice in a cookie. If it should follow the user to another computer, save it in :rust[`on_locale_changed`]:go[`OnLocaleChanged`]:php[`onLocaleChanged`], as this example does.
 
 ### Deciding the language yourself
 
-The :rust[`locale_with`]:go[`LocaleFunc`]:php[`localeUsing`] method decides the language of each request. :rust[It receives the request and the user, who may be missing on the login page.]:go[It receives the request and the user, who may be missing on the login page.]:php[It receives the request, whose user may be missing on the login page.] In this example, a user's saved language comes first, and the language of their browser second:
+You may decide the language of each request using the :rust[`locale_with`]:go[`LocaleFunc`]:php[`localeUsing`] method. :rust[It receives the request and the user, who may be missing on the login page.]:go[It receives the request and the user, who may be missing on the login page.]:php[It receives the request, whose user may be missing on the login page.] In this example, a user's saved language comes first, and the language of their browser second:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
 
@@ -199,7 +203,9 @@ If you implement `Receives<Database>` for your user model yourself, you may give
 If your user model has a `PreferredLocale` method, as Laravel reads it for a mail, you may leave the option out.
 :::
 
-The texts of these emails are in the [list of messages](../shared/catalog-and-icons.md) under `mail`, so you may [change or translate them](#translations) like any other. The emails for a password reset and for verifying an address are Laravel's own. Write their English text and your translation in your file in the `lang` directory.
+The texts of these emails are in the [list of messages](../shared/catalog-and-icons.md) under `mail`, so you may [change or translate them](#translations) like any other.
+
+The emails for a password reset and for verifying an address are Laravel's own. Write their English text and your translation in your file in the `lang` directory.
 
 ## Translating your own texts
 
@@ -211,7 +217,7 @@ Your panel also has texts that you wrote, such as the label of a column. Write t
 
 ::include[../../php/examples/shop/docs/app/Languages/ProductResource.php#panels/languages/9]{meta='title="app/Admin/ProductResource.php"'}
 
-Their translations live in Laravel's own language files, one JSON file for each language in the `lang` directory. The key is the English text:
+Put their translations in Laravel's own language files, one JSON file for each language in the `lang` directory. The key is the English text:
 
 :::rust
 ```json {title="lang/es.json"}
@@ -251,7 +257,7 @@ Their translations live in Laravel's own language files, one JSON file for each 
 
 That's all. Halogen looks up every label, heading, description and button that you give it, and shows the translation to a user who reads the panel in Spanish. A text without a translation appears in English.
 
-The panel speaks the languages that you name with :rust[`locale`, `locales` or `translations`]:go[`Locale`, `Locales` or `Translations`]:php[`locale`, `locales` or `translations`]. A file in `lang` doesn't add a language to the panel by itself.
+A file in `lang` doesn't add a language to the panel by itself. The panel speaks the languages that you name with :rust[`locale`, `locales` or `translations`]:go[`Locale`, `Locales` or `Translations`]:php[`locale`, `locales` or `translations`].
 
 :::rust
 Laravel finds the `lang` directory at the root of your application.
@@ -265,7 +271,7 @@ Laravel finds the `lang` directory at the root of your application. Run `php art
 Pass the files to your application as `Translations` in `laravel.Options`, as [Laravel's guide](https://laravel.com/go/docs/0.x/localization) shows.
 :::
 
-The name of a model works the same way. Halogen makes "Products" out of "Product", and each of them has a translation of its own in the file.
+You may translate the name of a model in the same way. Halogen makes "Products" out of "Product", and each of them has a translation of its own in the file.
 
 ### Finding what is missing
 
@@ -319,7 +325,7 @@ The first one is the main language. A :rust[`translation_driver`]:go[`Translatio
 
 ## Setting the time zone [#time-zones]
 
-Your database should store times in UTC, and Halogen shows them in :rust[UTC]:go[UTC]:php[the `timezone` of `config/app.php`] unless you choose a zone. You may set one for the whole panel using :rust[`timezone`]:go[`Timezone`]:php[`timezone`]. Write its IANA name, such as `Europe/Madrid`:
+Your database should store times in UTC. By default, Halogen shows them in :rust[UTC]:go[UTC]:php[the `timezone` of `config/app.php`]. You may set another zone for the whole panel using :rust[`timezone`]:go[`Timezone`]:php[`timezone`]. Write its IANA name, such as `Europe/Madrid`:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-1]{meta='title="src/admin/mod.rs"'}
 
@@ -369,7 +375,9 @@ Your own code may need the zone too, such as to say on which day an order was pl
 
 ## Setting the number format [#write-numbers-in-the-readers-locale]
 
-Numbers, prices and dates follow the language of the panel. English writes `1,234.50`, and Spanish writes `1.234,50`. If your team reads the panel in English but writes numbers as in Spain, you may choose the format on its own using :rust[`formatting_locale`]:go[`FormattingLocale`]:php[`formattingLocale`]. It takes a language tag with a hyphen, such as `es-ES`:
+By default, numbers, prices and dates follow the language of the panel. English writes `1,234.50`, and Spanish writes `1.234,50`.
+
+If your team reads the panel in English but writes numbers as in Spain, you may choose the format on its own using :rust[`formatting_locale`]:go[`FormattingLocale`]:php[`formattingLocale`]. It takes a language tag with a hyphen, such as `es-ES`:
 
 ::include[../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/time-zones-6]{meta='title="src/admin/mod.rs"'}
 

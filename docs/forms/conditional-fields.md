@@ -19,17 +19,23 @@ Some fields only matter once another one has a certain value. You may show a fie
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/1]{meta='title="app/Admin/OrderResource.php"'}
 
-The picker appears as soon as someone selects "Shipped" or "Delivered", without a request to the server. When the form is saved, the server checks the same condition again. A field that is hidden saves nothing, so an edit keeps the value the record already has.
+The picker appears as soon as someone selects "Shipped" or "Delivered", without a request to the server. When the form is saved, the server checks the same condition again. A hidden field isn't saved, so an edit keeps the value the record already has.
 
-This page covers three tools. A condition uses the values already in the form. A [live field](#live-fields) asks your server for something the browser doesn't know. You may also [change a value](#transforming-values) as it enters or leaves the form.
+There are three tools on this page:
+
+- A [condition](#writing-a-condition) looks at the values already in the form.
+- A [live field](#live-fields) asks your server for something the browser doesn't know.
+- A [function on the value](#transforming-values) changes it before or after the form.
 
 ## Writing a condition
 
-A condition starts with :rust[`field` and a column of your model]:go[`form.Field` and a pointer to a field of the probe]:php[`field` and a column of your model, which you import with `use function Halogen\Form\field`]. You then call a method that tests its value.
+A condition starts with :rust[`field` and a column of your model]:go[`form.Field` and a pointer to a field of the probe]:php[`field` and a column of your model. Import the function with `use function Halogen\Form\field`]. You then call a method that tests its value.
 
 ### Matching a value
 
-The :rust[`eq`]:go[`Eq`]:php[`eq`] method matches one value, and :rust[`is_in`]:go[`IsIn`]:php[`isIn`] matches any value of a list, as in the introduction. If the field itself holds several values, such as a multiple select, one of them in the list is enough for :rust[`is_in`]:go[`IsIn`]:php[`isIn`]. The :rust[`eq`]:go[`Eq`]:php[`eq`] method compares the whole list, in the same order.
+The :rust[`eq`]:go[`Eq`]:php[`eq`] method matches one value. The :rust[`is_in`]:go[`IsIn`]:php[`isIn`] method matches any value of a list, as in the first example.
+
+If the field itself holds several values, such as a select with several choices, :rust[`is_in`]:go[`IsIn`]:php[`isIn`] holds as soon as one of them is in your list. The :rust[`eq`]:go[`Eq`]:php[`eq`] method compares the whole list, in the same order.
 
 For a toggle or a checkbox, use :rust[`is_true`]:go[`IsTrue`]:php[`isTrue`].
 
@@ -43,7 +49,7 @@ You may check that a field has a value using :rust[`filled`]:go[`Filled`]:php[`f
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/filled]{meta='title="app/Admin/ProductResource.php"'}
 
-The :rust[`blank`]:go[`Blank`]:php[`blank`] method checks the opposite. Spaces alone count as blank, and so does an empty list. A zero and a switch that is off count as filled.
+The :rust[`blank`]:go[`Blank`]:php[`blank`] method checks the opposite. Spaces alone count as blank, and so does an empty list. A zero counts as filled, and so does a switch that is off.
 
 ### Comparing numbers and dates
 
@@ -53,11 +59,11 @@ You may compare a field with a value or with another field. The methods are :rus
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/compare-fields]{meta='title="admin/products.go"'}
 
-:rust[If either value is missing, the comparison doesn't hold, so an empty sale price shows no warning.]:go[If either value is missing, the comparison doesn't hold, so an empty sale price shows no warning.]:php[If either value is missing, the comparison doesn't hold.]
+If either value is missing, the comparison doesn't hold.:rust[ This is why an empty sale price shows no warning.]:go[ This is why an empty sale price shows no warning.]
 
 ### Checking text
 
-You may check how a text begins using :rust[`starts_with`]:go[`StartsWith`]:php[`startsWith`]. :rust[Here only audio products, whose codes start with `AUD-`, have a manual:]:go[Here only audio products, whose codes start with `AUD-`, have a manual:]:php[Here only audio products, whose codes start with `AUD-`, have specifications:]
+You may check how a text begins using :rust[`starts_with`]:go[`StartsWith`]:php[`startsWith`]. Here only audio products, whose codes start with `AUD-`, have :rust[a manual]:go[a manual]:php[specifications]:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/text]{meta='title="src/admin/resources/products.rs"'}
 
@@ -99,7 +105,7 @@ You may also write `!` before a condition instead of calling `not`.
 
 ## Showing or hiding a field
 
-The :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] method shows a field while its condition holds, and :rust[`hidden_when`]:go[`HiddenWhen`]:php[`hiddenWhen`] hides it. In this example, the end of the sale is hidden until the sale has a price:
+The :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] method shows a field while its condition holds. The :rust[`hidden_when`]:go[`HiddenWhen`]:php[`hiddenWhen`] method hides it instead. In this example, the end of the sale is hidden until the sale has a price:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/hidden-when]{meta='title="src/admin/resources/products.rs"'}
 
@@ -110,12 +116,12 @@ The :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] method shows a fi
 If you call one of these methods twice on a field, the last call replaces the first. To check several things, [combine the conditions](#combining-conditions) in one call.
 
 :::warning
-A field can't be shown, hidden or disabled by a condition on itself. Two fields can't depend on each other either. In both cases, the panel doesn't start.
+A condition can't show, hide or disable the field it reads. Two fields can't depend on each other either. In both cases, the panel doesn't start.
 :::
 
 ### Showing several fields together
 
-You don't need to repeat a condition on each field. Put the fields in a [group](layout.md#grouping-fields) and set the condition on the group. A [callout](layout.md#showing-a-callout) and the other parts of a layout take conditions too:
+You don't need to repeat a condition on each field. Put the fields in a [group](layout.md#grouping-fields) and give the group the condition. A [callout](layout.md#showing-a-callout) and the other layouts take conditions too:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/5]{meta='title="src/admin/resources/products.rs" preview="An Active product with a Stock of 4 and Featured on, above a Running low warning."'}
 
@@ -123,11 +129,11 @@ You don't need to repeat a condition on each field. Put the fields in a [group](
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/5]{meta='title="app/Admin/ProductResource.php"'}
 
-If the group is hidden, its fields save nothing and aren't validated. The exception is a field that [keeps its value](#keeping-the-value-of-a-hidden-field).
+While the group is hidden, its fields are neither validated nor saved, except those that [keep their value](#keeping-the-value-of-a-hidden-field).
 
 ### Combining a page and a condition
 
-You may limit a field to certain pages and give it a condition as well. Both must allow it. In this example, the shipping date never appears on the create page:
+You may limit a field to certain pages and give it a condition as well. The field then appears only if both allow it. In this example, the shipping date never appears on the create page:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/7]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -135,11 +141,11 @@ You may limit a field to certain pages and give it a condition as well. Both mus
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/7]{meta='title="app/Admin/OrderResource.php"'}
 
-The [fields page](fields.md#showing-a-field-on-particular-pages) covers :rust[`hidden_on` and `visible_on`]:go[`HiddenOn` and `VisibleOn`]:php[`hiddenOn` and `visibleOn`].
+For :rust[`hidden_on` and `visible_on`]:go[`HiddenOn` and `VisibleOn`]:php[`hiddenOn` and `visibleOn`], see the [fields page](fields.md#showing-a-field-on-particular-pages).
 
 ### Keeping the value of a hidden field
 
-By default, a hidden field reads as empty in other conditions and isn't saved. The same is true of a disabled field. To validate and save its value anyway, use :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:php[`dehydratedWhenHidden`]:
+By default, a hidden field isn't saved, and other conditions read it as empty. The same is true of a disabled field. To validate and save a hidden field anyway, use :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:php[`dehydratedWhenHidden`]:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/6]{meta='title="src/admin/resources/products.rs"'}
 
@@ -147,7 +153,7 @@ By default, a hidden field reads as empty in other conditions and isn't saved. T
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/6]{meta='title="app/Admin/ProductResource.php"'}
 
-This applies to a field that a condition hides. If the page or a policy hides the field, or if it's disabled, its value still isn't saved.
+This only applies to a field that a condition hides. If the page or a policy hides the field, or if it's disabled, its value still isn't saved.
 
 ## Requiring or disabling a field
 
@@ -159,7 +165,9 @@ You may require a value while a condition holds using :rust[`required_when`]:go[
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/3]{meta='title="app/Admin/OrderResource.php"'}
 
-If the condition only compares one field with one value, :rust[`required_if`]:go[`RequiredIf`]:php[`requiredIf`] is shorter. See [validation](validation.md#validation-rules) for it and similar rules. If you use both on one field, call :rust[`required_when`]:go[`RequiredWhen`]:php[`requiredWhen`] first. It replaces the conditions set before it, while the shorter methods add to them.
+If the condition only compares one field with one value, :rust[`required_if`]:go[`RequiredIf`]:php[`requiredIf`] is shorter. You may read about it and similar rules on the [validation](validation.md#validation-rules) page.
+
+If you use both on one field, call :rust[`required_when`]:go[`RequiredWhen`]:php[`requiredWhen`] first. It replaces the conditions set before it, while the shorter methods add to them.
 
 To keep a value as it is, use :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`]. Here the shipping method can't change once the parcel has left:
 
@@ -169,7 +177,7 @@ To keep a value as it is, use :rust[`disabled_when`]:go[`DisabledWhen`]:php[`dis
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/disabled-when]{meta='title="app/Admin/OrderResource.php"'}
 
-The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column must have a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
+The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column needs a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
 
 ### Locking the whole form
 
@@ -181,11 +189,11 @@ You may also call :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] 
 
 ::include[../../php/examples/shop/docs/app/Forms/Locked/OrderResource.php#forms/expressions/9]{meta='title="app/Admin/OrderResource.php"'}
 
-This condition reads the saved record rather than what someone types, and only on the edit page. While it holds, the page has no Save button and the server refuses an update. If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.
+This condition reads the saved record, not what someone types, and only on the edit page. While it holds, the page has no Save button and the server refuses an update. To tell your team why, [lock the form from the resource](../resources/editing-records.md#locking-the-form) instead.
 
 ## Options that depend on another field [#dependent-options]
 
-A select may load its options from the value of another field. The [select page](select.md#options-that-depend-on-another-field) shows how to do this with :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`]. If the options are records, your function may query them. This one returns the categories under another category:
+A select may load its options from the value of another field, using :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] as shown on the [select page](select.md#options-that-depend-on-another-field). If the options are records, your function may query them. This one returns the categories under another category:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/dependent_options.rs#forms/expressions/dependent-options-2]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -193,13 +201,13 @@ A select may load its options from the value of another field. The [select page]
 
 ::include[../../php/examples/shop/docs/app/Subcategories.php#forms/expressions/dependent-options-2]{meta='title="app/Admin/CategoryResource.php"'}
 
-Halogen loads the options again when the parent field changes, and clears a choice that isn't among them. If the parent is empty, it doesn't call your function and offers nothing. When the form is saved, the server checks that the choice belongs to the parent.
+When the other field changes, Halogen loads the options again and clears a choice that isn't among them. While the other field is empty, your function isn't called and there are no options. When the form is saved, the server checks the choice again.
 
-You may depend on several fields. :rust[Pass a tuple of up to four columns, and your function receives a tuple of their values.]:go[Pass them after the function, which receives their values as strings in the same order.]:php[Pass up to three columns after the function, which receives their values as strings in the same order.]
+You may depend on several fields. :rust[Pass a tuple of up to four columns, and your function receives a tuple of their values.]:go[Pass them after the function, which receives their values as strings in the same order.]:php[Pass their columns after the function, which receives their values as strings in the same order.]
 
 ## Asking the server for a value [#live-fields]
 
-A condition can't look something up in your database. For that, pass a function to :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`], which runs on the server each time someone changes the field. In this example, choosing a customer fills in the country they live in:
+A condition can't look something up in your database. For that, pass a function to :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`]. It runs on the server each time someone changes the field. In this example, choosing a customer fills in the country they live in:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/live-fields-1]{meta='title="src/admin/resources/orders.rs" preview="Ethan Carter chosen as the Customer, with United States filled in below as the Shipping country."'}
 
@@ -209,11 +217,11 @@ A condition can't look something up in your database. For that, pass a function 
 
 Your function receives the form as it is on the screen. Read a field with :rust[`get`]:go[`Get`]:php[`get`] and change one with :rust[`set`]:go[`Set`]:php[`set`]. Nothing is saved until someone submits the form, and they may still change what you filled in.
 
-Your function can read the fields the user may see and change the ones they may edit. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
+Your function can only read the fields that the user may see, and only change those they may edit. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
 
 ### Choosing when the request is sent
 
-By default, the form sends a request at each change:rust[, as `live` does]:go[, as `Live` does]. For a text input, this means one for every character. You may wait until someone stops typing using :rust[`live_debounced`]:go[`LiveDebounced`]:php[`liveDebounced`]:
+By default, the form sends a request at each change. For a text input, this means one for every character. You may wait until someone stops typing using :rust[`live_debounced`]:go[`LiveDebounced`]:php[`liveDebounced`]:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/live-fields-2]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -221,7 +229,7 @@ By default, the form sends a request at each change:rust[, as `live` does]:go[, 
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/live-fields-2]{meta='title="app/Admin/OrderResource.php"'}
 
-Or, use :rust[`live_on_blur`]:go[`LiveOnBlur`]:php[`liveOnBlur`] to send it when they leave the field, as in the next example.
+To send the request when they leave the field, use :rust[`live_on_blur`]:go[`LiveOnBlur`]:php[`liveOnBlur`], as in the next example.
 
 ### Changing how a field appears
 
@@ -233,17 +241,19 @@ Your function may also change other fields on the page. In this example, a parce
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/live-state]{meta='title="app/Admin/OrderResource.php"'}
 
+There are four methods for this:
+
 - :rust[`set_options`]:go[`SetOptions`]:php[`setOptions`] replaces the options that a select shows.:go[ Pass each one as a `schema.SelectOption`.]:php[ Pass each label by its value.]
 - :rust[`set_hidden`]:go[`SetHidden`]:php[`setHidden`] hides a field.
 - :rust[`set_disabled`]:go[`SetDisabled`]:php[`setDisabled`] disables a field.
 - :rust[`set_required`]:go[`SetRequired`]:php[`setRequired`] adds the asterisk.
 
-Pass `false` to the last three to undo an earlier call. The field's own conditions still apply, so this can't show a field that :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] hides.
+Pass `false` to the last three to undo an earlier call. A field's own conditions still apply, so you can't show a field that :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] hides.
 
-:rust[If the create and edit pages should behave differently, call `operation` to find out which one is open.]:go[If the create and edit pages should behave differently, call `Operation` to find out which one is open.]:php[If the create and edit pages should behave differently, read `operation` to find out which one is open.]
+If the create and edit pages should behave differently, :rust[call `operation`]:go[call `Operation`]:php[read `operation`] to find out which one is open.
 
 :::warning
-These four methods only change the page. When the form is saved, Halogen checks the field's own options, rules and conditions. If a value must be refused, also add a condition or a [rule](validation.md) to the field.
+These four methods only change the page. When the form is saved, Halogen checks the field's own options, rules and conditions. To refuse a value, also give the field a condition or a [rule](validation.md).
 :::
 
 ### Filling a field in a repeater
@@ -257,12 +267,12 @@ Inside a [repeater](repeater.md), your function receives the item that changed. 
 ::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/live-fields-3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::php
-In the function, a column of the item reads and sets the field of that item.
+Use the columns of the item, as the example does, to read and set the fields of that item.
 :::
 
 ### Filling a field in an action
 
-Live fields work in the form of an [action](../actions/modals.md) too. In this example, choosing UPS starts the tracking number with `1Z`:
+Live fields also work in the form of an [action](../actions/modals.md). In this example, choosing UPS starts the tracking number with `1Z`:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/live-fields-4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 
@@ -284,11 +294,13 @@ You may test the function without a browser. Set a value and check what the form
 
 ## Changing a value before or after the form [#transforming-values]
 
-Sometimes the form should show or save a value in another way than someone typed it. By default, Halogen trims the text of every field except a password, and you may [turn that off](text-input.md#cleaning-text-before-validation).:rust[ A text input may also remove characters, which happens before trimming.]:go[ A text input may also remove characters, which happens before trimming.] It may [follow another field](text-input.md#filling-one-field-from-another) until someone edits it. For anything else, use one of these methods.
+Sometimes the column should hold something else than what someone typed. For example, you may save an email address in lowercase or a weight in grams.
+
+A few common changes have a method of their own. Halogen [trims text](text-input.md#cleaning-text-before-validation) by default, and a text input may also remove characters or [follow another field](text-input.md#filling-one-field-from-another). For anything else, use one of these methods.
 
 ### Before validation
 
-Use :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] when the rules should check the changed value. This example converts the email address to lowercase before checking whether another customer uses it:
+Use :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] when the rules should check the changed value. This example puts the email address in lowercase before it checks whether another customer uses it:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/transforming_values.rs#forms/expressions/transforming-values-4]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -296,11 +308,11 @@ Use :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUs
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/transforming-values-4]{meta='title="app/Admin/CustomerResource.php"'}
 
-The value isn't validated yet, so your function receives it as :rust[JSON]:go[`any`]:php[`mixed`] and should return what it doesn't recognize. :go[This method isn't available on a field that holds a list or a relationship.]
+The value isn't validated yet when your function receives it as :rust[JSON]:go[`any`]:php[`mixed`], so return anything you don't recognize as it is.:go[ This method isn't available on a field that holds a list or a relationship.]
 
 ### After validation
 
-Use :rust[`mutate_dehydrated_state_with`]:go[`MutateDehydratedStateFunc`]:php[`mutateDehydratedStateUsing`] to change a valid value just before it's saved.:rust[ It receives the type of the column.]:go[ It receives the type of the column.] Here a name keeps one space between its words:
+Use :rust[`mutate_dehydrated_state_with`]:go[`MutateDehydratedStateFunc`]:php[`mutateDehydratedStateUsing`] to change a valid value just before it's saved.:rust[ Your function receives the type of the column.]:go[ Your function receives the type of the column.] Here a name keeps one space between its words:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/transforming_values.rs#forms/expressions/transforming-values-5]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -310,7 +322,7 @@ Use :rust[`mutate_dehydrated_state_with`]:go[`MutateDehydratedStateFunc`]:php[`m
 
 ### When the form opens
 
-Use :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`] to change the saved value before the page shows it. :rust[It also receives the type of the column, and it runs on the default of a create form:]:go[It also receives the type of the column, and it runs on the default of a create form:]:php[It receives the value as the form holds it, such as the text of a date:]
+Use :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`] to change the saved value before the page shows it. :rust[Your function also receives the type of the column. It runs on the default of a create form too:]:go[Your function also receives the type of the column. It runs on the default of a create form too:]:php[Your function receives the value as the form holds it, such as the text of a date:]
 
 ::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs" preview="A SKU input displaying AUD-1001 in capitals."'}
 
@@ -319,16 +331,16 @@ Use :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/index/form-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-Your function must take and return the type of the column, or the panel doesn't start. The same is true of `mutate_dehydrated_state_with`.
+This function and the one of `mutate_dehydrated_state_with` must take and return the type of the column, or the panel doesn't start.
 :::
 
 :::go
-Your function must take and return the type of the column, or the panel doesn't start. The same is true of `MutateDehydratedStateFunc`.
+This function and the one of `MutateDehydratedStateFunc` must take and return the type of the column, or the panel doesn't start.
 :::
 
 ### Showing another unit
 
-If the form shows a value in another unit, convert it both ways. The :rust[`format_state_with`]:go[`FormatStateFunc`]:php[`formatStateUsing`] method converts the saved value for the page, and :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] turns it back. This form shows kilograms and saves grams:
+If the form shows a value in another unit, convert it both ways. The :rust[`format_state_with`]:go[`FormatStateFunc`]:php[`formatStateUsing`] method converts the saved value for the page, and :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] converts it back. This form shows kilograms and saves grams:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/transforming_values.rs#forms/expressions/transforming-values-7]{meta='title="src/admin/resources/parcels.rs"'}
 
@@ -360,7 +372,7 @@ These methods use a condition or change a value:
 | Visibility | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Show or hide a field or a layout. |
 | Hidden value | `dehydrated_when_hidden` | `DehydratedWhenHidden` | `dehydratedWhenHidden` | Save a field that a condition hides. |
 | Required | `required_when` | `RequiredWhen` | `requiredWhen` | Require a value. |
-| Disabled | `disabled_when` | `DisabledWhen` | `disabledWhen`, `formLocked` | Disable a field, or lock the form. |
+| Disabled | `disabled_when` | `DisabledWhen` | `disabledWhen` | Disable a field or the whole form. |
 | Before validation | `dehydrate_state_with` | `DehydrateStateFunc` | `dehydrateStateUsing` | Change what the rules check. |
 | After validation | `mutate_dehydrated_state_with` | `MutateDehydratedStateFunc` | `mutateDehydratedStateUsing` | Change what is saved. |
 | On opening | `after_state_hydrated` | `AfterStateHydrated` | `formatStateUsing` | Change the saved value first. |

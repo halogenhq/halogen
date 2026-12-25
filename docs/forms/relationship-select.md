@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A relationship select lets your team choose a record of another model, such as the customer of an order. :rust[Pass the foreign key and the column to show as the label to `Select::relationship`:]:go[Create a select on the foreign key, then pass the relationship and the column to show as the label to the `Relationship` method:]:php[Pass the column to show as the label, through the relationship, to `Select::relationship`:]
+A relationship select lets your team choose a record of another model, such as the customer of an order. :rust[Pass the foreign key and the column to show as the label to `Select::relationship`:]:go[Create a select on the foreign key, then pass the relationship and the column to show as the label to the `Relationship` method:]:php[Go through the relationship to the column to show as the label, and pass it to `Select::relationship`:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select offering Ethan Carter, who is chosen, Hugo Fontaine and Poppy Turner."'}
 
@@ -23,17 +23,17 @@ A relationship select lets your team choose a record of another model, such as t
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/1]{meta='title="app/Admin/OrderResource.php"'}
 
-Your team sees the customers' names, and the chosen customer's key is saved in `customer_id`.
+Your team sees the customers' names, and the key of the chosen one is saved in `customer_id`.
 
-The options load when someone opens the list. As they type, Halogen searches the records on the server, so a relationship select works with large tables too. The list loads 50 records at a time, and more when someone scrolls to the end of it.
+The options load when someone opens the list. As they type, Halogen searches the records on the server, so large tables work too. The list loads 50 records at a time, and more as someone scrolls to its end.
 
-For options that aren't records, use a plain [select](select.md). A relationship select has the same methods for its [placeholder and messages](select.md#customizing-the-empty-state), its [search delay](select.md#changing-the-search-delay) and its [icons and text beside the field](select.md#adding-text-or-an-icon-beside-the-field).
+For options that aren't records, use a plain [select](select.md). Both have the same methods for the [placeholder and messages](select.md#customizing-the-empty-state), the [search delay](select.md#changing-the-search-delay) and the [icons and text beside the field](select.md#adding-text-or-an-icon-beside-the-field).
 
 ### Which records appear
 
-The related model needs a [resource](../resources/index.md) in the same panel. If it has none, the panel doesn't start.
+The related model needs a [resource](../resources/index.md) in the same panel, or the panel doesn't start.
 
-The select offers the records that this resource lets the user list. It follows the resource's query and its :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] [policy](../users/policies.md). When the form is saved, Halogen checks that the chosen record is one of them. A record that was already chosen may stay, even if the user can't list it.
+The select offers the records that this resource lets the user list. It follows the resource's query and its :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] [policy](../users/policies.md). When the form is saved, the server checks that the chosen record is one of them. A record that was already chosen may stay, even if the user can't list it.
 
 ## Setting a default record
 
@@ -45,9 +45,7 @@ You may choose a record in advance on the create page by passing its key to the 
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/default]{meta='title="app/Admin/ProductResource.php"'}
 
-The page shows the record's label at once, before anyone opens the list.
-
-If the default depends on who is creating the record, pass a function that returns the key to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. It works as it does for a [select](select.md#setting-a-default-option).
+If the default depends on who is creating the record, pass a function that returns the key to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`], as you would for any [select](select.md#setting-a-default-option).
 
 ## Many-to-many relationships
 
@@ -59,13 +57,13 @@ To choose several records through a join table, use :rust[`Select::belongs_to_ma
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/4]{meta='title="app/Admin/ProductResource.php"'}
 
-When the form is saved, Halogen adds and removes rows in the join table to match the selection. This happens in the same transaction as the record, so a failure undoes both.
+When the form is saved, Halogen adds and removes rows in the join table to match the choice. It does this in the same transaction as the record, so a failure undoes both.
 
-If you have a short list of records, you may show them all as a [checkbox list](checkbox-list.md#choosing-related-records) instead. To let your team fill in columns of each join row, use a [repeater](repeater.md).
+For a short list of records, you may show them all as a [checkbox list](checkbox-list.md#choosing-related-records) instead. To let your team fill in columns of each join row, use a [repeater](repeater.md#editing-a-join-table).
 
 ### Limiting the number of records
 
-You may set how many records your team must select, and how many they may select, using the :rust[`min_items`]:go[`MinItems`]:php[`minItems`] and :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`] methods:
+You may set how many records your team must choose using :rust[`min_items`]:go[`MinItems`]:php[`minItems`], and how many they may choose using :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/max-items]{meta='title="src/admin/resources/products.rs"'}
 
@@ -73,9 +71,9 @@ You may set how many records your team must select, and how many they may select
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/max-items]{meta='title="app/Admin/ProductResource.php"'}
 
-A form with nothing selected sends an empty list, which is below the minimum, so Halogen refuses it. The minimum is only skipped when a request leaves the field out or sends `null`.
+If nothing is chosen, the form sends an empty list, and the server refuses it when there is a minimum. The minimum is only skipped when a request leaves the field out or sends `null`.
 
-A request may hold 500 keys at most. :rust[You may [change this limit](select.md#limiting-the-size-of-a-request) as you would for any select.]:go[You may [change this limit](select.md#limiting-the-size-of-a-request) as you would for any select.]:php[You may [change this limit](select.md#limiting-the-size-of-a-request) as you would for any select.]
+By default, a request may hold 500 keys. You may [change this limit](select.md#limiting-the-size-of-a-request) as you would for any select.
 
 ### Saving values to the join table
 
@@ -87,7 +85,7 @@ Your join table may have columns of its own. If the form should always write the
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/pivot-data]{meta='title="app/Admin/ProductResource.php"'}
 
-Halogen writes these values to the rows that it adds and to the rows that it keeps.
+Halogen writes these values to the rows it adds and to the rows it keeps.
 
 ## Limiting the records [#limit-the-choices]
 
@@ -99,9 +97,9 @@ You may offer only some of the records using the :rust[`query_with`]:go[`QueryFu
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/6]{meta='title="app/Admin/OrderResource.php"'}
 
-The same query applies when the form is saved, so nobody can submit another record by hand.
+The same query applies when the form is saved, so the server refuses any other record.
 
-If your query orders the records, the list follows that order. Records that are equal in it, and all records by default, appear in the order of the label's column.
+By default, the records are in the order of the label's column. If your query orders them, the list follows that order.
 
 ### Leaving out the record being edited
 
@@ -125,13 +123,13 @@ By default, the search looks in the column that you show as the label. You may s
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/7]{meta='title="app/Admin/OrderResource.php"'}
 
-These columns replace the label's column, so add it to the list if your team should still search by name. :rust[To search columns of different types, call the method again for each type.]
+These columns replace the label's, so add that one to the list if your team should still search by it.:rust[ To search columns of different types, call the method once for each type.]
 
 ## Customizing the options
 
 ### Changing the label
 
-One column may not be enough to tell two records apart. You may build the label yourself using the :rust[`option_label_with`]:go[`OptionLabelFunc`]:php[`optionLabelUsing`] method:
+If one column can't tell two records apart, you may build the label yourself using the :rust[`option_label_with`]:go[`OptionLabelFunc`]:php[`optionLabelUsing`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select with each customer’s email in brackets after the name."'}
 
@@ -175,7 +173,7 @@ By default, the options load when someone opens the list. You may load them with
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/preload]{meta='title="app/Admin/OrderResource.php"'}
 
-The list then opens without a wait, but the page makes one more request each time it is shown.
+The list then opens without a wait, but the page makes one more request each time someone opens it.
 
 The list holds 50 records at a time. You may change this number using the :rust[`options_limit`]:go[`OptionsLimit`]:php[`optionsLimit`] method:
 
@@ -209,13 +207,13 @@ The full form may be more than your team needs at that moment. You may ask for f
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/13]{meta='title="app/Admin/OrderResource.php"'}
 
-Each field must also be in the related resource's own form. If one isn't, the panel doesn't start.
+Each field must also be in the related resource's own form, or the panel doesn't start.
 
-Include every field that a record can't be created without. :rust[Halogen doesn't check this when the panel starts, so a missing one only shows as an error when someone saves the form.]:go[If one is missing, the panel doesn't start.]:php[If one is missing, the panel doesn't start.]
+Include every field that a new record needs. :rust[Halogen doesn't check this when the panel starts, so your team only sees the error when they save the form.]:go[If one is missing, the panel doesn't start.]:php[If one is missing, the panel doesn't start.]
 
 ### Editing the chosen record
 
-You may also let your team correct the chosen record using the :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] method. This adds a button with a pencil inside the field:
+You may also let your team correct the chosen record using the :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] method. It adds a pencil button inside the field:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs" preview="An order’s Edit page with a pencil button inside the Customer select, where Ethan Carter is chosen."'}
 
@@ -223,11 +221,11 @@ You may also let your team correct the chosen record using the :rust[`edit_optio
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/14]{meta='title="app/Admin/OrderResource.php"'}
 
-The button opens the related resource's form. Saving it works as it does on that resource's own edit page, with the same validation and hooks. The label in the select then changes to match.
+The button opens the form of the related resource. Saving it works as it does on that resource's own edit page, with the same validation and hooks. The label in the select then changes to match.
 
 The button appears for users who may list the related records. To open the form and save it, they must also be allowed to update the chosen record.
 
-A select of several records can't have this button, since it can't tell which record to edit. :rust[The code doesn't compile.]:go[The panel doesn't start.]:php[The panel doesn't start.]
+A select of several records can't have this button. :rust[The code doesn't compile.]:go[If it does, the panel doesn't start.]:php[If it does, the panel doesn't start.]
 
 :::warning
 These methods only work in the form of a resource. The panel doesn't start if you use them in an action, a relation manager, a page or a dashboard.
@@ -243,9 +241,9 @@ A name isn't always enough to find the right record. You may let your team choos
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/15]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[Pass the related resource as the type.] The button opens the table in a window, with its columns, search, sorting, filters and tabs. The table only lists the records that the select offers, and it leaves out the resource's actions. The button only appears for users who may list those records.
+:rust[Pass the related resource as the type. ]The button opens the table in a window, with its columns, search, sorting, filters and tabs. The table only lists the records that the select offers, and it leaves out the resource's actions. The button only appears for users who may list those records.
 
-Your team may still search in the select itself. Unlike the forms above, the table also works in the form of a [relation manager](../resources/managing-relationships.md).
+Your team may still search in the select itself. Unlike the two forms above, the table also works in the form of a [relation manager](../resources/managing-relationships.md).
 
 ## Tree selects [#tree-selects]
 
@@ -265,11 +263,9 @@ By default, the tree opens the branches that lead to the chosen record. You may 
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/tree-selects-3]{meta='title="app/Admin/ProductResource.php"'}
 
-A tree loads its records at once, up to 1,000 of them, and it has no search. For more records than that, use a relationship select.
+A tree loads its records at once, up to 1,000 of them, and it has no search. If you have more, use a relationship select.
 
-You may limit the records of a tree with :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
-
-The table of the related resource still shows its records as a flat list.
+You may limit the records of a tree using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
 
 ## Choosing between several models [#morph-to-select]
 
@@ -289,7 +285,7 @@ List both models in the `Morphs` option of your application, so Laravel can find
 Give both models a short name with `Relation::morphMap` in a service provider, as in `['product' => Product::class]`. Without one, Laravel stores the full name of the class.
 :::
 
-You may edit both columns with one field. Your team chooses the type first, then a record of that type. :rust[Pass the two columns to `MorphToSelect::new` with a `MorphToSelectType` for each model:]:go[Pass the relationship to `form.NewMorphToSelect` with a `form.NewMorphToSelectType` for each model:]:php[Pass the relationship to `MorphToSelect::make` with a `MorphType` for each model:]
+You may edit both columns of the relationship with one field. Your team chooses the type first, then a record of that type. :rust[Pass the two columns to `MorphToSelect::new` with a `MorphToSelectType` for each model:]:go[Pass the relationship to `form.NewMorphToSelect` with a `form.NewMorphToSelectType` for each model:]:php[Pass the relationship to `MorphToSelect::make` with a `MorphType` for each model:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-banner-form]{meta='title="src/admin/resources/banners.rs" preview="An Opens field with Product chosen as the type and Aria Wireless Headphones as the record."'}
 
@@ -299,7 +295,7 @@ You may edit both columns with one field. Your team chooses the type first, then
 
 Each type takes the column to show as the label of its records. When someone changes the type, the chosen record is cleared.
 
-Each model needs a resource in the panel, and the field follows the [same rules](#which-records-appear) as any relationship select.
+Each model needs a resource in the panel, and the field follows the [same rules](#which-records-appear) as any relationship select. You may add each model once.:rust[ A field takes up to 32 types.]
 
 :::rust
 If either column can't be null, the field is required without calling `required`. If both can be null, your team may leave both empty, but not only one.
@@ -310,16 +306,14 @@ If either column can't be null, the field is required without calling `Required`
 :::
 
 :::php
-If the columns can't be null, call `required`. If both can be null, call `nullable`. Your team may then leave both empty, but not only one.
+By default, your team must choose a record. If both columns can be null, call `nullable`. Your team may then leave both empty, but not only one.
 :::
 
-You may add each model once. :rust[A field takes up to 32 types.]
-
-The field also has methods from the [fields page](fields.md) that set its label and placeholder, require it, disable it, hide it or place it in the grid.
+The field also has the methods from the [fields page](fields.md) that set its label and placeholder, require it, disable it, hide it or place it in the grid.
 
 ### Customizing each type
 
-By default, the label of a type comes from the model's morph name, so `blog_post` becomes "Blog post". You may change this using the :rust[`label`]:go[`Label`]:php[`label`] method of the type. Each type also has its own query, search columns and options:
+By default, the label of a type comes from the model's morph name, so `blog_post` becomes "Blog post". You may change it using the :rust[`label`]:go[`Label`]:php[`label`] method of the type. Each type also has its own query, search columns and options:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-active-products]{meta='title="src/admin/resources/banners.rs" preview="A field with Catalog product chosen, open on three products with a product code under each name."'}
 
@@ -327,7 +321,7 @@ By default, the label of a type comes from the model's morph name, so `blog_post
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/morph-to-select-active-products]{meta='title="app/Admin/BannerResource.php"'}
 
-A type takes the same methods as a relationship select for [labels, descriptions and images](#customizing-the-options) and for the [number of records](#loading-the-options) to load.
+A type has the same methods as a relationship select for [labels, descriptions and images](#customizing-the-options) and for the [number of records](#loading-the-options) to load.
 
 You may also let your team create, edit or choose the records of a type in a window:
 
@@ -343,7 +337,7 @@ Here, `table_select` doesn't take a resource, since the type already names the m
 
 ### Using the field in a repeater
 
-You may use the field in a [repeater](repeater.md) too. Its types can't open forms or tables there, so leave out those methods. :rust[Put both columns on the item]:go[Put both columns on the item]:php[The items are related records, and their model has the relationship]:
+You may use the field in a [repeater](repeater.md) too. Its types can't open forms or tables there, so leave out those methods. :rust[Put both columns on the item:]:go[Put both columns on the item:]:php[The items must be related records whose model has the relationship:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-carousel-model]{meta='title="src/models/carousel.rs"'}
 
@@ -367,7 +361,7 @@ The items of a JSON column can't hold this field, since they have no relationshi
 
 ## Available methods
 
-This table lists every method on this page. A relationship select also has the [methods that all fields share](fields.md).
+A relationship select also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

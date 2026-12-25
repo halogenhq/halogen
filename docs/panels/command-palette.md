@@ -17,7 +17,9 @@ api:
 
 The command palette is a search box over the whole panel. Your team opens it with `Ctrl+K`, or `Cmd+K` on a Mac. From there they may open any page of the menu, find a record or create one, without touching the mouse.
 
-Every panel has it, so there is nothing to turn on. To find records too, a resource must [allow global search](../resources/global-search.md). Once one does, or once you add a [provider](#searching-somewhere-else), you may change the keys that open the palette and how fast it searches:
+Every panel has it, so there is nothing to turn on. To find records too, a resource must [allow global search](../resources/global-search.md).
+
+If a resource does, or if you add a [provider](#searching-somewhere-else), you may change the keys that open the palette and how fast it searches:
 
 ::include[../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/1]{meta='title="src/admin/mod.rs"'}
 
@@ -36,11 +38,13 @@ Type the name of a page or of its group in the sidebar, and press `Enter` to ope
 - **The tenant menu**, also once the user types: the user's other tenants, your links and actions, and the tenant's profile and billing.
 - **Help**, which opens the [list of keyboard shortcuts](#keyboard-shortcuts).
 
-A resource without a create page isn't under **Create**. You remove the page with :rust[`without_create_page`]:go[`WithoutCreatePage`]:php[`hasCreatePage`]. A resource nested under another isn't there either, since its records need a parent first. If a resource creates its records in a dialog, the palette opens that dialog. If the user is on its list already, their search and filters stay.
+If a resource creates its records in a dialog, **Create** opens that dialog. If the user is on its list already, their search and filters stay.
+
+Two kinds of resource aren't under **Create**: one without a create page, which you remove with :rust[`without_create_page`]:go[`WithoutCreatePage`]:php[`hasCreatePage`], and one nested under another, since its records need a parent first.
 
 ## Changing the keys
 
-By default, `Ctrl+K` or `Cmd+K` opens the palette. The :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`] method replaces it with one or more others, as in the example above. The top bar shows the first one.
+By default, `Ctrl+K` or `Cmd+K` opens the palette. You may replace this with one or more other keys using the :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`] method, as in the example above. The top bar shows the first one.
 
 :::rust
 You write a key as a `KeyBinding`, which is explained [below](#key-bindings). You need at least one, or the application doesn't start.
@@ -58,7 +62,7 @@ You write a key as a `KeyBinding`, which is explained [below](#key-bindings).
 
 ### Waiting before a search
 
-The palette waits until the user stops typing for half a second, then searches. If your search is fast, you may shorten that using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds]. You may wait five seconds at most.
+By default, the palette searches once the user has stopped typing for half a second. If your search is fast, you may shorten that using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds]. You may wait five seconds at most.
 
 ### Choosing what is found
 
@@ -121,8 +125,9 @@ Two actions on the same page can't share a shortcut. :rust[Halogen checks this w
 
 - `?`, and `Ctrl` or `Cmd` with `K`, `J` or `B`.
 - `Ctrl+S` or `Cmd+S` on a create or edit page.
-- `J` and `K` on an edit or view page, which open the next and the previous record. If the resource turns off [record navigation](../resources/record-pages.md), its actions may use them.
 - `Enter` alone or with `Shift`, because it also presses the selected button.
+
+On an edit or view page, `J` and `K` open the next and the previous record. :rust[Halogen refuses them there too]:go[Halogen refuses them there too]:php[Halogen doesn't check these two, so don't use them there], unless the resource turns off [record navigation](../resources/record-pages.md).
 
 An action on [several selected records](../actions/bulk-actions.md) can't have a shortcut.
 
@@ -157,6 +162,8 @@ These come with every panel. On a Mac, use `Cmd` in place of `Ctrl`:
 Letters and digits follow their place on the keyboard, so they work the same on every layout. The `?` follows the character that is typed.
 
 ## Available methods
+
+These methods change the palette and give actions a shortcut.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
