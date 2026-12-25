@@ -13,7 +13,7 @@ prerequisites:
 
 ## Introduction
 
-With OAuth, a user connects an app to your panel in their browser. The app sends them to your panel, where they log in and choose what it may do. The app then receives a token, and the user never copies one. AI apps such as Claude connect this way:
+With OAuth, a user connects an app to your panel in their browser. The app sends them to your panel, where they log in and choose what it may do. The app then receives a token, and the user has nothing to copy. AI apps such as Claude connect this way:
 
 ::include[../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/1]{meta='title="src/admin/mod.rs"'}
 
@@ -21,13 +21,13 @@ With OAuth, a user connects an app to your panel in their browser. The app sends
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/oauth/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You only add the panel's :rust[`oauth`]:go[`OAuth`]:php[`oauth`] method. The page that asks the user, the tokens and their renewal are built in. The panel must also have an [MCP server](mcp-server.md) or an [HTTP API](http-api.md), or there would be nothing to connect to and it doesn't start.
+You add the panel's :rust[`oauth`]:go[`OAuth`]:php[`oauth`] method, and Halogen provides the rest: the page that asks the user, the tokens and their renewal. The panel must also have an [MCP server](mcp-server.md) or an [HTTP API](http-api.md) to connect to. Without one, :rust[it doesn't start]:go[it doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 For a script that runs without a person, an [access token](access-tokens.md) is easier. You may offer both.
 
 ## Setting up the tables
 
-If you already added [access tokens](access-tokens.md), the tables are there. If not, :rust[this command writes them]:go[this command writes them]:php[these commands create them]:
+If you already added [access tokens](access-tokens.md), you have the tables. If not, :rust[this command writes them]:go[this command writes them]:php[these commands create them]:
 
 :::rust
 ```sh
@@ -62,7 +62,7 @@ Add the lines it prints to `All` in `database/migrations/migrations.go` and run 
 
 ::include[../../go/examples/shop/admin/oauth.go#integrations/oauth/2]{meta='title="admin/oauth.go"'}
 
-The tables hold the clients, what each user allowed, the codes, the tokens and the accounts linked by an [identity provider](#enterprise). Codes and tokens are stored as hashes.
+The tables hold the apps, what each user allowed, the codes, the tokens and the accounts linked by an [identity provider](#enterprise). Codes and tokens are stored as hashes.
 
 :::rust
 Your user model must implement `laravel::auth::MustVerifyEmail`. If your models have other names, set them with the `user`, `consents`, `codes`, `tokens` and `identities` arguments of `#[oauth]`.
@@ -76,15 +76,23 @@ The user logs in to the panel as usual. A page then names the app, shows its add
 - limit it to some resources
 - limit it to some tenants, in a panel that has them
 
-The page only lists the scopes that this user [may use](access-tokens.md#choosing-what-a-token-may-do).
+The page lists only the scopes that this user [may use](access-tokens.md#choosing-what-a-token-may-do).
 
-If they choose **Allow**, the app gets access. The panel first asks them to [confirm who they are](../users/profile.md#what-counts-as-a-confirmation), unless they did so recently. An admin who is [acting as a colleague](../users/impersonation.md) can't allow an app, and gets a `403`.
+If they choose **Allow**, the app gets access. The panel first asks them to [confirm who they are](../users/profile.md#what-counts-as-a-confirmation), unless they did so recently. An admin who is [signed in as a colleague](../users/impersonation.md) can't allow an app, and gets a `403`.
 
-If the app asks for more later, the page asks again. If the answer leaves out a tenant that the app had, the app loses it. If it leaves out a scope, the app keeps that scope, unless the answer also adds a tenant. When the app loses a tenant or a scope, the tokens it had before stop working. To take away a scope, choose **Revoke** and connect the app again.
+The page asks again if the app wants more later. The new answer works like this:
 
-Each app appears under **Connected apps** on the user's [profile page](access-tokens.md#let-users-create-tokens), with its address. An app that registered itself may have several, and the list shows them all. **Revoke** disconnects it from the panel's MCP server and HTTP API at once. If several panels share the tables, each one lists and disconnects its own. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects every app in all of them.
+- If it leaves out a tenant the app had, the app loses that tenant.
+- If it leaves out a scope, the app keeps the scope. If the answer also adds a tenant, the app loses the scope instead.
+- When the app loses a tenant or a scope, the tokens it had before stop working.
 
-The MCP server and the HTTP API are allowed separately. If a user connects an app to the first, it can't use the second until they allow that too.
+To take away a scope, the user chooses **Revoke** and connects the app again.
+
+Each app appears under **Connected apps** on the user's [profile page](access-tokens.md#let-users-create-tokens), with its address. An app that registered itself may have several, and the list shows them all. **Revoke** disconnects the app from the panel's MCP server and HTTP API at once.
+
+If several panels share the tables, each one lists and disconnects its own apps. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects every app in all of them.
+
+The user allows the MCP server and the HTTP API separately. An app connected to the first can't use the second until the user allows that too.
 
 :::rust
 To do the same in code, use `Oauth::<User>::of::<OauthClient>()`. Its `connected_clients` method lists the apps of a user in every panel that shares the tables, and `revoke_client` disconnects one from all of them.
@@ -92,9 +100,9 @@ To do the same in code, use `Oauth::<User>::of::<OauthClient>()`. Its `connected
 
 ## Accepting apps that register themselves
 
-Your panel must know an app before a user can connect it. Most apps publish a page about themselves at an address of their own, and use that address as their name. Your panel reads it, so you have nothing to do.
+Your panel must know an app before a user can connect it. Most apps publish a page about themselves and use its address as their name. Your panel reads that page, so you have nothing to do.
 
-Some older apps have no such page, and ask to register with your panel instead. This is off by default. You may turn it on using the :rust[`dynamic_client_registration`]:go[`DynamicClientRegistration`]:php[`dynamicClientRegistration`] method:
+Some older apps have no such page, and ask to register with your panel instead. This is off by default. To turn it on, use the :rust[`dynamic_client_registration`]:go[`DynamicClientRegistration`]:php[`dynamicClientRegistration`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/dynamic-registration]{meta='title="src/admin/mod.rs"'}
 
@@ -125,19 +133,26 @@ Publish a JSON document about your app on a public HTTPS address, and use that a
 }
 ```
 
-The `client_id` inside must be the same address. The document may be up to 5 KiB, must answer within five seconds without a redirect, and must not hold a secret. The panel reads it again after one hour, or after the time its cache headers give, between five minutes and a day. If your address doesn't answer then, the panel uses its last copy for one more day.
+The document must follow these rules:
 
-List one to ten `redirect_uris`, without a `#` part. Each needs HTTPS, except for an address on the user's own computer, such as `http://127.0.0.1:3000/callback`. If the panel accepts registration, you may send the same list to `POST /admin/oauth/register` instead.
+- The `client_id` inside is the same address.
+- It is 5 KiB at most, and answers within five seconds without a redirect.
+- It holds no secret.
+- It lists one to ten `redirect_uris`, without a `#` part. Each needs HTTPS, except for an address on the user's own computer, such as `http://127.0.0.1:3000/callback`.
+
+The panel reads the document again after one hour, or after the time its cache headers give, between five minutes and a day. If your address doesn't answer then, the panel uses its last copy for one more day.
+
+If the panel accepts registration, you may send the same `redirect_uris` to `POST /admin/oauth/register` instead.
 
 ### Asking the user
 
-Your app can find every address by itself. A request without a token gets a `401`, whose `WWW-Authenticate` header has the address of a description in `resource_metadata`. That one leads to the panel's own, at `/.well-known/oauth-authorization-server/admin`. Many OAuth libraries follow them for you. If your panel is behind a proxy, make sure that it keeps this header.
+Your app can find every address by itself. A request without a token gets a `401`, whose `WWW-Authenticate` header has the address of a description in `resource_metadata`. That description leads to the panel's own, at `/.well-known/oauth-authorization-server/admin`. Many OAuth libraries follow them for you. If your panel is behind a proxy, make sure that it keeps this header.
 
-These are the steps:
+Then take these steps:
 
 1. Send the browser to `/admin/oauth/authorize` with `response_type=code`, your `client_id`, a `redirect_uri` from your list, the `scope`, a `state`, the `resource` and a PKCE challenge that uses `S256`.
 2. The user allows the app within ten minutes. The browser returns to your address with a `code`. Check that the `state` is the one you sent, and that `iss` is the panel's address, such as `https://shop.example.com/admin`.
-3. Send the code to `POST /admin/oauth/token` within five minutes, with the values below. Each code works once. If one of the values is wrong, the code is used up all the same.
+3. Send the code to `POST /admin/oauth/token` within five minutes, with the values below. Each code works once, and a request with a wrong value uses it up too.
 
 ```text
 grant_type=authorization_code
@@ -154,7 +169,7 @@ In a panel with tenants, use a tenant's address, such as `https://shop.example.c
 
 ### Renewing and ending access
 
-An access token works for one hour. It comes with a refresh token that lasts 30 days, which you send to the same address with `grant_type=refresh_token` to get another pair. You may ask for fewer scopes, but not for more or for another `resource`. Save the pair before you use it, because each refresh token works once.
+An access token works for one hour. It comes with a refresh token that lasts 30 days. To get another pair, send the refresh token to the same address with `grant_type=refresh_token`. You may ask for fewer scopes, but not for more or for another `resource`. Each refresh token works once, so save the pair you receive before you use it.
 
 :::warning
 If your app sends an old refresh token again, the panel treats it as stolen. It revokes every token this user gave your app, and they must connect again.
@@ -162,14 +177,14 @@ If your app sends an old refresh token again, the panel treats it as stolen. It 
 
 To end access yourself, send a token to `POST /admin/oauth/revoke`.
 
-Both addresses accept 60 requests per minute from one network, and registration accepts 10. The token address also accepts 60 per minute from :rust[one app]:go[one app]:php[one user of an app when it renews access]. After a `429`, wait for the seconds in `Retry-After`.
+The token and revoke addresses each accept 60 requests per minute from one network, and registration accepts 10. The token address also accepts 60 per minute from :rust[one app]:go[one app]:php[one user of an app when it renews access]. After a `429`, wait for the seconds in `Retry-After`.
 
 ## Connecting apps for a whole company [#enterprise]
 
 If your company uses an identity provider, it can allow an AI app for everyone at once. Your team then doesn't see the page that asks. This works for the MCP server only, and the provider and the app must both support it.
 
 :::rust
-You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
+Turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
 
 ```ini {title=".env"}
 HALOGEN_MCP_IDP_ISSUER=https://login.example.com
@@ -186,7 +201,7 @@ HALOGEN_MCP_IDP_TENANT=acme
 :::
 
 :::go
-You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
+Turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
 
 ```ini {title=".env"}
 HALOGEN_MCP_IDP_ISSUER=https://login.example.com
@@ -203,7 +218,7 @@ HALOGEN_MCP_IDP_TENANT=acme
 :::
 
 :::php
-You turn it on with the `identityProvider` method of `OAuthServer`. It takes an `IdentityProvider::make` with two addresses: the one your provider names as its `iss`, and the one of its public keys, which must use HTTPS. Then set what you need:
+Turn it on with the `identityProvider` method of `OAuthServer`. It takes an `IdentityProvider::make` with two addresses: the one your provider names as its `iss`, and the one of its public keys, which must use HTTPS. Then set what you need:
 
 - `tenant` names your company at the provider.
 - `algorithms` replaces the signatures you accept, which are `RS256` and `ES256`.
@@ -223,22 +238,23 @@ To set these values in code, change the `halogen::ai::oauth::enterprise::Enterpr
 Your user type must implement `auth.MustVerifyEmail`.
 :::
 
-The first time, the panel looks for a user with the same email address. The address must be verified on both sides. After that, it recognizes the person by the provider, the company and the ID they have there, even if their address changes.
+The first time, the panel looks for a user with the same email address. The address must be verified on both sides. After that, the panel recognizes the person by the provider, the company and the ID they have there, even if their address changes.
 
-Such an app can only read unless the provider allows more. If the provider later allows less, a token the app already has keeps its scopes until it ends, within the hour. **Revoke** on the profile page stops it at once. To disconnect the app for good, revoke it in the panel and at the provider, or the provider will let it in again.
+Such an app can only read unless the provider allows more. If the provider later allows less, a token the app already has keeps its scopes until it ends, within the hour.:php[ It ends earlier if the app asks for another token.] **Revoke** on the profile page stops it at once. To disconnect the app for good, revoke it both in the panel and at the provider, or the provider will let it in again.
 
 ### Checking the provider's token
 
-If you set up the provider's side, these are the rules the panel checks. The app sends the token as `assertion` to `POST /admin/oauth/token`, with its `client_id` and `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`.
+If you set up the provider's side, its tokens must pass the checks below. The app sends the provider's token as `assertion` to `POST /admin/oauth/token`, with its `client_id` and `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`. The panel checks these rules:
 
 - The type is `oauth-id-jag+jwt`, and the issuer and the tenant are the ones you set.
 - The only audience is the panel, such as `https://shop.example.com/admin`, and the `client_id` is the app's.
 - If it has a `resource`, it names the panel's MCP server, such as `https://shop.example.com/admin/mcp`.
-- Both use the scheme, host and port of `APP_URL`, even if your application answers on other addresses too. If the panel has a domain of its own, it takes the place of the host. A path in `APP_URL` is ignored, and so is a default port.
 - It has a `jti` that was never used before. If your application runs on several servers, they must share a cache to check this.
 - It has a `sub`, an `iat` and an `exp` that is within an hour. If it has an `nbf`, that time must have come. The panel accepts clocks that differ by up to 60 seconds.
 - If it has a `scope`, at least one of its scopes is one the panel knows. The others are ignored.
 - `email_verified` is true the first time.
+
+The addresses of the panel and its MCP server start with the scheme, host and port of `APP_URL`, even if your application answers on other addresses too. If the panel has a domain of its own, it takes the place of the host. Leave out a default port. A path in `APP_URL` is :rust[ignored]:go[ignored]:php[part of the address].
 
 The app gets a token for one hour and no refresh token. It asks the provider again when it needs another one.
 
