@@ -9,6 +9,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import {
+    actionLabel,
     hasShownAction,
     recordActionRun,
     rowSlots,
@@ -241,7 +242,7 @@ export function useRowsContext(
                 toast,
             );
             if (!states[name] || states[name].disabled) return null;
-            return { label: action.label, run: (trigger) => run(action, trigger) };
+            return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
         },
         get expands() {
             return expansion.expands;
