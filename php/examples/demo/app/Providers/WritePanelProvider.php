@@ -8,7 +8,6 @@ use App\ForgeRenderer;
 use App\Models\Publication;
 use App\Models\User;
 use App\Write\DraftResource;
-use App\Write\MeetupResource;
 use App\Write\ProfilePage;
 use App\Write\SignUp;
 use Halogen\Colors;
@@ -56,7 +55,7 @@ final class WritePanelProvider extends PanelProvider
             ->timezone('Asia/Ho_Chi_Minh')
             ->translations('en', base_path('../../../examples/forge/lang/overrides/en.json'))
             ->translations('vi', base_path('../../../examples/forge/lang/overrides/vi.json'))
-            ->resources([DraftResource::class, MeetupResource::class])
+            ->discover(app_path('Write'))
             ->accessTokens()
             ->mcp(Mcp::make())
             ->theme($renderer->theme())

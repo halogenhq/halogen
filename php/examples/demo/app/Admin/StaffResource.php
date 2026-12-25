@@ -60,7 +60,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends \Halogen\Resource<User> */
-#[Navigation(icon: Icon::Users, group: Desk::Administration)]
+#[Navigation(icon: Icon::Users, group: Desk::Administration, sort: 1)]
 #[Slug('staff')]
 final class StaffResource extends Resource
 {
