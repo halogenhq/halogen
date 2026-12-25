@@ -17,7 +17,7 @@ api:
 
 ## Introduction
 
-A dashboard is a page of [widgets](index.md). Most panels have one as their home page, which your team sees after they sign in. In this example, the home page shows the shop's figures above two charts:
+A dashboard is a page of [widgets](index.md). Most panels have one as their home page, which your team sees after they sign in. This one shows the shop's figures above two charts:
 
 ::include[../../rust/examples/shop/src/admin/dashboard.rs#widgets/dashboards/1]{meta='title="src/admin/dashboard.rs" preview="A dashboard with four stat cards above an area chart of revenue per week beside a doughnut of orders by status."'}
 
@@ -59,7 +59,7 @@ You may answer this check with the panel's [`authorize_with`](../users/authoriza
 
 ### Changing the menu item
 
-A dashboard with a slug gets its own item in the menu, named after its title. The reports above change this item in four ways:
+A dashboard with a slug gets its own item in the menu, named after its title. You may change this item, as the reports above do:
 
 - :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] sets another name for the item.
 - :rust[`NAVIGATION_ICON`]:go[`NavigationIcon`]:php[`navigationIcon`] sets its icon.
@@ -80,7 +80,7 @@ You may also show a different icon while the page is open using `NAVIGATION_ACTI
 To build that link, call `ReportsDashboard::url()`. You may also show a different icon while the page is open using `navigationActiveIcon`, or place the item under another one using `navigationParentItem`.
 :::
 
-If the dashboard belongs with other pages, add it to a [cluster](../panels/navigation.md#clusters) using :rust[`CLUSTER`]:go[`Cluster`]:php[`cluster`]. Its address and its menu item then move into the cluster, so leave the group out. The home page can't be in a cluster.
+If the dashboard belongs with other pages, you may add it to a [cluster](../panels/navigation.md#clusters) using :rust[`CLUSTER`]:go[`Cluster`]:php[`cluster`]. Its address and its menu item then move into the cluster, so leave the group out. The home page can't be in a cluster.
 
 ### Opening another page first
 
@@ -108,7 +108,9 @@ You may set the number of columns using the :rust[`columns`]:go[`Columns` or `Re
 
 ::include[../../php/examples/shop/docs/app/Widgets/Columns/ShopDashboard.php#widgets/dashboards/2]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
-:rust[Pass a number to `columns`, such as `3`, for the most columns that the grid may have.]:go[Pass a number to `Columns`, such as `3`, for the most columns that the grid may have.]:php[Return a number from `columns`, such as `3`, for the most columns that the grid may have.] Halogen uses fewer when they don't fit, because each column stays at least 14rem wide. For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
+:rust[Pass a number to `columns`, such as `3`, for the most columns that the grid may have.]:go[Pass a number to `Columns`, such as `3`, for the most columns that the grid may have.]:php[Return a number from `columns`, such as `3`, for the most columns that the grid may have.] Halogen uses fewer when they don't fit, because each column stays at least 14rem wide.
+
+For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
 
 ### Changing the width with the screen
 
@@ -124,7 +126,9 @@ You may do the same with the width of a widget:rust[, by passing the sizes to `c
 You import `ColumnSpan` from `halogen::schema`, and the others from `halogen::widgets`.
 :::
 
+:::warning
 The :rust[`visible_from`]:go[`VisibleFrom`]:php[`visibleFrom`] method only hides the widget from view, and stats and tables still load their data. To keep figures from a user, use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] instead.
+:::
 
 To take the whole row at every size, use the :rust[`column_span_full`]:go[`ColumnSpanFull`]:php[`columnSpanFull`] method.
 
@@ -178,37 +182,20 @@ Each widget on this dashboard names the filters in its `@extends` tag, so your e
 
 When the user presses **Apply**, the widgets reload and the values go into the address, such as `filters[from]=2026-11-01`. Your team may share that link. If a value isn't valid, the field shows an error, and the widgets use their defaults.
 
-:::rust
 Some features of a form need a record, so they don't work in filters. The panel refuses to start if a filter has:
 
-- a `unique` rule.
-- a server function that runs when a field changes.
-- a form action.
-- a select that creates or edits options, or opens a table.
-- a condition that depends on itself, such as two fields that hide each other.
-:::
+- a `unique` rule
+- a server function that runs when a field changes
+- a form action
+- a select that creates or edits options, or opens a table
+- a condition that depends on itself, such as two fields that hide each other
 
 :::go
-Some features of a form need a record, so they don't work in filters. The panel refuses to start if a filter has:
-
-- a `unique` rule.
-- a server function that runs when a field changes.
-- a form action.
-- a select that creates or edits options, or opens a table.
-- a condition that depends on itself, such as two fields that hide each other.
-
 File uploads don't work in filters either.
 :::
 
 :::php
-Some features of a form need a record, so they don't work in filters. The panel doesn't start if a filter has:
-
-- a `unique` rule.
-- a server function that runs when a field changes.
-- a form action.
-- a select that creates or edits options, or opens a table.
-- a file upload.
-- a condition that depends on itself, such as two fields that hide each other.
+File uploads don't work in filters either.
 :::
 
 ### Moving the filters into a dialog
@@ -223,7 +210,7 @@ If you have many filters, you may put them behind a **Filters** button by :rust[
 
 The button shows how many filters are set. On a phone, the filters are always behind this button.
 
-When you remember the filters, a user who comes back sees their last choice. Halogen keeps it in their browser, for each tenant. Filters in the address always win.
+If you remember the filters, a user who comes back sees their last choice. It's kept in their browser, for each tenant. Filters in the address always win.
 
 ## Adding buttons to the header
 
@@ -259,9 +246,9 @@ Sometimes a widget comes from outside the dashboard, such as from a [plugin](../
 
 ::include[../../php/examples/shop/docs/app/Widgets/Added/AdminPanelProvider.php#widgets/dashboards/panel-widget]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-These widgets appear on the home dashboard, after its own. If the dashboard already has the same widget, the panel's is left out. :rust[A panel without a home dashboard doesn't show them anywhere.]:go[A panel without a home dashboard doesn't show them anywhere.]:php[A panel without a home dashboard doesn't show a plugin's widgets anywhere, and doesn't start if you add one yourself.] These widgets can't read filters.
+These widgets appear on the home dashboard, after its own. If the dashboard already has the same widget, the panel's is left out. They can't read filters. :rust[A panel without a home dashboard doesn't show them anywhere.]:go[A panel without a home dashboard doesn't show them anywhere.]:php[A panel without a home dashboard doesn't show a plugin's widgets anywhere, and doesn't start if you add one yourself.]
 
-If you don't want one of them, leave it out in your dashboard using the :rust[`without`]:go[`WithoutPanelWidgets`]:php[`withoutPanelWidgets`] method:
+If you don't want one of them, you may leave it out of your dashboard using the :rust[`without`]:go[`WithoutPanelWidgets`]:php[`withoutPanelWidgets`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/without-panel-widget]{meta='title="src/admin/dashboard.rs"'}
 
@@ -283,7 +270,7 @@ You may also show widgets on the pages of a [resource](../resources/index.md). T
 
 By default, a widget appears on the list, the edit page and the view page. The :rust[`on`]:go[`On`]:php[`on`] method limits it to the pages you name. :rust[Call it once for each page.]:go[You may pass several pages.]:php[You may pass several pages.] The same widget can't be both above and below the content of one page.
 
-Above a list, the widgets have a button that hides them, so the records stay in reach, and their charts are lower than on a dashboard. The browser remembers each user's choice. Until someone chooses, the widgets show on a wide screen and wait behind the button on a phone.
+Above a list, the charts are lower than on a dashboard, and a button hides the widgets to bring the records closer. The browser remembers each user's choice. Until someone chooses, the widgets show on a wide screen and wait behind the button on a phone.
 
 ### Showing figures for one record
 
@@ -331,7 +318,7 @@ The [options of a widget](index.md#available-methods) work here too. In this exa
 
 ## Table widgets [#table-widgets]
 
-When the next step is to act on a record, show a table. A table widget uses the table of a resource, so you don't declare the columns again. :rust[You create one with `TableWidget::new` and the resource.]:go[You create one with `widgets.NewTableWidget` and the model of the resource.]:php[You create one by extending `TableWidget` and naming the resource in `$resource`.] In this example, the team packs the oldest orders first:
+If your team has to act on the records, show them in a table. A table widget uses the table of a resource, so you don't declare the columns again. :rust[You create one with `TableWidget::new` and the resource.]:go[You create one with `widgets.NewTableWidget` and the model of the resource.]:php[You create one by extending `TableWidget` and naming the resource in `$resource`.] In this example, the team packs the oldest orders first:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/table-widgets-1]{meta='title="src/admin/widgets/orders_to_pack.rs" preview="A table headed To pack with six processing orders, oldest first, each with a Mark as shipped button and a menu."'}
 
@@ -341,17 +328,11 @@ When the next step is to act on a record, show a table. A table widget uses the 
 
 The table keeps the scope of its resource, and only appears for users who may list the records.
 
-:::rust
-To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
-:::
-
-:::go
-To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
-:::
-
 The :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] method adds the actions of each row. Without it, the table is for reading only. The buttons above the list, the bulk actions and the inline editing of cells don't come along.
 
 After an action runs, the widget reloads and stays on the same page, sort and search. The badges in the menu are updated too.
+
+To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
 
 ### Choosing the columns
 
@@ -389,7 +370,7 @@ Or, set a [filter](../tables/filters.md) using :rust[`filter`]:go[`Filter`]:php[
 
 ::include[../../php/examples/shop/docs/app/Widgets/Tables/ArchivedProducts.php#widgets/dashboards/table-filter]{meta='title="app/Admin/Widgets/ArchivedProducts.php"'}
 
-The user may choose another tab. When they change or clear a filter, Halogen replaces all the widget's default filters.
+The user may choose another tab. When they change or clear a filter, all the filters that you set here are replaced.
 
 ### Sorting the records
 
@@ -423,7 +404,7 @@ For a short list, such as the last five orders, use the :rust[`limit`]:go[`Limit
 
 ::include[../../php/examples/shop/docs/app/Widgets/Tables/LatestOrders.php#widgets/dashboards/table-widgets-7]{meta='title="app/Admin/Widgets/LatestOrders.php"'}
 
-There is no pager below it.:rust[ If the table has a summary, it still covers every matching record, not only the rows you see.]:go[ If the table has a summary, it still covers every matching record, not only the rows you see.]
+There is no pager below it. If the table has a summary, it still covers every matching record, not only the rows you see.
 
 To keep the size of the page and only remove the pager, use the :rust[`without_pagination`]:go[`WithoutPagination`]:php[`withoutPagination`] method:
 
@@ -444,6 +425,8 @@ In a test, `Declared(ctx)` returns the dashboard as the browser receives it, but
 :::
 
 ### Dashboard
+
+These methods describe the page.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -470,9 +453,11 @@ In a test, `Declared(ctx)` returns the dashboard as the browser receives it, but
 | Without a panel's widget | `Widgets::without` | `WithoutPanelWidgets` | `withoutPanelWidgets` | Leaves out a widget that the panel adds. |
 | Panel's widgets | `Panel::widget`, `widget_with` | `Panel.Widgets` | `Panel::widgets` | Adds widgets to the home dashboard. |
 | Schema | None | `Declared` | | Returns the page as the browser receives it, without its address and widgets. |
-| Home address | `Panel::home_url`, `home_url_with` | `Panel.HomeURL`, `HomeURLFunc` | | Opens another page first. |
+| Home address | `Panel::home_url`, `home_url_with` | `Panel.HomeURL`, `HomeURLFunc` | `homeUrl`, `homeUrlUsing` | Opens another page first. |
 
 ### Placing a widget
+
+These methods set where a widget goes and how wide it is.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -483,6 +468,8 @@ In a test, `Declared(ctx)` returns the dashboard as the browser receives it, but
 | Chosen pages | `on` | `On` | `on` | Limits the widget to some of the pages. |
 
 ### Table widget
+
+These methods choose what a table widget shows.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
