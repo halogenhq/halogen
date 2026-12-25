@@ -15,6 +15,7 @@ use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -411,4 +412,29 @@ it("resumes an import from the bell on another tenant's host", function () {
     $editor->publications()->detach($publication);
     $retry($url);
     expect(toasted()['status'])->toBe('danger');
+});
+
+it('keeps the files of exports and imports on a public disk that the panel allows', function () {
+    Storage::fake('public');
+    config(['filesystems.disks.public.visibility' => 'public']);
+    tenantPanel(fn (Panel $panel) => $panel->filesDisk('public')->allowPublicFilesDisk()->databaseNotifications()->resources([OrderResource::class, PackerResource::class]), 'quay');
+    [$publication, $editor] = depot();
+    $send = fn (string $at, array $input) => from('/quay/forge/orders')->post("/quay/forge/orders/{$at}", $input, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('quay')])->assertRedirect('/quay/forge/orders');
+
+    $send('imports', ['file' => UploadedFile::fake()->createWithContent('orders.csv', "Reference,Email\nF-1,a@example.com")]);
+    work();
+    expect(Order::query()->sole()->publication_id)->toBe($publication->id);
+    $editor->notifications()->delete();
+    $send('exports', ['format' => 'xlsx']);
+    work();
+    get(fileOf($editor))->assertOk();
+    expect(Storage::disk('public')->allFiles())->not->toBe([])->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    Artisan::call('halogen:doctor', ['--json' => true]);
+    $advice = '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.';
+    /** @var array{panels: list<array{id: string, findings: list<string>}>} $report */
+    $report = json_decode(Artisan::output(), true);
+    $findings = array_column($report['panels'], 'findings', 'id');
+    expect($findings['quay'])->toContain($advice)->and(implode($findings['quay']))->not->toContain('a public disk')
+        ->and($findings['depot'])->not->toContain($advice);
 });

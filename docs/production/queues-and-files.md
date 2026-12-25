@@ -299,7 +299,7 @@ You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's ad
 
 ::::php
 :::warning
-You may let uploads use a public disk with `allowPublicFilesDisk`. Anyone who has a file's address can then download your team's uploads. Exports and imports still need a private disk, which you name with their `fileDisk` method.
+You may skip this check using `allowPublicFilesDisk`. Anyone who has a file's address can then download your exports and your team's uploads.
 :::
 ::::
 
