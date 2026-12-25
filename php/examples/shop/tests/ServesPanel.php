@@ -64,6 +64,6 @@ final class ServesPanel
 
     public static function panel(): Panel
     {
-        return Panel::make('admin')->renderer(React::class)->accessFor('view-panel');
+        return Panel::make('admin')->renderer(React::class)->accessFor('open-admin');
     }
 }

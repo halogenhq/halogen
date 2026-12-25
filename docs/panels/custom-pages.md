@@ -50,7 +50,7 @@ In our store, everyone on the team may read the settings, and admins may change 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/StoreSettings.php#panels/pages/1]{meta='title="app/Admin/Pages/StoreSettings.php"'}
 
 ::::php
-The abilities belong to your [policies and gates](../users/policies.md). The page asks for `view-panel`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
+The abilities belong to your [policies and gates](../users/policies.md). The page asks for `open-admin`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/AppServiceProvider.php#panels/pages/1]{meta='title="app/Providers/AppServiceProvider.php"'}
 ::::

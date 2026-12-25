@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region forms/field-basics/31
             ->formDefaults(FormDefaults::make()->withoutTrim()->withoutSeconds()->liveValidation());
         // #endregion forms/field-basics/31

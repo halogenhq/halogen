@@ -17,7 +17,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/listing-records/placements
             ->databaseNotifications()
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions

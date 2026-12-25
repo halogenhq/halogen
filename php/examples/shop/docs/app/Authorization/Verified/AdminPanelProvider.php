@@ -18,7 +18,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->authorizeUsing(fn (User $user, PolicyAbility $ability): ?bool => $this->isRefused($user, $ability) ? false : null)
             ->resources([ProductResource::class]);
     }

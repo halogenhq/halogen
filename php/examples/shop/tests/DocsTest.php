@@ -251,10 +251,9 @@ it('decides who opens the panel', function (string $provider, bool $admin, bool 
     } else {
         app()->register($rule);
     }
-    $ability = Gate::has('open-admin') ? 'open-admin' : 'view-panel';
 
-    expect(Gate::forUser(member(Role::Admin))->allows($ability))->toBe($admin)
-        ->and(Gate::forUser(member(Role::Staff))->allows($ability))->toBe($staff);
+    expect(Gate::forUser(member(Role::Admin))->allows('open-admin'))->toBe($admin)
+        ->and(Gate::forUser(member(Role::Staff))->allows('open-admin'))->toBe($staff);
 })->with([
     [AdminPanelProvider::class, true, false],
     [Docs\Installation\Generated\AdminPanelProvider::class, true, true],

@@ -52,7 +52,7 @@ function built(Closure $panel): Panel
 function serveStores(Panel $panel): Tenancy\User
 {
     config(['auth.providers.users.model' => Tenancy\User::class]);
-    foreach (['view-panel', 'refreshStorefront', 'create-store', 'update-store'] as $ability) {
+    foreach (['open-admin', 'refreshStorefront', 'create-store', 'update-store'] as $ability) {
         Gate::define($ability, fn (Tenancy\User $user): bool => $user->role === Role::Admin);
     }
     foreach ([Coupon::class, Supplier::class] as $model) {
