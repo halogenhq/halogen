@@ -1,1 +1,0 @@
-import{yt as e}from"./svelte-BsVf1Cz3.js";import{o as t}from"./combobox-X66K_pNV.js";function n(n,r){let i=e(r,`autofocus`,3,!0);t(n,{get autofocus(){return i()},showTrigger:!1,get"aria-label"(){return r.label},get placeholder(){return r.placeholder},class:`group-data-[presentation=sheet]/combobox-content:hidden`})}export{n as t};

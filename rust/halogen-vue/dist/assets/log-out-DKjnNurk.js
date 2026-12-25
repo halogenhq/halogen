@@ -1,1 +1,0 @@
-import{Js as e}from"./app-DjA_J6lq.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};
