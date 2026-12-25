@@ -116,7 +116,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
         .equals("actionStates.import", json!({}))
         .equals("actionStates.export", json!({}));
 
-    // A viewer, who writes no post, reads and exports the list but imports nothing.
+    // A viewer, who writes no post, reads a list without its import or its toolbar.
     let viewer = staff(Role::Viewer).await?;
     app.halogen()
         .tenant(&forge)
@@ -125,7 +125,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
         .await
         .assert_halogen()
         .missing("actionStates.import")
-        .equals("actionStates.export", json!({}));
+        .missing("actionStates.export");
 
     // The create page's header shows nothing.
     app.halogen()

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The modal of a relation manager's row action reads its related record as JSON, with the manager bound to its owner as a run binds it: an editor opens Publish on a writer's draft under the writer's Posts, and is refused with the owner policy's status and message under an admin's.",
+    "description": "The modal of a relation manager's row action reads its related record as JSON, with the manager bound to its owner as a run binds it: an editor opens Publish on a writer's draft under the writer's Posts, and is refused with the owner policy's status and message under an admin's, whether or not the request names an action. A request that names none under the writer's is not found.",
     "persona": "editor",
     "steps": [
         {
@@ -24,6 +24,22 @@
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/1/relations/posts/5/action-modal",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/5/action-modal",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
         }
     ]
 }

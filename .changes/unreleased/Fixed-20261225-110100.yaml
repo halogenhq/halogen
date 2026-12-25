@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Rust:** Delete in a relation manager asks for no confirmation where the related resource keeps what it deletes, since its toast offers Undo.'
+time: 2026-12-25T11:01:00.000000+07:00

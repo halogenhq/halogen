@@ -412,11 +412,11 @@ type homeURL struct {
 }
 
 // Absent without a home URL, and null where the user has no home: outside a tenant, or a guest of HomeURLFunc.
-func (p *panel) homeURLFor(r *web.Request, user auth.Authenticatable) (schema.Nullable[string], error) {
+func (p *panel) homeURLFor(r *web.Request, user auth.Authenticatable, inside bool) (schema.Nullable[string], error) {
 	switch {
 	case p.home == nil:
 		return schema.Nullable[string]{}, nil
-	case p.tenancy != nil && r.PathValue("tenant") == "":
+	case !inside:
 		return schema.Null[string](), nil
 	case p.home.build == nil:
 		return schema.NewNullable(p.home.url), nil
@@ -437,7 +437,7 @@ func (p *panel) dashboard(r *web.Request) *web.Response {
 			return dashboard.show(r, p)
 		}
 	}
-	home, err := p.homeURLFor(r, p.users.Current(r))
+	home, err := p.homeURLFor(r, p.users.Current(r), !p.isOutsideTenant(r))
 	if err != nil {
 		return web.Fail(err)
 	}

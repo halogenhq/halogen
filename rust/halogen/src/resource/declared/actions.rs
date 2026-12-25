@@ -72,9 +72,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             let record = self.typed.find(&self.parts.labels.slug, user, key, false);
             return Ok((actions, trace.query(record).await?));
         }
+        let action = self.parts.record_actions.find(first)?;
         let engine = self.engine(Some(user));
         let record = trace.query(find(&*engine, key)).await?;
         if needs_update(first) {
+            action.authorize(user, &record).await?;
             self.allows(Some(user), &record, RecordAbility::Update)
                 .await?
                 .authorize()?;
@@ -87,8 +89,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
     }
 
     /// What a row of the list answers of `record` for `user`, or a guest: what the policy lets them do, and the
-    /// states of its actions, at `version`. A relation manager's row offers no action that updates a record whose
-    /// related resource refuses the update.
+    /// states of its actions, at `version`.
     pub async fn row_answers(
         &self,
         user: Option<&U>,
@@ -99,12 +100,13 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         // A guest runs no action.
         if let Some(user) = user {
             let parts = &self.parts;
-            let mut actions = parts.record_actions.states(user, record).await?;
+            let update = match self.related_resource() {
+                Some(_) => Some(self.allows(Some(user), record, RecordAbility::Update).await?),
+                None => None,
+            };
+            let mut actions = parts.record_actions.states(user, record, update.as_ref()).await?;
             let mut allowed = parts.toolbar_actions.allowed(user, record).await?;
-            if self.related_resource().is_some()
-                && !self.allows(Some(user), record, RecordAbility::Update).await?.allowed()
-            {
-                actions.retain(|name, _| !needs_update(name));
+            if update.is_some_and(|update| !update.allowed()) {
                 allowed.retain(|name| !needs_update(name));
             }
             if let Some(version) = version {
@@ -128,7 +130,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             _ => &self.parts.edit_actions,
         };
         let record = page.model.record();
-        let mut states = actions.states(user, record).await?;
+        let mut states = actions.states(user, record, None).await?;
         if actions.requires_version()
             && let Some(version) = self.edit_form().current_version(record).await?
         {

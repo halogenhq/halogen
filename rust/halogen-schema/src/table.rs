@@ -67,11 +67,12 @@ pub struct Table {
     /// The tab that is open until the user opens another, rather than the first.
     pub default_tab: Option<String>,
     /// The import that writes the list's records from a CSV file, which the built-in `import` action
-    /// opens wherever the resource places it. Absent for a user who may not import.
+    /// opens wherever the resource places it. Absent for a user who may not import, and where the
+    /// resource doesn't place the action.
     pub importer: Option<Importer>,
     /// The export of the list's records, or of the selected ones, which the built-in `export`
     /// action's dialog chooses the columns and the kind of file of. Absent for a user who may not
-    /// export.
+    /// export, and where the resource doesn't place the action.
     pub exporter: Option<Exporter>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]

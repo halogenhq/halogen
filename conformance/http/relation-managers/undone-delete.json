@@ -1,0 +1,31 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A delete that the trash keeps is undone from its toast, so it asks for no confirmation in a relation manager either, as in the related resource's own list: an admin deletes a comment from its post's Comments page as from the comment queue.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/comments" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "resource": {
+                            "table": {
+                                "recordActions": {
+                                    "$contains": [
+                                        { "name": "delete", "requiresConfirmation": false, "modalWidth": "$absent", "$etc": true }
+                                    ]
+                                },
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

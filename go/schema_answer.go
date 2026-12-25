@@ -374,7 +374,25 @@ func (view schemaView) offersTransfer(ctx context.Context, builtin bind.Builtin,
 		return declared, nil
 	}
 
+	if !view.resource.placesTransfer(builtin) {
+		return false, nil
+	}
+
 	return isAllowed(view.resource.authorizeTransfer(ctx, builtin))
+}
+
+// Whether a page or the toolbar holds the action that opens the dialog. A relation manager's header holds its own.
+func (r *resource) placesTransfer(builtin bind.Builtin) bool {
+	if r.relation != nil {
+		return true
+	}
+	for place := range places {
+		if slices.ContainsFunc(bind.Actions(r.resolved.actions.bound[place]), func(action *bind.Action) bool { return action.Builtin == builtin }) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func answerOptions(ctx context.Context, options *bind.DialogOptions) (*actionAnswer, error) {
