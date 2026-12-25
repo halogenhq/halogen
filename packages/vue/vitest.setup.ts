@@ -39,6 +39,7 @@ if (typeof window !== 'undefined') {
     HTMLElement.prototype.hidePopover = function () {};
     Element.prototype.getAnimations = () => [];
     Element.prototype.scrollIntoView = function () {};
+    Element.prototype.scrollTo = function () {};
     Element.prototype.checkVisibility = () => true;
     Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
     // jsdom's ranges have no geometry either, which ProseMirror measures to scroll the selection into view.
