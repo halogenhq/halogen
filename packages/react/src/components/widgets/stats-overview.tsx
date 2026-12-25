@@ -158,12 +158,13 @@ function StatCell({
         >
             <div>
                 <div className="flex min-h-7 items-center gap-2">
-                    <div role="term" className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+                    {/* Safari breaks a label that is as wide as its own words. */}
+                    <div role="term" className="flex min-w-0 flex-1 items-center gap-2 font-medium text-muted-foreground">
                         {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4 shrink-0" />}
                         {stat.url ? (
                             <Link
                                 href={stat.url}
-                                className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                                className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                             >
                                 {stat.label}
                             </Link>
