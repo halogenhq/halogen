@@ -1,4 +1,4 @@
-import { fieldReader, type FieldSnapshot, type FormSnapshot, type FormStore } from '@halogenhq/core';
+import { storeAt, type FieldSnapshot, type FormSnapshot, type FormStore } from '@halogenhq/core';
 import { createFormSession, type FormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
 import { toValue, watchEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useTranslator } from '@/lib/i18n';
@@ -26,13 +26,7 @@ export function useFormSelector<Selected>(
     store: FormStore,
     select: (form: FormSnapshot, shown: FormStore) => Selected,
 ): ComputedRef<Selected> {
-    let form: FormSnapshot;
-    const getSnapshot = () => form;
-    const shown: FormStore = { ...store, getSnapshot, getField: fieldReader(getSnapshot) };
-    return useSnapshot(store, (snapshot) => {
-        form = snapshot;
-        return select(form, shown);
-    });
+    return useSnapshot(store, (form) => select(form, storeAt(store, form)));
 }
 
 export function useFormField(store: FormStore, name: MaybeRefOrGetter<string>): ComputedRef<FieldSnapshot> {
