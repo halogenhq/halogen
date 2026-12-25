@@ -14,7 +14,7 @@ related:
 
 ## Introduction
 
-Before 1.0, each minor release of Halogen may rename or remove public methods. There is one guide for each minor release, with the code before and after. This page has the steps that are the same for all of them.
+Before 1.0, a minor release of Halogen may rename or remove public methods. Each minor release has a guide with the code before and after. This page has the steps that are the same for all of them.
 
 :::go
 The first release for Laravel Go is 0.5.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need these guides. They are for you if you used a development build, where 0.3 and 0.4 stand for commits and not for releases.
