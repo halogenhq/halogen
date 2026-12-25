@@ -1,44 +1,31 @@
-# halogen-settings
+# Halogen Settings
 
-Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) panel's settings page and the application's own code, in one table behind the application's cache. A group is a struct of yours. A page edits it through the plugin's store, and your code reads it with one typed call.
+Keep your application's settings in a typed class or struct, edit them on a page of your [Halogen](https://halogenhq.dev) panel and read them in your code.
 
-| Language | Package |
-|---|---|
-| [Laravel Rust](rust/README.md) | `halogen-settings` |
-| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-settings/go` |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/settings/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/settings/cover-light.webp" alt="The Settings page: the publication's name, tagline and contact email in a form, with tabs for redirects and a link check">
+</picture>
 
-## Installation
+- A page with the form and the policy that you choose.
+- Encrypted secrets that never reach the browser.
+- Two people can save at once without losing each other's changes.
+- Settings of their own for each tenant.
 
-The plugin requires Halogen 0.6 on Laravel 0.5.
+## Install
 
-```shell
-cargo add halogen-settings
-go get github.com/halogenhq/halogen-settings/go
-```
+| Laravel | Command | Setup |
+|---|---|---|
+| PHP | `composer require halogen/settings` | [Guide](php/README.md) |
+| Rust | `cargo add halogen-settings` | [Guide](rust/README.md) |
+| Go | `go get github.com/halogenhq/halogen-settings/go` | [Guide](go/README.md) |
 
-Each language's README has its use, its compatibility and its tests.
+In PHP, your settings are the classes of [Spatie's laravel-settings](https://github.com/spatie/laravel-settings).
 
-## Features
+## Help
 
-- **No lost save.** The page reads the group's row and checks each save against its revision, read with the row locked, so a save that another overtook merges in the form, field by field.
-- **A cache that stays right.** The cache serves the application's own reads. A save puts the group there once it commits, and a read fills a missing entry without ever replacing one, so a read that raced a save can't bring old values back.
-- **Secrets stay secret.** A field of Halogen's `Secret` type is never sent to the browser, a blank input keeps it, the activity log masks it, and the table and the cache hold it encrypted with the application's key.
-- **A new field needs no migration.** A field that the stored group lacks takes its default, in a nested struct too, and a stored value that the struct doesn't declare stays for a release that is rolled back.
-- **A group for each tenant**, when the page's store is the tenant's. The application's group is every tenant's, so its page is for the application's own staff.
-
-The plugin adds a table and no component of its own, so it runs on every renderer.
-
-## Releases
-
-A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
-
-## Reporting a vulnerability
-
-Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
-
-- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-settings/issues) or a vulnerability [privately](SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+[MIT](LICENSE)
