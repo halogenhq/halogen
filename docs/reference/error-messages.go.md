@@ -65,6 +65,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `runs on the records of models.Order` | Move the action to the resource of that model. |
 | `isn't a column of Product` | Take the pointer from the value that your function receives, as in `&p.Name`. |
 | `isn't in kebab case` | Use small letters and dashes, as in `Slug("shop-products")`. |
+| `isn't a schema.` … `did you mean` | Use the constant of the type, such as `schema.OperationEdit`. Go accepts any text there, so a wrong letter compiles. |
 
 ## The panel
 

@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
@@ -86,8 +87,59 @@ func TestEachBootProblemStartsWithTheLineThatDeclaresItsBuilder(t *testing.T) {
 		place, _, _ := strings.Cut(strings.TrimPrefix(line, "laravel: the package *halogen.Panel[halogenhq.dev/halogen_test.user]: "), ": halogen: ")
 		places[i] = place
 	}
-	want := []string{"go/error_messages_test.go:81", "go/error_messages_test.go:64", "go/error_messages_test.go:71", "go/error_messages_test.go:71", "go/error_messages_test.go:76", "go/error_messages_test.go:74"}
+	want := []string{"go/error_messages_test.go:82", "go/error_messages_test.go:65", "go/error_messages_test.go:73", "go/error_messages_test.go:72", "go/error_messages_test.go:77", "go/error_messages_test.go:75"}
 	if !slices.Equal(places, want) {
 		t.Errorf("the problems start at %v, not %v:\n%s", places, want, strings.Join(lines, "\n"))
+	}
+}
+
+type page struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+func TestAPanelNamesEachValueThatItsEnumDoesntHave(t *testing.T) {
+	posts := panels.NewResource[page]().Policy(open[page]()).MaxContentWidth("7xll").
+		Form(func(p *page) *form.Form {
+			return form.New(form.NewSection("Post").Schema(form.NewTextInput(&p.Title).HiddenOn("edti"), form.NewTextarea(&p.Body).VisibleOn("creat")))
+		}).
+		Infolist(func(p *page) *infolist.Infolist {
+			return infolist.New(infolist.NewTextEntry(&p.Title).Alignment("centre"))
+		}).
+		Table(func(p *page) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title).Alignment("rihgt").VisibleFrom("mdd")).Density("compactt").FiltersLayout("dropdow")
+		}).
+		RecordActions(action.NewEditAction().Size("smm"), action.NewDeleteAction().ModalWidth("4xll"))
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Density("confortable").
+		DefaultThemeMode("drak").
+		NotificationsPosition("top-edn").
+		Sidebar(halogen.NewSidebar().Breakpoint("lgg")).
+		RenderHooks(panels.NewRenderHook("sidebarEnd", "Clock").Props(nil)).
+		Resources(posts)
+
+	message := boot(t, panel)
+	for _, want := range []string{
+		`the title TextInput: "edti" isn't a schema.Operation: did you mean "edit"?`,
+		`the body Textarea: "creat" isn't a schema.Operation: did you mean "create"?`,
+		`the title TextEntry: "centre" isn't a schema.Alignment: did you mean "center"?`,
+		`the title TextColumn: "rihgt" isn't a schema.Alignment, which is one of start, center, end`,
+		`the title TextColumn: "mdd" isn't a schema.ContainerSize`,
+		`"compactt" isn't a schema.TableDensity`,
+		`"dropdow" isn't a schema.FiltersLayout: did you mean "dropdown"?`,
+		`"7xll" isn't a schema.Width`,
+		`"smm" isn't a schema.ActionSize`,
+		`"4xll" isn't a schema.Width`,
+		`"confortable" isn't a schema.Density: did you mean "comfortable"?`,
+		`"drak" isn't a schema.ThemeMode: did you mean "dark"?`,
+		`"top-edn" isn't a schema.NotificationsPosition: did you mean "top-end"?`,
+		`"lgg" isn't a schema.ScreenSize`,
+		`"sidebarEnd" isn't a schema.RenderHook: did you mean "sidebarNavEnd"?`,
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the problems don't say %s:\n%s", want, message)
+		}
 	}
 }

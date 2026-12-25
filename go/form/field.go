@@ -717,7 +717,18 @@ func (f *field[F]) hiddenOnAll() []schema.Operation {
 		}
 	}
 
-	return hidden
+	return appendUnknown(hidden, f.hiddenOn, f.visibleOn)
+}
+
+// The panel's boot names an operation that isn't one, so the schema keeps it.
+func appendUnknown(list []schema.Operation, declared ...[]schema.Operation) []schema.Operation {
+	for _, operation := range slices.Concat(declared...) {
+		if !slices.Contains(operations, operation) {
+			list = appendNew(list, operation)
+		}
+	}
+
+	return list
 }
 
 // A label that starts with an initialism keeps its case, as "SEO title".

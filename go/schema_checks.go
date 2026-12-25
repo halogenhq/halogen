@@ -1,8 +1,10 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -13,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/enums"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
@@ -72,6 +75,90 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 
 func navigationIcons(site callsite.Site, owner string, icon, active schema.Icon) declaredSchema {
 	return declaredSchema{site, owner, schema.NavigationItem{Icon: icon, ActiveIcon: active}}
+}
+
+// What else holds enums: the settings that no part's schema shows until a request, the actions and the widgets.
+func (p *panel) declaredSettings(booted map[*resource]bool) []declaredSchema {
+	look := schema.Panel{
+		DefaultThemeMode: p.look.defaultMode, NotificationsPosition: p.notifications.toasts,
+		DatabaseNotifications: &schema.DatabaseNotifications{Position: p.notifications.position},
+	}
+	if p.look.sidebar != nil {
+		look.Sidebar = p.look.sidebar.schema
+	}
+	declared := []declaredSchema{{p.site, fmt.Sprintf("the %s panel", p.id), look}}
+	for _, part := range p.partsOf(booted) {
+		for _, item := range part.actions {
+			declared = append(declared, actionSchemas(p.site, part.owner, item)...)
+		}
+	}
+	for _, item := range slices.Concat(slices.Concat(p.shell.menu...), p.tenantOptions.menuItems) {
+		if action := cmp.Or(p.shell.menuActions[item], p.tenantOptions.menuActions[item]); action != nil {
+			declared = append(declared, actionSchemas(item.Site, p.owner("menu", ""), bind.ActionItem{Action: action})...)
+		}
+	}
+	for i, hook := range p.renderHooks {
+		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i)
+		declared = append(declared, declaredSchema{hook.site, p.owner("render hook of "+hook.item.Component, plugin), hook.item})
+	}
+	placed := func(owner string, widgets []bind.Widget) {
+		for _, widget := range widgets {
+			declared = append(declared, declaredSchema{widget.Site, owner + "'s " + widget.Name + " widget", schema.Widget{ColumnSpan: widget.ColumnSpan, VisibleFrom: widget.VisibleFrom}})
+		}
+	}
+	for i, resource := range p.resources {
+		if booted[resource] {
+			header, footer := resource.placedWidgets()
+			owner := p.owner(resource.Labels().Slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
+			placed(owner, slices.Concat(header, footer))
+		}
+	}
+	for _, page := range p.pages {
+		owner := p.owner(page.path()+" page", "")
+		declared = append(declared, declaredSchema{page.site, owner, page.maxContentWidth})
+		placed(owner, slices.Concat(page.boundWidgets[0], page.boundWidgets[1]))
+	}
+	for _, page := range p.customPages {
+		declared = append(declared, declaredSchema{page.site, p.owner(page.slug+" page", ""), page.width})
+	}
+	for _, dashboard := range p.dashboards {
+		owner := p.owner(dashboardName(dashboard), "")
+		declared = append(declared, declaredSchema{dashboard.site, owner, dashboard.columns})
+		placed(owner, dashboard.boundWidgets)
+	}
+	placed(fmt.Sprintf("the %s panel", p.id), p.boundWidgets)
+
+	return declared
+}
+
+func actionSchemas(site callsite.Site, owner string, item bind.ActionItem) []declaredSchema {
+	if item.Group != nil {
+		declared := []declaredSchema{{site, owner, item.Group.Schema}}
+		for _, item := range item.Group.Items {
+			declared = append(declared, actionSchemas(site, owner, item)...)
+		}
+
+		return declared
+	}
+	if item.Action == nil {
+		return nil
+	}
+	named := fmt.Sprintf("%s: the %s action", owner, item.Action.Schema.Name)
+	declared := []declaredSchema{{item.Action.Site, named, item.Action.Schema}}
+	for _, footer := range item.Action.Footers {
+		declared = append(declared, declaredSchema{footer.Site, named, footer.Schema})
+	}
+
+	return declared
+}
+
+func (p *panel) enumProblems(booted map[*resource]bool) []error {
+	var problems []error
+	for _, declared := range slices.Concat(p.declaredSchemas(booted), p.declaredSettings(booted)) {
+		problems = append(problems, declared.site.At(callsite.Within("halogen: "+declared.owner, errors.Join(enums.In(declared.value)...))))
+	}
+
+	return problems
 }
 
 func dashboardName(dashboard *dashboard) string {

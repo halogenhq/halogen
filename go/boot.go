@@ -83,6 +83,7 @@ func (p *panel) check() error {
 	}
 	problems = append(problems, p.moduleProblems(booted)...)
 	problems = append(problems, p.schemaProblems(booted)...)
+	problems = append(problems, p.enumProblems(booted)...)
 	problems = append(problems, p.partProblems(booted)...)
 	problems = append(problems, p.queuedPageProblems()...)
 	problems = append(problems, p.translationProblems(booted)...)
