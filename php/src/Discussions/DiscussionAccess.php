@@ -46,7 +46,7 @@ final readonly class DiscussionAccess
     /** @param Resource<*> $resource */
     public static function has(PanelDefinition $panel, Resource $resource): bool
     {
-        return $panel->discussions !== null && $resource->hasDiscussions();
+        return $panel->collaboration->discussions !== null && $resource->hasDiscussions();
     }
 
     /**

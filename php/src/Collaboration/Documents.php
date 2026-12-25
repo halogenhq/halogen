@@ -30,7 +30,7 @@ final readonly class Documents
      */
     public function of(Resource $resource, ?Model $record, Field $field, string $place): ?Document
     {
-        $isShared = $this->panel->collaborationDrafts !== null && $field instanceof RichEditor && $field->isShared() && $place === $field->name()
+        $isShared = $this->panel->collaboration->keepsDrafts && $field instanceof RichEditor && $field->isShared() && $place === $field->name()
             && ! $resource instanceof PageResource && ! $resource instanceof ManagedResource;
 
         return $isShared && $record?->exists === true

@@ -24,8 +24,8 @@ final class CollaborationProblems
     public static function migrated(PanelDefinition $panel): array
     {
         $needed = array_filter([
-            Messages::TABLE => $panel->discussions === null ? null : 'discussions',
-            Drafts::TABLE => $panel->collaborationDrafts === null ? null : 'collaboration',
+            Messages::TABLE => $panel->collaboration->discussions === null ? null : 'discussions',
+            Drafts::TABLE => $panel->collaboration->keepsDrafts ? 'collaboration' : null,
         ]);
         $problems = [];
         foreach ($needed as $table => $kept) {
@@ -44,13 +44,13 @@ final class CollaborationProblems
     public static function of(PanelDefinition $panel, array $resources): array
     {
         $problems = [];
-        if ($panel->discussions !== null && ! $panel->notifications->isStored) {
+        if ($panel->collaboration->discussions !== null && ! $panel->notifications->isStored) {
             $problems[] = "discussions() tells a user of a message under the bell: add databaseNotifications() to the [{$panel->id}] panel.";
         }
-        if ($panel->discussions !== null && DiscussionUsers::modelOf($panel) === null) {
+        if ($panel->collaboration->discussions !== null && DiscussionUsers::modelOf($panel) === null) {
             $problems[] = "discussions() needs users that are Eloquent models, and the guard [{$panel->guard}] of the [{$panel->id}] panel has none.";
         }
-        if ($panel->discussionMail !== [] && $panel->discussions === null) {
+        if ($panel->collaboration->discussionMail !== [] && $panel->collaboration->discussions === null) {
             $problems[] = "discussionMail() emails what a discussion tells: add discussions() to the [{$panel->id}] panel.";
         }
         foreach ($resources as $class => $resource) {
@@ -58,13 +58,13 @@ final class CollaborationProblems
                 continue;
             }
             $of = $resource instanceof PageResource ? $resource->declaredClass() : $class;
-            if ($resource->hasDiscussions() && $panel->discussions === null) {
+            if ($resource->hasDiscussions() && $panel->collaboration->discussions === null) {
                 $problems[] = "{$of} has discussions, which the panel keeps nowhere: add discussions() to the [{$panel->id}] panel.";
             }
             if ($resource->hasDiscussions() && $resource->parentResource() !== null) {
                 $problems[] = "{$of} is under another resource, and only one that isn't has discussions. Let the records of ".$resource->parentResource()::class.' have them.';
             }
-            if ($panel->collaborationDrafts === null && ! $resource instanceof PageResource) {
+            if (! $panel->collaboration->keepsDrafts && ! $resource instanceof PageResource) {
                 foreach (array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof RichEditor && $field->isShared()) as $field) {
                     $problems[] = "{$of}: RichEditor [{$field->name()}] is collaborative, and the panel keeps no drafts: add collaborationDrafts() to the [{$panel->id}] panel.";
                 }

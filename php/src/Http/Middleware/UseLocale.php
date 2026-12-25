@@ -26,8 +26,8 @@ final readonly class UseLocale
     {
         $panel = $this->app->make(PanelDefinition::class);
         $before = $this->app->getLocale();
-        $asked = $panel->localeUsing === null ? ChosenLocale::of($request) : ($panel->localeUsing)($request);
-        $locale = ($asked === null ? null : $this->catalogs->negotiate($panel, $asked)) ?? $panel->locale ?? $before;
+        $asked = $panel->languages->localeUsing === null ? ChosenLocale::of($request) : ($panel->languages->localeUsing)($request);
+        $locale = ($asked === null ? null : $this->catalogs->negotiate($panel, $asked)) ?? $panel->languages->locale ?? $before;
         if ($locale === $before) {
             return $next($request);
         }

@@ -179,7 +179,7 @@ describe('the session', function () {
         foreach (range(1, 2) as $time) {
             get('/vault/papers')->assertOk();
         }
-        expect(Panel::make('vault')->renderer(PlainRenderer::class)->accessFor('open-admin')->withoutSessionLock()->definition()->sessionLock)->toBeNull()
+        expect(Panel::make('vault')->renderer(PlainRenderer::class)->accessFor('open-admin')->withoutSessionLock()->definition()->security->sessionLock)->toBeNull()
             ->and(fn () => Panel::make('vault')->sessionLock(0))->toThrow(InvalidArgumentException::class);
     });
 });
