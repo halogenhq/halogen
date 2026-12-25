@@ -14,7 +14,7 @@ filament: Importer
 
 An import reads a spreadsheet and writes each of its rows as a record. Your team uploads the file, checks which column goes to which field and starts the import. It runs in the background, and a notification tells them when it ends.
 
-Each row goes through the resource's form, so it follows the same validation as a record your team types in. The policy and the [lifecycle hooks](lifecycle-hooks.md) apply too.
+Each row follows the same validation as a record that your team types into the form. The policy and the [lifecycle hooks](lifecycle-hooks.md) apply too.
 
 ## Preparing the application
 
@@ -45,7 +45,7 @@ php artisan migrate
 
 The table keeps what happened to each row until the import ends. Halogen writes a record and its row together, so the model must use your default database connection.
 
-The import also needs the `job_batches` table, which Laravel's own migration of the `jobs` table creates. If your application lacks it, run `php artisan make:queue-batches-table` and migrate.
+The import also needs the `job_batches` table, which Laravel's own migration of the `jobs` table creates. If your application doesn't have it, run `php artisan make:queue-batches-table` and migrate.
 :::
 
 You also need a running [queue worker](../production/queues-and-files.md) and [database notifications](../panels/notifications.md) on the panel.
@@ -95,7 +95,7 @@ This needs the crate's `xlsx` feature, which is on by default.
 :::
 
 :::go
-The reader is a package of its own, so an application that only reads CSV leaves the Excel library out. Call `WorkbookImports(xlsx.Reader{})` on the panel, with `xlsx` from `halogenhq.dev/halogen/imports/xlsx`.
+To accept workbooks, call `WorkbookImports(xlsx.Reader{})` on the panel, with `xlsx` from `halogenhq.dev/halogen/imports/xlsx`. If you only read CSV, leave it out and your binary doesn't include the Excel library.
 :::
 
 :::php
@@ -117,25 +117,19 @@ Halogen compares each header with the field's label and name, and fills in the m
 - :rust[`label`]:go[`Label`]:php[`label`] changes the name that your team sees.
 - :rust[`example`]:go[`Example`]:php[`example`] puts a value in the example file that the dialog offers.
 
-:::rust
 A [translatable field](../panels/languages.md) becomes one column per language, such as `name_en`. Only the first language keeps the required match and the example. None of them uses the other headers you listed.
-:::
-
-:::go
-A [translatable field](../panels/languages.md) becomes one column per language, such as `name_en`. Only the first language keeps the required match and the example. None of them uses the other headers you listed.
-:::
 
 If the file starts with a title or a note, skip those rows using :rust[`header_offset`]:go[`HeaderOffset`]:php[`headerOffset`]. Blank rows don't count.
 
 ## Updating existing records
 
-By default, each row creates a record. To update the ones you have, name a column that identifies them using :rust[`resolve_record`]:go[`ResolveRecord`]:php[`resolveRecord`]. In the first example, a row with a known email updates that customer, and any other row creates one.
+By default, each row creates a record. To update the records you have, name a column that identifies them using :rust[`resolve_record`]:go[`ResolveRecord`]:php[`resolveRecord`]. In the first example, a row with a known email updates that customer, and any other row creates one.
 
 :::warning
 Add a unique index to that column. Without it, two rows that run at the same time could create the same customer twice:php[ if your cache store has no locks].
 :::
 
-A supplier's price list should never add a product. To refuse the rows that match nothing, add :rust[`update_only`]:go[`UpdateOnly`]:php[`updateOnly`]:
+Some files should only update. For example, a supplier's price list should never add a product. To refuse the rows that match nothing, add :rust[`update_only`]:go[`UpdateOnly`]:php[`updateOnly`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/imports-2]{meta='title="src/admin/resources/products.rs"'}
 
@@ -147,13 +141,13 @@ By default, a blank cell clears the field:php[, or leaves it at the default of t
 
 ## Converting a cell
 
-Files rarely write a value the way your database does. You may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
+Files often write a value in another way than your database does. You may convert the text of a cell using :rust[`cast_with`]:go[`CastFunc`]:php[`castUsing`]. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. :rust[Return `None` to treat the cell as blank.]:go[Return an empty string to treat the cell as blank.]:php[Return an empty string to treat the cell as blank.]
 
 If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma:php[ if the model casts the column to an array]. You may set another separator using :rust[`separator`]:go[`Separator`]:php[`separator`].
 
 ### Finding a related record
 
-A spreadsheet names a category, but the product stores its key. Use :rust[`ImportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ImportColumn::relationship`] to look up the category by its name:
+A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ImportColumn::relationship`] looks up the category by its name:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/relationship]{meta='title="src/admin/resources/products.rs"'}
 
@@ -181,7 +175,7 @@ Implement the `ImportsValue` interface on the value. Its `import` method turns t
 
 ## Filling in values the file doesn't have
 
-A file may leave out a field that your table needs. You may give each created record a value using :rust[`fill_on_create`]:go[`FillOnCreate`]:php[`fillOnCreate`]. It doesn't change a record that already exists:
+If the file leaves out a field that your table needs, you may give each created record a value using :rust[`fill_on_create`]:go[`FillOnCreate`]:php[`fillOnCreate`]. It doesn't change a record that already exists:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/fill]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -225,11 +219,11 @@ A [relation manager](managing-relationships.md) has its own :rust[`import`]:go[`
 
 ::include[../../php/examples/shop/docs/app/Imports/CustomerOrders.php#resources/exports/imports-3]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-:php[An import that creates records needs the manager to offer **Create**. If you set its `headerActions`, keep `CreateAction` in the list, or add `updateOnly` to the import. ]Each job looks the owner up again before it writes. If the person who started the import can't reach that customer any more, the job writes nothing.
+:php[An import that creates records needs the manager to offer **Create**. If you set its `headerActions`, keep `CreateAction` in the list, or add `updateOnly` to the import. ]Each job looks the owner up again before it writes. If the person who started the import can't reach that customer by then, the job writes nothing.
 
 ## Deciding who can import
 
-By default, a user who can create records can import them. An import that only updates asks for permission to list the records instead. You may decide separately by adding :rust[`import`]:go[an `Import` ability]:php[`import`] to the policy.
+By default, a user who can create records can import them. An import that only updates asks for permission to list the records instead. To decide separately, add :rust[`import`]:go[an `Import` ability]:php[`import`] to the policy.
 
 Halogen still checks each row. The user needs permission to create the record, or to update the one it matches.
 
@@ -240,19 +234,19 @@ A row that fails doesn't stop the others. The notification offers a CSV of the f
 That file repeats the cells of the row. If a column holds private data, blank its cells using :rust[`sensitive`]:go[`Sensitive`]:php[`sensitive`], as the first example does for the phone number. The header stays in the file.
 
 :::rust
-If the worker stops halfway, the notification offers **Try again**. Halogen saves each row together with a note that the row is done. A second attempt skips those rows, so none is written twice. If your team cancels an import, the rows already written stay.
+If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.
 :::
 
 :::go
-If the worker stops halfway, the notification offers **Try again**. Halogen saves each row together with a note that the row is done. A second attempt skips those rows, so none is written twice. If your team cancels an import, the rows already written stay.
+If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.
 :::
 
 :::php
-If a job stops halfway, the queue runs it again, three times at most. Halogen saves each row together with a note that the row is done. The next attempt skips those rows, so none is written twice. If the last attempt fails too, the import stops and a notification says so. The rows already written stay. Press **Try again** in the notification to go on from there.
+If a job stops halfway, the queue runs it again, three times at most. Each attempt skips the rows that are already written, so none is written twice. If the last attempt fails too, the import stops and a notification says so. The written rows stay, and **Try again** in the notification goes on from there.
 :::
 
 :::rust
-Let running imports finish before you rename or move an importing resource. Halogen finds the rest of a run by the resource's path in your code.
+Let running imports finish before you rename or move the resource in your code. Halogen finds the rest of a run by the resource's path.
 :::
 
 ## Limiting the file
@@ -260,9 +254,9 @@ Let running imports finish before you rename or move an importing resource. Halo
 By default, a file may be 20 MiB and have 10,000 rows, and each job writes 100 rows. You may change these limits:
 
 - :rust[`max_bytes`]:go[`MaxBytes`]:php[`maxBytes`] sets the size of the file in bytes.
-- :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`] sets the number of rows. It must be at least one.
-- :rust[`chunk_size`]:go[`ChunkSize`]:php[`chunkSize`] sets the rows that each job writes. It must be at least one too.
-- :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`] chooses the disk that holds the uploaded file.
+- :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`] sets the number of rows, at least one.
+- :rust[`chunk_size`]:go[`ChunkSize`]:php[`chunkSize`] sets the rows that each job writes, at least one. Use fewer if each row takes long to write.
+- :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`] chooses the disk that holds the uploaded file. It must be private, since the files may hold personal data.
 
 Here is an import with all four:
 
@@ -272,7 +266,7 @@ Here is an import with all four:
 
 ::include[../../php/examples/shop/docs/app/Imports/Limits/CustomerResource.php#resources/importing/limits]{meta='title="app/Admin/CustomerResource.php"'}
 
-:php[PHP has limits of its own for an upload, `upload_max_filesize` and `post_max_size`. Raise both in `php.ini` if a file is larger than they allow. ]Use smaller chunks if each row takes long to write. The disk must be private, since the files may hold personal data.
+:php[PHP has limits of its own for an upload, `upload_max_filesize` and `post_max_size`. Raise both in `php.ini` if a file is larger than they allow. ]
 
 Three other limits are fixed. A row may have 200 columns, and a cell may hold 32 KiB. A workbook may grow to ten times the file limit once it's unpacked.
 
@@ -297,7 +291,7 @@ These methods map a file to your records and control how it's written.
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | `IgnoreBlankState` | `ignoreBlankState` | Keep the stored value. |
 | Related record | `ImportColumn::relationship`, `fallback` | `NewRelationshipColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
-| Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | | Fill a field that has its own `RelatedValue`. |
+| Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |
 | Private column | `sensitive` | `Sensitive` | `sensitive` | Blank a column in the file of failed rows. |
