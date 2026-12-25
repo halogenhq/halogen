@@ -956,7 +956,7 @@ On the audit's evidence, the rest:
 - **An AGENTS.md in each language's folder** for its commands, names and rules, and the root's for what every language shares.
 - **PHP's package in `php/`,** split to a read-only repository on each tag for Packagist (P78).
 - **Rust's account area becomes `halogen::accounts`** in 0.6.0, the name Go's package has.
-- **Kept:** one `halogen` crate until its modules stop depending on each other both ways; the Go engine moving into `go/internal/engine` one cluster of files a pull request; `demo` as the Forge's folder, the name of its crate, its module and its host; the roadmap in the repository.
+- **Kept:** one `halogen` crate until its modules stop depending on each other both ways; the Go engine in the root package, since it depends on 97 exported names, with a package in `go/internal` for a topic that reaches none (P79 T79.10); `demo` as the Forge's folder, the name of its crate, its module and its host; the roadmap in the repository.
 
 Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
 
