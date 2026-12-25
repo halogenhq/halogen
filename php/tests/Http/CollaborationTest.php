@@ -12,8 +12,6 @@ use Halogen\Tests\BureauTestCase;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Bureau\Dispatch;
 use Halogen\Tests\Fixtures\Bureau\DispatchResource;
-use Halogen\Tests\Fixtures\Newsroom\Editor;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
@@ -32,23 +30,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 uses(BureauTestCase::class);
-
-/** @return array{Publication, Editor} */
-function bureau(string $role = 'editor', string $name = 'Ada Lovelace', string $slug = 'forge'): array
-{
-    $publication = Publication::query()->where('slug', $slug)->first() ?? publication($slug);
-    $editor = editor($publication);
-    $editor->forceFill(['role' => $role, 'name' => $name])->save();
-    switchTo($editor);
-
-    return [$publication, $editor];
-}
-
-/** @param array<string, mixed> $attributes */
-function dispatched(Publication $publication, array $attributes = []): Dispatch
-{
-    return Dispatch::query()->create(['publication_id' => $publication->id, 'headline' => 'Night train', ...$attributes])->refresh();
-}
 
 /** @return TestResponse<Response> */
 function edits(Dispatch $dispatch, string $update, bool $isInitial = false, string $field = 'body'): TestResponse

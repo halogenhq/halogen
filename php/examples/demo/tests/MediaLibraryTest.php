@@ -53,7 +53,7 @@ function articleShowing(string $image): Post
 {
     $post = new Post;
     $post->forceFill([
-        'publication_id' => Publication::query()->where('slug', 'forge')->sole()->id, 'user_id' => member(Role::Author)->id,
+        'publication_id' => Publication::query()->where('slug', 'forge')->sole()->id, 'user_id' => persona(Role::Author)->id,
         'title' => uniqid('The meetup, in pictures '), 'content' => "<p>The room filled early.</p><img alt=\"The room\" data-id=\"posts/{$image}\">",
     ])->save();
 
@@ -62,7 +62,7 @@ function articleShowing(string $image): Post
 
 it('keeps the contract of a record store', function () {
     fillTheFolder();
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
 
     TestCase::assertStoreConforms(new MediaStore, new StoreFixtures(
         ['hanoi-meetup-room.jpg', 'hanoi-meetup-crowd.jpg', 'hanoi-room-copy.jpg'],
@@ -95,7 +95,7 @@ it('follows a rename into the articles that show the image', function () {
 
 it('renames an image from its edit page', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
     $edit = $library->edit('hanoi-meetup-room.jpg');
     get('/admin/forge/media/hanoi-meetup-room.jpg')->assertNotFound();
@@ -106,7 +106,7 @@ it('renames an image from its edit page', function () {
     $library->update('hanoi-meetup-hall.jpg', ['name' => 'hanoi-meetup-crowd.jpg'])->assertInvalid('name');
 
     // An image has no page of its own, so its entry has no link.
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.0.record_key'))->toBe('hanoi-meetup-hall.jpg')
         ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null]);
@@ -114,7 +114,7 @@ it('renames an image from its edit page', function () {
 
 it('refuses a rename from a page that a replaced image overtook', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
     $version = $library->edit('hanoi-meetup-room.jpg')->prop('record.version');
     Storage::disk('local')->put('posts/hanoi-meetup-room.jpg', 'a larger photo of the room');
@@ -128,7 +128,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
     /** @var TestCase $this */
     Event::fake([RecordDeleted::class]);
     articleShowing('hanoi-meetup-crowd.jpg');
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
 
     $library->callAction('delete', 'hanoi-meetup-crowd.jpg')->assertForbidden();
@@ -136,7 +136,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
     Storage::disk('local')->assertExists('posts/hanoi-meetup-crowd.jpg')->assertMissing('posts/hanoi-meetup-room.jpg');
     Event::assertDispatchedTimes(RecordDeleted::class, 1);
 
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-room.jpg'])
         ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null]);
@@ -144,7 +144,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
 
 it('orders the images of one size by their name across the pages, and weighs one page', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
     foreach (range(0, 26) as $slide) {
         Storage::disk('local')->put(sprintf('posts/slide-%02d.PNG', $slide), 'slide');
@@ -157,7 +157,7 @@ it('orders the images of one size by their name across the pages, and weighs one
 
 it('shows the library to the board and to no writer', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Viewer));
+    actingAs(persona(Role::Viewer));
     $library = forge($this)->resource(MediaResource::class);
     $library->index()->assertCountTableRecords(2);
     $library->edit('hanoi-meetup-room.jpg')->assertForbidden();
@@ -165,7 +165,7 @@ it('shows the library to the board and to no writer', function () {
     Storage::disk('local')->assertExists('posts/hanoi-meetup-room.jpg');
 
     foreach ([Role::Author, Role::Contributor, Role::Moderator] as $role) {
-        actingAs(member($role));
+        actingAs(persona($role));
         get('/admin/forge/media')->assertForbidden();
     }
 });

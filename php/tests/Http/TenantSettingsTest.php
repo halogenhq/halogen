@@ -46,14 +46,10 @@ use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\PublicationProfile;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
-use Halogen\Tests\Fixtures\Newsroom\TagResource;
-use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -74,29 +70,6 @@ beforeEach(function () {
     Gate::define('open-publication', fn (Editor $user): bool => $user->role !== 'proofreader');
     Gate::define('run-publication', fn (Editor $user): bool => $user->role === 'editor');
 });
-
-/** @param Closure(Panel): mixed $set What the panel has beside its tenants and its resources. */
-function tenantPanel(Closure $set, string $id = 'desk'): void
-{
-    app()->register(new class(app(), $set, $id) extends PanelProvider
-    {
-        /** @param Closure(Panel): mixed $set */
-        public function __construct(Application $app, private readonly Closure $set, private readonly string $id)
-        {
-            parent::__construct($app);
-        }
-
-        public function panel(): Panel
-        {
-            $panel = Panel::make($this->id)->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
-                ->resources([ArticleResource::class, IssueResource::class, TagResource::class, VenueResource::class, StaffResource::class, SeriesResource::class]);
-            ($this->set)($panel);
-
-            return $panel;
-        }
-    });
-    Route::getRoutes()->refreshNameLookups();
-}
 
 /** The boot check's words for a panel. */
 function deskFaults(?Closure $set, string $id = 'desk'): string

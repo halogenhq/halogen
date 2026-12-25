@@ -8,7 +8,6 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\Response;
 
-use function Pest\Laravel\actingAs;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 
@@ -18,16 +17,6 @@ uses(NewsroomTestCase::class);
 function modal(string $url): TestResponse
 {
     return get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('newsroom'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'recordModal']);
-}
-
-/** The Forge's tag, as an editor of The Forge alone sees it. */
-function tag(string $role = 'editor'): Tag
-{
-    $forge = publication('forge');
-    actingAs($editor = editor($forge));
-    $editor->update(['role' => $role]);
-
-    return Tag::query()->create(['publication_id' => $forge->id, 'name' => 'Rust']);
 }
 
 it('lists the records, and opens the View page alone of each', function () {

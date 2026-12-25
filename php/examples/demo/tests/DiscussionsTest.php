@@ -25,8 +25,8 @@ function inReview(): Post
 {
     return Post::query()->forceCreate([
         'publication_id' => magazine()->id,
-        'user_id' => member(Role::Contributor)->id,
-        'reviewer_id' => member(Role::Editor)->id,
+        'user_id' => persona(Role::Contributor)->id,
+        'reviewer_id' => persona(Role::Editor)->id,
         'title' => 'Components at the edge, in review',
         'slug' => 'components-at-the-edge-in-review',
         'stage' => Stage::InReview,
@@ -71,7 +71,7 @@ it('lets the board read the thread, and write nothing in it', function () {
 it('links each reader to the page that they reach the post through, in their language', function () {
     /** @var TestCase $this */
     $post = inReview();
-    [$bao, $linh] = [member(Role::Contributor), member(Role::Admin)];
+    [$bao, $linh] = [persona(Role::Contributor), persona(Role::Admin)];
     $bao->forceFill(['locale' => 'vi'])->save();
     $linh->forceFill(['locale' => 'en'])->save();
     Mail::fake();
@@ -94,11 +94,11 @@ it('tells a thread of a reply under the bell alone', function () {
     assert(is_string($asked));
     Bus::fake();
     actAs(Role::Editor);
-    posts($this)->postMessage($post, 'Keep them. @Linh, shall we cut the intro instead?', [member(Role::Admin)], $asked)->assertCreated();
+    posts($this)->postMessage($post, 'Keep them. @Linh, shall we cut the intro instead?', [persona(Role::Admin)], $asked)->assertCreated();
 
-    TestCase::assertDiscussionDelivered(member(Role::Contributor), DiscussionReason::Reply);
-    TestCase::assertDiscussionDelivered(member(Role::Admin), DiscussionReason::Mention);
-    TestCase::assertDiscussionNotDelivered(member(Role::Editor));
+    TestCase::assertDiscussionDelivered(persona(Role::Contributor), DiscussionReason::Reply);
+    TestCase::assertDiscussionDelivered(persona(Role::Admin), DiscussionReason::Mention);
+    TestCase::assertDiscussionNotDelivered(persona(Role::Editor));
 });
 
 it('shows the discussion on the post\'s pages', function () {

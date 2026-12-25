@@ -15,13 +15,10 @@ use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\from;
@@ -29,72 +26,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\postJson;
 
 uses(DepotTestCase::class);
-
-/** @return array{Publication, Editor} */
-function depot(string $role = 'admin', string $slug = 'forge'): array
-{
-    $publication = Publication::query()->where('slug', $slug)->first() ?? publication($slug);
-    $editor = editor($publication);
-    $editor->forceFill(['role' => $role])->save();
-    switchTo($editor);
-
-    return [$publication, $editor];
-}
-
-/** @param array<string, mixed> $attributes */
-function order(Publication $publication, string $reference, array $attributes = []): Order
-{
-    return Order::query()->create(['publication_id' => $publication->id, 'reference' => $reference, 'email' => strtolower($reference).'@example.com', ...$attributes])->refresh();
-}
-
-/**
- * @param  array<mixed>  $asked
- * @return TestResponse<Response>
- */
-function export(array $asked = [], string $list = 'forge/orders'): TestResponse
-{
-    return from("http://localhost/depot/{$list}")->json('POST', "/depot/{$list}/exports", $asked, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
-}
-
-/**
- * @param  TestResponse<Response>  $answer
- * @return list<list<string>> The rows of the file that the browser downloads next.
- */
-function streamed(TestResponse $answer): array
-{
-    $url = (string) $answer->assertStatus(409)->headers->get('X-Inertia-Location');
-
-    return rowsOf(get($url)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->streamedContent());
-}
-
-/** @return list<list<string>> */
-function rowsOf(string $csv): array
-{
-    expect($csv)->toStartWith("\u{FEFF}");
-    $lines = array_filter(explode("\r\n", substr($csv, 3)), fn (string $line): bool => $line !== '');
-
-    return array_values(array_map(fn (string $line): array => array_map(strval(...), str_getcsv($line, escape: '')), $lines));
-}
-
-/** What waits in the queue. The suite is past the memory that a worker of its own stops at. */
-function work(): void
-{
-    artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
-}
-
-/** @return array<string, mixed> What the bell's last message says. */
-function told(Editor $editor): array
-{
-    /** @var array<string, mixed> */
-    return $editor->notifications()->latest('id')->sole()->data;
-}
-
-function fileOf(Editor $editor): string
-{
-    $url = data_get(told($editor), 'actions.0.url');
-
-    return is_string($url) ? $url : '';
-}
 
 it('offers the columns that the user sees, and those of its own', function () {
     [$publication] = depot('editor');

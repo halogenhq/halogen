@@ -31,7 +31,6 @@ use Docs\SeveralLists;
 use Halogen\PanelProvider;
 use Halogen\PanelResources;
 use Halogen\RecordPage;
-use Halogen\Resource;
 use Halogen\Schema\Status;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -45,26 +44,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 
 // The samples of nested resources, record pages, links and the pages that a resource leaves out.
-
-/**
- * Serves the samples with Shop's resources of the other models, which their fields choose records of.
- *
- * @param  class-string<Resource<*>>  ...$samples
- */
-function serveWithShop(string ...$samples): void
-{
-    $models = array_map(function (string $class): string {
-        /** @var Resource<*> $sample */
-        $sample = app()->make($class);
-
-        return $sample->model();
-    }, $samples);
-    $others = array_filter(
-        [OrderResource::class, CustomerResource::class, ProductResource::class, CategoryResource::class, OrderItemResource::class, TagResource::class],
-        fn (string $class): bool => ! in_array((new $class)->model(), $models, true),
-    );
-    ServesPanel::serve(ServesPanel::panel()->resources(array_values([...$samples, ...$others])));
-}
 
 it('keeps the items of an order under it', function () {
     /** @var TestCase $this */
