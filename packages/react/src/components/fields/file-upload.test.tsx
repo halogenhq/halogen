@@ -3,8 +3,10 @@ import { http } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accepted } from '@/components/fields/file-drop-zone';
-import { FileUploadField } from '@/components/fields/file-upload';
-import { base, controlled } from '@/test/fields';
+import { FileUploadField as BareFileUploadField } from '@/components/fields/file-upload';
+import { base, controlled, framed } from '@/test/fields';
+
+const FileUploadField = framed(BareFileUploadField);
 
 afterEach(cleanup);
 

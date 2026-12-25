@@ -32,7 +32,6 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number'),
-    dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
@@ -62,8 +61,6 @@ const starts: { [Name in PageComponent]?: (props: Props<Name> & SharedProps, url
         if (!dashboard) return;
         startWidgets(dashboard.widgets);
         if (dashboard.headerActions?.length) void chunks.headerActions();
-        if (!dashboard.filters) return;
-        void chunks.dashboardFilters();
         startForm(dashboard.filters);
     },
     'Halogen/Pages/Show': ({

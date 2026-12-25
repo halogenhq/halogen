@@ -12,7 +12,6 @@ import {
     type CustomFieldProps,
     type DateRangePicker,
     type DateTimePicker,
-    type FieldBase,
     type FieldComponent,
     type FieldSnapshot,
     type FieldState,
@@ -32,16 +31,18 @@ import { fieldUpload } from '@halogenhq/core/upload';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
-import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
+import * as checkboxList from '@/components/fields/checkbox-list';
+import { FieldFrame } from '@/components/fields/field-frame';
+import { FieldHeading, FieldHelperText, hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
+import * as radio from '@/components/fields/radio';
 import * as textInput from '@/components/fields/text-input';
+import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
-import { ControlPlaceholder, LabelledPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
+import { ControlPlaceholder, FramedPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
 
@@ -90,15 +91,12 @@ export type FormContext = {
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
 
-const TextareaField = lazyExport(chunks.Textarea, 'TextareaField');
 const SelectField = lazyExport(chunks.Select, 'SelectField');
 const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
 const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerField');
 const SharedZoneField = lazyExport(chunks.DateTimePicker, 'SharedZoneField');
 const DateRangePickerField = lazyExport(chunks.DateRangePicker, 'DateRangePickerField');
 const TimePickerField = lazyExport(chunks.TimePicker, 'TimePickerField');
-const CheckboxListField = lazyExport(chunks.CheckboxList, 'CheckboxListField');
-const RadioField = lazyExport(chunks.Radio, 'RadioField');
 const ToggleButtonsField = lazyExport(chunks.ToggleButtons, 'ToggleButtonsField');
 const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
@@ -175,29 +173,60 @@ type BuiltinFieldProps = {
     context: FormContext;
 };
 
-// Holds its place with its label while its control's chunk loads.
+// These come with the form, frame and all.
+const STATIC = new Set<FieldComponent['component']>([
+    'TextInput',
+    'Textarea',
+    'Checkbox',
+    'CheckboxList',
+    'Radio',
+    'Toggle',
+]);
+const GROUPS = new Set<FieldComponent['component']>(['ToggleButtons', 'KeyValue']);
+const EDITORS = new Set<FieldComponent['component']>(['RichEditor', 'MarkdownEditor', 'CodeEditor']);
+
+// The field draws its words around the control, whose placeholder holds its place while its chunk loads.
 export function BuiltinField(props: BuiltinFieldProps) {
-    const { component, context } = props;
+    const { component, field, context } = props;
+    const labelInside = useControlLabelInside(component);
     const id = (context.idPrefix ?? '') + component.name;
-    const editor =
-        context.operation !== 'view' &&
-        (component.component === 'RichEditor' ||
-            component.component === 'MarkdownEditor' ||
-            component.component === 'CodeEditor');
-    const Boundary = editor ? BrowserSuspense : Suspense;
+    const disabled = isControlDisabled(component, field.state, context.operation, !showsReadOnly(component));
+    const control = <Control {...props} />;
+    // An entry draws its own label, and a slider's stands in one row with its value.
+    if ((context.operation === 'view' && isPresented(component)) || component.component === 'Slider')
+        return <Suspense fallback={<FieldPlaceholder component={component} id={id} />}>{control}</Suspense>;
+    if (STATIC.has(component.component)) return control;
+    const Boundary = EDITORS.has(component.component) ? BrowserSuspense : Suspense;
     return (
-        <Boundary
-            fallback={
-                editor ? (
-                    <EditorPlaceholder component={component} id={id} />
-                ) : (
-                    <FieldPlaceholder component={component} id={id} />
-                )
-            }
+        <FieldFrame
+            component={component}
+            id={id}
+            value={field.value}
+            error={field.error}
+            disabled={disabled}
+            labelInside={labelInside}
+            group={GROUPS.has(component.component)}
         >
-            <Control {...props} />
-        </Boundary>
+            <Boundary
+                fallback={
+                    <FramedPlaceholder
+                        component={component}
+                        value={field.value}
+                        disabled={disabled}
+                        labelInside={labelInside}
+                    />
+                }
+            >
+                {control}
+            </Boundary>
+        </FieldFrame>
     );
+}
+
+function useControlLabelInside(component: BuiltinFieldProps['component']): boolean {
+    const inside = useLabelInside(component);
+    if (component.component === 'Select') return inside && hasRoomForLabel(component);
+    return inside && component.component === 'DateTimePicker' && !component.native;
 }
 
 // Each item follows its own values, so the list draws again only as its items come, go or move.
@@ -246,7 +275,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'TextInput':
             return <textInput.TextInputField component={component} {...props} />;
         case 'Textarea':
-            return <TextareaField component={component} {...props} />;
+            return <textarea.TextareaField component={component} {...props} />;
         case 'Select':
             return (
                 <SelectControl
@@ -275,9 +304,16 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'CheckboxList':
-            return <CheckboxListField component={component} {...props} optionsUrl={optionsUrl} recordKey={recordKey} />;
+            return (
+                <checkboxList.CheckboxListField
+                    component={component}
+                    {...props}
+                    optionsUrl={optionsUrl}
+                    recordKey={recordKey}
+                />
+            );
         case 'Radio':
-            return <RadioField component={component} {...props} />;
+            return <radio.RadioField component={component} {...props} />;
         case 'ToggleButtons':
             return <ToggleButtonsField component={component} {...props} />;
         case 'TagsInput':
@@ -456,48 +492,10 @@ export function inlineLabel(component: FormField, context: FormContext) {
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {
-    const labelInside = useLabelInside(component);
-    if (labelInside && (component.component === 'Select' || component.component === 'DateTimePicker')) {
-        return (
-            <Field>
-                <LabelledPlaceholder label={component.label} />
-            </Field>
-        );
-    }
     return (
         <Field>
             <FieldHeading component={component} id={id} />
-            {component.component === 'Textarea' ? (
-                <TextareaPlaceholder rows={component.rows ?? 4} />
-            ) : (
-                <ControlPlaceholder />
-            )}
-        </Field>
-    );
-}
-
-// As tall as the textarea's rows, which size the field until its content does.
-function TextareaPlaceholder({ rows }: { rows: number }) {
-    return (
-        <Skeleton
-            aria-hidden="true"
-            className="rounded-lg text-base md:text-sm"
-            style={{ height: `calc(${rows}lh + 1rem + 2px)` }}
-        />
-    );
-}
-
-// As tall as the editor starts, with its toolbar's row.
-function EditorPlaceholder({ component, id }: { component: FieldBase; id: string }) {
-    const t = useTranslator();
-    return (
-        <Field>
-            <FieldHeading component={component} id={id} />
-            <div role="status" className="flex flex-col gap-2">
-                <Skeleton className="h-9 rounded-lg" />
-                <Skeleton className="min-h-38 rounded-lg" />
-                <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
-            </div>
+            <ControlPlaceholder />
         </Field>
     );
 }

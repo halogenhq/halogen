@@ -5,8 +5,10 @@ import { screen } from '@testing-library/svelte';
 import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
-import CodeEditorField from '@/components/fields/code-editor.svelte';
-import { base, controlled } from '@/test/fields';
+import BareCodeEditorField from '@/components/fields/code-editor.svelte';
+import { base, controlled, framed } from '@/test/fields';
+
+const CodeEditorField = framed(BareCodeEditorField);
 
 afterEach(cleanup);
 

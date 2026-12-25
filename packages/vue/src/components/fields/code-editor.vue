@@ -24,12 +24,10 @@ const theme = EditorView.theme({
 import { json } from '@codemirror/lang-json';
 import { Compartment } from '@codemirror/state';
 import { lineNumbers } from '@codemirror/view';
-import { cspNonce, errorId, type CodeEditor } from '@halogenhq/core';
+import { cspNonce, type CodeEditor } from '@halogenhq/core';
 import { minimalSetup } from 'codemirror';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup } from '@/components/ui/input-group';
 import { codeHighlighting } from '@/lib/code-highlight';
 
@@ -93,12 +91,7 @@ watch([allowed, named], ([allows, names]) =>
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <InputGroup :aria-disabled="disabled || undefined" :class="disabled ? 'h-auto opacity-50' : 'h-auto'">
-            <div ref="host" class="min-h-32 w-full min-w-0 text-sm" />
-        </InputGroup>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+    <InputGroup :aria-disabled="disabled || undefined" :class="disabled ? 'h-auto opacity-50' : 'h-auto'">
+        <div ref="host" class="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
+    </InputGroup>
 </template>

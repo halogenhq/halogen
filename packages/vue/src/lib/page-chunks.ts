@@ -32,8 +32,6 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table.vue'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.vue'),
-    dashboardFilters: () => import('@/components/widgets/dashboard-filters/dashboard-filters.vue'),
-    dashboardFilterTrigger: () => import('@/components/widgets/dashboard-filters/dashboard-filter-trigger.vue'),
     // The chart above a list, beside its tabs' counts.
     headerActions: () => import('@/components/actions/page-header-actions.vue'),
     // The profile's second factors, with their code inputs.
@@ -65,8 +63,6 @@ const starts: { [Name in PageComponent]?: (props: Props<Name> & SharedProps, url
         if (!dashboard) return;
         startWidgets(dashboard.widgets);
         if (dashboard.headerActions?.length) void chunks.headerActions();
-        if (!dashboard.filters) return;
-        void (dashboard.filtersInModal ? chunks.dashboardFilterTrigger() : chunks.dashboardFilters());
         startForm(dashboard.filters);
     },
     'Halogen/Pages/Show': ({

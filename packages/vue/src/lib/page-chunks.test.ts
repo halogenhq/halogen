@@ -42,7 +42,7 @@ describe("a page's chunks", () => {
         expect(start('Halogen/Auth/Register', { form: form(field('Select')) })).toEqual(['Select']);
     });
 
-    it("start with a dashboard's figures, charts, tables, filters and header actions", () => {
+    it("start with a dashboard's figures, charts, tables, filters' controls and header actions", () => {
         const dashboard = {
             widgets: [{ component: 'StatsOverviewWidget' }, { component: 'ChartWidget' }, { component: 'TableWidget' }],
             filters: form(field('DateTimePicker')),
@@ -52,7 +52,6 @@ describe("a page's chunks", () => {
             'DateTimePicker',
             'chart',
             'chartDrawing',
-            'dashboardFilters',
             'headerActions',
             'statsOverview',
             'tableWidget',

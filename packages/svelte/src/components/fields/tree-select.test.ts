@@ -7,9 +7,11 @@ import { cleanup, draw } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
 import FieldValue from '@/components/entries/field-value.svelte';
-import TreeSelectField from '@/components/fields/tree-select.svelte';
-import { base } from '@/test/fields';
+import BareTreeSelectField from '@/components/fields/tree-select.svelte';
+import { base, framed } from '@/test/fields';
 import { serveOptions } from '@/test/combobox';
+
+const TreeSelectField = framed(BareTreeSelectField);
 
 afterEach(() => {
     cleanup();

@@ -6,8 +6,10 @@ import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
 import { accepted } from '@/components/fields/file-drop-zone.svelte';
-import { FileUploadField } from '@/components/fields/file-upload';
-import { base, controlled } from '@/test/fields';
+import { FileUploadField as BareFileUploadField } from '@/components/fields/file-upload';
+import { base, controlled, framed } from '@/test/fields';
+
+const FileUploadField = framed(BareFileUploadField);
 
 afterEach(cleanup);
 
