@@ -1,10 +1,8 @@
 <script lang="ts">
-    import { errorId, textValue, type FieldProps, type PhoneInput } from '@halogenhq/core';
+    import { textValue, type FieldProps, type PhoneInput } from '@halogenhq/core';
     import { formatPhone, movePhone, readPhone } from '@halogenhq/core/phone';
     import type { FormDataConvertible } from '@inertiajs/core';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { useComboboxAnchor } from '@/components/ui/combobox';
-    import { Field, FieldError } from '@/components/ui/field';
     import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
     import PhoneCountry from './phone-country.svelte';
     import { useTypedText } from './use-typed-text.svelte';
@@ -46,36 +44,31 @@
     }
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    <InputGroup {...group.props} aria-disabled={disabled || undefined}>
-        <InputGroupAddon align="inline-start">
-            <PhoneCountry
-                countries={component.countries}
-                {country}
-                withCallingCode={component.format === 'national'}
-                locked={disabled || !!component.readOnly}
-                anchor={group.current}
-                onChange={move}
-            />
-        </InputGroupAddon>
-        <InputGroupInput
-            {id}
-            name={component.name}
-            type="tel"
-            dir="ltr"
-            bind:value={() => phone.current.text, type}
-            required={component.required}
-            {disabled}
-            readonly={component.readOnly ?? undefined}
-            placeholder={component.placeholder ?? undefined}
-            autocomplete={(component.autocomplete ?? 'tel') as 'tel'}
-            class="tabular-nums rtl:text-end"
-            aria-invalid={!!error}
-            aria-describedby={ariaDescribedBy}
-            onblur={settle}
+<InputGroup {...group.props} aria-disabled={disabled || undefined}>
+    <InputGroupAddon align="inline-start">
+        <PhoneCountry
+            countries={component.countries}
+            {country}
+            withCallingCode={component.format === 'national'}
+            locked={disabled || !!component.readOnly}
+            anchor={group.current}
+            onChange={move}
         />
-    </InputGroup>
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+    </InputGroupAddon>
+    <InputGroupInput
+        {id}
+        name={component.name}
+        type="tel"
+        dir="ltr"
+        bind:value={() => phone.current.text, type}
+        required={component.required}
+        {disabled}
+        readonly={component.readOnly ?? undefined}
+        placeholder={component.placeholder ?? undefined}
+        autocomplete={(component.autocomplete ?? 'tel') as 'tel'}
+        class="tabular-nums rtl:text-end"
+        aria-invalid={!!error}
+        aria-describedby={ariaDescribedBy}
+        onblur={settle}
+    />
+</InputGroup>

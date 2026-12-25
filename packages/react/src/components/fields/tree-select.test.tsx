@@ -4,9 +4,11 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FieldValue } from '@/components/entries/field-value';
-import { TreeSelectField } from '@/components/fields/tree-select';
-import { base } from '@/test/fields';
+import { TreeSelectField as BareTreeSelectField } from '@/components/fields/tree-select';
+import { base, framed } from '@/test/fields';
 import { serveOptions } from '@/test/combobox';
+
+const TreeSelectField = framed(BareTreeSelectField);
 
 afterEach(() => {
     cleanup();

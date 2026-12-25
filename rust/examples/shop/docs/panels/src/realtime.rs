@@ -46,7 +46,7 @@ pub mod refresh_list_once {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
@@ -134,11 +134,11 @@ pub mod keep_navigation_counts_current {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion panels/realtime/live-data-7

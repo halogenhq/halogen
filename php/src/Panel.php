@@ -92,6 +92,9 @@ final class Panel
     /** @var list<class-string<PanelPage>> */
     private array $pages = [];
 
+    /** @var list<string> */
+    private array $discovers = [];
+
     /** @var list<NavigationGroup> */
     private array $navigationGroups = [];
 
@@ -737,6 +740,22 @@ final class Panel
     public function pages(array $pages): self
     {
         $this->pages = [...$this->pages, ...$pages];
+
+        return $this;
+    }
+
+    /**
+     * Adds every resource and page of the directories, after those of `resources()` and `pages()`, by the names of their
+     * files:
+     *
+     *     ->discover(app_path('Admin'))
+     *
+     * A page that the panel names elsewhere, such as its `profile()`, stays there alone.
+     */
+    public function discover(string ...$directories): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->discovers = array_values(array_unique([...$this->discovers, ...$directories]));
 
         return $this;
     }
@@ -1532,7 +1551,8 @@ final class Panel
     public function definition(): PanelDefinition
     {
         $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth, $this->mcp);
-        $this->refuseUiOfPrograms($programs);
+        [$resources, $pages] = $this->declared();
+        $this->refuseUiOfPrograms($programs, $pages);
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
             throw new InvalidDeclarations($problems);
@@ -1554,8 +1574,8 @@ final class Panel
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
             loginRateLimit: $this->loginRateLimit,
             tenant: $this->tenant,
-            resources: $this->resources,
-            pages: $this->pages,
+            resources: $resources,
+            pages: $pages,
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
@@ -1597,11 +1617,32 @@ final class Panel
             allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
             maxPendingUploadBytes: $this->maxPendingUploadBytes,
             rendersOnServer: $this->rendersOnServer,
+            discovers: $this->discovers,
         );
     }
 
-    /** A setting of a page that the panel doesn't have would do nothing. */
-    private function refuseUiOfPrograms(ProgramSettings $programs): void
+    /** @return array{list<class-string<Resource<*>>>, list<class-string<PanelPage>>} With those that `discover()` finds. */
+    private function declared(): array
+    {
+        [$resources, $pages] = [$this->resources, $this->pages];
+        $placed = [$this->accounts['profile'] ?? null, $this->tenancy->registration, $this->tenancy->profile];
+        foreach (app(Discovery::class)->in($this->discovers) as $class) {
+            if (is_subclass_of($class, Resource::class)) {
+                $resources[] = $class;
+            } elseif (is_subclass_of($class, PanelPage::class) && ! in_array($class, $placed, true)) {
+                $pages[] = $class;
+            }
+        }
+
+        return [array_values(array_unique($resources)), array_values(array_unique($pages))];
+    }
+
+    /**
+     * A setting of a page that the panel doesn't have would do nothing.
+     *
+     * @param  list<class-string<PanelPage>>  $pages
+     */
+    private function refuseUiOfPrograms(ProgramSettings $programs, array $pages): void
     {
         if ($this->hasUi) {
             return;
@@ -1611,7 +1652,7 @@ final class Panel
         }
         $shown = array_keys(array_filter([
             'renderer()' => $this->renderer !== null,
-            'pages()' => $this->pages !== [],
+            'pages()' => $pages !== [],
             'widgets()' => $this->widgets !== [],
             'navigationItems()' => $this->navigationItems !== [],
             'userMenuItems()' => $this->userMenu !== [],

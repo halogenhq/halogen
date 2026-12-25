@@ -23,6 +23,11 @@ use crate::schema::{Color, Icon};
 ///     Published,
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no label",
+    label = "derive `halogen::HasLabel` for it",
+    note = "add `#[derive(halogen::HasLabel)]` to `{Self}`, and `#[label(\"..\")]` to a variant to word it yourself"
+)]
 pub trait HasLabel {
     /// What shows for the value, whose [`text`](Label::text) reads in the
     /// request's locale.
@@ -38,8 +43,8 @@ impl<T: HasLabel + ?Sized> HasLabel for &T {
 
 /// A type whose every value is an option, such as each variant of an enum, which
 /// `#[derive(HasOptions)]` lists in their order. A select, a radio or a checkbox list on a column of
-/// the type offers them with `enum_options()`, and a form writes the column from the option's
-/// serde name.
+/// the type offers them with `enum_options()`, a badge or an icon shows their labels with
+/// `enum_labels()`, and a form writes the column from the option's serde name.
 pub trait HasOptions: HasLabel + Clone + Sized + 'static {
     /// Every value of the type, in the order the inputs show them.
     const VALUES: &'static [Self];
@@ -68,13 +73,19 @@ pub trait HasOptions: HasLabel + Clone + Sized + 'static {
 ///     Ready,
 /// }
 ///
-/// TextColumn::new(Post::stage).badge().labels(Stage::options()).colors(Stage::colors())
-/// ToggleButtons::new(Post::stage).enum_options().colors(Stage::colors()).icons(Stage::icons())
+/// TextColumn::new(Post::stage).badge().enum_labels().enum_colors()
+/// ToggleButtons::new(Post::stage).enum_options().enum_colors().enum_icons()
 /// ```
 ///
 /// Rust has no specialization that would let a builder find out on its own whether a column's type
-/// has colors, so the enum lists them, and every builder that colors values takes the list: a
-/// badge's or an icon's [`colors`](crate::table::TextColumn::colors), and a toggle button's.
+/// has colors, so a badge, an icon or a toggle button takes them with
+/// [`enum_colors`](crate::table::TextColumn::enum_colors).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no colors",
+    label = "derive `halogen::HasColor` for it",
+    note = "add `#[derive(halogen::HasColor)]` to `{Self}` and `#[color(..)]` to each variant, such as \
+            `#[color(Success)]`"
+)]
 pub trait HasColor {
     /// The value's color.
     fn color(&self) -> Color;
@@ -93,8 +104,13 @@ pub trait HasColor {
 
 /// A value with an icon, such as an enum's variant that shows as an icon. `#[derive(HasIcon)]` gives
 /// each variant of a unit-only enum its `#[icon(..)]`, an [`Icon`] variant, which
-/// [`icons`](Self::icons) lists for an icon column, an icon entry and toggle buttons (see
-/// [`HasColor`]).
+/// an icon column, an icon entry and toggle buttons take with `enum_icons()` (see [`HasColor`]).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no icons",
+    label = "derive `halogen::HasIcon` for it",
+    note = "add `#[derive(halogen::HasIcon)]` to `{Self}` and `#[icon(..)]` to each variant, such as \
+            `#[icon(CircleCheck)]`"
+)]
 pub trait HasIcon {
     /// The value's icon.
     fn icon(&self) -> Icon;
@@ -157,8 +173,10 @@ impl<E: HasOptions + Serialize + DeserializeOwned + Send> FormValue for E {
 /// `Status` that implements [`HasOptions`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a column of a type with options",
-    label = "`enum_options()` needs a column of a type that implements `halogen::HasOptions`",
-    note = "derive `HasLabel` and `HasOptions` on a unit-only enum, as `#[derive(halogen::HasLabel, halogen::HasOptions)]`"
+    label = "`enum_options()`, `enum_labels()`, `enum_colors()` and `enum_icons()` need a column of a type that \
+             implements `halogen::HasOptions`",
+    note = "derive `HasLabel` and `HasOptions` on a unit-only enum, as `#[derive(halogen::HasLabel, \
+            halogen::HasOptions)]`"
 )]
 pub trait EnumColumn {
     /// The type whose values are the options.
@@ -193,8 +211,9 @@ pub(crate) fn enum_options<V: EnumColumn>() -> Vec<(V::Enum, Label)> {
 pub(crate) mod fixtures {
     use serde::{Deserialize, Serialize};
 
-    use super::{HasLabel, HasOptions};
+    use super::{HasColor, HasIcon, HasLabel, HasOptions};
     use crate::i18n::Label;
+    use crate::schema::{Color, Icon};
 
     #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
@@ -218,31 +237,6 @@ pub(crate) mod fixtures {
     impl HasOptions for Status {
         const VALUES: &'static [Self] = &[Status::Draft, Status::InReview, Status::Published];
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::fixtures::Status;
-    use super::*;
-
-    #[test]
-    fn options_are_every_value_with_its_label() {
-        let options: Vec<(Status, String)> = Status::options()
-            .into_iter()
-            .map(|(value, label)| (value, label.text()))
-            .collect();
-        assert_eq!(
-            options,
-            [
-                (Status::Draft, "Draft".to_owned()),
-                (Status::InReview, "In review".to_owned()),
-                (Status::Published, "Published".to_owned()),
-            ]
-        );
-        assert_eq!(enum_options::<Option<Json<Vec<Status>>>>().len(), 3);
-    }
 
     impl HasColor for Status {
         fn color(&self) -> Color {
@@ -262,6 +256,35 @@ mod tests {
                 Status::Published => Icon::CircleCheck,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::fixtures::Status;
+    use super::*;
+    use crate::entries::{IconEntry, Infolist, TextEntry};
+    use crate::form::{Form, ToggleButtons};
+    use crate::model_column::fixtures::Post;
+    use crate::table::{IconColumn, Table, TextColumn};
+
+    #[test]
+    fn options_are_every_value_with_its_label() {
+        let options: Vec<(Status, String)> = Status::options()
+            .into_iter()
+            .map(|(value, label)| (value, label.text()))
+            .collect();
+        assert_eq!(
+            options,
+            [
+                (Status::Draft, "Draft".to_owned()),
+                (Status::InReview, "In review".to_owned()),
+                (Status::Published, "Published".to_owned()),
+            ]
+        );
+        assert_eq!(enum_options::<Option<Json<Vec<Status>>>>().len(), 3);
     }
 
     impl HasDescription for Status {
@@ -299,6 +322,98 @@ mod tests {
         assert_eq!(
             <Json<Vec<Status>>>::decode(json!(["draft", "published"])).map(|statuses| statuses.0),
             Some(vec![Status::Draft, Status::Published])
+        );
+    }
+
+    /// A column of `V`, whose value may be one status, a missing one or a list of them.
+    struct StatusColumn<V>(std::marker::PhantomData<fn() -> V>);
+
+    impl<V> crate::ModelColumn<Post> for StatusColumn<V> {
+        type Value = V;
+
+        fn name(&self) -> &'static str {
+            "status"
+        }
+    }
+
+    fn column<V>() -> StatusColumn<V> {
+        StatusColumn(std::marker::PhantomData)
+    }
+
+    #[test]
+    fn a_column_shows_its_enums_labels_colors_and_icons() {
+        let table = |columns: Table<Post>| serde_json::to_value(columns.to_schema()).unwrap();
+        assert_eq!(
+            table(
+                Table::new().columns((
+                    TextColumn::new(column::<Option<Status>>()).enum_labels().enum_colors(),
+                    IconColumn::new(column::<Status>())
+                        .enum_labels()
+                        .enum_colors()
+                        .enum_icons(),
+                ))
+            ),
+            table(
+                Table::new().columns((
+                    TextColumn::new(column::<Option<Status>>())
+                        .labels(Status::options())
+                        .colors(Status::colors()),
+                    IconColumn::new(column::<Status>())
+                        .labels(Status::options())
+                        .colors(Status::colors())
+                        .icons(Status::icons()),
+                ))
+            )
+        );
+    }
+
+    #[test]
+    fn an_entry_shows_its_enums_labels_colors_and_icons() {
+        let infolist = |infolist: Infolist<Post>| serde_json::to_value(infolist.to_schema()).unwrap();
+        assert_eq!(
+            infolist(
+                Infolist::new().components((
+                    TextEntry::new(column::<Json<Vec<Status>>>())
+                        .enum_labels()
+                        .enum_colors()
+                        .enum_icons(),
+                    IconEntry::new(column::<Option<Status>>())
+                        .enum_labels()
+                        .enum_colors()
+                        .enum_icons(),
+                ))
+            ),
+            infolist(
+                Infolist::new().components((
+                    TextEntry::new(column::<Json<Vec<Status>>>())
+                        .labels(Status::options())
+                        .colors(Status::colors())
+                        .icons(Status::icons()),
+                    IconEntry::new(column::<Option<Status>>())
+                        .labels(Status::options())
+                        .colors(Status::colors())
+                        .icons(Status::icons()),
+                ))
+            )
+        );
+    }
+
+    #[test]
+    fn toggle_buttons_show_their_enums_colors_and_icons() {
+        let form = |form: Form<Post>| serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(
+            form(
+                Form::new().components([ToggleButtons::new(column::<Status>())
+                    .enum_options()
+                    .enum_colors()
+                    .enum_icons()])
+            ),
+            form(
+                Form::new().components([ToggleButtons::new(column::<Status>())
+                    .options(Status::options())
+                    .colors(Status::colors())
+                    .icons(Status::icons())])
+            )
         );
     }
 }

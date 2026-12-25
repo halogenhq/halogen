@@ -101,9 +101,8 @@ class OrderResource extends Resource
                 ->description($order->shipping_country)
                 ->sortable()
                 ->searchable(),
-            TextColumn::make($order->status)
+            TextColumn::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
@@ -159,7 +158,7 @@ class OrderResource extends Resource
                     TextEntry::make($order->notes)->placeholder('No notes')->columnSpanFull(),
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
-                    TextEntry::make($order->status)->badge()->labels(OrderStatus::labels())->colors(OrderStatus::colors()),
+                    TextEntry::enum($order->status)->badge()->colors(OrderStatus::colors()),
                     TextEntry::make($order->shipped_at)->label('Shipped')->since()->placeholder('Not shipped'),
                 ]),
             ]),
@@ -182,6 +181,7 @@ class OrderResource extends Resource
     }
 
     // #region forms/field-basics/hidden-1
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return [...$attributes, 'user_id' => Auth::id()];

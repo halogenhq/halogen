@@ -178,8 +178,32 @@ func limitLink(r *web.Request, scope, panel, id string) error {
 }
 
 func dispatch(r *web.Request, e any) {
-	slog.InfoContext(r, "Panel account event", "event", fmt.Sprintf("%T", e), "details", e)
+	logEvent(r, e)
 	dispatchUnlogged(r, e)
+}
+
+func logEvent(ctx context.Context, e any) {
+	member := func(level slog.Level, message, panel, actor, ip string) {
+		slog.Log(ctx, level, message, "panel", panel, "actor", actor, "ip", ip)
+	}
+	switch e := e.(type) {
+	case accounts.Registered:
+		member(slog.LevelInfo, "Panel registration", e.Panel, e.Actor, e.IP)
+	case accounts.EmailChangeRequested:
+		member(slog.LevelInfo, "Panel email change requested", e.Panel, e.Actor, e.IP)
+	case accounts.EmailChanged:
+		member(slog.LevelInfo, "Panel email changed", e.Panel, e.Actor, e.IP)
+	case accounts.EmailChangeReverted:
+		member(slog.LevelWarn, "Panel email change reverted", e.Panel, e.Actor, e.IP)
+	case accounts.PasswordConfirmed:
+		member(slog.LevelInfo, "Panel password confirmed", e.Panel, e.Actor, e.IP)
+	case accounts.PasswordConfirmationFailed:
+		member(slog.LevelWarn, "Panel password confirmation failed", e.Panel, e.Actor, e.IP)
+	case accounts.ImpersonationStarted:
+		slog.WarnContext(ctx, "Panel impersonation started", "panel", e.Panel, "actor", e.Actor, "impersonated", e.Impersonated, "ip", e.IP)
+	case accounts.ImpersonationStopped:
+		slog.InfoContext(ctx, "Panel impersonation stopped", "panel", e.Panel, "actor", e.Actor, "impersonated", e.Impersonated, "ip", e.IP)
+	}
 }
 
 // An event of Laravel's may hold the user, whose password hash the log never sees.

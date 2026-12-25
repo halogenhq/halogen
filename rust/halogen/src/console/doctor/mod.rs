@@ -30,13 +30,13 @@ use crate::panel::Panels;
 use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
-use crate::table::PaginationMode;
+use crate::table::{PaginationMode, SearchMode};
 use crate::{Panel, PanelId, PanelUser};
 
 mod advisories;
 
-/// How many rows a table holds before its list should page without counting them.
-pub(crate) const LARGE_TABLE: u64 = 100_000;
+// How many rows a table holds before a page that counts, sorts or searches them all is slow.
+const LARGE_TABLE: u64 = 100_000;
 
 /// What `halogen:doctor` reads of a resource: its model's table as the database has it, and how the
 /// resource reads the table. `#[halogen::resource]` builds it.
@@ -64,8 +64,6 @@ pub struct Inspection {
     pub default_order: Option<DefaultOrder>,
     /// The columns of each of the table's foreign keys.
     pub foreign_keys: Vec<Vec<String>>,
-    /// How many rows the table holds.
-    pub rows: u64,
     /// How the resource's list pages through the rows.
     pub pagination: PaginationMode,
     /// Whether the pages receive only the columns that the resource shows, rather than whole records
@@ -241,35 +239,6 @@ impl Inspection {
                 ),
             }));
         }
-        // An order that an index holds in part still sorts the rows that tie on what it holds.
-        if self.rows >= LARGE_TABLE
-            && let Some(order) = &self.default_order
-            && let Some(index) = order.missing_index(&scope)
-        {
-            findings.push(Finding::Advice(format!(
-                "`{name}` holds {} rows with no index in the list's default order, so each page sorts the rows it matches: index `({index})`.",
-                self.rows
-            )));
-        }
-        // A search for a part of a value reads every row whatever the column's B-tree index, which
-        // matters only once the table is large.
-        let searched = table
-            .columns
-            .iter()
-            .filter(|column| column.searchable && self.rows >= LARGE_TABLE)
-            .map(|column| column.name.as_str());
-        for column in searched.filter(own) {
-            findings.push(Finding::Advice(format!(
-                "`{name}.{column}` is searched in {} rows, each of which a search reads: give it a trigram or full-text index.",
-                self.rows
-            )));
-        }
-        if self.rows >= LARGE_TABLE && self.pagination == PaginationMode::Default {
-            findings.push(Finding::Advice(format!(
-                "`{name}` holds {} rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.",
-                self.rows
-            )));
-        }
         if !self.is_projected {
             findings.push(Finding::Advice(
                 "`without_projection` sends the pages whole records, every column a user may not see included."
@@ -277,6 +246,40 @@ impl Inspection {
             ));
         }
         findings
+    }
+
+    /// What the many rows of a large table make slow in the resource's list, `table`. It is advice, which counts as no
+    /// problem, since the rows alone bring it.
+    fn growth(&self, table: &schema::Table) -> Vec<String> {
+        let name = self.table;
+        let mut advice = Vec::new();
+        // An order that an index holds in part still sorts the rows that tie on what it holds.
+        if let Some(index) = self
+            .default_order
+            .as_ref()
+            .and_then(|order| order.missing_index(&self.scope()))
+        {
+            advice.push(format!(
+                "`{name}` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `({index})`."
+            ));
+        }
+        // A search for a part of a value reads every row whatever the column's B-tree index.
+        if table.search_mode == SearchMode::Contains {
+            let searched = table.columns.iter().filter(|column| column.searchable);
+            for column in searched.map(|column| column.name.as_str()) {
+                if self.model_columns.contains(&column) {
+                    advice.push(format!(
+                        "`{name}.{column}` is searched in 100,000 rows or more, each of which a search reads: choose a `search_mode()` that reads an index."
+                    ));
+                }
+            }
+        }
+        if self.pagination == PaginationMode::Default && table.count_limit.is_none() {
+            advice.push(format!(
+                "`{name}` holds 100,000 rows or more, which each page of the list counts: `count_limit()` bounds the count, and `simple_paginate()` and `cursor_paginate()` skip it."
+            ));
+        }
+        advice
     }
 }
 
@@ -304,6 +307,9 @@ struct ResourceReport {
     slug: String,
     policy: Vec<PolicyMethod>,
     findings: Vec<Finding>,
+    /// What its many rows make slow, which is advice and counts as no problem.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    growth: Vec<String>,
 }
 
 /// The policy method that decides one of a resource's abilities.
@@ -424,7 +430,7 @@ impl PanelDoctor {
         Self(Arc::new(move || {
             let panel = Arc::clone(&panel);
             Box::pin(async move {
-                let mut report = checkup(&panel).await?;
+                let mut report = checkup(&panel, Depth::Doctor).await?;
                 report.untranslated = panel
                     .untranslated()
                     .into_iter()
@@ -436,9 +442,16 @@ impl PanelDoctor {
     }
 }
 
-async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
+// What a readiness probe asks is whether the panel can serve, which no count of rows tells.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Depth {
+    Readiness,
+    Doctor,
+}
+
+async fn checkup<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> laravel::Result<Report> {
     let mut report = Report {
-        panel: panel_findings(panel).await,
+        panel: panel_findings(panel, depth).await,
         plugins: plugins(panel),
         themes: themes(panel),
         icon_sets: icon_sets(panel),
@@ -446,21 +459,28 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
         untranslated: Vec::new(),
     };
     for resource in &panel.resources {
-        report.resources.push(resource_report(resource.as_ref()).await?);
+        report.resources.push(resource_report(resource.as_ref(), depth).await?);
     }
     Ok(report)
 }
 
-async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<ResourceReport> {
+async fn resource_report<U>(resource: &dyn Resource<U>, depth: Depth) -> laravel::Result<ResourceReport> {
     let schema = resource.schema().declared();
-    let (policy, findings) = match resource.schema().doctor() {
+    let (policy, findings, growth) = match resource.schema().doctor() {
         Some(inspection) => {
             let inspection = inspection.await?;
             let translatable = resource.schema().translatable_names();
             let findings = inspection.findings(&resource.schema().form_fields(), &schema.table, &translatable);
-            (inspection.policy, findings)
+            let mut growth = match depth {
+                Depth::Doctor if !inspection.columns.is_empty() => inspection.growth(&schema.table),
+                _ => Vec::new(),
+            };
+            if !growth.is_empty() && !resource.schema().holds_rows(LARGE_TABLE).await? {
+                growth.clear();
+            }
+            (inspection.policy, findings, growth)
         }
-        None => (Vec::new(), Vec::new()),
+        None => (Vec::new(), Vec::new(), Vec::new()),
     };
     Ok(ResourceReport {
         slug: schema.slug,
@@ -469,6 +489,7 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
             .map(|(ability, method)| PolicyMethod { ability, method })
             .collect(),
         findings,
+        growth,
     })
 }
 
@@ -531,7 +552,7 @@ fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
 /// notifications, saved views and imports that the database lacks, the personal access tokens that
 /// no panel accepts, and the files disk that the panel can't write to.
-async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
+async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<Finding> {
     let config = laravel::config();
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
@@ -587,6 +608,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     }
     if let Some(tokens) = &panel.ai.access_tokens {
         match tokens.has_table().await {
+            Ok(true) if depth == Depth::Readiness => {}
             Ok(true) => match tokens.count_without_panel().await {
                 Ok(0) => {}
                 Ok(count) => findings.push(tokens_without_panel(count)),
@@ -792,7 +814,7 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
 /// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `503` when the panel's checks find a
 /// [`Finding::Blocker`], and `204` otherwise.
 pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<StatusCode> {
-    Ok(if checkup(&panel).await?.is_ready() {
+    Ok(if checkup(&panel, Depth::Readiness).await?.is_ready() {
         StatusCode::NO_CONTENT
     } else {
         StatusCode::SERVICE_UNAVAILABLE
@@ -926,6 +948,12 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
                     .map(|policy| [policy.ability, policy.method.as_str()]),
             );
             report_findings(console, &resource.findings);
+            if !resource.growth.is_empty() {
+                console.info(format!("As `{}` grows", resource.slug));
+                for advice in &resource.growth {
+                    console.line(advice);
+                }
+            }
         }
         for LocaleReport { locale, words } in &report.untranslated {
             console.new_line();
@@ -1033,7 +1061,6 @@ mod tests {
             ],
             default_order: None,
             foreign_keys: vec![vec!["user_id".to_owned()]],
-            rows: 10,
             pagination: PaginationMode::Default,
             is_projected: true,
             policy: vec![("view_any", "PostPolicy::view_any".to_owned())],
@@ -1200,18 +1227,27 @@ mod tests {
     }
 
     #[test]
-    fn a_large_table_counted_on_each_page_and_whole_records_are_flagged() {
+    fn whole_records_are_flagged() {
         let mut posts = inspection();
-        posts.rows = LARGE_TABLE;
         posts.is_projected = false;
+        let found = findings(&posts, Vec::new(), Table::new());
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].starts_with("`without_projection`"));
+    }
+
+    #[test]
+    fn what_many_rows_make_slow_is_advice_until_the_host_answers_it() {
+        let mut posts = inspection();
         let searched = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).searchable()]);
-        let found = findings(&posts, Vec::new(), searched());
-        assert_eq!(found.len(), 3, "{found:#?}");
-        assert!(found[0].starts_with("`posts.title` is searched in 100000 rows"));
-        assert!(found[1].contains("`simple_paginate()` or `cursor_paginate()`"));
-        assert!(found[2].starts_with("`without_projection`"));
+        let growth = |posts: &Inspection, table: Table<Post>| posts.growth(&TableSpec::from(table).to_schema());
+        let found = growth(&posts, searched());
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(found[0].starts_with("`posts.title` is searched in 100,000 rows or more"));
+        assert!(found[1].contains("`count_limit()` bounds the count"));
+        let answered = searched().search_mode(SearchMode::Trigram).count_limit(10_000);
+        assert_eq!(growth(&posts, answered), Vec::<String>::new());
         posts.pagination = PaginationMode::Cursor;
-        assert_eq!(findings(&posts, Vec::new(), searched()).len(), 2);
+        assert_eq!(growth(&posts, searched()).len(), 1);
     }
 
     #[test]
@@ -1234,6 +1270,7 @@ mod tests {
                 slug: "posts".to_owned(),
                 policy: Vec::new(),
                 findings,
+                growth: Vec::new(),
             };
             Report {
                 resources: vec![resource],
@@ -1242,7 +1279,6 @@ mod tests {
             .is_ready()
         };
         let mut posts = inspection();
-        posts.rows = LARGE_TABLE;
         posts.is_projected = false;
         posts.columns[2].nullable = true;
         posts.indexes.clear();

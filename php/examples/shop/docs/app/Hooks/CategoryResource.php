@@ -52,11 +52,13 @@ final class CategoryResource extends Resource
     // #endregion resources/lifecycle-hooks/publishing
 
     // #region resources/lifecycle-hooks/check
+    #[\Override]
     public function beforeCreate(Model $category): void
     {
         $this->checkMenu();
     }
 
+    #[\Override]
     public function beforeSave(Model $category): void
     {
         $this->checkMenu();
@@ -71,11 +73,13 @@ final class CategoryResource extends Resource
     // #endregion resources/lifecycle-hooks/forget
 
     // #region resources/lifecycle-hooks/refresh
+    #[\Override]
     public function afterCreate(Model $category): void
     {
         $this->refreshMenu();
     }
 
+    #[\Override]
     public function afterSave(Model $category): void
     {
         $this->refreshMenu();

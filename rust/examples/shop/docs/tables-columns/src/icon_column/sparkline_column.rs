@@ -15,7 +15,7 @@ pub mod trend {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required(),))
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {

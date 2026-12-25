@@ -109,7 +109,7 @@ func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testin
 		Form(func(e *entry) *form.Form {
 			return form.New(form.NewSection("Shelf").HeaderActions(infolist.HeaderAction[archive]()).Schema(form.NewTextInput(&e.Title)))
 		})).Boot()
-	if want := "header action 1 is a record action, which only an infolist's section shows"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "section's header has a record action, which only an infolist's section shows"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
 }

@@ -6,7 +6,6 @@ use Halogen\Eloquent\Columns;
 use Halogen\Table\Group;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
-use Halogen\Tests\Fixtures\Workshop\Mechanic;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 
@@ -23,11 +22,6 @@ function groupsOf(string $query): array
     $groups = bench($query)['groups'];
 
     return array_map(fn (array $group): array => [$group['key'], $group['title'], $group['start'], $group['count']], $groups);
-}
-
-function mechanic(string $name): Mechanic
-{
-    return Mechanic::query()->create(['name' => $name]);
 }
 
 it('groups by the cases of an enum in their order, with the records without one last', function () {

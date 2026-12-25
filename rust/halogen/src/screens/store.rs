@@ -16,6 +16,12 @@ use crate::schema::Screen;
 /// A screen is its owner's, or shared with those who may open the assistant there. Each query that
 /// changes one screen, by its `id`, fails with a `404` when the user owns no screen of the place with
 /// that `id`, as when it is another user's, shared or not.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the saved screens of a `{U}`",
+    label = "derive `halogen::ScreenStore` for this `#[model]`",
+    note = "add `#[derive(halogen::ScreenStore)]` and `#[screen(user = {U})]` to `{Self}`, or run `halogen:install \
+            --assistant`, which writes the model and its migration"
+)]
 pub trait ScreenStore<U>: Send + Sync + 'static {
     /// The screens of the place that the user may open, their own first and then those that others
     /// share, each in title order.

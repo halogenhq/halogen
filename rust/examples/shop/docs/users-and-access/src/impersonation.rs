@@ -111,7 +111,7 @@ pub mod add_action {
     )]
     impl halogen::ResourceHooks for TeamResource {
         fn form(form: Form<User>) -> Form<User> {
-            form.components((TextInput::new(User::name).required().max_length(255),))
+            form.components([TextInput::new(User::name).required().max_length(255)])
         }
 
         fn table(table: Table<User>) -> Table<User> {

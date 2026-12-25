@@ -139,7 +139,7 @@ type live struct {
 // Live sends the form's state for the field's AfterStateUpdated as its
 // value changes, at once, which a field with one does unless told
 // otherwise.
-func (f *field[F]) Live() F {
+func (f *field[Self]) Live() Self {
 	f.live = live{}
 
 	return f.self
@@ -147,7 +147,7 @@ func (f *field[F]) Live() F {
 
 // LiveOnBlur sends the form's state for the field's AfterStateUpdated once
 // the user leaves the field, rather than as they type.
-func (f *field[F]) LiveOnBlur() F {
+func (f *field[Self]) LiveOnBlur() Self {
 	f.live = live{onBlur: true}
 
 	return f.self
@@ -156,7 +156,7 @@ func (f *field[F]) LiveOnBlur() F {
 // LiveDebounced sends the form's state for the field's AfterStateUpdated
 // once its value has stopped changing for delay, as in
 // LiveDebounced(500 * time.Millisecond).
-func (f *field[F]) LiveDebounced(delay time.Duration) F {
+func (f *field[Self]) LiveDebounced(delay time.Duration) Self {
 	f.live = live{debounce: delay}
 
 	return f.self
@@ -187,7 +187,7 @@ func (f *field[F]) LiveDebounced(delay time.Duration) F {
 // save of the page is: the policy's Create, or its Update of the record, and
 // the fields' VisibleFor and EditableFor. hook reads only the fields that
 // the user may see, and sets only those that they may change.
-func (f *field[F]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) F {
+func (f *field[Self]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) Self {
 	f.afterStateUpdated = hook
 
 	return f.self

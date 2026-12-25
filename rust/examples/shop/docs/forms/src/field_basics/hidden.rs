@@ -36,7 +36,7 @@ pub mod usage {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -70,13 +70,13 @@ pub mod default {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((
-                Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup),
-            ))
+            form.components([
+                Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
+            ])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion forms/field-basics/hidden-3
@@ -87,11 +87,11 @@ pub mod notes {
     use halogen::form::{Form, Hidden};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/hidden/notes
             Hidden::new(Order::notes)
                 .default_with(|user: &User| format!("Taken by {}", user.name)),
             //#endregion forms/hidden/notes
-        ))
+        ])
     }
 }

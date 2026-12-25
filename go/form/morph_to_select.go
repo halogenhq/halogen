@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -48,7 +49,7 @@ type MorphToSelect struct {
 // neither, and any other requires a record.
 func NewMorphToSelect[I any](relation *I, types ...*MorphToSelectType) *MorphToSelect {
 	m := &MorphToSelect{relation: relation, types: types, kind: &Select{}, record: &Select{searchable: true}}
-	m.self = m
+	m.self, m.site = m, callsite.Here()
 	m.kind.field, m.record.field = newField(m.kind, nil), newField(m.record, nil)
 	m.record.ColumnSpan(2)
 
@@ -177,7 +178,7 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 
 	what := fmt.Sprintf("the %s relationship's select", relation.Name)
 	shown, err := m.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, []Component{m.kind, m.record})
+	children, inputs, childErr := bindChildren(probe, shown, []Component{m.kind, m.record})
 	if err := errors.Join(err, childErr); err != nil {
 		return schema.Component{}, nil, err
 	}

@@ -16,21 +16,21 @@ pub mod trend {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required(),))
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((SparklineEntry::trend(
+            infolist.components([SparklineEntry::trend(
                 Customer::orders,
                 Order::placed_at,
             )
             .per(Interval::Month)
             .last(12)
-            .label("Orders per month"),))
+            .label("Orders per month")])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns([TextColumn::new(Customer::name)])
         }
     }
     //#endregion infolists/sparkline-entry/1
@@ -46,12 +46,12 @@ pub mod days {
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((
+            infolist.components([
                 //#region infolists/sparkline-entry/days
                 SparklineEntry::trend(Customer::orders, Order::placed_at)
                     .label("Orders in the last 30 days"),
                 //#endregion infolists/sparkline-entry/days
-            ))
+            ])
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
@@ -75,7 +75,7 @@ pub mod sum {
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((
+            infolist.components([
                 //#region infolists/sparkline-entry/sum
                 SparklineEntry::trend(Customer::orders, Order::placed_at)
                     .sum(Order::total)
@@ -83,7 +83,7 @@ pub mod sum {
                     .last(12)
                     .label("Spent per month"),
                 //#endregion infolists/sparkline-entry/sum
-            ))
+            ])
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
@@ -108,7 +108,7 @@ pub mod color {
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((
+            infolist.components([
                 //#region infolists/sparkline-entry/color
                 SparklineEntry::trend(Customer::orders, Order::placed_at)
                     .per(Interval::Month)
@@ -116,7 +116,7 @@ pub mod color {
                     .color(Color::Success)
                     .label("Orders per month"),
                 //#endregion infolists/sparkline-entry/color
-            ))
+            ])
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
@@ -139,13 +139,13 @@ pub mod loaded {
     use crate::models::Product;
 
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((SparklineEntry::loaded(
+        infolist.components([SparklineEntry::loaded(
             "views",
             |product: &Product| product.id,
             daily_views,
         )
         .label("Visits a day")
-        .placeholder("No visits yet"),))
+        .placeholder("No visits yet")])
     }
 
     async fn daily_views(products: Vec<i64>) -> laravel::Result<HashMap<i64, Vec<f64>>> {

@@ -159,7 +159,7 @@ impl<E: EntrySpec> InfolistComponentSpec for E {
 /// Infolist::new().components((
 ///     TextEntry::new(Post::title),
 ///     TextEntry::new(Post::fee).money("VND").visible_for(PostPolicy::view_fee),
-///     Section::new("Activity").lazy().schema((TextEntry::computed("comments", |post: &Post| post.comment_count()),)),
+///     Section::new("Activity").lazy().schema([TextEntry::computed("comments", |post: &Post| post.comment_count())]),
 /// ))
 /// ```
 ///

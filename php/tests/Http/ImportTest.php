@@ -24,9 +24,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
-use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\assertDatabaseCount;
@@ -35,34 +33,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\postJson;
 
 uses(DepotTestCase::class);
-
-/**
- * @param  array<string, mixed>  $input
- * @return TestResponse<Response>
- */
-function import(string $file, array $input = [], string $list = 'forge/orders', string $name = 'orders.csv'): TestResponse
-{
-    return from("http://localhost/depot/{$list}")->post("/depot/{$list}/imports", ['file' => UploadedFile::fake()->createWithContent($name, $file), ...$input], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
-}
-
-/** @param list<list<Cell|bool|DateTimeInterface|float|int|string>> $rows */
-function workbook(array $rows): string
-{
-    $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
-    $writer = new Writer;
-    $writer->openToFile($path);
-    foreach ($rows as $cells) {
-        $writer->addRow(new Row(array_map(fn (mixed $cell): Cell => $cell instanceof Cell ? $cell : Cell::fromValue($cell), $cells)));
-    }
-    $writer->close();
-    // As Excel keeps what each formula came to.
-    $archive = new ZipArchive;
-    $archive->open($path);
-    $archive->addFromString('xl/worksheets/sheet1.xml', str_replace('<f>1+1</f>', '<f>1+1</f><v>2</v>', (string) $archive->getFromName('xl/worksheets/sheet1.xml')));
-    $archive->close();
-
-    return (string) file_get_contents($path);
-}
 
 /** @param string|array<mixed> $file A text, or the rows of a workbook. */
 function contents(string|array $file): string

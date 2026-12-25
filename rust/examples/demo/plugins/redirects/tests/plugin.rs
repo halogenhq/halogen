@@ -137,11 +137,11 @@ impl PostPolicy {
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl<U: RedirectsUser> halogen::ResourceHooks for PostResource<U> {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.components((TextInput::new(Post::title).required(),))
+        form.components([TextInput::new(Post::title).required()])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::new(Post::title),))
+        table.columns([TextColumn::new(Post::title)])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

@@ -48,7 +48,7 @@ type QuerySelectFilter struct {
 //
 // The panel refuses to boot a filter without QueryFunc, or without options.
 func NewQuerySelectFilter(name string) *QuerySelectFilter {
-	f := &QuerySelectFilter{filter: filter{name: name}}
+	f := &QuerySelectFilter{filter: newFilter(name)}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a select filter of a query has no name, its key in ?filter[name]="))
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
@@ -16,6 +17,9 @@ type Entry struct{ entryBinding }
 
 // Its own name keeps the binding's type out of the documentation.
 type entryBinding = bind.EntryBinding
+
+// The entry's own binding places its problems.
+func (e Entry) declaredAt() callsite.Site { return callsite.Site{} }
 
 // A form's expressions run over its state, which an entry doesn't write, so only its layouts' pages hide it.
 func (e Entry) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
@@ -36,7 +40,7 @@ func (e Entry) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // Package entries binds an infolist's components through a form of them, in the infolist's columns.
 func (f *Form) bindInfolist(probe *bind.Probe, what string, columns schema.Responsive[int]) (bind.Infolist, error) {
 	adjusting := &adjusting{}
-	children, inputs, err := bindChildren(probe, visibility{adjusting: adjusting, infolist: true}, what, f.components)
+	children, inputs, err := bindChildren(probe, visibility{adjusting: adjusting, infolist: true}, f.components)
 	adjustments, children, placeErr := adjusting.placed(children)
 	problems := []error{err, placeErr}
 	for _, input := range inputs {

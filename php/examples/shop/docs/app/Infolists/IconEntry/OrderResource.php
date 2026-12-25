@@ -37,10 +37,9 @@ final class OrderResource extends Resource
     public function infolist(Columns $order): Infolist
     {
         return Infolist::make([
-            IconEntry::make($order->status)
+            IconEntry::enum($order->status)
                 ->icons(OrderStatus::icons())
-                ->colors(OrderStatus::colors())
-                ->labels(OrderStatus::labels()),
+                ->colors(OrderStatus::colors()),
         ]);
     }
 

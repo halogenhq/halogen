@@ -1,0 +1,26 @@
+{
+    "name": "halogen/permissions",
+    "description": "Roles and permissions in a Halogen panel, over spatie/laravel-permission.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "roles", "permissions"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-permissions"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-permission": "^8.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Permissions\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Permissions\\PermissionsServiceProvider"]
+        }
+    }
+}

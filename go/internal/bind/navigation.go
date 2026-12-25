@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -43,6 +44,8 @@ func (g *NavigationGroup) Schema(ctx context.Context) schema.NavigationGroup {
 
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
+	// Site is where the host declares the item.
+	Site  callsite.Site
 	Label string
 	// LabelKey reads Label in a request's language.
 	LabelKey *i18n.Label
@@ -142,6 +145,8 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 // MenuItem is an item of the user menu or the tenant menu, as package
 // navigation binds it.
 type MenuItem struct {
+	// Site is where the host declares the item.
+	Site     callsite.Site
 	Label    string
 	LabelKey *i18n.Label
 	URL      string

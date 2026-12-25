@@ -16,6 +16,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads;
 use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -76,6 +77,12 @@ it('holds a session longer, and waits for it less', function () {
     $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->sessionLock;
 
     expect([$lock?->seconds, $lock?->wait])->toBe([30, 5]);
+});
+
+it('reads from the primary for ten seconds after a write', function () {
+    $panel = (new Production\Replicas\AdminPanelProvider(app()))->panel()->definition();
+
+    expect($panel->serving->middleware)->toBe([PreventStaleDatabaseReads::class.':10']);
 });
 
 it('opens the panel on a host of its own', function () {

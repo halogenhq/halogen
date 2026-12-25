@@ -1,16 +1,8 @@
-import { directionOf, placeOf, translator, type Auth, type Panel, type Place, type Translator } from '@halogenhq/core';
+import { directionOf, placeOf, translator, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
 import { usePage } from '@inertiajs/svelte';
 import { getContext } from 'svelte';
 import { useKept } from '@/lib/use-kept.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
-
-export type Locale = {
-    t: Translator;
-    language: string;
-    timeZone: string;
-    formattingLocale: string;
-    direction: 'ltr' | 'rtl';
-};
 
 export type PanelContext = {
     panel: Current<Panel>;

@@ -67,12 +67,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
-		ModelLabel("post").
-		PluralModelLabel("posts").
-		NavigationLabel("Posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		// The list's many columns and the form's two use the whole window.
-		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 			// The list colors each post's section.
 			query = query.With("category")
@@ -218,7 +213,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								Money("VND").
 								MinValue(0).
 								VisibleFor(policies.ViewFee),
-							form.NewGrid().ResponsiveColumns(always(2)).ColumnSpanFull().Schema(
+							form.NewGrid().ResponsiveColumns(schema.NewResponsive(2)).ColumnSpanFull().Schema(
 								entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
 								entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 							),
@@ -237,7 +232,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									EnumColors(workflow...).
 									EnumIcons(workflow...).
 									Default(models.StageDraft).
-									ResponsiveColumns(always(2)),
+									ResponsiveColumns(schema.NewResponsive(2)),
 								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
@@ -369,8 +364,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).
-			IconFunc(func(post *models.Post) schema.Icon { return post.Stage.Icon() }).
+		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...).
 			Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().

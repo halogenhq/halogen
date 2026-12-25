@@ -425,7 +425,7 @@
             },
             "expect": [
                 {
-                    "role": "textbox",
+                    "role": "group",
                     "name": "Title"
                 }
             ]

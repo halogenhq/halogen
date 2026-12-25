@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\Discovery;
 use Halogen\I18n\Catalogs;
 use Halogen\Icons\IconDrawings;
 use Halogen\InvalidDeclarations;
@@ -20,12 +21,13 @@ final class CacheCommand extends Command
 {
     protected $signature = 'halogen:cache';
 
-    protected $description = 'Check what each panel declares, and cache the files that its pages read';
+    protected $description = 'Check what each panel declares, and cache what it discovers and the files that its pages read';
 
     /** @throws InvalidDeclarations Which stops `optimize` too, and so a deploy. */
-    public function handle(Panels $panels, PanelChecks $checks, JsonFiles $files, Container $container): int
+    public function handle(Panels $panels, PanelChecks $checks, JsonFiles $files, Discovery $discovery, Container $container): int
     {
         $files->forget();
+        $discovery->forget();
         foreach ($panels->all() as $panel) {
             $checks->run($panel, PanelResources::build($panel, $container));
         }
@@ -34,6 +36,7 @@ final class CacheCommand extends Command
             ...Catalogs::files(),
             ...array_values(array_unique(array_map(fn (RendererBundle $renderer): string => "{$renderer->directory}/manifest.json", array_filter(array_map(fn (PanelDefinition $panel): ?RendererBundle => $panel->renderer, $panels->all()))))),
         ]);
+        $discovery->cache(array_merge(...array_map(fn (PanelDefinition $panel): array => $panel->discovers, $panels->all())));
         $this->components->info('Panels cached successfully.');
 
         return self::SUCCESS;

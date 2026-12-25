@@ -41,6 +41,7 @@ final class ProductResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function afterDelete(Model $product): void
     {
         DB::afterCommit(fn () => Cache::forget('storefront.catalog'));

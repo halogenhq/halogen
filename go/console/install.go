@@ -251,7 +251,10 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	if _, ok := c.Input.(*os.File); ok {
 		offerStar(ctx, c)
 	}
-	c.Infof("List it with `%s.Panel()` in Packages in `bootstrap/app.go` and run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", i.dir)
+	if err := listPanel(c, base, module, i.dir); err != nil {
+		return err
+	}
+	c.Info("Run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.")
 
 	return nil
 }
@@ -275,7 +278,8 @@ func (i *installCommand) installStore(ctx context.Context, c *console.Console, b
 	}
 	stamp := date.Now(ctx).UTC().Format("2006_01_02_150405")
 	if store.flag == "imports" {
-		if err := workflowTables(c, base, stamp+"_create_workflow_tables"); err != nil {
+		// Laravel Go's workflow.CreateTables creates the tables of the workflows that run the imports.
+		if err := listMigration(c, base, stamp+"_create_workflow_tables", "workflow.CreateTables", "go.laravel.com/workflow"); err != nil {
 			return err
 		}
 	}
@@ -293,7 +297,8 @@ func (i *installCommand) installStore(ctx context.Context, c *console.Console, b
 			what = store.table + " tables have their"
 		}
 		c.Warnf("The %s migration at `%s` already.", what, filepath.ToSlash(rel))
-		return nil
+
+		return listMigration(c, base, strings.TrimSuffix(filepath.Base(rel), ".go"), store.function, "")
 	}
 	key := "ForeignID"
 	if store.migration != "imported_rows_migration.go.stub" {
@@ -312,9 +317,9 @@ func (i *installCommand) installStore(ctx context.Context, c *console.Console, b
 	if err := write(base, migration, store.migration, map[string]string{"UserKey": key}); err != nil {
 		return err
 	}
-	c.Successf("Created `%s`. Add `{Name: %q, Run: %s}` to `All` in `database/migrations/migrations.go`, then run `migrate`.", filepath.ToSlash(migration), name, store.function)
+	c.Successf("Created `%s`. Run `migrate` to create its tables.", filepath.ToSlash(migration))
 
-	return nil
+	return listMigration(c, base, name, store.function, "")
 }
 
 func installSkill(c *console.Console, base string) error {
@@ -334,21 +339,6 @@ func installSkill(c *console.Console, base string) error {
 		}
 	}
 	c.Note("Register the server `halogen` with your coding agent, to start from the application's root", serverCommand)
-
-	return nil
-}
-
-// Laravel Go's workflow.CreateTables creates the tables.
-func workflowTables(c *console.Console, base, name string) error {
-	source, err := os.ReadFile(filepath.Join(base, "database", "migrations", "migrations.go"))
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if strings.Contains(string(source), "workflow.CreateTables") {
-		c.Warn("The workflow tables have their migration in `database/migrations/migrations.go` already.")
-		return nil
-	}
-	c.Infof("Add `{Name: %q, Run: workflow.CreateTables}` to `All` in `database/migrations/migrations.go`, importing `go.laravel.com/workflow`, for the workflows that run the imports.", name)
 
 	return nil
 }

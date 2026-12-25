@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Article;
+use App\Models\Form;
 use App\Models\User;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -12,6 +13,7 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 use Symfony\Component\Process\Process;
 
 use function Pest\Laravel\actingAs;
@@ -21,7 +23,7 @@ use function Pest\Laravel\postJson;
 uses(ScratchTestCase::class);
 
 it('writes the fields, the columns and the filters of the model\'s table', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])
         ->expectsOutputToContain('[pinned] is left out: cast it to \'boolean\' in the model.')
         ->expectsOutputToContain('[tags] is left out')
         ->expectsOutputToContain('[token] is left out: the model hides it.')
@@ -36,11 +38,46 @@ it('writes the fields, the columns and the filters of the model\'s table', funct
         ->and(File::exists(app_path('Policies/ArticlePolicy.php')))->toBeTrue();
 });
 
+it('leaves the panel to find what it discovers, and opens a policy to whoever opens the panel once asked', function () {
+    /** @var ScratchTestCase $this */
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    app()->register(ScratchTestCase::written('App\Providers\AdminPanelProvider', ServiceProvider::class));
+    $choices = ['nobody' => 'Nobody, until you write the policy', 'panel' => 'Everyone who may open the panel'];
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])
+        ->expectsChoice('Who may view, create, update and delete articles?', 'panel', $choices)
+        ->expectsOutputToContain('Policy [app/Policies/ArticlePolicy.php] created successfully.')
+        ->doesntExpectOutputToContain('resources()')
+        ->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form'])
+        ->expectsChoice('Who may view, create, update and delete forms?', 'nobody', $choices)
+        ->expectsOutputToContain('FormPolicy denies everything')
+        ->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Status'])->doesntExpectOutputToContain('pages()')->assertSuccessful();
+
+    expect(File::get(app_path('Policies/ArticlePolicy.php')))->toContain("use App\Models\Article;\nuse App\Models\User;\n", "public function update(User \$user, Article \$article): bool\n    {\n        return Gate::forUser(\$user)->allows('open-admin');");
+    $panel = (new (ScratchTestCase::written('App\Providers\AdminPanelProvider', PanelProvider::class))(app()))->panel()->definition();
+    expect($panel->resources)->toBe(['App\Admin\ArticleResource', 'App\Admin\FormResource'])->and($panel->pages)->toBe(['App\Admin\Pages\StatusPage']);
+    ScratchTestCase::command('halogen:cache')->assertSuccessful();
+    expect(require base_path('bootstrap/cache/halogen-discovered.php'))->toBe(['app/Admin' => ['App\Admin\ArticleResource', 'App\Admin\FormResource', 'App\Admin\Pages\StatusPage']]);
+    $user = User::query()->forceCreate(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password']);
+    expect(Gate::forUser($user)->allows('create', Article::class))->toBeTrue()->and(Gate::forUser($user)->allows('viewAny', Form::class))->toBeFalse();
+});
+
+it('names a policy of the users themselves', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    app()->register(ScratchTestCase::written('App\Providers\AdminPanelProvider', ServiceProvider::class));
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User'])
+        ->expectsChoice('Who may view, create, update and delete users?', 'panel', ['nobody' => 'Nobody, until you write the policy', 'panel' => 'Everyone who may open the panel'])
+        ->assertSuccessful();
+
+    expect(File::get(app_path('Policies/UserPolicy.php')))->toContain("use App\Models\User;\nuse Illuminate\Support\Facades\Gate;", 'public function delete(User $user, User $model): bool');
+});
+
 it('sets a password that the model hashes, and offers the cases of an enum', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--panel' => 'back-office'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--panel' => 'back-office', '--no-interaction' => true])->assertSuccessful();
 
     expect(ScratchTestCase::source('BackOffice/UserResource.php'))
-        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::make($user->role)->badge()->sortable(),')
+        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::enum($user->role)->badge()->sortable(),')
         ->toContain('SelectFilter::enum($user->role),', 'TernaryFilter::make($user->is_admin),')
         ->toContain('TextInput::make($user->email)->email()->required()->unique(),')
         ->not()->toContain('DateTimePicker');
@@ -49,7 +86,7 @@ it('sets a password that the model hashes, and offers the cases of an enum', fun
 it('writes code that analysis accepts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     foreach (['Article', 'User', 'Form'] as $model) {
-        ScratchTestCase::command('make:halogen-resource', ['model' => $model])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-resource', ['model' => $model, '--no-interaction' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-exporter', ['model' => $model, '--generate' => true, '--xlsx' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-importer', ['model' => $model])->assertSuccessful();
         ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}", '--model' => $model])->assertSuccessful();
@@ -76,8 +113,8 @@ it('writes code that analysis accepts', function () {
 
 it('writes a resource that the panel serves', function () {
     /** @var ScratchTestCase $this */
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])->assertSuccessful();
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--no-interaction' => true])->assertSuccessful();
     Gate::before(fn (): Response => Response::allow());
     app()->register(new class(app()) extends PanelProvider
     {
@@ -103,18 +140,18 @@ it('writes a resource that the panel serves', function () {
 });
 
 it('keeps a model\'s name apart from a builder\'s', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->assertSuccessful();
 
     expect(File::get(app_path('Admin/FormResource.php')))->toContain('protected string $model = \App\Models\Form::class;')->not()->toContain('use App\Models\Form;');
 });
 
 it('leaves a resource that exists alone, unless forced', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->assertSuccessful();
     File::put(app_path('Admin/FormResource.php'), 'mine');
 
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form'])->expectsOutputToContain('Resource already exists.');
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->expectsOutputToContain('Resource already exists.');
     expect(File::get(app_path('Admin/FormResource.php')))->toBe('mine');
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--force' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--force' => true, '--no-interaction' => true])->assertSuccessful();
     expect(File::get(app_path('Admin/FormResource.php')))->not->toBe('mine');
 });
 

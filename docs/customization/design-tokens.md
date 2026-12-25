@@ -288,6 +288,7 @@ When you compile a stylesheet, you may import one of these files:
 | `@halogenhq/core/plugin.css` | The Tailwind classes that read the tokens, and nothing else. Use it for the [stylesheet of a plugin](../plugins/build-a-plugin.md#styling-the-plugin). |
 | `@halogenhq/core/preset.css` | The mapping of the tokens to Tailwind, for another renderer. |
 | `@halogenhq/core/tokens.css` | The values of the tokens, for another renderer. Import it after the preset. |
+| `@halogenhq/core/controls.css` | The sizes and states of the controls, such as the height of a button on a phone, for another renderer. Import it after the tokens. |
 | `@halogenhq/core/fonts.css` | The fonts. |
 
 With `app.css` or `plugin.css`, you may use the tokens as Tailwind classes. For example, `bg-card` is the background of a card, `text-muted-foreground` is the color of less important text, and `border-control` is an edge in `--control`. A size such as `p-4` is four times `--spacing`. These classes follow the panel's colors, density and dark mode.

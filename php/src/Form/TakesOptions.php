@@ -10,8 +10,6 @@ use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
-use Halogen\HasColor;
-use Halogen\HasIcon;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
@@ -20,6 +18,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\SelectOption;
 use Halogen\Support\EnumLabels;
+use Halogen\Support\EnumLooks;
 use Halogen\Support\Name;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -181,32 +180,21 @@ trait TakesOptions
     /** @return array<Icon|CustomIcon> */
     private function enumIcons(): array
     {
-        return array_map(fn (HasIcon $case): Icon|CustomIcon => $case->icon(), $this->casesWith(HasIcon::class));
+        return EnumLooks::icons($this->cases());
     }
 
     /** @return array<Color|CustomColor> */
     private function enumColors(): array
     {
-        return array_map(fn (HasColor $case): Color|CustomColor => $case->color(), $this->casesWith(HasColor::class));
+        return EnumLooks::colors($this->cases());
     }
 
-    /**
-     * @template T of object
-     *
-     * @param  class-string<T>  $interface
-     * @return array<T>
-     */
-    private function casesWith(string $interface): array
+    /** @return array<BackedEnum> */
+    private function cases(): array
     {
         $enum = $this->isEnum ? ModelCast::enum($this->cast()) : null;
-        $cases = [];
-        foreach ($enum === null ? [] : $enum::cases() as $case) {
-            if ($case instanceof $interface) {
-                $cases[$case->value] = $case;
-            }
-        }
 
-        return $cases;
+        return $enum === null ? [] : $enum::cases();
     }
 
     /** @return list<string|int> Each value once, in the order that the field shows them. */

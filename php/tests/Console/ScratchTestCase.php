@@ -8,6 +8,7 @@ use Halogen\HalogenServiceProvider;
 use Halogen\Testing\InteractsWithPanels;
 use Halogen\Tests\RefreshesDatabase;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Composer;
 use Illuminate\Testing\PendingCommand;
 use Inertia\ServiceProvider;
 use Orchestra\Testbench\TestCase;
@@ -81,6 +82,7 @@ abstract class ScratchTestCase extends TestCase
             }
         }
         $files->copy($skeleton.'/composer.json', self::$scratch.'/composer.json');
+        (new Composer($files, self::$scratch))->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
         $files->link(dirname(__DIR__, 2).'/vendor', self::$scratch.'/vendor');
         $files->copyDirectory(dirname(__DIR__).'/Fixtures/Scratch/Models', self::$scratch.'/app/Models');
         parent::setUp();

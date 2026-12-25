@@ -75,7 +75,6 @@ use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
-use Halogen\Schema\Width;
 use Halogen\Table\Calendar;
 use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
@@ -118,11 +117,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function navigationIcon(): Icon
     {
         return Icon::CalendarDays;
-    }
-
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
     }
 
     public function navigationSort(): int
@@ -310,7 +304,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         return Infolist::make([
             TextEntry::make($meetup->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
             TextEntry::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors()),
-            TextEntry::make($meetup->level)->labels(Level::options()),
+            TextEntry::enum($meetup->level),
             TextEntry::make($meetup->starts_at)->label(__('Starts'))->dateTime()->dateStyle(DateStyle::Long)->timezone(self::TIMEZONE),
             TextEntry::make($meetup->ends_at)->label(__('Ends'))->time()->timezone(self::TIMEZONE)->placeholder(__('Open end')),
             TextEntry::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->placeholder(__('Online only'))
@@ -376,14 +370,13 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
             IconColumn::exists($meetup->agendaItems)->label(__('Agenda')),
-            IconColumn::make($meetup->audiences)
+            IconColumn::enum($meetup->audiences)
                 ->icons([
                     Audience::Beginners->value => Icon::Sprout,
                     Audience::Experts->value => Icon::Award,
                     Audience::Students->value => Icon::GraduationCap,
                     Audience::Teams->value => Icon::Users,
                 ])
-                ->labels(Audience::options())
                 ->size(IconSize::Sm)
                 ->toggleableHiddenByDefault(),
             TextColumn::make($meetup->hashtags)->bulleted()->limitList(2)->expandableLimitedList()->toggleableHiddenByDefault(),

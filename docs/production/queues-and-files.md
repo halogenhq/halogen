@@ -97,7 +97,7 @@ The workflow tables keep each run and its steps:
 :::
 
 :::go
-Add the line it prints to `database/migrations/migrations.go`. The workflow tables keep each run and its steps:
+The installer lists the migrations in `database/migrations/migrations.go`. The workflow tables keep each run and its steps:
 :::
 
 ::include[../../rust/examples/shop/database/migrations/2026_12_10_019001_create_workflow_tables.rs#test-and-deploy/workers/3]{meta='title="database/migrations/2026_12_10_019001_create_workflow_tables.rs"'}

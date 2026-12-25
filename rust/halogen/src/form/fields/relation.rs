@@ -175,7 +175,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// Lets the user create a record of the related model in a modal, as
     /// [`create_option_form`](Self::create_option_form) does, through the form that `form` builds
     /// in place of its resource's, as in
-    /// `create_option_form_with(|form: Form<Venue>| form.components((TextInput::new(Venue::name).required(),)))`.
+    /// `create_option_form_with(|form: Form<Venue>| form.components([TextInput::new(Venue::name).required()]))`.
     /// The record is saved through the related resource's write path, under its policy, with its
     /// hooks and events. The panel fails to boot when the form has a field that the resource's own
     /// form hasn't, or leaves out a column that a create needs.

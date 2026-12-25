@@ -19,6 +19,22 @@ type Post struct {
 	Status      string     `json:"status"`
 	Featured    bool       `json:"featured"`
 	PublishedAt *time.Time `json:"published_at"`
+	Cover       *string    `json:"cover"`
+	AuthorID    int64      `json:"author_id"`
+	Author      *Author    `json:"author,omitzero" model:"belongs_to"`
+	// What NewCountTextColumn loads for Comments.
+	Comments      []Comment `json:"comments,omitzero" model:"has_many"`
+	CommentsCount *int64    `json:"comments_count,omitzero" model:"count"`
+}
+
+type Author struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type Comment struct {
+	ID     int64 `json:"id"`
+	PostID int64 `json:"post_id"`
 }
 
 type User struct {

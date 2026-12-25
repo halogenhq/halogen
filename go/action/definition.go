@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
@@ -384,13 +385,13 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		probe.AllowStepHooks()
 		bound, err := form.New(d.schema(in)...).BindForm(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
+			problems = append(problems, callsite.Within("the "+name+" action's modal", err))
 		}
 		if problem := bind.FormActionsProblem(bound.Actions, fmt.Sprintf("the %s action's modal", name)); problem != nil {
 			problems = append(problems, problem)
 		}
 		for _, problem := range bind.UniqueProblems(bound.Inputs) {
-			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, problem))
+			problems = append(problems, callsite.Within("the "+name+" action's modal", problem))
 		}
 		problems = append(problems, bind.ModalProblems(bound.Inputs, fmt.Sprintf("the %s action's modal", name))...)
 		action.Schema.Schema, action.Adjustments, action.StepHooks, inputs = bound.Schema.Components, bound.Adjustments, bound.StepHooks, bound.Inputs

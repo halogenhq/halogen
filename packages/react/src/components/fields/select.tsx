@@ -1,10 +1,10 @@
-import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import { type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
+import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
 import {
     Chips,
     ClearButton,
@@ -18,7 +18,7 @@ import {
 } from '@/components/fields/select-parts';
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldDescription } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
@@ -113,10 +113,7 @@ export function SelectField(props: Props) {
         : (dependent?.options ?? codes?.preferred ?? component.options ?? []);
     const optionGroups = codes ? [{ label: '', options: codes.others }] : (component.optionGroups ?? []);
     const options = [...ungrouped, ...optionGroups.flatMap((group) => group.options)];
-    // Chips take the start of their box, and a prefix the place before it.
-    const hasAffixes = !!(component.prefix || component.prefixIcon || component.suffix || component.suffixIcon);
-    const hasChips = !!multiple && (remote || !!searchable || !!component.reorderable);
-    const labelInside = useLabelInside(component) && !hasAffixes && !hasChips;
+    const labelInside = useLabelInside(component) && hasRoomForLabel(component);
     const choice: Choice = {
         name,
         id,
@@ -194,8 +191,7 @@ export function SelectField(props: Props) {
     const search = JSON.stringify(related.params);
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            {!labelInside && <FieldHeading component={component} id={id} />}
+        <>
             {remote && multiple ? (
                 <RelationshipMultiple
                     key={search}
@@ -222,10 +218,8 @@ export function SelectField(props: Props) {
             ) : (
                 <PlainSingle {...single} />
             )}
-            <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

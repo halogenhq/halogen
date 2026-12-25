@@ -8,7 +8,7 @@ pub mod usage {
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Wizard::new()
+        form.components([Wizard::new()
             .submit_label("Place order")
             .step(
                 Step::new("Customer")
@@ -24,7 +24,7 @@ pub mod usage {
             .step(Step::new("Review").icon(Icon::Receipt).columns(2).schema((
                 TextInput::new(Order::number).prefix("#").required(),
                 TextInput::new(Order::total).prefix("$").required(),
-            ))),))
+            )))])
     }
     //#endregion forms/sections/wizard-1
 }
@@ -37,22 +37,22 @@ pub mod completed_icon {
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Wizard::new()
+        form.components([Wizard::new()
             .skippable_on(Operation::Edit)
             .start_on_step(2)
             .completed_icon(Icon::CircleCheck)
             .step(
-                Step::new("Customer").schema((Select::relationship(
+                Step::new("Customer").schema([Select::relationship(
                     Order::customer_id,
                     Customer::name,
                 )
                 .label("Customer")
-                .required(),)),
+                .required()]),
             )
             .step(
                 Step::new("Review")
-                    .schema((TextInput::new(Order::total).prefix("$").required(),)),
-            ),))
+                    .schema([TextInput::new(Order::total).prefix("$").required()]),
+            )])
     }
     //#endregion forms/sections/wizard-2
 }
@@ -76,18 +76,18 @@ pub mod stepafter_validation {
     }
 
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Wizard::new()
+        form.components([Wizard::new()
             .step(
                 Step::new("Customer")
-                    .schema((Select::relationship(Order::customer_id, Customer::name)
+                    .schema([Select::relationship(Order::customer_id, Customer::name)
                         .label("Customer")
-                        .required(),))
+                        .required()])
                     .after_validation(ship_to_customer),
             )
             .step(
                 Step::new("Shipping")
-                    .schema((TextInput::new(Order::shipping_country).required(),)),
-            ),))
+                    .schema([TextInput::new(Order::shipping_country).required()]),
+            )])
     }
     //#endregion forms/sections/wizard-3
 }

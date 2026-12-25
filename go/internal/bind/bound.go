@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
@@ -90,6 +91,8 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 // Input is a form field that writes its column from the request's value
 // under the column's name.
 type Input struct {
+	// Site is where the host declares the field.
+	Site  callsite.Site
 	Field Field
 	// Choice is whether the field chooses among options, whose values are text.
 	Choice bool

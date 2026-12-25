@@ -74,7 +74,7 @@ const hasDescription = () => !!description || !!slots.description;
                 </div>
                 <p
                     v-if="hasDescription()"
-                    class="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1"
+                    class="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1 sm:col-start-1"
                 >
                     <slot name="description">{{ description }}</slot>
                 </p>

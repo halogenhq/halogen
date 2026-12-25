@@ -61,7 +61,7 @@ impl<M: 'static> Table<M> {
     ///         Stack::new((TextColumn::new(Venue::name).weight(FontWeight::SemiBold), TextColumn::new(Venue::city))),
     ///     ))
     ///     .from(ContainerSize::Md),
-    ///     CollapsiblePanel::new((TextColumn::new(Venue::capacity).numeric(0),)).collapsible(),
+    ///     CollapsiblePanel::new([TextColumn::new(Venue::capacity).numeric(0)]).collapsible(),
     /// ))
     /// ```
     ///

@@ -10,12 +10,13 @@ const t = useTranslator();
 const locale = useFormattingLocale();
 
 const hints = computed(() => {
-    const { maxSize, maxFiles, multiple, imageDimensions: bounds, imageAspectRatio: ratio } = component;
+    const { maxSize, minFiles, maxFiles, multiple, imageDimensions: bounds, imageAspectRatio: ratio } = component;
     return [
         maxSize != null &&
             t(multiple ? 'forms.fields.file_upload.max_size' : 'forms.fields.file_upload.max_size_one', {
                 size: formatKilobytes(maxSize, locale.value),
             }),
+        !!(multiple && minFiles) && t('forms.fields.file_upload.min_files', { count: minFiles }),
         multiple && maxFiles != null && t('forms.fields.file_upload.max_files', { count: maxFiles }),
         ratio && `${ratio.width}:${ratio.height}`,
         bounds?.minWidth != null && t('forms.fields.file_upload.min_width', { pixels: bounds.minWidth }),

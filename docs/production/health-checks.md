@@ -64,7 +64,7 @@ You may pass these options:
 
 | Option | Does |
 |---|---|
-| `--strict` | Fail when there is a finding. |
+| `--strict` | Fail when there is a finding. Advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) doesn't count. |
 | `--json` | Print the report as JSON. |
 
 :::rust
@@ -115,11 +115,15 @@ You may add the indexes in a migration:
 
 ::include[../../php/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.php#test-and-deploy/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.php"'}
 
-When a table reaches 100,000 rows, the command looks at three more things. The page on [large tables](performance.md#large-tables) shows how to fix them:
+### Large tables
+
+When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
 
 - **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
-- **The search.** The command can't see trigram or full-text indexes, so this finding may stay after you add one.
-- **The count.** This finding goes away when the list uses :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`]. It stays with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], although that makes the count cheap.
+- **The search.** A search for a part of a word reads every row. Choose a :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] that reads an index.
+- **The count.** Each page counts the rows of the list. Limit the count with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], or skip it with :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`].
+
+A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix.
 
 ### Settings
 
@@ -161,7 +165,7 @@ Some features need tables of their own, such as [notifications](../panels/notifi
 
 ### Texts without a translation
 
-If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts):php[, such as `lang/vi.json`]. This is advice only: `--strict` still succeeds, and your readiness route still answers `204`.
+If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts):php[, such as `lang/vi.json`]. This is advice only: `--strict` still succeeds.
 
 ## Reading the report as JSON
 
@@ -192,6 +196,7 @@ The report has `problems` and `panels` at the top. Everything else is inside a p
 | `problems` | The number of :rust[findings and advisories]:go[findings and advisories]:php[findings]. |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
+| `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |
 | `panels[].plugins[]` | The `id`, `name`, `version`, `schema` and `assetModules` of each plugin:rust[, and its `configSection`]:go[, and its `settings`]. |
 | `panels[].themes`, `panels[].iconSets` | The themes and icon sets the panel uses. |
 | `panels[].untranslated[]` | The `locale` and the `words` that it leaves in English. |
@@ -234,7 +239,7 @@ It also answers `503` during [maintenance](deployment.md#pausing-the-panel). Oth
 
 The route needs no login, and its answer doesn't say what is wrong. Run the command to see that.
 
-The checks read your database and write a file, so the route accepts six requests a minute from one address. Ask it during a release, and use `/up` for a check every few seconds.
+The checks read the structure of your tables, never their rows, and write a file. The route accepts six requests a minute from one address. Ask it during a release, and use `/up` for a check every few seconds.
 
 ## Tracing requests [#observability]
 
@@ -345,7 +350,7 @@ Laravel finds the listener by its `#[listener]` attribute. The events are in `ha
 :::
 
 :::go
-Pass `listeners.All` to `Listeners` in your `laravel.Options`. Most [account events](../reference/events.md#account-events), such as a changed email address, are also in your log as `Panel account event`.
+Pass `listeners.All` to `Listeners` in your `laravel.Options`. The [account events](../reference/events.md#account-events), such as a changed email address, are also in your log, each with a message of its own.
 :::
 
 :::php

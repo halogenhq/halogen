@@ -4,8 +4,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import PhoneInputField from '@/components/fields/phone-input.vue';
-import { base, controlled } from '@/test/fields';
+import BarePhoneInputField from '@/components/fields/phone-input.vue';
+import { base, controlled, framed } from '@/test/fields';
+
+const PhoneInputField = framed(BarePhoneInputField);
 
 afterEach(cleanup);
 

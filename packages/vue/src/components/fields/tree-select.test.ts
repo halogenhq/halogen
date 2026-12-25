@@ -6,9 +6,11 @@ import { cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import FieldValue from '@/components/entries/field-value.vue';
-import TreeSelectField from '@/components/fields/tree-select.vue';
-import { base } from '@/test/fields';
+import BareTreeSelectField from '@/components/fields/tree-select.vue';
+import { base, framed } from '@/test/fields';
 import { serveOptions } from '@/test/combobox';
+
+const TreeSelectField = framed(BareTreeSelectField);
 
 afterEach(() => {
     cleanup();

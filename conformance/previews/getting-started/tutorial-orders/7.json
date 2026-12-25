@@ -97,6 +97,28 @@
                             "value": "cancelled",
                             "color": "danger"
                         }
+                    ],
+                    "icons": [
+                        {
+                            "value": "pending",
+                            "icon": "clock"
+                        },
+                        {
+                            "value": "processing",
+                            "icon": "package"
+                        },
+                        {
+                            "value": "shipped",
+                            "icon": "truck"
+                        },
+                        {
+                            "value": "delivered",
+                            "icon": "package-check"
+                        },
+                        {
+                            "value": "cancelled",
+                            "icon": "circle-x"
+                        }
                     ]
                 },
                 {
@@ -233,12 +255,7 @@
             "status": "pending",
             "items_count": 1,
             "total": "129.00",
-            "placed_at": "2026-11-15T11:20:00Z",
-            "$cells": {
-                "status": {
-                    "icon": "clock"
-                }
-            }
+            "placed_at": "2026-11-15T11:20:00Z"
         },
         {
             "id": 264,
@@ -248,12 +265,7 @@
             "status": "processing",
             "items_count": 3,
             "total": "412.50",
-            "placed_at": "2026-11-14T16:45:00Z",
-            "$cells": {
-                "status": {
-                    "icon": "package"
-                }
-            }
+            "placed_at": "2026-11-14T16:45:00Z"
         },
         {
             "id": 263,
@@ -263,12 +275,7 @@
             "status": "shipped",
             "items_count": 2,
             "total": "378.00",
-            "placed_at": "2026-11-14T09:30:00Z",
-            "$cells": {
-                "status": {
-                    "icon": "truck"
-                }
-            }
+            "placed_at": "2026-11-14T09:30:00Z"
         }
     ],
     "props": {

@@ -505,11 +505,11 @@ pub mod register_list_summary {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Product::name).sortable().searchable()])
         }
     }
     //#endregion widgets/dashboards/widgets-1
@@ -571,11 +571,11 @@ pub mod compute_record_specific_figures {
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Customer::name).sortable().searchable()])
         }
     }
     //#endregion widgets/dashboards/widgets-2

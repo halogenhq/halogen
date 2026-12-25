@@ -52,7 +52,7 @@
     import { useLocale } from '@/lib/panel-context.svelte';
     import { useKept } from '@/lib/use-kept.svelte';
     import { useRecordWrite } from '@/lib/use-record-write.svelte';
-    import { appearance, DAY_GRIDS, FC_VIEWS, plugins } from './data-table-calendar/appearance';
+    import { appearance, DAY_GRIDS, FC_VIEWS, plugins, sizes } from './data-table-calendar/appearance';
     import DayNumber from './data-table-calendar/day-number.svelte';
     import FullCalendar from './data-table-calendar/full-calendar.svelte';
     import MarkedDay from './data-table-calendar/marked-day.svelte';
@@ -283,6 +283,7 @@
 
     const options = $derived<CalendarOptions>({
         ...appearance,
+        ...sizes(view),
         blockEventClass: cn(
             'border text-foreground hover:brightness-97 dark:hover:brightness-110',
             colorClass(color, 'event'),

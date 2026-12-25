@@ -13,18 +13,18 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((
+            table.columns([
                 //#region tables/icon-column/color-column-1
                 ColorColumn::new(Product::colors)
                     .label("Comes in")
                     .copyable()
                     .wrap(),
                 //#endregion tables/icon-column/color-column-1
-            ))
+            ])
         }
     }
 }
@@ -43,7 +43,7 @@ pub mod swatches {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {

@@ -105,7 +105,7 @@ pub mod copy_record {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as a variant")
-                        .excluded_attributes((Product::images,))
+                        .excluded_attributes([Product::images])
                         .mutate_record_data_with(|data, product: &Product| {
                             data.insert(
                                 Product::slug,

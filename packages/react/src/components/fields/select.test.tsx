@@ -5,9 +5,11 @@ import { http, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SelectField } from '@/components/fields/select';
-import { base, classes, type Contract, controlled, field, options } from '@/test/fields';
+import { SelectField as BareSelectField } from '@/components/fields/select';
+import { base, classes, type Contract, controlled, field, options, framed } from '@/test/fields';
 import { announced, checkCombobox, serveOptions, vietnamese } from '@/test/combobox';
+
+const SelectField = framed(BareSelectField);
 
 afterEach(() => {
     cleanup();

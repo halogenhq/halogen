@@ -28,13 +28,6 @@ function titles(string $query): array
     return data_get(blog($query), 'records.data.*.title');
 }
 
-/** @return array<string, array<string, mixed>> */
-function filtersOf(mixed $filters): array
-{
-    /** @var array<string, array<string, mixed>> */
-    return array_column((array) $filters, null, 'name');
-}
-
 it('searches every word in one of the searchable columns, and reads a wildcard as itself', function () {
     $grace = user('writer', 'grace@example.com', 'Grace Hopper');
     article(['title' => 'Rust at 100% speed', 'author_id' => $grace->id]);

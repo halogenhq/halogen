@@ -1,6 +1,7 @@
 package samples
 
 import (
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -42,8 +43,8 @@ func TestANamedSortNeedsItsFunction(t *testing.T) {
 		Resources(admin.Orders().NavigationGroup("").Table(sorting.Unordered))
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc"
-	if err == nil || err.Error() != want {
+	const want = "halogen: the admin panel's orders resource: its table: the table's default sort orders by waiting_first, which has no function: give it one with QueryFunc"
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }

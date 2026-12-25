@@ -19,7 +19,7 @@ pub mod offer_export {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -69,11 +69,11 @@ pub mod select_data_formatting {
         //#endregion resources/exports/2
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -93,10 +93,10 @@ pub mod offer_workbook_output {
         }
         //#endregion resources/exports/3
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -117,10 +117,10 @@ pub mod write_format_own_2 {
         }
         //#endregion resources/exports/5
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -144,10 +144,10 @@ pub mod export_selected_records {
         }
         //#endregion resources/exports/6
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -208,7 +208,7 @@ pub mod export_relationship {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -237,23 +237,23 @@ pub mod collect_export_options {
     impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action
-                .columns((ExportColumn::new(Product::price).format_with_options(
+                .columns([ExportColumn::new(Product::price).format_with_options(
                     |price: Decimal, options: &PriceListOptions| {
                         let factor =
                             Decimal::from(100 - options.discount) / Decimal::from(100);
                         (price * factor).round(2).to_string()
                     },
-                ),))
-                .options::<PriceListOptions>((TextInput::new(PriceListOptions::discount)
+                )])
+                .options::<PriceListOptions>([TextInput::new(PriceListOptions::discount)
                     .suffix("%")
                     .required()
                     .min_value(0)
                     .max_value(50)
-                    .default(0),))
+                    .default(0)])
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -369,7 +369,7 @@ pub mod update_matching_records_only {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -407,7 +407,7 @@ pub mod import_related_rows {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -445,14 +445,14 @@ pub mod collect_import_options {
                     Customer::discount,
                     |options: &CustomerImportOptions| options.discount,
                 )
-                .options::<CustomerImportOptions>((Slider::new(
+                .options::<CustomerImportOptions>([Slider::new(
                     CustomerImportOptions::discount,
                 )
                 .max_value(30)
                 .step(5)
                 .helper_text(
                     "Percent off every order of the customers that the file adds.",
-                ),))
+                )])
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
@@ -465,7 +465,7 @@ pub mod collect_import_options {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
     //#endregion resources/exports/imports-4
@@ -491,7 +491,7 @@ pub mod start_unchecked {
         //#endregion resources/exporting/selection
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -549,9 +549,9 @@ pub mod shape_file {
 
         //#region resources/exporting/formulas
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-            action.columns((ExportColumn::new(Product::sku)
+            action.columns([ExportColumn::new(Product::sku)
                 .label("SKU")
-                .without_formula_injection_protection(),))
+                .without_formula_injection_protection()])
         }
         //#endregion resources/exporting/formulas
     }
@@ -640,9 +640,9 @@ pub mod map_cells {
                     ),
                 ])
                 .resolve_record(Product::sku)
-                .options::<PriceImportOptions>((Toggle::new(
+                .options::<PriceImportOptions>([Toggle::new(
                     PriceImportOptions::decimal_comma,
-                ),))
+                )])
         }
         //#endregion resources/importing/cast-options
     }

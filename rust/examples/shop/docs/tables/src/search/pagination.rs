@@ -53,7 +53,7 @@ pub mod count_up_limit {
     pub fn table(table: Table<Customer>) -> Table<Customer> {
         //#region tables/search/pagination-2
         table
-            .columns((TextColumn::new(Customer::name),))
+            .columns([TextColumn::new(Customer::name)])
             .count_limit(10_000)
         //#endregion tables/search/pagination-2
     }
@@ -112,7 +112,7 @@ pub mod show_every_record_one {
     pub fn table(table: Table<Category>) -> Table<Category> {
         //#region tables/search/pagination-6
         table
-            .columns((TextColumn::new(Category::name),))
+            .columns([TextColumn::new(Category::name)])
             .without_pagination()
         //#endregion tables/search/pagination-6
     }
@@ -124,7 +124,7 @@ pub mod selection_limit {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/sorting-and-pagination/selection-limit
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .max_selectable_records(200)
         //#endregion tables/sorting-and-pagination/selection-limit
     }
@@ -136,7 +136,7 @@ pub mod current_page_only {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/sorting-and-pagination/current-page-only
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .select_current_page_only()
         //#endregion tables/sorting-and-pagination/current-page-only
     }
@@ -148,7 +148,7 @@ pub mod lazy_loaded {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/sorting-and-pagination/lazy-loaded
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .lazy_loaded()
         //#endregion tables/sorting-and-pagination/lazy-loaded
     }

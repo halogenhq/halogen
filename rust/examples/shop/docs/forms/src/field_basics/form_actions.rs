@@ -134,13 +134,13 @@ pub mod clientactioncopy {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::sku).suffix_client_action(
+            form.components([TextInput::new(Product::sku).suffix_client_action(
                 ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy),
-            ),))
+            )])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
     }
     //#endregion forms/field-basics/form-actions-5
@@ -181,13 +181,13 @@ pub mod visibility {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/form-actions/visibility
             Group::new()
                 .visible_when(field(Order::customer_id).filled())
-                .schema((FormActions::new().add::<UseCustomerCountry>(),)),
+                .schema([FormActions::new().add::<UseCustomerCountry>()]),
             //#endregion forms/form-actions/visibility
-        ))
+        ])
     }
 }
 

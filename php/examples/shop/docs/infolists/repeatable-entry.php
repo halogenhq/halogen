@@ -28,9 +28,8 @@ return [
             ->label('Orders')
             ->schema(Order::class, fn (Columns $order): array => [
                 TextEntry::make($order->number)->prefix('#'),
-                TextEntry::make($order->status)
+                TextEntry::enum($order->status)
                     ->badge()
-                    ->labels(OrderStatus::labels())
                     ->colors(OrderStatus::colors()),
                 TextEntry::make($order->total)->money('USD'),
                 TextEntry::make($order->placed_at)->date(),

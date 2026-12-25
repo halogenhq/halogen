@@ -45,11 +45,6 @@ use function Pest\Laravel\withToken;
 
 // The samples of docs/ai-and-api, and those of other pages that a program reads.
 
-function granted(Role $role, AiScope ...$scopes): string
-{
-    return app(AccessTokens::class)->create('admin', member($role), 'A script', Grant::make(...[...$scopes, AiScope::Read]))->plainText;
-}
-
 it('boots', function (Panel $panel) {
     Gate::policy(Order::class, Policies\OrderPolicy::class);
     ServesPanel::serve($panel);

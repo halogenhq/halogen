@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/itempasswords"
@@ -59,6 +60,7 @@ type Page[D any, U auth.Authenticatable] struct {
 
 // A page's data crosses it as an any that holds a *D, nil for none.
 type schemaPage struct {
+	site            callsite.Site
 	user            reflect.Type
 	title           string
 	titleLabel      *i18n.Label
@@ -124,6 +126,7 @@ func NewPage[D any, U auth.Authenticatable, T i18n.Words, A ~func() auth.Ability
 	words, label := messages.WordsOf(title)
 
 	engine := &schemaPage{
+		site: callsite.Here(),
 		user: reflect.TypeFor[U](), title: words, titleLabel: label, slug: names.Kebab(words),
 		input: func(data any) any {
 			input := new(D)
@@ -452,12 +455,12 @@ func (pg *schemaPage) boot() error {
 		var err error
 		// A record page has no route for what its form sends.
 		if bound, err = pg.form(pg.submit != nil && pg.record == nil); err != nil {
-			problems = append(problems, fmt.Errorf("%s's form: %w", pg.place(pg.slug), err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("%s's form", pg.place(pg.slug)), err))
 		}
 		pg.declared, pg.inputs, pg.adjustments, pg.entries, pg.stepHooks = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries, bound.StepHooks
 	}
 	if pg.table != nil && pg.table.problem != nil {
-		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
+		problems = append(problems, callsite.Within("the "+pg.slug+" page table", pg.table.problem))
 	}
 	if pg.stored && len(pg.hooked) > 0 {
 		problems = append(problems, fmt.Errorf("%s takes its mount, version and save from its Store, which its %s would replace: remove it, or the Store", pg.place(pg.slug), strings.Join(pg.hooked, " and ")))
@@ -472,7 +475,7 @@ func (pg *schemaPage) boot() error {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
 	}
 	problems = append(problems, pg.bootParts(bound)...)
-	pg.bootErr = errors.Join(problems...)
+	pg.bootErr = pg.site.At(errors.Join(problems...))
 
 	return pg.bootErr
 }
@@ -1053,7 +1056,7 @@ func (p *panel) pageProblems() []error {
 			problems = append(problems, err)
 		}
 		if names.IsReserved(page.path()) || slices.Contains(taken, page.path()) {
-			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.path()))
+			problems = append(problems, page.site.At(fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.path())))
 		}
 		taken = append(taken, page.path())
 	}

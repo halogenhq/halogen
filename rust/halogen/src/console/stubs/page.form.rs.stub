@@ -17,7 +17,7 @@ pub struct {{ name }} {
 #[halogen::page(policy = AdminPolicy::view_panel)]
 impl halogen::Page for {{ page }} {
     fn components(form: Form<{{ name }}>) -> Form<{{ name }}> {
-        form.components((TextInput::new({{ name }}::title).required().max_length(255),))
+        form.components([TextInput::new({{ name }}::title).required().max_length(255)])
     }
 
     async fn mount(_user: &User) -> laravel::Result<Option<{{ name }}>> {

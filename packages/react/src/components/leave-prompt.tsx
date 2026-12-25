@@ -1,8 +1,8 @@
+import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Suspense } from '@/components/suspense';
 import { lazyExport } from '@/lib/lazy';
-import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@/lib/leaving';
 import { LocaleContext } from '@/lib/panel-context';
 
 const DiscardDialog = lazyExport(() => import('@/components/actions/discard-dialog'), 'DiscardDialog');
@@ -14,7 +14,7 @@ export function LeavePrompt() {
     useEffect(() => router.on('navigate', keepEditing), []);
     if (!leaving) return null;
     return (
-        <LocaleContext value={leaving.locale}>
+        <LocaleContext value={leaving.locale ?? null}>
             <Suspense>
                 <DiscardDialog open={leaving.open} onKeep={keepEditing} onDiscard={leave} />
             </Suspense>

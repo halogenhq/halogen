@@ -17,11 +17,11 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((RichEditor::new(Product::description),))
+            form.components([RichEditor::new(Product::description)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
     }
     //#endregion forms/rich-editor/1
@@ -35,7 +35,7 @@ pub mod options {
     use crate::models::Product;
 
     pub fn toolbar_buttons(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/3
             RichEditor::new(Product::description).toolbar_buttons(&[
                 &[
@@ -46,11 +46,11 @@ pub mod options {
                 &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
             ]),
             //#endregion forms/rich-editor/3
-        ))
+        ])
     }
 
     pub fn toolbar_button_groups(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/4
             RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
                 &[RichEditorTool::Bold.into(), RichEditorTool::Italic.into()],
@@ -74,30 +74,30 @@ pub mod options {
                 ],
             ]),
             //#endregion forms/rich-editor/4
-        ))
+        ])
     }
 
     pub fn without_toolbar_buttons(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/5
             RichEditor::new(Product::description).without_toolbar_buttons(&[
                 RichEditorTool::Subscript,
                 RichEditorTool::Superscript,
             ]),
             //#endregion forms/rich-editor/5
-        ))
+        ])
     }
 
     pub fn without_sticky_toolbar(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/without-sticky-toolbar
             RichEditor::new(Product::description).without_sticky_toolbar(),
             //#endregion forms/rich-editor/without-sticky-toolbar
-        ))
+        ])
     }
 
     pub fn floating_toolbars(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/6
             RichEditor::new(Product::description)
                 .toolbar_buttons(&[
@@ -113,11 +113,11 @@ pub mod options {
                     ][..],
                 )]),
             //#endregion forms/rich-editor/6
-        ))
+        ])
     }
 
     pub fn text_colors(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/7
             RichEditor::new(Product::description)
                 .toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::TextColor]])
@@ -126,70 +126,70 @@ pub mod options {
                     TextColor::new("sale", "Sale", "#dc2626").dark("#f87171"),
                 ]),
             //#endregion forms/rich-editor/7
-        ))
+        ])
     }
 
     pub fn max_height(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/8
             RichEditor::new(Product::description)
                 .min_height("16rem")
                 .max_height("40rem"),
             //#endregion forms/rich-editor/8
-        ))
+        ])
     }
 
     pub fn link_protocols(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/link-protocols
             RichEditor::new(Product::description).link_protocols(["sms"]),
             //#endregion forms/rich-editor/link-protocols
-        ))
+        ])
     }
 
     pub fn attachments(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/9
             RichEditor::new(Product::description)
                 .file_attachments_disk("s3")
                 .file_attachments_directory("products/descriptions")
                 .file_attachments_visibility(FileVisibility::Public),
             //#endregion forms/rich-editor/9
-        ))
+        ])
     }
 
     pub fn attachment_limits(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/attachment-limits
             RichEditor::new(Product::description)
                 .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
                 .file_attachments_max_size(4_096),
             //#endregion forms/rich-editor/attachment-limits
-        ))
+        ])
     }
 
     pub fn resizable_images(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/resizable-images
             RichEditor::new(Product::description).resizable_images(),
             //#endregion forms/rich-editor/resizable-images
-        ))
+        ])
     }
 
     pub fn kept_attachments(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/without-deleting-files
             RichEditor::new(Product::description).without_deleting_files_with_record(),
             //#endregion forms/rich-editor/without-deleting-files
-        ))
+        ])
     }
 
     pub fn collaborative(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/15
             RichEditor::new(Product::description).collaborative(),
             //#endregion forms/rich-editor/15
-        ))
+        ])
     }
 }
 
@@ -227,11 +227,11 @@ pub mod custom_block {
                 .order_by(Product::name.asc())
                 .get()
                 .await?;
-            Ok(form.components((Select::new(ProductCard::product_id)
+            Ok(form.components([Select::new(ProductCard::product_id)
                 .label("Product")
                 .options(active.into_iter().map(|product| (product.id, product.name)))
                 .searchable()
-                .required(),)))
+                .required()]))
         }
 
         /// Nothing once the product is deleted.
@@ -256,7 +256,7 @@ pub mod custom_block_toolbar {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/11
             RichEditor::new(Product::description)
                 .toolbar_buttons(&[
@@ -269,7 +269,7 @@ pub mod custom_block_toolbar {
                 ])
                 .custom_block::<ProductCard>(),
             //#endregion forms/rich-editor/11
-        ))
+        ])
     }
 }
 
@@ -280,13 +280,13 @@ pub mod custom_block_entry {
     use crate::models::Product;
 
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region forms/rich-editor/block-entry
             TextEntry::new(Product::description)
                 .html()
                 .custom_block::<ProductCard>(),
             //#endregion forms/rich-editor/block-entry
-        ))
+        ])
     }
 }
 
@@ -331,18 +331,18 @@ pub mod mentions {
     use crate::models::{Order, Product, ProductStatus, User};
 
     pub fn searched(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/12
             RichEditor::new(Order::notes).mentions(
                 Mentions::new(Product::name)
                     .searchable_columns([Product::name, Product::sku]),
             ),
             //#endregion forms/rich-editor/12
-        ))
+        ])
     }
 
     pub fn narrowed(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/rich-editor/mentions-query
             RichEditor::new(Order::notes).mentions(
                 Mentions::new(Product::name).query_with(|products, _user: &User| {
@@ -350,7 +350,7 @@ pub mod mentions {
                 }),
             ),
             //#endregion forms/rich-editor/mentions-query
-        ))
+        ])
     }
 }
 
@@ -377,7 +377,7 @@ pub mod merge_tags {
     }
 
     pub fn form(form: Form<OrderEmail>) -> Form<OrderEmail> {
-        form.components((RichEditor::new(OrderEmail::message)
+        form.components([RichEditor::new(OrderEmail::message)
             .toolbar_buttons(&[
                 &[
                     RichEditorTool::Bold,
@@ -386,7 +386,7 @@ pub mod merge_tags {
                 ],
                 &[RichEditorTool::MergeTags],
             ])
-            .merge_tags(CustomerTag::options()),))
+            .merge_tags(CustomerTag::options())])
     }
     //#endregion forms/rich-editor/13
 }
@@ -409,7 +409,7 @@ pub mod extension {
     }
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((RichEditor::new(Product::description).extension::<Callouts>(),))
+        form.components([RichEditor::new(Product::description).extension::<Callouts>()])
     }
     //#endregion forms/rich-editor/14
 }

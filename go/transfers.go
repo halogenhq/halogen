@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/validate"
@@ -165,7 +166,7 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 	if r.exporter != nil {
 		exporter, err := r.exporter(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its export: %w", err))
+			problems = append(problems, callsite.Within("its export", err))
 		}
 		r.resolved.export = &exporter
 	}
@@ -174,7 +175,7 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 	}
 	importer, err := r.importer(probe)
 	if err != nil {
-		problems = append(problems, fmt.Errorf("its import: %w", err))
+		problems = append(problems, callsite.Within("its import", err))
 	}
 	for i, column := range importer.Columns {
 		at := slices.IndexFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == column.Name })

@@ -46,7 +46,7 @@ type CustomFilter[I any] struct {
 //			return query.WhereIn("venue_id", venuesWithin(near.Venue, near.Km))
 //		})
 func NewCustomFilter[I any](name, component string) *CustomFilter[I] {
-	f := &CustomFilter[I]{filter: filter{name: name}, component: component}
+	f := &CustomFilter[I]{filter: newFilter(name), component: component}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a custom filter has no name, its key in ?filter[name]="))
 	}

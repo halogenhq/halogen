@@ -6,14 +6,12 @@ use halogen::form::{
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{FontWeight, Table, TernaryFilter, TextColumn, TextSize};
-use halogen::{HasColor, HasDescription, HasOptions, Icon};
+use halogen::{HasDescription, Icon};
 use laravel::db::Builder;
 use laravel::validation::Rule;
 
 use crate::admin::Department;
-use crate::models::{
-    Address, Customer, CustomerPolicy, Newsletter, Order, OrderStatus, User,
-};
+use crate::models::{Address, Customer, CustomerPolicy, Newsletter, Order, User};
 
 /// The people who buy from the shop: a list that searches them by name and finds those
 /// who never ordered, and the form that writes how to reach them, the discount a loyal
@@ -118,8 +116,8 @@ impl halogen::ResourceHooks for CustomerResource {
                     TextEntry::new(Order::number).prefix("#"),
                     TextEntry::new(Order::status)
                         .badge()
-                        .labels(OrderStatus::options())
-                        .colors(OrderStatus::colors()),
+                        .enum_labels()
+                        .enum_colors(),
                     TextEntry::new(Order::total).money("USD"),
                     TextEntry::new(Order::placed_at).date(),
                 ))
@@ -169,7 +167,7 @@ impl halogen::ResourceHooks for CustomerResource {
                     .date()
                     .sortable(),
             ))
-            .filters((TernaryFilter::query("has_orders")
+            .filters([TernaryFilter::query("has_orders")
                 .label("Has ordered")
                 .true_label("Has ordered")
                 .false_label("Never ordered")
@@ -179,6 +177,6 @@ impl halogen::ResourceHooks for CustomerResource {
                     } else {
                         query.doesnt_have(Customer::orders)
                     }
-                }),))
+                })])
     }
 }

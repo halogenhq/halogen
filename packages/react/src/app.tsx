@@ -4,6 +4,7 @@ import {
     directionOf,
     followPage,
     followSession,
+    followVersion,
     isMember,
     isSafeUrl,
     keepIconNodes,
@@ -52,6 +53,7 @@ initializeAppearance();
 trackVisits();
 followPage();
 followSession({ show: toast, dismiss: dismissToast });
+followVersion(toast);
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.

@@ -80,7 +80,7 @@ impl halogen::Page for SettingsPage {
             Section::new("Search engines")
                 .description("Helps search engines show the magazine")
                 .aside()
-                .schema((CodeEditor::new(Settings::structured_data).language(Language::Json),)),
+                .schema([CodeEditor::new(Settings::structured_data).language(Language::Json)]),
         ))
     }
 
@@ -273,7 +273,7 @@ impl PageAction<SettingsPage> for InviteStaff {
             .icon(Icon::UserPlus)
             .slide_over()
             .modal_submit_action_label("Send invitations")
-            .schema((Repeater::new(InviteStaffInput::staff)
+            .schema([Repeater::new(InviteStaffInput::staff)
                 .schema(|invitee: Form<Invitee>| {
                     invitee.columns(2).components((
                         TextInput::new(Invitee::name).required().max_length(255),
@@ -287,7 +287,7 @@ impl PageAction<SettingsPage> for InviteStaff {
                 .item_label(Invitee::name)
                 .add_action_label("Add a colleague")
                 .min_items(1)
-                .max_items(10),))
+                .max_items(10)])
             .requires_password_confirmation()
     }
 

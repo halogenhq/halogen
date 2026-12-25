@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\ContactChannel;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
@@ -67,9 +66,7 @@ return [
     ]),
     'infolists/icon-entry/11' => Infolist::make([
         // #region infolists/icon-entry/11
-        IconEntry::make($customer->contact_channels)
-            ->icons(ContactChannel::icons())
-            ->labels(ContactChannel::labels())
+        IconEntry::enum($customer->contact_channels)
             ->wrap(),
         // #endregion infolists/icon-entry/11
     ]),

@@ -24,7 +24,7 @@ These examples show how a few common lines look:
 | `TextInput::make('name')` | :rust[`TextInput::new(Product::name)`]:go[`form.NewTextInput(&p.Name)`]:php[`TextInput::make($product->name)`] |
 | `maxLength(255)` | :rust[`max_length(255)`]:go[`MaxLength(255)`]:php[`maxLength(255)`] |
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`]:php[`label('SKU')`] |
-| `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
+| `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple or a single field in an array]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`]:php[`TextColumn::relationship($order->customer->name)`] |
 | `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`]:php[`callAction(MarkAsShipped::class, $order)`] |
@@ -80,6 +80,7 @@ These methods decide where the panel is and who may sign in:
 | `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`]:php[`multiFactorAuthentication` with `MultiFactorAuthentication::make`, `app`, `email`, `passkeys`] |
 | `MultiFactorAuthenticationProvider`, `getManagementSchemaComponents` | :rust[`provider`, `actions`]:go[`Provider`, `Actions`]:php[`provider`, `actions`] |
 | `resources`, `pages` | :rust[`resource`, `page`]:go[`Resources`, `Pages`]:php[`resources`, `pages`] |
+| `discoverResources`, `discoverPages` | :rust[`resource`, `page`, for each class]:go[`Resources`, `Pages`, with each one]:php[`discover`] |
 | `plugin` | :rust[`plugin`, `plugin_with`]:go[`Plugins`]:php[`plugins`] |
 | The plugin marketplace | The [plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory) |
 
@@ -247,7 +248,7 @@ These names belong to the columns and rows of a table:
 |---|---|
 | `TextColumn`, `searchable`, `sortable` | :rust[`TextColumn`, `searchable`, `sortable`]:go[`NewTextColumn`, `Searchable`, `Sortable`]:php[`TextColumn`, `searchable`, `sortable`] |
 | `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewRelationshipTextColumn`]:php[`TextColumn::relationship`] |
-| `badge`, `color`, `icon` | :rust[`badge`, `labels`, `colors`, `icon_with`]:go[`Badge`, `Labels`, `Colors`, `IconFunc`]:php[`badge`, `labels`, `colors`, `iconUsing`] |
+| `badge`, `color`, `icon` | :rust[`badge`, `labels`, `colors`, `icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
 | `money`, `dateTime`, `since` | :rust[`money("USD")`, `date_time`, `since`]:go[`Money("USD")`, `DateTime`, `Since`]:php[`money('USD')`, `dateTime`, `since`] |
 | `counts` | :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`] |
 | `color`, `description` | :rust[`color_with`, `description_with`]:go[`ColorFunc`, `DescriptionFunc`]:php[`colorUsing`, `description`, `descriptionUsing`] |
@@ -375,7 +376,7 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 :::php
 Three habits change as well:
 
-- **Listing your classes.** You name them in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
+- **Finding your classes.** One method, `discover`, finds the resources and the pages of a directory. You name the widgets in `widgets` or on their dashboard.
 - **Closures.** In Filament, most methods take a closure that sees the record or the form. In Halogen, use the method whose name ends in `Using` or `When` for that.
 - **Fields without a column.** A field takes a column of your model. Use `$order->input('notify')` for a [value that you don't save](../forms/fields.md#extra-inputs).
 :::
@@ -386,7 +387,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 
 | To | Use |
 |---|---|
-| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[The test of your panel], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
+| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[PHPStan and the test of your panel], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
 | Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.rust.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | :rust[`renderer::<React>()`, `renderer::<Vue>()`, `renderer::<Svelte>()`]:go[`Renderer(react.New())`, `Renderer(vue.New())`, `Renderer(svelte.New())`]:php[`renderer(React::class)`, `renderer(Vue::class)`, `renderer(Svelte::class)`] |

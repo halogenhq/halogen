@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
@@ -195,7 +196,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 		if relation, ok := ptr.(searchRelation); ok {
 			col, err := relation(probe)
 			if err != nil {
-				problems = append(problems, fmt.Errorf("GloballySearchableAttributes: %w", err))
+				problems = append(problems, callsite.Within("GloballySearchableAttributes", err))
 				continue
 			}
 			if shown, ok := r.resolved.list.Related[col.Relation+"__"+col.Column]; ok {
@@ -206,7 +207,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 		}
 		f, err := probe.Resolve(ptr)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("GloballySearchableAttributes: %w", err))
+			problems = append(problems, callsite.Within("GloballySearchableAttributes", err))
 			continue
 		}
 		if r.resolved.ownerField != nil && f.Column == r.resolved.ownerField.Column {

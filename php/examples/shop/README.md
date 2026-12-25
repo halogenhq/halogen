@@ -67,10 +67,10 @@ A page of the docs shows a region of a file here, between `// #region <id>` and 
 ```sh
 vendor/bin/pint --test
 vendor/bin/phpstan analyse
-vendor/bin/pest
+php artisan test --parallel
 ```
 
-Each test starts from the seed, on SQLite in memory.
+Each test starts from the seed, on SQLite in memory. `--parallel` starts a process for each core, with a database of its own, which `pest --parallel` doesn't give Shop. `vendor/bin/pest` runs one file.
 
 - `ConformanceTest` answers the cases of `conformance/http/smoke`, which every Shop answers, and `conformance/http/samples`. A case listed in `known-missing.json` that passes fails the run.
 - `SamplesTest`, `ActionSamplesTest` and `WidgetSamplesTest` compare the samples with their scenes in `conformance/previews`.

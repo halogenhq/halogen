@@ -1,0 +1,73 @@
+error[E0277]: `Notes` isn't a record store for a `support::User`
+  --> tests/ui/store_without_its_trait.rs:60:1
+   |
+60 | #[halogen::resource(store = Notes, policy = NotePolicy)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | no `impl halogen::store::RecordStore<support::User>` for this type
+   | within this `impl Future<Output = Result<(), laravel::Error>>`
+   |
+help: within `impl Future<Output = Result<(), laravel::Error>>`, the trait `RecordStore<support::User>` is not implemented for `Notes`
+  --> tests/ui/store_without_its_trait.rs:20:1
+   |
+20 | pub struct Notes;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::store::RecordStore<support::User>` for `Notes`, beside the `TableSource<support::User>` that lists its records
+note: required because it's used within this `async` fn body
+  --> $WORKSPACE/halogen/src/store/declaration.rs
+   |
+   |   ) -> laravel::Result<()> {
+   |  __________________________^
+   | |     let slug = registration_slug(&R::labels().slug);
+   | |     let trace = Trace::new(&slug, "delete");
+   | |     let hooks = R::hooks();
+...  |
+   | |     .await
+   | | }
+   | |_^
+note: required because it's used within this `async` fn body
+  --> tests/ui/store_without_its_trait.rs:60:1
+   |
+60 | #[halogen::resource(store = Notes, policy = NotePolicy)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `ModelResource::delete::{anon_assoc#0}`
+  --> $WORKSPACE/halogen/src/resource/model_resource.rs
+   |
+   | pub trait ModelResource: Send + Sync + 'static {
+...
+   |     fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+   |                                                                                                       ^^^^ required by this bound in `ModelResource::delete::{anon_assoc#0}`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Notes` isn't a record store for a `support::User`
+  --> tests/ui/store_without_its_trait.rs:60:29
+   |
+60 | #[halogen::resource(store = Notes, policy = NotePolicy)]
+   |                             ^^^^^ no `impl halogen::store::RecordStore<support::User>` for this type
+   |
+help: the trait `RecordStore<support::User>` is not implemented for `Notes`
+  --> tests/ui/store_without_its_trait.rs:20:1
+   |
+20 | pub struct Notes;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::store::RecordStore<support::User>` for `Notes`, beside the `TableSource<support::User>` that lists its records
+note: required by a bound in `halogen::macro_support::StoreResource::Store`
+  --> $WORKSPACE/halogen/src/store/declaration.rs
+   |
+   | pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Sized {
+   |     /// The store that holds the records.
+   |     type Store: RecordStore<Self::User, Row = Self::Model>;
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `StoreResource::Store`
+
+error[E0277]: `Notes` isn't the store of a page's data for a `support::User`
+  --> tests/ui/store_without_its_trait.rs:76:81
+   |
+76 | #[halogen::page(title = "Settings", policy = NotePolicy::view_settings, store = Notes)]
+   |                                                                                 ^^^^^ no `impl halogen::PageStore<support::User>` for this type
+   |
+help: the trait `PageStore<support::User>` is not implemented for `Notes`
+  --> tests/ui/store_without_its_trait.rs:20:1
+   |
+20 | pub struct Notes;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::PageStore<support::User>` for `Notes` with its `Data`, `mount` and `save`

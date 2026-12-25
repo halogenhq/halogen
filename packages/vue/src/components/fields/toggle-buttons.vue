@@ -5,15 +5,13 @@ const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm',
 </script>
 
 <script setup lang="ts">
-import { errorId, type ToggleButtons } from '@halogenhq/core';
+import { type ToggleButtons } from '@halogenhq/core';
 import { toKey } from '@halogenhq/core/choices';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import ToggleOption from '@/components/fields/toggle-option.vue';
 import { useParts } from '@/components/fields/use-parts';
-import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
@@ -64,46 +62,39 @@ function choose(next: string[]) {
 </script>
 
 <template>
-    <!-- A fieldset is at least as wide as its content, so without `min-w-0` the joined row would widen the field past its
-    column rather than part. -->
-    <FieldSet :data-invalid="!!error" class="min-w-0">
-        <FieldHeading :id="id" :component="component" :legend-id="`${id}-legend`" />
-        <ToggleGroup
-            :id="id"
-            ref="group"
-            :multiple="!!component.multiple"
-            :value="pressed"
-            :disabled="disabled"
-            variant="outline"
-            :size="sizes[component.size ?? 'md']"
-            :spacing="spacing"
-            :aria-labelledby="`${id}-legend`"
-            :aria-describedby="ariaDescribedBy"
-            :class="
-                cn(
-                    !joined && 'flex-wrap',
-                    parts?.columns && 'grid',
-                    (component.fullWidth || layout) && 'w-full',
-                    // A phone's row fills its field, for the thumb.
-                    joined && 'max-sm:w-full',
-                    layout?.className,
-                    layout && 'gap-2',
-                )
-            "
-            :style="style"
-            @value-change="choose"
-            @focusout="emit('blur')"
-        >
-            <ToggleOption
-                v-for="option in options"
-                :key="option.value"
-                :component="component"
-                :option="option"
-                :joined="joined"
-                :invalid="!!error"
-            />
-        </ToggleGroup>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </FieldSet>
+    <ToggleGroup
+        :id="id"
+        ref="group"
+        :multiple="!!component.multiple"
+        :value="pressed"
+        :disabled="disabled"
+        variant="outline"
+        :size="sizes[component.size ?? 'md']"
+        :spacing="spacing"
+        :aria-labelledby="`${id}-legend`"
+        :aria-describedby="ariaDescribedBy"
+        :class="
+            cn(
+                !joined && 'flex-wrap',
+                parts?.columns && 'grid',
+                (component.fullWidth || layout) && 'w-full',
+                // A phone's row fills its field, for the thumb.
+                joined && 'max-sm:w-full',
+                layout?.className,
+                layout && 'gap-2',
+            )
+        "
+        :style="style"
+        @value-change="choose"
+        @focusout="emit('blur')"
+    >
+        <ToggleOption
+            v-for="option in options"
+            :key="option.value"
+            :component="component"
+            :option="option"
+            :joined="joined"
+            :invalid="!!error"
+        />
+    </ToggleGroup>
 </template>

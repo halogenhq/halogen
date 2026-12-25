@@ -281,11 +281,11 @@ func TestAChoiceStartsWithAnOptionThatItCanChoose(t *testing.T) {
 	} {
 		for start, want := range map[string]string{
 			"email": "",
-			"sms":   "the form's component 1: the " + test.field + ` field starts with "sms", which is none of the options that it can choose: add the option, or start with another`,
+			"sms":   "the " + test.field + ` field starts with "sms", which is none of the options that it can choose: add the option, or start with another`,
 		} {
 			got := ""
 			if _, err := bindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i, start)) }); err != nil {
-				got = err.Error()
+				_, got, _ = strings.Cut(err.Error(), ": ")
 			}
 			if got != want {
 				t.Errorf("%s that starts with %s: %q, not %q", name, start, got, want)

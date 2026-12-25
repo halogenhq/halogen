@@ -41,9 +41,8 @@ final class ProductResource extends Resource
                 ->disk('public')
                 ->stacked()
                 ->columnSpanFull(),
-            TextEntry::make($product->status)
+            TextEntry::enum($product->status)
                 ->badge()
-                ->labels(ProductStatus::labels())
                 ->colors(ProductStatus::colors()),
             TextEntry::relationship($product->category->name)->label('Category'),
             TextEntry::make($product->price)->money('USD'),

@@ -38,6 +38,11 @@ use crate::{Colors, PanelUser};
 /// A theme brings no components and no script. It holds in both modes and in every density, which
 /// [`assert_theme_conforms`](crate::testing::assert_theme_conforms) checks, and ships only fonts whose licence lets
 /// it redistribute them.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a theme",
+    label = "no `impl halogen::Theme` for this type",
+    note = "implement `halogen::Theme` for `{Self}` with its `ID`, `CONTRACT` and `ASSETS`"
+)]
 pub trait Theme: 'static {
     /// The theme's ID, a plain name such as `soft-theme`: the crate's name without `halogen-`, under which the panel
     /// serves [`ASSETS`](Self::ASSETS) at `/vendor/{ID}/`.

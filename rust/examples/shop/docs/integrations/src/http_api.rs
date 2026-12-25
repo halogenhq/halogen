@@ -77,11 +77,11 @@ pub mod relationships {
     #[halogen::resource(model = Product, policy = ProductPolicy)]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
 
         fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {

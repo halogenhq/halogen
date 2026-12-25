@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -251,7 +252,7 @@ func (r *resource) bootStore(table bind.Table) []error {
 	store.table.title = r.titleFunc
 	problems := r.storeProblems()
 	if err := store.table.check(store.capabilities()); err != nil {
-		problems = append(problems, fmt.Errorf("its store %s: %w", store.name, err))
+		problems = append(problems, callsite.Within("its store "+store.name, err))
 	}
 
 	return problems

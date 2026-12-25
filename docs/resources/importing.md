@@ -34,7 +34,7 @@ If the installer warns that the queue's tables are missing, add a migration with
 laravel halogen:install --imports
 ```
 
-Add the migration it prints to your migration list, together with `queue.CreateTables` and `workflow.CreateTables`. Then run `laravel migrate`.
+The installer lists its migration and `workflow.CreateTables` in `database/migrations/migrations.go`. If your list has no `queue.CreateTables`, add it. Then run `laravel migrate`.
 :::
 
 :::php
@@ -84,7 +84,7 @@ An **Import** button appears above the list. :rust[If you [choose the header but
 
 Every column needs a field in the resource's form, because the form validates the value.
 
-A CSV file may separate its values with commas, semicolons, tabs or bars.
+A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
 ### Reading Excel workbooks
 

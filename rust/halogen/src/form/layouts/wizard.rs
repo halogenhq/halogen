@@ -25,8 +25,8 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 /// Wizard::new()
 ///     .skippable_on(Operation::Edit)
 ///     .submit_label("Schedule the issue")
-///     .step(Step::new("Account").schema((TextInput::new(User::email).email().required(),)))
-///     .step(Step::new("Profile").schema((TextInput::new(User::name).required(),)))
+///     .step(Step::new("Account").schema([TextInput::new(User::email).email().required()]))
+///     .step(Step::new("Profile").schema([TextInput::new(User::name).required()]))
 /// ```
 ///
 /// It holds its steps' components as boxed `C`s: [`dyn FormComponent<M>`](crate::form::FormComponent) in a
@@ -302,7 +302,7 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
     ///
     /// ```ignore
     /// Step::new("Venue")
-    ///     .schema((Select::relationship(Meetup::venue_id, Venue::name).required(),))
+    ///     .schema([Select::relationship(Meetup::venue_id, Venue::name).required()])
     ///     .after_validation(async |state: &mut FormState<Meetup>, _: &User| {
     ///         if let Some(venue) = state.get(Meetup::venue_id).flatten() {
     ///             let venue = Venue::find_or_fail(venue).await?;

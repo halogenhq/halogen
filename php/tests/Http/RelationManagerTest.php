@@ -5,9 +5,7 @@ declare(strict_types=1);
 use Halogen\Events\ActionRan;
 use Halogen\Events\RecordCreated;
 use Halogen\Tests\Fixtures\Newsroom\Article;
-use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
@@ -16,49 +14,13 @@ use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
-use function Pest\Laravel\actingAs;
-use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withHeaders;
 
 uses(NewsroomTestCase::class);
-
-/** @return array{Issue, Issue, Editor, Publication} An issue of the open tenant, and one of a tenant that the editor has too. */
-function twoIssues(string $role = 'editor'): array
-{
-    [$forge, $anvil] = [publication('forge'), publication('anvil')];
-    $editor = editor($forge, $anvil);
-    $editor->update(['role' => $role]);
-    actingAs($editor);
-
-    return [issue($forge, 'Spring'), issue($anvil, 'Theirs'), $editor, $forge];
-}
-
-/** @param array<string, mixed> $more */
-function series(Issue $issue, string $title, array $more = []): Series
-{
-    return Series::query()->create(['publication_id' => $issue->publication_id, 'issue_id' => $issue->id, 'title' => $title, ...$more]);
-}
-
-/**
- * @param  array<string, mixed>  $input
- * @return TestResponse<Response>
- */
-function relate(string $path, array $input = [], string $method = 'post'): TestResponse
-{
-    return from('/newsroom/forge/issues')->json($method, "/newsroom/forge/{$path}", $input, ['Accept' => 'text/html']);
-}
-
-/** @return array<string, mixed> */
-function manager(string $url, string $name, string $page = 'Edit'): array
-{
-    /** @var array<string, mixed> */
-    return data_get(wire(propsOf(get($url), "Resources{$page}Props")), "relationManager:{$name}");
-}
 
 it('shows the related records on the pages of their owner', function () {
     [$issue, $theirs] = twoIssues();

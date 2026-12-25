@@ -121,6 +121,8 @@ The panel still draws the header. It uses `title`, `maxContentWidth`, `breadcrum
 
 When an AI client asks for access to the panel, the user sees `Halogen/OAuth/Authorize`. Show who asks, in `client`, and what for, in `scopes`. Also show the `server` and the `redirectUri`, so the user can check them.
 
+The client writes its own `clientUri`. Link to it only if it's at the client's `host`, which `clientSite` of `@halogenhq/core/ai-access` checks for you.
+
 The user may limit the client:
 
 - `resources` lists the resources that they may choose, and `selectedResources` the ones to start with.

@@ -15,17 +15,17 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-            infolist.components((
-                CodeEntry::new(Product::structured_data).language(Language::Json),
-            ))
+            infolist.components([
+                CodeEntry::new(Product::structured_data).language(Language::Json)
+            ])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
     }
     //#endregion infolists/icon-entry/code-entry-1
@@ -36,12 +36,12 @@ pub mod copyable {
     use halogen::entries::*;
     use halogen::form::Language;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/code-and-key-value-entries/copyable
             CodeEntry::new(Product::structured_data)
                 .language(Language::Json)
                 .copyable(),
             //#endregion infolists/code-and-key-value-entries/copyable
-        ))
+        ])
     }
 }

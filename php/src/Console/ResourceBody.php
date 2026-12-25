@@ -197,7 +197,7 @@ final class ResourceBody
         if ($cast !== null && is_a($cast, BackedEnum::class, true)) {
             $this->filters[] = $this->call(SelectFilter::class, $at, 'enum');
 
-            return [$this->call(Select::class, $at, 'enum').($column['nullable'] ? '->nullable()' : ''), $this->call(TextColumn::class, $at).'->badge()->sortable()'];
+            return [$this->call(Select::class, $at, 'enum').($column['nullable'] ? '->nullable()' : ''), $this->call(TextColumn::class, $at, 'enum').'->badge()->sortable()'];
         }
         if ($cast !== null && Str::startsWith($cast, 'encrypted')) {
             $this->skip($name, 'the model encrypts it');

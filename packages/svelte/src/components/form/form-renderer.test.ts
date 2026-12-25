@@ -64,6 +64,18 @@ describe('FormRenderer', () => {
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
     });
 
+    it("draws a field's label and helper text before its control's code has loaded, and leaves them in place", async () => {
+        renderForm(undefined, [
+            { component: 'TagsInput', name: 'tags', label: 'Tags', required: false, helperText: 'At most five.' },
+        ] as Component[]);
+        const label = await screen.findByText('Tags');
+        const helper = screen.getByText('At most five.');
+        const control = await screen.findByLabelText('Tags');
+        expect(screen.getByText('Tags')).toBe(label);
+        expect(screen.getByText('At most five.')).toBe(helper);
+        expect(control.getAttribute('aria-describedby')).toContain(helper.id);
+    });
+
     it('names the zone of several fields once, after the last, and by field across a clock change', async () => {
         const picker = (name: string, label: string) =>
             ({ component: 'DateTimePicker', name, label, required: false, timezone: 'Europe/Berlin' }) as Component;

@@ -39,6 +39,7 @@ final class TagResource extends Resource
     }
 
     // #region resources/lifecycle-hooks/save
+    #[\Override]
     public function saveRecord(Model $tag): void
     {
         if ($tag->isDirty('name')) {

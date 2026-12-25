@@ -21,11 +21,11 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),)).filters((
+            table.columns([TextColumn::new(Order::number)]).filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
             ))
@@ -39,7 +39,7 @@ pub mod promoted {
     use halogen::table::{DateFilter, SelectFilter, Table, TernaryFilter, TextColumn};
     pub fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/promoted
-        table.columns((TextColumn::new(Order::number),)).filters((
+        table.columns([TextColumn::new(Order::number)]).filters((
             SelectFilter::new(Order::status).enum_options().promoted(),
             DateFilter::new(Order::placed_at).label("Placed"),
             TernaryFilter::new(Order::shipped_at).label("Shipped"),
@@ -53,7 +53,7 @@ pub mod always_visible {
     use halogen::table::{DateFilter, SelectFilter, Table, TernaryFilter, TextColumn};
     pub fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/always-visible
-        table.columns((TextColumn::new(Order::number),)).filters((
+        table.columns([TextColumn::new(Order::number)]).filters((
             SelectFilter::new(Order::status)
                 .enum_options()
                 .always_visible(),
@@ -69,7 +69,7 @@ pub mod name {
     use halogen::table::{DateFilter, Table, TernaryFilter, TextColumn};
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/name
-        table.columns((TextColumn::new(Order::number),)).filters((
+        table.columns([TextColumn::new(Order::number)]).filters((
             TernaryFilter::new(Order::shipped_at)
                 .name("shipped")
                 .label("Shipped"),

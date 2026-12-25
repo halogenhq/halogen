@@ -175,6 +175,15 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.typed.doctor(self)
     }
 
+    fn holds_rows(&self, rows: u64) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            match self.parts.model {
+                Some(model) => model.holds_rows(rows).await,
+                None => Ok(false),
+            }
+        })
+    }
+
     fn relationships(&self) -> Vec<(&'static str, TypeId)> {
         self.parts.facts.relationships.clone()
     }

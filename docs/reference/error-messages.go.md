@@ -27,14 +27,16 @@ A mistake of the last kind has no message here. If a field is missing for one us
 
 ## Reading the report
 
-If the panel can't start, you get every problem at once. Each line describes one problem and says where it is. Fix them, then start the application again.
+If the panel can't start, you get every problem at once. Each line describes one problem. It starts with the file and the line that declares the part, then names the panel, the resource and the part. Fix them, then start the application again.
 
 `laravel.New` returns the report. In this one, a menu item has no address and a slug has a capital letter:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the Storefront navigation item leads nowhere: set its URL or URLFunc
-halogen: the admin panel's Labels resource: its slug "Labels" isn't in kebab case: set one with Slug, such as "labels"
+laravel: the package *halogen.Panel[shop/models.User]: admin/panel.go:18: halogen: the Storefront navigation item leads nowhere: set its URL or URLFunc
+admin/tags.go:16: halogen: the admin panel's Labels resource: its slug "Labels" isn't in kebab case: set one with Slug, such as "labels"
 ```
+
+The line is the call of the constructor, such as `navigation.NewItem` or `NewResource`. If a function of yours makes the same field for several forms, the line is in that function, and the rest of the message says which resource uses it. A mistake in a setting of the panel gives the line of that setting.
 
 The installer writes a test that starts the panel. It shows you the same report before you deploy:
 
@@ -63,6 +65,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `runs on the records of models.Order` | Move the action to the resource of that model. |
 | `isn't a column of Product` | Take the pointer from the value that your function receives, as in `&p.Name`. |
 | `isn't in kebab case` | Use small letters and dashes, as in `Slug("shop-products")`. |
+| `isn't a schema.` … `did you mean` | Use the constant of the type, such as `schema.OperationEdit`. Go accepts any text there, so a wrong letter compiles. |
 
 ## The panel
 

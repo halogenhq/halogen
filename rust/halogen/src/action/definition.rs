@@ -386,8 +386,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// ```ignore
     /// definition.steps([
-    ///     Step::new("Event").schema((TextInput::new(ScheduleMeetupInput::title).required(),)),
-    ///     Step::new("Time").schema((DateTimePicker::new(ScheduleMeetupInput::starts_at).required(),)),
+    ///     Step::new("Event").schema([TextInput::new(ScheduleMeetupInput::title).required()]),
+    ///     Step::new("Time").schema([DateTimePicker::new(ScheduleMeetupInput::starts_at).required()]),
     /// ])
     /// ```
     ///

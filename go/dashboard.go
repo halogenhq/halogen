@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
@@ -45,6 +46,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 }
 
 type dashboard struct {
+	site            callsite.Site
 	user            reflect.Type
 	in              *Cluster
 	slug            string
@@ -80,6 +82,7 @@ type dashboard struct {
 // two columns from the md container size.
 func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 	engine := &dashboard{
+		site: callsite.Here(),
 		user: reflect.TypeFor[U](), slug: slug, columns: grid.Columns(2),
 		filtersType: reflect.TypeFor[F](), newFilters: func() any { return new(F) },
 	}
@@ -300,17 +303,17 @@ func (d *dashboard) boot() error {
 	if d.filters != nil {
 		form, err := d.filters()
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its filters: %w", err))
+			problems = append(problems, callsite.Within("its filters", err))
 		}
 		d.form = form
 		for _, input := range form.Inputs {
 			switch {
 			case input.Unique:
-				problems = append(problems, fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column)))
 			case input.StateUpdated != nil:
-				problems = append(problems, fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", input.Field.Column))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", input.Field.Column)))
 			case upload.TakesUploads(input):
-				problems = append(problems, fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column)))
 			}
 		}
 		problems = append(problems, narrowingProblems(form.Inputs, d.user)...)
@@ -324,14 +327,14 @@ func (d *dashboard) boot() error {
 	problems = append(problems, more...)
 	for _, widget := range widgets {
 		if len(widget.Pages) > 0 {
-			problems = append(problems, fmt.Errorf("its widget %s is placed on a resource's page with On, but a dashboard shows each of its widgets: leave On to a resource's header and footer widgets", widget.Name))
+			problems = append(problems, widget.Site.At(fmt.Errorf("its widget %s is placed on a resource's page with On, but a dashboard shows each of its widgets: leave On to a resource's header and footer widgets", widget.Name)))
 		}
 	}
 	d.boundWidgets = widgets
 	actions, actionProblems := bindHeaderActions(d.actions, d.user)
 	d.boundActions = actions
 	problems = append(problems, actionProblems...)
-	d.bootErr = errors.Join(problems...)
+	d.bootErr = d.site.At(errors.Join(problems...))
 
 	return d.bootErr
 }
@@ -652,14 +655,14 @@ func (p *panel) dashboardProblems() []error {
 	homes := 0
 	for _, dashboard := range p.dashboards {
 		if err := dashboard.boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q: %w", p.id, dashboard.path(), err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's dashboard at %q", p.id, dashboard.path()), err))
 		}
 		if dashboard.isHome() {
 			homes++
 			continue
 		}
 		if slugs[dashboard.path()] {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel has a resource or another dashboard at %s: give the dashboard another slug", p.id, dashboard.path()))
+			problems = append(problems, dashboard.site.At(fmt.Errorf("halogen: the %s panel has a resource or another dashboard at %s: give the dashboard another slug", p.id, dashboard.path())))
 		}
 		slugs[dashboard.path()] = true
 	}
@@ -671,7 +674,7 @@ func (p *panel) dashboardProblems() []error {
 	}
 	bound, more := bindWidgets(p.widgets, bind.WidgetTarget{User: p.users.Type(), Filters: reflect.TypeFor[struct{}]()}, "widget")
 	for _, err := range more {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
+		problems = append(problems, callsite.Within("halogen: the "+p.id+" panel", err))
 	}
 	p.boundWidgets = bound
 

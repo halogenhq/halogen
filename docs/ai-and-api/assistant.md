@@ -48,7 +48,7 @@ You get the models and their migrations. Run `laravel migrate`, then pass the co
 laravel halogen:install --assistant
 ```
 
-You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then create the store with the name of its table and pass it to the panel's `Conversations` method:
+You get the migrations. Run `laravel migrate`, then create the store with the name of its table and pass it to the panel's `Conversations` method:
 ::::
 
 ::::php
@@ -208,6 +208,12 @@ Each item may hold up to 256 KB, and a selection may name up to 1,000 records. A
 :::
 
 The assistant can read a shared form only if you [let AI create or update](resource-access.md#letting-ai-write-records) records of that resource. It may then suggest values for the form. **Accept** fills in one of them, and **Accept all** skips the fields the user changed in the meantime. Nothing is saved until the user saves the form.
+
+### Returning to a conversation
+
+The user opens **Conversations** at the top of the assistant to see their earlier ones, with the last used first. Choosing one shows its messages again, with the answer that is still being written, if any.
+
+The menu beside each conversation has **Rename** and **Delete**. Deleting asks the user first, and can't be undone.
 
 ### Approving changes
 

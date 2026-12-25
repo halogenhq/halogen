@@ -1,0 +1,26 @@
+{
+    "name": "halogen/media-library",
+    "description": "Spatie's media library in a Halogen panel, over spatie/laravel-medialibrary.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "media", "uploads"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-media-library"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-medialibrary": "^11.25"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\MediaLibrary\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\MediaLibrary\\MediaLibraryServiceProvider"]
+        }
+    }
+}

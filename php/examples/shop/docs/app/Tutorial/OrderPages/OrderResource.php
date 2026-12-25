@@ -48,9 +48,8 @@ class OrderResource extends OrderList
                     TextEntry::make($order->notes)->placeholder('No notes')->columnSpanFull(),
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
-                    TextEntry::make($order->status)
+                    TextEntry::enum($order->status)
                         ->badge()
-                        ->labels(OrderStatus::labels())
                         ->colors(OrderStatus::colors()),
                     TextEntry::make($order->shipped_at)->label('Shipped')->since()->placeholder('Not shipped'),
                 ]),

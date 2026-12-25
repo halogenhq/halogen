@@ -36,7 +36,7 @@ pub mod usage {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).sortable().searchable(),))
+            table.columns([TextColumn::new(Order::number).sortable().searchable()])
         }
     }
     //#endregion resources/definition/1
@@ -59,11 +59,11 @@ pub mod clients {
     #[halogen::resource(model = Order, policy = OrderPolicy)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number),))
+            form.components([TextInput::new(Order::number)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
 
         //#region resources/definition/3

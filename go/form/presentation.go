@@ -113,7 +113,7 @@ type presentation struct {
 // AfterLabel adds a slot after the field's label, such as a short note of
 // who sees the value. A character count goes below the input, with
 // BelowContent.
-func (f *field[F]) AfterLabel(slot *Slot) F {
+func (f *field[Self]) AfterLabel(slot *Slot) Self {
 	if slot.slot.Type == schema.FieldSlotTypeCharacterCount {
 		f.problems = append(f.problems, errors.New("a character count goes below the input: add it with BelowContent"))
 		return f.self
@@ -125,7 +125,7 @@ func (f *field[F]) AfterLabel(slot *Slot) F {
 
 // BelowContent adds a slot below the field's input, such as the count of its
 // characters.
-func (f *field[F]) BelowContent(slot *Slot) F {
+func (f *field[Self]) BelowContent(slot *Slot) Self {
 	f.presentation.belowContent = append(f.presentation.belowContent, *slot)
 
 	return f.self
@@ -134,7 +134,7 @@ func (f *field[F]) BelowContent(slot *Slot) F {
 // LiveValidation checks the field's value with the panel as the user leaves
 // it, through a precognitive request, rather than when the form submits,
 // whatever the panel's FormDefaults say.
-func (f *field[F]) LiveValidation() F {
+func (f *field[Self]) LiveValidation() Self {
 	f.presentation.liveValidation = new(true)
 
 	return f.self
@@ -142,7 +142,7 @@ func (f *field[F]) LiveValidation() F {
 
 // WithoutLiveValidation checks the field's value when the form submits
 // alone, which a panel whose FormDefaults have LiveValidation changes.
-func (f *field[F]) WithoutLiveValidation() F {
+func (f *field[Self]) WithoutLiveValidation() Self {
 	f.presentation.liveValidation = new(false)
 
 	return f.self

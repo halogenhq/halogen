@@ -15,18 +15,18 @@ pub mod addresses {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required(),))
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((RepeatableEntry::new(Customer::addresses).schema((
+            infolist.components([RepeatableEntry::new(Customer::addresses).schema((
                 TextEntry::new(Address::label),
                 TextEntry::new(Address::street),
-            )),))
+            ))])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns([TextColumn::new(Customer::name)])
         }
     }
     //#endregion infolists/repeatable-entry/addresses
@@ -58,7 +58,7 @@ pub mod repeatableentrynew_2 {
     use crate::models::{Address, Customer};
 
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((RepeatableEntry::new(Customer::addresses)
+        infolist.components([RepeatableEntry::new(Customer::addresses)
             .label("Addresses")
             .grid(2)
             .columns(2)
@@ -73,7 +73,7 @@ pub mod repeatableentrynew_2 {
                 TextEntry::new(Address::street).column_span_full(),
                 TextEntry::new(Address::city),
                 TextEntry::new(Address::country),
-            )),))
+            ))])
     }
     //#endregion infolists/repeatable-entry/4
 }
@@ -83,13 +83,13 @@ pub mod without_container {
     use halogen::entries::*;
     //#region infolists/repeatable-entry/7
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((RepeatableEntry::new(Customer::addresses)
+        infolist.components([RepeatableEntry::new(Customer::addresses)
             .label("Addresses")
             .schema((
                 TextEntry::new(Address::label),
                 TextEntry::new(Address::street),
             ))
-            .without_container(),))
+            .without_container()])
     }
     //#endregion infolists/repeatable-entry/7
 }
@@ -100,9 +100,8 @@ pub mod usage {
     };
     use halogen::form::Form;
     use halogen::table::Table;
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
+    use crate::models::{Customer, CustomerPolicy, Order};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
@@ -116,14 +115,14 @@ pub mod usage {
 
         //#region infolists/repeatable-entry/1
         fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components((RepeatableEntry::relationship(Customer::orders)
+            infolist.components([RepeatableEntry::relationship(Customer::orders)
                 .label("Orders")
                 .schema((
                     TextEntry::new(Order::number).prefix("#"),
                     TextEntry::new(Order::status)
                         .badge()
-                        .labels(OrderStatus::options())
-                        .colors(OrderStatus::colors()),
+                        .enum_labels()
+                        .enum_colors(),
                     TextEntry::new(Order::total).money("USD"),
                     TextEntry::new(Order::placed_at).date(),
                 ))
@@ -134,7 +133,7 @@ pub mod usage {
                         .alignment(Alignment::End)
                         .width("8rem"),
                     TableColumn::new("Placed"),
-                ]),))
+                ])])
         }
         //#endregion infolists/repeatable-entry/1
     }
@@ -145,7 +144,7 @@ pub mod headings {
     use halogen::entries::*;
     //#region infolists/repeatable-entry/headings
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((RepeatableEntry::new(Customer::addresses)
+        infolist.components([RepeatableEntry::new(Customer::addresses)
             .schema((
                 IconEntry::new(Address::primary).boolean().icon_only(),
                 TextEntry::new(Address::label),
@@ -159,7 +158,7 @@ pub mod headings {
                     .wrap_header()
                     .width("8rem"),
                 TableColumn::new("Street"),
-            ]),))
+            ])])
     }
     //#endregion infolists/repeatable-entry/headings
 }
@@ -168,7 +167,7 @@ pub mod max_items_processing {
     use crate::models::*;
     use halogen::entries::*;
     fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
+        infolist.components([
             //#region infolists/repeatable-entry/9
             RepeatableEntry::relationship(Order::items)
                 .schema((
@@ -177,6 +176,6 @@ pub mod max_items_processing {
                 ))
                 .max_items_for_processing(100),
             //#endregion infolists/repeatable-entry/9
-        ))
+        ])
     }
 }

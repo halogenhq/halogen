@@ -28,6 +28,7 @@ What these decide of their data is in core's `./table`:
 |---|---|
 | `table-cells.ts` | `tableColumns`, the columns that show, link and pin, the spans of the column groups, and the classes of a column's cells |
 | `table-rows.ts` | `rowRules`, where a row leads, whether it can be selected and whether a click does more, the column that holds its link, its tint, and whether the records show as cards |
+| `table-measure.ts` | `watchPinnedOffsets`, `watchStickyHeader`, the header that stays in view, and `watchTableFit`, the fit of a table too wide for its box. The shadows over the scrolled edges are the root's `watchScrollEdges` |
 
 Beside them:
 
@@ -36,7 +37,7 @@ Beside them:
 | `hooks/use-list-session.ts` | The list's `createListSession` |
 | `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
-| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the fit of a table too wide for its box |
+| `hooks/use-table-scrolling.ts` | Runs core's watchers over the table |
 | `components/patterns/tip.tsx` | `NameTip`, the name and shortcut of an icon alone, `Tip`, and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
@@ -173,7 +174,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
 - A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
 - **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` of core's `./chart` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statPlaces` of core's `./grid`.
-- The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded.
+- The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded, and a chart beside its tabs' counts below `BAND_FOLDS_BELOW`, where it would stand under them. `startChunks` leaves out the code of a chart that starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.

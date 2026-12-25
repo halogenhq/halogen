@@ -63,7 +63,7 @@ The form opens in the language named in the page's address, as in `?locale=vi`, 
 - A related one, such as `pt-BR` for someone who reads `pt-PT`.
 - The main language.
 
-Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher marks the languages that have an error or a missing value.
+Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher has an asterisk beside each language that a field requires. It also marks the languages that have an error or a missing value.
 
 When someone saves, each language is stored by itself:
 

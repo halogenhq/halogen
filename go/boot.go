@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -34,8 +35,9 @@ type installedPlugin struct {
 }
 
 func (c *bootChecks) problem(err error) {
+	err = callsite.Here().At(err)
 	if c.plugin != nil {
-		err = fmt.Errorf("the %s plugin: %w", c.plugin.id, err)
+		err = callsite.Within("the "+c.plugin.id+" plugin", err)
 	}
 	c.problems = append(c.problems, err)
 }
@@ -70,10 +72,10 @@ func (p *panel) check() error {
 	problems = append(problems, p.extensionProblems()...)
 	problems = append(problems, p.globalSearchProblems()...)
 	for _, problem := range languages {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
+		problems = append(problems, callsite.Within("halogen: the "+p.id+" panel", problem))
 	}
 	if p.renderer != nil {
-		problems = append(problems, p.rendererProblems()...)
+		problems = append(problems, p.rendererProblems())
 	}
 	booted := map[*resource]bool{}
 	for _, resource := range p.resources {
@@ -81,13 +83,14 @@ func (p *panel) check() error {
 	}
 	problems = append(problems, p.moduleProblems(booted)...)
 	problems = append(problems, p.schemaProblems(booted)...)
+	problems = append(problems, p.enumProblems(booted)...)
 	problems = append(problems, p.partProblems(booted)...)
 	problems = append(problems, p.queuedPageProblems()...)
 	problems = append(problems, p.translationProblems(booted)...)
 	problems = append(problems, p.aiProblems()...)
 	problems = append(problems, p.abilityProblems()...)
 
-	return errors.Join(problems...)
+	return p.site.At(errors.Join(problems...))
 }
 
 func (p *panel) owner(what, plugin string) string {
@@ -101,10 +104,10 @@ func (p *panel) owner(what, plugin string) string {
 func (p *panel) setterProblems() []error {
 	problems := make([]error, 0, len(p.checks.problems)+len(p.csp.problems))
 	for _, problem := range p.checks.problems {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
+		problems = append(problems, callsite.Within("halogen: the "+p.id+" panel", problem))
 	}
 	for _, problem := range p.csp.problems {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel's Content Security Policy: %w", p.id, problem))
+		problems = append(problems, callsite.Within("halogen: the "+p.id+" panel's Content Security Policy", problem))
 	}
 
 	return problems

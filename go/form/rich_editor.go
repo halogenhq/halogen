@@ -73,7 +73,7 @@ type ToolbarButtonGroup struct {
 	labelKey *i18n.Label
 }
 
-// NewToolbarButtonGroup returns a dropdown named label,, which holds tools:
+// NewToolbarButtonGroup returns a dropdown named label, which holds tools:
 //
 //	form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3).TextualButtons()
 func NewToolbarButtonGroup[T i18n.Words](label T, tools ...schema.RichEditorTool) *ToolbarButtonGroup {
@@ -413,7 +413,7 @@ func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEd
 
 // MergeTags lets the user insert tags by typing {{ or from the merge tags
 // tool, schema.RichEditorToolMergeTags, each a form.Option of its name and its
-// label,. The content stores a tag by its name and keeps only these; a
+// label. The content stores a tag by its name and keeps only these; a
 // renderer replaces each with its value.
 func (e *RichEditor) MergeTags(tags ...SelectOption) *RichEditor {
 	e.mergeTags, e.mergeTagKeys = make([]schema.MergeTag, len(tags)), nil

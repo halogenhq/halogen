@@ -4,8 +4,10 @@ import { fireEvent } from '@/test/events';
 import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import ToggleButtonsField from '@/components/fields/toggle-buttons.svelte';
-import { base, classes, controlled, field, options } from '@/test/fields';
+import BareToggleButtonsField from '@/components/fields/toggle-buttons.svelte';
+import { base, classes, controlled, field, options, framed } from '@/test/fields';
+
+const ToggleButtonsField = framed(BareToggleButtonsField, { group: true });
 
 afterEach(cleanup);
 

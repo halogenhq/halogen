@@ -191,11 +191,6 @@ class PostResource extends Resource
         return Icon::Newspaper;
     }
 
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
-    }
-
     public function navigationSort(): int
     {
         return 1;
@@ -414,8 +409,8 @@ class PostResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     // Where the post stands comes first on a phone too.
                     Section::make(__('Publishing'))->columns(['default' => 2, 'lg' => 3])->columnOrder(-1)->schema([
-                        TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->icons(Stage::icons()),
-                        IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options())->size(IconSize::Sm),
+                        TextEntry::enum($post->stage)->badge(),
+                        IconEntry::enum($post->visibility)->size(IconSize::Sm),
                         IconEntry::boolean($post->published)->size(IconSize::Sm),
                         TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
                         TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
@@ -459,7 +454,7 @@ class PostResource extends Resource
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->iconUsing(fn (Post $post): Icon => $post->stage->icon())->toggleable()->cardBadge(),
+            TextColumn::enum($post->stage)->badge()->toggleable()->cardBadge(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->avatar()->urlToRelated()->sortable()->searchable()->cardMeta(),
             SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()
                 ->colorUsing(fn (Post $post): Color|CustomColor|null => $post->category?->swatch())->visibleFor('filePosts')->cardMeta(),

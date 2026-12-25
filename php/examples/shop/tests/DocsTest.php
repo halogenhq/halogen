@@ -127,11 +127,12 @@ it('declares what a panel can serve', function (string $class) {
 })->with($classes);
 
 it('declares what a panel with stores can serve', function () {
+    $panel = (new Tenancy\AdminPanelProvider(app()))->panel()->definition();
     app(Declarations::class)->checkWithSchema([
         new CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
-    ], Store::class);
+    ], $panel);
 
-    expect((new Tenancy\AdminPanelProvider(app()))->panel()->definition()->tenant)->toBe(Store::class);
+    expect($panel->tenant)->toBe(Store::class);
 });
 
 it('builds the page that the preview shows', function (string $class, string $id) {

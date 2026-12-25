@@ -24,7 +24,6 @@ use Halogen\Tests\Fixtures\Depot\Pack;
 use Halogen\Tests\Fixtures\Depot\PackTogether;
 use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
@@ -32,45 +31,18 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\assertDatabaseCount;
-use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 
 uses(DepotTestCase::class);
 
 beforeEach(fn () => config(['queue.default' => 'database']));
 
-/**
- * @param  array<string, mixed>  $sent
- * @return TestResponse<Response>
- */
-function send(string $path, array $sent = ['note' => 'Mind the glass'], string $method = 'post', string $list = 'forge/orders'): TestResponse
-{
-    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')];
-
-    return from("http://localhost/depot/{$list}")->call($method, $path, $sent, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => $headers['X-Inertia-Version']]);
-}
-
-/** @return list<string> The route keys of new orders. */
-function orders(Publication $publication, int $count): array
-{
-    DB::table('orders')->insert(array_map(fn (int $at): array => ['publication_id' => $publication->id, 'reference' => "F-{$at}", 'email' => "f-{$at}@example.com"], range(1, $count)));
-
-    return array_map(fn (mixed $id): string => is_scalar($id) ? (string) $id : '', array_values(DB::table('orders')->where('publication_id', $publication->id)->orderBy('id')->pluck('id')->all()));
-}
-
 /** @param list<string> $keys */
 function packing(array $keys, string $note = 'Mind the glass', string $action = 'pack'): void
 {
     send("/depot/forge/orders/bulk-actions/{$action}", ['keys' => $keys, 'input' => ['note' => $note, 'password' => 'secret-password']])->assertRedirect('http://localhost/depot/forge/orders')->assertSessionHasNoErrors();
-}
-
-function textOf(mixed $text): string
-{
-    return is_string($text) ? $text : '';
 }
 
 /** @param Closure(Table): Table $narrowed What the table adds. */
@@ -84,18 +56,6 @@ function ordersWith(Closure $narrowed): void
 function waitingJob(): string
 {
     return textOf(decrypt(textOf(data_get(json_decode(textOf(DB::table('jobs')->orderBy('id')->value('payload')), true), 'data.command'))));
-}
-
-function workOnce(): void
-{
-    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0, '--memory' => 4096]);
-}
-
-/** @return list<array<string, mixed>> */
-function runsOf(string $page = '/depot/forge/orders'): array
-{
-    /** @var list<array<string, mixed>> */
-    return data_get(wire(propsOf(get($page), 'ResourcesIndexProps')), 'queuedRuns') ?? [];
 }
 
 function sentOrders(): int

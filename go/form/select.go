@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -877,7 +878,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.createForm != nil {
 		bound, err := s.createForm.bind()
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the %s select's CreateOptionFormWith: %w", column.Column, err))
+			problems = append(problems, callsite.Within("the "+column.Column+" select's CreateOptionFormWith", err))
 		}
 		createForm = &bound
 		chosen := source.related

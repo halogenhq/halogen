@@ -294,9 +294,9 @@ describe("the server's render of a page", () => {
     });
 
     it('names the lazy parts that it drew, whose code the browser loads before it takes the page over', async () => {
-        const at = pages.findIndex(([name]) => name.startsWith('checkbox-list.json'));
+        const at = pages.findIndex(([name]) => name.startsWith('select.json'));
         document.body.innerHTML = rendered[at]!.body;
-        expect(JSON.parse(document.getElementById('halogen-parts')!.textContent!)).toContain('CheckboxListField');
+        expect(JSON.parse(document.getElementById('halogen-parts')!.textContent!)).toContain('SelectField');
         await hydrate(rendered[at]!);
         expect(document.getElementById('halogen-parts')).toBeNull();
     });

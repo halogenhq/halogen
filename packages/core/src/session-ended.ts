@@ -28,6 +28,10 @@ export function holdUnsavedForm(): () => void {
     return () => void unsaved.delete(form);
 }
 
+export function hasUnsavedForm(): boolean {
+    return unsaved.size > 0;
+}
+
 // The renderer follows the session before its app starts, and a second call returns the first one's stop.
 export function followSession(shown: SessionToasts): () => void {
     if (stopFollowing) return stopFollowing;
@@ -69,7 +73,7 @@ export function followSession(shown: SessionToasts): () => void {
 
 // Answers a `401`. What the user did, such as a save, shows the toast again after they dismissed it, and a poll doesn't.
 export function endSession(byUser = true): void {
-    if (unsaved.size === 0) {
+    if (!hasUnsavedForm()) {
         router.visit(window.location.href, { replace: true });
         return;
     }

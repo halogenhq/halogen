@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 )
 
@@ -130,7 +131,7 @@ func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
 		probe, p := bind.NewProbe[M]()
 		values, err := d.optimistic(p).columns(probe)
 		if err != nil {
-			return fmt.Errorf("the %s action's optimistic patch: %w", action.Schema.Name, err)
+			return callsite.Within("the "+action.Schema.Name+" action's optimistic patch", err)
 		}
 		action.Schema.Optimistic = values
 		return nil

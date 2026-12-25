@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
@@ -175,6 +176,8 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 // Action is an action bound to its resource: its schema, and what the panel
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
+	// Site is where the host declares the action.
+	Site   callsite.Site
 	Schema schema.Action
 	// Type is the action's own type, which an entry's suffix action names,
 	// nil for a built-in.
@@ -475,7 +478,7 @@ func StateProblems(form Form, owner string) []error {
 	}
 	for path, input := range FieldsOf(form.Inputs, "") {
 		if input.StateUpdated != nil {
-			problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, path))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, path)))
 		}
 	}
 
@@ -488,7 +491,7 @@ func UniqueProblems(inputs []Input) []error {
 	var problems []error
 	for _, input := range inputs {
 		if input.Unique {
-			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
+			problems = append(problems, input.Site.At(fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column)))
 		}
 	}
 
@@ -501,7 +504,7 @@ func ModalProblems(inputs []Input, owner string) []error {
 	var problems []error
 	for _, input := range inputs {
 		if slices.ContainsFunc(input.Selects(), func(of Input) bool { return of.Modals.Any() }) {
-			problems = append(problems, fmt.Errorf("%s can't open a modal from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, input.Field.Column))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't open a modal from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, input.Field.Column)))
 		}
 	}
 

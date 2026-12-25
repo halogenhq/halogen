@@ -272,22 +272,22 @@ async fn create_supplies() -> laravel::Result<()> {
 #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
 impl halogen::ResourceHooks for OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
+        form.components([TextInput::new(Order::number).required()])
     }
 
     fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),))
+        table.columns([TextColumn::new(Order::number)])
     }
 }
 
 #[halogen::resource(model = suppliers::Supplier, policy = suppliers::SupplierPolicy, record_title_attribute = suppliers::Supplier::name)]
 impl halogen::ResourceHooks for SupplierResource {
     fn form(form: Form<suppliers::Supplier>) -> Form<suppliers::Supplier> {
-        form.components((TextInput::new(suppliers::Supplier::name).required(),))
+        form.components([TextInput::new(suppliers::Supplier::name).required()])
     }
 
     fn table(table: Table<suppliers::Supplier>) -> Table<suppliers::Supplier> {
-        table.columns((TextColumn::new(suppliers::Supplier::name),))
+        table.columns([TextColumn::new(suppliers::Supplier::name)])
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
@@ -298,11 +298,11 @@ impl halogen::ResourceHooks for SupplierResource {
 #[halogen::resource(model = suppliers::Supplier, policy = suppliers::SupplierPolicy, record_title_attribute = suppliers::Supplier::name)]
 impl halogen::ResourceHooks for DeliveriesResource {
     fn form(form: Form<suppliers::Supplier>) -> Form<suppliers::Supplier> {
-        form.components((TextInput::new(suppliers::Supplier::name).required(),))
+        form.components([TextInput::new(suppliers::Supplier::name).required()])
     }
 
     fn table(table: Table<suppliers::Supplier>) -> Table<suppliers::Supplier> {
-        table.columns((TextColumn::new(suppliers::Supplier::name),))
+        table.columns([TextColumn::new(suppliers::Supplier::name)])
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
@@ -313,11 +313,11 @@ impl halogen::ResourceHooks for DeliveriesResource {
 #[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
 impl halogen::ResourceHooks for BuyerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required(),))
+        form.components([TextInput::new(Customer::name).required()])
     }
 
     fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name),))
+        table.columns([TextColumn::new(Customer::name)])
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
@@ -328,11 +328,11 @@ impl halogen::ResourceHooks for BuyerResource {
 #[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
 impl halogen::ResourceHooks for SlidingResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required(),))
+        form.components([TextInput::new(Customer::name).required()])
     }
 
     fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name),))
+        table.columns([TextColumn::new(Customer::name)])
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {

@@ -14,15 +14,15 @@ pub mod options_1 {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((Select::new(Order::status).options([
+            form.components([Select::new(Order::status).options([
                 (OrderStatus::Pending, "Waiting for payment"),
                 (OrderStatus::Processing, "Being packed"),
                 (OrderStatus::Shipped, "With the carrier"),
-            ]),))
+            ])])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion forms/select/3
@@ -32,11 +32,11 @@ pub mod enum_options {
     use crate::models::Order;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/select/4
             Select::new(Order::status).enum_options(),
             //#endregion forms/select/4
-        ))
+        ])
     }
 }
 
@@ -44,7 +44,7 @@ pub mod option_groups {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/5
             Select::new(Customer::country).option_groups([
                 (
@@ -54,7 +54,7 @@ pub mod option_groups {
                 ("Europe", vec![("France", "France"), ("Germany", "Germany")]),
             ]),
             //#endregion forms/select/5
-        ))
+        ])
     }
 }
 
@@ -62,11 +62,11 @@ pub mod boolean {
     use crate::models::Product;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/select/6
             Select::new(Product::featured).boolean(),
             //#endregion forms/select/6
-        ))
+        ])
     }
 }
 
@@ -74,11 +74,11 @@ pub mod time_zone {
     use crate::models::User;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<User>) -> Form<User> {
-        form.components((
+        form.components([
             //#region forms/select/time-zone
             Select::time_zone(User::timezone),
             //#endregion forms/select/time-zone
-        ))
+        ])
     }
 }
 
@@ -86,11 +86,11 @@ pub mod country {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/country
             Select::country(Customer::country).required(),
             //#endregion forms/select/country
-        ))
+        ])
     }
 }
 
@@ -98,11 +98,11 @@ pub mod only {
     use crate::models::User;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<User>) -> Form<User> {
-        form.components((
+        form.components([
             //#region forms/select/only
             Select::language(User::locale).only(["en", "es"]),
             //#endregion forms/select/only
-        ))
+        ])
     }
 }
 
@@ -110,11 +110,11 @@ pub mod preferred {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/preferred
             Select::country(Customer::country).preferred(["US", "GB"]),
             //#endregion forms/select/preferred
-        ))
+        ])
     }
 }
 
@@ -155,9 +155,9 @@ pub mod search_results {
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Select::new(Order::shipping_country)
+        form.components([Select::new(Order::shipping_country)
             .search_results_with(countries_matching)
-            .option_label_with(shipping_country),))
+            .option_label_with(shipping_country)])
     }
     //#endregion forms/select/7
 }
@@ -166,14 +166,14 @@ pub mod default {
     use crate::models::{Customer, Newsletter};
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/9
             Select::new(Customer::newsletters)
                 .enum_options()
                 .multiple()
                 .default([Newsletter::NewArrivals]),
             //#endregion forms/select/9
-        ))
+        ])
     }
 }
 
@@ -181,7 +181,7 @@ pub mod default_2 {
     use crate::models::{Order, OrderStatus, User};
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/select/10
             // Admins enter the orders that a customer pays by invoice, already paid.
             Select::new(Order::status)
@@ -194,7 +194,7 @@ pub mod default_2 {
                     }
                 }),
             //#endregion forms/select/10
-        ))
+        ])
     }
 }
 
@@ -205,7 +205,7 @@ pub mod multiple {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Select::new(Customer::newsletters).enum_options().multiple(),))
+        form.components([Select::new(Customer::newsletters).enum_options().multiple()])
     }
     //#endregion forms/select/11
 }
@@ -214,14 +214,14 @@ pub mod max_items {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/12
             Select::new(Customer::newsletters)
                 .enum_options()
                 .min_items(1)
                 .max_items(2),
             //#endregion forms/select/12
-        ))
+        ])
     }
 }
 
@@ -229,7 +229,7 @@ pub mod reorderable {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/13
             // The customer's welcome email leads with the first newsletter.
             Select::new(Customer::newsletters)
@@ -237,7 +237,7 @@ pub mod reorderable {
                 .multiple()
                 .reorderable(),
             //#endregion forms/select/13
-        ))
+        ])
     }
 }
 
@@ -246,13 +246,13 @@ pub mod searchable {
     use halogen::form::{Form, Select};
     const COUNTRIES: [&str; 2] = ["Canada", "United States"];
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/14
             Select::new(Customer::country)
                 .options(COUNTRIES.map(|country| (country, country)))
                 .searchable(),
             //#endregion forms/select/14
-        ))
+        ])
     }
 }
 
@@ -261,12 +261,12 @@ pub mod search_debounce {
     use halogen::form::{Form, Select};
     use std::time::Duration;
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/select/15
             Select::relationship(Order::customer_id, Customer::name)
                 .search_debounce(Duration::from_millis(500)),
             //#endregion forms/select/15
-        ))
+        ])
     }
 }
 
@@ -275,13 +275,13 @@ pub mod descriptions {
     use halogen::HasDescription;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/16
             Select::new(Customer::newsletters)
                 .enum_options()
                 .descriptions(Newsletter::descriptions()),
             //#endregion forms/select/16
-        ))
+        ])
     }
 }
 
@@ -294,9 +294,9 @@ pub mod icons {
     use crate::models::OrderStatus;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Select::new(Order::status)
+        form.components([Select::new(Order::status)
             .enum_options()
-            .icons(OrderStatus::icons()),))
+            .icons(OrderStatus::icons())])
     }
     //#endregion forms/select/17
 }
@@ -305,14 +305,14 @@ pub mod disabled_options {
     use crate::models::Order;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/select/18
             // The carrier's tracking marks an order delivered, never the team.
             Select::new(Order::status)
                 .enum_options()
                 .disabled_options_with(|status: &str| status == "delivered"),
             //#endregion forms/select/18
-        ))
+        ])
     }
 }
 
@@ -320,13 +320,13 @@ pub mod empty_search {
     use crate::models::{Customer, Order};
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/select/19
             Select::relationship(Order::customer_id, Customer::name).empty_message(
                 "No customer by that name. Add them from Customers first.",
             ),
             //#endregion forms/select/19
-        ))
+        ])
     }
 }
 
@@ -336,13 +336,13 @@ pub mod position {
     use halogen::schema::SelectPosition;
     const COUNTRIES: [&str; 2] = ["Canada", "United States"];
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/20
             Select::new(Customer::country)
                 .options(COUNTRIES.map(|country| (country, country)))
                 .position(SelectPosition::Top),
             //#endregion forms/select/20
-        ))
+        ])
     }
 }
 
@@ -350,13 +350,13 @@ pub mod suffix {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/22
             Select::new(Customer::discount)
                 .options([(0, "0"), (5, "5"), (10, "10"), (15, "15")])
                 .suffix("% off"),
             //#endregion forms/select/22
-        ))
+        ])
     }
 }
 
@@ -367,9 +367,9 @@ pub mod prefix_icon {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Select::new(Order::status)
+        form.components([Select::new(Order::status)
             .enum_options()
-            .prefix_icon(halogen::Icon::Truck),))
+            .prefix_icon(halogen::Icon::Truck)])
     }
     //#endregion forms/select/23
 }
@@ -383,13 +383,13 @@ pub mod empty_message {
         Ok(Vec::new())
     }
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/empty-message
             Select::new(Customer::region)
                 .options_with(Customer::country, regions)
                 .empty_message("Addresses in this country have no region."),
             //#endregion forms/select/empty-message
-        ))
+        ])
     }
 }
 
@@ -397,14 +397,14 @@ pub mod placeholder {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/placeholder
             Select::new(Customer::region)
                 .options([("CA", "California"), ("NY", "New York"), ("TX", "Texas")])
                 .placeholder("Choose a state")
                 .without_selectable_placeholder(),
             //#endregion forms/select/placeholder
-        ))
+        ])
     }
 }
 
@@ -412,14 +412,14 @@ pub mod max_items_for_processing {
     use crate::models::Customer;
     use halogen::form::{Form, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/max-items-for-processing
             Select::new(Customer::newsletters)
                 .enum_options()
                 .multiple()
                 .max_items_for_processing(20),
             //#endregion forms/select/max-items-for-processing
-        ))
+        ])
     }
 }
 
@@ -427,20 +427,20 @@ pub mod distinct_sibling_options {
     use crate::models::{Address, Customer};
     use halogen::form::{Form, Repeater, Select};
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/select/distinct-sibling-options
             Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
-                address.components((Select::new(Address::label)
+                address.components([Select::new(Address::label)
                     .options([
                         ("home", "Home"),
                         ("work", "Work"),
                         ("warehouse", "Warehouse"),
                     ])
                     .distinct_sibling_options()
-                    .required(),))
+                    .required()])
             }),
             //#endregion forms/select/distinct-sibling-options
-        ))
+        ])
     }
 }
 pub mod dependent {
@@ -487,10 +487,10 @@ pub mod dependent_fields {
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Select::new(Order::shipping_method).options_with(
+        form.components([Select::new(Order::shipping_method).options_with(
             (Order::shipping_country, Order::gift_wrap),
             shipping_methods,
-        ),))
+        )])
     }
     //#endregion forms/select/dependent-fields
 }

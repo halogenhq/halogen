@@ -14,13 +14,13 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::summary)
+            form.components([TextInput::new(Product::summary)
                 .translatable()
-                .max_length(160),))
+                .max_length(160)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
     }
     //#endregion forms/translatable-fields/field
@@ -33,9 +33,9 @@ pub mod required_locales {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::summary)
+        form.components([TextInput::new(Product::summary)
             .translatable()
-            .required_locales(["en", "vi"]),))
+            .required_locales(["en", "vi"])])
     }
     //#endregion forms/translatable-fields/required-locales
 }

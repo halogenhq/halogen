@@ -102,9 +102,11 @@ export function TextColumnCell({
               : [state];
     const limited = column.limitList && !expanded ? items.slice(0, column.limitList) : items;
     const hidden = column.limitList ? items.length - column.limitList : 0;
-    const icon = own?.icon ?? column.icon;
-    // A badge holds the icon of its one value.
-    const badgeIcon = column.badge && items.length === 1 ? icon : undefined;
+    const iconOf = (item: unknown) => forValue(column.icons, item)?.icon;
+    const one = items.length === 1;
+    const icon = own?.icon ?? (one ? iconOf(items[0]) : undefined) ?? column.icon;
+    // A badge holds the icon of its value.
+    const inBadge = !!column.badge && one;
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
             ? formatDate(state, {
@@ -116,12 +118,12 @@ export function TextColumnCell({
               })?.text
             : undefined;
     const tooltip = own?.tooltip ?? column.tooltip ?? dateTooltip;
-    const format: TextFormat = {
+    const format = (item: unknown): TextFormat => ({
         ...column,
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
-        badgeIcon,
-    };
+        badgeIcon: one ? icon : iconOf(item),
+    });
     const clamp = column.lineClamp ? lines(column.lineClamp) : undefined;
     const type = cn(
         column.size && TEXT_SIZES[column.size],
@@ -147,7 +149,7 @@ export function TextColumnCell({
             <ul className={cn('flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground', type)}>
                 {limited.map((item, index) => (
                     <li key={index}>
-                        <TextItem format={format} item={item} last />
+                        <TextItem format={format(item)} item={item} last />
                     </li>
                 ))}
                 {more && <li className="list-none">{more}</li>}
@@ -168,7 +170,7 @@ export function TextColumnCell({
                 {limited.map((item, index) => (
                     <TextItem
                         key={index}
-                        format={format}
+                        format={format(item)}
                         item={item}
                         last={column.list || index === limited.length - 1}
                     />
@@ -251,7 +253,7 @@ export function TextColumnCell({
 
     return (
         <span className={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
-            {icon && !badgeIcon ? (
+            {icon && !inBadge ? (
                 // The text sets the value's baseline, which the icon before it would set at its bottom edge.
                 <span className={cn('inline-flex items-baseline gap-1.5', truncate && 'min-w-0')}>
                     <Icon name={icon} className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />

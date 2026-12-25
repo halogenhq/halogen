@@ -1,0 +1,26 @@
+{
+    "name": "halogen/tags",
+    "description": "Spatie's tags in a Halogen panel, over spatie/laravel-tags.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "tags", "spatie"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-tags"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-tags": "^4.12"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Tags\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Tags\\TagsServiceProvider"]
+        }
+    }
+}

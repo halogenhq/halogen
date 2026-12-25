@@ -1,12 +1,11 @@
-import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
+import { type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ClearButton } from '@/components/fields/select-parts';
 import { SelectButton } from '@/components/patterns/select';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldDescription } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
@@ -50,8 +49,7 @@ export function TreeSelectField({
     const clearable = nullable && !required && chosen !== null && !disabled;
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <div className="relative">
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger
@@ -108,10 +106,8 @@ export function TreeSelectField({
                     />
                 )}
             </div>
-            <FieldHelperText component={component} id={id} value={value} />
             {options.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 
