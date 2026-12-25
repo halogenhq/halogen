@@ -17,6 +17,7 @@ See your application's backups in your [Halogen](https://halogenhq.dev) panel, d
 
 | Laravel | Command | Setup |
 |---|---|---|
+| PHP | `composer require halogen/backup` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-backup --features database-postgres` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-backup/go` | [Guide](go/README.md) |
 
