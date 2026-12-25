@@ -4,6 +4,10 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 
 ## [Unreleased]
 
+### Changed
+
+- The field and its crop editor take the tokens of Halogen 0.7, so their buttons, inputs, errors and drop zone keep their size and color.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed

@@ -22,11 +22,11 @@ const FIELDS = [
 ];
 
 const BUTTON =
-    'inline-flex h-control-sm items-center justify-center gap-2 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
+    'inline-flex not-pointer-coarse:h-7 pointer-coarse:h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
 
 const OUTLINE = 'border border-input bg-background hover:bg-accent';
 
-const PRIMARY = 'bg-primary text-primary-foreground hover:bg-primary-hover';
+const PRIMARY = 'bg-primary text-primary-foreground hover:bg-primary/80';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -63,12 +63,12 @@ export class CropEditor {
         editor.setAttribute('role', 'group');
         editor.setAttribute('aria-labelledby', `${id}-title`);
         editor.setAttribute('aria-describedby', `${id}-help`);
-        editor.append(this.#text('p', 'text-label', title, `${id}-title`));
-        editor.append(this.#text('p', 'text-small text-muted-foreground', translate('cropHelp'), `${id}-help`));
+        editor.append(this.#text('p', 'text-sm font-medium', title, `${id}-title`));
+        editor.append(this.#text('p', 'text-xs text-muted-foreground', translate('cropHelp'), `${id}-help`));
 
         this.#frame.className =
             'relative mx-auto w-fit max-w-full touch-none overflow-hidden rounded-md bg-muted select-none';
-        this.#image.className = 'block max-h-cropper max-w-full';
+        this.#image.className = 'block max-h-[55dvh] max-w-full';
         this.#image.alt = '';
         this.#image.draggable = false;
         this.#selection.className = 'absolute cursor-move crop-scrim outline-2 outline-background';
@@ -85,7 +85,7 @@ export class CropEditor {
         this.#frame.addEventListener('pointercancel', () => (this.#drag = undefined));
         editor.append(this.#frame);
 
-        this.#status.className = 'text-small text-muted-foreground';
+        this.#status.className = 'text-xs text-muted-foreground';
         this.#status.setAttribute('role', 'status');
         this.#status.textContent = translate('cropLoading');
         editor.append(this.#status);
@@ -94,7 +94,7 @@ export class CropEditor {
         fields.className = 'grid grid-cols-2 gap-2 sm:grid-cols-4';
         for (const [side, key, min] of FIELDS) {
             const field = fields.appendChild(document.createElement('label'));
-            field.className = 'flex flex-col gap-1 text-small text-muted-foreground';
+            field.className = 'flex flex-col gap-1 text-xs text-muted-foreground';
             field.append(translate(key));
             const input = (this.#inputs[side] = field.appendChild(document.createElement('input')));
             input.type = 'number';
@@ -103,7 +103,7 @@ export class CropEditor {
             input.step = '1';
             input.disabled = true;
             input.className =
-                'h-control-sm w-full rounded-md border border-input bg-background px-2 text-sm text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/50 disabled:opacity-50';
+                'not-pointer-coarse:h-7 pointer-coarse:h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground tabular-nums focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/50 disabled:opacity-50';
             input.addEventListener('input', () => this.#type(input));
             input.addEventListener('change', () => this.#render());
         }
