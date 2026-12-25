@@ -722,6 +722,8 @@
     "forms.fields.file_upload.move_up": "Move :label up",
     "forms.fields.file_upload.move_down": "Move :label down",
     "forms.fields.file_upload.max_files": "up to :count files",
+    "forms.fields.file_upload.min_files.one": "at least :count file",
+    "forms.fields.file_upload.min_files.other": "at least :count files",
     "forms.fields.file_upload.download": "Download :label",
     "forms.fields.file_upload.open": "Open :label",
     "forms.fields.file_upload.editing": "Cropping :label",

@@ -702,6 +702,7 @@
     "forms.fields.file_upload.move_up": "Chuyển :label lên",
     "forms.fields.file_upload.move_down": "Chuyển :label xuống",
     "forms.fields.file_upload.max_files": "tối đa :count tệp",
+    "forms.fields.file_upload.min_files.other": "ít nhất :count tệp",
     "forms.fields.file_upload.download": "Tải xuống :label",
     "forms.fields.file_upload.open": "Mở :label",
     "forms.fields.file_upload.editing": "Đang cắt :label",

@@ -77,7 +77,8 @@ let nextKey = 0;
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { target, path, urls, downloadUrls, details, names, person, trackUpload } = props;
-    const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, maxSize, maxFiles } = component;
+    const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, maxSize, minFiles, maxFiles } =
+        component;
     const panel = usePanel();
     const t = useTranslator();
     const locale = useFormattingLocale();
@@ -192,6 +193,7 @@ export function FileUploadField(props: Props) {
             t(multiple ? 'forms.fields.file_upload.max_size' : 'forms.fields.file_upload.max_size_one', {
                 size: formatKilobytes(maxSize, locale),
             }),
+        !!(multiple && minFiles) && t('forms.fields.file_upload.min_files', { count: minFiles }),
         multiple && maxFiles != null && t('forms.fields.file_upload.max_files', { count: maxFiles }),
         ratio && `${ratio.width}:${ratio.height}`,
         bounds?.minWidth != null && t('forms.fields.file_upload.min_width', { pixels: bounds.minWidth }),
