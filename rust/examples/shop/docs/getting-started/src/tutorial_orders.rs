@@ -255,7 +255,7 @@ pub mod panel_shows_customer_choices {
         ToggleButtons,
     };
     use halogen::table::{SortDirection, Tab, Table, TextColumn};
-    use halogen::{Color, HasIcon, Icon};
+    use halogen::{Color, Icon};
 
     use crate::admin::Department;
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
@@ -324,7 +324,7 @@ pub mod panel_shows_customer_choices {
                         .badge()
                         .enum_labels()
                         .enum_colors()
-                        .icons(OrderStatus::icons())
+                        .enum_icons()
                         .sortable(),
                     TextColumn::count(Order::items).label("Items"),
                     TextColumn::new(Order::total).money("USD").sortable(),

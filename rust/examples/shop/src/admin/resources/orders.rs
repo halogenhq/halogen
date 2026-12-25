@@ -15,7 +15,7 @@ use halogen::table::{
     NumberConstraint, QueryBuilder, RelationshipConstraint, SelectConstraint,
     SortDirection, Sum, Tab, Table, TextColumn, TextConstraint,
 };
-use halogen::{Color, HasIcon, HasOptions, Icon};
+use halogen::{Color, HasOptions, Icon};
 use laravel::time::{ToSpan, civil};
 
 use crate::admin::Department;
@@ -104,7 +104,7 @@ impl halogen::ResourceHooks for OrderResource {
                     .badge()
                     .enum_labels()
                     .enum_colors()
-                    .icons(OrderStatus::icons())
+                    .enum_icons()
                     // An open order placed more than two days ago turns red.
                     .color_with(|order: &Order| {
                         let overdue = (laravel::now() - 48.hours()).timestamp();

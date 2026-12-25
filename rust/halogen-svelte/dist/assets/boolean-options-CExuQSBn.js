@@ -1,1 +1,0 @@
-var e=e=>[{value:`true`,label:e(`values.true`)},{value:`false`,label:e(`values.false`)}];export{e as t};

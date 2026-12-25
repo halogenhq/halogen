@@ -569,7 +569,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge()
                     .enum_labels()
                     .enum_colors()
-                    .icons(Stage::icons())
+                    .enum_icons()
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)

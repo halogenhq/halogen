@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CustomFieldProps } from '@halogenhq/core';
+import { Input } from '@halogenhq/vue';
 import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
 
 // The control of the `{{ name }}` field, which the panel shows inside the field's label and error.
@@ -7,14 +8,13 @@ defineProps<CustomFieldProps<{{ name }}Props, {{ name }}Value>>();
 </script>
 
 <template>
-    <input
+    <Input
         :id="id"
         :value="value ?? ''"
         :aria-describedby="ariaDescribedBy"
         :aria-invalid="!!error"
         :disabled="disabled"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-        @input="onChange(($event.target as HTMLInputElement).value)"
+        @value-change="(next) => onChange(next)"
         @blur="onBlur?.()"
     />
 </template>
