@@ -11,10 +11,10 @@
 
 <script lang="ts">
     import type { Column, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
-    import { groupClass, groupSpans, summarizers, type GroupedRows } from '@halogenhq/core/table';
+    import { groupClass, groupSpans, summarizers, type GroupedRows, CELL, HEAD_SURFACE } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { CELL, useRows } from '@/components/table/data-table-cells';
+    import { useRows } from '@/components/table/data-table-cells';
     import { useIsOnCard } from '@/components/table/list-frame';
     import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
@@ -23,7 +23,7 @@
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling.svelte';
-    import { cellStyles, HEAD_SURFACE, type CellLayout } from './cell-styles';
+    import { cellStyles, type CellLayout } from './cell-styles';
     import HeadCell from './head-cell.svelte';
     import RecordBody from './record-body.svelte';
     import RowCells from './row-cells.svelte';
@@ -174,12 +174,12 @@
         ...table.getEndVisibleLeafColumns(),
     ]);
     const summaryCells = $derived.by(() => {
-        const { pinnedProps, cellClassName, pinnedClassName, cellStyle } = cellStyles(cellLayout);
+        const { pinnedProps, cellClass, pinnedClass, cellStyle } = cellStyles(cellLayout);
         return pinnedOrder.map((column) => ({
             id: column.id,
             props: {
                 ...pinnedProps(column),
-                class: cn(cellClassName(column), pinnedClassName(column, 'z-2', 'bg-card')),
+                class: cn(cellClass(column), pinnedClass(column, 'z-2', 'bg-card')),
                 style: cellStyle(column),
             },
         }));

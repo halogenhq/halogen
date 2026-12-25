@@ -12,10 +12,6 @@ import { getContext, type Snippet } from 'svelte';
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
 // the row's actions, which read their record through `ROW` and what the rows share through `ROWS`.
 
-// A cell's room at its sides. At the card's edges it is the card's own.
-export const CELL =
-    'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
-
 // What a row or a card shows of its record, as values that compare as JSON, so that a visit draws the rows it changed.
 // A row that moves by its handle leads nowhere, and takes no click, edit or action.
 export type RowState = {

@@ -24,7 +24,6 @@ export {
     type TableColumns,
     ACTIONS,
     EXPAND,
-    PIN_END_OVERLAP,
     SELECT,
     SELECT_WIDTH,
     ariaSort,
@@ -33,7 +32,6 @@ export {
     groupSpans,
     tableColumns,
     underGroupClass,
-    verticalClass,
 } from './table-cells';
 export { watchPinnedOffsets, watchStickyHeader, watchTableFit } from './table-measure';
 export {
@@ -78,6 +76,7 @@ export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection, isInSelection } from './bulk-actions';
+export { type CellLayout, CELL, HEAD_SURFACE, PINNED_CELL, SELECT_CELL, cellStyles } from './cell-styles';
 export {
     type HeldSelection,
     type Selection,

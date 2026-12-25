@@ -1,19 +1,21 @@
 import type { Column, ColumnSummaries, RecordGroup, Resource, ResourceRecord, TableLayout } from '@halogenhq/core';
 import {
-    ACTIONS,
     ariaSort,
+    CELL,
+    cellStyles,
     columnClass,
-    EXPAND,
     groupClass,
     groupId,
     groupSpans,
     groupSummaryPlace,
+    HEAD_SURFACE,
     isSelecting,
-    PIN_END_OVERLAP,
+    PINNED_CELL,
     SELECT,
+    SELECT_CELL,
     summarizers,
     underGroupClass,
-    verticalClass,
+    type CellLayout as CoreCellLayout,
     type GroupedRows,
 } from '@halogenhq/core/table';
 import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
@@ -25,21 +27,12 @@ import {
     useMemo,
     useRef,
     type ComponentProps,
-    type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
     type RefObject,
 } from 'react';
 import { Suspense } from '@/components/suspense';
-import {
-    CELL,
-    Fixed,
-    RowContext,
-    RowsContext,
-    sameRow,
-    SortIcon,
-    type RowState,
-} from '@/components/table/data-table-cells';
+import { Fixed, RowContext, RowsContext, sameRow, SortIcon, type RowState } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
@@ -73,10 +66,6 @@ const SortableInstructions = lazyExport(() => import('@/components/fields/sortab
 
 export const SKELETON_ROWS = 5;
 
-// A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it: `SELECT_WIDTH` in
-// every density, where the pinned column after it starts.
-const SELECT_CELL = 'w-[2.5rem] min-w-[2.5rem] ps-(--select-padding,var(--cell-padding))';
-
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
 // There a column of icons or numbers, which its heading alone keeps wide, takes the room of its heading's button on one
 // side, 7 px, and 2 px on the other.
@@ -88,9 +77,6 @@ const ROW_LINES =
     'border-separate border-spacing-0 [&>tbody>tr:not(:last-child)>*]:border-b [&>tfoot>tr>*]:border-t [&>thead>tr>*]:border-b';
 
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
-
-// The names' surface, a step from the rows'.
-const HEAD_SURFACE = 'bg-card-muted';
 
 // Above the rows' pinned cells (z-2), which are above the links' coarse targets (z-1) that scroll under them, and its own
 // pinned cells above the cells that scroll under them.
@@ -188,7 +174,7 @@ export function DataTableGrid({
         }),
         [schemaColumns, recordTitleColumn, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
     );
-    const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
+    const { cellStyle, pinnedProps, pinnedClass, cellClass, fixedWidth } = cellStyles(cellLayout);
 
     // A row of summaries keeps each column's alignment and pinned place, on the footer's surface, in the order of the
     // rows' cells, which put the pinned columns, as the record actions before the columns, at their edges.
@@ -201,7 +187,7 @@ export function DataTableGrid({
         id: column.id,
         props: {
             ...pinnedProps(column),
-            className: cn(cellClassName(column), pinnedClassName(column, 'z-2', 'bg-card')),
+            className: cn(cellClass(column), pinnedClass(column, 'z-2', 'bg-card')),
             style: cellStyle(column),
         },
     }));
@@ -308,7 +294,7 @@ export function DataTableGrid({
                         (reordering || header.column.id !== pinnedOrder[0]?.id) &&
                         underGroupClass(column),
                     column?.wrapHeader && 'whitespace-normal',
-                    pinnedClassName(header.column, 'z-4', ''),
+                    pinnedClass(header.column, 'z-4', ''),
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
@@ -517,65 +503,11 @@ type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
 type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
 
-// What a row's cells read of the table's columns, whose own methods read their place, pin and width out of sight of
-// `memo`. It keeps its identity while the columns stay as they are.
-type CellLayout = {
-    schemaColumns: Map<string, Column>;
-    recordTitleColumn: string | undefined;
-    // In the order they show.
-    columns: TableColumn[];
-    columnPinning: ListTable['state']['columnPinning'];
-    columnSizing: TableLayout['columnSizing'];
-    startEdge: string | undefined;
-    endEdge: string | undefined;
-};
-
-function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLayout) {
-    // The width the viewer gave a column, or kept as they pinned it, holds whatever its content.
-    const fixedWidth = (column: TableColumn) => (columnSizing[column.id] !== undefined ? column.getSize() : undefined);
-    const edgeOf = (column: TableColumn) =>
-        column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-    return {
-        fixedWidth,
-        cellStyle: (column: TableColumn): CSSProperties | undefined => {
-            const width = fixedWidth(column);
-            const own = schemaColumns.get(column.id)?.width;
-            return {
-                ...(width === undefined ? (own ? { width: own } : {}) : { width, minWidth: width }),
-                ...pinnedInset(column),
-            };
-        },
-        pinnedProps: (column: TableColumn) => {
-            const side = column.getIsPinned();
-            if (!side) return {};
-            return {
-                'data-pinned': side,
-                'data-pin-index': column.getPinnedIndex(),
-                'data-pin-edge': edgeOf(column),
-            };
-        },
-        // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow
-        // while some do: a shadow alone barely shows on a dark surface.
-        pinnedClassName: (column: TableColumn, layer: string, surface: string) => {
-            const side = column.getIsPinned();
-            if (!side) return undefined;
-            const edge = edgeOf(column);
-            return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
-        },
-        cellClassName: (column: TableColumn) =>
-            column.id === ACTIONS
-                ? cn(CELL, 'w-px text-end whitespace-nowrap')
-                : column.id === SELECT
-                  ? SELECT_CELL
-                  : column.id === EXPAND
-                    ? 'w-10 ps-(--cell-padding) pe-0'
-                    : cn(CELL, columnClass(schemaColumns.get(column.id)), verticalClass(schemaColumns.get(column.id))),
-    };
-}
+type CellLayout = CoreCellLayout<TableColumn>;
 
 // `tint` is the row's, drawn over each pinned cell's own surface.
 function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayout) {
-    const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(layout);
+    const { cellStyle, pinnedProps, pinnedClass, cellClass, fixedWidth } = cellStyles(layout);
     return cells.map((cell) => {
         const column = layout.schemaColumns.get(cell.column.id);
         const width = column && fixedWidth(cell.column);
@@ -594,8 +526,8 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
                     'group/cell',
                     // The registry's header cell in a body cell's type and room.
                     headsRow && 'h-auto py-2 font-normal',
-                    cellClassName(cell.column),
-                    pinnedClassName(cell.column, 'z-2', cn(PINNED_CELL, tint)),
+                    cellClass(cell.column),
+                    pinnedClass(cell.column, 'z-2', cn(PINNED_CELL, tint)),
                 )}
                 style={cellStyle(cell.column)}
             >
@@ -666,16 +598,6 @@ const RecordTableRow = memo(
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 
-// The registry's row fills half of `--muted` on hover, which would let the cells that scroll under a pinned one show
-// through. The cell draws the same fill as an image over its own opaque surface.
-const PINNED_CELL =
-    'bg-card bg-linear-to-r from-transparent to-transparent group-hover/row:from-muted/50 group-hover/row:to-muted/50 group-has-aria-expanded/row:from-muted/50 group-has-aria-expanded/row:to-muted/50 group-has-[[data-loading]]/row:from-muted/50 group-has-[[data-loading]]/row:to-muted/50 group-data-[state=selected]/row:from-muted group-data-[state=selected]/row:to-muted';
-
-const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
-};
-
 // At a side of a table without pinned columns there, while columns are scrolled out of view past it.
 function ScrollShadow({ side }: { side: 'start' | 'end' }) {
     return (
@@ -689,16 +611,6 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
             )}
         />
     );
-}
-
-// Past the pinned columns before it, by TanStack's sizes of them until `usePinnedOffsets` finds another width. The
-// selection's is exact, so a list that pins its title after it alone lays out once.
-function pinnedInset(column: TableColumn): CSSProperties {
-    const side = column.getIsPinned();
-    if (!side) return {};
-    const size = side === 'start' ? column.getStart('start') : column.getAfter('end') - PIN_END_OVERLAP;
-    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, ${size}px)`;
-    return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
 }
 
 function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {

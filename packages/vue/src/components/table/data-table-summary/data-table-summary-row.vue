@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Column, ColumnSummaries } from '@halogenhq/core';
-import { summarizers } from '@halogenhq/core/table';
+import { summarizers, CELL } from '@halogenhq/core/table';
 import { computed, useId } from 'vue';
-import { CELL } from '@/components/table/data-table-cells';
+
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';

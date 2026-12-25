@@ -7,4 +7,4 @@ export { default as RowHooks } from './row-hooks.vue';
 export { default as SelectPageCheckbox } from './select-page-checkbox.vue';
 export { default as SelectRowCheckbox } from './select-row-checkbox.vue';
 export { default as SortIcon } from './sort-icon.vue';
-export { CELL, forwardToRowLink, ROW, ROWS, sameRow, useRows, type RowState, type RowsContext } from './context';
+export { forwardToRowLink, ROW, ROWS, sameRow, useRows, type RowState, type RowsContext } from './context';
