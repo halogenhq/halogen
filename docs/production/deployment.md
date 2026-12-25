@@ -269,6 +269,7 @@ If you replace your servers one by one, two versions answer behind one address f
 
 To avoid this, pause the panel until every server has the same version. If you can't pause it:
 
+- Keep the scripts of the last release within reach. A CDN or a disk that your servers share may keep the files of both releases in `/vendor/halogen-…/assets/`, since a changed file has another name.
 - Keep each visitor on one server with your load balancer's sticky sessions, or move all traffic to the updated servers at once.
 - Migrate the database first, and only add to it. Remove a column in a later release, once no server reads it.
 - Restart the workers last. The queue may still hold a job from the old version, so don't rename what it reads in the same release.

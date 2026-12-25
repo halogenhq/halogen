@@ -161,7 +161,8 @@ func (b RendererBundle) Serve(app *laravel.Registrar) {
 			} else {
 				var err error
 				if contents, err = fs.ReadFile(b.Assets, name); err != nil {
-					return web.Abort(http.StatusNotFound)
+					// Another server may have the file while a release goes out, or this one once it's up to date.
+					return web.Abort(http.StatusNotFound).WithHeader("Cache-Control", "no-store")
 				}
 			}
 			versioned, _ := url.Parse(view.VendorAsset(req, namespace, name))

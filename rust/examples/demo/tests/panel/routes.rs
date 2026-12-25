@@ -129,7 +129,8 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
         .assert_header_missing("content-encoding");
     app.get("/vendor/halogen-react/assets/missing.js")
         .await
-        .assert_not_found();
+        .assert_not_found()
+        .assert_header("cache-control", "no-store");
     app.get("/vendor/halogen-react/assets/..%2F..%2FCargo.toml")
         .await
         .assert_not_found();

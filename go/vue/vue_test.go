@@ -193,7 +193,7 @@ func TestTheHashedChunksAreCachedForGoodWithNoID(t *testing.T) {
 	if cache := response.Header.Get("Cache-Control"); cache != "public, max-age=31536000, immutable" {
 		t.Errorf("the chunk %s is cached as %q, not for good", chunks[0].Name(), cache)
 	}
-	if cache := client.Get("/vendor/" + vue.Namespace + "/assets/missing.js").Header.Get("Cache-Control"); strings.Contains(cache, "immutable") {
+	if cache := client.Get("/vendor/" + vue.Namespace + "/assets/missing.js").Header.Get("Cache-Control"); cache != "no-store" {
 		t.Errorf("a chunk that the bundle doesn't hold is cached as %q", cache)
 	}
 }
