@@ -104,6 +104,12 @@ You may set a lower limit using the `CountLimit` method on the [table](../tables
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-2]{meta='title="admin/customers.go"'}
 :::
 
+:::php
+You may set a lower limit using the `countLimit` method on the [table](../tables/index.md). It applies to both numbers:
+
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-2]{meta='title="app/Admin/CustomerResource.php"'}
+:::
+
 If an order leaves the **Pending** tab while it's open, it has no position, but the user can still move to the records around it. :rust[For named sorts and searches ordered by relevance, they can only move through the first 1,000 records.]:go[For named sorts and searches ordered by relevance, they can only move through the first 1,000 records.]:php[For searches ordered by relevance, sorts with a function of your own and orders that the `query` method sets, they can only move through the first 1,000 records.]
 
 ### Hiding the navigation buttons
@@ -128,5 +134,5 @@ These methods control how your team reads a record.
 | Header | `view_header_actions` | `ViewHeaderActions` | `viewHeaderActions` | Choose the buttons above the record. |
 | Link | `add_url`, `UrlAction::new`, `url_with`, `open_url_in_new_tab` | `NewURLAction`, `URLFunc`, `OpenURLInNewTab` | `UrlAction`, `urlUsing`, `openUrlInNewTab` | Open a link built from the record. |
 | Row | `record_actions`, `add_with::<ViewAction>`, `in_modal` | `RecordActions`, `NewViewAction`, `InModal` | `recordActions`, `ViewAction`, `inModal` | Open View over the list. |
-| Position | `count_limit` | `CountLimit` | | Limit how far the table counts. |
+| Position | `count_limit` | `CountLimit` | `countLimit` | Limit how far the table counts. |
 | Navigation | `without_record_navigation` | `WithoutRecordNavigation` | `hasRecordNavigation` | Remove both buttons and their shortcuts. |
