@@ -5,6 +5,20 @@
 //
 // An action's ID comes from its type's name by the contract's naming rule,
 // Publish's "publish", unless its definition names one.
+//
+// The actions, by where they run:
+//
+//   - On one record: [NewRecordAction], beside [NewViewAction], [NewEditAction], [NewReplicateAction],
+//     [NewDeleteAction], [NewRestoreAction] and [NewForceDeleteAction].
+//   - On the selected records: [NewBulkAction] and [NewBulkCollectionAction], beside [NewDeleteBulkAction],
+//     [NewRestoreBulkAction], [NewForceDeleteBulkAction] and [NewExportBulkAction].
+//   - On a resource: [NewResourceAction], beside [NewCreateAction], [NewExportAction] and [NewImportAction].
+//   - On a page: [NewPageAction].
+//   - On a relation: [NewAttachAction], [NewDetachAction], [NewAssociateAction], [NewDissociateAction],
+//     [NewDetachBulkAction] and [NewDissociateBulkAction].
+//   - In a form: [NewFormAction] and [NewSaveSectionAction].
+//   - In the browser alone: [NewURLAction], [NewResourceURLAction], [NewSetClientAction] and [NewCopyClientAction].
+//   - In a menu: [NewActionGroup].
 package action
 
 import (
@@ -52,7 +66,7 @@ type RecordAction[M, U, I any] struct {
 //	action.NewRecordAction(Feature{}).Badge().Color(schema.ColorInfo)
 func NewRecordAction[M, U, I any](action Record[M, U, I]) *RecordAction[M, U, I] {
 	a := &RecordAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -118,7 +132,7 @@ type BulkAction[M, U, I any] struct {
 // NewBulkAction returns the bulk action that action declares.
 func NewBulkAction[M, U, I any](action Bulk[M, U, I]) *BulkAction[M, U, I] {
 	a := &BulkAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -190,7 +204,7 @@ type FormAction[M, U any] struct {
 // NewFormAction returns the form action that action declares.
 func NewFormAction[M, U any](action Form[M, U]) *FormAction[M, U] {
 	a := &FormAction[M, U]{action: action}
-	a.formActionBinding = a.bindFormAction
+	a.formActionBinding = bind.PlacedWith(a.bindFormAction)
 
 	return a
 }

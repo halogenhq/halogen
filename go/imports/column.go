@@ -6,11 +6,13 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 )
 
 // Column is a column that an import writes, which the dialog maps to a
 // column of the file.
 type Column struct {
+	site        callsite.Site
 	ptr         any
 	related     string
 	label       i18n.Label
@@ -34,7 +36,7 @@ type Column struct {
 // which no column holds, whose value reads the cell itself through
 // form.RelatedImporter.
 func NewColumn[V any](field *V) *Column {
-	return &Column{ptr: field}
+	return &Column{site: callsite.Here(), ptr: field}
 }
 
 // NewRelationshipColumn returns a column that writes the key of the record
@@ -46,7 +48,7 @@ func NewColumn[V any](field *V) *Column {
 // The column is named after the relationship's foreign key, category_id,
 // which a field of the form writes.
 func NewRelationshipColumn[V any](relation *V, title string) *Column {
-	return &Column{ptr: relation, related: title}
+	return &Column{site: callsite.Here(), ptr: relation, related: title}
 }
 
 // Label sets the column's label, which the dialog matches the file's headers

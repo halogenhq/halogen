@@ -55,7 +55,7 @@ Run `laravel migrate`, then pass the client model to the panel's `oauth` method:
 :::
 
 :::go
-Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the common prefix of the tables to `ai.NewOAuthServer`, and the result to the panel's `OAuth` method:
+Run `laravel migrate`, then pass the common prefix of the tables to `ai.NewOAuthServer`, and the result to the panel's `OAuth` method:
 :::
 
 ::include[../../rust/examples/shop/src/models/oauth_client.rs#integrations/oauth/2]{meta='title="src/models/oauth_client.rs"'}
@@ -263,6 +263,6 @@ The app gets a token for one hour and no refresh token. It asks the provider aga
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | OAuth | `Panel::oauth` | `Panel.OAuth`, `ai.NewOAuthServer` | `Panel::oauth`, `OAuthServer::make` | Lets users connect apps, and sets where they are kept. |
-| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | None | None | Lists and disconnects the apps of a user in code. |
+| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | | | Lists and disconnects the apps of a user in code. |
 | Registration | `Panel::dynamic_client_registration` | `OAuthServer.DynamicClientRegistration` | `OAuthServer::dynamicClientRegistration` | Lets apps register themselves. Off by default. |
 | Company login | `EnterpriseAuthorization` | The `HALOGEN_MCP_IDP_` settings | `OAuthServer::identityProvider`, `IdentityProvider::make` | Connects apps for everyone at a company. |

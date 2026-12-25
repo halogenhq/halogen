@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Relations;
 
-use Docs\Models\Supplier;
+use App\Models\Supplier;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;

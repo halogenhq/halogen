@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Relations;
 
-use Docs\Models\Teammate;
+use App\Models\Teammate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;

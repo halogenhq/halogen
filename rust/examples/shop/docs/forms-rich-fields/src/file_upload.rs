@@ -1,15 +1,27 @@
 //! The samples of docs/forms/file-upload.md.
 
 pub mod usage {
-    use crate::models::Product;
+    //#region forms/file-upload/1
     use halogen::form::{FileUpload, Form};
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/file-upload/1
-            FileUpload::new(Product::manual),
-            //#endregion forms/file-upload/1
-        ))
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((FileUpload::new(Product::manual),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name),))
+        }
     }
+    //#endregion forms/file-upload/1
 }
 
 pub mod list {

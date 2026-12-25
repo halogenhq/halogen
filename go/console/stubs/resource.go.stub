@@ -30,17 +30,21 @@ func {{.Function}}() *Resource[models.{{.Model}}] {
 			Update:  each,
 			Delete:  each,
 		}).
-		Form(func(p *models.{{.Model}}) *form.Form {
-			return form.New({{range .Fields}}
-				{{.}},{{end}}
-			)
-		}).
-		Table(func(p *models.{{.Model}}) *table.Table {
-			return table.New({{range .Columns}}
-				{{.}},{{end}}
-			){{if .Filters}}.Filters({{range .Filters}}
-				{{.}},{{end}}
-			){{end}}
-		}){{if .Managers}}.
+		Form({{.Var}}Form).
+		Table({{.Var}}Table){{if .Managers}}.
 		RelationManagers({{range $i, $m := .Managers}}{{if $i}}, {{end}}{{$m}}{{end}}){{end}}
+}
+
+func {{.Var}}Form(p *models.{{.Model}}) *form.Form {
+	return form.New({{range .Fields}}
+		{{.}},{{end}}
+	)
+}
+
+func {{.Var}}Table(p *models.{{.Model}}) *table.Table {
+	return table.New({{range .Columns}}
+		{{.}},{{end}}
+	){{if .Filters}}.Filters({{range .Filters}}
+		{{.}},{{end}}
+	){{end}}
 }

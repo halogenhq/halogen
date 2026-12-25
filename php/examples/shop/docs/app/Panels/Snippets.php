@@ -16,7 +16,7 @@ final class Snippets
     {
         return Panel::make('warehouse')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/multiple-panels-5
             ->domain('warehouse.example.com')
             ->path('/');
@@ -27,7 +27,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/home-url
             ->homeUrl('https://shop.example.com');
         // #endregion panels/index/home-url
@@ -37,7 +37,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/multiple-panels-4
             ->resources([OrderResource::class])
             ->navigationItems([
@@ -53,7 +53,7 @@ final class Snippets
     {
         return Panel::make('warehouse')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/multiple-panels-7
             ->pages([RatesPage::class]);
         // #endregion panels/index/multiple-panels-7
@@ -63,7 +63,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/middleware-2
             ->middleware([ServerTiming::class]);
         // #endregion panels/index/middleware-2
@@ -73,7 +73,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/middleware-3
             ->middleware(['cache.headers:private;no_cache'])
             ->authMiddleware(['cache.headers:private;no_store']);
@@ -84,7 +84,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/errors-1
             ->errorNotification(
                 413,
@@ -98,7 +98,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/without-error-notifications
             ->withoutErrorNotifications();
         // #endregion panels/index/without-error-notifications
@@ -108,7 +108,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/errors-3
             ->translations('en', resource_path('messages/en.json'));
         // #endregion panels/index/errors-3

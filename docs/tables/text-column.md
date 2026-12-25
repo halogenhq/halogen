@@ -18,11 +18,11 @@ api:
 
 A text column shows a value from each record. For example, to show the order number, pass it to :rust[`TextColumn::new`]:go[`table.NewTextColumn`]:php[`TextColumn::make`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/1]{meta='preview="A Number column with orders 10263, 10264 and 10265."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/1]{meta='title="src/admin/resources/orders.rs" preview="A Number column with orders 10263, 10264 and 10265."'}
 
-::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/1]{meta='title="admin/columns.go"'}
+::include[../../go/examples/shop/docs/tables/text-column/admin/resource.go#tables/text-column/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/TextColumn/OrderResource.php#tables/text-column/1]{meta='title="app/Admin/OrderResource.php"'}
 
 You may change how the value looks without changing what you store. For example, a status can appear as a badge and a total as an amount in dollars.
 
@@ -268,7 +268,7 @@ error[E0277]: a date component can't show a column of type `String`
 When the panel registers, Halogen reports:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the number column, whose type is string, shows a date, which only a time.Time or a date.Date column holds
+laravel: the package *halogen.Panel[shop/models.User]: admin/columns.go:26: halogen: the admin panel's orders resource: its table: the number column, whose type is string, shows a date, which only a time.Time or a date.Date column holds
 ```
 :::
 

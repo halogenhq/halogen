@@ -7,8 +7,8 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-type textCleaning[F any] struct {
-	self  F
+type textCleaning[Self any] struct {
+	self  Self
 	trim  *bool
 	strip []string
 }
@@ -16,7 +16,7 @@ type textCleaning[F any] struct {
 // Trim removes the whitespace at the start and end of the text before the
 // form validates it, which a text field does unless its panel's
 // FormDefaults say WithoutTrim.
-func (c *textCleaning[F]) Trim() F {
+func (c *textCleaning[Self]) Trim() Self {
 	c.trim = new(true)
 
 	return c.self
@@ -24,7 +24,7 @@ func (c *textCleaning[F]) Trim() F {
 
 // WithoutTrim keeps the whitespace at the start and end of the text,
 // whatever the panel's FormDefaults say.
-func (c *textCleaning[F]) WithoutTrim() F {
+func (c *textCleaning[Self]) WithoutTrim() Self {
 	c.trim = new(false)
 
 	return c.self
@@ -33,14 +33,14 @@ func (c *textCleaning[F]) WithoutTrim() F {
 // StripCharacters removes each of characters from the text before the form
 // validates it, and before it trims, as in StripCharacters(",", " ") for a
 // number typed with separators. Each call adds to the earlier ones.
-func (c *textCleaning[F]) StripCharacters(characters ...string) F {
+func (c *textCleaning[Self]) StripCharacters(characters ...string) Self {
 	c.strip = append(c.strip, characters...)
 
 	return c.self
 }
 
 // A password keeps the whitespace at its ends, and a nullable column's text that nothing is left of is nil.
-func (c *textCleaning[F]) cleaner(nullable, password bool) func(ctx context.Context, value any) any {
+func (c *textCleaning[Self]) cleaner(nullable, password bool) func(ctx context.Context, value any) any {
 	if (password || (c.trim != nil && !*c.trim)) && len(c.strip) == 0 {
 		return nil
 	}

@@ -335,7 +335,7 @@ These methods build the overview.
 |---|---|---|---|---|
 | Overview | `StatsOverviewWidget::new` | `NewStatsOverview` | `StatsOverview::make` | Shows the stats, in order. |
 | Empty state | `empty_state` | `EmptyState` | `emptyState` | Takes the place of an overview without stats. |
-| Schema | None | `Schema` | | Returns the overview as the browser receives it, for a test. |
+| Schema | | `Schema` | | Returns the overview as the browser receives it, for a test. |
 | Empty state's parts | `EmptyState::new`, `description`, `icon`, `action` | `NewEmptyState`, `Description`, `Icon`, `Action` | `EmptyState::make`, `description`, `icon`, `action` | Set its heading, text, icon and button. |
 
 ### Reading a figure

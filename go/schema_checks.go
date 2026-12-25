@@ -1,8 +1,10 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -12,19 +14,22 @@ import (
 	"sync"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/enums"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
 type declaredSchema struct {
+	site  callsite.Site
 	owner string
 	value any
 }
 
 func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
-	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
+	declared := []declaredSchema{{p.site, fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
-		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label.English()), group.Schema(context.Background())})
+		declared = append(declared, declaredSchema{p.site, fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label.English()), group.Schema(context.Background())})
 	}
 	for i, resource := range p.resources {
 		if !booted[resource] {
@@ -32,10 +37,10 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
-		declared = append(declared, declaredSchema{owner, resource.declaredSchema()}, navigationIcons(owner, resource.navigation.icon, resource.navigation.active))
+		declared = append(declared, declaredSchema{resource.site, owner, resource.declaredSchema()}, navigationIcons(resource.site, owner, resource.navigation.icon, resource.navigation.active))
 		for _, list := range resource.resolved.lensLists {
 			owner := list.lensOwner(owner)
-			declared = append(declared, declaredSchema{owner, list.resolved.declared.Table}, navigationIcons(owner, list.lens.icon, ""))
+			declared = append(declared, declaredSchema{list.site, owner, list.resolved.declared.Table}, navigationIcons(list.site, owner, list.lens.icon, ""))
 		}
 		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
@@ -43,33 +48,117 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 				continue
 			}
 			if inner := entry.manager.unbound(related); inner != nil {
-				declared = append(declared, declaredSchema{owner + "'s " + entry.manager.name() + " relation manager", inner.declaredSchema()})
+				declared = append(declared, declaredSchema{entry.manager.site, owner + "'s " + entry.manager.name() + " relation manager", inner.declaredSchema()})
 			}
 		}
 	}
 	for _, page := range p.pages {
 		owner := p.owner(page.path()+" page", "")
-		declared = append(declared, declaredSchema{owner, page.declared}, navigationIcons(owner, page.navigation.icon, ""))
+		declared = append(declared, declaredSchema{page.site, owner, page.declared}, navigationIcons(page.site, owner, page.navigation.icon, ""))
 	}
 	for _, page := range p.customPages {
-		declared = append(declared, navigationIcons(p.owner(page.slug+" page", ""), page.navigation.icon, page.navigation.active))
+		declared = append(declared, navigationIcons(page.site, p.owner(page.slug+" page", ""), page.navigation.icon, page.navigation.active))
 	}
 	for _, dashboard := range p.dashboards {
 		owner := p.owner(dashboardName(dashboard), "")
-		declared = append(declared, declaredSchema{owner, dashboard.form.Schema}, navigationIcons(owner, dashboard.navigationIcon, ""))
+		declared = append(declared, declaredSchema{dashboard.site, owner, dashboard.form.Schema}, navigationIcons(dashboard.site, owner, dashboard.navigationIcon, ""))
 	}
 	for _, cluster := range p.clusters() {
-		declared = append(declared, navigationIcons(p.owner(cluster.slug+" cluster", ""), cluster.icon, ""))
+		declared = append(declared, navigationIcons(cluster.site, p.owner(cluster.slug+" cluster", ""), cluster.icon, ""))
 	}
 	for _, set := range p.look.iconSets {
-		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's icon set %s", p.id, set.id), schema.Panel{Icons: set.icons}})
+		declared = append(declared, declaredSchema{p.site, fmt.Sprintf("the %s panel's icon set %s", p.id, set.id), schema.Panel{Icons: set.icons}})
 	}
 
 	return declared
 }
 
-func navigationIcons(owner string, icon, active schema.Icon) declaredSchema {
-	return declaredSchema{owner, schema.NavigationItem{Icon: icon, ActiveIcon: active}}
+func navigationIcons(site callsite.Site, owner string, icon, active schema.Icon) declaredSchema {
+	return declaredSchema{site, owner, schema.NavigationItem{Icon: icon, ActiveIcon: active}}
+}
+
+// What else holds enums: the settings that no part's schema shows until a request, the actions and the widgets.
+func (p *panel) declaredSettings(booted map[*resource]bool) []declaredSchema {
+	look := schema.Panel{
+		DefaultThemeMode: p.look.defaultMode, NotificationsPosition: p.notifications.toasts,
+		DatabaseNotifications: &schema.DatabaseNotifications{Position: p.notifications.position},
+	}
+	if p.look.sidebar != nil {
+		look.Sidebar = p.look.sidebar.schema
+	}
+	declared := []declaredSchema{{p.site, fmt.Sprintf("the %s panel", p.id), look}}
+	for _, part := range p.partsOf(booted) {
+		for _, item := range part.actions {
+			declared = append(declared, actionSchemas(p.site, part.owner, item)...)
+		}
+	}
+	for _, item := range slices.Concat(slices.Concat(p.shell.menu...), p.tenantOptions.menuItems) {
+		if action := cmp.Or(p.shell.menuActions[item], p.tenantOptions.menuActions[item]); action != nil {
+			declared = append(declared, actionSchemas(item.Site, p.owner("menu", ""), bind.ActionItem{Action: action})...)
+		}
+	}
+	for i, hook := range p.renderHooks {
+		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i)
+		declared = append(declared, declaredSchema{hook.site, p.owner("render hook of "+hook.item.Component, plugin), hook.item})
+	}
+	placed := func(owner string, widgets []bind.Widget) {
+		for _, widget := range widgets {
+			declared = append(declared, declaredSchema{widget.Site, owner + "'s " + widget.Name + " widget", schema.Widget{ColumnSpan: widget.ColumnSpan, VisibleFrom: widget.VisibleFrom}})
+		}
+	}
+	for i, resource := range p.resources {
+		if booted[resource] {
+			header, footer := resource.placedWidgets()
+			owner := p.owner(resource.Labels().Slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
+			placed(owner, slices.Concat(header, footer))
+		}
+	}
+	for _, page := range p.pages {
+		owner := p.owner(page.path()+" page", "")
+		declared = append(declared, declaredSchema{page.site, owner, page.maxContentWidth})
+		placed(owner, slices.Concat(page.boundWidgets[0], page.boundWidgets[1]))
+	}
+	for _, page := range p.customPages {
+		declared = append(declared, declaredSchema{page.site, p.owner(page.slug+" page", ""), page.width})
+	}
+	for _, dashboard := range p.dashboards {
+		owner := p.owner(dashboardName(dashboard), "")
+		declared = append(declared, declaredSchema{dashboard.site, owner, dashboard.columns})
+		placed(owner, dashboard.boundWidgets)
+	}
+	placed(fmt.Sprintf("the %s panel", p.id), p.boundWidgets)
+
+	return declared
+}
+
+func actionSchemas(site callsite.Site, owner string, item bind.ActionItem) []declaredSchema {
+	if item.Group != nil {
+		declared := []declaredSchema{{site, owner, item.Group.Schema}}
+		for _, item := range item.Group.Items {
+			declared = append(declared, actionSchemas(site, owner, item)...)
+		}
+
+		return declared
+	}
+	if item.Action == nil {
+		return nil
+	}
+	named := fmt.Sprintf("%s: the %s action", owner, item.Action.Schema.Name)
+	declared := []declaredSchema{{item.Action.Site, named, item.Action.Schema}}
+	for _, footer := range item.Action.Footers {
+		declared = append(declared, declaredSchema{footer.Site, named, footer.Schema})
+	}
+
+	return declared
+}
+
+func (p *panel) enumProblems(booted map[*resource]bool) []error {
+	var problems []error
+	for _, declared := range slices.Concat(p.declaredSchemas(booted), p.declaredSettings(booted)) {
+		problems = append(problems, declared.site.At(callsite.Within("halogen: "+declared.owner, errors.Join(enums.In(declared.value)...))))
+	}
+
+	return problems
 }
 
 func dashboardName(dashboard *dashboard) string {
@@ -118,18 +207,18 @@ func (p *panel) schemaProblems(booted map[*resource]bool) []error {
 			switch {
 			case !custom || slices.Contains(registered, name):
 			case !names.IsKebab(name):
-				problems = append(problems, fmt.Errorf("halogen: %s names the color %s, whose name isn't in kebab case: name it with schema.CustomColor, such as schema.CustomColor(\"teal\")", declared.owner, color))
+				problems = append(problems, declared.site.At(fmt.Errorf("halogen: %s names the color %s, whose name isn't in kebab case: name it with schema.CustomColor, such as schema.CustomColor(\"teal\")", declared.owner, color)))
 			default:
-				problems = append(problems, fmt.Errorf("halogen: %s names the color %s, which the panel doesn't register: add it to the panel's colors, as NewColors().Register(%q, \"#0d9488\")", declared.owner, name, name))
+				problems = append(problems, declared.site.At(fmt.Errorf("halogen: %s names the color %s, which the panel doesn't register: add it to the panel's colors, as NewColors().Register(%q, \"#0d9488\")", declared.owner, name, name)))
 			}
 		}
 		for _, icon := range slices.Sorted(maps.Keys(icons)) {
 			name, custom := strings.CutPrefix(icon, "custom:")
 			switch {
 			case custom && !names.IsKebab(name):
-				problems = append(problems, fmt.Errorf("halogen: %s names the custom icon %q, whose name isn't in kebab case: name it with schema.CustomIcon, such as schema.CustomIcon(\"shop-mark\")", declared.owner, name))
+				problems = append(problems, declared.site.At(fmt.Errorf("halogen: %s names the custom icon %q, whose name isn't in kebab case: name it with schema.CustomIcon, such as schema.CustomIcon(\"shop-mark\")", declared.owner, name)))
 			case !custom && !slices.Contains(lucide, icon):
-				problems = append(problems, fmt.Errorf("halogen: %s names the icon %q, which isn't one of Lucide %s's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon", declared.owner, icon, schema.LucideVersion))
+				problems = append(problems, declared.site.At(fmt.Errorf("halogen: %s names the icon %q, which isn't one of Lucide %s's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon", declared.owner, icon, schema.LucideVersion)))
 			}
 		}
 	}
@@ -384,7 +473,7 @@ func (p *panel) modalProblems(owner string, actions []*bind.Action) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers", owner, action.Schema.Name, field.Field.Column, field.Related))
 		}
 		for _, problem := range narrowingProblems(action.Inputs, p.users.Type()) {
-			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's modal: %w", owner, action.Schema.Name, problem))
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: %s: the %s action's modal", owner, action.Schema.Name), problem))
 		}
 		problems = append(problems, p.modalProblems(owner, action.Footers)...)
 	}

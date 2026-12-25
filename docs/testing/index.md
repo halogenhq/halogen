@@ -1,5 +1,5 @@
 ---
-title: Getting Started
+title: Testing
 description: Set up a test database, open a page as each role and check your whole panel with a few lines.
 type: how-to
 related:

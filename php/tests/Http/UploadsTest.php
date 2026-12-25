@@ -473,7 +473,7 @@ it('refuses to boot with uploads that wait where anyone reads them', function (s
     config(['filesystems.default' => $disk]);
     $panel = (new ReadingPanelProvider(app()))->panel()->definition();
 
-    expect(fn () => app(Declarations::class)->check([new PaperResource, new BinderResource], filesDisk: $panel->filesDisk))->toThrow(InvalidDeclarations::class, $problem);
+    expect(fn () => app(Declarations::class)->check([new PaperResource, new BinderResource], $panel))->toThrow(InvalidDeclarations::class, $problem);
 })->with([['public', 'a public disk'], ['nowhere', 'a disk that the application lacks']]);
 
 it('boots the panels of files', function () {

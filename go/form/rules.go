@@ -86,7 +86,7 @@ const (
 
 // ValidationAttribute names the field attribute, in its validation messages,
 // rather than by its label, as in "The post title field is required."
-func (f *field[F]) ValidationAttribute[T i18n.Words](attribute T) F {
+func (f *field[Self]) ValidationAttribute[T i18n.Words](attribute T) Self {
 	f.attribute = new(i18n.LabelOf(attribute))
 
 	return f.self
@@ -96,7 +96,7 @@ func (f *field[F]) ValidationAttribute[T i18n.Words](attribute T) F {
 // :attribute:
 //
 //	form.NewTextInput(&c.Name).Unique().ValidationMessage(form.RuleKindUnique, "Another section already has this :attribute.")
-func (f *field[F]) ValidationMessage[T i18n.Words](kind RuleKind, message T) F {
+func (f *field[Self]) ValidationMessage[T i18n.Words](kind RuleKind, message T) Self {
 	f.messages = maps.Clone(f.messages)
 	if f.messages == nil {
 		f.messages = map[string]i18n.Label{}
@@ -112,12 +112,12 @@ func (f *field[F]) ValidationMessage[T i18n.Words](kind RuleKind, message T) F {
 // tenants, it checks the request's tenant's records alone when a resource
 // of the panel that tenants own keeps M's records, as that resource's own
 // Unique does.
-func (f *field[F]) UniqueIn[M, V any](column func(*M) *V) F {
+func (f *field[Self]) UniqueIn[M, V any](column func(*M) *V) Self {
 	return f.UniqueInWhere(column, nil)
 }
 
 // UniqueInWhere limits UniqueIn to the records kept by scope.
-func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model.Builder[M]) *model.Builder[M]) F {
+func (f *field[Self]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model.Builder[M]) *model.Builder[M]) Self {
 	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
 		probe, p := bind.NewProbe[M]()
 		field, err := probe.Resolve(column(p))
@@ -147,7 +147,7 @@ func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model
 //	form.NewTextInput(&c.Name).UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 //		return query.WhereNull("parent_id")
 //	})
-func (f *field[F]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model.Builder[M]) F {
+func (f *field[Self]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model.Builder[M]) Self {
 	f.unique = true
 	f.uniqueWhere, f.uniqueIn = rows.Narrowed(scope), reflect.TypeFor[M]()
 
@@ -155,12 +155,12 @@ func (f *field[F]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model
 }
 
 // ExistsIn requires a value that a record of R holds in column.
-func (f *field[F]) ExistsIn[R, V any](column func(*R) *V) F {
+func (f *field[Self]) ExistsIn[R, V any](column func(*R) *V) Self {
 	return f.ExistsInWhere(column, nil)
 }
 
 // ExistsInWhere limits ExistsIn to the records kept by scope.
-func (f *field[F]) ExistsInWhere[R, V any](column func(*R) *V, scope func(*model.Builder[R]) *model.Builder[R]) F {
+func (f *field[Self]) ExistsInWhere[R, V any](column func(*R) *V, scope func(*model.Builder[R]) *model.Builder[R]) Self {
 	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
 		probe, p := bind.NewProbe[R]()
 		field, err := probe.Resolve(column(p))
@@ -192,36 +192,36 @@ func existsIn[R any](column string, scope func(*model.Builder[R]) *model.Builder
 // RequiredWhen(form.Field(other).Eq(value)) does, in the browser and on the
 // server. Any of the field's RequiredIf, RequiredUnless, RequiredWith,
 // RequiredWithout and RequiredIfAccepted requires it.
-func (f *field[F]) RequiredIf[V any](other *V, value any) F {
+func (f *field[Self]) RequiredIf[V any](other *V, value any) Self {
 	return f.addRequiredWhen(Field(other).Eq(value))
 }
 
 // RequiredUnless requires a value unless other's field holds value.
-func (f *field[F]) RequiredUnless[V any](other *V, value any) F {
+func (f *field[Self]) RequiredUnless[V any](other *V, value any) Self {
 	return f.addRequiredWhen(Field(other).Eq(value).Not())
 }
 
 // RequiredWith requires a value while other's field is filled, as Laravel's
 // required_with does.
-func (f *field[F]) RequiredWith[V any](other *V) F {
+func (f *field[Self]) RequiredWith[V any](other *V) Self {
 	return f.addRequiredWhen(Field(other).Filled())
 }
 
 // RequiredWithout requires a value while other's field is blank, as
 // Laravel's required_without does.
-func (f *field[F]) RequiredWithout[V any](other *V) F {
+func (f *field[Self]) RequiredWithout[V any](other *V) Self {
 	return f.addRequiredWhen(Field(other).Blank())
 }
 
 // RequiredIfAccepted requires a value while other's switch or checkbox is
 // on, as Laravel's required_if_accepted does.
-func (f *field[F]) RequiredIfAccepted(other *bool) F {
+func (f *field[Self]) RequiredIfAccepted(other *bool) Self {
 	return f.addRequiredWhen(Field(other).IsTrue())
 }
 
 // Prohibited requires the field to be left empty, as Laravel's prohibited
 // does.
-func (f *field[F]) Prohibited() F {
+func (f *field[Self]) Prohibited() Self {
 	f.rules = append(f.rules, otherRule{name: string(RuleKindProhibited), fails: func(field, _ validation.Field) bool {
 		return !field.Empty()
 	}})
@@ -231,7 +231,7 @@ func (f *field[F]) Prohibited() F {
 
 // ProhibitedIf requires the field to be left empty while other's field holds
 // value.
-func (f *field[F]) ProhibitedIf[V any](other *V, value any) F {
+func (f *field[Self]) ProhibitedIf[V any](other *V, value any) Self {
 	return f.ruleOver(other, string(RuleKindProhibitedIf), value, func(field, other validation.Field) bool {
 		return !field.Empty() && sameValue(other.Value, value)
 	})
@@ -239,7 +239,7 @@ func (f *field[F]) ProhibitedIf[V any](other *V, value any) F {
 
 // ProhibitedUnless requires the field to be left empty unless other's field
 // holds value.
-func (f *field[F]) ProhibitedUnless[V any](other *V, value any) F {
+func (f *field[Self]) ProhibitedUnless[V any](other *V, value any) Self {
 	return f.ruleOver(other, string(RuleKindProhibitedUnless), value, func(field, other validation.Field) bool {
 		return !field.Empty() && !sameValue(other.Value, value)
 	})
@@ -247,7 +247,7 @@ func (f *field[F]) ProhibitedUnless[V any](other *V, value any) F {
 
 // Prohibits requires other's field to be left empty while this one is
 // filled. Each call adds a field.
-func (f *field[F]) Prohibits[V any](other *V) F {
+func (f *field[Self]) Prohibits[V any](other *V) Self {
 	return f.ruleOver(other, string(RuleKindProhibits), nil, func(field, other validation.Field) bool {
 		return !field.Empty() && !other.Empty()
 	})
@@ -327,7 +327,7 @@ func isNumber(t reflect.Type) bool {
 }
 
 // Same requires the value of other's field.
-func (f *field[F]) Same[V any](other *V) F {
+func (f *field[Self]) Same[V any](other *V) Self {
 	return f.ruleOver(other, string(RuleKindSame), nil, func(field, other validation.Field) bool {
 		return !sameValue(field.Value, other.Value)
 	})
@@ -335,13 +335,13 @@ func (f *field[F]) Same[V any](other *V) F {
 
 // Different requires a value other than other's field's, which a blank
 // other field leaves free.
-func (f *field[F]) Different[V any](other *V) F {
+func (f *field[Self]) Different[V any](other *V) Self {
 	return f.ruleOver(other, string(RuleKindDifferent), nil, func(field, other validation.Field) bool {
 		return other.Present && sameValue(field.Value, other.Value)
 	})
 }
 
-func (f *field[F]) ruleOver(other any, name string, value any, fails func(field, other validation.Field) bool) F {
+func (f *field[Self]) ruleOver(other any, name string, value any, fails func(field, other validation.Field) bool) Self {
 	f.columnRules = append(f.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
 		column, err := probe.Resolve(other)
 		if err != nil {

@@ -27,7 +27,7 @@ type peekBinding = bind.PeekBinding
 //	})
 func NewPeek(fields ...any) *Peek {
 	p := &Peek{}
-	p.peekBinding = p.bindPeek
+	p.peekBinding = bind.Placed(p.bindPeek)
 
 	return p.Entries(fields...)
 }

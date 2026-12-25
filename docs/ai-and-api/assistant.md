@@ -48,7 +48,7 @@ You get the models and their migrations. Run `laravel migrate`, then pass the co
 laravel halogen:install --assistant
 ```
 
-You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then create the store with the name of its table and pass it to the panel's `Conversations` method:
+You get the migrations. Run `laravel migrate`, then create the store with the name of its table and pass it to the panel's `Conversations` method:
 ::::
 
 ::::php
@@ -374,15 +374,15 @@ To fall back to a second provider, call it when the first one fails to start wit
 :::
 
 :::php
-Implement `StepTextGateway`. Yield a `TextDelta` for each piece of text, then return a `StepResponse` with the whole text, the tool calls and the tokens. Register the gateway as a driver, and add a provider with this driver to `config/ai.php`:
+Implement `StepTextGateway`. Yield a `TextDelta` for each piece of text, then return a `StepResponse` with the whole text, the tool calls and the tokens. Then register the gateway as a driver in a service provider, which `php artisan make:provider PausedServiceProvider` creates. Add a provider with this driver to `config/ai.php`:
 :::
 
-::include[../../php/examples/shop/docs/app/Integrations/Assistant/PausedServiceProvider.php#integrations/assistant/providers-provider-of-your-own]{meta='title="app/Providers/AppServiceProvider.php"'}
+::include[../../php/examples/shop/docs/app/Integrations/Assistant/PausedServiceProvider.php#integrations/assistant/providers-provider-of-your-own]{meta='title="app/Providers/PausedServiceProvider.php"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Assistant/config/ai.php#integrations/assistant/providers-provider-of-your-own]{meta='title="config/ai.php"'}
 
 :::php
-Then name it with `provider('paused')`.
+To use it, name it with `provider('paused')`.
 :::
 
 ## Available methods

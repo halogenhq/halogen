@@ -40,7 +40,7 @@ type PanelAction[U, I any] struct {
 // NewPanelAction returns the panel's action that action declares.
 func NewPanelAction[U, I any](action Panel[U, I]) *PanelAction[U, I] {
 	a := &PanelAction[U, I]{action: action}
-	a.trigger.self, a.modal.self, a.panelActionBinding = a, a, a.bindPanelAction
+	a.trigger.self, a.modal.self, a.panelActionBinding = a, a, bind.Placed(a.bindPanelAction)
 
 	return a
 }

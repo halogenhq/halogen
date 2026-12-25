@@ -15,7 +15,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/toasts-3
             ->notificationsPosition(NotificationsPosition::TopCenter);
         // #endregion panels/notifications/toasts-3
@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/database-3
             ->databaseNotifications();
         // #endregion panels/notifications/database-3
@@ -35,7 +35,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/database-10
             ->databaseNotifications()
             ->databaseNotificationsPollingInterval(60);
@@ -46,7 +46,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/without-polling
             ->databaseNotifications()
             ->withoutDatabaseNotificationsPolling();
@@ -57,7 +57,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/database-11
             ->databaseNotifications()
             ->databaseNotificationsPosition(DatabaseNotificationsPosition::Sidebar);

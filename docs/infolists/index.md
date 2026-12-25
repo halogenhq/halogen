@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Infolists
 description: Choose what your team reads on a record's View page, in a confirmation or beside the fields of a form.
 type: explanation
 related:

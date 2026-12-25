@@ -2,6 +2,7 @@ package tests
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
@@ -22,7 +23,7 @@ func TestTheBootRefusesASignUpWithoutTheLogin(t *testing.T) {
 		func(context.Context, nameOnly, string) (*models.User, error) { return nil, nil })
 	err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Registration(page).Check()
 	const want = "halogen: registration: add the login field email to the registration form"
-	if err == nil || err.Error() != want {
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("the boot error is %v, want %s", err, want)
 	}
 }

@@ -29,7 +29,7 @@ final class DashboardMakeCommand extends GeneratorCommand
         }
         $dashboard = $this->qualifyClass($this->getNameInput());
         $this->components->bulletList([
-            "Add [{$dashboard}::class] to the panel's pages().",
+            ...($this->isDiscovered($this->getPath($dashboard)) ? [] : ["Add [{$dashboard}::class] to the panel's pages()."]),
             'Create its widgets with [php artisan make:halogen-widget].',
             "Everyone who may open the panel may open the dashboard. Name a stricter ability in its ability() if they shouldn't.",
         ]);

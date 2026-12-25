@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/collaboration/2
             ->broadcasting()
             ->collaborationDrafts();
@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/collaboration/4
             ->broadcasting()
             ->collaborationDrafts()
@@ -37,7 +37,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/collaboration/discussions-1
             ->databaseNotifications()
             ->discussions()
@@ -49,7 +49,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/collaboration/mention-search
             ->databaseNotifications()
             ->discussions('name', 'email');
@@ -60,7 +60,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/collaboration/discussions-6
             ->databaseNotifications()
             ->discussions()

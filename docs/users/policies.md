@@ -19,7 +19,7 @@ A policy says what a user may do with one kind of record. It answers one questio
 
 ::include[../../php/examples/shop/app/Policies/OrderPolicy.php#users-and-access/policies/1]{meta='title="app/Policies/OrderPolicy.php"'}
 
-This page lists every ability that Halogen asks about, and what happens when your policy doesn't have it. If you haven't written a policy yet, start with [Authorization](authorization.md). That page also shows how to give a reason and how to limit the records that a user sees.
+This page lists every ability that Halogen asks about, and what happens when your policy doesn't have it. If you haven't written a policy yet, start with [Authorization](authorization.md). That page also shows how to give a reason, how to limit the records that a user sees, and how to use [Spatie's roles and permissions](authorization.md#roles-and-permissions).
 
 ## Abilities of a resource [#resource-abilities]
 

@@ -3,6 +3,27 @@
 // that the resource's form function receives, such as
 // form.NewTextInput(&p.Name), which the panel resolves to the column when it
 // registers.
+//
+// The fields and layouts, by what they are for:
+//
+//   - Text: [NewTextInput], [NewTextarea], [NewPhoneInput], [NewOneTimeCodeInput], [NewRichEditor],
+//     [NewMarkdownEditor], [NewCodeEditor] and [NewSecret].
+//   - Choices: [NewSelect], [NewRadio], [NewToggleButtons], [NewCheckboxList], [NewTagsInput], [NewTreeSelect],
+//     [NewCountrySelect], [NewCurrencySelect], [NewLanguageSelect] and [NewTimeZoneSelect].
+//   - On or off: [NewToggle] and [NewCheckbox].
+//   - Dates and times: [NewDatePicker], [NewDateTimePicker], [NewTimePicker] and [NewDateRangePicker].
+//   - Files: [NewFileUpload].
+//   - Relations: [Select.Relationship], [NewBelongsToManySelect], [NewBelongsToManyCheckboxList],
+//     [NewMorphToSelect], [NewHasManyRepeater] and [NewBelongsToManyRepeater].
+//   - Lists and objects: [NewRepeater], [NewBuilder] and [NewKeyValue].
+//   - Numbers, colors and icons: [NewTextInput] over a number column, [NewSlider], [NewColorPicker] and
+//     [NewIconPicker].
+//   - Layout: [NewSection], [NewGrid], [NewFlex], [NewGroup], [NewFieldset], [NewFusedGroup], [NewTabs] and
+//     [NewWizard].
+//   - Content: [NewText], [NewCallout], [NewImage], [NewIcon] and [NewEmptyState].
+//   - Of the application's own: [NewCustomField] and [NewCustomLayout].
+//
+// A value that the user doesn't see is a [NewHidden].
 package form
 
 import (
@@ -13,6 +34,7 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -38,13 +60,14 @@ type Form struct {
 type Component interface {
 	// outer is the visibility of the layouts around the component.
 	bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error)
+	declaredAt() callsite.Site
 }
 
 // New returns a form of components, which lays them out in as many of two
 // columns as its container fits.
 func New(components ...Component) *Form {
 	f := &Form{components: components}
-	f.formBinding, f.infolistLayout = f.bindForm, f.bindInfolist
+	f.formBinding, f.infolistLayout = bind.Placed(f.bindForm), f.bindInfolist
 
 	return f
 }
@@ -105,7 +128,7 @@ func (f *Form) DisabledWhen(expression *Expression) *Form {
 // on create and a read-only select shows on edit.
 func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 	adjusting := &adjusting{}
-	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, "the form", f.components)
+	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, f.components)
 	adjustments, components, placeErr := adjusting.placed(components)
 	bound := bind.Form{
 		Schema: schema.Form{
@@ -140,7 +163,7 @@ func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
 				return input.Writes(operation) && other.Writes(operation)
 			}) {
-				problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
+				problems = append(problems, input.Site.At(fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column)))
 				break
 			}
 		}

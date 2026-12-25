@@ -10,14 +10,16 @@ use Halogen\Form\Form;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Console\GeneratorCommand;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
+use function Laravel\Prompts\select;
 use function Laravel\Prompts\suggest;
 
 final class ResourceMakeCommand extends GeneratorCommand
 {
-    use NamesModel, ReadsText, ResolvesStubs;
+    use NamesModel, NamesPanel, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-resource
     {model : The model, such as Post}
@@ -44,14 +46,51 @@ final class ResourceMakeCommand extends GeneratorCommand
         }
 
         $resource = $this->qualifyClass($this->getNameInput());
-        $this->components->bulletList(["Add [{$resource}::class] to the panel's resources()."]);
+        if (! $this->isDiscovered($this->getPath($resource))) {
+            $this->components->bulletList(["Add [{$resource}::class] to the panel's resources()."]);
+        }
         if (Gate::getPolicyFor($model) === null) {
-            $policy = class_basename($model).'Policy';
-            $this->call('make:policy', ['name' => $policy, '--model' => '\\'.$model::class]);
-            $this->components->warn("{$policy} denies everything until you say who may view, create, update and delete.");
+            $this->writePolicy($model);
         }
 
         return null;
+    }
+
+    private function writePolicy(Model $model): void
+    {
+        $policy = class_basename($model).'Policy';
+        $class = "{$this->rootNamespace()}Policies\\{$policy}";
+        $user = $this->user();
+        $isOpen = $user !== null && ! $this->files->exists($this->getPath($class)) && $this->input->isInteractive() && select(
+            'Who may view, create, update and delete '.Str::lower(Str::headline(Str::plural(class_basename($model)))).'?',
+            ['nobody' => 'Nobody, until you write the policy', 'panel' => 'Everyone who may open the panel'],
+            default: 'nobody',
+        ) === 'panel';
+        if (! $isOpen) {
+            $this->call('make:policy', ['name' => $policy, '--model' => '\\'.$model::class]);
+            $this->components->warn("{$policy} denies everything until you say who may view, create, update and delete.");
+
+            return;
+        }
+        $isOfUsers = $model::class === $user;
+        $type = ! $isOfUsers && class_basename($model) === class_basename($user) ? '\\'.$model::class : class_basename($model);
+        $this->makeDirectory($this->getPath($class));
+        $this->files->put($this->getPath($class), $this->sortImports(strtr($this->files->get($this->stubPath('policy')), [
+            '{{ namespace }}' => $this->getNamespace($class),
+            '{{ class }}' => $policy,
+            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", array_unique([$user, ...(str_starts_with($type, '\\') ? [] : [$model::class])]))),
+            '{{ user }}' => class_basename($user),
+            '{{ model }}' => $type,
+            '{{ modelVariable }}' => $isOfUsers ? 'model' : Str::camel(class_basename($model)),
+            '{{ ability }}' => $this->panelAbility(),
+        ])));
+        $this->components->info("Policy [{$this->shown($this->getPath($class))}] created successfully.");
+        $this->components->warn("{$policy} lets everyone who may open the panel do everything. Narrow it before you deploy.");
+    }
+
+    private function shown(string $path): string
+    {
+        return Str::after($path, $this->laravel->basePath().DIRECTORY_SEPARATOR);
     }
 
     protected function getStub(): string
@@ -66,7 +105,7 @@ final class ResourceMakeCommand extends GeneratorCommand
 
     protected function getDefaultNamespace($rootNamespace): string
     {
-        return $rootNamespace.'\\'.Str::studly($this->textOption('panel') ?? 'admin');
+        return $rootNamespace.'\\'.Str::studly($this->panelId());
     }
 
     protected function buildClass($name): string

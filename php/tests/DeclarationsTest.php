@@ -61,6 +61,7 @@ use Halogen\Form\TreeSelect;
 use Halogen\Form\Wizard;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\FiltersLayout;
@@ -70,7 +71,9 @@ use Halogen\Table\ColorColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Fixtures\Admin;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
 use Halogen\Tests\Fixtures\Desk;
@@ -158,12 +161,12 @@ it('lists every problem that the models show in PHP, with no query', function ()
 it('lists the columns that the tables lack too', function () {
     expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
         'version(): [title] takes a number, and the column holds text.',
-        'form(): TextInput [titel]: the table [posts] has no column [titel].',
+        'form(): TextInput [titel]: the table [posts] has no column [titel]. Did you mean [title]?',
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Toggle [title] takes a boolean, and the column holds text.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
-        'form(): Select [author.nmae]: the table [users] has no column [nmae].',
+        'form(): Select [author.nmae]: the table [users] has no column [nmae]. Did you mean [name]?',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
         'form(): two fields write [title] on one page. Keep one, or hide one there.',
@@ -330,8 +333,56 @@ it('reports a relation given for a column, and a column of another model', funct
     $problems = problems(fn (Declarations $declarations) => $declarations->check([$relation, $other]));
 
     expect($problems)->toHaveCount(2)
-        ->and($problems[0])->toContain('must be of type Halogen\Eloquent\Column, Halogen\Eloquent\Relation given')
+        ->and($problems[0])->toEndWith('::form(): [author] is a relation. TextInput takes a column of the model itself.')
         ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
+});
+
+it('names the constructor that takes the column', function (Closure $build, string $reason) {
+    $posts = new /** @extends Halogen\Resource<Post> */ class($build) extends Resource
+    {
+        protected string $model = Post::class;
+
+        /** @param Closure(Columns<Post>): mixed $build */
+        public function __construct(private readonly Closure $build) {}
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            ($this->build)($post);
+
+            return Table::make([]);
+        }
+    };
+
+    expect(problems(fn (Declarations $declarations) => $declarations->check([$posts]))[0])->toBe($posts::class."::table(): {$reason}");
+})->with([
+    "a relation's column in make()" => [fn (Columns $post) => TextColumn::make($post->author->name), '[author.name] is a column of a relation. Use TextColumn::relationship($post->author->name).'], // @phpstan-ignore argument.type, property.notFound, property.nonObject
+    "a relation's column that no constructor takes" => [fn (Columns $post) => ToggleColumn::make($post->author->name), '[author.name] is a column of a relation. ToggleColumn takes a column of the model itself.'], // @phpstan-ignore argument.type, property.notFound, property.nonObject
+    'a relation in make()' => [fn (Columns $post) => TextColumn::make($post->author), '[author] is a relation. Name one of its columns in TextColumn::relationship($post->author->...).'], // @phpstan-ignore argument.type, property.notFound
+    "the model's column in relationship()" => [fn (Columns $post) => TextColumn::relationship($post->title), '[title] is a column of the model itself. Use TextColumn::make($post->title).'], // @phpstan-ignore argument.type, property.notFound
+    'a string' => [fn () => TextColumn::make('title'), '[title] is a string. Take the column from the argument of the method: TextColumn::make($post->title).'], // @phpstan-ignore argument.type
+    'a string of a relation' => [fn () => TextColumn::make('author.name'), '[author.name] is a string. Take the column from the argument of the method: TextColumn::relationship($post->author->name).'], // @phpstan-ignore argument.type
+]);
+
+it('names a resource that has no model', function () {
+    $nameless = new /** @extends Halogen\Resource<Post> */ class extends Resource
+    {
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(fn () => $nameless->slug())->toThrow(LogicException::class, $nameless::class.' names no model. Declare it on the class, as in `protected string $model = ');
 });
 
 it('reports a model without a policy, and a policy that leaves out what the pages ask for', function () {
@@ -515,7 +566,7 @@ it('reports what a field that chooses records cannot offer', function () {
             return Table::make([]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->check([$series, new IssueResource, new TagResource, new StaffResource, new ArticleResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$series, new IssueResource, new TagResource, new StaffResource, new ArticleResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Newsroom\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         'Select [issue.title] needs a BelongsToMany relation, and issue() is a BelongsTo.',
@@ -787,7 +838,7 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 });
 
 it('passes the lists and the editors whose items the models and the tables hold', function () {
-    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local')))->toBe([]);
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition())))->toBe([]);
 });
 
 it('reports what the items of a list cannot hold', function () {
@@ -880,7 +931,7 @@ it('reports what a layout over one related record cannot hold', function () {
             return Table::make([]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], filesDisk: 'local'));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
@@ -985,13 +1036,13 @@ it('names what a relation manager can\'t relate, show or run', function () {
             return Table::make([TextColumn::make($issue->title)])->recordActions([DetachAction::make()]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace([$resource::class, 'Halogen\Tests\Fixtures\Faults\\', 'Halogen\Tests\Fixtures\Newsroom\\'], ['It', '', ''], $problem), $problems))->toBe([
         'It::table() recordActions: [detach] works on the records of a relation: place it in a relation manager.',
         'It: two relation managers are of [articles]. Keep one.',
         'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
-        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel].',
+        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel]. Did you mean [title]?',
         'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
         'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
         'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
@@ -1024,7 +1075,7 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
             return [];
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
         'It::table(): pollingToggle() needs a poll() to pause.',
@@ -1070,7 +1121,7 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
 it('refuses a file anywhere in the form of a relation manager', function () {
     Festival\BandFestivals::$attaches = true;
     try {
-        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local'));
+        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
     } finally {
         Festival\BandFestivals::$attaches = false;
     }

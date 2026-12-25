@@ -39,7 +39,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 					Label("Comments").
 					HiddenLabel().
 					Placeholder("No comments yet").
-					ResponsiveColumns(from(schema.ContainerSizeMD, 1, 4)).
+					ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 4)).
 					Schema(func(c *models.Comment) []form.Component {
 						return []form.Component{
 							entries.NewTextEntry(&c.Body).HiddenLabel().ColumnSpan(3),
@@ -56,7 +56,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			),
 		),
 		form.NewGroup().WithoutGrow().Schema(
-			form.NewSection("Publishing").ResponsiveColumns(from(schema.ContainerSizeLG, 2, 3)).ColumnOrder(always(-1)).Schema(
+			form.NewSection("Publishing").ResponsiveColumns(schema.NewResponsive(2).From(schema.ContainerSizeLG, 3)).ColumnOrder(schema.NewResponsive(-1)).Schema(
 				entries.NewTextEntry(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...),
 				// The lock or the globe beside Private or Public.
 				entries.NewIconEntry(&p.Visibility).
@@ -76,7 +76,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				// language.
 				entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
 			),
-			form.NewSection("Details").ResponsiveColumns(always(2)).Schema(
+			form.NewSection("Details").ResponsiveColumns(schema.NewResponsive(2)).Schema(
 				entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").Avatar().SuffixAction[ChangeAuthor]().ColumnSpanFull(),
 				entries.NewRelationshipTextEntry(&p.Tags, "handle").
 					Label("Tags").
@@ -103,16 +103,6 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			),
 		),
 	))
-}
-
-// The value at every width of its container.
-func always(value int) schema.Responsive[int] {
-	return schema.Responsive[int]{Default: &value}
-}
-
-// The value below size, and the other from it up.
-func from(size schema.ContainerSize, below, up int) schema.Responsive[int] {
-	return schema.Responsive[int]{Default: &below, At: map[schema.ContainerSize]int{size: up}}
 }
 
 func words(_ context.Context, post *models.Post) any {

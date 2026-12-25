@@ -42,6 +42,7 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function mutateBeforeFill(Model $order, array $attributes): array
     {
         if (in_array($order->status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {

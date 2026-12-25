@@ -113,15 +113,11 @@ The command writes the resource, a policy that allows everything and a test. It 
 :::
 
 :::go
-The command writes the resource, with a policy that allows everything, and a test. Register the resource by adding `.Resources(Products())` to the panel in `admin/panel.go`.
+The command writes the resource, with a policy that allows everything, and a test. It also adds `Resources(Products())` to the panel in `admin/panel.go`.
 :::
 
 :::php
-The command writes the resource in `app/Admin/ProductResource.php`. If the model has no policy, it also writes one in `app/Policies/ProductPolicy.php`.
-
-Register the resource by adding `ProductResource::class` to the panel's `resources` in `app/Providers/AdminPanelProvider.php`, and import `App\Admin\ProductResource` there.
-
-The policy denies everything, so nobody sees the products yet. Return `true` from its `viewAny`, `view`, `create`, `update` and `delete` methods.
+The command writes the resource in `app/Admin/ProductResource.php`, where your panel finds it. The model has no policy, so the command asks who may manage the products and writes the answer in `app/Policies/ProductPolicy.php`. Choose **Everyone who may open the panel**.
 :::
 
 Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`php artisan serve`], open `/admin` and choose **Products**. The list is empty, and the form already works.
