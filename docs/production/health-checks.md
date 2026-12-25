@@ -350,7 +350,7 @@ Laravel finds the listener by its `#[listener]` attribute. The events are in `ha
 :::
 
 :::go
-Pass `listeners.All` to `Listeners` in your `laravel.Options`. Most [account events](../reference/events.md#account-events), such as a changed email address, are also in your log as `Panel account event`.
+Pass `listeners.All` to `Listeners` in your `laravel.Options`. The [account events](../reference/events.md#account-events), such as a changed email address, are also in your log, each with a message of its own.
 :::
 
 :::php
