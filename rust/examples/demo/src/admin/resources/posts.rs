@@ -298,83 +298,13 @@ impl halogen::ResourceHooks for PostResource {
                             .helper_text("Required before the post is ready")
                             .below_content(Slot::character_count())
                             .column_span_full(),
-                        // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
-                        // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
-                        // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
-                        // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
-                        // the writer and the editor write the article together, each seeing the other's caret and the
-                        // images the other attaches, in a draft that reaches the post only when one of them saves. Once
-                        // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
-                        RichEditor::new(Post::content)
-                            .collaborative()
+                        content_editor().hidden_on(Operation::Edit),
+                        // Once the editor passes the post as ready, the copy is frozen: changing it takes the post back
+                        // to review.
+                        content_editor()
+                            .hidden_on(Operation::Create)
                             .disabled_when(field(Post::stage).eq("ready"))
-                            .hint("Locked while the post is Ready")
-                            .toolbar_buttons::<ToolbarItem>(&[
-                                &[
-                                    RichEditorTool::Bold.into(),
-                                    RichEditorTool::Italic.into(),
-                                    RichEditorTool::Strike.into(),
-                                    RichEditorTool::Code.into(),
-                                    RichEditorTool::Highlight.into(),
-                                    RichEditorTool::Small.into(),
-                                    RichEditorTool::Link.into(),
-                                ],
-                                &[
-                                    ToolbarButtonGroup::new(
-                                        "Heading",
-                                        [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
-                                    )
-                                    .textual_buttons()
-                                    .into(),
-                                    RichEditorTool::Lead.into(),
-                                ],
-                                &[
-                                    RichEditorTool::Blockquote.into(),
-                                    RichEditorTool::CodeBlock.into(),
-                                    RichEditorTool::BulletList.into(),
-                                    RichEditorTool::OrderedList.into(),
-                                ],
-                                &[
-                                    RichEditorTool::Table.into(),
-                                    RichEditorTool::Grid.into(),
-                                    RichEditorTool::Details.into(),
-                                    RichEditorTool::AttachFiles.into(),
-                                    RichEditorTool::CustomBlocks.into(),
-                                ],
-                                &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
-                            ])
-                            .floating_toolbars([
-                                (
-                                    RichEditorNode::Table,
-                                    &[
-                                        RichEditorTool::TableAddColumnAfter,
-                                        RichEditorTool::TableDeleteColumn,
-                                        RichEditorTool::TableAddRowAfter,
-                                        RichEditorTool::TableDeleteRow,
-                                        RichEditorTool::TableToggleHeaderRow,
-                                        RichEditorTool::TableDelete,
-                                    ][..],
-                                ),
-                                (
-                                    RichEditorNode::Grid,
-                                    &[
-                                        RichEditorTool::GridAddColumnAfter,
-                                        RichEditorTool::GridDeleteColumn,
-                                        RichEditorTool::GridDelete,
-                                    ][..],
-                                ),
-                            ])
-                            .custom_block::<MeetupCard>()
-                            .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
-                            .min_height("20rem")
-                            .resizable_images()
-                            .file_attachments_disk("local")
-                            .file_attachments_directory("posts")
-                            .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                            .file_attachments_max_size(4_096)
-                            // The Media library keeps an article's images for another one.
-                            .without_deleting_files_with_record()
-                            .column_span_full(),
+                            .hint("Locked while the post is Ready"),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
                         // expire. The website's cover slot is 16:9 and 640 pixels wide.
                         FileUpload::new(Post::cover)
@@ -1051,6 +981,80 @@ impl halogen::ResourceHooks for PostResource {
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<PostIssuesRelationManager>()
     }
+}
+
+// The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its pros and cons
+// side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small print. A meetup's write-up
+// invites readers to the next one with its card, and a writer asks a colleague to check a passage with an
+// @-mention. Images stay on the private disk. During review, the writer and the editor write the article together,
+// each seeing the other's caret and the images the other attaches, in a draft that reaches the post only when one
+// of them saves.
+fn content_editor() -> RichEditor<Post, Option<String>> {
+    RichEditor::new(Post::content)
+        .collaborative()
+        .toolbar_buttons::<ToolbarItem>(&[
+            &[
+                RichEditorTool::Bold.into(),
+                RichEditorTool::Italic.into(),
+                RichEditorTool::Strike.into(),
+                RichEditorTool::Code.into(),
+                RichEditorTool::Highlight.into(),
+                RichEditorTool::Small.into(),
+                RichEditorTool::Link.into(),
+            ],
+            &[
+                ToolbarButtonGroup::new("Heading", [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])
+                    .textual_buttons()
+                    .into(),
+                RichEditorTool::Lead.into(),
+            ],
+            &[
+                RichEditorTool::Blockquote.into(),
+                RichEditorTool::CodeBlock.into(),
+                RichEditorTool::BulletList.into(),
+                RichEditorTool::OrderedList.into(),
+            ],
+            &[
+                RichEditorTool::Table.into(),
+                RichEditorTool::Grid.into(),
+                RichEditorTool::Details.into(),
+                RichEditorTool::AttachFiles.into(),
+                RichEditorTool::CustomBlocks.into(),
+            ],
+            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+        ])
+        .floating_toolbars([
+            (
+                RichEditorNode::Table,
+                &[
+                    RichEditorTool::TableAddColumnAfter,
+                    RichEditorTool::TableDeleteColumn,
+                    RichEditorTool::TableAddRowAfter,
+                    RichEditorTool::TableDeleteRow,
+                    RichEditorTool::TableToggleHeaderRow,
+                    RichEditorTool::TableDelete,
+                ][..],
+            ),
+            (
+                RichEditorNode::Grid,
+                &[
+                    RichEditorTool::GridAddColumnAfter,
+                    RichEditorTool::GridDeleteColumn,
+                    RichEditorTool::GridDelete,
+                ][..],
+            ),
+        ])
+        .custom_block::<MeetupCard>()
+        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+        .min_height("20rem")
+        .resizable_images()
+        .file_attachments_disk("local")
+        .file_attachments_directory("posts")
+        .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+        .file_attachments_max_size(4_096)
+        // The Media library keeps an article's images for another one.
+        .without_deleting_files_with_record()
+        .column_span_full()
 }
 
 /// The words of the post's content, without its markup.

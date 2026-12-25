@@ -82,12 +82,11 @@ func upcomingMeetups(ctx context.Context) ([]form.SelectOption, error) {
 }
 
 // Images stay on the private disk. During review, the writer and the editor write the article together, in a draft that
-// reaches the post only when one of them saves. Once the editor passes the post as ready, the copy is frozen.
+// reaches the post only when one of them saves. Once the editor passes the post as ready, the copy is frozen,
+// which the edit page's editor adds.
 func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
 		Collaborative().
-		DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
-		Hint("Locked while the post is Ready").
 		ToolbarItems(
 			[]form.ToolbarItem{
 				form.Tool(schema.RichEditorToolBold),

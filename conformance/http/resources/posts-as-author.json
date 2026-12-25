@@ -46,6 +46,14 @@
                                                         {
                                                             "name": "content",
                                                             "component": "RichEditor",
+                                                            "hiddenOn": ["edit"],
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "content",
+                                                            "component": "RichEditor",
+                                                            "hiddenOn": ["create"],
+                                                            "disabledWhen": { "op": "eq", "field": "stage", "value": "ready" },
                                                             "$etc": true
                                                         },
                                                         {

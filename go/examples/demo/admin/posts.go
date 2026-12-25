@@ -159,7 +159,10 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								HelperText("Required before the post is ready").
 								BelowContent(form.NewCharacterCountSlot()).
 								ColumnSpanFull(),
-							contentEditor(p),
+							contentEditor(p).HiddenOn(schema.OperationEdit),
+							contentEditor(p).HiddenOn(schema.OperationCreate).
+								DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
+								Hint("Locked while the post is Ready"),
 							// Covers are licensed: the local disk is private, and the
 							// previews use signed URLs that expire. The website's cover
 							// slot is 16:9 and 640 pixels wide.

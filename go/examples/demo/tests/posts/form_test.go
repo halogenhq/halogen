@@ -182,7 +182,7 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 		t.Errorf("the content doesn't sit beside an aside that keeps its width from 3xl: %v", row)
 	}
 	content := children[0].(map[string]any)["children"].([]any)[0].(map[string]any)
-	if want := []any{"title", "excerpt", "content", "cover", "cover_licensed"}; content["heading"] != "Nội dung" || !slices.Equal(names(content), want) {
+	if want := []any{"title", "excerpt", "content", "content", "cover", "cover_licensed"}; content["heading"] != "Nội dung" || !slices.Equal(names(content), want) {
 		t.Errorf("the form starts with %v", content)
 	}
 	details := layout(t, page, "Section", "Chi tiết")
