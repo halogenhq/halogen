@@ -75,7 +75,8 @@ export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } 
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
-export { bulkActionUrl, bulkSelection, isInSelection } from './bulk-actions';
+export { bulkActionUrl, bulkSelection } from './bulk-actions';
+export { bulkExport, bulkRun, offeredBulkActions, selectionWords } from './bulk-run';
 export { type CellLayout, CELL, HEAD_SURFACE, PINNED_CELL, SELECT_CELL, cellStyles } from './cell-styles';
 export {
     type HeldSelection,
@@ -84,7 +85,6 @@ export {
     createSelection,
     isSelecting,
     selectionCount,
-    isOfferedOnPage,
     isTypedCount,
 } from './table-selection';
 export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, sortChoices } from './table-sort';

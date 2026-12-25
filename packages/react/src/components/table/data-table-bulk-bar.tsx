@@ -1,5 +1,4 @@
 import {
-    builtinLabel,
     builtinName,
     listUrl,
     type Action,
@@ -9,16 +8,18 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
-import { actionLabel, isDestructive, linkedOnNone } from '@halogenhq/core/action-items';
-import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
+import { linkedOnNone } from '@halogenhq/core/action-items';
+import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
 import { offerContext } from '@halogenhq/core/assistant-context';
 import {
     bulkActionUrl,
+    bulkExport,
+    bulkRun,
     bulkSelection,
-    isInSelection,
-    isOfferedOnPage,
+    offeredBulkActions,
     recordsTotal,
     selectionCount,
+    selectionWords,
     type Selection,
 } from '@halogenhq/core/table';
 import { Fragment, useEffect } from 'react';
@@ -84,11 +85,10 @@ export function DataTableBulkBar({
 }: Props) {
     const t = useTranslator();
     const panel = usePanel();
-    const plural = new Intl.PluralRules(panel.locale);
     const base = embeddedUrl ?? listUrl(panel.path, resource);
     const resourceActions = useResourceActions(resource, runner, embeddedUrl);
     const shown = useSnapshot(selection, (snapshot) => snapshot);
-    const { allMatching, except } = shown;
+    const { allMatching } = shown;
     const place = useSnapshot(bar, (element) => element);
     const total = recordsTotal(records, resource.table.countLimit);
     const count = selectionCount(shown, total);
@@ -110,17 +110,8 @@ export function DataTableBulkBar({
             }),
         });
     }, [isShared, slug, pluralModelLabel, selection, t]);
-    // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
-    const label = (count: number) =>
-        t('table.records', {
-            count,
-            label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
-        });
-
     const url = (action: Action) => bulkActionUrl(base, action, query, allMatching);
     const run = (action: Action, trigger: HTMLElement | null, chosen = shown) => {
-        const { allMatching, except, keys } = chosen;
-        const count = selectionCount(chosen, total);
         if (action.resourceAction) {
             const denial = states[action.name]?.authorizationNotification;
             if (denial) return void toast({ status: 'danger', title: denial });
@@ -128,45 +119,18 @@ export function DataTableBulkBar({
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
         if (builtinName(action) === 'export') {
-            return resourceActions.exportSelection(
-                allMatching ? { action, except, count } : { action, keys: [...keys], count },
-            );
+            return resourceActions.exportSelection(bulkExport(action, chosen, total));
         }
-        const options: RunOptions = {
-            selection: bulkSelection(chosen, action.requiresVersion ? selection.versions() : undefined),
-            // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
-            heading: t('actions.modal.heading_records', {
-                label: actionLabel(action, t, true),
-                records: label(count),
-            }),
-            onSuccess: () => {
-                if (!action.deselectRecordsAfterCompletion) return;
-                selection.clear();
-                onDeselected();
-            },
-        };
-        if (action.optimistic) {
-            options.optimistic = optimisticRows(
-                resource.recordRouteKeyName,
-                (key) => isInSelection(chosen, key) && (allowed[key]?.includes(action.name) ?? false),
-                action.optimistic,
-                tableProp,
-            );
-        }
-        const builtin = builtinName(action);
-        if (builtin === 'delete' || builtin === 'force-delete') {
-            options.description = t('table.bulk_delete.description', {
-                label: resource.pluralModelLabel,
-            });
-            // A delete that the trash can undo asks for no confirmation.
-            if (allMatching && action.requiresConfirmation) options.countToType = count;
-            if (builtin === 'delete' && builtinLabel(action, t) !== undefined) {
-                options.heading = t('table.bulk_delete.heading', {
-                    records: label(count),
-                });
-                options.submit = t('table.bulk_delete.submit', { records: label(count) });
-            }
-        }
+        const options = bulkRun(action, chosen, {
+            selection,
+            resource,
+            total,
+            allowed,
+            tableProp,
+            t,
+            locale: panel.locale,
+            onDeselected,
+        });
         runner.run(action, url(action), trigger, options);
     };
     // A list's address may name one of the toolbar's actions, with the keys of the records that a bulk action runs on.
@@ -192,17 +156,6 @@ export function DataTableBulkBar({
         tooltip: t('table.selection.rows_only'),
     };
     const selectedState = (action: Action) => (allMatching && action.requiresVersion ? rowsOnly : NO_STATE);
-
-    const pageCount = records.data.length;
-    // The bar offers every matching record only when a bulk action may run on that many.
-    const { selectCurrentPageOnly, maxSelectableRecords } = resource.table;
-    const canSelectAll =
-        !allMatching &&
-        !selectCurrentPageOnly &&
-        total !== null &&
-        total > pageCount &&
-        total <= maxSelectableRecords &&
-        shown.page === 'all';
 
     // A toolbar's action is a button of the row's height, and a bulk action small text in the table's header, whose
     // confirmation is what fills the danger color.
@@ -262,39 +215,16 @@ export function DataTableBulkBar({
             },
         ];
     });
-    const offered = actionsOf(resource.table.toolbarActions).filter(
-        (action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
-    );
-    // The destructive actions come last, as in a page's header.
-    const bulkActions = [
-        ...offered.filter((action) => !isDestructive(action)),
-        ...offered.filter((action) => isDestructive(action)),
-    ];
+    const words = selectionWords(selection, shown, { resource, records, offersPage, t, locale: panel.locale });
     const selectionBar = count > 0 && (
         <SelectionBar
             className="flex-1"
             label={t('table.selection.bar', { label: resource.pluralModelLabel })}
-            count={
-                !allMatching
-                    ? t('table.selection.count', { count })
-                    : except.length && total !== null
-                      ? t('table.selection.all_matching_except', { count, records: label(total) })
-                      : t('table.selection.all_matching', { records: label(count) })
-            }
-            selectAll={
-                offersPage && !allMatching && shown.page !== 'all'
-                    ? {
-                          label: t('table.selection.select_shown', { count: pageCount }),
-                          onSelect: () => selection.togglePage(true),
-                      }
-                    : canSelectAll
-                      ? {
-                            label: t('table.selection.select_all', { count: total }),
-                            onSelect: selection.selectAll,
-                        }
-                      : undefined
-            }
-            actions={bulkActions.map((action) => actionItem(action, selectedState(action), true))}
+            count={words.count}
+            selectAll={words.selectAll}
+            actions={offeredBulkActions(resource, allowed).map((action) =>
+                actionItem(action, selectedState(action), true),
+            )}
             onClear={onClear}
         />
     );

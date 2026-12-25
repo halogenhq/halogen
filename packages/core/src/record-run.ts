@@ -1,7 +1,8 @@
-import { actionsOf, actionUrl, optimisticRows, type RunOptions } from './action-run';
+import { actionsOf, actionUrl, type RunOptions } from './action-run';
 import { builtinLabel, builtinName } from './builtin-actions';
 import type { Action, ActionItem, Notification, RecordActionState, Resource, ResourceRecord } from './contract.gen';
 import type { Translator } from './i18n';
+import { optimisticRows } from './optimistic-rows';
 import { recordKey, recordTitle } from './record';
 import { withList } from './record-navigation';
 import { pathOf } from './url';

@@ -4,7 +4,6 @@
 
 <script lang="ts">
     import {
-        builtinLabel,
         builtinName,
         listUrl,
         type Action,
@@ -15,16 +14,18 @@
         type Resource,
         type TableQuery,
     } from '@halogenhq/core';
-    import { actionLabel, isDestructive, linkedOnNone } from '@halogenhq/core/action-items';
-    import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
+    import { linkedOnNone } from '@halogenhq/core/action-items';
+    import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
     import { offerContext } from '@halogenhq/core/assistant-context';
     import {
         bulkActionUrl,
+        bulkExport,
+        bulkRun,
         bulkSelection,
-        isInSelection,
-        isOfferedOnPage,
+        offeredBulkActions,
         recordsTotal,
         selectionCount,
+        selectionWords,
         type Selection,
     } from '@halogenhq/core/table';
     import { getContext, untrack } from 'svelte';
@@ -85,7 +86,6 @@
     const t = useTranslator();
     const panel = usePanel();
     const place = getContext<SelectionPlace>(SELECTION_PLACE);
-    const plural = $derived(new Intl.PluralRules(panel.current.locale));
     const base = $derived(embeddedUrl ?? listUrl(panel.current.path, resource));
     const resourceActions = useResourceActions(() => ({ resource, runner, url: embeddedUrl }));
 
@@ -116,58 +116,26 @@
         });
     });
 
-    // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
-    const label = (of: number) =>
-        t('table.records', {
-            count: of,
-            label: plural.select(of) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
-        });
     const urlOf = (action: Action) => bulkActionUrl(base, action, query, shown.current.allMatching);
 
     function run(action: Action, trigger: HTMLElement | null, chosen = shown.current) {
-        const { allMatching, except, keys } = chosen;
-        const chosenCount = selectionCount(chosen, total);
         if (action.resourceAction) {
             const denial = states[action.name]?.authorizationNotification;
             if (denial) return void toast({ status: 'danger', title: denial });
             return resourceActions.run(action, trigger);
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
-        if (builtinName(action) === 'export')
-            return resourceActions.exportSelection(
-                allMatching ? { action, except, count: chosenCount } : { action, keys: [...keys], count: chosenCount },
-            );
-        const options: RunOptions = {
-            selection: bulkSelection(chosen, action.requiresVersion ? selection.versions() : undefined),
-            // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
-            heading: t('actions.modal.heading_records', {
-                label: actionLabel(action, t, true),
-                records: label(chosenCount),
-            }),
-            onSuccess: () => {
-                if (!action.deselectRecordsAfterCompletion) return;
-                selection.clear();
-                onDeselected();
-            },
-        };
-        if (action.optimistic) {
-            options.optimistic = optimisticRows(
-                resource.recordRouteKeyName,
-                (key) => isInSelection(chosen, key) && (allowed[key]?.includes(action.name) ?? false),
-                action.optimistic,
-                tableProp,
-            );
-        }
-        const builtin = builtinName(action);
-        if (builtin === 'delete' || builtin === 'force-delete') {
-            options.description = t('table.bulk_delete.description', { label: resource.pluralModelLabel });
-            // A delete that the trash can undo asks for no confirmation.
-            if (allMatching && action.requiresConfirmation) options.countToType = chosenCount;
-            if (builtin === 'delete' && builtinLabel(action, t) !== undefined) {
-                options.heading = t('table.bulk_delete.heading', { records: label(chosenCount) });
-                options.submit = t('table.bulk_delete.submit', { records: label(chosenCount) });
-            }
-        }
+        if (builtinName(action) === 'export') return resourceActions.exportSelection(bulkExport(action, chosen, total));
+        const options = bulkRun(action, chosen, {
+            selection,
+            resource,
+            total,
+            allowed,
+            tableProp,
+            t,
+            locale: panel.current.locale,
+            onDeselected,
+        });
         runner.run(action, urlOf(action), trigger, options);
     }
     // A list's address may name one of the toolbar's actions, with the keys of the records that a bulk action runs on. The
@@ -196,31 +164,9 @@
             ? { disabled: true, tooltip: t('table.selection.rows_only') }
             : NO_STATE;
 
-    // The selection bar offers every matching record only when a bulk action may run on that many.
-    const canSelectAll = $derived.by(() => {
-        const { selectCurrentPageOnly, maxSelectableRecords } = resource.table;
-        return (
-            !shown.current.allMatching &&
-            !selectCurrentPageOnly &&
-            total !== null &&
-            total > records.data.length &&
-            total <= maxSelectableRecords &&
-            shown.current.page === 'all'
-        );
-    });
-    const offersShown = $derived(!!offersPage && !shown.current.allMatching && shown.current.page !== 'all');
-    const selectAllLabel = $derived.by(() => {
-        if (offersShown) return t('table.selection.select_shown', { count: records.data.length });
-        return canSelectAll ? t('table.selection.select_all', { count: total! }) : undefined;
-    });
-    const selectAll = () => (offersShown ? selection.togglePage(true) : selection.selectAll());
-    const countLabel = $derived.by(() => {
-        const { allMatching, except } = shown.current;
-        if (!allMatching) return t('table.selection.count', { count });
-        return except.length && total !== null
-            ? t('table.selection.all_matching_except', { count, records: label(total) })
-            : t('table.selection.all_matching', { records: label(count) });
-    });
+    const words = $derived(
+        selectionWords(selection, shown.current, { resource, records, offersPage, t, locale: panel.current.locale }),
+    );
 
     type Item =
         | { key: string; action: Action; group?: undefined }
@@ -238,16 +184,7 @@
         }),
     );
     const runningIn = (group: ActionGroup) => actionsOf(group.group).find(isRunning)?.name;
-    // The destructive actions come last, as in a page's header.
-    const bulkActions = $derived.by(() => {
-        const offered = actionsOf(resource.table.toolbarActions)
-            .filter((action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed))
-            .map((action) => ({ key: action.name, action }));
-        return [
-            ...offered.filter(({ action }) => !isDestructive(action)),
-            ...offered.filter(({ action }) => isDestructive(action)),
-        ];
-    });
+    const bulkActions = $derived(offeredBulkActions(resource, allowed).map((action) => ({ key: action.name, action })));
     // A toolbar's action is a button of the row's height, and a bulk action small text in the table's header, whose
     // confirmation is what fills the danger color.
     const sized = (action: Action, size: 'sm' | 'md') => ({ ...action, size: action.size ?? size });
@@ -299,10 +236,10 @@
         <SelectionBar
             class="flex-1"
             label={t('table.selection.bar', { label: resource.pluralModelLabel })}
-            count={countLabel}
-            selectAll={selectAllLabel}
+            count={words.count}
+            selectAll={words.selectAll?.label}
             actions={bulkActions}
-            onSelectAll={selectAll}
+            onSelectAll={() => words.selectAll?.onSelect()}
             {onClear}
         >
             {#snippet control({ action }: { action: Action })}

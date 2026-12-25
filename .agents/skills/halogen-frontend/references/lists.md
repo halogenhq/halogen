@@ -28,6 +28,7 @@ What these decide of their data is in core's `./table`:
 |---|---|
 | `table-cells.ts` | `tableColumns`, the columns that show, link and pin, the spans of the column groups, and the classes of a column's cells |
 | `cell-styles.ts` | `cellStyles`, a cell's width, its pinned place and its classes, by what the renderer's table says of its columns |
+| `bulk-run.ts` | `bulkRun`, how a bulk action runs and what its modal says, `selectionWords`, the count and the offer to select more, and the bulk actions that the page's records offer |
 | `table-rows.ts` | `rowRules`, where a row leads, whether it can be selected and whether a click does more, the column that holds its link, its tint, and whether the records show as cards |
 | `table-measure.ts` | `watchPinnedOffsets`, `watchStickyHeader`, the header that stays in view, and `watchTableFit`, the fit of a table too wide for its box. The shadows over the scrolled edges are the root's `watchScrollEdges` |
 
