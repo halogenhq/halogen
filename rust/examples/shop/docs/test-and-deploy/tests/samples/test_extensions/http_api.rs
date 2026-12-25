@@ -107,7 +107,7 @@ async fn the_warehouse_ships_all_matching_orders_but_one(
         .scopes([Scope::Read, Scope::Actions]);
     let body = json!({
         "selection": {
-            "all": true, "read": "processing", "search": "8727", "except": ["87270"]
+            "all": true, "tab": "processing", "search": "8727", "except": ["87270"]
         }
     });
 

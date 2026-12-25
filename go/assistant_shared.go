@@ -217,8 +217,8 @@ func listedArguments(resource string, parent *schema.RecordKey, query string) ma
 		arguments["parent"] = parent
 	}
 	asked, _ := url.ParseQuery(strings.TrimPrefix(query, "?"))
-	for param, name := range map[string]string{"tab": "read", "search": "search", "sort": "sort", "group": "group"} {
-		if value := asked.Get(param); value != "" {
+	for _, name := range []string{"tab", "search", "sort", "group"} {
+		if value := asked.Get(name); value != "" {
 			arguments[name] = value
 		}
 	}

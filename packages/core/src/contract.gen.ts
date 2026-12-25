@@ -15371,6 +15371,10 @@ export interface ScreenTable {
      */
     heading?: string;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
@@ -15378,10 +15382,6 @@ export interface ScreenTable {
      * How many records a page has.
      */
     per_page?: number;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15394,6 +15394,10 @@ export interface ScreenTable {
      * Columns apart by commas, each after a `-` for a descending order.
      */
     sort?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
     type: 'table';
     /**
      * How much of the screen's width it takes, all of it unless set.
@@ -15462,13 +15466,13 @@ export interface ScreenStat {
      */
     label: string;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15477,6 +15481,10 @@ export interface ScreenStat {
      * Words that each record matches.
      */
     search?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
 }
 /**
  * A chart of a resource's records, over time or by a column.
@@ -15522,13 +15530,13 @@ export interface ScreenChart {
      */
     last?: number;
     /**
+     * One of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+     */
+    lens?: string;
+    /**
      * The key of the parent's record, for a nested resource.
      */
     parent?: RecordKey;
-    /**
-     * One of the list's tabs or lenses, by name.
-     */
-    read?: string;
     /**
      * The resource's slug.
      */
@@ -15537,6 +15545,10 @@ export interface ScreenChart {
      * Words that each record matches.
      */
     search?: string;
+    /**
+     * One of the list's tabs, by name. Never with `lens`.
+     */
+    tab?: string;
     type: 'chart';
     /**
      * How much of the screen's width it takes, all of it unless set.

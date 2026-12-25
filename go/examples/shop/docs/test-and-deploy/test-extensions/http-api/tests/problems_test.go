@@ -55,7 +55,7 @@ func TestTheWarehouseShipsTheProcessingOrdersButOne(t *testing.T) {
 
 	//#region test-and-deploy/test-extensions/http-api-3
 	selection := map[string]any{
-		"selection": map[string]any{"all": true, "read": "processing", "search": "8727", "except": []string{"87270"}},
+		"selection": map[string]any{"all": true, "tab": "processing", "search": "8727", "except": []string{"87270"}},
 	}
 	reader := halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)
 	halogentest.AssertProblemStatus(t, reader.Action[admin.MarkSelectedAsShipped](selection), http.StatusForbidden)

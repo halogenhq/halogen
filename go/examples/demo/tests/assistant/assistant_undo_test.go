@@ -110,7 +110,7 @@ func TestAnUndoTakenBeforeTheAnswerGoesOnStaysMarked(t *testing.T) {
 	client := tests.New(t)
 	moderator := tests.Staff(t, client.Context(), models.RoleModerator)
 	halogentest.FakeAssistant(t, client).Script(approvesFirstComment(
-		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "tab": "pending"}}),
 		halogentest.TextReply("Approved the rest."),
 	)...)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)

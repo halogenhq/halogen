@@ -40,7 +40,7 @@ final readonly class ScreenLists
             throw Unreadable::of($refused, "{$path}.resource");
         }
         $filters = $part->map('filters');
-        $asked = array_intersect_key($part->values, ['read' => true, 'search' => true, 'sort' => true, 'group' => true]);
+        $asked = array_intersect_key($part->values, ['tab' => true, 'lens' => true, 'search' => true, 'sort' => true, 'group' => true]);
         try {
             return $this->records->asked($at, [...$asked, 'per_page' => (string) $part->number('per_page'), ...($filters === [] ? [] : ['filter' => $filters])], $at->resource->path());
         } catch (Throwable $refused) {

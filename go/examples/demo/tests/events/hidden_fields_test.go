@@ -288,7 +288,7 @@ func TestARepresentationLeavesOutWhatEachPartHidesOfARecordAndItsLists(t *testin
 		for place, read := range map[string]map[string]any{
 			"the record": script.Get("evenings", meetup.ID).AssertOK().JSON[map[string]any](),
 			"the list":   listed(""),
-			"the lens":   listed("&read=by-keyword"),
+			"the lens":   listed("&lens=by-keyword"),
 		} {
 			if fields := slices.Sorted(maps.Keys(read)); !slices.Equal(fields, want[0]) {
 				t.Errorf("the %s's script reads %v of %s, not %v", role, fields, place, want[0])
@@ -642,7 +642,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 			}
 
 			script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, test.reader))
-			for _, path := range []string{"/posts?search=Reading+aloud", "/posts?search=Reading+aloud&read=by-editors"} {
+			for _, path := range []string{"/posts?search=Reading+aloud", "/posts?search=Reading+aloud&lens=by-editors"} {
 				listed := script.Request(http.MethodGet, path, nil).AssertOK().JSON[struct {
 					Data []map[string]any `json:"data"`
 				}]().Data

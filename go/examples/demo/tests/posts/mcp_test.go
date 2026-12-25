@@ -73,7 +73,7 @@ func TestNeedsReviewListsOnlyPostsInReviewWithoutAReviewer(t *testing.T) {
 		} `json:"records"`
 	}
 	listed := func() page {
-		return mcp.Tool("list-records", map[string]any{"resource": "posts", "read": "needs_review", "per_page": 50}).AssertOK().Structured[page]()
+		return mcp.Tool("list-records", map[string]any{"resource": "posts", "tab": "needs_review", "per_page": 50}).AssertOK().Structured[page]()
 	}
 	before := listed()
 
@@ -114,7 +114,7 @@ func TestAnEditorsAgentListsThePostsThatHaveWaitedInReviewForAWeek(t *testing.T)
 
 	weekAgo := date.TodayIn(client.Context(), time.UTC).AddDays(-7)
 	listed := agentOf(t, client, models.RoleEditor).Tool("list-records", map[string]any{
-		"resource": "posts", "read": "needs_review", "filters": map[string]any{"submitted_at": ".." + weekAgo.String()},
+		"resource": "posts", "tab": "needs_review", "filters": map[string]any{"submitted_at": ".." + weekAgo.String()},
 	}).AssertOK().Structured[struct {
 		Records []struct {
 			Title string `json:"title"`

@@ -130,7 +130,7 @@ final readonly class ListQuery
     /**
      * What a program asks of a list. No default applies, and it hears of each part that the list doesn't offer it.
      *
-     * @param  array<string, mixed>  $asked  With the tab's name as `read`, the filters as `filter` and the rest as a page's URL has it.
+     * @param  array<string, mixed>  $asked  With the filters as `filter` and the rest as a page's URL has it.
      * @param  string  $list  What the cursor is for, beside its order.
      *
      * @throws ValidationException Under the name of each part, a filter's as `filters.status`.
@@ -151,8 +151,9 @@ final readonly class ListQuery
                 $filters[$filter->name] = self::filter($filter, $value);
             }
         }
-        $read = self::text($asked['read'] ?? null);
-        $tab = $read === null ? null : array_find($table->tabs, fn (Tab $tab): bool => $tab->name === $read);
+        $wantedTab = self::text($asked['tab'] ?? null);
+        $tab = $wantedTab === null ? null : array_find($table->tabs, fn (Tab $tab): bool => $tab->name === $wantedTab);
+        $lens = self::text($asked['lens'] ?? null);
         $search = self::text($asked['search'] ?? null);
         $sort = self::text($asked['sort'] ?? null);
         $wantedGroup = self::text($asked['group'] ?? null);
@@ -168,7 +169,12 @@ final readonly class ListQuery
         $cursor = $sealed === null ? null : self::open($sealed, $order);
         $refused += array_filter([
             'filters' => is_array($values) ? null : 'The filters are an object of values by name.',
-            'read' => $read !== null && $tab === null ? "`{$read}` is neither a tab nor a lens of these records' list." : null,
+            'tab' => $wantedTab !== null && $tab === null && $lens === null ? "These records' list has no tab `{$wantedTab}`." : null,
+            'lens' => match (true) {
+                $lens === null => null,
+                $wantedTab !== null => 'A list takes a `tab` or a `lens`, not both.',
+                default => "These records have no lens `{$lens}`.",
+            },
             'search' => match (true) {
                 $search === null => null,
                 $table->searched === [] => "These records can't be searched.",

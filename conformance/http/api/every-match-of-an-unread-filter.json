@@ -24,7 +24,7 @@
                 "method": "POST",
                 "path": "/admin/forge/api/comments/actions/approve-selected",
                 "headers": { "authorization": "Bearer {sweep}" },
-                "json": { "selection": { "all": true, "read": "pending", "filters": { "created_at": "last week" } } }
+                "json": { "selection": { "all": true, "tab": "pending", "filters": { "created_at": "last week" } } }
             },
             "response": {
                 "status": 422,
@@ -42,7 +42,7 @@
                 "method": "POST",
                 "path": "/admin/forge/api/comments/actions/approve-selected",
                 "headers": { "authorization": "Bearer {sweep}" },
-                "json": { "selection": { "all": true, "read": "pending", "filters": { "trashed": "maybe" } } }
+                "json": { "selection": { "all": true, "tab": "pending", "filters": { "trashed": "maybe" } } }
             },
             "response": {
                 "status": 422,
@@ -60,7 +60,7 @@
                 "method": "POST",
                 "path": "/admin/forge/api/comments/actions/approve-selected",
                 "headers": { "authorization": "Bearer {sweep}" },
-                "json": { "selection": { "all": true, "read": "pending", "filters": { "post": [] } } }
+                "json": { "selection": { "all": true, "tab": "pending", "filters": { "post": [] } } }
             },
             "response": {
                 "status": 422,
@@ -78,7 +78,7 @@
                 "method": "POST",
                 "path": "/admin/forge/api/comments/actions/approve-selected",
                 "headers": { "authorization": "Bearer {sweep}" },
-                "json": { "selection": { "all": true, "read": "pending", "filters": { "created_at": "last week", "trashed": "maybe" } } }
+                "json": { "selection": { "all": true, "tab": "pending", "filters": { "created_at": "last week", "trashed": "maybe" } } }
             },
             "response": {
                 "status": 422,

@@ -41,7 +41,8 @@ func (a runArguments) namesNothing() bool {
 type selectionArgument struct {
 	Keys    []recordKey               `json:"keys,omitzero"`
 	All     bool                      `json:"all,omitzero"`
-	Read    *string                   `json:"read,omitzero" jsonschema:"A read named by describe-resources: one of the list's tabs or lenses."`
+	Tab     *string                   `json:"tab,omitzero" jsonschema:"A tab from describe-resources, by name."`
+	Lens    *string                   `json:"lens,omitzero" jsonschema:"A lens from describe-resources, by name, in place of a tab."`
 	Search  *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
 	Filters map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
 	Except  []recordKey               `json:"except,omitzero"`
@@ -49,19 +50,19 @@ type selectionArgument struct {
 
 // isEmpty is whether the selection names no record, which a model sends of a list that it read as empty.
 func (a selectionArgument) isEmpty() bool {
-	return !a.All && a.Keys != nil && len(a.Keys) == 0 && a.Read == nil && a.Search == nil && len(a.Filters) == 0 && len(a.Except) == 0
+	return !a.All && a.Keys != nil && len(a.Keys) == 0 && a.Tab == nil && a.Lens == nil && a.Search == nil && len(a.Filters) == 0 && len(a.Except) == 0
 }
 
 func (a selectionArgument) selection() (programSelection, error) {
 	if a.isEmpty() {
 		return programSelection{}, nil
 	}
-	narrows := a.Read != nil || a.Search != nil || len(a.Filters) > 0 || len(a.Except) > 0
+	narrows := a.Tab != nil || a.Lens != nil || a.Search != nil || len(a.Filters) > 0 || len(a.Except) > 0
 	if a.All == (len(a.Keys) > 0) || !a.All && narrows {
-		return programSelection{}, invalidArguments("A selection is `{ keys }`, or `{ all: true }` with an optional `search`, `filters` and `except`.")
+		return programSelection{}, invalidArguments("A selection is `{ keys }`, or `{ all: true }` with an optional `tab` or `lens`, `search`, `filters` and `except`.")
 	}
 
-	return programSelection{keys: keyTexts(a.Keys), except: keyTexts(a.Except), all: a.All, filters: a.Filters, search: a.Search, read: a.Read}, nil
+	return programSelection{keys: keyTexts(a.Keys), except: keyTexts(a.Except), all: a.All, filters: a.Filters, search: a.Search, tab: a.Tab, lens: a.Lens}, nil
 }
 
 type queuedOutput struct {

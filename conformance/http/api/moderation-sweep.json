@@ -47,7 +47,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/api/comments",
-                "query": { "read": "pending" },
+                "query": { "tab": "pending" },
                 "headers": { "authorization": "Bearer {report}" }
             },
             "response": {
@@ -64,7 +64,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/api/comments",
-                "query": { "read": "archive" },
+                "query": { "tab": "archive" },
                 "headers": { "authorization": "Bearer {report}" }
             },
             "response": {
