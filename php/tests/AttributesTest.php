@@ -43,7 +43,7 @@ enum Floor
 /** @extends Halogen\Resource<Post> */
 #[Navigation(icon: Icon::Newspaper, group: Section::Newsroom, sort: 1)]
 #[Slug('stories')]
-class ShelfResource extends Resource
+class SetApartResource extends Resource
 {
     protected string $model = Post::class;
 
@@ -58,12 +58,12 @@ class ShelfResource extends Resource
     }
 }
 
-final class InheritedShelf extends ShelfResource {}
+final class InheritedShelf extends SetApartResource {}
 
 #[Navigation(icon: Icon::Archive)]
-final class ArchivedShelf extends ShelfResource {}
+final class ArchivedShelf extends SetApartResource {}
 
-class SortedShelf extends ShelfResource
+class SortedShelf extends SetApartResource
 {
     public function navigationSort(): int
     {
@@ -90,13 +90,13 @@ final class DeskCluster extends Cluster
 final class FiledOutline extends OutlinePage {}
 
 /** @return array{string, Icon|CustomIcon|null, UnitEnum|string|null, int|null} */
-function placeOf(ShelfResource $resource): array
+function placeOf(SetApartResource $resource): array
 {
     return [$resource->slug(), $resource->navigationIcon(), $resource->navigationGroup(), $resource->navigationSort()];
 }
 
 it('reads the place of a class from its attributes, its parent\'s or its trait\'s', function () {
-    expect(placeOf(new ShelfResource))->toBe(['stories', Icon::Newspaper, Section::Newsroom, 1])
+    expect(placeOf(new SetApartResource))->toBe(['stories', Icon::Newspaper, Section::Newsroom, 1])
         ->and(placeOf(new InheritedShelf))->toBe(['stories', Icon::Newspaper, Section::Newsroom, 1])
         ->and(placeOf(new ArchivedShelf))->toBe(['stories', Icon::Archive, null, null])
         ->and((new DeskCluster)->navigationGroup())->toBe(Floor::FrontDesk)
@@ -115,7 +115,7 @@ it('refuses an attribute that a parent\'s method answers for', function () {
     /** @var RecordPage<Model, Input> $page */
     $page = app()->make(FiledOutline::class);
 
-    expect(AttributeProblems::of([ShelfResource::class => new ShelfResource, SortedShelf::class => new SortedShelf, SameShelf::class => new SameShelf]))->toBe([])
+    expect(AttributeProblems::of([SetApartResource::class => new SetApartResource, SortedShelf::class => new SortedShelf, SameShelf::class => new SameShelf]))->toBe([])
         ->and(AttributeProblems::of([LateShelf::class => new LateShelf]))->toBe([
             'LateShelf has `#[Navigation]`, and SortedShelf::navigationSort() answers in its place: override navigationSort() instead.',
         ])
