@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Forms
 description: Build a resource form and follow a field from the moment the form opens until the record is saved.
 type: explanation
 related:
@@ -25,7 +25,7 @@ Define the fields in a function and pass its name to your resource's `Form` meth
 
 ::include[../../go/examples/shop/docs/forms/index/admin/customers.go#forms/index/2]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/index.php#forms/index/2]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Index/CustomerResource.php#forms/index/2]{meta='title="app/Admin/CustomerResource.php"'}
 
 The phone number may stay blank, since its field isn't required. If another customer already uses the email address, an error appears under Email and nothing is saved.
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Tutorial\Catalog;
 
+// #region getting-started/tutorial/products-11
 use App\Admin\CategoryResource;
 use App\Admin\Dashboards\ShopDashboard;
 use App\Admin\ProductResource;
@@ -19,17 +20,20 @@ class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
+            ->brandName('Shop')
+            ->brandLogo('/logo.svg')
+            ->darkModeBrandLogo('/logo-dark.svg')
+            ->brandLogoHeight('1.75rem')
+            ->favicon('/favicon.svg')
             ->pages([ShopDashboard::class])
-            // #region getting-started/tutorial/products-11
             ->navigationGroups([
                 NavigationGroup::make('Catalog')->icon(Icon::Store),
             ])
             ->resources([
                 ProductResource::class,
                 CategoryResource::class,
-            ])
-            // #endregion getting-started/tutorial/products-11
-            ->favicon('/favicon.svg');
+            ]);
     }
 }
+// #endregion getting-started/tutorial/products-11

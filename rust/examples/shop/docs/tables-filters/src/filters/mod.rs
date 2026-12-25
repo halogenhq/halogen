@@ -8,16 +8,30 @@ pub mod select_filter;
 pub mod ternary_filter;
 
 pub mod usage {
-    use crate::models::*;
+    //#region tables/filters/1
+    use halogen::form::{Form, TextInput};
     use halogen::table::{DateFilter, SelectFilter, Table, TextColumn};
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        //#region tables/filters/1
-        table.columns((TextColumn::new(Order::number),)).filters((
-            SelectFilter::new(Order::status).enum_options(),
-            DateFilter::new(Order::placed_at).label("Placed"),
-        ))
-        //#endregion tables/filters/1
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),)).filters((
+                SelectFilter::new(Order::status).enum_options(),
+                DateFilter::new(Order::placed_at).label("Placed"),
+            ))
+        }
     }
+    //#endregion tables/filters/1
 }
 
 pub mod promoted {

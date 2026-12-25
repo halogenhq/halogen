@@ -21,7 +21,9 @@ Use an isolated declaration when a page needs a different form or policy. Add da
 
 ## Sample files
 
-Keep real code in the application. Put reusable definitions in a module that other examples can import. Mark only what the reader writes, including necessary imports and trailing commas. In a chain on the panel, open the region after the line that picks the renderer, and after `accessFor('view-panel')` in PHP. Leave setup for the example outside its region.
+Keep real code in the application. Put reusable definitions in a module that other examples can import. Mark only what the reader writes, including necessary imports and trailing commas. In a chain on the panel, open the region after the line that picks the renderer, and after `accessFor('open-admin')` in PHP. Leave setup for the example outside its region.
+
+A reader pastes what the page shows. Show the whole file with its imports for a page's first sample, and a whole method or statement after it. No sample names a class or a package that only the Shop has, such as `Docs\Tables` or `shop/docs`. Leave its import above the region, or give the class the name that it has in the reader's application. In Go, open such a region below the imports, which goimports keeps in one block. The docs test checks this, and that a PHP class is in the file that the title names.
 
 | Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` | Under `php/examples/shop/` |
 |---|---|---|---|
@@ -46,7 +48,7 @@ Match the package name the reader uses. Give incompatible declarations separate 
 
 ### PHP
 
-A file of `docs/forms`, `docs/tables`, `docs/infolists` or `docs/actions` is a page's. It returns the form, the table, the infolist or the actions of each sample by its region's ID, and `SamplesTest` or `ActionSamplesTest` compares each with its scene. A sample that is a class goes under `docs/app`, in a namespace of its own, so that two pages may each have a `CustomerResource`. Laravel finds a model's table and policy by the class's short name. Add the class to `DocsTest` or to its section's test, which boots it and checks what the page says of it. `ServesPanel` serves it in Shop's panel.
+A file of `docs/forms`, `docs/tables`, `docs/infolists` or `docs/actions` is a page's. It returns the form, the table, the infolist or the actions of each sample by its region's ID, and `SamplesTest` or `ActionSamplesTest` compares each with its scene. A sample that is a class goes under `docs/app`, in a namespace of its own, so that two pages may each have a `CustomerResource`. The file of a page returns such a resource's form or table too, as in `(new CustomerResource)->form($customer)`. A class that another sample imports goes in `docs/admin`, which autoloads as `App\Admin`. Laravel finds a model's table and policy by the class's short name. Add the class to `DocsTest` or to its section's test, which boots it and checks what the page says of it. `ServesPanel` serves it in Shop's panel.
 
 Take a model, a table or a mail that only the samples need from `docs/models`, `docs/database` and `docs/mail`. Put the marker above the first `use`, since Pint sorts the imports below it.
 

@@ -55,7 +55,8 @@ Check a fact in each backend before writing it. Describe a difference between th
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
 - A page answers one subject. If it grows past about 2,500 words, look for a second subject in it.
-- In `## Available methods`, use `Option | Rust | Go | PHP | Does`. Keep a method's variants and its opt-out on one row. Leave a cell empty where a language has no such method. A page that PHP waits for has no PHP column.
+- In `## Available methods`, write `Option | Rust | Go | PHP | Does`. A reader gets `Option | Method | Does` with their language's names, and no row whose cell is empty for them. Keep a method's variants and its opt-out on one row. Leave the cell empty where a language has no such method.
+- Any table may have a column for each language, headed `Rust`, `Go` and `PHP`. In the other columns, put a name that differs between the languages in [spans](#language-blocks-and-spans).
 
 ## Demos
 
@@ -69,7 +70,7 @@ See [live previews](shop.md#live-previews) for how to make one.
 
 ## Files and navigation
 
-`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension.
+`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension. A section's first page, `index.md`, has the section's title, which search and the browser's tab show, and `index` in the folder's `meta.json` is the word that the menu shows for it, such as "Introduction".
 
 Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
 
@@ -94,7 +95,7 @@ api:
 ---
 ```
 
-`title` is the page's H1 and matches the menu. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
+`title` is the page's H1, and its name in the menu unless the folder's `meta.json` has an `index` for it. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
 
 ### Language blocks and spans
 

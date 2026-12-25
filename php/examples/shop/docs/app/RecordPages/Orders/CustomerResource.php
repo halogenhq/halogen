@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Docs\RecordPages\Orders;
 
+use App\Admin\RelationManagers\CustomerOrders;
 use App\Models\Customer;
-use Docs\Relations\CustomerOrders;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;

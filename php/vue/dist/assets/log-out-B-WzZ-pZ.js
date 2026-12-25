@@ -1,1 +1,0 @@
-import{Xs as e}from"./app-DiEFs8Uj.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

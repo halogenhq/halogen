@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Admin\Items\AddressLabel as Address;
 use App\Enums\Newsletter;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
-use Docs\Items\AddressLabel as Address;
+use Docs\Forms\Select\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Repeater;
@@ -29,15 +30,7 @@ $countries = [
 ];
 
 return [
-    'forms/select/3' => Form::make([
-        // #region forms/select/3
-        Select::make($order->status)->options([
-            'pending' => 'Waiting for payment',
-            'processing' => 'Being packed',
-            'shipped' => 'With the carrier',
-        ]),
-        // #endregion forms/select/3
-    ]),
+    'forms/select/3' => (new OrderResource)->form($order),
     'forms/select/4' => Form::make([
         // #region forms/select/4
         Select::enum($order->status),

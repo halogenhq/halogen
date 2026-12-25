@@ -263,6 +263,6 @@ The app gets a token for one hour and no refresh token. It asks the provider aga
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | OAuth | `Panel::oauth` | `Panel.OAuth`, `ai.NewOAuthServer` | `Panel::oauth`, `OAuthServer::make` | Lets users connect apps, and sets where they are kept. |
-| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | None | None | Lists and disconnects the apps of a user in code. |
+| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | | | Lists and disconnects the apps of a user in code. |
 | Registration | `Panel::dynamic_client_registration` | `OAuthServer.DynamicClientRegistration` | `OAuthServer::dynamicClientRegistration` | Lets apps register themselves. Off by default. |
 | Company login | `EnterpriseAuthorization` | The `HALOGEN_MCP_IDP_` settings | `OAuthServer::identityProvider`, `IdentityProvider::make` | Connects apps for everyone at a company. |

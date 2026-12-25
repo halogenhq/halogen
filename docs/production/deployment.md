@@ -361,7 +361,7 @@ Before your team uses the panel, check that:
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
 :php[- `php artisan optimize` runs in each release, and Octane's workers reload after it.]
 - `halogen:doctor --strict` finds nothing.
-- You can restore the database from a backup, and somebody hears about errors.
+- You can restore the database from a backup, and somebody hears about errors. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
 
 ## Available methods
 

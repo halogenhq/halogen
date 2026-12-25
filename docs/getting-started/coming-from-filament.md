@@ -78,7 +78,7 @@ Two things are different, and you meet both on every page you build.
 
 ### Fields come from your model
 
-Filament finds a column by its name, as in `'email'`. In Halogen you pass :rust[the model's column, as in `Customer::email`]:go[a pointer to the model's field, as in `&c.Email`]:php[the model's column, as in `$customer->email`]. :rust[If you misspell it, the code doesn't compile.]:go[If you misspell it, the code doesn't compile.]:php[If you misspell it, PHPStan reports it, and Halogen names it when the panel starts.] If you use a field that doesn't suit the type of the column, you [find out early](how-it-works.md#type-safety) too.:go[ Always point to the model that Halogen passes to your function, here `c`. A pointer to any other value stops the application at boot.]
+Filament finds a column by its name, as in `'email'`. In Halogen you pass :rust[the model's column, as in `Customer::email`]:go[a pointer to the model's field, as in `&c.Email`]:php[the model's column, as in `$customer->email`]. :rust[If you misspell it, the code doesn't compile.]:go[If you misspell it, the code doesn't compile.]:php[If you misspell it, PHPStan reports it, and so does the [test of your panel](how-it-works.md#when-the-application-starts).] If you use a field that doesn't suit the type of the column, you [find out early](how-it-works.md#type-safety) too.:go[ Always point to the model that Halogen passes to your function, here `c`. A pointer to any other value stops the application at boot.]
 
 :::php
 The methods aren't static, and each receives the columns of your model. A list goes straight into `Form::make` or `Table::make`.

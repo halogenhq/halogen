@@ -19,7 +19,7 @@ final class ChangeMyName extends PageAction
 {
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function definition(Definition $action): Definition

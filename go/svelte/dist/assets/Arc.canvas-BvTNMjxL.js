@@ -1,1 +1,0 @@
-import{bt as e,xt as t}from"./svelte-BsVf1Cz3.js";import{A as n}from"./chart-drawing-CXXbFUQx.js";import{t as r}from"./Path.canvas-r38j9o2L.js";var i=new Set([`$$slots`,`$$events`,`$$legacy`]);function a(a,o){let s=e(o,i);n(a,t({get Path(){return r}},()=>s))}export{a as t};

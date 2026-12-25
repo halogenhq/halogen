@@ -377,7 +377,7 @@ These methods choose the kind of chart and how it looks.
 | Height | `max_height` | `MaxHeight` | `maxHeight` | Limits the height, in pixels. |
 | Hiding | `collapsible` | `Collapsible` | `collapsible` | Lets the user hide the chart. |
 | Empty state | `empty_state` | `EmptyState` | `emptyState` | Replaces the message of a chart without values. |
-| Schema | None | `Schema` | | Returns the chart as the browser receives it, for a test. |
+| Schema | | `Schema` | | Returns the chart as the browser receives it, for a test. |
 
 ### Data
 

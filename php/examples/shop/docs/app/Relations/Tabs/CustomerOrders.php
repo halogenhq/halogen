@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Relations\Tabs;
 
-use Docs\Relations;
+use App\Admin\RelationManagers;
 use Halogen\Action\CreateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /** The orders of a customer, with what the page changes one part at a time. */
-final class CustomerOrders extends Relations\CustomerOrders
+final class CustomerOrders extends RelationManagers\CustomerOrders
 {
     // #region resources/managing-relationships/title
     public function title(): string

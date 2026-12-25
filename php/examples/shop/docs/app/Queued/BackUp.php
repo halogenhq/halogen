@@ -16,7 +16,7 @@ final class BackUp extends PageAction
 {
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     // #region actions/queued-actions/queue
