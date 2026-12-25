@@ -144,8 +144,8 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 - Permissions that Spatie's package gives directly to a user aren't read or shown. Use a role.
 - Wildcard permissions aren't supported. The panel doesn't start with `PERMISSION_WILDCARD` on.
-- A super admin of one tenant can change the **Whole application** roles, which apply to every tenant. Give that role only to your own staff.
-- The plugin doesn't stop someone from deleting the last super admin's account. Refuse it in your users policy.
+- Super admins also manage the **Whole application** roles, which apply to every tenant. Give the super-admin role only to your own staff.
+- Keep at least one super admin's account: refuse its deletion in your users policy.
 
 ## Compatibility
 
