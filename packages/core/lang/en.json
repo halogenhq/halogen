@@ -616,6 +616,7 @@
     "forms.locales.label": "Content language",
     "forms.locales.has_errors": ":locale, with errors",
     "forms.locales.missing": ":locale, with a field left blank",
+    "forms.locales.required": ":locale, required",
     "forms.locales.fallback": "Not translated, shown in :locale",
     "forms.unknown_component": "Unknown component",
     "forms.actions.copied": "Copied to the clipboard",

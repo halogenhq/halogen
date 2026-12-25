@@ -106,7 +106,7 @@ export {
     errorId,
 } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { localeMarks } from './form-locales';
+export { localeMarks, requiredLocales } from './form-locales';
 export {
     type AutosaveStatus,
     type FieldSnapshot,

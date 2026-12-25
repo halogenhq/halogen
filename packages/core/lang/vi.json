@@ -600,6 +600,7 @@
     "forms.locales.label": "Ngôn ngữ nội dung",
     "forms.locales.has_errors": ":locale, có lỗi",
     "forms.locales.missing": ":locale, còn trường bỏ trống",
+    "forms.locales.required": ":locale, bắt buộc",
     "forms.locales.fallback": "Chưa dịch, hiển thị bằng :locale",
     "forms.unknown_component": "Thành phần không xác định",
     "forms.actions.copied": "Đã sao chép vào bộ nhớ tạm",
