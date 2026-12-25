@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is releasing it, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is its plugins, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,7 +14,7 @@ Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | in progress |
+| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25; its plugins follow |
 | 2 | [Halogen 0.8.0](#2-halogen-080-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
 | 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
@@ -24,9 +24,10 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-- T78.53: the package's first tag on Packagist, which the release workflow pushes through `halogenhq/halogen-php`.
-- A green night of the browser suite under each renderer, against the three Forges.
-- The eight official plugins on 0.7, with the PHP half of each (T78.45).
+It came out on 2026-12-25. Left:
+
+- The eight official plugins' 0.3.0, on Halogen 0.7 with the PHP half of each (T78.45).
+- A green night of the browser suite under each renderer, against the three Forges. The release went out before one.
 
 ### 2. Halogen 0.8.0, on Laravel 1.0
 
@@ -79,7 +80,7 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.6.1 | 0.5 | Security fixes, with six advisories | 2026-12-24 |
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
-| 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | |
+| 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-25 |
 | 0.8.0 | 1.0 | Step 2 | |
 | 1.0.0 | 1.x | Step 3 | |
 
