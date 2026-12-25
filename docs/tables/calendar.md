@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-When you plan by date, a list of dates is hard to read. A calendar shows each record on its day. For example, you may show your products by the day their sale starts. Pass a calendar of that date to the table's :rust[`calendar`]:go[`Calendar`]:php[`calendar`] method:
+If your team plans by date, a calendar is easier to read than a list. It shows each record on its day, such as each product on the day its sale starts. Pass a calendar of that date to the table's :rust[`calendar`]:go[`Calendar`]:php[`calendar`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/products.rs" preview="November 2026 with five products on the days that their sales start, two of them on November 27."'}
 
@@ -23,7 +23,7 @@ When you plan by date, a list of dates is hard to read. A calendar shows each re
 
 ::include[../../php/examples/shop/docs/app/Tables/Calendar/ProductResource.php#tables/calendar/1]{meta='title="app/Admin/ProductResource.php"'}
 
-The list still opens as rows. Your team chooses **Calendar** in the toolbar, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
+The list still opens as rows. Your team chooses **Calendar** in the toolbar, or under **Display** where the list is narrow. A [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
 
 The search, the filters and the tabs apply to the calendar too. A product without a start date doesn't appear on it.
 
@@ -45,7 +45,7 @@ Times appear in the [time zone of the panel](../panels/languages.md#time-zones),
 
 ### Showing how long a record takes
 
-A sale lasts several days. To draw it from its first moment to its last, pass the second date to the :rust[`end`]:go[`End`]:php[`end`] method:
+A sale lasts several days. To draw it from its first moment to its last, pass the second date to :rust[`end`]:go[`End`]:php[`end`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/end]{meta='title="src/admin/resources/products.rs" preview="November 2026 with bars across the days of each sale, such as Trail Backpack from November 10 to 14."'}
 
@@ -53,11 +53,13 @@ A sale lasts several days. To draw it from its first moment to its last, pass th
 
 ::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/end]{meta='title="app/Admin/ProductResource.php"'}
 
-Both columns must hold the same kind of value. If they hold dates without a time, the end is the last day of the record. A record with a time but no end takes one hour in the week and the day.
+Both columns must hold the same kind of value. If they hold dates without a time, the end is the last day of the record.
+
+If a record has a time but no end, it takes one hour in the week and the day.
 
 ### Naming the records
 
-By default, a record appears under the title of its resource. If your team knows the products by their code, you may show another column using the :rust[`title`]:go[`Title`]:php[`title`] method:
+By default, a record appears under the title of its resource. If your team knows the products by their code, you may show another column using :rust[`title`]:go[`Title`]:php[`title`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/title]{meta='title="src/admin/resources/products.rs" preview="The same sales in November 2026, named by codes such as BAG-2002."'}
 
@@ -67,7 +69,7 @@ By default, a record appears under the title of its resource. If your team knows
 
 ### Coloring the records
 
-By default, the calendar draws the records in the primary color of your panel. If the primary color is dark, they look gray. To make them stand out, pass another color to the :rust[`color`]:go[`Color`]:php[`color`] method:
+By default, the records have the primary color of your panel. If that color is dark, they look gray. To make them stand out, pass another color to :rust[`color`]:go[`Color`]:php[`color`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/color]{meta='title="src/admin/resources/products.rs" preview="The sales of November 2026 as green bars."'}
 
@@ -79,7 +81,9 @@ You may use one of the six colors of the panel or [a color of your own](../panel
 
 ## Choosing the first view
 
-Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:php[`defaultView`]:
+Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. Where a month has no room, as on a phone, it opens on the agenda.
+
+To open on the orders of a week, hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:php[`defaultView`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/default-view]{meta='title="src/admin/resources/orders.rs" preview="The week of November 8 to 14, 2026 by the hour, with orders at the times that they were placed."'}
 
@@ -93,15 +97,15 @@ The address keeps the view and the date, so you may link to a week with `?layout
 
 A day of the month shows three records. If there are more, a link such as **+2 more** opens that day.
 
-The calendar loads up to 1,000 records at a time, and tells the user when there are more. The table's [selection limit](sorting-and-pagination.md#limiting-bulk-selection) changes this number.
+The calendar loads up to 1,000 records at a time, and tells the user when there are more. To change this number, set the table's [selection limit](sorting-and-pagination.md#limiting-bulk-selection).
 
 Since the calendar loads the visible days at once, it can't be combined with [cursor pagination or infinite scrolling](sorting-and-pagination.md#paginating-large-tables).
 
 ## Moving records
 
-Your team drags a record to another day or time. If the calendar has an end, they may also drag the edge of a record to make it longer or shorter.
+Your team may drag a record to another day or time. If the calendar has an end, they may also drag the edge of a record to make it longer or shorter.
 
-From the keyboard, Space picks up the focused record and the arrow keys move it. Shift with the arrow keys changes its end. Space puts the record down and Escape returns it.
+On the keyboard, Space picks up the focused record and the arrow keys move it. Shift with the arrow keys changes its end. Space puts the record down, and Escape returns it to its place.
 
 A move saves the dates like an [editable column](editable-columns.md#saving-a-change). This means that:
 
@@ -114,7 +118,7 @@ If the server refuses the move, the record goes back and the user reads why.
 
 ### Keeping records in place
 
-Some dates are facts. Nobody should change when an order was placed by dragging it. To keep the records where they are, use the :rust[`without_moves`]:go[`WithoutMoves`]:php[`withoutMoves`] method:
+Some dates are facts, such as when an order was placed. To keep the records where they are, use :rust[`without_moves`]:go[`WithoutMoves`]:php[`withoutMoves`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/without-moves]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -142,7 +146,7 @@ You may show the calendar of a resource on a [dashboard](../widgets/dashboards.m
 
 The resource's table must have a calendar of its own. The widget shows it across the width of the dashboard, to users who may list the records.
 
-You may narrow the records with :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
+You may narrow the records using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
 
 ## Available methods
 

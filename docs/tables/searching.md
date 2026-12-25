@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-To add a search box to your [table](index.md), call the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method on the columns you want to search. Here your team can find an order by its number or its customer's name:
+To add a search box to your [table](index.md), call :rust[`searchable`]:go[`Searchable`]:php[`searchable`] on the columns you want to search. Here, your team can find an order by its number or its customer's name:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
 
@@ -27,9 +27,9 @@ Your team may press `/` to go to the search box and `Esc` to empty it.
 
 ## Searching several words
 
-By default, Halogen looks for each word on its own, and every word must match somewhere. For example, "carter 10263" finds order 10263 when its customer is Ethan Carter. Your team may put words in double quotes to keep them together.
+By default, Halogen looks for each word on its own, and every word must match somewhere. For example, "carter 10263" finds order 10263 when its customer is Ethan Carter. To keep some words together, your team may put them in double quotes.
 
-To always look for the whole phrase, use the :rust[`without_split_search_terms`]:go[`WithoutSplitSearchTerms`]:php[`withoutSplitSearchTerms`] method:
+To always look for the whole phrase, use :rust[`without_split_search_terms`]:go[`WithoutSplitSearchTerms`]:php[`withoutSplitSearchTerms`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/2]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -73,11 +73,11 @@ The relationship can't be a morph-to, since its records come from several tables
 The relationship can't be a morph-to, since its records come from several tables.
 :::
 
-If you show the related field in the table, make its [relationship column](relationship-columns.md) searchable instead.
+If the table shows the related field, make its [relationship column](relationship-columns.md) searchable instead.
 
 ## Giving a column its own search box
 
-If one search box finds too much, you may give a column its own using the :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`] method:
+If one search box finds too much, you may give a column its own using :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search Phone box above two more, Search Email and Search Phone, over two customers’ emails and phones."'}
 
@@ -89,7 +89,7 @@ By default, the main search box still searches the column. To keep a column out 
 
 ## Customizing the search box
 
-If the box searches one or two columns, its placeholder names them. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`]:php[`searchPlaceholder`] method:
+If the box searches one or two columns, its placeholder names them. You may write your own using :rust[`search_placeholder`]:go[`SearchPlaceholder`]:php[`searchPlaceholder`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/3]{meta='title="src/admin/resources/orders.rs" preview="A Search by order number or note box above orders 10263, 10264 and 10265 with their notes."'}
 
@@ -121,7 +121,7 @@ Your team doesn't need to type accents, so "pho" finds "Phở". How this works d
 
 - MySQL and MariaDB do this on their own. They compare one letter with one letter, so "strasse" doesn't find "Straße".
 - PostgreSQL needs its `unaccent` extension.
-- :rust[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:go[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:php[SQLite has no such comparison, so Halogen gives it one written in PHP. It works on its own.]
+- :rust[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:go[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:php[SQLite needs nothing from you. Halogen gives it a comparison written in PHP.]
 
 You may enable the PostgreSQL extension in a migration:
 
@@ -131,7 +131,7 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
-If capital letters and accents matter in a column, such as one that holds codes, use the :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`] method:
+If capital letters and accents matter in a column, such as one that holds codes, use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -149,7 +149,7 @@ By default, the database reads every row to answer a search. If your searches be
 | Words in longer text | [Full text](#fulltext) |
 | Anything, when you already run a search engine | [Your engine](#engine) |
 
-You may choose a mode using the :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] method. The default is :rust[`SearchMode::Contains`]:go[`schema.SearchModeContains`]:php[`SearchMode::Contains`].
+Pass the mode to :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`]. The default is :rust[`SearchMode::Contains`]:go[`schema.SearchModeContains`]:php[`SearchMode::Contains`].
 
 ### Trigram search [#trigram]
 
@@ -181,7 +181,9 @@ Full-text search looks for words and puts the best matches first, until the user
 
 ::include[../../php/examples/shop/docs/tables/searching.php#tables/search/10]{meta='title="app/Admin/ProductResource.php"'}
 
-The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ Leave out any that use `withoutSearchFolding`. On PostgreSQL, none of them may be `null`:]
+The default language is `english`, and only PostgreSQL uses it.
+
+Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ Leave out any that use `withoutSearchFolding`. On PostgreSQL, none of them may be `null`:]
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
@@ -201,7 +203,7 @@ Full-text search needs numbered or simple pages. The panel won't start if you co
 
 ### Storing the search vector
 
-To rank the matches, PostgreSQL reads the text of each one again. If the text is long:php[ or may be `null`], you may store the result in a column using the :rust[`search_vector`]:go[`SearchVector`]:php[`searchVector`] method:
+To rank the matches, PostgreSQL reads the text of each one again. If the text is long:php[ or may be `null`], you may store the result in a column of its own using :rust[`search_vector`]:go[`SearchVector`]:php[`searchVector`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/stored-vector]{meta='title="src/admin/resources/products.rs"'}
 
@@ -232,14 +234,16 @@ Add your model to `Searchable` in your `laravel.Options`. Then choose `schema.Se
 :::
 
 :::php
-Pass a function to `searchEngine`. It receives the search and a limit, and returns the primary keys of the matches. With [Laravel Scout](https://laravel.com/docs/scout), you may pass `fn (string $search, int $limit) => Product::search($search)->take($limit)->keys()`. This also chooses `SearchMode::Engine` for you. Pass the columns that your index holds to `searchable`, so Halogen can check that the user may see them.
+Pass a function to `searchEngine`. It receives the search and a limit, and returns the primary keys of the matches. With [Laravel Scout](https://laravel.com/docs/scout), you may pass `fn (string $search, int $limit) => Product::search($search)->take($limit)->keys()`. This also chooses `SearchMode::Engine` for you.
+
+Pass the columns that your index holds to `searchable`, so Halogen can check that the user may see them.
 :::
 
-The table reads the first 1,000 matches from the engine. When there are more, a message asks the user to refine the search. If a policy hides an indexed column from the user, the table searches the database instead.
+The table reads the first 1,000 matches from the engine. If there are more, a message asks the user to refine the search. If a policy hides an indexed column from the user, the table searches the database instead.
 
 ## Writing your own search
 
-If you need full control, use the :rust[`search_with`]:go[`SearchFunc`]:php[`searchUsing`] method. It gives you the query, the user and the text they typed. In this example, an order number must match exactly, while a note may match in part:
+If you need full control, use :rust[`search_with`]:go[`SearchFunc`]:php[`searchUsing`]. It gives you the query, the user and the text they typed. In this example, an order number must match exactly, while a note may match in part:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 

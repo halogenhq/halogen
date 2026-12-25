@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-A table normally reads its rows from one of your models. Your rows may also come from another service, such as the shipping rates of a carrier. You may show them on a [page](../panels/custom-pages.md) without storing them first.
+A table usually reads its rows from one of your models. If they come from another service, such as the shipping rates of a carrier, you may show them on a [page](../panels/custom-pages.md) without storing them first.
 
 You write three things: a type for one row, a source that reads the rows and a page with the table.
 
@@ -49,7 +49,7 @@ The source returns one page of rows. Halogen passes it the state of the table:ru
 
 ::include[../../php/examples/shop/docs/app/Tables/Rates/CarrierRates.php#tables/custom-data/2]{meta='title="app/Admin/CarrierRates.php"'}
 
-The carrier returns all of its rates at once. The source sorts them, counts them and keeps the page that the user asked for. If your service can sort and page for you, pass the values on to it.
+This carrier returns all of its rates at once, so the source sorts them, counts them and keeps the page that the user asked for. If your service can sort and page for you, pass the values on to it.
 
 The order of these steps matters:
 
@@ -75,7 +75,7 @@ The query has these values:
 The query also has `searched`, the names of the columns that this user may search. Look for the text in those alone.
 :::
 
-On a table with pages, Halogen adds the key to the end of the sort unless it's there already. Two rows with the same price then keep their order, so no row appears on two pages.
+If the table has pages, Halogen adds the key to the end of the sort unless it's there already. Two rows with the same price then keep their order, so no row appears on two pages.
 
 ### Saying what the source can do
 
@@ -83,7 +83,7 @@ A service may not be able to sort by every field. List the fields it can sort by
 
 By default, a source doesn't search or filter. :rust[Set `SEARCHABLE` to `true`]:go[Set `Searchable` to `true`]:php[Return `true` from `isSearchable`] once yours looks at the search text. :rust[List the names of the filters it applies in `FILTERABLE`]:go[List the names of the filters it applies in `Filterable`]:php[Return the names of the filters it applies from `filterable`].
 
-Halogen compares the table with this list when the panel starts. If the table offers something the source can't do, the panel doesn't start.
+When the panel starts, Halogen compares the table with what the source can do. If the table offers something else, the panel doesn't start.
 
 ### Leaving out the total
 
@@ -94,11 +94,11 @@ Halogen offers **Next** whenever a page is full. If the last page happens to be 
 :::
 
 :::go
-Return up to `query.Limit()` rows, which is one more than the page holds. If the extra row is there, Halogen offers **Next**. It doesn't show that row.
+Return up to `query.Limit()` rows, which is one more than the page holds. If the extra row is there, Halogen offers **Next** without showing the row.
 :::
 
 :::php
-Return up to `$query->limit()` rows, which is one more than the page holds. If the extra row is there, Halogen offers **Next**. It doesn't show that row.
+Return up to `$query->limit()` rows, which is one more than the page holds. If the extra row is there, Halogen offers **Next** without showing the row.
 :::
 
 ## Adding the table to a page
@@ -117,11 +117,11 @@ The second argument of `NewSourceTable` chooses the key.
 
 Anyone who may open the page sees the table. Its rows have no pages or actions of their own. A source table can't use tabs, groups, reordering, cursor pagination, expanded rows or a summary you wrote yourself.
 
-A [built-in summary](summaries.md) adds up only the rows it has. It covers the whole list if one page holds every row.
+A [built-in summary](summaries.md) covers only the rows on the page. If one page holds every row, that is the whole list.
 
 ## Searching and sorting in the browser [#client-side]
 
-For a short list, such as a store's categories, you may send every record to the browser at once. Searching and sorting then happen without a request to the server. Use the :rust[`client_side`]:go[`ClientSide`]:php[`clientSide`] method on the table of a resource:
+For a short list, such as a store's categories, you may send every record to the browser at once. Searching and sorting then don't need the server. Use :rust[`client_side`]:go[`ClientSide`]:php[`clientSide`] on the table of a resource:
 
 ::include[../../rust/examples/shop/docs/tables/src/custom_data/client_side.rs#tables/custom-data/client-side-1]{meta='title="src/admin/resources/categories.rs" preview="Three categories and their product counts under a search box."'}
 
@@ -133,7 +133,7 @@ The table shows its records on one page. [Filters](filters.md) and [tabs](tabs-a
 
 Use this for a list of up to 1,000 records. If you raise the table's [selection limit](../actions/bulk-actions.md#limiting-the-selection) above that, the panel doesn't start.
 
-The browser only searches the text it has, so these features need a normal table:
+The browser only knows the text it has, so you can't combine this with:
 
 - groups and summaries you wrote yourself
 - a search through your own query, :go[in a related record's column ]:php[in a related record's column ]or in a field that the table doesn't show
