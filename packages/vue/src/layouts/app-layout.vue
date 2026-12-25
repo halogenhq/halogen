@@ -102,7 +102,8 @@ const isHeadingPast = useScrolledPast(heading);
 const palette = reactive({ open: false, loaded: false });
 const sheet = reactive({ open: false, loaded: false });
 onMounted(() => {
-    void chunks.commandPalette();
+    // Built closed, so that opening it only draws its list before the field takes the next letter.
+    void chunks.commandPalette().then(() => (palette.loaded = true));
     void chunks.shortcutSheet();
 });
 const openPalette = () => Object.assign(palette, { open: true, loaded: true });

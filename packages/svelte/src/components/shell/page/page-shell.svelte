@@ -91,7 +91,8 @@
     const palette = $state({ open: false, loaded: false });
     const sheet = $state({ open: false, loaded: false });
     onMount(() => {
-        void chunks.commandPalette();
+        // Built closed, so that opening it only draws its list before the field takes the next letter.
+        void chunks.commandPalette().then(() => (palette.loaded = true));
         void chunks.shortcutSheet();
     });
     const openPalette = () => void Object.assign(palette, { open: true, loaded: true });
