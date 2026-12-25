@@ -41,7 +41,7 @@ import {
     type FormValues,
 } from './form-values';
 import type { Translator } from './i18n';
-import { isObject, sameItems, sameValues } from './json';
+import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
 import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
@@ -676,7 +676,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             waitForAutosave();
             return;
         }
-        if (uploads > 0 || conflicts.length > 0 || sameValues(values, defaults)) return;
+        // An excepted field's change goes with another's, and never on its own, whatever set the delay off.
+        const isUnsaved = Object.keys(values).some(
+            (name) => !autosave.except?.has(name) && !sameJson(values[name], defaults[name]),
+        );
+        if (uploads > 0 || conflicts.length > 0 || !isUnsaved) return;
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
