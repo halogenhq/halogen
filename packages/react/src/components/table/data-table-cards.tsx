@@ -54,11 +54,12 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
-// Its margins are the gaps, whose last one the list's own margin takes back.
-const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
+// Its margins are the gaps, whose last one the list's own margin takes back. In the narrowest list, a value too
+// wide for its label's line goes under the label.
+const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-x-1 @max-xs/list:flex-wrap';
 
 // Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
-const BESIDE_ACTION = 'me-0 flex max-w-full pe-3';
+const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
 
 type CardProps = {
     state: RowState;

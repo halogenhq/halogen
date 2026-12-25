@@ -164,7 +164,7 @@ function StatCell({ stat, figure, reload }: { stat: Stat; figure: Stat['value'];
                 </div>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow cell. */}
                 <div role="definition" className="mt-0.5 flex flex-wrap items-end justify-between gap-x-6">
-                    <span className="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @2xl:text-[1.75rem]/8">
+                    <span className="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @max-xs:text-xl/7 @2xl:text-[1.75rem]/8">
                         {figure ?? '—'}
                         {max && (
                             <>
