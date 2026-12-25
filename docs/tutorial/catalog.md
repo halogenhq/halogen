@@ -474,7 +474,7 @@ php artisan migrate:fresh --seed
 
 ### Creating the product resource
 
-This is the largest file of the chapter, and most of it is the form. A wide column holds the details, the price and the photos. A narrow one keeps the status and the category in view. On a small screen, as below, the two are stacked:
+Most of this file is the form. A wide column holds the details, the price and the photos, and a narrow one holds the status and the category. On a small screen, the narrow column goes below the wide one:
 
 :::php
 ```sh
@@ -490,7 +490,7 @@ The command writes a form and a table from the columns of the product. Replace t
 
 ::include[../../php/examples/shop/docs/app/Tutorial/Catalog/ProductResource.php#getting-started/tutorial/products-9]{meta='title="app/Admin/ProductResource.php"'}
 
-A few parts are worth a closer look:
+These parts of the file may be unfamiliar:
 
 - The status tells its own label, color and icon. :rust[`enum_options`, `colors` and `icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` offers its cases, and `colors` and `icons` take what the enum's own methods return.]
 - :rust[`derive_from`]:go[`DeriveFrom`]:php[`deriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
@@ -546,7 +546,7 @@ Try it out:
 
 ## Giving each role its permissions [#roles]
 
-At the moment Sam can change a price. Only Olivia should do that, so the rest of the team gets to read the catalog and nothing more.
+So far, Sam can change a price. Only Olivia should do that, so the staff may read the catalog but not change it.
 
 :::rust
 In the category's file, replace only `CategoryPolicy`, and add `Access` to the import from `laravel::auth`:
