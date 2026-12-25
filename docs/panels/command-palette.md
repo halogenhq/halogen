@@ -127,7 +127,7 @@ Two actions on the same page can't share a shortcut. :rust[Halogen checks this w
 - `Ctrl+S` or `Cmd+S` on a create or edit page.
 - `Enter` alone or with `Shift`, because it also presses the selected button.
 
-On an edit or view page, `J` and `K` open the next and the previous record. :rust[Halogen refuses them there too]:go[Halogen refuses them there too]:php[Halogen doesn't check these two, so don't use them there], unless the resource turns off [record navigation](../resources/record-pages.md).
+On an edit or view page, `J` and `K` open the next and the previous record. Halogen refuses them there too, unless the resource turns off [record navigation](../resources/record-pages.md).
 
 An action on [several selected records](../actions/bulk-actions.md) can't have a shortcut.
 
