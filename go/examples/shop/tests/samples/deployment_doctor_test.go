@@ -27,6 +27,7 @@ func report(t *testing.T, client *laraveltest.Client) []string {
 			Findings  []string `json:"findings"`
 			Resources []struct {
 				Findings []string `json:"findings"`
+				Growth   []string `json:"growth"`
 			} `json:"resources"`
 		} `json:"panels"`
 	}
@@ -37,7 +38,7 @@ func report(t *testing.T, client *laraveltest.Client) []string {
 	for _, panel := range reports.Panels {
 		found = append(found, panel.Findings...)
 		for _, resource := range panel.Resources {
-			found = append(found, resource.Findings...)
+			found = append(append(found, resource.Findings...), resource.Growth...)
 		}
 	}
 	for _, finding := range found {
