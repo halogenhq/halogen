@@ -18,7 +18,7 @@
 //!
 //! Panel::new(AdminPolicy::view_panel).plugin_with(
 //!     TagsPlugin::default()
-//!         .page(TagsPage::of_type("topic").plural_model_label("Topics"))
+//!         .page(TagsPage::of_type("topic").plural_model_label("topics").navigation_label("Topics"))
 //!         .owner::<Meetup>(),
 //! )
 //! ```

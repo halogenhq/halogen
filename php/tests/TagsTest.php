@@ -128,7 +128,7 @@ final class TagsTest extends TestCase
         $meetup = $this->meetup('Rust Hanoi', $rust);
         $this->actingAs(Member::named('Ada'));
 
-        $this->topics()->index()->assertCountTableRecords(2)->assertCanSeeTableRecords($rust, $go);
+        $this->topics()->index()->assertProp('resource.pluralModelLabel', 'topics')->assertProp('resource.navigationLabel', 'Topics')->assertCountTableRecords(2)->assertCanSeeTableRecords($rust, $go);
         $this->assertSame([(string) $rust->id => ['records' => 1], (string) $go->id => ['records' => 0]], $this->loaded('topics'));
         $this->panel()->list('labels')->assertCountTableRecords(1)->assertCanSeeTableRecords($label);
         $this->panel()->list('topics?search=RUS')->assertCountTableRecords(1)->assertCanSeeTableRecords($rust);

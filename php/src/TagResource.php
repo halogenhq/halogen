@@ -57,7 +57,7 @@ abstract class TagResource extends Resource
 
     public function navigationLabel(): string
     {
-        return Str::ucfirst($this->pluralModelLabel());
+        return trans()->string(Str::headline(Str::pluralStudly($this->tagName())));
     }
 
     public function navigationIcon(): Icon
