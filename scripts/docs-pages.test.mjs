@@ -726,6 +726,7 @@ test("the links and anchors resolve in each rendering", () => {
   for (const readme of [
     "README.md",
     "examples/forge/README.md",
+    "examples/forge/coverage-map.md",
     "rust/examples/demo/README.md",
     "rust/examples/shop/README.md",
     "go/examples/shop/README.md",

@@ -476,7 +476,7 @@ To run your own query as a store, use `InTenant`. A queued job must also run in 
 :::php
 The helper opens the lists and the pages of the coupon. It tries to save, delete, upload and export the coupon, to change its cells and to reorder it. It also runs each action on the coupon, and looks for it in relation managers and in the choices of selects. After that, the coupon must be as it was.
 
-It also searches the list. Test the [global search](resources.md#testing-the-global-search) yourself, and check that it doesn't find the coupon.
+It also searches the list and the whole panel for the coupon.
 
 Then test a save with `assertTenantOwns`. Give it two kinds of forms:
 

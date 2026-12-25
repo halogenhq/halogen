@@ -14,7 +14,7 @@ api:
 
 ## Introduction
 
-A date range picker fills two columns from one calendar. :rust[Pass the start column and then the end column to `DateRangePicker::new`:]:go[Pass a pointer to the start field and then the end field to `form.NewDateRangePicker`:]:php[Pass the start column and then the end column to `DateRangePicker::make`:]
+A date range picker fills in a start and an end from one calendar, and saves them in two columns. :rust[Pass the start column and then the end column to `DateRangePicker::new`:]:go[Pass a pointer to the start field and then the end field to `form.NewDateRangePicker`:]:php[Pass the start column and then the end column to `DateRangePicker::make`:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-1]{meta='title="src/admin/resources/products.rs" preview="A calendar under the Sale starts at and Sale ends at inputs, with 27 to 30 November 2026 chosen."'}
 
@@ -22,17 +22,17 @@ A date range picker fills two columns from one calendar. :rust[Pass the start co
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-1]{meta='title="app/Admin/ProductResource.php"'}
 
-The user picks the start and then the end. Each end also has an input of its own for typing the date and time.
+Your team picks the start and then the end. They may also type each one in its own input.
 
-Both columns must hold the same kind of value, such as two moments or two dates. If they don't, the panel fails to start.
+Both columns must hold the same kind of value, such as two moments or two dates, or the panel doesn't start.
 
-You don't need to compare the two yourself. Halogen checks that the end isn't earlier than the start.
+You don't need a rule to compare the two. The server checks that the end isn't earlier than the start.
 
-:rust[If the columns are nullable,]:go[If the columns are nullable,]:php[If the columns aren't required,] the user may leave the range empty or clear it. They can't save only one of the two dates.
+:rust[If the columns are nullable,]:go[If the columns are nullable,]:php[If you don't require the range,] your team may leave it empty or clear it. They can't save only one of the two dates.
 
 ## Labeling the range [#label]
 
-By default, the range takes the label of its start column. You may give the whole range a better name using the :rust[`label`]:go[`Label`]:php[`label`] method:
+By default, the range takes the label of its start column. You may name the whole range using the :rust[`label`]:go[`Label`]:php[`label`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-3]{meta='title="src/admin/resources/products.rs" preview="A range named Sale window, with inputs for its start and end."'}
 
@@ -48,7 +48,7 @@ To rename the two inputs, use :rust[`start_label` and `end_label`]:go[`StartLabe
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-end-labels]{meta='title="app/Admin/ProductResource.php"'}
 
-If the names of the inputs say enough, hide the range's own label using :rust[`hidden_label`]:go[`HiddenLabel`]:php[`hiddenLabel`]. Screen readers still read it.
+If the names of the inputs say enough, you may hide the range's own label using :rust[`hidden_label`]:go[`HiddenLabel`]:php[`hiddenLabel`]. Screen readers still read it.
 
 You may also explain the range below its inputs using :rust[`helper_text`]:go[`HelperText`]:php[`helperText`]:
 
@@ -86,11 +86,11 @@ If the hours don't matter, you may hide the times using :rust[`without_time`]:go
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-6]{meta='title="app/Admin/ProductResource.php"'}
 
-If the columns hold moments, Halogen saves midnight UTC of each day. Ranges over date columns never show a time.
+If the columns hold moments, Halogen saves midnight UTC of each day. If they hold dates, the range never shows a time.
 
 ## Hiding the seconds
 
-You may leave out the seconds of both times using :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`]:
+By default, both times include seconds. You may leave them out using :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-7]{meta='title="src/admin/resources/products.rs" preview="A range from 12:00 AM to 11:45 PM, without seconds."'}
 
@@ -99,20 +99,24 @@ You may leave out the seconds of both times using :rust[`without_seconds`]:go[`W
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-7]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, `seconds` shows them on this range:
+If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, you may show them on this range using `seconds`:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-8]{meta='title="src/admin/resources/products.rs"'}
 :::
 
 :::go
-If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, `Seconds` shows them on this range:
+If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, you may show them on this range using `Seconds`:
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/products.go#forms/date-time-picker/date-range-picker-8]{meta='title="admin/products.go"'}
 :::
 
+:::php
+If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, you may show them on this range using `seconds`.
+:::
+
 ## Choosing a time zone [#timezone]
 
-:rust[The range shows both times in the user's time zone.]:go[The range shows both times in the user's time zone.]:php[The range shows both times in your application's time zone.] To show them on another clock, pass an IANA name to :rust[`timezone`]:go[`Timezone`]:php[`timezone`]:
+By default, the range shows both times in the user's time zone. To show them in the time zone of a place, pass the zone's name to :rust[`timezone`]:go[`Timezone`]:php[`timezone`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-9]{meta='title="src/admin/resources/products.rs" preview="A range from midnight on 27 November to 11:45 PM on 30 November, beside the offset GMT-5."'}
 
@@ -120,7 +124,11 @@ If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds, `
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-9]{meta='title="app/Admin/ProductResource.php"'}
 
-The form still submits both moments in UTC.
+The form still sends both moments in UTC.
+
+:::php
+If the two times should read the same everywhere, such as the opening and closing of an event, call `withoutTimezone` instead. Halogen then saves them as they read.
+:::
 
 ## Limiting the dates
 
@@ -132,9 +140,9 @@ You may limit both ends using :rust[`min_date` and `max_date`]:go[`MinDate` and 
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-limits]{meta='title="app/Admin/ProductResource.php"'}
 
-The user can't start or end the range on a disabled date, or choose a range that goes over one. The server only checks the start and the end.
+In the calendar, nobody can start or end the range on a disabled date, or choose a range that goes over one. The server only checks the start and the end.
 
-To require a start in the future, use the :rust[`after_date`]:go[`AfterDate`]:php[`afterDate`] method. The server checks it when the user saves the form:
+To require a start in the future, use the :rust[`after_date`]:go[`AfterDate`]:php[`afterDate`] method. The server checks it when someone saves the form:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-10]{meta='title="src/admin/resources/products.rs"'}
 
@@ -142,7 +150,11 @@ To require a start in the future, use the :rust[`after_date`]:go[`AfterDate`]:ph
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-10]{meta='title="app/Admin/ProductResource.php"'}
 
-You may pass :rust[`Date::Today`]:go[`form.RelativeDateToday`]:php[`RelativeDate::Today`] to require a day later than today. The end needs no rule of its own because it can't be earlier than the start.
+To require a day after today, pass :rust[`Date::Today`]:go[`form.RelativeDateToday`]:php[`RelativeDate::Today`]. The end needs no rule of its own because it can't be earlier than the start.
+
+:::php
+To require a range that is already over, use `beforeDate`. Its end must then come before today or before now, depending on the value you pass.
+:::
 
 ## Choosing times at intervals
 
@@ -154,11 +166,11 @@ You may turn each time into a list using :rust[`minutes_step`]:go[`MinutesStep`]
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-minutes-step]{meta='title="app/Admin/ProductResource.php"'}
 
-The step follows the same limits as that of a [date and time picker](date-time-picker.md#choosing-times-at-intervals).
+The step works as it does for a [date and time picker](date-time-picker.md#choosing-times-at-intervals).
 
 ## Adjusting the calendar
 
-The weeks start on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). You may choose another day using :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:php[`firstDayOfWeek`]:
+By default, a week starts on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). You may choose another day using :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:php[`firstDayOfWeek`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-calendar]{meta='title="src/admin/resources/products.rs" preview="An empty range whose calendar has weeks starting on Monday."'}
 
@@ -168,7 +180,7 @@ The weeks start on the day that is usual in your panel's [date format](../panels
 
 ## Showing the range when it applies
 
-You may show the range only when it makes sense. In this example, it appears once the product has a sale price:
+You may show the range only while a [condition](conditional-fields.md) holds. In this example, it appears once the product has a sale price:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-12]{meta='title="src/admin/resources/products.rs" preview="A Sale price of 199.00 with the date range below it."'}
 
@@ -176,17 +188,21 @@ You may show the range only when it makes sense. In this example, it appears onc
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-12]{meta='title="app/Admin/ProductResource.php"'}
 
-The :rust[`hidden_when`]:go[`HiddenWhen`]:php[`hiddenWhen`] method does the opposite. Both hide the two dates together, and a hidden range submits neither of them. You may read more about [conditional fields](conditional-fields.md).
+The :rust[`hidden_when`]:go[`HiddenWhen`]:php[`hiddenWhen`] method does the opposite. Both methods act on the two dates together, and a hidden range saves neither of them.
 
 To leave the range out of the create or edit page, use :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`] as you would for [any field](fields.md#showing-a-field-on-particular-pages).
 
+:::php
+A range also has the `visibleOn`, `visibleFor`, `editableFor`, `requiredWhen`, `disabled` and `disabledWhen` methods. They work as they do for [any field](fields.md) and act on both dates.
+:::
+
 ## Placing the range in the form
 
-A range takes its place in the form's columns as a single field. It has the same :rust[`column_span`, `column_span_full`, `column_start` and `column_order`]:go[`ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan`, `ColumnStart` and `ColumnOrder`]:php[`columnSpan`, `columnSpanFull`, `columnStart` and `columnOrder`] methods as [other fields](fields.md#arranging-fields-in-columns).
+A range takes one place in the form's columns, as a single field does. It has the same :rust[`column_span`, `column_span_full`, `column_start` and `column_order`]:go[`ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan`, `ColumnStart` and `ColumnOrder`]:php[`columnSpan`, `columnSpanFull`, `columnStart` and `columnOrder`] methods as [other fields](fields.md#arranging-fields-in-columns).
 
 ## Available methods
 
-The range only has the methods in this table.
+A range only has the methods in this table, not all of those that other fields share.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -195,15 +211,19 @@ The range only has the methods in this table.
 | Hidden label | `hidden_label` | `HiddenLabel` | `hiddenLabel` | Show the names of the inputs alone. |
 | End labels | `start_label`, `end_label` | `StartLabel`, `EndLabel` | `startLabel`, `endLabel` | Name each input. |
 | Help | `helper_text` | `HelperText` | `helperText` | Explain the range below its inputs. |
-| Required | `required` | `Required` | `required` | Ask for both ends. |
+| Required | `required` | `Required` | `required`, `requiredWhen` | Ask for both ends. |
 | Days alone | `without_time` | `WithoutTime` | `withoutTime` | Pick dates without times. |
-| Seconds | `without_seconds`, `seconds` | `WithoutSeconds`, `Seconds` | `withoutSeconds` | Hide the seconds, or show them again. |
-| Time zone | `timezone` | `Timezone` | `timezone` | Show both times on another clock. |
+| Seconds | `without_seconds`, `seconds` | `WithoutSeconds`, `Seconds` | `withoutSeconds`, `seconds` | Hide the seconds, or show them again. |
+| Time zone | `timezone` | `Timezone` | `timezone` | Show both times in another time zone. |
+| Local times | | | `withoutTimezone` | Keep both times as they read everywhere. |
 | Dates | `min_date`, `max_date`, `disabled_dates` | `MinDate`, `MaxDate`, `DisabledDates` | `minDate`, `maxDate`, `disabledDates` | Limit the dates on offer. |
-| Relative start | `after_date` | `AfterDate` | `afterDate`, `beforeDate` | Require a start after today or now. |
+| Relative start | `after_date` | `AfterDate` | `afterDate` | Require a start after today or now. |
+| Relative end | | | `beforeDate` | Require an end before today or now. |
 | Intervals | `minutes_step` | `MinutesStep` | `minutesStep` | Offer the times at a step of minutes. |
 | Calendar | `first_day_of_week` | `FirstDayOfWeek` | `firstDayOfWeek` | Choose the first weekday. |
 | Conditions | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Follow another field's value. |
-| Pages | `hidden_on` | `HiddenOn` | `hiddenOn` | Leave the range out of a page. |
+| Pages | `hidden_on` | `HiddenOn` | `hiddenOn`, `visibleOn` | Choose the pages that show the range. |
+| People | | | `visibleFor`, `editableFor` | Show or edit the range by a policy. |
+| Locking | | | `disabled`, `disabledWhen` | Show the range without letting anyone change it. |
 | Width | `column_span`, `column_span_full` | `ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan` | `columnSpan`, `columnSpanFull` | Span more of the form's columns. |
 | Position | `column_start`, `column_order` | `ColumnStart`, `ColumnOrder` | `columnStart`, `columnOrder` | Choose the column and order. |

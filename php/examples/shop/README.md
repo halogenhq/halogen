@@ -1,14 +1,15 @@
-# PHP Shop
+# Shop in PHP
 
-Shop is the store that Halogen's docs build. This directory is its PHP application, on [Laravel](https://laravel.com). Its team, catalog, customers and orders are those of [Rust Shop](../../../rust/examples/shop/README.md) and [Go Shop](../../../go/examples/shop/README.md), so you can try an example in any language with the same records.
+Shop is the online store that Halogen's docs build. This is the one on [Laravel](https://laravel.com): the finished panel, and the PHP samples that the docs show.
 
-[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves. Shop has the panel at `/admin` with the lists and forms of six resources, and Stock alerts, the plugin that the docs build.
+The same store is in [Rust](../../../rust/examples/shop/README.md) and [Go](../../../go/examples/shop/README.md). Start with [the docs](../../../docs/getting-started/index.md) to build it yourself. For a larger application that uses every feature, see [The Forge](../../../examples/forge/README.md).
 
-## Run the store
+## Running the shop
 
-Run the commands in `php/examples/shop`. The seed empties the database.
+The seed empties the database, which is SQLite unless `.env` names another.
 
 ```sh
+cd php/examples/shop
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -17,28 +18,51 @@ php artisan migrate:fresh --seed
 php artisan serve --port=8072
 ```
 
-Sign in at `http://localhost:8072/admin/login`. Both accounts use the password `password`.
+`php artisan queue:work` runs the queued work. Mail goes to the application's log.
 
-| Team member | Email | Role |
+## Logging in
+
+Open `http://localhost:8072/admin`. Both accounts use the password `password`:
+
+| Email | Name | Role |
 |---|---|---|
-| Olivia Martin | `admin@example.com` | Admin |
-| Sam Rivera | `staff@example.com` | Staff |
+| `admin@example.com` | Olivia Martin | Admin |
+| `staff@example.com` | Sam Rivera | Staff |
 
-Both roles can read the catalog, manage customers and handle orders. Only an admin changes the catalog, or deletes a customer or an order.
+Both roles read the catalog, manage customers and handle orders. Only an admin changes the catalog, or deletes a customer or an order.
 
-## The docs' samples
+The seed writes the same records in every language: eight categories in two levels, eighteen products, sixty customers and 320 orders, numbered from 10001. Its dates count back from the day you run it, over six months of orders.
 
-A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `// #endregion <id>`. The ID is that of the Rust sample on the same page.
+## What to look at first
+
+- **Orders.** Pick a status tab, then ship an order with **Mark as shipped**.
+- **Products.** Change a product's stock in its row, then open its form.
+- **The dashboard.** Revenue, orders, customers and the average order, beside the 30 days before.
+- **Stock alerts.** The plugin that the docs build tells admins, at the end of the sidebar, which products run low.
+
+## Layout
 
 | Path | What it holds |
 |---|---|
-| `app`, `config` | Shop itself. A few pages show its own files |
+| `app/Providers/AdminPanelProvider.php` | The panel |
+| `app/Admin` | Its resources, actions, relation managers, widgets, dashboard and Stock alerts |
+| `app`, `config`, `database` | The rest of the store |
+| `docs` | The docs' samples that aren't part of the shop |
+| `tests` | The tests |
+
+## Samples
+
+A page of the docs shows a region of a file here, between `// #region <id>` and `// #endregion <id>`. The samples in Rust and Go have the same ID.
+
+| Path | What it holds |
+|---|---|
 | `docs/actions`, `docs/customization`, `docs/forms`, `docs/infolists`, `docs/panels`, `docs/resources`, `docs/tables`, `docs/widgets` | One file for each page. It returns the form, the table, the infolist, the actions, the notifications or the widgets of each sample |
 | `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
-| `docs/themes/soft`, `docs/solid` | A theme and a renderer, each as a package would hold it |
-| `docs/models`, `docs/mail`, `docs/notifications`, `docs/routes`, `docs/database` | The models, the mail, the notifications, the scheduled tasks, the tables and the factories that only the samples use, with the reader's own migrations in `docs/database/samples` and the tutorial's in `docs/database/tutorial` |
+| `docs/themes/soft`, `docs/solid` | A theme and a renderer, laid out as packages |
+| `docs/announcements`, `docs/maintenance-banner`, `docs/tag-manager` | Plugins, laid out as packages |
+| `docs/models`, `docs/mail`, `docs/notifications`, `docs/routes`, `docs/database` | What only the samples use: models, mail, notifications, scheduled tasks, tables and factories. `docs/database/samples` holds the reader's own migrations and `docs/database/tutorial` the tutorial's |
 
-## Run the tests
+## Running the tests
 
 ```sh
 vendor/bin/pint --test
@@ -46,11 +70,11 @@ vendor/bin/phpstan analyse
 vendor/bin/pest
 ```
 
-The tests start each time from the seed, on SQLite in memory.
+Each test starts from the seed, on SQLite in memory.
 
-- `ConformanceTest` answers the cases of `conformance/http/smoke` and `conformance/http/samples`. `known-missing.json` lists those that PHP doesn't answer yet, each with its task of P78. A listed case that passes fails the run.
-- `SamplesTest` compares each field, column and entry of the docs with its scene in `conformance/previews`, and `ActionSamplesTest` each action.
-- `DocsTest` boots the samples that are classes. The other tests run what a page says of them, such as `RelationSamplesTest` for relation managers.
+- `ConformanceTest` answers the cases of `conformance/http/smoke`, which every Shop answers, and `conformance/http/samples`. A case listed in `known-missing.json` that passes fails the run.
+- `SamplesTest`, `ActionSamplesTest` and `WidgetSamplesTest` compare the samples with their scenes in `conformance/previews`.
+- `DocsTest` boots the samples that are classes. The other tests check what a page says of them, such as `RelationSamplesTest` for relation managers.
 - `TutorialTest` boots the panel that each chapter of the tutorial leaves, and compares its pages with the previews.
 - `tests/Samples` holds the tests that the docs show.
 - `ShopTest` holds the store's own rules.

@@ -15,7 +15,11 @@ filament: RelationManager
 
 A relation manager is a table of related records on the Edit and View pages of their owner. Your team opens a customer and finds that customer's orders below the form. They can add, edit and delete orders there without leaving the page.
 
-Other tools handle smaller jobs. To choose one related record in a form, use a [relationship select](../forms/relationship-select.md). To edit a few short rows with their owner, use a [repeater](../forms/repeater.md). If each related record needs full pages, use a [nested resource](nested-resources.md).
+If you need something smaller or larger, use another tool:
+
+- To choose one related record in a form, use a [relationship select](../forms/relationship-select.md).
+- To edit a few short rows with their owner, use a [repeater](../forms/repeater.md).
+- To give each related record its own pages, use a [nested resource](nested-resources.md).
 
 ## Creating a relation manager
 
@@ -51,7 +55,7 @@ The `--generate` option reads the related table and fills in the form and the co
 The command reads the related table and fills in the form and the columns. Run your migrations first.
 :::
 
-A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go[`Table`]:php[`table`]. They work like those of a resource. Add the manager to its owner :rust[by calling `add` in `relation_managers`]:go[using `RelationManagers`]:php[by returning it from `relationManagers`]:
+A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go[`Table`]:php[`table`], which work like those of a resource. Add the manager to its owner :rust[by calling `add` in `relation_managers`]:go[using `RelationManagers`]:php[by returning it from `relationManagers`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs" preview="The orders of a customer with their number, status, total and date, under a New order button."'}
 
@@ -75,7 +79,7 @@ The `relationship` method receives the columns of the owner and returns one of i
 
 By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. An order created here belongs to the customer, so the form needs no customer field.
 
-You must also register a resource for the related model in the panel. The manager uses that resource's scope and policy, so your team sees and changes the same orders here as on the Orders list. Its lifecycle hooks don't run for a manager. The manager has [its own](#running-code-around-a-write).
+You must also register a resource for the related model in the panel. The manager uses that resource's scope and policy, so your team sees the same orders here as on the Orders list. It doesn't run that resource's lifecycle hooks. It has [its own](#running-code-around-a-write).
 
 ### Changing the names and inputs
 
@@ -84,27 +88,27 @@ The attribute also accepts `user`, `input`, `version`, `database_transactions`, 
 :::
 
 :::go
-The names in buttons and messages come from the related resource. If the form has fields that the model doesn't, use `FormWithExtra` in place of `Form`. You may read those values in the manager's hooks.
+The names in buttons and messages come from the related resource. If the form has fields that the model doesn't, use `FormWithExtra` instead of `Form`. You may read those values in the manager's hooks.
 :::
 
 :::php
-The names in buttons and messages come from the related resource. The check for [stale saves](editing-records.md#stale-saves) comes from there too.
+The names in buttons and messages come from the related resource. So does the check for [stale saves](editing-records.md#stale-saves).
 :::
 
 A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.:php[ A manager's form can't take uploads either.]
 
 ## Deciding who can use a manager
 
-Your team needs permission to list the related records before the manager appears. The page then decides what they can do:
+The manager only appears if the user may list the related records. The page then decides what they can do:
 
 - On Edit, the policy of the related model allows or refuses each create, edit and delete.
 - On View, the manager is read-only.
 
-The user also needs access to the owner itself. Edit asks for :rust[`update`]:go[`Update`]:php[`update`] on the customer, and View asks for :rust[`view`]:go[`View`]:php[`view`].
+The user also needs access to the owner: :rust[`update`]:go[`Update`]:php[`update`] on the customer for Edit, and :rust[`view`]:go[`View`]:php[`view`] for View.
 
 ## Changing the title and icon
 
-By default, the title comes from the relationship's name. You may set another using :rust[`title`]:go[`Title`]:php[`title`]. You may also change the icon using :rust[`icon`]:go[`Icon`]:php[`icon`]:
+By default, the title comes from the relationship's name. You may change it using :rust[`title`]:go[`Title`]:php[`title`], and add an icon using :rust[`icon`]:go[`Icon`]:php[`icon`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/title]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -114,7 +118,7 @@ By default, the title comes from the relationship's name. You may set another us
 
 ## Showing several managers
 
-If a record has one manager, it appears as a section below the form. Several managers appear as tabs, in the order you add them:
+A single manager appears as a section below the form. Several managers appear as tabs, in the order you add them:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/several]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -122,11 +126,11 @@ If a record has one manager, it appears as a section below the form. Several man
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerResource.php#resources/managing-relationships/several]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may link to a tab by adding its relationship to the URL, such as `?relation=orders`.
+To link to a tab, add its relationship to the address, such as `?relation=orders`.
 
 ### Loading a table with the page
 
-A manager loads its table when your team first scrolls to it or opens its tab. To send the orders with the page, :rust[use `eager`]:go[use `Eager`]:php[return `true` from `isEager`]. The page then waits for that query.
+A manager loads its table when the user first scrolls to it or opens its tab. To send the orders with the page, :rust[use `eager`]:go[use `Eager`]:php[return `true` from `isEager`]. The page then waits for that query.
 
 You may also leave a manager out of one page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`]. :rust[Pass both to `add_with`, which configures a manager as you add it. ]Here, the items only appear on View:
 
@@ -142,7 +146,7 @@ Managers never appear on Create, because the owner doesn't exist yet.
 
 ### Grouping managers in one tab
 
-You may place several managers under one tab using :rust[`RelationGroup::new` and `group`]:go[`NewRelationGroup`]:php[`RelationGroup::make`]. Its :rust[`icon`]:go[`Icon`]:php[`icon`] appears beside the label:
+You may put several managers under one tab using :rust[`RelationGroup::new` and `group`]:go[`NewRelationGroup`]:php[`RelationGroup::make`]. It may have an :rust[`icon`]:go[`Icon`]:php[`icon`] too:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/group]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -152,7 +156,7 @@ You may place several managers under one tab using :rust[`RelationGroup::new` an
 
 ### Placing the form in a tab
 
-If the form is long, your team has to scroll past it to reach the orders. You may make the form the first tab :rust[using `combine_with_form_tabs`]:go[using `CombineRelationManagersWithFormTabs`]:php[by returning `true` from `hasCombinedRelationManagers`]:
+If the form is long, your team has to scroll past it to reach the orders. You may make the form the first tab instead :rust[using `combine_with_form_tabs`]:go[using `CombineRelationManagersWithFormTabs`]:php[by returning `true` from `hasCombinedRelationManagers`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/combine]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -162,7 +166,7 @@ If the form is long, your team has to scroll past it to reach the orders. You ma
 
 ### Counting records on the tab
 
-You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`badge`]. This example leaves the badge out for a customer without orders:
+You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`badge`]. This example shows no badge for a customer without orders:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -170,11 +174,11 @@ You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/relation-managers/8]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, apply the same condition to the count.
+Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count.
 
 ### Hiding a manager for some owners
 
-To show a manager for only some owners, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. The function receives the owner:
+To show a manager for only some owners, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. It receives the owner:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/visible]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -196,7 +200,7 @@ In a many-to-many relationship, both records already exist and a join table link
 
 ::include[../../php/examples/shop/docs/app/Models/Supply.php#resources/relation-managers/4]{meta='title="app/Models/Supply.php"'}
 
-Add :rust[`AttachAction`]:go[`NewAttachAction`]:php[`AttachAction`] to the header so your team can choose a product to link. :rust[`DetachAction`]:go[`NewDetachAction`]:php[`DetachAction`] removes one link, and :rust[`DetachBulkAction`]:go[`NewDetachBulkAction`]:php[`DetachBulkAction`] removes the selected ones:
+:rust[`AttachAction`]:go[`NewAttachAction`]:php[`AttachAction`] adds a button above the table, so your team can choose a product to link. :rust[`DetachAction`]:go[`NewDetachAction`]:php[`DetachAction`] removes one link, and :rust[`DetachBulkAction`]:go[`NewDetachBulkAction`]:php[`DetachBulkAction`] removes the selected ones:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs" preview="The Attach dialog over the products of a supplier, with a select to choose a product."'}
 
@@ -204,13 +208,15 @@ Add :rust[`AttachAction`]:go[`NewAttachAction`]:php[`AttachAction`] to the heade
 
 ::include[../../php/examples/shop/docs/app/Relations/SupplierProducts.php#resources/relation-managers/5]{meta='title="app/Admin/RelationManagers/SupplierProducts.php"'}
 
-The select shows each product by its :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`], which attaching needs.:php[ A manager without one uses the title of the related resource.] Detaching asks for confirmation. It removes the link and keeps the product.
+The select shows each product by its :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`], so you need one to attach records.:php[ A manager without one uses the title of the related resource.]
 
-To attach or detach a product, the user needs permission to update it. The same actions work with a polymorphic join table, where each link also holds the owner's type.
+Detaching asks for confirmation. It removes the link and keeps the product. To attach or detach a product, the user needs permission to update it.
+
+The same actions work with a polymorphic join table, where each link also holds the owner's type.
 
 ### Searching other columns
 
-By default, the select searches the record's title and loads its options as your team types. You may choose the columns using :rust[`search_columns`]:go[`SearchColumns`]:php[`searchColumns`]. Use :rust[`preload`]:go[`Preload`]:php[`preload`] to load the first options when the dialog opens:
+By default, the select searches the record's title and loads its options as the user types. You may choose other columns using :rust[`search_columns`]:go[`SearchColumns`]:php[`searchColumns`], and load the first options when the dialog opens using :rust[`preload`]:go[`Preload`]:php[`preload`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/search-columns]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -220,7 +226,7 @@ By default, the select searches the record's title and loads its options as your
 
 ### Limiting the choices
 
-You may narrow the options using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. Your team can only attach a record that this query finds:
+You may narrow the options using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/query]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -230,7 +236,7 @@ You may narrow the options using :rust[`query_with`]:go[`QueryFunc`]:php[`queryU
 
 ### Choosing from a table
 
-A name alone may not be enough to choose the right product. You may show the related resource's table in the dialog using :rust[`pick_from_table`]:go[`PickFromTable`]:php[`pickFromTable`]. Your team can then search, sort and filter it. A table needs more room, so make the dialog wider using :rust[`modal_width`]:go[`ModalWidth`]:php[`modalWidth`]:
+If a name isn't enough to choose the right product, you may show the related resource's table in the dialog using :rust[`pick_from_table`]:go[`PickFromTable`]:php[`pickFromTable`]. Your team can then search, sort and filter it. A table needs more room, so make the dialog wider using :rust[`modal_width`]:go[`ModalWidth`]:php[`modalWidth`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -256,9 +262,9 @@ The join table must allow this too. If it has a unique index on the two keys, th
 
 ### Storing details about the link [#show-the-join-rows-columns]
 
-A join table may hold more than two keys. In this store, each link also records the supplier's lead time and whether the store orders from it first.
+A join table may hold more than two keys. In this store, each link also has the supplier's lead time and whether the store orders from it first.
 
-Use :rust[`join_row_form`]:go[`JoinRowForm`]:php[`joinRowForm`] to ask for those values when your team attaches a product. :rust[Show them in the table using `TextColumn::join_row` and `IconColumn::join_row`.]:go[Show them in the table using `NewJoinRowTextColumn` and `NewJoinRowIconColumn`.]:php[The relationship must name its pivot model with `using`. Take that model's columns from `new Columns`, in the form and in the table.] The edit action lets your team change them later:
+You may ask for those values when your team attaches a product, using :rust[`join_row_form`]:go[`JoinRowForm`]:php[`joinRowForm`]. :rust[Show them in the table using `TextColumn::join_row` and `IconColumn::join_row`.]:go[Show them in the table using `NewJoinRowTextColumn` and `NewJoinRowIconColumn`.]:php[The relationship must name its pivot model with `using`. Take that model's columns from `new Columns`, in the form and in the table.] The edit action lets your team change them later:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/join-row]{meta='title="src/admin/relation_managers/products.rs" preview="The Attach dialog with a product select, a Preferred toggle and a lead time in days."'}
 
@@ -289,17 +295,19 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 
 ::include[../../php/examples/shop/docs/app/Models/Teammate.php#resources/managing-relationships/associate]{meta='title="app/Models/Teammate.php"'}
 
-:rust[`DissociateAction`]:go[`NewDissociateAction`]:php[`DissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`]:php[`DissociateBulkAction`] clear the key and keep the order. The column must accept null for that. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
+:rust[`DissociateAction`]:go[`NewDissociateAction`]:php[`DissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`]:php[`DissociateBulkAction`] clear the key and keep the order, so the column must accept null. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
 
 :::rust
 Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key. The record's title is required here too.
 :::
 
-The dialog has the same options as the attach dialog:rust[, except `allow_duplicates`]:go[, except `AllowDuplicates`]. Your team needs permission to update each record they associate or dissociate. If the form of the related resource has a field for the owner's key, they must be allowed to change that field too.
+The dialog has the same options as the attach dialog:rust[, except `allow_duplicates`]:go[, except `AllowDuplicates`].
+
+Your team needs permission to update each record they associate or dissociate. If the form of the related resource has a field for the owner's key, they must be allowed to change that field too.
 
 ### Associating through a polymorphic relationship [#associate-through-a-morph]
 
-A polymorphic relationship stores the owner's type beside its key. For example, a note may belong to a supplier today and to another kind of record later:
+A polymorphic relationship stores the owner's type beside its key. For example, a note may belong to a supplier or to another kind of record:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/supplier-notes-models]{meta='title="src/models/note.rs"'}
 
@@ -327,7 +335,7 @@ A customer has no direct link to the items they bought, because the items belong
 
 ::include[../../php/examples/shop/docs/app/Relations/CustomerItems.php#resources/relation-managers/customer-items]{meta='title="app/Admin/RelationManagers/CustomerItems.php"'}
 
-This manager has no create button by default. Halogen can't tell which order should receive the item.
+This manager has no create button by default, because Halogen can't tell which order should receive the item.
 
 :::rust
 To offer one, ask for the order in the form. Then add `CreateAction` and write the item yourself in `create_record`:
@@ -361,13 +369,13 @@ You may also replace the write of one button using `createUsing` on the create a
 
 ## Choosing the buttons
 
-You decide which buttons a manager has in three places:
+You may choose a manager's buttons in three places:
 
 - :rust[`header_actions`]:go[`HeaderActions`]:php[`headerActions`] sets the buttons above the table.
 - :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`]:php[, on the table,] sets the buttons on each row.
 - :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`]:php[, on the table,] sets the buttons for selected rows. :rust[There are none by default.]:go[There are none by default.]:php[By default, your team can delete them. Pass an empty list to remove the button.]
 
-A list replaces the default buttons, so name each one you want to keep. This manager adds **Mark as shipped** before **Edit** and **Delete**:
+Your list replaces the default buttons, so name each one you want to keep. This manager adds **Mark as shipped** before **Edit** and **Delete**:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -389,7 +397,7 @@ The create, edit, attach and associate dialogs open in the middle of the page. Y
 
 ### Exporting and importing
 
-A manager has its own :rust[`export`]:go[`Export`]:php[`export`] and :rust[`import`]:go[`Import`]:php[`import`]. A file then holds only this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
+A manager has its own :rust[`export`]:go[`Export`]:php[`export`] and :rust[`import`]:go[`Import`]:php[`import`]. A file then only has this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
 
 The default header includes the two buttons. :rust[If you set `header_actions`, add `add_export` and `add_import` to it.]:go[If you set `HeaderActions`, add `NewExportAction` and `NewImportAction` to it.]:php[If you set `headerActions`, they come after your own actions. List `ExportAction::make()` and `ImportAction::make()` to give them another place.]
 
@@ -399,7 +407,7 @@ Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-v
 
 ## Running code around a write
 
-A manager has the same [lifecycle hooks](lifecycle-hooks.md) as a resource, and they apply only to writes made here. For example, you may record who added an order:rust[ and change the message they see]:go[ and change the message they see]:
+A manager has the same [lifecycle hooks](lifecycle-hooks.md) as a resource. They only run for writes made here. For example, you may record who added an order:rust[ and change the message they see]:go[ and change the message they see]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/hooks]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -407,13 +415,7 @@ A manager has the same [lifecycle hooks](lifecycle-hooks.md) as a resource, and 
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/managing-relationships/hooks]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-:::rust
-You may replace a write too. `save_record` runs in place of the update, and `delete_record` in place of the delete. `saved_notification` sets the message after an edit.
-:::
-
-:::go
-You may replace a write too. `SaveRecordFunc` runs in place of the update, and `DeleteRecordFunc` in place of the delete. `SavedNotificationFunc` sets the message after an edit.
-:::
+You may also replace a write. The update goes through :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`], and the delete through :rust[`delete_record`]:go[`DeleteRecordFunc`]:php[`deleteRecord`]. To change the message after a write, use :rust[`created_notification`]:go[`CreatedNotificationFunc`]:php[`createdNotification`] and :rust[`saved_notification`]:go[`SavedNotificationFunc`]:php[`savedNotification`].
 
 :::php
 The hooks around a write run in its transaction. If one throws an exception, Halogen saves nothing.
@@ -465,8 +467,8 @@ These methods build a relation manager and place it on its owner's pages.
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |
 | Link columns | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `new Columns` | Show the columns of the join table. |
 | Create | `create_with`, `create_record` | `CreateFunc`, `CreateRecordFunc` | `createUsing`, `createRecord` | Replace the write that creates a record. |
-| Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | | Replace the write that updates or deletes a record. |
-| Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | | Change the message after a write. |
+| Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | `saveRecord`, `deleteRecord` | Replace the write that updates or deletes a record. |
+| Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | `createdNotification`, `savedNotification` | Change the message after a write. |
 | Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |
 | Rules | `rules` | `RulesFunc` | `rule` | Add validation that depends on the user or the record. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Make a record read-only with a reason. |

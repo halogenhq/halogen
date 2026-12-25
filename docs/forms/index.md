@@ -11,16 +11,14 @@ related:
 
 ## Defining a form
 
-A resource uses the same form to create a record and to edit it. For example, the shop asks for a customer's name, email address, phone number and country.
+Your resource has one form, which creates records and edits them. In this example, the shop asks for a customer's name, email address, phone number and country.
 
 :::rust
-You may define these fields in your resource's `form` method. Pass each field the column it writes, then give `components` the fields in the order you want them to appear:
+Define the fields in your resource's `form` method. Pass each field the column it writes, then give `components` the fields in the order they should appear:
 :::
 
 :::go
-Your resource's `Form` callback receives a model called a probe. Halogen uses pointers to its fields to find the columns when the panel starts.
-
-Pass each input a pointer to the field it edits. Give `form.New` the inputs in the order you want them to appear. The `panels` variable comes from your `panel.go`:
+Define the fields in your resource's `Form` callback. It receives a probe, an empty model whose fields you point to. Pass each field a pointer to the model field it writes, then give `form.New` the fields in the order they should appear. The `panels` variable comes from your `panel.go`:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/index/mod.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
@@ -29,13 +27,13 @@ Pass each input a pointer to the field it edits. Give `form.New` the inputs in t
 
 ::include[../../php/examples/shop/docs/forms/index.php#forms/index/2]{meta='title="app/Admin/CustomerResource.php"'}
 
-Your team may leave the phone number blank. If another customer already uses the email address, Halogen shows an error under Email.
+The phone number may stay blank, since its field isn't required. If another customer already uses the email address, an error appears under Email and nothing is saved.
 
 ## How a form gets its values [#form-state]
 
-When someone creates a record, the form starts with the [defaults you give its fields](fields.md#setting-a-default). On the edit page, Halogen fills the fields from the record instead.
+The create page starts with the [defaults you give its fields](fields.md#setting-a-default). The edit page starts with the values of the record.
 
-You may change a value as Halogen fills the form using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
+You may change a value before the form shows it using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
 
 ::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs" preview="A SKU input displaying AUD-1001 in capitals."'}
 
@@ -43,25 +41,25 @@ You may change a value as Halogen fills the form using :rust[`after_state_hydrat
 
 ::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/index/form-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
-Opening the form leaves the stored code alone. When your team saves the form, it submits the code in capitals.
+Opening the form doesn't change the record. If someone then saves the form, the code is saved in capitals.
 
 :::rust
-This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
+Your function receives the value in its column's type. To show a value in another unit or notation, see [changing a value](conditional-fields.md#transforming-values).
 :::
 
 :::go
-This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
+Your function receives the value in its column's type. To show a value in another unit or notation, see [changing a value](conditional-fields.md#transforming-values).
 :::
 
 ## Responding to changes
 
-Suppose your team marks an order as shipped. You may show the shipping date and require it as soon as they change the status. A [condition](conditional-fields.md) on the field tells the browser when to show it. The server checks the same condition again, so it refuses a shipped order without a date.
+Suppose an order needs its shipping date only once it's marked as shipped. You may give the field a [condition](conditional-fields.md), and the browser shows the field as soon as the status changes. The server checks the same condition again when someone saves the form.
 
-If the answer depends on a database query, use a [live field](conditional-fields.md) to ask the server when the value changes. Or let your team decide when to run the query with a [form action](form-actions.md).
+If the answer is in your database, use a [live field](conditional-fields.md#live-fields), which asks the server each time the value changes. Or, let your team ask for it with a button using a [form action](form-actions.md).
 
 ## Locking the whole form
 
-Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the form's :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] method:
+Once an order is delivered or cancelled, you may want to keep it as it is. Pass a [condition](conditional-fields.md) to the :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] method of the form:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -69,30 +67,36 @@ Once an order is delivered or cancelled, you may want to keep it as it is. Pass 
 
 ::include[../../php/examples/shop/docs/app/Forms/Locked/OrderResource.php#forms/expressions/9]{meta='title="app/Admin/OrderResource.php"'}
 
-The edit page checks the saved order. If the condition holds, your team may read every field but can't save the form. The create page is never locked.
+The condition reads the saved order. While it holds, your team may read the edit page but can't save it. The create page is never locked.
 
 ## Saving the form
 
-When your team submits the form, Halogen checks which fields they may change. It cleans the text and converts displayed values before it [validates the fields](validation.md). For example, you may check that a product code is unique after removing spaces around it.
+When someone submits the form, Halogen leaves out the fields they may not change. It then trims the text, runs the functions you set to convert values, and [validates](validation.md) the result. This is why a rule such as `unique` checks a product code without the spaces around it.
 
-If the form passes validation, you may [change a value before saving it](conditional-fields.md). If you display a price in dollars and store cents, remember to convert it in both directions.
+You may also [change a value](conditional-fields.md#transforming-values) after it's validated, just before it's saved. If the form shows dollars and the column holds cents, convert the value both ways.
 
-For changes involving several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]:php[`mutateBeforeFill`] prepares the values for editing. Use :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`] before creating a record and :rust[`mutate_before_save`]:go[`MutateBeforeSave`]:php[`mutateBeforeSave`] before updating one.
+To change several fields together, use the [hooks](../resources/lifecycle-hooks.md) of the resource:
 
-You may also ask whether to email the customer a confirmation. An [extra input](fields.md#extra-inputs) lets a hook read that choice without adding a column to the order. An [action modal](../actions/modals.md) may collect its own input too.
+- :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]:php[`mutateBeforeFill`] runs before the edit page shows the values.
+- :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`] runs before a record is created.
+- :rust[`mutate_before_save`]:go[`MutateBeforeSave`]:php[`mutateBeforeSave`] runs before a record is updated.
+
+Sometimes a form asks for something that isn't part of the record, such as whether to email the customer a confirmation. An [extra input](fields.md#extra-inputs) passes the answer to a hook, so you don't need a column for it.
 
 ## Choosing fields
 
-The value you want to save helps you choose a field:
+Start from the value you want to save:
 
-- For a name, price or quantity, use a [text input](text-input.md). For a phone number, use a [phone input](phone-input.md). For notes, use a [textarea](textarea.md).
-- For one or more choices, use a [select](select.md), a [relationship select](relationship-select.md) or a [checkbox list](checkbox-list.md). A [checkbox](checkbox.md) is enough for yes or no.
-- For a delivery date, use a [date and time picker](date-time-picker.md). You may also offer a date range, a [slider](slider.md), a [color picker](color-picker.md) or an [icon picker](icon-picker.md).
-- For longer content, you may [upload files](file-upload.md), [format text](rich-editor.md) or edit code.
-- For a collection, use [tags](tags-input.md), key-value pairs, a [repeater](repeater.md) or a builder with several kinds of blocks.
+- For a name, a price or a quantity, use a [text input](text-input.md). For a phone number, use a [phone input](phone-input.md), and for notes, a [textarea](textarea.md).
+- For one or more choices, use a [select](select.md), a [radio](radio.md), [toggle buttons](toggle-buttons.md) or a [checkbox list](checkbox-list.md). For related records, use a [relationship select](relationship-select.md).
+- For yes or no, use a [checkbox](checkbox.md) or a [toggle](toggle.md).
+- For a date, use a [date and time picker](date-time-picker.md) or a [date range picker](date-range-picker.md).
+- For a rough number, use a [slider](slider.md). You may also offer a [color picker](color-picker.md) or an [icon picker](icon-picker.md).
+- For files, use a [file upload](file-upload.md). For long content, use a [rich editor](rich-editor.md), a [Markdown editor](markdown-editor.md) or a [code editor](code-editor.md).
+- For a list, use a [tags input](tags-input.md), a [key-value field](key-value.md), a [repeater](repeater.md) or a [builder](builder.md).
 
 ## Arranging the form
 
-You may arrange fields in [columns and groups](layout.md). For a longer form, use [sections, tabs or steps](sections.md). If your team needs to leave a form unfinished, see [drafts and autosave](drafts-and-autosave.md).
+You may arrange fields in [columns and groups](layout.md), or split a long form into [sections, tabs or steps](sections.md). If your team may leave a form unfinished, see [drafts and autosave](drafts-and-autosave.md).
 
-The [fields page](fields.md) covers labels, help and other methods fields share. You may also [translate a field](translatable-fields.md), [control who may edit it](../users/authorization.md) and [test both allowed and refused changes](../testing/resources.md).
+For labels, help and the other methods that fields share, see the [fields page](fields.md). You may also [translate a field](translatable-fields.md), [control who may edit it](../users/authorization.md) and [test your form](../testing/resources.md).

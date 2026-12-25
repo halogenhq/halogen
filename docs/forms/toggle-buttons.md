@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-Toggle buttons show each option as a button, so your team can choose one with a single press. :rust[You may pass the options of an enum to the `options` method:]:go[You may pass the constants of an enum to the `EnumOptions` method:]:php[You may pass an enum column to the `ToggleButtons::enum` method:]
+Toggle buttons show each option as a button, so your team chooses one with a single press. :rust[You may pass the options of an enum to the `options` method:]:go[You may pass the constants of an enum to the `EnumOptions` method:]:php[You may pass an enum column to the `ToggleButtons::enum` method:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-3]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
@@ -32,14 +32,14 @@ Each label comes from the enum's `Label` method. If your column isn't an enum, p
 :::
 
 :::php
-By default, each label is the case's name in words, so `InReview` reads "In review". If you would like other words, implement the `HasLabel` interface on your enum. If your column isn't an enum, use `ToggleButtons::make` and pass the labels by value to the `options` method, such as `['draft' => 'Draft', 'active' => 'Active']`.
+By default, each label is the case's name in words, so `InReview` reads "In review". For other words, implement the `HasLabel` interface on your enum. If your column isn't an enum, use `ToggleButtons::make` and pass the labels by value to the `options` method, such as `['draft' => 'Draft', 'active' => 'Active']`.
 :::
 
-Only the option's value is saved. When the form is submitted, Halogen checks that the value is one of the options.
+Only the option's value is saved. When the form is submitted, the server checks that the value is one of the options.
 
-:rust[If the column is nullable,]:go[If the column is nullable,]:php[If you call the `nullable` method,] pressing the chosen button again clears the field. Otherwise, your team can only change to another option.
+:rust[If the column is nullable,]:go[If the column is nullable,]:php[If you call the `nullable` method,] your team may press the chosen button again to clear the field. Otherwise, they can only change to another option.
 
-Toggle buttons work best with a few short labels. For longer ones, use a [radio](radio.md) or a [select](select.md).
+Toggle buttons suit a few short labels. For longer ones, use a [radio](radio.md) or a [select](select.md).
 
 Like every field, toggle buttons also have methods such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`required`]:go[`Required`]:php[`required`]. You may read about them on the [fields page](fields.md).
 
@@ -54,12 +54,12 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`]:php[`ToggleButtons::boo
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-4]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-If you would like other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
+For other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
 ## Selecting multiple options
 
-:rust[If your column stores a list, your team may press more than one button. The `multiple` method makes this clear in your code:]:go[If your column stores a list, your team may press more than one button. The `Multiple` method makes this clear in your code:]:php[If your column stores a list, call the `multiple` method to let your team press more than one button:]
+If your column stores a list, your team may press more than one button. :rust[The `multiple` method makes this clear in your code:]:go[The `Multiple` method makes this clear in your code:]:php[Call the `multiple` method to allow this:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-5]{meta='title="src/admin/resources/customers.rs" preview="Three Newsletters buttons with icons, New arrivals and Offers chosen and Back in stock not."'}
 
@@ -67,7 +67,7 @@ If you would like other words, such as "Open" and "Closed", pass `true` and `fal
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-5]{meta='title="app/Admin/CustomerResource.php"'}
 
-The column must be able to hold a list, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]:php[a JSON column that your model casts with `AsEnumCollection`]. Pressing a chosen button again removes it from the list.
+The column must be able to hold a list, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]:php[a JSON column that your model casts with `AsEnumCollection`]. To remove an option from the list, your team presses its button again.
 
 ## Setting a default option
 
@@ -87,17 +87,19 @@ If the default depends on who is creating the record, pass a function to :rust[`
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-default-with]{meta='title="app/Admin/ProductResource.php"'}
 
-A default is only used when creating a record. It never changes a record that already exists.
+A default never changes a record that already exists.
 
 ## Disabling options
 
-Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`] method, and the server refuses the option too. In this example, only the carrier marks an order as delivered:
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`] method. In this example, only the carrier marks an order as delivered:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-9]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons with Shipped chosen and Delivered faded, since it is disabled."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-9]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-9]{meta='title="app/Admin/OrderResource.php"'}
+
+The server refuses a disabled option too.
 
 :::rust
 Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
@@ -108,14 +110,14 @@ Your function receives each value as text. It doesn't receive the user or the re
 :::
 
 :::php
-If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It receives each value as text and runs for each request.
+If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It runs for each request and receives each value as text.
 :::
 
 ## Customizing the buttons
 
 ### Changing the colors
 
-By default, the chosen button uses your panel's primary color. You may give each option a color of its own using the :rust[`colors`]:go[`Colors`]:php[`colors`] method:
+By default, the chosen button has your panel's primary color. You may give each option a color of its own using the :rust[`colors`]:go[`Colors`]:php[`colors`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-6]{meta='title="src/admin/resources/products.rs" preview="Draft, Active and Archived buttons, with Active chosen in green."'}
 
@@ -124,11 +126,11 @@ By default, the chosen button uses your panel's primary color. You may give each
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-6]{meta='title="app/Admin/ProductResource.php"'}
 
 :::go
-If your enum has a `Color` method, pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. The `EnumIcons` method below reads `Icon` in the same way.
+If your enum has a `Color` method, pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. For icons, `EnumIcons` reads the enum's `Icon` method in the same way.
 :::
 
 :::php
-If your enum implements the `HasColor` interface, the buttons use its colors by themselves. In the same way, they use the icons of an enum that implements `HasIcon`.
+If your enum implements the `HasColor` interface, the buttons already have its colors. If it implements `HasIcon`, they already have its icons.
 :::
 
 A button only shows its color while it is chosen.
@@ -145,7 +147,7 @@ You may show an icon before each label using the :rust[`icons`]:go[`Icons`]:php[
 
 ### Showing only the icons
 
-If space is tight, you may hide the labels using the :rust[`hidden_button_labels`]:go[`HiddenButtonLabels`]:php[`hiddenButtonLabels`] method. Every option then needs an icon, and a tooltip that you set with the :rust[`tooltips`]:go[`Tooltips`]:php[`tooltips`] method:
+If space is tight, you may hide the labels using the :rust[`hidden_button_labels`]:go[`HiddenButtonLabels`]:php[`hiddenButtonLabels`] method. Every option then needs an icon and a tooltip. You set the tooltips using the :rust[`tooltips`]:go[`Tooltips`]:php[`tooltips`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-8]{meta='title="src/admin/resources/customers.rs" preview="Three Newsletters buttons that show icons alone, with the first two chosen."'}
 
@@ -156,7 +158,7 @@ If space is tight, you may hide the labels using the :rust[`hidden_button_labels
 The tooltip appears when someone points at a button. Screen readers still announce the label.
 
 :::rust
-Call `tooltips` before `hidden_button_labels`. The code doesn't compile without it. If an option has no icon or tooltip, the panel doesn't start.
+Call `tooltips` before `hidden_button_labels`, or the code doesn't compile. If an option has no icon or tooltip, the panel doesn't start.
 :::
 
 :::go
@@ -171,7 +173,7 @@ You may also use tooltips on buttons that keep their labels.
 
 ### Changing the size
 
-By default, the buttons are medium, like the other fields of a form. You may make them larger or smaller using the :rust[`size`]:go[`Size`]:php[`size`] method:
+By default, the buttons are medium, like the other fields of a form. You may change this using the :rust[`size`]:go[`Size`]:php[`size`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-13]{meta='title="src/admin/resources/products.rs" preview="Three large Status buttons with Active chosen."'}
 
@@ -191,7 +193,7 @@ By default, there is a gap between the buttons. You may join them into one contr
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-10]{meta='title="app/Admin/ProductResource.php"'}
 
-On a phone, the joined buttons fill the width of the field. If the form is too narrow for all of them in one row, the buttons separate and continue on the next row. Buttons in [columns](#showing-the-buttons-in-columns) are never joined.
+On a phone, the joined buttons fill the width of the field. If they don't fit in one row, they separate and continue on the next one. Buttons in [columns](#showing-the-buttons-in-columns) are never joined.
 
 ### Filling the width of the form
 
@@ -213,9 +215,9 @@ For a longer list, you may line the buttons up in columns using the :rust[`colum
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-11]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[To change the number of columns with the width of the form, pass a `Responsive` value, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]:go[To change the number of columns with the width of the form, use the `ResponsiveColumns` method, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]:php[To change the number of columns with the width of the form, pass an array, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]
+To change the number of columns with the width of the form, :rust[pass a `Responsive` value]:go[use the `ResponsiveColumns` method]:php[pass an array], as you may for a [checkbox list](checkbox-list.md#responsive-columns).
 
-By default, the buttons fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
+By default, the buttons fill each row before the next. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-12]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons in two columns that fill from top to bottom, with Shipped chosen."'}
 
@@ -225,7 +227,7 @@ By default, the buttons fill each row from the start. You may fill the first col
 
 ## Available methods
 
-This table lists every method on this page. Toggle buttons also have the [methods that all fields share](fields.md).
+Toggle buttons also have the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

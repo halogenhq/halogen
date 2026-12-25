@@ -16,7 +16,7 @@ api:
 
 ## Introduction
 
-A chart draws your figures, so a change or a difference is easy to see. You may pass the names below the bars to :rust[`labels`]:go[`Labels`]:php[`labels`], and the values to :rust[`dataset`]:go[`Dataset`]:php[`dataset`]:
+A chart draws your figures, so your team can see a change or a difference at a glance. You may pass the names below the bars to :rust[`labels`]:go[`Labels`]:php[`labels`], and the values to :rust[`dataset`]:go[`Dataset`]:php[`dataset`]:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
@@ -26,9 +26,9 @@ A chart draws your figures, so a change or a difference is easy to see. You may 
 
 A dataset has a name and one value for each label. You create it with :rust[`Dataset::new`]:go[`widgets.NewDataset`]:php[`Dataset::make`].
 
-A chart is what a [widget](index.md) returns from its :rust[`content`]:go[`Content`]:php[`content`] method.:php[ The widget extends `ChartWidget`.] Most charts don't need their numbers written out like this. Halogen can count your records [over time](#trends) or [by group](#partitions).
+You return a chart from the :rust[`content`]:go[`Content`]:php[`content`] method of a [widget](index.md).:php[ The widget extends `ChartWidget`.] Most charts don't need their numbers written out like this. Halogen can count your records [over time](#trends) or [by group](#partitions).
 
-Below each drawing, the user may open **Show the data** to read the same figures in a table. A long table scrolls by itself. This also makes the chart usable with a screen reader.
+Below each chart, the user may open **Show the data** to read the same figures in a table. This also makes the chart usable with a screen reader.
 
 ## Choosing the kind of chart
 
@@ -50,7 +50,7 @@ A :rust[`line`]:go[`NewLineChart`]:php[`line`] chart shows how values change. In
 
 ::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/5]
 
-Halogen gives each dataset its own color. The :rust[`color`]:go[`Color`]:php[`color`] method sets another one, as the example does for the returns.
+Halogen gives each dataset its own color. You may set another one using the :rust[`color`]:go[`Color`]:php[`color`] method, as the example does for the returns.
 
 To fill the area below the line, use :rust[`area`]:go[`NewAreaChart`]:php[`area`]:
 
@@ -120,7 +120,7 @@ If the datasets are parts of one total, you may stack them using the :rust[`stac
 
 ### Turning the bars
 
-Long labels need room. The :rust[`horizontal`]:go[`Horizontal`]:php[`horizontal`] method turns the bars on their side, so each label has a line of its own:
+If the labels are long, you may turn the bars on their side using the :rust[`horizontal`]:go[`Horizontal`]:php[`horizontal`] method. Each label then has a line of its own:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/horizontal]{meta='preview="A horizontal bar chart of units sold for three products with long names."'}
 
@@ -140,13 +140,14 @@ You don't need to group your records by date. A trend does it for you. In this e
 
 ::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/6]
 
-You pass a query and a date column to :rust[`Trend::of`]:go[`widgets.NewTrend`]:php[`Trend::of`], and choose the length of a step using :rust[`per`]:go[`Per`]:php[`per`]. A step may be a minute, an hour, a day, a week, a month or a year. By default, it is a day.
+You pass a query and a date column to :rust[`Trend::of`]:go[`widgets.NewTrend`]:php[`Trend::of`]. Then, choose the steps:
 
-The :rust[`last`]:go[`Last`]:php[`last`] method sets how many steps to show, with the current one included. By default, there are 30.
+- :rust[`per`]:go[`Per`]:php[`per`] sets the length of a step. It may be a minute, an hour, a day, a week, a month or a year. By default, it is a day.
+- :rust[`last`]:go[`Last`]:php[`last`] sets how many steps to show, with the current one included. By default, there are 30.
 
 Pass your query through :rust[`context.scope`]:go[`c.Scope`]:php[`$context->scope`] first, so each user only sees [their own records](index.md#reading-the-right-records). A trend runs one query, however many steps it has.
 
-Then, choose what to calculate. Use :rust[`count`]:go[`Count`]:php[`count`] for the number of records, or :rust[`sum`, `avg`, `min` or `max`]:go[`Sum`, `Avg`, `Min` or `Max`]:php[`sum`, `avg`, `min` or `max`] for a numeric column. Here is a whole widget, which adds up the revenue of each week:
+Finally, choose what to calculate. Use :rust[`count`]:go[`Count`]:php[`count`] for the number of records, or :rust[`sum`, `avg`, `min` or `max`]:go[`Sum`, `Avg`, `Min` or `Max`]:php[`sum`, `avg`, `min` or `max`] for a numeric column. Here is a whole widget, which adds up the revenue of each week:
 
 ::include[../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#widgets/charts/1]{meta='title="src/admin/widgets/revenue_per_week.rs" preview="An area chart of revenue per week over 16 weeks, with a smooth line and dollar amounts on the axis."'}
 
@@ -154,7 +155,9 @@ Then, choose what to calculate. Use :rust[`count`]:go[`Count`]:php[`count`] for 
 
 ::include[../../php/examples/shop/app/Admin/Widgets/RevenuePerWeek.php#widgets/charts/1]{meta='title="app/Admin/Widgets/RevenuePerWeek.php"'}
 
-The :rust[`trend`]:go[`Trend`]:php[`trend`] method takes a name and the result, and sets both the labels and the values of the chart. A step without records shows 0. The current step isn't over yet, so the chart draws a lighter bar, or a dashed line to an open dot. The table and the tooltip add "(so far)" to its label.
+The :rust[`trend`]:go[`Trend`]:php[`trend`] method takes a name and the result, and sets both the labels and the values of the chart. A step without records shows 0.
+
+The current step isn't over yet, so the chart draws a lighter bar, or a dashed line to an open dot. The table and the tooltip add "(so far)" to its label.
 
 You may also use the result without a chart. Each item has its value in :rust[`aggregate`]:go[`Aggregate`]:php[`value`], and its :rust[`label()`]:go[`Label()`]:php[`label()`] method returns the date, such as `2026-12-03`. For an hour or a minute, it returns the time in UTC, such as `2026-12-03T10:00:00Z`.
 
@@ -204,11 +207,9 @@ Pass the query and the column to `widgets.NewValuesPartition`. Then, name the gr
 Pass the query and the column to `Partition::by`. If the model casts the column to an enum, each case is a group. Its label comes from the case's name, unless the enum implements `HasLabel`.
 :::
 
-The :rust[`partition`]:go[`Partition`]:php[`partition`] method takes a name and the result. Like a trend, it replaces the labels of the chart.
+Like a trend, a partition ends with :rust[`count`, `sum`, `avg`, `min` or `max`]:go[`Count`, `Sum`, `Avg`, `Min` or `Max`]:php[`count`, `sum`, `avg`, `min` or `max`]. The :rust[`partition`]:go[`Partition`]:php[`partition`] method takes a name and the result, and it replaces the labels of the chart.
 
 The groups follow the order of your options, and a value that no record has shows 0. Records with another value, or with none, are counted together under **Other**, which only appears when it isn't 0. A chart shows up to 49 groups besides **Other**, and further options go there too.
-
-Like a trend, a partition ends with :rust[`count`, `sum`, `avg`, `min` or `max`]:go[`Count`, `Sum`, `Avg`, `Min` or `Max`]:php[`count`, `sum`, `avg`, `min` or `max`].
 
 :rust[Any enum with options works, such as the shipping method of the orders:]:go[You may also write the names yourself with `Options`, as here for the shipping method of the orders:]:php[Any column that is cast to an enum works, such as the shipping method of the orders:]
 
@@ -240,7 +241,9 @@ You may also group by a relationship, such as the product of each order line. :r
 
 ::include[../../php/examples/shop/docs/app/Widgets/UnitsByProduct.php#widgets/charts/8]{meta='title="app/Admin/Widgets/UnitsByProduct.php"'}
 
-The column to show must hold text.:go[ The relationship must be a belongs-to.]:php[ The relationship must be a `BelongsTo`.] These groups are sorted by name, and there is no limit to their number, so narrow the query if there are many. Records without a related record are left out.
+The column to show must hold text.:go[ The relationship must be a belongs-to.]:php[ The relationship must be a `BelongsTo`.] Records without a related record are left out.
+
+These groups are sorted by name, and there is no limit to their number, so narrow the query if there are many.
 
 ## Filtering one chart
 
@@ -288,7 +291,7 @@ The format has these settings, and you may leave any of them out:
 
 ### Choosing the language
 
-A chart writes dates and numbers in the language of the person using the panel. To keep one language for everyone, pass a language tag to the :rust[`locale`]:go[`Locale`]:php[`locale`] method:
+A chart writes dates and numbers in the language of the user. To keep one language for everyone, pass a language tag to the :rust[`locale`]:go[`Locale`]:php[`locale`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/locale]{meta='preview="A bar chart of Umsatz whose axis and values use German number formatting."'}
 
@@ -300,7 +303,7 @@ If the format of the values has a locale of its own, the numbers follow that one
 
 ### Changing the line
 
-The points of a line or an area are joined by straight lines. You may draw a smooth curve using the :rust[`curve`]:go[`Curve`]:php[`curve`] method:
+By default, straight lines join the points of a line or an area. You may draw a smooth curve using the :rust[`curve`]:go[`Curve`]:php[`curve`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/curve]{meta='preview="A smooth line of visitors from Monday to Friday."'}
 
@@ -308,7 +311,7 @@ The points of a line or an area are joined by straight lines. You may draw a smo
 
 ::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/curve]
 
-Use :rust[`Curve::Step`]:go[`schema.CurveStep`]:php[`Curve::Step`] for a value that stays the same until it changes, such as a price.
+If a value stays the same until it changes, such as a price, use :rust[`Curve::Step`]:go[`schema.CurveStep`]:php[`Curve::Step`].
 
 ### Limiting the height
 
@@ -324,7 +327,7 @@ This only makes a chart smaller. A chart is 256 pixels high, and 160 above a [li
 
 ### Letting the user hide the chart
 
-The :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method adds a button that hides the drawing and its table:
+The :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method adds a button that hides the chart and its table:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/collapsible]{meta='preview="A bar chart headed Orders with a button in its header that hides it."'}
 
@@ -352,6 +355,8 @@ In a test, `Schema(ctx)` returns the chart as the browser receives it.
 
 ### Chart
 
+These methods choose the kind of chart and how it looks.
+
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Kind | `ChartWidget::new` | `NewChart` | `Chart::make` | Takes the kind of chart from a value. |
@@ -375,6 +380,8 @@ In a test, `Schema(ctx)` returns the chart as the browser receives it.
 | Schema | None | `Schema` | | Returns the chart as the browser receives it, for a test. |
 
 ### Data
+
+These methods give the chart its values.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

@@ -24,9 +24,12 @@ A panel is the admin area of your application. It has an address, a login page a
 
 ::include[../../php/examples/shop/docs/app/Panels/Smallest/AdminPanelProvider.php#panels/configuration/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a [renderer](../getting-started/installation.md#choosing-a-renderer), which draws the pages in the browser with React, Vue or Svelte. Your server delivers its files, so you don't need Node.
+A panel needs two things:
 
-:rust[To make the panel available, register it with your application:]:go[To make the panel available, register it with your application:]
+- :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).]
+- The second is a [renderer](../getting-started/installation.md#choosing-a-renderer), which draws the pages in the browser with React, Vue or Svelte. Your server delivers its files, so you don't need Node.
+
+To make the panel available, register it with your application:
 
 :::rust
 Add `providers.add(admin::panel())` to `src/app.rs`. The panel is then at `/admin`.
@@ -37,10 +40,10 @@ Add `admin.Panel()` to `laravel.Options.Packages` in `bootstrap/app.go`. The pan
 :::
 
 :::php
-To make the panel available, add its provider to `bootstrap/providers.php`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
+Add its provider to `bootstrap/providers.php`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
 :::
 
-If you run :rust[`laravel halogen:install`]:go[`laravel halogen:install`]:php[`php artisan halogen:install`], Halogen writes this file for you. The [installation guide](../getting-started/installation.md) explains each step.
+If you run :rust[`laravel halogen:install`]:go[`laravel halogen:install`]:php[`php artisan halogen:install`], it does all of this for you. The [installation guide](../getting-started/installation.md) explains each step.
 
 ## Adding pages to a panel
 
@@ -57,6 +60,8 @@ A panel starts empty. You add what your team needs, one line at a time:
 - A [page](custom-pages.md) holds anything else, such as settings. Register it with `page`, or with `custom_page` if you draw it yourself.
 - A [dashboard](../widgets/dashboards.md) shows numbers and charts. Register it with `dashboard`.
 - A [plugin](../plugins/index.md) adds features that someone else wrote. Register it with `plugin`.
+
+If a page has options that differ between panels, register it with `page_with` or `custom_page_with`. If a plugin takes settings, register it with `plugin_with`.
 :::
 
 :::go
@@ -74,19 +79,15 @@ A panel starts empty. You add what your team needs, one line at a time:
 :::
 
 :::rust
-If a page has options that differ between panels, register it with `page_with` or `custom_page_with`. A plugin that takes settings is registered with `plugin_with`.
-:::
-
-:::rust
-When your application starts, Halogen checks everything you registered. If a link points to a resource that the panel doesn't have, for example, the application stops with a message that tells you what to fix. Your team never meets the mistake.
+When your application starts, Halogen checks everything you registered. For example, if a link points to a resource that the panel doesn't have, the application stops with a message that tells you what to fix.
 :::
 
 :::go
-When your application starts, Halogen checks everything you registered. If a link points to a resource that the panel doesn't have, for example, the application stops with a message that tells you what to fix. Your team never meets the mistake.
+When your application starts, Halogen checks everything you registered. For example, if a link points to a resource that the panel doesn't have, the application stops with a message that tells you what to fix.
 :::
 
 :::php
-The test that the installer writes checks everything you registered. If a field takes a column that its table doesn't have, for example, the test fails with a message that tells you what to fix. Your team never meets the mistake.
+The test that the installer writes checks everything you registered. For example, if a field takes a column that its table doesn't have, the test fails with a message that tells you what to fix.
 :::
 
 This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources and its dashboard:]
@@ -107,23 +108,13 @@ You may serve the panel at another path using the :rust[`path`]:go[`Path`]:php[`
 
 ::include[../../php/examples/shop/docs/app/Panels/Path/AdminPanelProvider.php#panels/index/path]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:::rust
-To serve it on a host of its own, use `domain`. The panel then answers on that host only, so its path may be `/`:
+To serve it on a host of its own, use :rust[`domain`]:go[`Domain`]:php[`domain`]. The panel then answers on that host only, so its path may be `/`:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/multiple-panels-5]{meta='title="src/warehouse/mod.rs"'}
-:::
-
-:::go
-To serve it on a host of its own, use `Domain`. The panel then answers on that host only, so its path may be `/`:
 
 ::include[../../go/examples/shop/docs/panels/index/multiple-panels/domain/panel.go#panels/index/multiple-panels-5]{meta='title="warehouse/panel.go"'}
-:::
-
-:::php
-To serve it on a host of its own, use `domain`. The panel then answers on that host only, so its path may be `/`:
 
 ::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/multiple-panels-5]{meta='title="app/Providers/WarehousePanelProvider.php"'}
-:::
 
 :::go
 If the host is outside your `APP_URL`, add it to the application's `TrustHosts` middleware too.
@@ -131,15 +122,15 @@ If the host is outside your `APP_URL`, add it to the application's `TrustHosts` 
 
 ## Choosing who may open the panel
 
-The rule you pass to :rust[`Panel::new`]:go[`NewPanel`]:php[`accessFor`] runs for every logged-in user. If it refuses, the user sees a page that says they may not enter. If someone isn't logged in, they go to the login page first. Each resource and page then has a rule of its own.
+The rule you pass to :rust[`Panel::new`]:go[`NewPanel`]:php[`accessFor`] runs for every logged-in user. If it refuses, the user sees a page that says they may not enter. If someone isn't logged in, they go to the login page first.
 
-You may read more about both on the [users page](../users/index.md).
+Each resource and page then has a rule of its own. You may read more about both on the [users page](../users/index.md).
 
 ## Choosing the first page
 
-By default, the panel's address shows its home dashboard. If your team starts the day somewhere else, you may send them there instead. For a page of the panel, pass a function to :rust[`home_url_with`]:go[`HomeURLFunc`]:php[`homeUrlUsing`], as the [warehouse panel](#multiple-panels) below does to open on its orders.
+By default, the panel's address shows its home dashboard. If your team starts the day somewhere else, you may send them there instead.
 
-For any other address, use the :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`] method:
+For a page of the panel, pass a function to :rust[`home_url_with`]:go[`HomeURLFunc`]:php[`homeUrlUsing`], as the [warehouse panel](#multiple-panels) below does to open on its orders. For any other address, use the :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/home-url]{meta='title="src/admin/mod.rs"'}
 
@@ -151,9 +142,9 @@ The logo leads to the same address. A panel can't have both a home URL and a hom
 
 ## Having more than one panel [#multiple-panels]
 
-One panel is enough for most teams. If admins and staff share their work, let [policies](../users/policies.md) decide what each of them may do. A second panel makes sense when a group needs its own address, its own first page or its own rule for who may enter.
+One panel is enough for most teams. If admins and staff share their work, let [policies](../users/policies.md) decide what each of them may do. A second panel makes sense if a group needs its own address, its own first page or its own rule for who may enter.
 
-If each of your customers needs the same pages with their own records, you don't need more panels. You may use [tenancy](../users/tenancy.md) instead.
+If each of your customers needs the same pages with their own records, you don't need more panels. Use [tenancy](../users/tenancy.md) instead.
 
 To create a second panel, run this command:
 
@@ -184,7 +175,9 @@ In our store, the warehouse team packs orders in a panel of their own. It opens 
 ::include[../../php/examples/shop/docs/app/Panels/WarehousePanelProvider.php#panels/index/multiple-panels-1]{meta='title="app/Providers/WarehousePanelProvider.php"'}
 
 :::rust
-The first panel is called `Admin`. Any other panel needs an ID, which you set with the `id` method. Call it right after `Panel::new`, before you add pages, plugins or `on_boot`. They belong to the ID the panel has at that point, and the application doesn't start if the ID comes later. The ID doesn't change the address, so set `path` as well.
+The first panel is called `Admin`. Any other panel needs an ID, which you set with the `id` method. Call it right after `Panel::new`, before you add pages, plugins or `on_boot`. If the ID comes later, the application doesn't start.
+
+The ID doesn't change the address, so set `path` as well.
 :::
 
 :::go
@@ -245,7 +238,7 @@ The class may also return another `title`, `cluster`, `navigationGroup` or `navi
 
 ### Knowing which panel is open
 
-Code that runs in more than one panel may ask which one it is in, using :rust[`is_panel`]:go[`CurrentPanel`]:php[`CurrentPanel::is`]. In this example, the packer reads where the parcel goes, and the office reads its number:
+If your code runs in more than one panel, it may ask which one it is in using :rust[`is_panel`]:go[`CurrentPanel`]:php[`CurrentPanel::is`]. In this example, the packer reads where the parcel goes, and the office reads its number:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/multiple-panels-8]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
@@ -253,7 +246,7 @@ Code that runs in more than one panel may ask which one it is in, using :rust[`i
 
 ::include[../../php/examples/shop/docs/app/Panels/MarkAsShipped.php#panels/index/multiple-panels-8]{meta='title="app/Admin/Actions/MarkAsShipped.php"'}
 
-This also works in a queued job. Halogen remembers the panel that the job came from.
+This also works in a job that you dispatch from the panel.
 
 :::rust
 If you need the panel itself, such as to read its path, use `halogen::panel::<User>().await?`. Outside a panel, such as in a command, it returns the first panel of those users, while `is_panel` returns `false`.
@@ -285,7 +278,7 @@ Add it to the panel using the :rust[`middleware`]:go[`Middleware`]:php[`middlewa
 
 ::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/middleware-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-It runs on every page, including the login page. By then, Halogen has already loaded the session and the user's language.
+It runs on every page, including the login page. The session and the user's language are already loaded by then.
 
 :::warning
 Halogen brings its own session, CSRF and Inertia middleware. Don't put the panel inside your application's web middleware group. Inertia would run twice, and every visit could fail with a `409` response.
@@ -293,7 +286,7 @@ Halogen brings its own session, CSRF and Inertia middleware. Don't put the panel
 
 ### Running after login
 
-If your middleware needs a user who may open the panel, add it with :rust[`auth_middleware`]:go[`AuthMiddleware`]:php[`authMiddleware`] instead. Here, pages that only the team may see are never stored by the browser:
+If your middleware needs a user who may open the panel, add it with :rust[`auth_middleware`]:go[`AuthMiddleware`]:php[`authMiddleware`] instead. Here, the browser never stores the pages that only the team may see:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/middleware-3]{meta='title="src/admin/mod.rs"'}
 
@@ -305,11 +298,13 @@ It runs before Halogen asks the user to verify their email or enter a second fac
 
 In a panel with [tenants](../users/tenancy.md), use :rust[`tenant_middleware`]:go[`TenantMiddleware`]:php[`tenantMiddleware`] for code that needs the tenant. It runs once Halogen has checked that the user belongs to it.
 
+:::warning
 None of these run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
+:::
 
 ### Writing to the session
 
-Some requests are sent by the page itself, such as the ones that refresh a list. They only read the session, and anything you write there is lost. Ask :rust[`is_session_read_only`]:go[`IsSessionReadOnly`]:php[`SessionUse::isReadOnly`] before you write:
+The page itself sends some requests, such as the ones that refresh a list. They only read the session, and anything you write there is lost. Ask :rust[`is_session_read_only`]:go[`IsSessionReadOnly`]:php[`SessionUse::isReadOnly`] before you write:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/session-read-only]{meta='title="src/http/middleware/remember_last_page.rs"'}
 
@@ -327,15 +322,19 @@ You may add routes under the panel's address using :rust[`authenticated_routes`]
 
 ::include[../../php/examples/shop/docs/app/Extending/Snippets.php#panels/index/authenticated-routes]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
+:::warning
 Halogen checks that the user may open the panel, and nothing else. If your route reads a record, check in the handler that the user may see it.
+:::
 
-For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, they stay directly under the panel's address, without the tenant.
+For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way.
+
+Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, they stay directly under the panel's address, without the tenant.
 
 If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[Laravel's `HandlePrecognitiveRequests` middleware] to the route.
 
 ## Handling failed requests [#errors]
 
-When something fails during a save, the user sees a short message and keeps what they typed. You may change that message for a given status using the :rust[`error_notification`]:go[`ErrorNotification`]:php[`errorNotification`] method:
+If something fails during a save, the user sees a short message and keeps what they typed. You may change that message for a given status using the :rust[`error_notification`]:go[`ErrorNotification`]:php[`errorNotification`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/errors-1]{meta='title="src/admin/mod.rs"'}
 
@@ -343,7 +342,7 @@ When something fails during a save, the user sees a short message and keeps what
 
 ::include[../../php/examples/shop/docs/app/Panels/Snippets.php#panels/index/errors-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Pass a status that means an error. You can't change `422`, because validation errors appear on the fields themselves. If an error already carries a message for the user, such as a policy's refusal, Halogen shows that message instead.
+Pass a status that means an error. You can't change `422`, because validation errors appear on the fields themselves. If an error already carries a message for the user, such as a policy's refusal, they see that message instead.
 
 If the session has expired, the message includes a **Log in** button. The user may log in and save again.
 
@@ -399,7 +398,7 @@ If only scripts and AI clients use the panel, you may turn off its pages using :
 
 ::include[../../php/examples/shop/docs/app/Integrations/IntegrationsPanelProvider.php#integrations/http-api/7]{meta='title="app/Providers/IntegrationsPanelProvider.php"'}
 
-Such a panel can't have a renderer, pages, widgets or navigation. The application doesn't start if you add any.
+Such a panel can't have a renderer, pages, widgets or navigation. :rust[The application doesn't start if you add any.]:go[The application doesn't start if you add any.]:php[The panel shows an error if you add any.]
 
 ## Where to go next
 
@@ -411,7 +410,7 @@ Such a panel can't have a renderer, pages, widgets or navigation. The applicatio
 
 ## Available methods
 
-:rust[The [panel methods page](../reference/panel-methods.md) lists every method of a panel. These are the ones on this page.]:go[The [panel methods page](../reference/panel-methods.md) lists every method of a panel. These are the ones on this page.]
+These are the methods on this page. The [panel methods page](../reference/panel-methods.md) lists every method of a panel.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

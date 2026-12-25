@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
@@ -114,4 +116,29 @@ func TestAnImpersonationPassesNoSecondFactorOfAnotherPanel(t *testing.T) {
 	browser.Delete("/desk/impersonation").AssertRedirect("/desk")
 
 	browser.Get("/admin/forge").AssertRedirect("/admin/multi-factor-authentication/challenge")
+}
+
+func TestAnImpersonationEndsInEachPanelOnceItsAdminMayNoLongerOpenTheOneThatItStartedIn(t *testing.T) {
+	panels, isOpen := halogen.For[models.User](), true
+	view := func() auth.Ability[models.User] {
+		return func(ctx context.Context, user *models.User) error {
+			return auth.Allow(panels.CurrentPanel(ctx).ID() == "desk" && (isOpen || !user.IsAdmin()))
+		}
+	}
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		renderer := halogentest.NewFixtureRenderer()
+		options.Packages = append(options.Packages, renderer, halogen.NewPanel("desk", view).Renderer(renderer).Impersonation())
+	}))
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	browser.PostJSON("/desk/login", map[string]any{"email": "test@example.com", "password": "password"}).AssertRedirect("/desk")
+	link, err := generator.TemporarySignedURL(client.Context(), "/desk/impersonation/3", time.Minute, map[string][]string{"by": {"1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser.Get(link).AssertRedirect("/desk")
+	halogentest.AssertImpersonating(t, browser.Get("/admin/forge").AssertOK(), "An Pham (Author)", "http://example.com/desk/impersonation")
+
+	isOpen = false
+	browser.Get("/admin/forge").AssertRedirect("/admin/login")
+	browser.Get("/desk").AssertRedirect("/desk/login")
 }

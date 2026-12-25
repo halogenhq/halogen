@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A file upload lets your team drop a file on the form or browse for one. :rust[Bind it to a text column:]:go[Bind it to a string field:]:php[Bind it to a text column:]
+A file upload lets your team drop a file on the form or browse for one. You may add it for a :rust[text column]:go[string field]:php[text column]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs" preview="A Manual field holding aria-manual.pdf, with a button to replace it."'}
 
@@ -25,13 +25,15 @@ A file upload lets your team drop a file on the form or browse for one. :rust[Bi
 
 The column holds the file's path. The file itself goes to one of your application's [disks](#choosing-where-files-go).
 
-A file uploads as soon as the user chooses it, but it isn't part of the record yet. When they save the form, Halogen moves it to its place and writes the path. It accepts files already on the record, and files uploaded in this field during the same session in the last day. The server checks each file on upload and again on save.
+A file uploads as soon as someone chooses it, but it isn't part of the record yet. When they save the form, Halogen moves the file to its place and writes the path. The server checks each file twice, on upload and on save.
+
+The form only accepts two kinds of files: those already on the record, and those uploaded in this field during the same session in the last day.
 
 Like every field, a file upload has methods for its [label, help and required mark](fields.md).
 
 ## Uploading several files [#multiple]
 
-To accept several files, bind the field to a list. :rust[The column's type is `Json<Vec<String>>`, or an `Option` of it:]:go[The field's type is `db.JSON[[]string]`, or a pointer to it:]:php[Cast the column to `array` in your model:]
+To accept several files, use a :rust[column]:go[field]:php[column] that holds a list. :rust[Its type is `Json<Vec<String>>`, or an `Option` of it:]:go[Its type is `db.JSON[[]string]`, or a pointer to it:]:php[Cast it to `array` in your model:]
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/list]{meta='title="src/admin/resources/products.rs" preview="An Images field holding three files, with room to drop more."'}
 
@@ -39,11 +41,11 @@ To accept several files, bind the field to a list. :rust[The column's type is `J
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/list]{meta='title="app/Admin/ProductResource.php"'}
 
-There's no method to call because Halogen reads the :rust[type]:go[type]:php[cast].
+You don't need to call a method for this.
 
 ### Limiting the number of files
 
-You may set how few and how many files the list takes using :rust[`min_files` and `max_files`]:go[`MinFiles` and `MaxFiles`]:php[`minFiles` and `maxFiles`]:
+You may set the lowest and highest number of files using :rust[`min_files` and `max_files`]:go[`MinFiles` and `MaxFiles`]:php[`minFiles` and `maxFiles`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/count]{meta='title="src/admin/resources/products.rs" preview="An empty Images field that says it takes up to 8 files."'}
 
@@ -53,7 +55,7 @@ You may set how few and how many files the list takes using :rust[`min_files` an
 
 ### Reordering files
 
-The list keeps the files in the order they appear, so you may treat the first photo as the cover. Your team may drag them into place with the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method:
+The files are saved in the order they appear, so your store may use the first photo as the cover. You may let your team drag the files into place using the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/reorderable]{meta='title="src/admin/resources/products.rs"'}
 
@@ -63,7 +65,7 @@ The list keeps the files in the order they appear, so you may treat the first ph
 
 The handles also work from the keyboard. Press Space to pick up a file, move it with the arrow keys and press Space again.
 
-To add buttons that move a file up or down, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. It turns on the handles as well:
+To add buttons that move a file up or down as well, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. You don't need to call both methods:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs" preview="Three images, each with a handle and buttons to move it up or down."'}
 
@@ -83,7 +85,7 @@ By default, the latest files go to the start of the list. If the first one is yo
 
 ### Uploading a few at a time
 
-The browser uploads all the chosen files at once. On a slow connection, you may limit how many files upload together using :rust[`max_parallel_uploads`]:go[`MaxParallelUploads`]:php[`maxParallelUploads`]:
+By default, the browser uploads all the chosen files at once. For a slow connection, you may limit how many files upload together using :rust[`max_parallel_uploads`]:go[`MaxParallelUploads`]:php[`maxParallelUploads`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/parallel]{meta='title="src/admin/resources/products.rs"'}
 
@@ -92,20 +94,20 @@ The browser uploads all the chosen files at once. On a slow connection, you may 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/parallel]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-The compiler accepts `max_parallel_uploads` on any upload. The other methods of this section need a list.
+You may use `max_parallel_uploads` on any upload. The other methods of this section need a list, and the code doesn't compile on a single file.
 :::
 
 :::go
-You may use `MaxParallelUploads` on any upload. The other methods of this section need a list, and on a single file they stop the panel from starting.
+You may use `MaxParallelUploads` on any upload. The other methods of this section need a list, and the panel doesn't start if a single file has one.
 :::
 
 :::php
-You may use `maxParallelUploads` on any upload. The other methods of this section need a list, and on a single file they stop the panel from starting.
+You may use `maxParallelUploads` on any upload. The other methods of this section need a list, and the panel doesn't start if a single file has one.
 :::
 
 ## Choosing where files go
 
-By default, files go to the root of your application's default disk. You may choose another using :rust[`disk`]:go[`Disk`]:php[`disk`] and a folder using :rust[`directory`]:go[`Directory`]:php[`directory`]:
+By default, files go to the root of your application's default disk. You may choose another disk using :rust[`disk`]:go[`Disk`]:php[`disk`] and a folder using :rust[`directory`]:go[`Directory`]:php[`directory`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/disk]{meta='title="src/admin/resources/products.rs"'}
 
@@ -117,7 +119,7 @@ Each file gets a random name, so two uploads never replace each other. To keep t
 
 ### Public and private files [#visibility]
 
-Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that expire after 30 minutes. If a disk such as an S3 bucket is public, you may say so using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
+Files on the disk named `public` have public URLs. On any other disk, the form shows them with signed URLs that expire after 30 minutes. If another disk is public, such as an S3 bucket, you may say so using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
 
@@ -125,10 +127,10 @@ Files on the disk named `public` have public URLs. On any other disk, the form s
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/3]{meta='title="app/Admin/ProductResource.php"'}
 
-This method chooses the kind of URL. It doesn't change the bucket's own permissions.
+This only chooses the kind of URL. It doesn't change the permissions of the bucket.
 
 :::php
-Until the form is saved, uploads wait on your application's default disk. This disk must be private, or uploads fail. You may choose another using the panel's `filesDisk` method.
+Until someone saves the form, an upload waits on your application's default disk. This disk must be private, or uploads fail. You may choose another one using the panel's `filesDisk` method.
 :::
 
 ## Limiting what your team may upload
@@ -143,7 +145,7 @@ You may limit the types using :rust[`accepted_file_types`]:go[`AcceptedFileTypes
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/types]{meta='title="app/Admin/ProductResource.php"'}
 
-The server looks at the file's content, so renaming a file doesn't get it through.
+The server looks at the content of the file, not only at its name.
 
 :::php
 The content also decides the extension of the stored file. A type that could run in a browser, such as HTML or SVG, is stored as `.bin`.
@@ -164,7 +166,7 @@ The upload also has to fit your server's own limit. In Laravel, this is 16 MB un
 :::
 
 :::go
-Without a maximum, an upload may not exceed 16 MB. A larger `MaxSize` raises this limit for you, but a proxy in front of your application may have one of its own.
+If you don't set a maximum, an upload may be up to 16 MB. A larger `MaxSize` raises this limit for you, but a proxy in front of your application may have a limit of its own.
 :::
 
 :::php
@@ -173,7 +175,7 @@ The upload also has to fit PHP's own limits, `upload_max_filesize` and `post_max
 
 ### Uploads waiting to be saved
 
-Each user may send 60 uploads per minute. By default, there is no limit on how much they may have waiting to be saved. You may set one in bytes, across all forms, using the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]:php[`maxPendingUploadBytes`] method:
+Each user may send 60 uploads per minute. By default, there is no limit on the total size of the files they have waiting to be saved. You may set one in bytes, for all forms together, using the panel's :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]:php[`maxPendingUploadBytes`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-5]{meta='title="src/admin/mod.rs"'}
 
@@ -185,7 +187,7 @@ An upload that goes over it gets a `422` response, and the form shows the error 
 
 ## Uploading images
 
-The :rust[`image`]:go[`Image`]:php[`image`] method accepts only images and shows a preview of each one:
+The :rust[`image`]:go[`Image`]:php[`image`] method only accepts images, and shows a preview of each one:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/image]{meta='title="src/admin/resources/products.rs"'}
 
@@ -203,7 +205,7 @@ If a photo has to fit a place on your site, you may check its proportions using 
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/4]{meta='title="app/Admin/CategoryResource.php"'}
 
-You may set any of the four limits on the width and height. This photo must have between 800 and 4,000 pixels on each side:
+The width and the height each take a minimum and a maximum, and you may set any of the four. This photo must have between 800 and 4,000 pixels on each side:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/image-dimensions]{meta='title="src/admin/resources/categories.rs" preview="An empty Image field that asks for 800 to 4000 pixels of width and of height."'}
 
@@ -211,11 +213,11 @@ You may set any of the four limits on the width and height. This photo must have
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/image-dimensions]{meta='title="app/Admin/CategoryResource.php"'}
 
-The server checks the image after any cropping, and allows a pixel for rounding in the proportions.
+The server checks the image after any cropping. The proportions may be off by one pixel, since cropping rounds the size.
 
 ### Cropping before the upload
 
-Rather than reject a photo of the wrong shape, you may let the user crop it. The :rust[`image_editor`]:go[`ImageEditor`]:php[`imageEditor`] method opens each photo in an editor, where they may also turn and flip it:
+You may let your team crop a photo of the wrong shape instead of refusing it. The :rust[`image_editor`]:go[`ImageEditor`]:php[`imageEditor`] method opens each photo in an editor, where they may also turn and flip it:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/image-editor]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -223,9 +225,9 @@ Rather than reject a photo of the wrong shape, you may let the user crop it. The
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/image-editor]{meta='title="app/Admin/CategoryResource.php"'}
 
-If you set an aspect ratio, the crop keeps it. Otherwise, the user crops freely. Closing the editor leaves the photo out.
+If you set an aspect ratio, the crop keeps it. Otherwise, your team crops as they like. If they close the editor, the photo isn't added.
 
-To let the user choose between a few shapes, use :rust[`image_editor_aspect_ratios`]:go[`ImageEditorAspectRatios`]:php[`imageEditorAspectRatios`]. The editor opens with the first, whatever the field's own aspect ratio:
+To offer a few shapes to choose from, use :rust[`image_editor_aspect_ratios`]:go[`ImageEditorAspectRatios`]:php[`imageEditorAspectRatios`]. The editor opens with the first one, even if the field has an aspect ratio of its own:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/editor-ratios]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -241,11 +243,11 @@ For a round logo or portrait, use :rust[`circle_cropper`]:go[`CircleCropper`]:ph
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/circle-cropper]{meta='title="app/Admin/CategoryResource.php"'}
 
-Both methods also turn on the editor. The server still checks the aspect ratio you require, so offer only shapes that pass.
+Both methods also turn on the editor. The server still checks the aspect ratio that you require, so only offer shapes that pass.
 
 ### Cropping and resizing automatically
 
-You may also prepare photos without asking. The :rust[`automatically_crop_to`]:go[`AutomaticallyCropTo`]:php[`automaticallyCropTo`] method crops each one around its center, and :rust[`automatically_resize_to_width`]:go[`AutomaticallyResizeToWidth`]:php[`automaticallyResizeToWidth`] scales down those that are too wide:
+You may also prepare photos without asking. The :rust[`automatically_crop_to`]:go[`AutomaticallyCropTo`]:php[`automaticallyCropTo`] method crops each one around its center. The :rust[`automatically_resize_to_width`]:go[`AutomaticallyResizeToWidth`]:php[`automaticallyResizeToWidth`] method makes wide photos smaller:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/crop-and-resize]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -255,11 +257,11 @@ You may also prepare photos without asking. The :rust[`automatically_crop_to`]:g
 
 A photo that is already narrower keeps its size.
 
-The browser does this work for JPEG, PNG and WebP images. Other images, such as GIFs, upload as they are. Keep the checks above if your site depends on the result.
+The browser does this for JPEG, PNG and WebP images. Other images, such as GIFs, upload as they are. If your site depends on the result, also [check the shape and size](#checking-the-shape-and-size).
 
 ### Uploading an avatar
 
-For a profile picture, you may use the :rust[`avatar`]:go[`Avatar`]:php[`avatar`] method. It crops the image to a square, scales it down to at most 500 pixels and shows it in a circle. Use it on a column that holds one file:
+For a profile picture, you may use the :rust[`avatar`]:go[`Avatar`]:php[`avatar`] method. It crops the image to a square of at most 500 pixels and shows it in a circle. The column must hold one file:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/avatar]{meta='title="src/admin/resources/categories.rs" preview="An empty Image field with a round placeholder beside the place to drop an image."'}
 
@@ -271,7 +273,7 @@ For a profile picture, you may use the :rust[`avatar`]:go[`Avatar`]:php[`avatar`
 
 ### Showing images in a grid [#panel_layout]
 
-By default, each file has a row. If you upload photos, you may show them side by side using :rust[`panel_layout`]:go[`PanelLayout`]:php[`panelLayout`]:
+By default, each file has a row. You may show photos side by side using :rust[`panel_layout`]:go[`PanelLayout`]:php[`panelLayout`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/grid]{meta='title="src/admin/resources/products.rs" preview="Three pictures side by side in a grid, each with its name and a delete button."'}
 
@@ -301,9 +303,9 @@ You may let your team look at a stored file over the form using :rust[`openable`
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/links]{meta='title="app/Admin/ProductResource.php"'}
 
-Images, PDFs, audio and video open in the [viewer that a file entry uses](../infolists/file-entry.md#opening-a-file), so nobody loses what they have typed. The server checks each file's first bytes, and any other type of file has a download button in place of the one that opens it.
+Images, PDFs, audio and video open in the same [viewer as on a View page](../infolists/file-entry.md#opening-a-file), so nobody loses what they have typed. The server finds out the type from the content of the file. For any other type, a download button takes the place of the one that opens it.
 
-For a private file, the URLs are signed. The buttons only appear if the user is allowed to view the record.
+For a private file, the buttons only appear if the user may view the record.
 
 ## Limiting what the form offers
 
@@ -315,7 +317,7 @@ If your team should replace a file rather than remove it, you may hide the delet
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/without-deleting]{meta='title="app/Admin/ProductResource.php"'}
 
-The user may still replace the file, or add others to a list. This doesn't make the field mandatory. If a product must have a manual, use :rust[`required`]:go[`Required`]:php[`required`] as on [any field](fields.md#requiring-a-value).
+They may still replace the file, or add others to a list. The field may also stay empty. If a product must have a manual, use :rust[`required`]:go[`Required`]:php[`required`] as on [any field](fields.md#requiring-a-value).
 
 By default, your team may also paste a file from the clipboard. You may turn this off using :rust[`without_pasting`]:go[`WithoutPasting`]:php[`withoutPasting`]:
 
@@ -327,7 +329,7 @@ By default, your team may also paste a file from the clipboard. You may turn thi
 
 ## Keeping file names
 
-Since each file gets a random name, you may want to remember what it was called. The :rust[`store_file_names_in`]:go[`StoreFileNamesIn`]:php[`storeFileNamesIn`] method saves the original name in a second column. That column needs a field of its own in the form, and a [hidden field](hidden.md) will do:
+Since each file gets a random name, you may want to keep the name it had. The :rust[`store_file_names_in`]:go[`StoreFileNamesIn`]:php[`storeFileNamesIn`] method saves it in a second column. That column needs a field of its own in the form, such as a [hidden field](hidden.md):
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/file-names]{meta='title="src/admin/resources/products.rs" preview="A Manual field showing the original name, Aria Headphones Manual.pdf."'}
 
@@ -347,15 +349,15 @@ If the name on the disk matters, pass a function to :rust[`file_name_with`]:go[`
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/6]{meta='title="app/Admin/ProductResource.php"'}
 
-Halogen puts each of these files in a random folder of its own, so two files with the same name don't collide.
+Halogen puts each of these files in a random folder of its own, so two files may have the same name.
 
 ## Keeping or removing stored files [#keep-or-remove-stored-files]
 
-You don't need to clean up after your team. When someone replaces or removes a file and saves, Halogen deletes the old one from the disk. If the save fails, the old file stays.
+When someone replaces or removes a file and saves, Halogen deletes the old file from the disk. If the save fails, the old file stays.
 
-A file that was uploaded but never saved is deleted after a day. :rust[You need the [scheduled cleanup](../production/queues-and-files.md) for this.]:go[You need the [scheduled cleanup](../production/queues-and-files.md) for this.]:php[Schedule the `halogen:prune` command for this.]
+Halogen also deletes files that were uploaded but never saved, after a day. :rust[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:go[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:php[This needs the scheduled `halogen:prune` [command](../production/queues-and-files.md#schedule-halogenprune).]
 
-Halogen also deletes the files when their record is permanently deleted. Before it does, it searches the forms of the resources in the same panel, and keeps a file that another record still uses.
+When a record is permanently deleted, its files are deleted too. Halogen first searches the forms of the resources in the same panel, and keeps a file that another record still uses.
 
 :::rust
 It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep them using `without_deleting_files_with_record`:
