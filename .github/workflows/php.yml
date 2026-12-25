@@ -1,0 +1,131 @@
+name: php
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: php
+
+jobs:
+  # composer.json, the formatting, the analysis and Packagist's advisories against the dependencies, on each change and
+  # each week.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No release of Halogen has what the package needs, so composer.json reads this checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: halogenhq/halogen
+          ref: 8263b12671b5895643435ae070b7e4dbf295c6f2
+          path: .halogen
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - run: composer validate
+        working-directory: .
+      - run: composer install --no-interaction --no-progress
+        working-directory: .
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse --no-progress
+      - run: composer audit
+        working-directory: .
+
+  # The tests on every engine that an application may run the migrations on. Each leg starts the one service it names,
+  # since a service whose image is empty doesn't start.
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            connection: testing
+          - name: PostgreSQL 19
+            connection: pgsql
+            postgres: postgres:19
+            port: 5432
+            username: postgres
+          - name: MySQL 9.7
+            connection: mysql
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            port: 3306
+            username: root
+          - name: MariaDB 12.3
+            connection: mariadb
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            port: 3306
+            username: root
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: plugin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: plugin
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: plugin
+      DB_USERNAME: ${{ matrix.username }}
+      DB_PASSWORD: password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No release of Halogen has what the package needs, so composer.json reads this checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: halogenhq/halogen
+          ref: 8263b12671b5895643435ae070b7e4dbf295c6f2
+          path: .halogen
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+        working-directory: .
+      - run: vendor/bin/phpunit

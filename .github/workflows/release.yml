@@ -50,6 +50,14 @@ jobs:
           cache: false
       - run: go build ./...
         working-directory: go
+      # The PHP package, which an application installs only where it requires a release of Halogen.
+      - name: Check the PHP package
+        run: |
+          composer validate --strict
+          if jq -e 'has("repositories") or (.require["halogen/halogen"] | startswith("dev-"))' composer.json >/dev/null; then
+            echo "::error::composer.json requires a commit of Halogen. Require a release, and drop the repositories."
+            exit 1
+          fi
 
   # The crate, through trusted publishing: its settings on crates.io name this repository, this workflow and the `release`
   # environment. crates.io trusts a workflow only for a crate that it has, so the first version goes out by hand with an
@@ -105,3 +113,21 @@ jobs:
           cache: false
       - name: Ask the Go module proxy for the version
         run: GOPROXY=proxy.golang.org go list -m "github.com/halogenhq/halogen-backup/go@$TAG"
+
+  # The PHP package, which Packagist reads from the plain tag through its hook on the repository. Nothing uploads it, so
+  # this waits until Packagist lists the version.
+  php:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Wait for Packagist to list the version
+        run: |
+          for _ in $(seq 30); do
+            if curl -fsS "https://repo.packagist.org/p2/halogen/backup.json" | jq -e --arg tag "$TAG" 'any(.packages[][]; .version == $tag)' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Packagist has no $TAG of halogen/backup. Submit the repository at https://packagist.org/packages/submit once."
+          exit 1
