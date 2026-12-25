@@ -4,9 +4,15 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
-- `halogen/permissions` brings roles and permissions to Halogen for Laravel PHP, over spatie/laravel-permission: the roles page with the panel's abilities, **Roles** on the users, and Spatie's teams as the panel's tenants through `TenantTeamResolver`.
+- Halogen for Laravel PHP: `composer require halogen/permissions`, on Spatie's laravel-permission. In a panel with tenants, `TenantTeamResolver` uses Spatie's teams.
+
+### Changed
+
+- The plugin requires Halogen 0.7.
 
 ## [0.2.0] - 2026-12-23
 
@@ -42,7 +48,8 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 - The catalog speaks English and Vietnamese in the request's locale, and `catalog_translations::<PermissionsText>` (`CatalogTranslations(permissions.Catalog, ...)`) rewords it or adds a locale.
 - `CheckUser` is the user whom the plugin directory's check signs in.
 
-[Unreleased]: https://github.com/halogenhq/halogen-permissions/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen-permissions/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/halogenhq/halogen-permissions/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen-permissions/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/halogenhq/halogen-permissions/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/halogenhq/halogen-permissions/releases/tag/v0.1.0
