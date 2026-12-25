@@ -36,10 +36,10 @@ it('pins the panel to a phone under its own name', function () {
     get('/admin/manifest.webmanifest')->assertOk()->assertJson(['name' => 'The Forge', 'start_url' => '/admin', 'icons' => [['src' => '/apple-touch-icon.png', 'sizes' => '180x180']]]);
 });
 
-it('says that the public deployment is the demo', function () {
+it('shows no environment badge on the public deployment', function () {
     app()->detectEnvironment(fn (): string => 'production');
 
-    expect(get('/admin/login')->inertiaProps('panel.environment'))->toBe(['color' => 'info', 'label' => 'Demo']);
+    expect(get('/admin/login')->inertiaProps('panel'))->not->toHaveKey('environment');
 });
 
 it('leads home by the anvil', function () {
