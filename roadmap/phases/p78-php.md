@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP is written on `main` and has no release: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' PHP halves (T78.45), the release (T78.53), and what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' releases with PHP (T78.45), and what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -300,7 +300,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/{Assistant,Screens}/**`, `php/examples/demo/app/Admin/Assistant` | done |
 | T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
-| T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | in progress: the workflow is written |
+| T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | done |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | done |
 | T78.55 | **The Vue and Svelte renderers in PHP,** with P71 T71.8 and T71.10, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | done: with P71 |
 

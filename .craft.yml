@@ -34,10 +34,6 @@ preReleaseCommand: >-
   && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
   "$CRAFT_NEW_VERSION"'
 
-# Once the release merges into `main`, the command above writes the next patch's development version there, such as
-# 0.5.1-dev.0, which crates.io and npm never have (D81). The next release from `main` is a patch (D75).
-postReleaseBump: patch
-
 # The npm tarballs that the release workflow packs on the release branch.
 artifactProvider:
   name: github
