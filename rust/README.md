@@ -4,7 +4,7 @@ Give roles to the users of your [Halogen](https://halogenhq.dev) panel and choos
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5. Your panel's user is a model with an integer key and a morph alias.
+You need Halogen 0.7 on Laravel 0.5. Your panel's user is a model with an integer key and a morph alias.
 
 ```shell
 cargo add halogen-permissions
@@ -151,6 +151,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-permissions |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
