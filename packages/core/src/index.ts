@@ -23,6 +23,7 @@ export {
     type HalogenFilterElement,
     type HalogenLayoutElement,
     layoutSlot,
+    bindElement,
     type HalogenWidgetElement,
     type HalogenHookElement,
     type HalogenPageElement,
@@ -52,7 +53,7 @@ export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
 export { fieldOptions } from './custom';
-export { hostForm, takesForm } from './host-form';
+export { hostForm } from './host-form';
 export {
     isObject,
     keepSame,

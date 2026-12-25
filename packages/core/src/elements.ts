@@ -9,7 +9,7 @@ import type {
     CustomWidgetProps,
     RenderHookProps,
 } from './custom';
-import type { HostForm } from './host-form';
+import { takesForm, type HostForm } from './host-form';
 import type { BreadcrumbItem } from './types';
 
 // The contract of a host's component written as a custom element (`registerHalogenElement`), which every renderer
@@ -69,3 +69,26 @@ export type HalogenPageElement<P = unknown> = HTMLElement &
     };
 
 export type HalogenLayoutDetail = { title?: string; breadcrumbs?: BreadcrumbItem[] };
+
+// What a renderer sets on the element of `tag` for the props of a renderer's component of its kind: its properties, under
+// the names that an element takes, and its listeners by the event's name.
+export function bindElement(
+    tag: string,
+    props: object,
+    { form, onLayout }: { form?: HostForm; onLayout?: (detail: HalogenLayoutDetail) => void } = {},
+) {
+    const { id, title, ariaDescribedBy, onChange, onBlur, ...properties } = props as Record<string, unknown>;
+    if (id !== undefined) properties.controlId = id;
+    if (title !== undefined) properties.pageTitle = title;
+    if (ariaDescribedBy !== undefined) properties.describedBy = ariaDescribedBy;
+    if (form && takesForm(tag)) properties.form = form;
+    const listeners: Record<string, (event: Event) => void> = {};
+    if (typeof onChange === 'function') {
+        listeners[HALOGEN_CHANGE] = (event) => onChange((event as CustomEvent).detail);
+    }
+    if (typeof onBlur === 'function') listeners.focusout = () => onBlur();
+    if (onLayout) {
+        listeners[HALOGEN_LAYOUT] = (event) => onLayout((event as CustomEvent<HalogenLayoutDetail>).detail);
+    }
+    return { properties, listeners };
+}

@@ -21,18 +21,15 @@
 </script>
 
 <script lang="ts">
-    import { HALOGEN_CHANGE, HALOGEN_LAYOUT, takesForm, type HalogenLayoutDetail } from '@halogenhq/core';
+    import { bindElement, type HalogenLayoutDetail } from '@halogenhq/core';
     import { defineHalogenElement, registeredElement } from '@halogenhq/core/registry';
     import type { Snippet } from 'svelte';
     import UnknownComponent from '@/components/unknown-component.svelte';
     import { useFormContext } from '@/lib/use-form-context';
 
     // The element waits for its module to define it, with `fallback` in its place, and renders as it would anywhere
-    // else: its props are its properties before it connects, with a field's `id` as `controlId`, a page's `title` as
-    // `pageTitle` and a field's `ariaDescribedBy` as `describedBy`, since the element has properties of the first two
-    // names already and the last reads as a misspelt ARIA attribute. A field's `onChange` takes `halogen-change`, its
-    // `onBlur` the native `focusout`, and a page element's `halogen-layout` goes to `onLayout`, which passes it to the
-    // panel's layout. A layout element's children render in its light DOM, each under its slot.
+    // else, with its properties set before it connects. A page element's `halogen-layout` goes to `onLayout`, which passes
+    // it to the panel's layout. A layout element's children render in its light DOM, each under its slot.
     let {
         name,
         props,
@@ -59,20 +56,11 @@
     });
 
     const boundOf = (tag: string) => {
-        const { id, title, ariaDescribedBy, onChange, onBlur, ...all } = props as Record<string, unknown>;
-        if (id !== undefined) all.controlId = id;
-        if (ariaDescribedBy !== undefined) all.describedBy = ariaDescribedBy;
-        if (title !== undefined) all.pageTitle = title;
-        if (form && takesForm(tag)) all.form = form;
-        const attributes: Record<string, unknown> = { [PROPS]: all };
-        if (typeof onChange === 'function') {
-            attributes[`on${HALOGEN_CHANGE}`] = (event: CustomEvent) => onChange(event.detail);
-        }
-        if (typeof onBlur === 'function') attributes.onfocusout = () => onBlur();
-        if (onLayout) {
-            attributes[`on${HALOGEN_LAYOUT}`] = (event: CustomEvent<HalogenLayoutDetail>) => onLayout(event.detail);
-        }
-        return attributes;
+        const { properties, listeners } = bindElement(tag, props, { form, onLayout });
+        return {
+            [PROPS]: properties,
+            ...Object.fromEntries(Object.entries(listeners).map(([event, listener]) => [`on${event}`, listener])),
+        };
     };
 </script>
 

@@ -76,7 +76,7 @@ An element inside a form gets it as `form`, with the type `HostForm` of core:
 
 In an item of a repeater or a builder, and in a layout that edits a related record, `form` is the form of that item or record. A renderer makes it with `hostForm(store)`. If an item moves, the renderer may set `form` again.
 
-Some elements have a `form` of their own that can't be set, as form-associated elements often do. `takesForm(tag)` tells a renderer to leave them out.
+Some elements have a `form` of their own that can't be set, as form-associated elements often do. These don't get the panel's.
 
 ### Entries, filters and pages
 
@@ -105,7 +105,7 @@ These are the events that the panel listens to:
 
 The panel also listens to `focusout`, which the browser sends by itself. It then knows that the user has left the field, and may [update the form](../forms/index.md).
 
-Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`.
+Core has the names of the two events as `HALOGEN_CHANGE` and `HALOGEN_LAYOUT`. A renderer calls `bindElement(tag, props, { form, onLayout })` with the props of its own component of that kind. It returns the `properties` and the `listeners` to put on the element, with the names from this page.
 
 ## Where an element draws
 
