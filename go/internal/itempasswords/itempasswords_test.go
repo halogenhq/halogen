@@ -1,4 +1,4 @@
-package halogen
+package itempasswords
 
 import (
 	"encoding/json/jsontext"
@@ -24,7 +24,7 @@ func TestTheItemsOfNestedListsAndBlocksKeepTheirPasswords(t *testing.T) {
 		list("servers", false, bind.ItemKind{Inputs: []bind.Input{field("name"), hooks}}),
 		list("parts", true, bind.ItemKind{Block: "key", Inputs: []bind.Input{field("label"), token}}, bind.ItemKind{Block: "text", Inputs: []bind.Input{field("body")}}),
 	}
-	passwords := &itemPasswords{inputs: form, secret: []byte("key")}
+	passwords := &Passwords{Inputs: form, secret: []byte("key")}
 	stored := func() schema.ResourceRecord {
 		return schema.ResourceRecord{
 			"servers": jsontext.Value(`[{"name":"a","hooks":[{"url":"/1","token":"s1"},{"url":"/2","token":"s2"}]},{"name":"b","hooks":[]}]`),
@@ -32,7 +32,7 @@ func TestTheItemsOfNestedListsAndBlocksKeepTheirPasswords(t *testing.T) {
 		}
 	}
 	shown := stored()
-	if err := passwords.hide(shown, stored()); err != nil {
+	if err := passwords.Hide(shown, stored()); err != nil {
 		t.Fatal(err)
 	}
 	for name, value := range shown {
@@ -52,7 +52,7 @@ func TestTheItemsOfNestedListsAndBlocksKeepTheirPasswords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept, lost, err := passwords.keep(map[string]jsontext.Value{"servers": sent, "parts": shown["parts"]}, stored())
+	kept, lost, err := passwords.Keep(map[string]jsontext.Value{"servers": sent, "parts": shown["parts"]}, stored())
 	if err != nil || len(lost) != 0 {
 		t.Fatalf("lost %v: %v", lost, err)
 	}
@@ -65,7 +65,7 @@ func TestTheItemsOfNestedListsAndBlocksKeepTheirPasswords(t *testing.T) {
 		}
 	}
 
-	_, lost, err = passwords.keep(map[string]jsontext.Value{"parts": jsontext.Value(`[{"type":"key","data":{"label":"L"}}]`)}, stored())
+	_, lost, err = passwords.Keep(map[string]jsontext.Value{"parts": jsontext.Value(`[{"type":"key","data":{"label":"L"}}]`)}, stored())
 	if err != nil || lost["parts"] == nil {
 		t.Errorf("lost %v: %v", lost, err)
 	}
