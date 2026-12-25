@@ -322,7 +322,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react`, `@lucide/vue` and `@lucide/svelte` are of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
-- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
+- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. A name without a drawing keeps its place empty, and `reportUndrawnIcon` reports it once, unless the caller gives a `missing`. On a built-in page, that report means that a prop lacks its drawings. A host's component imports its icons from Lucide's package. `AliasedIcon` lets the panel replace a built-in's.
 
 ## The bundle
 
@@ -349,13 +349,12 @@ Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halo
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
 | A field's suggestion, a form's table of contents, the side panel's handle | With the first one that shows |
 | The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
-| An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
 A part that loads on use joins the map of its kind, so that one import serves both `lazyExport` and the early start.
 
 ### Compression
 
-`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies and none of the icons: they would grow the crate, which crates.io caps at 10 MB, for clients and files that gain little.
+`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies: they would grow the crate, which crates.io caps at 10 MB, for clients that gain little.
 
 ### Sizes
 

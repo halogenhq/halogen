@@ -22,6 +22,7 @@ import { loadHostComponent } from '@/lib/registry';
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 type Point = { lat: number; lng: number };
@@ -230,6 +231,7 @@ describe('the host registry', () => {
     });
 
     it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', async () => {
+        vi.stubGlobal('reportError', vi.fn());
         registerHalogenIcon('forge-anvil', [['path', { d: 'M4.5 7.5h15v3h-15z', fill: 'currentColor' }]]);
         const { container } = await render(() => [
             h(Icon, { name: 'custom:forge-anvil', class: 'size-4' }),

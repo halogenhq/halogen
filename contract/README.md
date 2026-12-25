@@ -92,7 +92,7 @@ A map's keys are the icons as the values name them.
 - A custom icon, `custom:<name>`, is drawn by an icon set. A set's names start with its ID, so two sets never draw one name. Once a panel adds a set, a backend sends its drawings in every panel of the application.
 - A drawing is a list of `IconElement`s: SVG's basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over Lucide's defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
 
-A map is empty or left out when nothing in its scope names an icon. It has no drawing for a custom icon that no set draws: the host's asset module draws that one. For a Lucide name that no map covers, such as one that a host's component picks in the browser, the renderer loads Lucide's own module.
+A map is empty or left out when nothing in its scope names an icon. It has no drawing for a custom icon that no set draws: the host's asset module draws that one. A renderer keeps the place of a Lucide name that no map covers, and reports it: a host's component imports its icons from the Lucide package of its framework.
 
 ### Find an icon
 

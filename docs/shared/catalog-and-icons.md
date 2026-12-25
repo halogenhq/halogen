@@ -97,7 +97,14 @@ To draw an icon, look for it in this order:
 
 1. The drawings that you kept, with `iconNode(name)`.
 2. For a `custom:` name, the icons that a module registered with `registerHalogenIcon`. Look for the name without `custom:`, after the page is ready in the browser.
-3. For a Lucide name, the Lucide package of your framework. Load the icon only when you need it.
+
+If neither has a drawing, keep the place of the icon empty and call `reportUndrawnIcon(name)`, which writes the name to the console once. The server draws every name that it sends, so this is a name that only a component in the browser gives. That component should import the icon from the Lucide package of its framework:
+
+```tsx
+import { TruckIcon } from 'lucide-react';
+
+<TruckIcon aria-hidden="true" />
+```
 
 An icon beside a text needs no name of its own, so hide it from screen readers. A button with only an icon needs a label.
 
