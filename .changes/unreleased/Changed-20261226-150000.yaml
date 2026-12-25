@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: a widget''s `Description` takes the request''s context and the widget''s, as its `Heading` does, so it can follow the user''s language. The panel doesn''t start while a widget has a `Description() string`.'
+time: 2026-12-26T15:00:00.000000+07:00

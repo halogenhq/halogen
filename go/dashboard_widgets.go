@@ -249,8 +249,8 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 	if heading := widget.Heading(ctx, run); heading != "" {
 		shown.Heading = &heading
 	}
-	if widget.Description != "" {
-		shown.Description = &widget.Description
+	if description := widget.Description(ctx, run); description != "" {
+		shown.Description = &description
 	}
 	if widget.Poll > 0 {
 		shown.PollingInterval = new(widget.Poll.Milliseconds())

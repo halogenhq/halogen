@@ -52,7 +52,6 @@ type Widget struct {
 	ColumnSpan        *schema.Responsive[schema.ColumnSpan]
 	VisibleFrom       schema.ContainerSize
 	PlaceholderHeight *int64
-	Description       string
 	// Visible, when set, is the ability that lets the user on ctx see the
 	// widget.
 	Visible *users.Named
@@ -67,6 +66,8 @@ type Widget struct {
 	Fresh, Stale time.Duration
 	// Heading returns the widget's heading for a run, "" for none.
 	Heading func(ctx context.Context, run WidgetRun) string
+	// Description returns the widget's description for a run, "" for none.
+	Description func(ctx context.Context, run WidgetRun) string
 	// Content returns the widget's data for a run, as JSON.
 	Content func(ctx context.Context, run WidgetRun) (any, error)
 }

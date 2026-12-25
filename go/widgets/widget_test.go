@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -92,7 +93,7 @@ func TestAWidgetsWordsReadInTheLocaleOfItsRequest(t *testing.T) {
 	}
 }
 
-var headings = langtest.Words{"Orders to ship": "Đơn chờ giao"}
+var headings = langtest.Words{"Orders to ship": "Đơn chờ giao", "Paid, not sent": "Đã trả tiền, chưa gửi"}
 
 type headed struct{}
 
@@ -100,33 +101,42 @@ func (headed) Heading(ctx context.Context, _ *Context[struct{}, struct{}]) strin
 	return i18n.LabelOf("Orders to ship").Message(ctx)
 }
 
+func (headed) Description(ctx context.Context, _ *Context[struct{}, struct{}]) string {
+	return i18n.LabelOf("Paid, not sent").Message(ctx)
+}
+
 func (headed) Content(context.Context, *Context[struct{}, struct{}]) (*StatsOverview, error) {
 	return NewStatsOverview(), nil
 }
 
-// Its Heading has 0.4's shape, without the request's context.
+// Its Heading and its Description read no request.
 type headedWithoutContext struct{}
 
 func (headedWithoutContext) Heading(*Context[struct{}, struct{}]) string { return "Orders to ship" }
+
+func (headedWithoutContext) Description() string { return "Paid, not sent" }
 
 func (headedWithoutContext) Content(context.Context, *Context[struct{}, struct{}]) (*StatsOverview, error) {
 	return NewStatsOverview(), nil
 }
 
-func TestAWidgetsHeadingReadsTheLocaleOfItsRequest(t *testing.T) {
+func TestAWidgetsHeadingAndDescriptionReadTheLocaleOfTheirRequest(t *testing.T) {
 	target := bind.WidgetTarget{User: reflect.TypeFor[struct{}](), Filters: reflect.TypeFor[struct{}]()}
 	bound, err := New(headed{}).BindWidget(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for locale, want := range map[string]string{"vi": "Đơn chờ giao", "en": "Orders to ship"} {
-		if got := bound.Heading(headings.In(t, locale), bind.WidgetRun{}); got != want {
-			t.Errorf("the heading in %s is %q", locale, got)
+	for locale, want := range map[string][2]string{"vi": {"Đơn chờ giao", "Đã trả tiền, chưa gửi"}, "en": {"Orders to ship", "Paid, not sent"}} {
+		ctx := headings.In(t, locale)
+		if got := [2]string{bound.Heading(ctx, bind.WidgetRun{}), bound.Description(ctx, bind.WidgetRun{})}; got != want {
+			t.Errorf("the heading and the description in %s are %q", locale, got)
 		}
 	}
 	_, err = New(headedWithoutContext{}).BindWidget(target)
-	if err == nil || !strings.Contains(err.Error(), "the headed-without-context widget has a Heading that its page can't call: declare it as Heading(ctx context.Context, c *widgets.Context[struct {}, struct {}]) string") {
-		t.Errorf("a Heading without the request's context binds with %v", err)
+	for _, method := range []string{"Heading", "Description"} {
+		if want := fmt.Sprintf("the headed-without-context widget has a %s that its page can't call: declare it as %[1]s(ctx context.Context, c *widgets.Context[struct {}, struct {}]) string", method); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("a %s without the request's context binds with %v", method, err)
+		}
 	}
 }
 

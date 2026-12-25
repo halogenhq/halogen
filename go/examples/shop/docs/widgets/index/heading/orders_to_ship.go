@@ -19,7 +19,7 @@ func (OrdersToShip) Heading(_ context.Context, c *widgets.Context[models.User, s
 	return "To ship, " + c.User().Name
 }
 
-func (OrdersToShip) Description() string { return "Orders that haven't left the warehouse." }
+func (OrdersToShip) Description(context.Context, *widgets.Context[models.User, struct{}]) string { return "Orders that haven't left the warehouse." }
 
 //#endregion widgets/index/write-a-widget-3
 
