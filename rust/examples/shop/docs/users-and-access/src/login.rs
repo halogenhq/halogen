@@ -51,9 +51,9 @@ pub mod lay_out_login_form {
         type Data = ();
 
         fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-            form.components((Callout::new("For the shop's team")
+            form.components([Callout::new("For the shop's team")
                 .description("Ask an admin for an account.")
-                .status(Status::Info),))
+                .status(Status::Info)])
                 .components(fields)
         }
     }
@@ -166,11 +166,11 @@ pub mod collect_extra_input {
             form: Form<TeamAccount>,
             fields: LoginFields<TeamAccount>,
         ) -> Form<TeamAccount> {
-            form.components(fields).components((Checkbox::new(
+            form.components(fields).components([Checkbox::new(
                 TeamAccount::acknowledges_team_account,
             )
             .label("I am using my own team account")
-            .accepted(),))
+            .accepted()])
         }
     }
     //#endregion users-and-access/login/customize-auth-pages-5

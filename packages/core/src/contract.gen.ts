@@ -7516,6 +7516,10 @@ export type TextColumn = ColumnBase &
          */
         description?: string;
         /**
+         * The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text. The icon that a record's cell state carries wins over both.
+         */
+        icons?: ValueIcon[];
+        /**
          * Whether the value is one that the server computes apart from the record, which the cell shows a
          * placeholder for until the page's `lazyStates` holds it.
          */

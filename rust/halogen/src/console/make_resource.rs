@@ -812,8 +812,8 @@ mod tests {
         for line in [
             "Select::relationship(Post::user_id, User::name).label(\"User\").required(),",
             "Select::new(Post::stage).enum_options(),",
-            "TextColumn::new(Post::stage).badge().labels(Stage::options()).sortable(),",
-            "SelectFilter::new(Post::stage).options(Stage::options()),",
+            "TextColumn::new(Post::stage).badge().enum_labels().sortable(),",
+            "SelectFilter::new(Post::stage).enum_options(),",
             "SelectFilter::relationship(Post::user, User::name).label(\"User\"),",
             "managers.add::<TagsRelationManager>()",
             "use crate::admin::relation_managers::TagsRelationManager;",

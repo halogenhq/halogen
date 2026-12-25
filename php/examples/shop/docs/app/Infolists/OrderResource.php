@@ -41,9 +41,8 @@ final class OrderResource extends Resource
     public function infolist(Columns $order): Infolist
     {
         return Infolist::make([
-            TextEntry::make($order->status)
+            TextEntry::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
                 ->suffixAction(MarkAsShipped::class),
         ]);

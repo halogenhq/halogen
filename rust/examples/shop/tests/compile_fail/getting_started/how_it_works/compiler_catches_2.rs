@@ -12,11 +12,11 @@ use crate::models::{Order, OrderPolicy, User};
 )]
 impl halogen::ResourceHooks for OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
+        form.components([TextInput::new(Order::number).required()])
     }
 
     fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),))
+        table.columns([TextColumn::new(Order::number)])
     }
 
     async fn before_safe(_order: &Order, _input: &(), _user: &User) -> laravel::Result<()> {

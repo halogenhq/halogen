@@ -31,13 +31,13 @@ pub mod write_settings_page {
                         .email()
                         .required(),
                 )),
-                Section::new("Shipping").aside().schema((TextInput::new(
+                Section::new("Shipping").aside().schema([TextInput::new(
                     StoreSettings::free_shipping_threshold,
                 )
                 .label("Free shipping from")
                 .prefix("$")
                 .min_value(0.0)
-                .helper_text("Leave it empty when shipping is never free."),)),
+                .helper_text("Leave it empty when shipping is never free.")]),
             ))
         }
 
@@ -316,8 +316,8 @@ pub mod add_actions_widgets_header {
     #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
     impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
-            form.components((Section::new("Store")
-                .schema((TextInput::new(StoreSettings::store_name).required(),)),))
+            form.components([Section::new("Store")
+                .schema([TextInput::new(StoreSettings::store_name).required()])])
         }
 
         fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
@@ -371,7 +371,7 @@ pub mod check_settings_version {
     #[halogen::page(policy = AdminPolicy::view_panel)]
     impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
-            form.components((TextInput::new(StoreSettings::store_name).required(),))
+            form.components([TextInput::new(StoreSettings::store_name).required()])
         }
 
         //#region panels/pages/settings-version
@@ -419,8 +419,8 @@ pub mod word_heading_button_user {
     #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
     impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
-            form.components((Section::new("Store")
-                .schema((TextInput::new(StoreSettings::store_name).required(),)),))
+            form.components([Section::new("Store")
+                .schema([TextInput::new(StoreSettings::store_name).required()])])
         }
 
         async fn mount(_user: &User) -> laravel::Result<Option<StoreSettings>> {
@@ -703,7 +703,7 @@ pub mod place_page {
     //#endregion panels/pages/page-options
     impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
-            form.components((TextInput::new(StoreSettings::store_name).required(),))
+            form.components([TextInput::new(StoreSettings::store_name).required()])
         }
     }
 }
@@ -750,7 +750,7 @@ pub mod lead_elsewhere {
     #[halogen::page(policy = ProductPolicy::create)]
     impl halogen::Page for ReceiveStockPage {
         fn components(form: Form<Arrival>) -> Form<Arrival> {
-            form.components((TextInput::new(Arrival::name).required(),))
+            form.components([TextInput::new(Arrival::name).required()])
         }
 
         //#region panels/pages/redirect

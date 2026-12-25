@@ -154,7 +154,7 @@ pub trait BulkAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 ///     type Input = EmailInput;
 ///
 ///     fn definition(definition: ActionDefinition<Subscriber, EmailInput>) -> ActionDefinition<Subscriber, EmailInput> {
-///         definition.label("Email the selected subscribers").schema((TextInput::new(EmailInput::subject),))
+///         definition.label("Email the selected subscribers").schema([TextInput::new(EmailInput::subject)])
 ///     }
 ///
 ///     async fn authorize(user: &User, subscriber: &Subscriber) -> laravel::Result<Access> {

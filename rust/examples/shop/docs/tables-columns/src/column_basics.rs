@@ -25,7 +25,7 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required(),))
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
@@ -68,11 +68,11 @@ pub mod label {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((
+            table.columns([
                 //#region tables/column-basics/2
                 TextColumn::count(Customer::orders).label("Orders"),
                 //#endregion tables/column-basics/2
-            ))
+            ])
         }
     }
 }
@@ -122,11 +122,11 @@ pub mod sortable {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/5
             TextColumn::new(Order::placed_at).date_time().sortable(),
             //#endregion tables/column-basics/5
-        ))
+        ])
     }
 }
 
@@ -134,11 +134,11 @@ pub mod searchable {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/6
             TextColumn::new(Customer::email).searchable(),
             //#endregion tables/column-basics/6
-        ))
+        ])
     }
 }
 
@@ -146,11 +146,11 @@ pub mod toggleable {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/7
             TextColumn::new(Customer::created_at).date().toggleable(),
             //#endregion tables/column-basics/7
-        ))
+        ])
     }
 }
 
@@ -178,13 +178,13 @@ pub mod visible {
         }
     }
     fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/9
             TextColumn::sum(Customer::orders, Order::total)
                 .money("USD")
                 .visible_for(ReportPolicy::view_revenue),
             //#endregion tables/column-basics/9
-        ))
+        ])
     }
 }
 
@@ -192,11 +192,11 @@ pub mod hidden {
     use crate::models::*;
     use halogen::table::*;
     fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/10
             TextColumn::new(Customer::phone).hidden(),
             //#endregion tables/column-basics/10
-        ))
+        ])
     }
 }
 
@@ -281,14 +281,14 @@ pub mod sort_nulls {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/16
             TextColumn::new(Order::shipped_at)
                 .date_time()
                 .sortable()
                 .sort_nulls(Nulls::First),
             //#endregion tables/column-basics/16
-        ))
+        ])
     }
 }
 
@@ -311,13 +311,13 @@ pub mod url_with {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/column-basics/18
             TextColumn::new(Customer::email).url_with(|customer: &Customer| {
                 Some(format!("mailto:{}", customer.email))
             }),
             //#endregion tables/column-basics/18
-        ))
+        ])
     }
 }
 
@@ -333,14 +333,14 @@ pub mod url_to_related {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((
+            table.columns([
                 //#region tables/column-basics/19
                 TextColumn::relationship(Order::customer, Customer::name)
                     .label("Customer")
                     .url_to_related()
                     .open_url_in_new_tab(),
                 //#endregion tables/column-basics/19
-            ))
+            ])
         }
     }
 }

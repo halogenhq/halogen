@@ -7,9 +7,9 @@ pub mod required_locales {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::summary)
+        form.components([TextInput::new(Product::summary)
             .translatable()
-            .required_locales(["en", "vi"]),))
+            .required_locales(["en", "vi"])])
     }
     //#endregion forms/translatable-fields/required-locales
 }

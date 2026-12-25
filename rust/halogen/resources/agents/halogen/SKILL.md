@@ -62,7 +62,7 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 ## Declare with types
 
 - **A column is a model's column,** `TextInput::new(Product::name)`, never a string. The compiler refuses one whose type the component can't show.
-- **A list of components is a tuple,** since each has its own type. One component takes a trailing comma: `.components((TextInput::new(Product::name),))`.
+- **A list of components is a tuple,** since each has its own type. One component is an array: `.components([TextInput::new(Product::name)])`.
 - **A resource is an `impl halogen::ResourceHooks`** under `#[halogen::resource(model = Product, policy = ProductPolicy)]`. `form` and `table` are required. Every other hook is a method of the trait with a default, so a misspelt one fails to compile. A relation manager has `RelationManagerHooks`, a resource over a record store `StoreHooks`, a page `Page`, `RecordPage` or `CustomPage`. A method of your own goes in another `impl`.
 - **An action is a type** that implements `Action` or `BulkAction`, added with `add::<MarkAsShipped>()`. Tests name it the same way.
 - **A policy is required,** and the compiler asks for the methods that it lacks. Deny there. Hiding a field or an action from the page isn't a permission.

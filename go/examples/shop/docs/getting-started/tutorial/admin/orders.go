@@ -69,7 +69,7 @@ func OrderList() *Resource[models.Order] {
 					Badge().
 					EnumLabels(models.OrderStatuses...).
 					EnumColors(models.OrderStatuses...).
-					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
+					EnumIcons(models.OrderStatuses...).
 					Sortable(),
 				table.NewCountTextColumn(&o.Items).Label("Items"),
 				table.NewTextColumn(&o.Total).Money("USD").Sortable(),

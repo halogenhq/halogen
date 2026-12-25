@@ -9,11 +9,11 @@
 //! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 //! impl halogen::RelationManagerHooks for PostsRelationManager {
 //!     fn form(form: Form<Post>) -> Form<Post> {
-//!         form.components((TextInput::new(Post::title).required(),))
+//!         form.components([TextInput::new(Post::title).required()])
 //!     }
 //!
 //!     fn table(table: Table<Post>) -> Table<Post> {
-//!         table.columns((TextColumn::new(Post::title).searchable(),))
+//!         table.columns([TextColumn::new(Post::title).searchable()])
 //!     }
 //! }
 //! ```
@@ -68,7 +68,8 @@ pub(crate) const RELATION: &str = "relation";
 #[diagnostic::on_unimplemented(
     message = "`{Self}` doesn't manage a relation of `{M}`",
     label = "a relation manager of another model",
-    note = "a resource lists the managers of its own model's relations, as `#[halogen::relation_manager(relationship = {M}::posts)]`"
+    note = "a resource lists the managers of its own model's relations, as `#[halogen::relation_manager(relationship \
+            = {M}::posts)]`"
 )]
 pub trait OwnedBy<M> {
     /// The related model, whose records the manager's form writes.

@@ -8,9 +8,9 @@ pub mod status {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Callout::new("Check the shipping address")
+        form.components([Callout::new("Check the shipping address")
             .description("Confirm the ZIP code before buying a label.")
-            .status(Status::Warning),))
+            .status(Status::Warning)])
     }
     //#endregion forms/layout/content-4
 }
@@ -23,9 +23,9 @@ pub mod icon {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Callout::new("Gift order")
+        form.components([Callout::new("Gift order")
             .icon(Icon::Gift)
-            .color(Color::Success),))
+            .color(Color::Success)])
     }
     //#endregion forms/layout/content-5
 }
@@ -110,10 +110,10 @@ pub mod primetext {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((prime::Text::new(
+        form.components([prime::Text::new(
             "Refunds go back to the card the customer paid with.",
         )
-        .color(Color::Info),))
+        .color(Color::Info)])
     }
     //#endregion forms/layout/content-10
 }
@@ -122,14 +122,14 @@ pub mod primeunorderedlist {
     use crate::models::Order;
     use halogen::form::*;
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/layout/content-12
             prime::UnorderedList::new([
                 "Check every item against the packing slip.",
                 "Seal the parcel and print the label.",
             ]),
             //#endregion forms/layout/content-12
-        ))
+        ])
     }
 }
 
@@ -141,9 +141,9 @@ pub mod primeicon {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((prime::Icon::new(Icon::Lock)
+        form.components([prime::Icon::new(Icon::Lock)
             .label("Only an admin deletes an order")
-            .color(Color::Warning),))
+            .color(Color::Warning)])
     }
     //#endregion forms/layout/content-11
 }

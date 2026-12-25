@@ -124,9 +124,8 @@ class ProductResource extends Resource
             TextColumn::relationship($product->category->name)->label('Category'),
             TextColumn::make($product->price)->money('USD')->sortable(),
             TextColumn::make($product->stock)->numeric(0)->sortable(),
-            TextColumn::make($product->status)
+            TextColumn::enum($product->status)
                 ->badge()
-                ->labels(ProductStatus::labels())
                 ->colors(ProductStatus::colors())
                 ->sortable(),
         ])->filters([

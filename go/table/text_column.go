@@ -43,6 +43,7 @@ type TextColumn struct {
 	newTab       bool
 	toRelated    bool
 	peek         *bind.Peek
+	icons        []schema.ValueIcon
 	translatable bool
 }
 
@@ -392,6 +393,21 @@ func (c *TextColumn) TooltipFunc[M any](tooltip func(ctx context.Context, record
 	return c
 }
 
+// Icons sets the icon of each value, as [ValueIcon] gives it: in the value's
+// Badge, or before a single value shown as text. It wins over Icon, and a
+// later icon of a value replaces the earlier one.
+func (c *TextColumn) Icons(icons ...schema.ValueIcon) *TextColumn {
+	c.icons = bind.AddIcons(c.icons, icons)
+
+	return c
+}
+
+// EnumIcons shows the icon of each of values, such as each constant of an
+// enum type, from their Icon method.
+func (c *TextColumn) EnumIcons[E schema.Iconed](values ...E) *TextColumn {
+	return c.Icons(bind.EnumIcons(values)...)
+}
+
 // ColorFunc colors each record's value with the color that color returns
 // for it, or none for "", in place of Colors and Color, as for a meetup
 // that is full:
@@ -405,7 +421,7 @@ func (c *TextColumn) ColorFunc[M any](color func(record *M) schema.Color) *TextC
 }
 
 // IconFunc shows the icon that icon returns for each record before its
-// value, or none for "", in place of Icon's.
+// value, or none for "", in place of Icons and Icon.
 func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "IconFunc")
 	c.cells.icon = func(record any) schema.Icon { return icon(rows.As[M](record)) }
@@ -502,11 +518,14 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	field := shown.field
 	format, render, formatErr := textformat.Bind(&c.formatter, field.Type, false, "the "+field.Column+" column")
 	problems := []error{formatErr}
+	for _, icon := range c.icons {
+		problems = append(problems, checkValues(field.Column, icon.Value))
+	}
 	// A clamped column's text wraps up to its lines.
 	if c.wrap || format.LineClamp != nil {
 		format.Wrap = new(true)
 	}
-	text := &schema.TextColumn{ColumnBase: base, TextFormat: format}
+	text := &schema.TextColumn{ColumnBase: base, TextFormat: format, Icons: c.icons}
 	if format.Numeric != nil && text.Alignment == "" {
 		text.Alignment = schema.AlignmentEnd
 	}

@@ -1,5 +1,5 @@
 use halogen::form::{DateTimePicker, Step, TextInput, ToggleButtons};
-use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasIcon, HasOptions, Input, ResourcePage};
+use halogen::{Action, ActionDefinition, ActionResult, Input, ResourcePage};
 use laravel::auth::Access;
 use laravel::lang;
 use laravel::time::Timestamp;
@@ -38,9 +38,9 @@ impl Action<VenueResource> for ScheduleMeetup {
                 Step::new("Event").schema((
                     TextInput::new(ScheduleMeetupInput::title).required().max_length(255),
                     ToggleButtons::new(ScheduleMeetupInput::kind)
-                        .options(MeetupKind::options())
-                        .colors(MeetupKind::colors())
-                        .icons(MeetupKind::icons())
+                        .enum_options()
+                        .enum_colors()
+                        .enum_icons()
                         .default(MeetupKind::Talk)
                         .required()
                         .grouped(),

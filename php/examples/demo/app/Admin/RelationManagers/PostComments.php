@@ -6,7 +6,6 @@ namespace App\Admin\RelationManagers;
 
 use App\Admin\Actions\Approve;
 use App\Admin\Actions\MarkAsSpam;
-use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
 use Halogen\Action\DeleteAction;
@@ -58,7 +57,7 @@ final class PostComments extends RelationManager
         return Table::make([
             TextColumn::make($comment->author_name)->label(__('Author'))->searchable(),
             TextColumn::make($comment->body)->searchable()->lineClamp(2),
-            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors(CommentStatus::colors()),
+            TextColumn::enum($comment->status)->badge(),
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable(),
         ])
             ->filters([SelectFilter::enum($comment->status)])

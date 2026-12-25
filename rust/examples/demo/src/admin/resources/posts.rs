@@ -379,9 +379,9 @@ impl halogen::ResourceHooks for PostResource {
                         .schema((
                             // Two to a line in the aside, in the order that a post goes through them.
                             ToggleButtons::new(Post::stage)
-                                .options(Stage::options())
-                                .colors(Stage::colors())
-                                .icons(Stage::icons())
+                                .enum_options()
+                                .enum_colors()
+                                .enum_icons()
                                 .default(Stage::Draft)
                                 .columns(Responsive::new(2)),
                             Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
@@ -425,7 +425,7 @@ impl halogen::ResourceHooks for PostResource {
     /// where the post stands, who wrote it and how search engines see it. On a phone, where it stands
     /// comes first. The comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
-        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+        infolist.components([Flex::new().from(ContainerSize::Xl3).schema((
             Group::new().schema((
                 Section::new("Article").schema((
                     TextEntry::new(Post::excerpt)
@@ -455,7 +455,7 @@ impl halogen::ResourceHooks for PostResource {
                 )),
                 Section::new("Comments")
                     .lazy()
-                    .schema((RepeatableEntry::relationship(Post::comments)
+                    .schema([RepeatableEntry::relationship(Post::comments)
                         .label("Comments")
                         .hidden_label()
                         .placeholder("No comments yet")
@@ -470,7 +470,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .color(Color::Gray)
                                 .alignment(Alignment::End),
                         ))
-                        .column_span_full(),)),
+                        .column_span_full()]),
             )),
             Group::new().without_grow().schema((
                 Section::new("Publishing")
@@ -479,14 +479,14 @@ impl halogen::ResourceHooks for PostResource {
                     .schema((
                         TextEntry::new(Post::stage)
                             .badge()
-                            .labels(Stage::options())
-                            .colors(Stage::colors())
-                            .icons(Stage::icons()),
+                            .enum_labels()
+                            .enum_colors()
+                            .enum_icons(),
                         // The lock or the globe beside Private or Public.
                         IconEntry::new(Post::visibility)
-                            .icons(Visibility::icons())
-                            .colors(Visibility::colors())
-                            .labels(Visibility::options())
+                            .enum_icons()
+                            .enum_colors()
+                            .enum_labels()
                             .size(IconSize::Small),
                         IconEntry::new(Post::published).boolean().size(IconSize::Small),
                         TextEntry::new(Post::published_at)
@@ -543,7 +543,7 @@ impl halogen::ResourceHooks for PostResource {
                         .column_span_full(),
                 )),
             )),
-        )),))
+        ))])
     }
 
     /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when
@@ -568,9 +568,9 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::stage)
                     .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors())
-                    .icon_with(|post: &Post| Some(post.stage.icon()))
+                    .enum_labels()
+                    .enum_colors()
+                    .icons(Stage::icons())
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)

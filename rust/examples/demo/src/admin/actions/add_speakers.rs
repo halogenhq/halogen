@@ -81,7 +81,7 @@ impl Action<MeetupResource> for AddSpeakers {
             .past_label("Added speakers")
             .slide_over()
             .without_closing_by_clicking_away()
-            .schema((speakers(),))
+            .schema([speakers()])
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -111,7 +111,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
             .label("Add speakers")
             .past_label("Added speakers")
             .slide_over()
-            .schema((speakers(),))
+            .schema([speakers()])
             .atomic()
             .failure_notification_title("Not every meetup got the speakers")
     }

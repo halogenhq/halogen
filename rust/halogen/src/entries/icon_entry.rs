@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, MappedValue, ModelColumn};
+use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
 /// Shows the record's value of a column as an icon, as an [`IconColumn`](crate::table::IconColumn)
@@ -17,7 +18,7 @@ use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLab
 /// ```ignore
 /// IconEntry::new(Post::published).boolean()
 /// IconEntry::new(Category::icon)
-/// IconEntry::new(Post::status).icons(Status::icons()).labels(Status::options()).icon_only()
+/// IconEntry::new(Post::status).enum_icons().enum_labels().icon_only()
 /// ```
 ///
 /// An icon says nothing to a reader who doesn't know what it stands for, so a value's
@@ -107,9 +108,24 @@ impl<M, V> IconEntry<M, V> {
     #[track_caller]
     pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
         for (value, icon) in icons {
-            let value = self.spec.json(value.into_mapped());
-            self.spec.builtin.icons.retain(|entry| entry.value != value);
-            self.spec.builtin.icons.push(ValueIcon { value, icon });
+            self.spec.set_icon(value.into_mapped(), icon);
+        }
+        self
+    }
+
+    /// Shows the icon that each value's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_icons(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        for (value, icon) in V::Enum::icons() {
+            self.spec.set_icon(value, icon);
         }
         self
     }
@@ -123,9 +139,24 @@ impl<M, V> IconEntry<M, V> {
     #[track_caller]
     pub fn colors<K: MappedValue<V, Kind>, Kind>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.spec.json(value.into_mapped());
-            self.spec.builtin.colors.retain(|entry| entry.value != value);
-            self.spec.builtin.colors.push(ValueColor { value, color });
+            self.spec.set_color(value.into_mapped(), color);
+        }
+        self
+    }
+
+    /// Colors each value by its enum's [`HasColor`](crate::HasColor), as [`colors`](Self::colors) does with
+    /// `Status::colors()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_colors(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasColor>,
+    {
+        for (value, color) in V::Enum::colors() {
+            self.spec.set_color(value, color);
         }
         self
     }
@@ -143,10 +174,24 @@ impl<M, V> IconEntry<M, V> {
         labels: impl IntoIterator<Item = (K, L)>,
     ) -> Self {
         for (value, label) in labels {
-            let value = self.spec.json(value.into_mapped());
-            self.spec.builtin.labels.retain(|entry| entry.value != value);
-            let label = self.spec.labels.add(value.clone(), label.into());
-            self.spec.builtin.labels.push(ValueLabel { value, label });
+            self.spec.set_label(value.into_mapped(), label.into());
+        }
+        self
+    }
+
+    /// Shows the label that each value's enum gives it with [`HasLabel`](crate::HasLabel), as
+    /// [`labels`](Self::labels) does with `Status::options()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_labels(mut self) -> Self
+    where
+        V: EnumColumn,
+    {
+        for (value, label) in V::Enum::options() {
+            self.spec.set_label(value, label);
         }
         self
     }
@@ -172,6 +217,28 @@ impl<M, V> IconEntry<M, V> {
 }
 
 impl IconEntrySpec {
+    #[track_caller]
+    fn set_icon(&mut self, value: impl Serialize, icon: Icon) {
+        let value = self.json(value);
+        self.builtin.icons.retain(|entry| entry.value != value);
+        self.builtin.icons.push(ValueIcon { value, icon });
+    }
+
+    #[track_caller]
+    fn set_color(&mut self, value: impl Serialize, color: Color) {
+        let value = self.json(value);
+        self.builtin.colors.retain(|entry| entry.value != value);
+        self.builtin.colors.push(ValueColor { value, color });
+    }
+
+    #[track_caller]
+    fn set_label(&mut self, value: impl Serialize, label: Label) {
+        let value = self.json(value);
+        self.builtin.labels.retain(|entry| entry.value != value);
+        let label = self.labels.add(value.clone(), label);
+        self.builtin.labels.push(ValueLabel { value, label });
+    }
+
     #[track_caller]
     fn json(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value).unwrap_or_else(|error| {

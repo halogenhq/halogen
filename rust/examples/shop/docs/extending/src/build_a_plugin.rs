@@ -328,7 +328,7 @@ pub mod placement {
         }
 
         fn table(table: Table<Tag>) -> Table<Tag> {
-            table.columns((TextColumn::new(Tag::name),))
+            table.columns([TextColumn::new(Tag::name)])
         }
     }
 

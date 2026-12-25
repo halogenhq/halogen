@@ -16,10 +16,11 @@ use crate::model_column::{
     DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationSource, RelationValue,
     Searchable, StandardCode, Text, TimeOfDay,
 };
+use crate::options::{EnumColumn, HasColor, HasOptions};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
-    TextSize, ValueColor, ValueLabel,
+    TextSize, ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
@@ -42,7 +43,7 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 ///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
 /// ```ignore
-/// TextColumn::new(Post::status).badge().labels(Status::options()).colors([(Status::Published, Color::Success)])
+/// TextColumn::new(Post::status).badge().enum_labels().colors([(Status::Published, Color::Success)])
 /// TextColumn::new(Post::price).money("EUR").sortable()
 /// TextColumn::new(Post::created_at).date_time().sortable()
 /// TextColumn::computed("full_name", |user: &User| format!("{} {}", user.first_name, user.last_name))
@@ -597,9 +598,42 @@ impl<M, V, S> TextColumn<M, V, S> {
     #[track_caller]
     pub fn colors<K: MappedValue<V, Kind>, Kind>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self {
         for (value, color) in colors {
+            self.spec.set_color(value.into_mapped(), color);
+        }
+        self
+    }
+
+    /// Colors each value by its enum's [`HasColor`](crate::HasColor), as [`colors`](Self::colors) does with
+    /// `Status::colors()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_colors(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasColor>,
+    {
+        for (value, color) in V::Enum::colors() {
+            self.spec.set_color(value, color);
+        }
+        self
+    }
+
+    /// Shows an icon with each value, as in `[(Status::Draft, Icon::Pencil)]`, or `Status::icons()` for a type
+    /// that implements [`HasIcon`](crate::HasIcon): in its [`badge`](Self::badge), or before a single value shown
+    /// as text. It wins over [`icon`](Self::icon), [`icon_with`](Self::icon_with) wins over it, and a later icon for
+    /// the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
+        for (value, icon) in icons {
             let value = self.spec.column.value(value.into_mapped());
-            self.spec.builtin.colors.retain(|entry| entry.value != value);
-            self.spec.builtin.colors.push(ValueColor { value, color });
+            self.spec.builtin.icons.retain(|entry| entry.value != value);
+            self.spec.builtin.icons.push(ValueIcon { value, icon });
         }
         self
     }
@@ -617,10 +651,24 @@ impl<M, V, S> TextColumn<M, V, S> {
         labels: impl IntoIterator<Item = (K, L)>,
     ) -> Self {
         for (value, label) in labels {
-            let value = self.spec.column.value(value.into_mapped());
-            self.spec.builtin.labels.retain(|entry| entry.value != value);
-            let label = self.spec.words.labels.add(value.clone(), label.into());
-            self.spec.builtin.labels.push(ValueLabel { value, label });
+            self.spec.set_label(value.into_mapped(), label.into());
+        }
+        self
+    }
+
+    /// Shows the label that each value's enum gives it with [`HasLabel`](crate::HasLabel), as
+    /// [`labels`](Self::labels) does with `Status::options()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_labels(mut self) -> Self
+    where
+        V: EnumColumn,
+    {
+        for (value, label) in V::Enum::options() {
+            self.spec.set_label(value, label);
         }
         self
     }
@@ -905,7 +953,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows the icon that `icon` gives each record before its value, in place of
-    /// [`icon`](Self::icon)'s, as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
+    /// [`icons`](Self::icons) and [`icon`](Self::icon), as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
     /// The list runs it on the server, for each row.
     pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
     where
@@ -1147,6 +1195,21 @@ impl<M, V, S> TextColumn<M, V, S> {
 }
 
 impl TextColumnSpec {
+    #[track_caller]
+    fn set_color(&mut self, value: impl Serialize, color: Color) {
+        let value = self.column.value(value);
+        self.builtin.colors.retain(|entry| entry.value != value);
+        self.builtin.colors.push(ValueColor { value, color });
+    }
+
+    #[track_caller]
+    fn set_label(&mut self, value: impl Serialize, label: Label) {
+        let value = self.column.value(value);
+        self.builtin.labels.retain(|entry| entry.value != value);
+        let label = self.words.labels.add(value.clone(), label);
+        self.builtin.labels.push(ValueLabel { value, label });
+    }
+
     fn to_builtin(&self) -> schema::TextColumn {
         let mut column = self.column.clone();
         if self.builtin.numeric.is_some() {

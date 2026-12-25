@@ -59,10 +59,10 @@ pub mod use_slide_over {
     #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name),))
+            table.columns([TextColumn::new(Category::name)])
         }
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions
@@ -82,12 +82,12 @@ pub mod control_repeated_creation {
     #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
         //#region resources/pages/simple-resources-3
         fn table(table: Table<Category>) -> Table<Category> {
             table
-                .columns((TextColumn::new(Category::name).searchable(),))
+                .columns([TextColumn::new(Category::name).searchable()])
                 .without_create_another()
         }
         //#endregion resources/pages/simple-resources-3

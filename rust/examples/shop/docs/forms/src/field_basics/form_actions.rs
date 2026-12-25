@@ -126,13 +126,13 @@ pub mod clientactioncopy {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/form-actions-5
             TextInput::new(Product::sku).suffix_client_action(
                 ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy),
             ),
             //#endregion forms/field-basics/form-actions-5
-        ))
+        ])
     }
 }
 
@@ -171,13 +171,13 @@ pub mod visibility {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/form-actions/visibility
             Group::new()
                 .visible_when(field(Order::customer_id).filled())
-                .schema((FormActions::new().add::<UseCustomerCountry>(),)),
+                .schema([FormActions::new().add::<UseCustomerCountry>()]),
             //#endregion forms/form-actions/visibility
-        ))
+        ])
     }
 }
 

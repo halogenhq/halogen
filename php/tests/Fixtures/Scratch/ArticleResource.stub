@@ -60,7 +60,7 @@ class ArticleResource extends Resource
             TextColumn::make($article->words)->numeric(0)->sortable(),
             TextColumn::make($article->position)->numeric(0)->sortable(),
             TextColumn::make($article->fee)->numeric()->sortable(),
-            TextColumn::make($article->desk)->badge()->sortable(),
+            TextColumn::enum($article->desk)->badge()->sortable(),
             TextColumn::make($article->goes_out_at)->sortable(),
             TextColumn::make($article->published_at)->dateTime()->sortable(),
             TextColumn::make($article->embargo_on)->date()->sortable(),

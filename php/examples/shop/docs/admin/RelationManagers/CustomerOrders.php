@@ -45,9 +45,8 @@ class CustomerOrders extends RelationManager
     {
         return Table::make([
             TextColumn::make($order->number)->prefix('#')->searchable(),
-            TextColumn::make($order->status)
+            TextColumn::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors()),
             TextColumn::make($order->total)->money('USD'),
             TextColumn::make($order->placed_at)->dateTime()->sortable(),

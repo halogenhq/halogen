@@ -113,7 +113,7 @@ impl<M, N: HasQuery> Repeater<M, N> {
     ///
     /// ```ignore
     /// Repeater::has_many(Post::comments)
-    ///     .schema(|item: Form<Comment>| item.components((Textarea::new(Comment::body).required(),)))
+    ///     .schema(|item: Form<Comment>| item.components([Textarea::new(Comment::body).required()]))
     ///     .item_label(Comment::body)
     ///     .order_column(Comment::position)
     /// ```

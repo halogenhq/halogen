@@ -68,9 +68,8 @@ return [
     ]),
     'tables/text-column/26' => Table::make([
         // #region tables/text-column/26
-        TextColumn::make($order->status)
+        TextColumn::enum($order->status)
             ->badge()
-            ->labels(OrderStatus::labels())
             ->colors(OrderStatus::colors()),
         // #endregion tables/text-column/26
     ]),
@@ -308,8 +307,14 @@ return [
     ]),
     'tables/text-column/31' => Table::make([
         // #region tables/text-column/31
-        TextColumn::make($order->status)->iconUsing(fn (Order $order): Icon => OrderStatus::icons()[$order->status->value]),
+        TextColumn::enum($order->status)->badge()->icons(OrderStatus::icons()),
         // #endregion tables/text-column/31
+    ]),
+    'tables/text-column/icon-of-record' => Table::make([
+        // #region tables/text-column/icon-of-record
+        TextColumn::make($order->number)
+            ->iconUsing(fn (Order $order): ?Icon => $order->status->isOpen() && $order->notes !== null ? Icon::MessageSquare : null),
+        // #endregion tables/text-column/icon-of-record
     ]),
     'tables/text-column/text-formatting-1' => Table::make([
         // #region tables/text-column/text-formatting-1

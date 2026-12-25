@@ -17,11 +17,11 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name),))
+            form.components([TextInput::new(Customer::name)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns([TextColumn::new(Customer::name)])
         }
     }
     //#endregion forms/text-input/1
@@ -33,11 +33,11 @@ pub mod email {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/3
             TextInput::new(Customer::email).email().required().unique(),
             //#endregion forms/text-input/3
-        ))
+        ])
     }
 }
 
@@ -47,11 +47,11 @@ pub mod tel {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/4
             TextInput::new(Customer::phone).tel().max_length(32),
             //#endregion forms/text-input/4
-        ))
+        ])
     }
 }
 
@@ -66,7 +66,7 @@ pub mod url {
     }
 
     pub fn form(form: Form<SupplierInput>) -> Form<SupplierInput> {
-        form.components((TextInput::new(SupplierInput::website).url().max_length(255),))
+        form.components([TextInput::new(SupplierInput::website).url().max_length(255)])
     }
     //#endregion forms/text-input/5
 }
@@ -82,11 +82,11 @@ pub mod password {
     }
 
     pub fn form(form: Form<TeamMember>) -> Form<TeamMember> {
-        form.components((TextInput::new(TeamMember::password)
+        form.components([TextInput::new(TeamMember::password)
             .password()
             .revealable()
             .required_on(Operation::Create)
-            .min_length(12),))
+            .min_length(12)])
     }
     //#endregion forms/text-input/6
 }
@@ -102,7 +102,7 @@ pub mod revealable {
     }
 
     pub fn form(form: Form<TeamMember>) -> Form<TeamMember> {
-        form.components((TextInput::new(TeamMember::password).password().revealable(),))
+        form.components([TextInput::new(TeamMember::password).password().revealable()])
     }
     //#endregion forms/text-input/7
 }
@@ -118,10 +118,10 @@ pub mod current_password {
     }
 
     pub fn form(form: Form<Account>) -> Form<Account> {
-        form.components((TextInput::new(Account::current_password)
+        form.components([TextInput::new(Account::current_password)
             .password()
             .current_password()
-            .required(),))
+            .required()])
     }
     //#endregion forms/text-input/8
 }
@@ -138,9 +138,9 @@ pub mod secret {
     }
 
     pub fn form(form: Form<GatewaySettings>) -> Form<GatewaySettings> {
-        form.components((TextInput::new(GatewaySettings::payment_gateway_key)
+        form.components([TextInput::new(GatewaySettings::payment_gateway_key)
             .label("Payment gateway key")
-            .helper_text("Leave it blank to keep the current key."),))
+            .helper_text("Leave it blank to keep the current key.")])
     }
     //#endregion forms/text-input/payment-gateway-key
 }
@@ -156,7 +156,7 @@ pub mod numeric {
     }
 
     pub fn form(form: Form<ShippingInput>) -> Form<ShippingInput> {
-        form.components((TextInput::new(ShippingInput::weight_kg).numeric(),))
+        form.components([TextInput::new(ShippingInput::weight_kg).numeric()])
     }
     //#endregion forms/text-input/9
 }
@@ -172,9 +172,9 @@ pub mod integer {
     }
 
     pub fn form(form: Form<AddressInput>) -> Form<AddressInput> {
-        form.components((TextInput::new(AddressInput::postal_code)
+        form.components([TextInput::new(AddressInput::postal_code)
             .integer()
-            .length(5),))
+            .length(5)])
     }
     //#endregion forms/text-input/10
 }
@@ -185,11 +185,11 @@ pub mod min_value {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/11
             TextInput::new(Product::stock).min_value(0).suffix("units"),
             //#endregion forms/text-input/11
-        ))
+        ])
     }
 }
 
@@ -199,14 +199,14 @@ pub mod max_value {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/12
             TextInput::new(Product::price)
                 .prefix("$")
                 .min_value(0.0)
                 .max_value(10_000.0),
             //#endregion forms/text-input/12
-        ))
+        ])
     }
 }
 
@@ -216,11 +216,11 @@ pub mod step {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/13
             TextInput::new(Product::stock).step(6),
             //#endregion forms/text-input/13
-        ))
+        ])
     }
 }
 
@@ -230,11 +230,11 @@ pub mod multiple {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/14
             TextInput::new(Product::stock).min_value(0).multiple_of(6),
             //#endregion forms/text-input/14
-        ))
+        ])
     }
 }
 
@@ -286,11 +286,11 @@ pub mod prefix {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/17
             TextInput::new(Order::number).prefix("#"),
             //#endregion forms/text-input/17
-        ))
+        ])
     }
 }
 
@@ -300,11 +300,11 @@ pub mod suffix {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/18
             TextInput::new(Product::stock).suffix("units"),
             //#endregion forms/text-input/18
-        ))
+        ])
     }
 }
 
@@ -315,13 +315,13 @@ pub mod prefix_icon {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/19
             TextInput::new(Customer::email)
                 .email()
                 .prefix_icon(Icon::Mail),
             //#endregion forms/text-input/19
-        ))
+        ])
     }
 }
 
@@ -332,11 +332,11 @@ pub mod suffix_icon {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/20
             TextInput::new(Customer::country).suffix_icon(Icon::Globe),
             //#endregion forms/text-input/20
-        ))
+        ])
     }
 }
 
@@ -346,11 +346,11 @@ pub mod copyable {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/21
             TextInput::new(Customer::phone).tel().copyable(),
             //#endregion forms/text-input/21
-        ))
+        ])
     }
 }
 
@@ -405,7 +405,7 @@ pub mod suffix_action {
     }
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).prefix_action::<NormalizeSku>(),))
+        form.components([TextInput::new(Product::sku).prefix_action::<NormalizeSku>()])
     }
     //#endregion forms/text-input/22
 }
@@ -443,11 +443,11 @@ pub mod money {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/24
             TextInput::new(Product::price).money("USD").min_value(0.0),
             //#endregion forms/text-input/24
-        ))
+        ])
     }
 }
 
@@ -462,14 +462,14 @@ pub mod mask {
 
     pub fn form(form: Form<Quote>) -> Form<Quote> {
         form.components(
-            (TextInput::new(Quote::amount)
+            [TextInput::new(Quote::amount)
                 .required()
                 .suffix("VND")
                 .mask(Money {
                     thousands: ',',
                     decimal: '.',
                     precision: 0,
-                }),),
+                })],
         )
     }
     //#endregion forms/text-input/25
@@ -481,7 +481,7 @@ pub mod datalist {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/26
             TextInput::new(Customer::country).datalist([
                 "United States",
@@ -489,7 +489,7 @@ pub mod datalist {
                 "Mexico",
             ]),
             //#endregion forms/text-input/26
-        ))
+        ])
     }
 }
 
@@ -499,11 +499,11 @@ pub mod autocapitalize {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/27
             TextInput::new(Customer::name).autocapitalize(Autocapitalize::Words),
             //#endregion forms/text-input/27
-        ))
+        ])
     }
 }
 
@@ -513,11 +513,11 @@ pub mod autocomplete {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/28
             TextInput::new(Customer::country).autocomplete(Autocomplete::CountryName),
             //#endregion forms/text-input/28
-        ))
+        ])
     }
 }
 
@@ -527,11 +527,11 @@ pub mod trim {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/29
             TextInput::new(Customer::name).trim(),
             //#endregion forms/text-input/29
-        ))
+        ])
     }
 }
 
@@ -546,7 +546,7 @@ pub mod without_trim {
     }
 
     pub fn form(form: Form<GiftInput>) -> Form<GiftInput> {
-        form.components((TextInput::new(GiftInput::engraving).without_trim(),))
+        form.components([TextInput::new(GiftInput::engraving).without_trim()])
     }
     //#endregion forms/text-input/30
 }
@@ -557,13 +557,13 @@ pub mod strip_characters {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/31
             TextInput::new(Customer::phone)
                 .tel()
                 .strip_characters(["(", ")", "-", " "]),
             //#endregion forms/text-input/31
-        ))
+        ])
     }
 }
 
@@ -614,11 +614,11 @@ pub mod default {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/text-input/34
             TextInput::new(Customer::country).default("United States"),
             //#endregion forms/text-input/34
-        ))
+        ])
     }
 }
 
@@ -628,12 +628,12 @@ pub mod default_2 {
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/35
             TextInput::new(Order::notes)
                 .default_with(|user: &User| format!("Taken by {}", user.name)),
             //#endregion forms/text-input/35
-        ))
+        ])
     }
 }
 
@@ -642,13 +642,13 @@ pub mod pattern {
     use halogen::form::{Form, Pattern, TextInput};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/text-input/pattern
             TextInput::new(Product::sku)
                 .label("SKU")
                 .mask(Pattern::new("aaa-9999")),
             //#endregion forms/text-input/pattern
-        ))
+        ])
     }
 }
 

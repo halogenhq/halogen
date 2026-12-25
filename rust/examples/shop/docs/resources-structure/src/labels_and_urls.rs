@@ -21,11 +21,11 @@ pub mod set_record_labels {
     )]
     impl halogen::ResourceHooks for TeamResource {
         fn form(form: Form<User>) -> Form<User> {
-            form.components((TextInput::new(User::name).required().max_length(255),))
+            form.components([TextInput::new(User::name).required().max_length(255)])
         }
 
         fn table(table: Table<User>) -> Table<User> {
-            table.columns((TextColumn::new(User::name).sortable().searchable(),))
+            table.columns([TextColumn::new(User::name).sortable().searchable()])
         }
     }
 
@@ -76,11 +76,11 @@ pub mod arrange_navigation {
     )]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name),))
+            table.columns([TextColumn::new(Category::name)])
         }
         // …
     }
@@ -111,11 +111,11 @@ pub mod show_badge_item {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/labels-and-urls/4
@@ -149,11 +149,11 @@ pub mod name_individual_records {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/labels-and-urls/5
@@ -208,11 +208,11 @@ pub mod word_page_headings {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/labels-and-urls/6
@@ -220,10 +220,10 @@ pub mod word_page_headings {
 
 pub mod register_configured_resource {
     //#region resources/labels-and-urls/7
+    use halogen::ResourceConfiguration;
     use halogen::form::{Form, TextInput};
     use halogen::i18n::Label;
     use halogen::table::{SelectFilter, Table, TextColumn};
-    use halogen::{HasOptions, ResourceConfiguration};
     use laravel::db::Builder;
 
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -285,20 +285,18 @@ pub mod register_configured_resource {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).sortable().searchable(),))
+            table.columns([TextColumn::new(Order::number).sortable().searchable()])
         }
 
         fn configured_table(table: Table<Order>, list: &OrderList) -> Table<Order> {
             let table = Self::table(table);
             match list {
                 OrderList::All => {
-                    table
-                        .filters((SelectFilter::new(Order::status)
-                            .options(OrderStatus::options()),))
+                    table.filters([SelectFilter::new(Order::status).enum_options()])
                 }
                 OrderList::Packing => table,
             }
@@ -455,7 +453,7 @@ pub mod hidden {
     //#endregion resources/labels-and-urls/hidden
     impl halogen::ResourceHooks for OrderResource {
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
 }
