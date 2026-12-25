@@ -17,8 +17,6 @@ use Illuminate\Support\Str;
 /** @extends \Halogen\Resource<Tag> */
 final class TagResource extends Resource
 {
-    protected string $model = Tag::class;
-
     public function hasCreatePage(): bool
     {
         return false;

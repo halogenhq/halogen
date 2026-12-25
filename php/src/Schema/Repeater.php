@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class Repeater extends WireObject implements BuiltinComponent
 {
     protected const array TAGS = ['component' => 'Repeater'];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ActionGroup extends WireObject implements ActionItem
 {
     /** @param  list<ActionItem>  $group */

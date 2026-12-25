@@ -74,7 +74,7 @@ it('works with models that load no relation by themselves', function () {
 });
 
 it('holds a session longer, and waits for it less', function () {
-    $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->sessionLock;
+    $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->security->sessionLock;
 
     expect([$lock?->seconds, $lock?->wait])->toBe([30, 5]);
 });

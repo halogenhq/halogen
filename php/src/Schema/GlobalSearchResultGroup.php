@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class GlobalSearchResultGroup extends WireObject
 {
     /** @param  list<GlobalSearchResult>  $results */

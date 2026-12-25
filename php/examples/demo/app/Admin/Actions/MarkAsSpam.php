@@ -9,18 +9,14 @@ use App\Models\Comment;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Comment, NoInput> */
 final class MarkAsSpam extends Action
 {
     use Moderation;
-
-    protected string $model = Comment::class;
 
     public function definition(Definition $action): Definition
     {
@@ -34,9 +30,9 @@ final class MarkAsSpam extends Action
             ->requiresVersion();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Comment $comment): ActionResult
     {
-        $this->moderate($record, CommentStatus::Spam);
+        $this->moderate($comment, CommentStatus::Spam);
 
         return ActionResult::success(__('Comment marked as spam'));
     }

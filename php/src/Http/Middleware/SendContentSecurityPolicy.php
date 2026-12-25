@@ -22,7 +22,7 @@ final readonly class SendContentSecurityPolicy
     {
         $nonce = Vite::useCspNonce();
         $response = $next($request);
-        $policy = $this->panel->contentSecurityPolicy;
+        $policy = $this->panel->security->contentSecurityPolicy;
         $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
         // Beside the one of a page that forbids more, whose browser follows both.
         $response->headers->set($policy->headerName(), $policy->header($nonce, $this->assetOrigin(), ReverbServer::of($this->panel)?->origin(), $reportUrl), false);

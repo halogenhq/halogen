@@ -7,32 +7,17 @@ namespace App\Providers;
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
-use App\Admin\AgendaItemResource;
-use App\Admin\ArchivedPostResource;
 use App\Admin\Assistant\Script;
 use App\Admin\Assistant\ScriptGateway;
-use App\Admin\CategoryResource;
 use App\Admin\Clusters\WebsiteCluster;
-use App\Admin\CommentResource;
-use App\Admin\Dashboards\AdminDashboard;
-use App\Admin\Dashboards\AudienceDashboard;
 use App\Admin\Dashboards\DashboardFilters;
-use App\Admin\DeliveryResource;
 use App\Admin\Desk;
-use App\Admin\IssueResource;
 use App\Admin\IssueTranslations;
-use App\Admin\MediaResource;
-use App\Admin\MeetupResource;
 use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
-use App\Admin\Pages\SettingsPage;
 use App\Admin\Pages\StaffLogin;
 use App\Admin\PostResource;
-use App\Admin\StaffResource;
-use App\Admin\SubscriberResource;
-use App\Admin\TagResource;
-use App\Admin\VenueResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
 use App\ForgeRenderer;
@@ -131,22 +116,9 @@ final class AdminPanelProvider extends PanelProvider
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')
             ->translationDriver(IssueTranslations::class)
-            ->resources([
-                PostResource::class,
-                ArchivedPostResource::class,
-                MediaResource::class,
-                CommentResource::class,
-                CategoryResource::class,
-                TagResource::class,
-                MeetupResource::class,
-                AgendaItemResource::class,
-                VenueResource::class,
-                SubscriberResource::class,
-                IssueResource::class,
-                DeliveryResource::class,
-                StaffResource::class,
-            ])
-            ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            // A link to a post opens this list and not the archive's, so it comes before what the directory holds.
+            ->resources([PostResource::class])
+            ->discover(app_path('Admin'))
             // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
             ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again')
             // Browsers keep no copy of a logged-in user's pages.
@@ -193,28 +165,28 @@ final class AdminPanelProvider extends PanelProvider
             ->activityLogRetention(365)
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
-                NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
-                NavigationGroup::make(Desk::Events->value)->icon(Icon::CalendarDays)->collapsible(),
-                NavigationGroup::make(Desk::Audience->value)->icon(Icon::Mail)->collapsible(),
-                NavigationGroup::make(Desk::Administration->value)->icon(Icon::Settings)->collapsed(),
+                NavigationGroup::make(Desk::Newsroom)->icon(Icon::Newspaper)->collapsible(),
+                NavigationGroup::make(Desk::Events)->icon(Icon::CalendarDays)->collapsible(),
+                NavigationGroup::make(Desk::Audience)->icon(Icon::Mail)->collapsible(),
+                NavigationGroup::make(Desk::Administration)->icon(Icon::Settings)->collapsed(),
             ])
             ->navigationItems([
                 NavigationItem::make('New post')
                     ->urlUsing(fn (): string => PostResource::createUrl())
                     ->icon(Icon::FilePlus)
-                    ->group(Desk::Newsroom->value)
+                    ->group(Desk::Newsroom)
                     ->sort(1)
                     ->visibleFor('create', Post::class),
                 NavigationItem::make('Analytics')
                     ->url('https://analytics.google.com/')
                     ->openUrlInNewTab()
                     ->icon(Icon::ChartLine)
-                    ->group(Desk::Administration->value)
+                    ->group(Desk::Administration)
                     ->visibleFor('view-analytics'),
                 NavigationItem::make('Activity')
                     ->urlUsing(fn (): string => ActivityLog::url())
                     ->icon(Icon::Activity)
-                    ->group(Desk::Administration->value)
+                    ->group(Desk::Administration)
                     ->visibleFor('view-activity'),
             ])
             // The plugin keeps the old links of the posts. Its pages join the website's settings.

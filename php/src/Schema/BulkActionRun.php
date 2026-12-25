@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Schema;
 
 // Either `keys` or `all` says which records it runs on.
+/** @internal */
 final readonly class BulkActionRun extends WireObject
 {
     /**

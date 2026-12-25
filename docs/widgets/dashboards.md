@@ -47,7 +47,7 @@ Then, register each dashboard on the panel:
 
 ::include[../../php/examples/shop/docs/app/Widgets/Dashboards/AdminPanelProvider.php#widgets/dashboards/register]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:rust[If a dashboard with a slug has no title, the panel refuses to start. ]:go[If a dashboard with a slug has no title, the panel refuses to start. ]:php[To choose your own, add a `slug` or a `title` method. ]A title may also be a label from your [translations](../panels/languages.md).
+:rust[If a dashboard with a slug has no title, the panel refuses to start. ]:go[If a dashboard with a slug has no title, the panel refuses to start. ]:php[To choose your own, add `#[Slug]` or a `title` method. ]A title may also be a label from your [translations](../panels/languages.md).
 
 :rust[By default, everyone who may open the panel may open its dashboards. The `authorize` method narrows that.]:go[By default, everyone who may open the panel may open its dashboards. The `VisibleFor` method narrows that.]:php[The `ability` method names the ability that a user needs to open the dashboard. To check a policy, name its model in `abilityModel`.] Other users get no link in the menu, and the address answers with a 403 page.
 
@@ -62,9 +62,9 @@ You may answer this check with the panel's [`authorize_with`](../users/authoriza
 A dashboard with a slug gets its own item in the menu, named after its title. You may change this item, as the reports above do:
 
 - :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`] sets another name for the item.
-- :rust[`NAVIGATION_ICON`]:go[`NavigationIcon`]:php[`navigationIcon`] sets its icon.
-- :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] puts it in a [group](../panels/navigation.md#declare-navigation-groups).
-- :rust[`NAVIGATION_SORT`]:go[`NavigationSort`]:php[`navigationSort`] sets its position, lowest first.
+- :rust[`NAVIGATION_ICON`]:go[`NavigationIcon`]:php[The `icon` of `#[Navigation]`] sets its icon.
+- :rust[`navigation_group`]:go[`NavigationGroup`]:php[Its `group`] puts it in a [group](../panels/navigation.md#declare-navigation-groups).
+- :rust[`NAVIGATION_SORT`]:go[`NavigationSort`]:php[Its `sort`] sets its position, lowest first.
 
 To leave the item out, :rust[set `SHOULD_REGISTER_NAVIGATION` to `false`]:go[call `WithoutNavigation`]:php[return `false` from `hasNavigation`]. The page keeps its address, so you may still link to it.
 
@@ -431,18 +431,18 @@ These methods describe the page.
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Registration | `Panel::dashboard` | `Panel.Dashboards` | `Panel::pages` | Adds a dashboard to the panel. |
-| Address | `SLUG` | `NewDashboard` | `slug` | Sets the slug. An empty one is the home page. |
+| Address | `SLUG` | `NewDashboard` | `#[Slug]`, `slug` | Sets the slug. An empty one is the home page. |
 | Title | `title` | `Title` | `title` | Names the page. |
 | Widgets | `widgets` | `Widgets` | `widgets` | Lists the widgets, in order. |
 | Access | `authorize` | `VisibleFor` | `ability`, `abilityModel` | Decides who may open the page. |
 | Name of the check | `OWNER` | | | Lets `authorize_with` answer the check. |
 | Link | | `URL`, `URLIn` | `url` | Returns the address of the page. |
 | Menu name | `navigation_label` | `NavigationLabel` | `navigationLabel` | Sets another name in the menu. |
-| Menu icon | `NAVIGATION_ICON` | `NavigationIcon` | `navigationIcon` | Sets the icon. |
+| Menu icon | `NAVIGATION_ICON` | `NavigationIcon` | `#[Navigation]`, `navigationIcon` | Sets the icon. |
 | Open icon | `NAVIGATION_ACTIVE_ICON` | | `navigationActiveIcon` | Sets the icon while the page is open. |
-| Menu group | `navigation_group` | `NavigationGroup` | `navigationGroup` | Puts the item in a group. |
+| Menu group | `navigation_group` | `NavigationGroup` | `#[Navigation]`, `navigationGroup` | Puts the item in a group. |
 | Menu parent | `NAVIGATION_PARENT_ITEM` | | `navigationParentItem` | Places the item under another. |
-| Menu position | `NAVIGATION_SORT` | `NavigationSort` | `navigationSort` | Orders the item, lowest first. |
+| Menu position | `NAVIGATION_SORT` | `NavigationSort` | `#[Navigation]`, `navigationSort` | Orders the item, lowest first. |
 | No menu item | `SHOULD_REGISTER_NAVIGATION` | `WithoutNavigation` | `hasNavigation` | Leaves the item out and keeps the page. |
 | Cluster | `CLUSTER` | `Cluster` | `cluster` | Moves the page into a cluster. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Sets the columns of the grid. |

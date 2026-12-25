@@ -7,17 +7,13 @@ namespace Docs\Actions;
 use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Product> */
 final class ToggleFeatured extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -34,9 +30,9 @@ final class ToggleFeatured extends Action
     }
     // #endregion actions/index/per-record
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Product $product): null
     {
-        $record->forceFill(['featured' => ! $record->featured])->save();
+        $product->forceFill(['featured' => ! $product->featured])->save();
 
         return null;
     }

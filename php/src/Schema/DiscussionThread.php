@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class DiscussionThread extends WireObject
 {
     /** @param  list<DiscussionMessage>  $messages */

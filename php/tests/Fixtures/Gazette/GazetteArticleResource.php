@@ -51,9 +51,9 @@ class GazetteArticleResource extends Resource
             TextInput::make($article->title)->required()->maxLength(120),
             Select::relationship($article->issue->title)->required(),
             Select::relationship($article->author->name)->required(),
-            CustomField::related($article->input('stickers'), new Stickers, 'StickerPicker')->rule('max:3'),
+            CustomField::related($article->input('stickers'), new Stickers, 'StickerPicker')->rules(['max:3']),
             CheckboxList::related($article->input('slots'), new Slots),
-            CustomField::related($article->input('quota'), new Quota, 'QuotaInput')->rule('min:1')->visibleFor('annotate')->disabledWhen(field($article->title)->eq('Sealed')),
+            CustomField::related($article->input('quota'), new Quota, 'QuotaInput')->rules(['min:1'])->visibleFor('annotate')->disabledWhen(field($article->title)->eq('Sealed')),
             CustomField::related($article->input('photos'), new Photos, 'PhotoUpload')->uploads(FileRules::make()->image()->maxSize(1)),
         ]);
     }

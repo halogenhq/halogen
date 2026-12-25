@@ -74,7 +74,9 @@ An action without fields takes `struct{}` as its input.
 :::
 
 :::php
-The parameters of `handle` keep the types of the base class. The `@extends` line tells PHPStan and your editor that the record is an order.
+The first parameter of `handle` is the record, with the type of your model. If the action has fields, their values come second. Leave out a parameter that you don't use. The method returns an `ActionResult`, or nothing if there is no message to show.
+
+The action runs on the model of the resource that you add it to. The `@extends` line tells PHPStan and your editor which model that is. When the panel starts, it reports a `handle` that can't take what it gets.
 :::
 
 ### Adding the action to a resource

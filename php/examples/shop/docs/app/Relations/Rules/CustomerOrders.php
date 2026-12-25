@@ -29,13 +29,13 @@ final class CustomerOrders extends RelationManager
     {
         return Form::make([
             TextInput::make($order->number)->required()->maxLength(20)->notOneOf('TEST'),
-            TextInput::make($order->total)->prefix('$')->required()->rule(
+            TextInput::make($order->total)->prefix('$')->required()->rules([
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value > 1000 && Auth::user()?->isAdmin() !== true) {
                         $fail('Only an admin may add an order over $1,000.');
                     }
                 },
-            ),
+            ]),
         ]);
     }
     // #endregion resources/managing-relationships/rules

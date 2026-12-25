@@ -1,0 +1,3 @@
+kind: Changed
+body: 'PHP: with `APP_ENV=local`, `halogen:doctor --strict` fails while PHPStan can''t check a resource''s columns, and `--json` lists why in `analysis`.'
+time: 2026-12-26T15:05:00.000000+07:00

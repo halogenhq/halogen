@@ -11,8 +11,6 @@ use Halogen\Form\FormState;
 /** @extends FormAction<Talk> */
 final class Thank extends FormAction
 {
-    protected string $model = Talk::class;
-
     public function handle(FormState $state, Columns $columns): null
     {
         $state->set($columns->title, 'Thanks');

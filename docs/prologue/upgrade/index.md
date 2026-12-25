@@ -3,6 +3,7 @@ title: Upgrade Guide
 description: Choose the guides you need, prepare your application and check each step before your users return.
 type: how-to
 related:
+  - prologue/upgrade/0-8
   - prologue/upgrade/0-7
   - prologue/upgrade/0-6
   - prologue/upgrade/0-5
@@ -29,7 +30,7 @@ Compare it with the [changelog](https://github.com/halogenhq/halogen/blob/main/C
 :::
 
 :::php
-The first release for Laravel PHP is 0.7.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need this page.
+The first release for Laravel PHP is 0.7.0. If you [install Halogen](../../getting-started/installation.md) for the first time, you don't need these guides.
 :::
 
 ## Choosing the guides
@@ -37,6 +38,10 @@ The first release for Laravel PHP is 0.7.0. If you [install Halogen](../../getti
 Upgrade one minor release at a time, and test your application after each one.
 
 :::php
+| You have | Follow |
+|---|---|
+| 0.7 | [Upgrade to 0.8](0-8.md) |
+
 No guide leads to 0.7, because it is the first release. If you used `dev-main` before it, read the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
 :::
 

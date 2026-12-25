@@ -9,7 +9,6 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -35,7 +34,7 @@ final class CancelUnpaidOrders extends PageAction
             ->modalDescription('Cancel orders pending for more than 7 days.');
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $count = Order::query()
             ->where('status', OrderStatus::Pending)

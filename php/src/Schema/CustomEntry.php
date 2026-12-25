@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class CustomEntry extends WireObject implements Component
 {
     protected const array TAGS = ['custom' => 'entry'];

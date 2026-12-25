@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Slug;
 use Halogen\I18n\Words;
 use Halogen\Navigation\ShowsInNavigation;
 use Halogen\Support\Name;
@@ -31,7 +33,7 @@ abstract class Cluster
     /** Its place in the panel's URLs, before its members'. */
     public function slug(): string
     {
-        return $this->name()->id();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->id();
     }
 
     public function title(): string

@@ -7,7 +7,6 @@ namespace Halogen\Tests\Fixtures\Depot;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,8 +14,6 @@ use Illuminate\Database\Eloquent\Collection;
 /** @extends BulkCollectionAction<Order, PackInput> */
 final class PackTogether extends BulkCollectionAction
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -29,7 +26,8 @@ final class PackTogether extends BulkCollectionAction
         ]);
     }
 
-    public function handle(Collection $records, Input $input): ActionResult
+    /** @param Collection<int, Order> $records */
+    public function handle(Collection $records, PackInput $input): ActionResult
     {
         $records->each(fn (Order $order) => $order->forceFill(['status' => OrderStatus::Sent])->save());
 

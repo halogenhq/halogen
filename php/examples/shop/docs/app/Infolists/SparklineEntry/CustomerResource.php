@@ -20,8 +20,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Customer> */
 final class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function recordTitle(Columns $customer): Column
     {
         return $customer->name;

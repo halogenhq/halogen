@@ -117,6 +117,10 @@ In Filament, most methods accept a closure. In Halogen, the end of a method's na
 
 An expression runs in the browser as well as on the server, so the field appears at once, without a request. [Method Names](../reference/method-names.md) explains the other endings.
 
+:::php
+A method such as `required` takes no argument. PHP ignores one that you pass, so a field with `required(false)` is still required. PHPStan reports the call. Leave the method out instead.
+:::
+
 :::warning
 Only an ability protects a value. A field hidden in any other way is hidden from view, and its value is still sent to the browser.
 :::

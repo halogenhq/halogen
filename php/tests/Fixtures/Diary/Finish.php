@@ -9,13 +9,10 @@ use Halogen\Action\Definition;
 use Halogen\Action\Input;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Repair, Input> */
 final class Finish extends Action
 {
-    protected string $model = Repair::class;
-
     public function ability(): string
     {
         return 'update';
@@ -26,7 +23,7 @@ final class Finish extends Action
         return $action->requiresVersion();
     }
 
-    public function handle(Model $repair, Input $input): null
+    public function handle(Repair $repair): null
     {
         $repair->update(['stage' => Stage::Done]);
 

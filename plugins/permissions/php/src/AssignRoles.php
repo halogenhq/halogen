@@ -7,14 +7,11 @@ namespace Halogen\Permissions;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Model, RolesInput> */
 final class AssignRoles extends Action
 {
-    protected string $model = Model::class;
-
     public function __construct(private readonly Assignments $assignments) {}
 
     public function ability(): string
@@ -27,9 +24,9 @@ final class AssignRoles extends Action
         return $this->assignments->define($action);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Model $user, RolesInput $input): ActionResult
     {
-        $change = $this->assignments->assign($record, $input);
+        $change = $this->assignments->assign($user, $input);
         if ($change !== null) {
             $this->changed($change);
         }

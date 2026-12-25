@@ -145,7 +145,7 @@ final class KeyValue extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return ['array', function (string $attribute, mixed $value, Closure $fail): void {
             $isPair = fn (mixed $pair): bool => is_array($pair) && array_is_list($pair) && count($pair) === 2 && array_all($pair, fn (mixed $one): bool => is_string($one));

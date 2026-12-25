@@ -7,11 +7,9 @@ namespace Halogen\Operations;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Illuminate\Bus\BatchRepository;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Cancels a batch, whose jobs ask before they run.
@@ -20,8 +18,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class CancelBatch extends Action
 {
-    protected string $model = Batch::class;
-
     public function __construct(private readonly BatchRepository $batches) {}
 
     public function ability(): string
@@ -40,7 +36,7 @@ final class CancelBatch extends Action
             ->visibleUsing(fn (Batch $batch): bool => $batch->finished_at === null);
     }
 
-    public function handle(Model $batch, Input $input): ActionResult
+    public function handle(Batch $batch): ActionResult
     {
         $this->batches->find($batch->id)?->cancel();
 

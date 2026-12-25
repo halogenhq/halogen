@@ -8,16 +8,12 @@ use App\Enums\Stage;
 use App\Models\Post;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Skip;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Post> */
 final class PublishSelected extends BulkAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -36,11 +32,11 @@ final class PublishSelected extends BulkAction
             ->requiresVersion();
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Post $post): void
     {
-        if ($record->stage !== Stage::Ready) {
+        if ($post->stage !== Stage::Ready) {
             throw new Skip(__('not ready'));
         }
-        $record->forceFill(['published' => true, 'published_at' => now(), 'lock_version' => $record->lock_version + 1])->save();
+        $post->forceFill(['published' => true, 'published_at' => now(), 'lock_version' => $post->lock_version + 1])->save();
     }
 }

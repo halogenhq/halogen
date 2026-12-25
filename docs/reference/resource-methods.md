@@ -69,11 +69,11 @@ These options choose its words, its address and its place in the menu:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| [Address](../resources/labels-and-urls.md) | `slug` | `Slug` | `slug` | Change the last part of the URL. |
+| [Address](../resources/labels-and-urls.md) | `slug` | `Slug` | `#[Slug]`, `slug` | Change the last part of the URL. |
 | [Names](../resources/labels-and-urls.md) | `model_label`, `plural_model_label` | `ModelLabel`, `PluralModelLabel` | `modelLabel`, `pluralModelLabel` | Change what one record and several are called. |
 | [Menu label](../resources/labels-and-urls.md) | `navigation_label` | `NavigationLabel` | `navigationLabel` | Use another name in the menu. |
-| [Icon](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | `navigationIcon`, `navigationActiveIcon` | Choose the icon, and another for the open page. |
-| [Place](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_group`, `navigation_sort`, `navigation_parent_item` | `NavigationGroup`, `NavigationSort`, `NavigationParentItem` | `navigationGroup`, `navigationSort`, `navigationParentItem` | Put the item in a group, in an order or under another item. |
+| [Icon](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_icon`, `navigation_active_icon` | `NavigationIcon`, `NavigationActiveIcon` | `#[Navigation]`, `navigationIcon`, `navigationActiveIcon` | Choose the icon, and another for the open page. |
+| [Place](../resources/labels-and-urls.md#arranging-the-sidebar) | `navigation_group`, `navigation_sort`, `navigation_parent_item` | `NavigationGroup`, `NavigationSort`, `NavigationParentItem` | `#[Navigation]`, `navigationGroup`, `navigationSort`, `navigationParentItem` | Put the item in a group, in an order or under another item. |
 | [Count](../resources/labels-and-urls.md#showing-a-count) | `navigation_badge()` | `NavigationBadgeFunc` | `navigationBadge` | Show a number beside the item. |
 | [No menu item](../resources/labels-and-urls.md#hiding-an-item) | `navigation = false` | `WithoutNavigation` | `hasNavigation` | Leave the resource out of the menu. |
 | [Cluster](../resources/labels-and-urls.md#sharing-a-url-prefix) | `cluster` | `Cluster` | `cluster` | Group the resource with other pages. |
@@ -148,7 +148,7 @@ These options run your code around a save, or change how it works:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| [Rules](../forms/validation.md#depending-on-the-user-or-the-record) | `rules()` | `RulesFunc` | A field's `rule` | Check values depending on the user or the record. |
+| [Rules](../forms/validation.md#depending-on-the-user-or-the-record) | `rules()` | `RulesFunc` | A field's `rules` | Check values depending on the user or the record. |
 | [Lock](../resources/editing-records.md#locking-the-form) | `form_locked()` | `FormLockedFunc` | `formLocked` | Stop changes to some records. |
 | [Extra values](../resources/lifecycle-hooks.md#reading-extra-input) | `input` | `FormWithExtra` | The form's `input`, `onInputs` | Ask for values that aren't columns of the model. |
 | [Before the form](../resources/lifecycle-hooks.md#changing-the-values-a-form-shows) | `mutate_before_fill()` | `MutateBeforeFill` | `mutateBeforeFill` | Change the values that the form starts with. |

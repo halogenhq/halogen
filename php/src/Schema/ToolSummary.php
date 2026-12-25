@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ToolSummary extends WireObject implements ToolOutput
 {
     /** @param  list<ProposalRecord>|Absent  $records */

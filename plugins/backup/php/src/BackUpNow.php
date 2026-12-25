@@ -6,7 +6,6 @@ namespace Halogen\Backup;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Notification;
 use Halogen\Schema\Icon;
@@ -25,8 +24,6 @@ final class BackUpNow extends ResourceAction
 {
     // What the command answers while another run has its lock.
     private const int BUSY = 75;
-
-    protected string $model = Archive::class;
 
     public function __construct(private readonly Backup $plugin, private readonly Kernel $artisan, private readonly Destinations $destinations) {}
 
@@ -47,7 +44,7 @@ final class BackUpNow extends ResourceAction
             ->withoutOverlapping();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         try {
             $code = $this->artisan->call(BackupCommand::class, ['--isolated' => self::BUSY]);

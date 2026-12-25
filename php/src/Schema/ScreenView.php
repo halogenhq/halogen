@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ScreenView extends WireObject
 {
     /** @param  list<ScreenPartView>  $parts */

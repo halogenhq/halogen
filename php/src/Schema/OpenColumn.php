@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class OpenColumn extends WireObject implements Column
 {
     protected const array SPREADS = ['extra'];

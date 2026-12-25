@@ -8,22 +8,18 @@ namespace Docs\Policies\Reuse;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class ClearNotes extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        $record->forceFill(['notes' => null])->save();
+        $order->forceFill(['notes' => null])->save();
 
         return ActionResult::success('The notes are gone.');
     }

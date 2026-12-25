@@ -103,7 +103,7 @@ final readonly class BroadcastingController
     {
         $page = array_find($this->resources->pages(), fn (PageResource $page): bool => $channels->resource($page->path()) === $name);
 
-        return $page !== null && $page->hasDiscussions() && $this->panel->discussions !== null && $this->access->allows($page, 'viewAny');
+        return $page !== null && $page->hasDiscussions() && $this->panel->collaboration->discussions !== null && $this->access->allows($page, 'viewAny');
     }
 
     /** Whether the user lists the records of a resource, one of whose lists follows the application's own channel. */

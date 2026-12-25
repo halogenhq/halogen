@@ -22,6 +22,7 @@ use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Assistant\Assistant;
 use Halogen\Authorization\PolicyAbility;
+use Halogen\Collaboration\CollaborationSettings;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -51,8 +52,8 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
-use Halogen\Security\ContentSecurityPolicy;
 use Halogen\Security\Directive;
+use Halogen\Security\SecuritySettings;
 use Halogen\Security\SessionLock;
 use Halogen\Tenancy\SetsTenants;
 use Halogen\Tenancy\TenantSettings;
@@ -122,19 +123,6 @@ final class Panel
 
     private int $exportsRetention = 7;
 
-    private ?string $locale = null;
-
-    /** @var (Closure(Request): ?string)|null */
-    private ?Closure $localeUsing = null;
-
-    /** @var array<string, string> */
-    private array $translations = [];
-
-    private ?string $timezone = null;
-
-    /** @var (Closure(Request): ?string)|null */
-    private ?Closure $timezoneUsing = null;
-
     private ?FormDefaults $formDefaults = null;
 
     /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, admitsGuests?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
@@ -146,6 +134,10 @@ final class Panel
     private bool $needsHome = false;
 
     private readonly NotificationSettings $notifications;
+
+    private readonly CollaborationSettings $collaboration;
+
+    private readonly SecuritySettings $security;
 
     private bool $savesViews = false;
 
@@ -179,29 +171,12 @@ final class Panel
 
     private RedirectPage $editPageRedirect = RedirectPage::Edit;
 
-    private bool $keepsDrafts = false;
-
-    private int $draftRetention = 30;
-
-    private ?DiscussionSettings $discussions = null;
-
-    /** @var list<DiscussionReason> */
-    private array $discussionMail = [];
-
     /** @var class-string<ActivityLogEntry>|null */
     private ?string $activityLog = null;
 
     private ?string $activityLogAbility = null;
 
     private ?int $activityLogRetention = null;
-
-    private ContentSecurityPolicy $contentSecurityPolicy;
-
-    private ?SessionLock $sessionLock;
-
-    private bool $encryptsHistory = true;
-
-    private bool $allowsPublicFilesDisk = false;
 
     private ?int $maxPendingUploadBytes = null;
 
@@ -218,8 +193,8 @@ final class Panel
         $this->serving = new Serving;
         $this->tenancy = new TenantSettings;
         $this->languages = new LanguageSettings;
-        $this->contentSecurityPolicy = new ContentSecurityPolicy;
-        $this->sessionLock = new SessionLock;
+        $this->collaboration = new CollaborationSettings;
+        $this->security = new SecuritySettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -1014,7 +989,7 @@ final class Panel
     public function allowPublicFilesDisk(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->allowsPublicFilesDisk = true;
+        $this->security->allowsPublicFilesDisk = true;
 
         return $this;
     }
@@ -1044,7 +1019,7 @@ final class Panel
     public function locale(string $locale): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->locale = $locale;
+        $this->languages->locale = $locale;
 
         return $this;
     }
@@ -1061,7 +1036,7 @@ final class Panel
     public function localeUsing(Closure $locale): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->localeUsing = $locale;
+        $this->languages->localeUsing = $locale;
 
         return $this;
     }
@@ -1074,7 +1049,7 @@ final class Panel
     public function translations(string $locale, string $path): self
     {
         $this->plugins->sets("translations({$locale})");
-        $this->translations[Catalogs::tag($locale)] = $path;
+        $this->languages->translations[Catalogs::tag($locale)] = $path;
 
         return $this;
     }
@@ -1086,7 +1061,7 @@ final class Panel
         if (! Timezone::isKnown($timezone)) {
             throw new InvalidArgumentException("The panel's time zone [{$timezone}] isn't in the IANA database.");
         }
-        $this->timezone = $timezone;
+        $this->languages->timezone = $timezone;
 
         return $this;
     }
@@ -1100,7 +1075,7 @@ final class Panel
     public function timezoneUsing(Closure $timezone): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->timezoneUsing = $timezone;
+        $this->languages->timezoneUsing = $timezone;
 
         return $this;
     }
@@ -1332,7 +1307,7 @@ final class Panel
      */
     public function collaborationDrafts(): self
     {
-        $this->keepsDrafts = true;
+        $this->collaboration->keepsDrafts = true;
 
         return $this;
     }
@@ -1340,7 +1315,7 @@ final class Panel
     /** How long a draft stays that nobody edits. `halogen:prune` deletes it after 30 days, unless set. */
     public function collaborationDraftRetention(int $days): self
     {
-        $this->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
+        $this->collaboration->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
 
         return $this;
     }
@@ -1354,7 +1329,7 @@ final class Panel
      */
     public function discussions(string ...$search): self
     {
-        $this->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
+        $this->collaboration->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
 
         return $this;
     }
@@ -1362,7 +1337,7 @@ final class Panel
     /** Emails those whom a message tells for one of the reasons too, once the queue delivered it. */
     public function discussionMail(DiscussionReason ...$reasons): self
     {
-        $this->discussionMail = array_values($reasons);
+        $this->collaboration->discussionMail = array_values($reasons);
 
         return $this;
     }
@@ -1464,7 +1439,7 @@ final class Panel
         if ($directive === Directive::FrameAncestors) {
             $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
         }
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->allow($directive, $sources);
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allow($directive, $sources);
 
         return $this;
     }
@@ -1473,7 +1448,7 @@ final class Panel
     public function contentSecurityPolicyReportToPanel(): self
     {
         $this->plugins->sets('contentSecurityPolicyReportTo');
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportToPanel();
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportToPanel();
 
         return $this;
     }
@@ -1482,7 +1457,7 @@ final class Panel
     public function contentSecurityPolicyReportTo(string $url): self
     {
         $this->plugins->sets('contentSecurityPolicyReportTo');
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportTo($url);
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportTo($url);
 
         return $this;
     }
@@ -1491,7 +1466,7 @@ final class Panel
     public function contentSecurityPolicyReportOnly(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportOnly();
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportOnly();
 
         return $this;
     }
@@ -1503,7 +1478,7 @@ final class Panel
     public function sessionLock(int $seconds): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = new SessionLock($seconds, ($this->sessionLock ?? new SessionLock)->wait);
+        $this->security->sessionLock = new SessionLock($seconds, ($this->security->sessionLock ?? new SessionLock)->wait);
 
         return $this;
     }
@@ -1512,7 +1487,7 @@ final class Panel
     public function sessionLockWait(int $seconds): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = new SessionLock(($this->sessionLock ?? new SessionLock)->seconds, $seconds);
+        $this->security->sessionLock = new SessionLock(($this->security->sessionLock ?? new SessionLock)->seconds, $seconds);
 
         return $this;
     }
@@ -1521,7 +1496,7 @@ final class Panel
     public function withoutSessionLock(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = null;
+        $this->security->sessionLock = null;
 
         return $this;
     }
@@ -1542,7 +1517,7 @@ final class Panel
     public function withoutHistoryEncryption(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->encryptsHistory = false;
+        $this->security->encryptsHistory = false;
 
         return $this;
     }
@@ -1583,11 +1558,6 @@ final class Panel
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             exportsRetention: $this->exportsRetention,
-            locale: $this->locale,
-            localeUsing: $this->localeUsing,
-            translations: $this->translations,
-            timezone: $this->timezone,
-            timezoneUsing: $this->timezoneUsing,
             formDefaults: $this->formDefaults,
             accounts: $this->accounts(),
             notifications: $this->notifications,
@@ -1602,19 +1572,14 @@ final class Panel
             serving: $this->serving,
             tenancy: $this->tenancy,
             languages: $this->languages,
+            collaboration: $this->collaboration,
+            security: $this->security,
             programs: $programs,
             assistant: $this->assistant,
             keepsScreens: $this->keepsScreens,
             hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
-            collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
-            discussions: $this->discussions,
-            discussionMail: $this->discussionMail,
-            contentSecurityPolicy: $this->contentSecurityPolicy,
-            sessionLock: $this->sessionLock,
-            encryptsHistory: $this->encryptsHistory,
-            allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
             maxPendingUploadBytes: $this->maxPendingUploadBytes,
             rendersOnServer: $this->rendersOnServer,
             discovers: $this->discovers,
