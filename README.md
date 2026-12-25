@@ -18,7 +18,6 @@ See the queues, failed jobs, batches and scheduled tasks of your application in 
 
 | Laravel | Command | Setup |
 |---|---|---|
-| PHP | `composer require halogen/operations` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-operations` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-operations/go` | [Guide](go/README.md) |
 
