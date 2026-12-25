@@ -1,11 +1,12 @@
 [package]
 name = "halogen-translatable"
-version = "0.3.0"
+version.workspace = true
 description = "Translatable fields of a Halogen panel over spatie-laravel-translatable: each locale's value goes through the model's own mutator, accessor, fallback and events."
 readme = "README.md"
-edition = "2024"
-rust-version = "1.99"
-license = "MIT"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
 repository = "https://github.com/halogenhq/halogen-translatable"
 homepage = "https://halogenhq.dev/plugins/translatable"
 keywords = ["halogen", "halogen-plugin", "translations"]
@@ -13,23 +14,26 @@ categories = ["web-programming", "localization"]
 # What the crate publishes: its sources. `cargo package --list` shows them.
 include = ["/src", "/README.md", "/LICENSE"]
 
+[lints]
+workspace = true
+
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
 [features]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.7.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
-serde_json = "1"
+serde_json.workspace = true
 spatie-laravel-translatable = "0.1.5"
 
 [dev-dependencies]
-halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.7.0"
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.7.0" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
-serde = { version = "1", features = ["derive"] }
+serde.workspace = true
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]

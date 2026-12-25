@@ -5,6 +5,7 @@
     "type": "library",
     "keywords": ["laravel", "halogen", "halogen-plugin", "settings"],
     "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
         "source": "https://github.com/halogenhq/halogen-settings"
     },
     "require": {
@@ -12,37 +13,14 @@
         "halogen/halogen": "^0.7",
         "spatie/laravel-settings": "^3.10"
     },
-    "require-dev": {
-        "larastan/larastan": "^3.16",
-        "laravel/mcp": "^1.4",
-        "laravel/pint": "^1.33",
-        "laravel/sanctum": "^4.5",
-        "opis/json-schema": "^2.6.3",
-        "orchestra/testbench": "^11.4",
-        "phpstan/extension-installer": "^1.4.4"
-    },
     "autoload": {
         "psr-4": {
             "Halogen\\Settings\\": "php/src/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "Halogen\\Settings\\Tests\\": "php/tests/"
-        }
-    },
     "extra": {
         "laravel": {
-            "providers": [
-                "Halogen\\Settings\\SettingsServiceProvider"
-            ]
+            "providers": ["Halogen\\Settings\\SettingsServiceProvider"]
         }
-    },
-    "config": {
-        "allow-plugins": {
-            "phpstan/extension-installer": true
-        },
-        "sort-packages": true,
-        "vendor-dir": "php/vendor"
     }
 }

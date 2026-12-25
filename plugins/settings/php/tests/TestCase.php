@@ -42,7 +42,7 @@ abstract class TestCase extends Testbench
 
     protected function defineDatabaseMigrations(): void
     {
-        foreach ([__DIR__.'/migrations', __DIR__.'/../vendor/halogen/halogen/database/migrations', __DIR__.'/../vendor/halogen/halogen/database/ai'] as $path) {
+        foreach ([__DIR__.'/migrations', __DIR__.'/../../../vendor/halogen/halogen/database/migrations', __DIR__.'/../../../vendor/halogen/halogen/database/ai'] as $path) {
             $this->loadMigrationsFrom($path);
         }
     }

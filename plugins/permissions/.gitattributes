@@ -1,9 +1,6 @@
 # What Packagist's archive leaves out.
 /.gitattributes export-ignore
 /.github export-ignore
-/.gitignore export-ignore
 /go export-ignore
-/php/phpstan.neon.dist export-ignore
-/php/phpunit.xml.dist export-ignore
 /php/tests export-ignore
 /rust export-ignore

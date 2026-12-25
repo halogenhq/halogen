@@ -1,4 +1,4 @@
-//! The magazine's side of the Media library plugin (`halogen-media-library`, from a repository of its own): the
+//! The magazine's side of the Media library plugin (`halogen-media-library`): the
 //! meetups' photos, Spatie's media of the collection `photos`, which the community team adds to a meetup and the
 //! editors keep on the Photos page of the Events desk, across both titles, since the titles share the meetups.
 

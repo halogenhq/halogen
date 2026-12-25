@@ -550,7 +550,7 @@ impl Plugin<Member> for OtherPackage {
     type Config = ();
 
     fn providers(&self, providers: &mut Providers) {
-        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+        providers.add(Package::<Self>::new("other").config_defaults(OtherConfig("other")));
     }
 
     fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {

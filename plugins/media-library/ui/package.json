@@ -3,22 +3,23 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "css": "tailwindcss -i css/media-library.css -o src/media-library.css --minify",
-        "copy:rust": "rm -rf ../rust/dist ../rust/resources/js ../rust/lang && cp -R src ../rust/dist && cp -R resources/js ../rust/resources/js && cp -R lang ../rust/lang",
-        "copy:go": "rm -rf ../go/dist ../go/resources/js ../go/lang && cp -R src ../go/dist && cp -R resources/js ../go/resources/js && cp -R lang ../go/lang",
-        "copy:php": "rm -rf ../php/dist ../php/resources/js ../php/lang && cp -R src ../php/dist && cp -R resources/js ../php/resources/js && cp -R lang ../php/lang",
-        "build": "npm run css && npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present",
+        "build": "rm -rf dist && cp -R src dist && tailwindcss -i css/media-library.css -o dist/media-library.css --minify",
+        "check": "stylelint '{css,dist}/*.css'",
         "test": "vitest run"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "^0.7.0",
-        "@halogenhq/core": "^0.7.0",
+        "@halogenhq/conformance": "0.7.0",
+        "@halogenhq/core": "0.7.0",
         "@inertiajs/core": "^3.12.0",
         "@tailwindcss/cli": "^4.3.5",
         "@testing-library/dom": "^10.4.2",
         "axe-core": "^4.14.1",
         "jsdom": "^31.3.0",
+        "stylelint": "^18.2.0",
         "tailwindcss": "^4.3.5",
         "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
     }
 }

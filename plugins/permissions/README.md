@@ -23,7 +23,11 @@ Give roles to the users of your [Halogen](https://halogenhq.dev) panel and choos
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-permissions/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/permissions`](https://github.com/halogenhq/halogen/tree/main/plugins/permissions) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-permissions` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

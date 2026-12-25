@@ -5,6 +5,7 @@
     "type": "library",
     "keywords": ["laravel", "halogen", "halogen-plugin", "health", "monitoring"],
     "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
         "source": "https://github.com/halogenhq/halogen-health"
     },
     "require": {
@@ -12,35 +13,14 @@
         "halogen/halogen": "^0.7",
         "spatie/laravel-health": "^1.43"
     },
-    "require-dev": {
-        "larastan/larastan": "^3.16",
-        "laravel/pint": "^1.33",
-        "opis/json-schema": "^2.6.3",
-        "orchestra/testbench": "^11.4",
-        "phpstan/extension-installer": "^1.4.4"
-    },
     "autoload": {
         "psr-4": {
             "Halogen\\Health\\": "php/src/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "Halogen\\Health\\Tests\\": "php/tests/"
-        }
-    },
     "extra": {
         "laravel": {
-            "providers": [
-                "Halogen\\Health\\HealthServiceProvider"
-            ]
+            "providers": ["Halogen\\Health\\HealthServiceProvider"]
         }
-    },
-    "config": {
-        "allow-plugins": {
-            "phpstan/extension-installer": true
-        },
-        "sort-packages": true,
-        "vendor-dir": "php/vendor"
     }
 }

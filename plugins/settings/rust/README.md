@@ -4,7 +4,7 @@ Keep your application's settings in a typed struct, edit them on a page of your 
 
 ## Install
 
-You need Halogen 0.7 on Laravel 0.5.
+You need Halogen at the same version.
 
 ```shell
 cargo add halogen-settings
@@ -117,6 +117,8 @@ In your code, `load_tenant(publication.id)` reads a tenant's group and `save_ten
 
 ## Compatibility
 
+The plugin has the version of the Halogen that it needs. Its first releases have their own:
+
 | halogen | halogen-settings |
 |---|---|
 | 0.7 | 0.3 |
@@ -125,7 +127,7 @@ In your code, `load_tenant(publication.id)` reads a tenant's group and `save_ten
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-settings/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-settings/blob/main/SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
 
 ## License
 

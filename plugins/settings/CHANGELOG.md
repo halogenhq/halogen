@@ -1,8 +1,6 @@
 # Changelog
 
-All notable changes to `halogen-settings` are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
-
-## [Unreleased]
+All notable changes to `halogen-settings` up to 0.3 are documented in this file. Its later releases have Halogen's version, and [Halogen's changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) has their changes. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
 
 ## [0.3.0] - 2026-12-26
 
@@ -36,7 +34,6 @@ All notable changes to `halogen-settings` are documented in this file. The forma
 - A field that the stored group lacks takes its default, in a nested struct too, so an added field needs no migration.
 - A `Secret` is stored encrypted with the application's key, in the table and in the cache, at any depth of the group.
 
-[Unreleased]: https://github.com/halogenhq/halogen-settings/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/halogenhq/halogen-settings/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen-settings/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen-settings/releases/tag/v0.1.0

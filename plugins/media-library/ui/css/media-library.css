@@ -1,5 +1,5 @@
 /*
- * The source of the plugin's stylesheet, which `npm run build` compiles into `src/media-library.css`: Halogen's
+ * The source of the plugin's stylesheet, which `npm run build` compiles into `dist/media-library.css`: Halogen's
  * utilities that the elements name, which read the panel's tokens, so they follow its modes, density and theme.
  */
 @import '@halogenhq/core/plugin.css';

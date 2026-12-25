@@ -1,8 +1,6 @@
 # Changelog
 
-All notable changes to `halogen-permissions` are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
-
-## [Unreleased]
+All notable changes to `halogen-permissions` up to 0.3 are documented in this file. Its later releases have Halogen's version, and [Halogen's changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) has their changes. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
 
 ## [0.3.0] - 2026-12-26
 
@@ -48,7 +46,6 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 - The catalog speaks English and Vietnamese in the request's locale, and `catalog_translations::<PermissionsText>` (`CatalogTranslations(permissions.Catalog, ...)`) rewords it or adds a locale.
 - `CheckUser` is the user whom the plugin directory's check signs in.
 
-[Unreleased]: https://github.com/halogenhq/halogen-permissions/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/halogenhq/halogen-permissions/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen-permissions/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/halogenhq/halogen-permissions/compare/v0.1.0...v0.1.1

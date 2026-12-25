@@ -22,7 +22,11 @@ Edit your translated models in a [Halogen](https://halogenhq.dev) panel, with [S
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-translatable/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/translatable`](https://github.com/halogenhq/halogen/tree/main/plugins/translatable) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-translatable` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

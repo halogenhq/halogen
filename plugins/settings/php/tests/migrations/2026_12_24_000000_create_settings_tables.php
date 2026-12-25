@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        (require dirname(__DIR__, 2).'/vendor/spatie/laravel-settings/database/migrations/create_settings_table.php.stub')->up();
+        (require dirname(__DIR__, 4).'/vendor/spatie/laravel-settings/database/migrations/create_settings_table.php.stub')->up();
         Schema::create('stores', function (Blueprint $table): void {
             $table->id();
             $table->string('name');

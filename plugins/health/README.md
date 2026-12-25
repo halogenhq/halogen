@@ -22,7 +22,11 @@ See the health checks of your application in your [Halogen](https://halogenhq.de
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-health/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/health`](https://github.com/halogenhq/halogen/tree/main/plugins/health) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-health` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

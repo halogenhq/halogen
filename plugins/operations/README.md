@@ -24,7 +24,11 @@ See the queues, failed jobs, batches and scheduled tasks of your application in 
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-operations/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/operations`](https://github.com/halogenhq/halogen/tree/main/plugins/operations) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-operations` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

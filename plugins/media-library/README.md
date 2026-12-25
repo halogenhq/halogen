@@ -22,7 +22,11 @@ Upload images and files to the records of your [Halogen](https://halogenhq.dev) 
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-media-library/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/media-library`](https://github.com/halogenhq/halogen/tree/main/plugins/media-library) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-media-library` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

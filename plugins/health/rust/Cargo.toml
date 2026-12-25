@@ -1,11 +1,12 @@
 [package]
 name = "halogen-health"
-version = "0.3.0"
+version.workspace = true
 description = "The application's health checks on a page of a Halogen panel, over spatie-laravel-health."
 readme = "README.md"
-edition = "2024"
-rust-version = "1.99"
-license = "MIT"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
 repository = "https://github.com/halogenhq/halogen-health"
 homepage = "https://halogenhq.dev/plugins/health"
 keywords = ["halogen", "halogen-plugin"]
@@ -13,24 +14,27 @@ categories = ["web-programming"]
 # What the crate publishes: its sources and its translations. `cargo package --list` shows them.
 include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
+[lints]
+workspace = true
+
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
 [features]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.7.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
-serde = { version = "1", features = ["derive"] }
+serde.workspace = true
 spatie-laravel-health = "0.1.7"
 
 [dev-dependencies]
-halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.7.0"
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.7.0" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
-serde_json = "1"
-spatie-laravel-package-tools = "0.1.9"
+serde_json.workspace = true
+spatie-laravel-package-tools = "0.1.10"
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]

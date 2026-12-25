@@ -22,7 +22,11 @@ Add tags to the records of your [Halogen](https://halogenhq.dev) panel, with [Sp
 
 ## Help
 
-Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-tags/issues) or a vulnerability [privately](SECURITY.md).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
+## Contributing
+
+This plugin is developed in [`plugins/tags`](https://github.com/halogenhq/halogen/tree/main/plugins/tags) of [halogenhq/halogen](https://github.com/halogenhq/halogen). `halogenhq/halogen-tags` is its read-only copy. Open your pull request in halogenhq/halogen.
 
 ## License
 

@@ -3,19 +3,20 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "copy:rust": "rm -rf ../rust/dist ../rust/resources/js ../rust/lang && cp -R src ../rust/dist && mkdir -p ../rust/resources && cp -R resources/js ../rust/resources/js && cp -R lang ../rust/lang",
-        "copy:go": "rm -rf ../go/dist ../go/resources/js ../go/lang && cp -R src ../go/dist && mkdir -p ../go/resources && cp -R resources/js ../go/resources/js && cp -R lang ../go/lang",
-        "copy:php": "rm -rf ../php/dist ../php/resources/js ../php/lang && cp -R src ../php/dist && mkdir -p ../php/resources && cp -R resources/js ../php/resources/js && cp -R lang ../php/lang",
-        "build": "npm run copy:rust && npm run copy:go && npm run copy:php",
+        "check": "stylelint 'src/*.css'",
         "test": "vitest run"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "^0.7.0",
-        "@halogenhq/core": "^0.7.0",
+        "@halogenhq/conformance": "0.7.0",
+        "@halogenhq/core": "0.7.0",
         "@inertiajs/core": "^3.12.0",
         "@testing-library/dom": "^10.4.2",
         "axe-core": "^4.14.1",
         "jsdom": "^31.3.0",
+        "stylelint": "^18.2.0",
         "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
     }
 }

@@ -1,8 +1,6 @@
 # Changelog
 
-All notable changes to `halogen-operations` are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
-
-## [Unreleased]
+All notable changes to `halogen-operations` up to 0.3 are documented in this file. Its later releases have Halogen's version, and [Halogen's changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) has their changes. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and every package of the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at one version.
 
 ## [0.3.0] - 2026-12-26
 
@@ -41,7 +39,6 @@ All notable changes to `halogen-operations` are documented in this file. The for
 - The catalog speaks English and Vietnamese in the request's locale, and `catalog_translations::<OperationsText>` (`CatalogTranslations(operations.Catalog, ...)`) rewords it or adds a locale.
 - The panel lists the plugin's checks among its abilities by the same names in both languages: `OperationsPolicy` for the three resources and the two pages, and each action's own `authorize`.
 
-[Unreleased]: https://github.com/halogenhq/halogen-operations/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/halogenhq/halogen-operations/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen-operations/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen-operations/releases/tag/v0.1.0

@@ -1,11 +1,12 @@
 [package]
 name = "halogen-tags"
-version = "0.3.0"
+version.workspace = true
 description = "Spatie's tags in a Halogen panel: a tags field over one type, a column, an entry and a filter."
 readme = "README.md"
-edition = "2024"
-rust-version = "1.99"
-license = "MIT"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
 repository = "https://github.com/halogenhq/halogen-tags"
 homepage = "https://halogenhq.dev/plugins/tags"
 keywords = ["halogen", "halogen-plugin", "tags"]
@@ -15,22 +16,25 @@ categories = ["web-programming"]
 # shows them.
 include = ["/src", "/dist", "/lang", "/resources", "/database", "/build.rs", "/README.md", "/LICENSE"]
 
+[lints]
+workspace = true
+
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
 [features]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.7.0", default-features = false }
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
-schemars = { version = "1.2.3", default-features = false, features = ["std", "derive"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+schemars = { workspace = true, features = ["derive"] }
+serde.workspace = true
+serde_json.workspace = true
 spatie-laravel-tags = "0.1.4"
 
 [dev-dependencies]
-halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.7.0"
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.7.0" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 

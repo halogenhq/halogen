@@ -1,5 +1,5 @@
 // The field's words as the servers send them.
-export const labels = {
+const labels = {
     remove: 'Remove :name',
     create: 'Create “:name”',
     empty: 'No tags match.',

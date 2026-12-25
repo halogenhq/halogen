@@ -1,4 +1,4 @@
-# The examples' modules read this file from their parent directory. govet is among the standard linters.
+# Every Go module of the repository reads this file from its parent directories. govet is among the standard linters.
 version: "2"
 run:
   build-tags: [halogen_dev_mcp]
