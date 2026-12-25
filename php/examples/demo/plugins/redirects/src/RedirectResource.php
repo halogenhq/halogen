@@ -75,17 +75,19 @@ final class RedirectResource extends Resource
             TextInput::make($redirect->from_path)
                 ->label(__('Old link'))
                 ->prefixIcon(Icon::Link)
-                ->placeholder(__('/posts/an-old-headline'))
+                ->placeholder(__('/read/forge/an-old-headline'))
                 ->required()
                 ->maxLength(512)
                 ->unique()
                 ->dehydrateStateUsing(fn (mixed $link): mixed => is_string($link) && trim($link) !== '' ? Redirect::pathOf($link) : $link),
             TextInput::make($redirect->to_path)
                 ->label(__('Leads to'))
-                ->placeholder(__('/posts/the-new-headline'))
+                ->placeholder(__('/read/forge/the-new-headline'))
                 ->required()
                 ->maxLength(512)
-                ->startsWith('/'),
+                ->startsWith('/')
+                // A browser reads these as another website's address.
+                ->doesntStartWith('//', '/\\'),
             Select::enum($redirect->status)
                 ->label(__('Redirect status'))
                 ->required()

@@ -1,6 +1,6 @@
 # halogen-redirects
 
-A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. The plugin stores the redirects. Your website looks them up and answers with them.
+A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. Your website calls `halogen_redirects::answer` where it has no page, and the plugin gives it the redirect to answer with.
 
 This is [The Forge](../../README.md)'s own plugin, and an example of a plugin crate with a model. It isn't on crates.io. To write yours, see [Building a plugin](../../../../../docs/plugins/build-a-plugin.md).
 
@@ -31,6 +31,7 @@ use std::collections::HashMap;
 
 use halogen_redirects::{PostLinks, RedirectsUser};
 use laravel::db::{self, col};
+use laravel::str::Str;
 
 impl RedirectsUser for User {
     fn can_keep_links(&self) -> bool {
@@ -45,8 +46,25 @@ impl RedirectsUser for User {
 impl PostLinks for PostResource {
     const TITLE_FIELD: &'static str = "title";
 
-    async fn slugs() -> laravel::Result<Vec<String>> {
-        Post::query().pluck(Post::slug).await
+    async fn link_ending(id: i64, title: &str) -> laravel::Result<String> {
+        let publication: Option<String> = db::table("posts")
+            .join("publications", col("publications.id").eq(col("posts.publication_id")))
+            .filter(col("posts.id").eq(id))
+            .value("publications.slug")
+            .await?;
+        Ok(format!("{}/{}", publication.unwrap_or_default(), title.slug()))
+    }
+
+    async fn link_endings() -> laravel::Result<Vec<String>> {
+        let posts = db::table("posts")
+            .join("publications", col("publications.id").eq(col("posts.publication_id")))
+            .select(["publications.slug as publication", "posts.slug as slug"])
+            .get::<(String, String)>()
+            .await?;
+        Ok(posts
+            .into_iter()
+            .map(|(publication, slug)| format!("{publication}/{slug}"))
+            .collect())
     }
 
     async fn titles(ids: Vec<i64>) -> laravel::Result<HashMap<i64, String>> {
@@ -60,6 +78,8 @@ impl PostLinks for PostResource {
 }
 ```
 
+`link_ending` says what follows the post path in a post's link. The Forge serves a post at `/read/forge/a-headline`, so the ending holds the publication's slug too. `link_endings` lists the endings of all posts, which tells the plugin which redirects lead nowhere.
+
 Then add the plugin to the panel:
 
 ```rust
@@ -71,6 +91,31 @@ Panel::new(AdminPolicy::view_panel)
 `cluster::<C>()` puts the redirects and **Check a link** in one of your clusters, and the Search Console link in that cluster's sidebar group. `navigation_group(Desk::Administration)` puts all three in a sidebar group. Without either, they come first in the sidebar.
 
 The panel adds the plugin's `ServiceProvider`, with its settings, migration and listeners. The `redirects` table lives in your application's database, on PostgreSQL, MySQL, MariaDB or SQLite.
+
+## Answer the old links
+
+Call `answer` from your fallback route, and from the page of a post when no post is there to show:
+
+```rust
+pub async fn missing(request: Request) -> laravel::Result<Response> {
+    let uri = request.uri();
+    halogen_redirects::answer(uri.path(), uri.query())
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+```
+
+```rust
+route.get("/read/{publication}/{slug}", posts::show);
+route.fallback(posts::missing);
+```
+
+- The redirect answers with its own status: 301, 302 or 308.
+- The reader's query string goes along. If the redirect's address has a query string, the reader's comes after it.
+- The plugin finds an old link with or without its trailing slash, and however its letters are encoded.
+- A page of your website wins, since you ask the plugin only where you have none.
+- A redirect that leads to itself, in a circle or to another website isn't followed.
+- The panel answers its own addresses, and never with a redirect of the plugin.
 
 ## Constrain the posts' keys
 
@@ -101,7 +146,7 @@ cargo run -- migrate
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `REDIRECTS_POST_PATH` | `/posts/` | Where your website serves a post, before its slug. The application doesn't boot with a path that doesn't end before a slug, or with one under the panel's own path |
+| `REDIRECTS_POST_PATH` | `/read/` | Where your website serves a post, before its ending. The application doesn't boot with a path that doesn't start and end with a slash, or with one under the panel's own path |
 | `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The Search Console property that the editors' link opens |
 
 ## Development

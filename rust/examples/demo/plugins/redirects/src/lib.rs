@@ -1,7 +1,7 @@
 //! The Redirects plugin of Halogen panels: renamed posts keep their old links. A post's slug follows
 //! its title, so each rename moves the post to a new link, and the plugin keeps the old one as a
-//! [`Redirect`] to the new, which the website answers with. Editors manage the redirects, add their
-//! own and check where a reader's link leads. A writer reads, under the heading of the post they
+//! [`Redirect`] to the new, which [`answer`] gives the website to answer with. Editors manage the
+//! redirects, add their own and check where a reader's link leads. A writer reads, under the heading of the post they
 //! edit, that a rename keeps the old link working, with the post's own old links, and an editor reads
 //! at the end of the sidebar's navigation how many redirects lead to a post that no longer exists,
 //! with the list of them to download.
@@ -23,6 +23,7 @@
 //! the application adds the foreign key in a migration of its own, which removes a deleted post's
 //! kept links with it.
 
+mod answer;
 mod broken_links;
 mod model;
 mod page;
@@ -47,10 +48,10 @@ use laravel::event::Event;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::lang;
 use laravel::model::{create, update};
-use laravel::str::Str;
 use serde::Serialize;
 use serde_json::Value;
 
+pub use self::answer::answer;
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLinkPage, LinksOverview, path_of};
@@ -67,15 +68,19 @@ pub trait RedirectsUser: PanelUser {
 }
 
 /// The application's resource of the website's posts, which the website serves at the plugin's
-/// post path, each at the slug of one of its fields: the plugin keeps a post's old link when a save
-/// of the resource changes that field, and lists them in its banner on the post's edit page. The
-/// application implements it for its resource, as `impl PostLinks for PostResource`.
+/// post path, each at an ending that follows one of its fields: the plugin keeps a post's old link
+/// when a save of the resource changes that field, and lists them in its banner on the post's edit
+/// page. The application implements it for its resource, as `impl PostLinks for PostResource`.
 pub trait PostLinks: Default + Send + Sync + 'static {
-    /// The field whose slug ends a post's link, such as `title`.
+    /// The field that a post's link follows, such as `title`.
     const TITLE_FIELD: &'static str;
 
-    /// The slugs of the posts that the website serves, which the redirects that lead nowhere miss.
-    fn slugs() -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
+    /// What follows the post path in the link of the post whose key is `id` once it is titled `title`,
+    /// such as its slug.
+    fn link_ending(id: i64, title: &str) -> impl Future<Output = laravel::Result<String>> + Send;
+
+    /// The endings of the links of every post, which the redirects that lead nowhere miss.
+    fn link_endings() -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
 
     /// The titles of the posts whose keys are `ids`, by key, which the list of the redirects shows
     /// beside the links that each post kept.
@@ -85,8 +90,8 @@ pub trait PostLinks: Default + Send + Sync + 'static {
 /// The plugin's settings, which the deploy sets.
 #[derive(Clone, Section)]
 pub struct RedirectsConfig {
-    /// Where the website serves a post, before its slug.
-    #[env("REDIRECTS_POST_PATH", default = "/posts/")]
+    /// Where the website serves a post, before its ending.
+    #[env("REDIRECTS_POST_PATH", default = "/read/")]
     pub post_path: String,
     /// The website's Search Console property, whose crawl errors list the links that readers no longer
     /// reach.
@@ -236,14 +241,14 @@ where
         let path = &config.post_path;
         if !path.starts_with('/') || !path.ends_with('/') || path.contains(['?', '#']) {
             return Err(laravel::Error::msg(format!(
-                "REDIRECTS_POST_PATH `{path}` isn't a path that ends before a post's slug, such as `/posts/`"
+                "REDIRECTS_POST_PATH `{path}` isn't a path that ends before a post's slug, such as `/read/`"
             )));
         }
         let panel_path = panel.path().trim_end_matches('/');
         if panel.domain().is_none() && path.starts_with(&format!("{panel_path}/")) {
             return Err(laravel::Error::msg(format!(
                 "REDIRECTS_POST_PATH `{path}` is under the panel's path `{}`, where the panel answers rather \
-                 than the website: choose a path outside it, such as `/posts/`",
+                 than the website: choose a path outside it, such as `/read/`",
                 panel.path(),
             )));
         }
@@ -256,7 +261,7 @@ where
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RedirectsNoticeProps {
-    /// Where the website serves a post, before its slug.
+    /// Where the website serves a post, before its ending.
     pub post_path: String,
     /// The old links of the post whose edit page it heads, oldest first, which still lead to it.
     pub old_links: Vec<String>,
@@ -326,12 +331,12 @@ pub async fn keep_old_post_links<R: PostLinks>(posts: Arc<str>, event: Event<Rec
     let Some(title) = event.change(R::TITLE_FIELD) else {
         return Ok(());
     };
-    let (Some(old), Some(new)) = (title.old.as_str(), title.new.as_str()) else {
+    let (Some(post_id), Some(old), Some(new)) = (event.key.as_i64(), title.old.as_str(), title.new.as_str()) else {
         return Ok(());
     };
-    let (from, to) = (post_link(old), post_link(new));
+    let (from, to) = (post_link::<R>(post_id, old).await?, post_link::<R>(post_id, new).await?);
     if from != to {
-        keep(event.key.as_i64(), &from, &to).await?;
+        keep(post_id, &from, &to).await?;
     }
     Ok(())
 }
@@ -342,27 +347,29 @@ pub async fn reserve_old_links<R: PostLinks>(posts: Arc<str>, event: Event<Recor
     if event.resource != *posts {
         return Ok(());
     }
-    match event.change(R::TITLE_FIELD).and_then(|title| title.new.as_str()) {
-        Some(title) => claim(event.key.as_i64(), &post_link(title)).await,
-        None => Ok(()),
-    }
+    let title = event.change(R::TITLE_FIELD).and_then(|title| title.new.as_str());
+    let (Some(post_id), Some(title)) = (event.key.as_i64(), title) else {
+        return Ok(());
+    };
+    claim(post_id, &post_link::<R>(post_id, title).await?).await
 }
 
-/// Where the website serves the post titled `title`.
-fn post_link(title: &str) -> String {
+/// Where the website serves the post `post_id` once it is titled `title`.
+async fn post_link<R: PostLinks>(post_id: i64, title: &str) -> laravel::Result<String> {
+    let ending = R::link_ending(post_id, title).await?;
     let config = laravel::config();
-    format!("{}{}", config.section::<RedirectsConfig>().post_path, title.slug())
+    Ok(format!("{}{ending}", config.section::<RedirectsConfig>().post_path))
 }
 
 /// Leads `from` to `to`: the links that led to `from` lead to `to` directly, so that a reader takes
 /// one redirect, and `to`, a live link again, leads nowhere else. An editor's redirect of `from`
 /// stays as the editor set it.
-async fn keep(post_id: Option<i64>, from: &str, to: &str) -> laravel::Result<()> {
+async fn keep(post_id: i64, from: &str, to: &str) -> laravel::Result<()> {
     claim(post_id, to).await?;
     update!(Redirect::query().filter(Redirect::to_path.eq(from)) { to_path: to }).await?;
     if !Redirect::query().filter(Redirect::from_path.eq(from)).exists().await? {
         create!(Redirect {
-            post_id,
+            post_id: Some(post_id),
             from_path: from,
             to_path: to,
             status: RedirectStatus::MovedPermanently,
@@ -375,11 +382,11 @@ async fn keep(post_id: Option<i64>, from: &str, to: &str) -> laravel::Result<()>
 /// Gives the post `post_id` the link `path`, which stops leading elsewhere when it is the post's own
 /// old link. Another post's old link, or an editor's redirect, refuses it: its readers would land on
 /// this post, and only an editor changes where a link leads.
-async fn claim(post_id: Option<i64>, path: &str) -> laravel::Result<()> {
+async fn claim(post_id: i64, path: &str) -> laravel::Result<()> {
     let Some(redirect) = Redirect::query().filter(Redirect::from_path.eq(path)).first().await? else {
         return Ok(());
     };
-    if redirect.post_id.is_none() || redirect.post_id != post_id {
+    if redirect.post_id != Some(post_id) {
         return Err(laravel::abort_with(
             409,
             lang::get!(

@@ -15,6 +15,7 @@ import (
 
 	"demo/admin"
 	"demo/models"
+	"redirects"
 )
 
 type page struct {
@@ -53,18 +54,21 @@ func Preview(r *web.Request) *web.Response {
 // /read/{publication}/{post:slug}, under the title's slug and the post's,
 // which the newsletter's stories link to, with the publisher's JSON-LD from
 // the publication's settings. A draft, a members' or private post, one
-// scheduled for later and one past its last day are not found.
+// scheduled for later and one past its last day are missing.
 func Show(r *web.Request) *web.Response {
 	publication, err := model.FromRoute[models.Publication](r)
+	if db.IsNotFound(err) {
+		return Missing(r)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	post, err := model.Query[models.Post]().WhereEq("publication_id", publication.ID).FromRoute(r)
+	if db.IsNotFound(err) || (err == nil && !post.IsPublic(date.Now(r))) {
+		return Missing(r)
+	}
 	if err != nil {
 		return web.Fail(err)
-	}
-	if !post.IsPublic(date.Now(r)) {
-		return web.Abort(http.StatusNotFound)
 	}
 	author, err := model.Find[models.User](r, post.UserID)
 	if err != nil && !db.IsNotFound(err) {
@@ -85,6 +89,20 @@ func Show(r *web.Request) *web.Response {
 		Title: post.Title, Excerpt: post.Excerpt, Author: author.Name, Publication: publication.Name, Content: template.HTML(content),
 		StructuredData: structuredData(publisher.StructuredData),
 	})
+}
+
+// Missing answers an address that the website has no page at: the redirect
+// that the Redirects plugin keeps of an old link, or a 404.
+func Missing(r *web.Request) *web.Response {
+	redirect, err := redirects.Answer(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if redirect == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return redirect
 }
 
 // structuredData returns the publisher's JSON-LD as a value, or nil for none.

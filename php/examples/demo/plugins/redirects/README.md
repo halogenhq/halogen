@@ -1,6 +1,6 @@
 # halogen/redirects
 
-A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. When the end of a post's link changes, the plugin saves the old link as a redirect to the new one. The plugin stores the redirects. Your website looks them up and answers with them.
+A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. When the end of a post's link changes, the plugin saves the old link as a redirect to the new one. Your website calls `Redirect::answer()` where it has no page, and the plugin gives it the redirect to answer with.
 
 This is [The Forge](../../README.md)'s own plugin, and an example of a plugin package with a model. It isn't on Packagist. It has the ID, schema version, settings and components of [the Rust crate](../../../../../rust/examples/demo/plugins/redirects/README.md) and [the Go module](../../../../../go/examples/demo/plugins/redirects/README.md). To write yours, see [Building a plugin](../../../../../docs/plugins/build-a-plugin.md).
 
@@ -44,6 +44,34 @@ return [
 ];
 ```
 
+Say how the link of a post ends, on that model:
+
+```php
+use Halogen\Redirects\HasLink;
+
+final class Post extends Model implements HasLink
+{
+    public function linkEnding(string $slug): string
+    {
+        return Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$slug}";
+    }
+
+    public static function linkEndings(): array
+    {
+        $links = [];
+        foreach (Publication::query()->get(['id', 'slug']) as $publication) {
+            foreach (self::query()->whereBelongsTo($publication)->get(['slug']) as $post) {
+                $links[] = "{$publication->slug}/{$post->slug}";
+            }
+        }
+
+        return $links;
+    }
+}
+```
+
+`linkEnding()` says what follows the post path in a post's link. The Forge serves a post at `/read/forge/a-headline`, so the ending holds the publication's slug too. `linkEndings()` lists the endings of all posts, which tells the plugin which redirects lead nowhere.
+
 Say who keeps the links, on your user:
 
 ```php
@@ -77,6 +105,28 @@ $panel->plugins([
 
 The plugin doesn't read your posts' titles. To show them in the list, add a column with `resourcesUsing()`, as The Forge does in `app/Providers/AdminPanelProvider.php`.
 
+## Answer the old links
+
+Laravel throws a `NotFoundHttpException` for an address without a route and for a post that isn't there. Call `answer()` from a render callback in `bootstrap/app.php`, which leaves out the paths of your panels:
+
+```php
+use Halogen\Redirects\Redirect;
+
+->withExceptions(function (Exceptions $exceptions): void {
+    $exceptions->render(fn (NotFoundHttpException $exception, Request $request): ?RedirectResponse => $request->isMethodCacheable() && ! $request->is('admin', 'admin/*', 'write', 'write/*')
+        ? Redirect::answer($request)
+        : null);
+})
+```
+
+Without a redirect, `answer()` returns `null` and Laravel shows its 404 page.
+
+- The redirect answers with its own status: 301, 302 or 308.
+- The reader's query string goes along. If the redirect's address has a query string, the reader's comes after it.
+- The plugin finds an old link with or without its trailing slash, and however its letters are encoded.
+- A page of your website wins, since you ask the plugin only where you have none.
+- A redirect that leads to itself, in a circle or to another website isn't followed.
+
 ## Constrain the posts' keys
 
 The plugin doesn't know your posts table, so its migration leaves `post_id` without a foreign key. Add the key in a migration of your own that sorts after the plugin's. The database then removes a deleted post's kept links and leaves the redirects that the editors wrote:
@@ -99,9 +149,9 @@ php artisan migrate
 
 | Key | Variable | Default | What it sets |
 |---|---|---|---|
-| `post_model` | | `null` | The model of your website's posts. The plugin needs it |
-| `slug` | | `slug` | The column whose value ends a post's link |
-| `post_path` | `REDIRECTS_POST_PATH` | `/posts/` | Where your website serves a post, before its slug. The application doesn't boot with a path that doesn't end before a slug |
+| `post_model` | | `null` | The model of your website's posts. The plugin needs it, and it implements `HasLink` |
+| `slug` | | `slug` | The column that a post's link follows |
+| `post_path` | `REDIRECTS_POST_PATH` | `/read/` | Where your website serves a post, before its ending. The application doesn't boot with a path that doesn't start and end with a slash |
 | `search_console_property` | `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The Search Console property that the editors' link opens |
 
 ## Development

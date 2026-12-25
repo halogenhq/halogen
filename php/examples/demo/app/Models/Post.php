@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\Stage;
 use App\Enums\Visibility;
+use Halogen\Redirects\HasLink;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
 /** @property string|null $search_vector On PostgreSQL alone, from a migration's SQL. */
-final class Post extends Model
+final class Post extends Model implements HasLink
 {
     protected static function booted(): void
     {
@@ -35,6 +36,24 @@ final class Post extends Model
             && $this->visibility === Visibility::Public
             && ($this->published_at === null || $this->published_at->isPast())
             && ($this->expires_on === null || $this->expires_on->endOfDay()->isFuture());
+    }
+
+    /** The website serves a post under the slug of its title. */
+    public function linkEnding(string $slug): string
+    {
+        return Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$slug}";
+    }
+
+    public static function linkEndings(): array
+    {
+        $links = [];
+        foreach (Publication::query()->get(['id', 'slug']) as $publication) {
+            foreach (self::query()->whereBelongsTo($publication)->get(['slug']) as $post) {
+                $links[] = "{$publication->slug}/{$post->slug}";
+            }
+        }
+
+        return $links;
     }
 
     /** @return BelongsTo<Publication, $this> */

@@ -1,6 +1,6 @@
 {
-    "/posts/an-old-headline": "/posts/mot-tieu-de-cu",
-    "/posts/the-new-headline": "/posts/tieu-de-moi",
+    "/read/forge/an-old-headline": "/read/forge/mot-tieu-de-cu",
+    "/read/forge/the-new-headline": "/read/forge/tieu-de-moi",
     "301 Moved Permanently": "301 Chuyển hướng vĩnh viễn",
     "301 unless the old link comes back": "301, trừ khi liên kết cũ được dùng lại",
     "302 Found": "302 Chuyển hướng tạm thời",
@@ -13,7 +13,7 @@
     "Check a link": "Kiểm tra liên kết",
     "Check a link to see where it leads": "Kiểm tra một liên kết để biết nó dẫn đến đâu",
     "Download the list": "Tải danh sách về",
-    "For example, https://theforge.example/posts/a-headline": "Ví dụ: https://theforge.example/posts/a-headline",
+    "For example, https://theforge.example/read/forge/a-headline": "Ví dụ: https://theforge.example/read/forge/a-headline",
     "Kept": "Lưu lúc",
     "Leads to": "Dẫn đến",
     "Link": "Liên kết",

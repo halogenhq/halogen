@@ -28,7 +28,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 				form.NewTextInput(&r.FromPath).
 					Label("Old link").
 					PrefixIcon(schema.IconLink).
-					Placeholder("/posts/an-old-headline").
+					Placeholder("/read/forge/an-old-headline").
 					Required().
 					MaxLength(512).
 					Unique().
@@ -40,10 +40,12 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 					}),
 				form.NewTextInput(&r.ToPath).
 					Label("Leads to").
-					Placeholder("/posts/the-new-headline").
+					Placeholder("/read/forge/the-new-headline").
 					Required().
 					MaxLength(512).
-					StartsWith("/"),
+					StartsWith("/").
+					// A browser reads these as another website's address.
+					DoesntStartWith("//", `/\`),
 				form.NewSelect(&r.Status).
 					Label("Redirect status").
 					EnumOptions(statuses...).

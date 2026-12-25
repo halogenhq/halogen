@@ -1,0 +1,74 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The website answers an address that it has no page at with the redirect that an editor keeps of it, in the redirect's status. The reader's query string goes along, and an old link is found however it's encoded and with a trailing slash. A page of the website wins over a redirect of its address. A redirect that leads to itself or in a circle answers 404, as an address without one does. The form refuses an address that a browser reads as another website's, and the panel answers its own addresses.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/rss" },
+            "response": { "status": 308, "redirect": "/feed" }
+        },
+        {
+            "request": { "method": "GET", "path": "/nowhere" },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/nowhere" },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/bài-cũ/", "to_path": "/style-guide?theme=dark#type", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/b%C3%A0i-c%C5%A9/", "query": { "utm_source": "mail" } },
+            "response": { "status": 302, "redirect": "/style-guide?theme=dark&utm_source=mail#type" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/style-guide", "to_path": "/login", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/style-guide" },
+            "response": { "status": 200 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/itself", "to_path": "/itself/?again=1", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/itself" },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/there", "to_path": "/back", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/back", "to_path": "/there", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/there" },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "json": { "from_path": "/offer", "to_path": "//elsewhere.example/offer", "status": "found" } },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "to_path": "$any" } } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "json": { "from_path": "/offer", "to_path": "/\\elsewhere.example/offer", "status": "found" } },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "to_path": "$any" } } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "json": { "from_path": "/offer", "to_path": "https://elsewhere.example/offer", "status": "found" } },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "to_path": "$any" } } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/website/redirects", "persona": "editor", "inertia": true, "from": "/admin/forge/website/redirects/create", "json": { "from_path": "/admin/forge/nowhere", "to_path": "/style-guide", "status": "found" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/nowhere", "persona": "editor" },
+            "response": { "status": 404, "headers": { "location": null } }
+        }
+    ]
+}

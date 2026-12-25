@@ -1,6 +1,6 @@
 # redirects
 
-A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. The plugin stores the redirects. Your website looks them up and answers with them.
+A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. Your website calls `redirects.Answer` where it has no page, and the plugin gives it the redirect to answer with.
 
 This is [The Forge](../../README.md)'s own plugin, and an example of a plugin module with a model. It isn't published: The Forge's `go.mod` replaces its path with this directory. It has the ID, schema version, settings and components of [the Rust crate](../../../../../rust/examples/demo/plugins/redirects/README.md). To write yours, see [Building a plugin](../../../../../docs/plugins/build-a-plugin.md).
 
@@ -25,17 +25,29 @@ func (u User) CanKeepLinks() bool { return u.Role.CanEdit() }
 func (u User) CanReadLinks() bool { return u.Role.CanEdit() || u.Role == RoleViewer }
 ```
 
-Say which field a post's link follows, how your website slugs a title, and which posts it serves:
+Say which field a post's link follows, how the link ends, and which links your website serves:
 
 ```go
 type postLinks struct{}
 
 func (postLinks) TitleField() string { return "title" }
 
-func (postLinks) Slug(title string) string { return models.Slug(title) }
+func (postLinks) LinkEnding(ctx context.Context, id int64, title string) (string, error) {
+	publication, err := db.Table("posts").Join("publications", "publications.id", "=", "posts.publication_id").
+		WhereEq("posts.id", id).Value[string](ctx, "publications.slug")
 
-func (postLinks) Slugs(ctx context.Context) ([]string, error) {
-	return model.Query[models.Post]().Pluck[string](ctx, "slug")
+	return publication + "/" + models.Slug(title), err
+}
+
+func (postLinks) LinkEndings(ctx context.Context) ([]string, error) {
+	posts, err := db.Table("posts").Join("publications", "publications.id", "=", "posts.publication_id").
+		Select("publications.slug as publication", "posts.slug as slug").Get[struct{ Publication, Slug string }](ctx)
+	endings := make([]string, len(posts))
+	for i, post := range posts {
+		endings[i] = post.Publication + "/" + post.Slug
+	}
+
+	return endings, err
 }
 
 func (postLinks) Titles(ctx context.Context, ids []int64) (map[int64]string, error) {
@@ -55,7 +67,7 @@ func (postLinks) Titles(ctx context.Context, ids []int64) (map[int64]string, err
 }
 ```
 
-`Slug` is your application's own rule, so a kept link is the one that the website serves. `str.Slug` splits a word where Laravel's `Str::slug` drops the character (LG14).
+`LinkEnding` says what follows the post path in a post's link. The Forge serves a post at `/read/forge/a-headline`, so the ending holds the publication's slug too. Slug the title as your application does, so that a kept link is the one that the website serves: `str.Slug` splits a word where Laravel's `Str::slug` drops the character (LG14). `LinkEndings` lists the endings of all posts, which tells the plugin which redirects lead nowhere.
 
 Then add the plugin to the panel, over the resource of the posts as the panel registers it:
 
@@ -74,6 +86,36 @@ The panel installs the plugin's settings, migration and listeners, once for the 
 A listener answers 409 to a title whose link is another post's old link or an editor's redirect. The save is rolled back if the panel's writes run in a transaction, as `DatabaseTransactions` makes them.
 
 The `redirects` table lives in your application's database, on PostgreSQL, MySQL, MariaDB or SQLite. The module imports no driver. Your application lists its own in `laravel.Options.Drivers`.
+
+## Answer the old links
+
+Call `Answer` from your fallback route, and from the page of a post when no post is there to show:
+
+```go
+func Missing(r *web.Request) *web.Response {
+	redirect, err := redirects.Answer(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if redirect == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return redirect
+}
+```
+
+```go
+route.Get("/read/{publication}/{post:slug}", posts.Show).Name("posts.show")
+route.Fallback(posts.Missing)
+```
+
+- The redirect answers with its own status: 301, 302 or 308.
+- The reader's query string goes along. If the redirect's address has a query string, the reader's comes after it.
+- The plugin finds an old link with or without its trailing slash, and however its letters are encoded.
+- A page of your website wins, since you ask the plugin only where you have none.
+- A redirect that leads to itself, in a circle or to another website isn't followed.
+- The panel answers its own addresses, and never with a redirect of the plugin.
 
 ## Constrain the posts' keys
 
@@ -97,7 +139,7 @@ laravel migrate
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `REDIRECTS_POST_PATH` | `/posts/` | Where your website serves a post, before its slug. The application doesn't start with a path that doesn't end before a slug, or with one under the panel's own path |
+| `REDIRECTS_POST_PATH` | `/read/` | Where your website serves a post, before its ending. The application doesn't start with a path that doesn't start and end with a slash, or with one under the panel's own path |
 | `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The Search Console property that the editors' link opens |
 
 The plugin reads them when it installs. Your code reads them with `laravel.ServicesOf[*redirects.Config]`. If two panels add the plugin, they share the settings of the first, and only its path is checked.

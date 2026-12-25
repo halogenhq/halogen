@@ -560,8 +560,8 @@ export const cards = (page: Page, name: string) => page.getByRole('list', { name
 export const redirectsNotice = (page: Page, withOldLinks = true) =>
     page.getByText(
         withOldLinks
-            ? /^Renamed posts keep their old \/posts\/ links\. This post's old links lead here: \/posts\/[a-z0-9-]+-first-look\.$/
-            : /^Renamed posts keep their old \/posts\/ links\./,
+            ? /^Renamed posts keep their old \/read\/ links\. This post's old links lead here: \/read\/forge\/[a-z0-9-]+-first-look\.$/
+            : /^Renamed posts keep their old \/read\/ links\./,
     );
 
 /**
