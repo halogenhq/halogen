@@ -115,6 +115,7 @@ A read-only table has no toolbar, so the page’s `actionStates` leave the toolb
 In a relation manager:
 
 - A row’s action asks its own policy, then the related record’s update. The first of them that refuses is the refusal that the row shows, as a tooltip, as a notification or by leaving the action out.
+- `DeleteAction` and `DeleteBulkAction` ask for no confirmation where the related resource keeps what it deletes, as in that resource’s own list.
 
 A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
 
