@@ -16,7 +16,6 @@ Upload images and files to the records of your [Halogen](https://halogenhq.dev) 
 
 | Laravel | Command | Setup |
 |---|---|---|
-| PHP | `composer require halogen/media-library` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-media-library` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-media-library/go` | [Guide](go/README.md) |
 
