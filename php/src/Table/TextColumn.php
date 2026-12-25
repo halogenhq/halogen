@@ -312,6 +312,7 @@ final class TextColumn extends Column
             action: $this->actionName ?? Absent::Property,
             default: $this->default ?? Absent::Property,
             description: $this->description?->name() ?? Absent::Property,
+            icons: $this->shownIcons($this->column),
             lazy: $this->isLazy ?: Absent::Property,
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,

@@ -19,7 +19,7 @@ use crate::model_column::{
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
-    TextSize, ValueColor, ValueLabel,
+    TextSize, ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
@@ -604,6 +604,24 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
+    /// Shows an icon with each value, as in `[(Status::Draft, Icon::Pencil)]`, or `Status::icons()` for a type
+    /// that implements [`HasIcon`](crate::HasIcon): in its [`badge`](Self::badge), or before a single value shown
+    /// as text. It wins over [`icon`](Self::icon), [`icon_with`](Self::icon_with) wins over it, and a later icon for
+    /// the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
+        for (value, icon) in icons {
+            let value = self.spec.column.value(value.into_mapped());
+            self.spec.builtin.icons.retain(|entry| entry.value != value);
+            self.spec.builtin.icons.push(ValueIcon { value, icon });
+        }
+        self
+    }
+
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
     /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
     /// without one shows as it is. A later label for the same value replaces the earlier one.
@@ -905,7 +923,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows the icon that `icon` gives each record before its value, in place of
-    /// [`icon`](Self::icon)'s, as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
+    /// [`icons`](Self::icons) and [`icon`](Self::icon), as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
     /// The list runs it on the server, for each row.
     pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
     where

@@ -2313,6 +2313,33 @@ fn sparkline_column() -> Vec<Built> {
     )]
 }
 
+fn text_column_icons() -> Vec<Built> {
+    vec![Built::table(
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title),
+                TextColumn::new(Post::status)
+                    .badge()
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .colors([
+                        ("draft".to_owned(), Color::Gray),
+                        ("published".to_owned(), Color::Success),
+                    ])
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ]),
+                TextColumn::new(Post::tags)
+                    .badge()
+                    .icons([("rust".to_owned(), Icon::Code)]),
+                TextColumn::new(Post::reading_time)
+                    .icon(Icon::Clock)
+                    .icons([(7, Icon::Zap)]),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn icon_column_labels() -> Vec<Built> {
     vec![Built::table(
         Table::<Post>::new()
@@ -3706,6 +3733,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("infolist-section-actions", infolist_section_actions),
         ("entry-presentation", entry_presentation),
         ("text-column", text_column),
+        ("text-column-icons", text_column_icons),
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
