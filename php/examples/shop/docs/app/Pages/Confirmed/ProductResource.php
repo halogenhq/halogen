@@ -51,6 +51,7 @@ final class ProductResource extends Resource
     // #endregion resources/editing-records/message
 
     // #region resources/pages/edit-page-3
+    #[\Override]
     public function savedNotification(Model $product, Notification $notification): Notification
     {
         return self::saved($product->name, $product->status === ProductStatus::Active);

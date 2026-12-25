@@ -27,6 +27,7 @@ final class OrderResource extends Resource
     }
 
     // An order that left the warehouse stays on the books.
+    #[\Override]
     public function beforeDelete(Model $order): void
     {
         if (! $order->status->isOpen()) {

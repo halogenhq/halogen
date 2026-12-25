@@ -184,6 +184,7 @@ class OrderResource extends Resource
     // #endregion integrations/resource-access/orders
 
     // #region forms/field-basics/hidden-1
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return [...$attributes, 'user_id' => Auth::id()];

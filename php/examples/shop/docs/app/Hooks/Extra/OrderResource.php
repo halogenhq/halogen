@@ -54,6 +54,7 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function onInputs(Model $order, #[SensitiveParameter] array $inputs): void
     {
         if ($order->wasRecentlyCreated && ($inputs['send_confirmation'] ?? false)) {
