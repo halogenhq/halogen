@@ -1,5 +1,5 @@
 import {
-    hasActiveChild,
+    activeItem,
     isWriting,
     keepSame,
     matches,
@@ -81,14 +81,15 @@ export function useNavLinks(): { url: ComputedRef<string>; links: ComputedRef<Li
         kept.set(link.url, same);
         return same;
     };
+    const current = computed(() => activeItem(panel.value.navigation ?? [], url.value));
     const link = (item: NavigationItem): NavLink => {
-        const active = matches(item.activePattern, url.value);
+        const active = item === current.value;
         return keep({
             url: item.url,
             label: item.label,
             icon: (active && item.activeIcon) || item.icon,
             active,
-            childActive: hasActiveChild(item, url.value),
+            childActive: (item.children ?? []).some((child) => child === current.value),
             badge: badges.value[item.url],
             newTab: item.openUrlInNewTab,
             children: (item.children ?? []).map(link),

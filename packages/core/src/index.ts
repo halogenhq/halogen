@@ -130,11 +130,11 @@ export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
 export {
+    activeItem,
     type NavigationPlace,
     navigationPlace,
     recordCrumb,
     matches,
-    hasActiveChild,
     navigationItems,
     mostUrgentBadge,
     backCrumb,
