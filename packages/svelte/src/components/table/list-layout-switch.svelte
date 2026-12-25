@@ -10,9 +10,6 @@
 
     const ROWS = 'rows';
 
-    // Its tooltip renders after it, which would keep the registry's group from rounding the last segment.
-    const SEGMENT = 'w-8 last-of-type:rounded-e-lg!';
-
     let {
         table,
         compact = false,
@@ -54,7 +51,7 @@
             {#if compact}
                 <NameTip name={choice.label}>
                     {#snippet render({ props })}
-                        <Segment class={SEGMENT} value={choice.value} {...props}>
+                        <Segment class="w-8" value={choice.value} {...props}>
                             <choice.icon aria-hidden="true" />
                         </Segment>
                     {/snippet}

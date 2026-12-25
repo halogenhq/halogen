@@ -8,9 +8,6 @@ import { useTranslator } from '@/lib/i18n';
 
 const ROWS = 'rows';
 
-// Its tooltip renders after it, which would keep the registry's group from rounding the last segment.
-const SEGMENT = 'w-8 last-of-type:rounded-e-lg!';
-
 type Props = {
     table: Pick<Table, 'board' | 'calendar'>;
     // None for the rows.
@@ -47,7 +44,7 @@ export function ListLayoutSwitch({ table, layout, onLayout, compact = false }: P
             >
                 {choices.map(({ value, label, icon: LayoutIcon }) =>
                     compact ? (
-                        <NameTip key={value} name={label} render={<Segment value={value} className={SEGMENT} />}>
+                        <NameTip key={value} name={label} render={<Segment value={value} className="w-8" />}>
                             <LayoutIcon aria-hidden="true" />
                         </NameTip>
                     ) : (

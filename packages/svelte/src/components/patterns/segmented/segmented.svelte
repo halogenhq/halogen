@@ -3,12 +3,17 @@
     import type { SvelteHTMLElements } from 'svelte/elements';
     import { ToggleGroup } from '@/components/ui/toggle-group';
     import type { ToggleVariants } from '@/components/ui/toggle';
+    import { cn } from '@/lib/cn';
+
+    // A segment's tooltip renders after it, which would keep the registry's group from rounding the last one.
+    const ROUND_END = '[&>button:last-of-type]:rounded-e-lg!';
 
     // One of a set, as joined buttons: what a list shows, not a value that a form holds, whose edge is a field's.
     let {
         value = $bindable(),
         onValueChange,
         children,
+        class: className,
         ...props
     }: Omit<SvelteHTMLElements['div'], 'children'> & {
         size?: ToggleVariants['size'];
@@ -27,6 +32,7 @@
 <ToggleGroup
     {...props}
     {children}
+    class={cn(ROUND_END, className)}
     variant="outline"
     spacing={0}
     deselectable={false}
