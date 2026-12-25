@@ -1,0 +1,3 @@
+kind: Added
+body: 'PHP: `halogen:install` offers to install Larastan and writes the settings that PHPStan needs to check your columns. On your own machine, `halogen:doctor` says what is missing.'
+time: 2026-12-26T12:00:00.000000+07:00

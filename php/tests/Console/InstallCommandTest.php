@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Halogen\Panel;
 use Halogen\Panels;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Support\Composer;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
+use Mockery\MockInterface;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -47,7 +51,7 @@ it('writes a bell, and the migration of its table once', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--notifications' => true])->expectsOutputToContain('The migration of the [notifications] table created.')->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--notifications' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->databaseNotifications()\n            ->resources([")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->databaseNotifications()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
@@ -69,7 +73,7 @@ it('keeps the views of a list, and writes the migration of their table once', fu
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('The migration of the [saved_views] table created.')->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->savedViews()\n            ->resources([")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->savedViews()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_saved_views_table.php')))->toHaveCount(1);
 });
 
@@ -80,7 +84,7 @@ it('publishes the tables of the activity log, the discussions and the drafts', f
         ->expectsOutputToContain('The migrations for --collaboration published.')
         ->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->collaborationDrafts()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_halogen_activity_log_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_discussion_messages_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_collaboration_drafts_table.php')))->toHaveCount(1)
@@ -90,7 +94,7 @@ it('publishes the tables of the activity log, the discussions and the drafts', f
 it('publishes the tables of the access tokens and of OAuth', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--ai' => true])->expectsOutputToContain('The migrations for --ai published.')->assertSuccessful();
 
-    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->accessTokens()\n            ->resources([")
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->accessTokens()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_halogen_access_tokens_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_oauth_tables.php')))->toHaveCount(1);
 });
@@ -99,7 +103,7 @@ it('gives the panel an assistant, whose screens the users keep', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--assistant' => true])->expectsOutputToContain('The migrations for --assistant published.')->assertSuccessful();
 
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("use Halogen\Assistant\Assistant;\nuse Halogen\Panel;")
-        ->toContain("->assistant(Assistant::make()->provider(config()->string('ai.default')))\n            ->screens()\n            ->resources([")
+        ->toContain("->assistant(Assistant::make()->provider(config()->string('ai.default')))\n            ->screens()\n            ->discover(")
         ->and(File::glob(database_path('migrations/*_create_halogen_conversations_tables.php')))->toHaveCount(1);
 });
 
@@ -114,6 +118,70 @@ it('keeps the files that exist', function () {
         ->assertSuccessful();
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe('mine')
         ->and(File::exists(base_path('phpstan.neon')))->toBeFalse();
+});
+
+/** Composer without Larastan, whose install succeeds or fails. */
+function withoutLarastan(bool $installs = true): MockInterface
+{
+    $composer = Mockery::mock(Composer::class);
+    $composer->allows(['hasPackage' => false, 'requirePackages' => $installs]);
+    app()->instance('composer', $composer);
+
+    return $composer;
+}
+
+it('offers to install what PHPStan reads the columns with, and writes its settings', function () {
+    $composer = withoutLarastan();
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
+        ->expectsConfirmation('Install Larastan, so that PHPStan checks the name and the type of each column?', 'yes')
+        ->assertSuccessful();
+
+    $composer->shouldHaveReceived('requirePackages')->withArgs(fn (array $packages, bool $dev): bool => $packages === ['larastan/larastan'] && $dev)->once();
+    expect(File::get(base_path('phpstan.neon')))->toContain('parseModelCastsMethod: true');
+});
+
+it('names the command that installs it to whoever declines, and where nobody answers', function () {
+    $composer = withoutLarastan();
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
+        ->expectsConfirmation('Install Larastan, so that PHPStan checks the name and the type of each column?', 'no')
+        ->expectsOutputToContain('composer require --dev larastan/larastan')
+        ->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--no-interaction' => true])
+        ->expectsOutputToContain('composer require --dev larastan/larastan')
+        ->assertSuccessful();
+
+    $composer->shouldNotHaveReceived('requirePackages');
+    expect(File::exists(base_path('phpstan.neon')))->toBeFalse();
+});
+
+it('goes on when Composer fails', function () {
+    withoutLarastan(installs: false);
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
+        ->expectsConfirmation('Install Larastan, so that PHPStan checks the name and the type of each column?', 'yes')
+        ->expectsOutputToContain('composer require --dev larastan/larastan')
+        ->expectsOutputToContain('Admin is at [/admin].')
+        ->assertSuccessful();
+
+    expect(File::exists(base_path('phpstan.neon')))->toBeFalse();
+});
+
+it("tells a developer what PHPStan's settings lack, which fails no release", function () {
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open')->definition());
+    $doctor = function (): string {
+        expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0);
+
+        return Artisan::output();
+    };
+    File::put(base_path('phpstan.neon'), "parameters:\n    level: 4\n");
+    expect($doctor())->not->toContain('PHPStan');
+
+    app()->detectEnvironment(fn (): string => 'local');
+    expect($doctor())->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true');
+    File::put(base_path('phpstan.neon'), "parameters:\n    level: max\n    parseModelCastsMethod: true\n");
+    expect($doctor())->not->toContain('PHPStan');
+    withoutLarastan();
+    expect($doctor())->toContain('composer require --dev larastan/larastan');
+    app()->detectEnvironment(fn (): string => 'testing');
 });
 
 it('asks for the renderer, and refuses what is none', function () {

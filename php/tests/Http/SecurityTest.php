@@ -236,9 +236,10 @@ describe('the uploads that wait', function () {
 
     it('may be on a public disk where the panel says so', function () {
         config(['filesystems.disks.public.visibility' => 'public']);
-        $check = fn (bool $allows) => app(Declarations::class)->check([new PaperResource, new BinderResource], filesDisk: 'public', allowsPublicDisk: $allows);
-        expect(fn () => $check(false))->toThrow(InvalidDeclarations::class, 'a public disk');
-        $check(true);
+        $desk = Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->filesDisk('public');
+        $check = fn (Panel $panel) => app(Declarations::class)->check([new PaperResource, new BinderResource], $panel->definition());
+        expect(fn () => $check($desk))->toThrow(InvalidDeclarations::class, 'a public disk');
+        $check($desk->allowPublicFilesDisk());
 
         vault(fn (Panel $panel) => $panel->filesDisk('public')->allowPublicFilesDisk());
         actingAs(user('editor'));

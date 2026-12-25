@@ -144,7 +144,7 @@ Widgets load after the page by default. If one is quick to read, send it with th
 ## Caching the panel's files
 
 :::php
-PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release. Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
+PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release, such as the list of resources and pages that the panel [discovers](../panels/index.md#adding-pages-to-a-panel). Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
 
 Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request. [Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory. The panel runs on it without a change.
 :::

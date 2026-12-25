@@ -1,0 +1,3 @@
+kind: Added
+body: 'PHP: `discover(app_path(''Admin''))` adds every resource, page and dashboard of a directory to the panel. The installer writes it into the panel of a fresh install, and `halogen:cache` stores what it finds. `resources` and `pages` work as before.'
+time: 2026-12-26T11:00:00.000000+07:00

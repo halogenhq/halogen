@@ -44,6 +44,7 @@ final class OrderResource extends Resource
     }
 
     // #region users-and-access/authorization/field-authorization-4
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return [...$attributes, 'placed_at' => now()];

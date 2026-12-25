@@ -59,6 +59,7 @@ These methods decide what your team finds in the panel:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Resources](../resources/index.md#registering-the-resource) | `resource` | `Resources` | `resources` | Add the lists of your records. |
+| [Every class of a directory](../panels/index.md#adding-pages-to-a-panel) | | | `discover` | Add the resources, pages and dashboards that a directory holds. |
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configured_resource` | `Resources` | `resources` | Add a resource again with other settings. |
 | [All resources](../resources/listing-records.md#extend-several-lists) | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add a column or an action to every list. |
 | [Pages](../panels/index.md#adding-pages-to-a-panel) | `page` | `Pages` | `pages` | Add a page made of Halogen's components. |

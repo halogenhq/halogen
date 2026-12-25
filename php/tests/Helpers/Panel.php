@@ -6,8 +6,10 @@ use Halogen\Declarations;
 use Halogen\Http\AssetModules;
 use Halogen\Http\Bundle;
 use Halogen\InvalidDeclarations;
+use Halogen\Panel;
 use Halogen\Panels;
 use Halogen\Tests\Contract\Contract;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Http\Request;
@@ -127,7 +129,7 @@ function keysOf(Post ...$posts): array
 function faults(array $resources, ?string $tenants = Publication::class): string
 {
     try {
-        app(Declarations::class)->check($resources, $tenants);
+        app(Declarations::class)->check($resources, $tenants === null ? null : Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->tenant($tenants)->definition());
     } catch (InvalidDeclarations $invalid) {
         return $invalid->getMessage();
     }
