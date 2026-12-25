@@ -92,11 +92,13 @@ async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> la
     Ok(())
 }
 
-// Every Spatie package's provider is one type, which laravel-rust registers once among the providers that others add.
+struct OtherPackage;
+
+// laravel-rust registers a provider that another adds once for each type.
 fn beside_another_spatie_package() -> Application {
     configure(panel(MediaLibraryPlugin::default()))
         .with_providers(|providers| {
-            providers.add(spatie_package_tools::Package::new("other"));
+            providers.add(spatie_package_tools::Package::<OtherPackage>::new("other"));
         })
         .create()
 }
