@@ -97,6 +97,8 @@ import (
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	fileentry "shop/docs/infolists/file-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
+	colorentry "shop/docs/infolists/icon-entry/colors/admin"
+	imageentry "shop/docs/infolists/icon-entry/photos/admin"
 	infolistsindex "shop/docs/infolists/index/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	textentry "shop/docs/infolists/text-entry/admin"
@@ -522,13 +524,13 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/5":                                    productInfolist(iconentry.StarredInfolist),
 	"infolists/icon-entry/6":                                    productInfolist(iconentry.InfoFeaturedInfolist),
 	"infolists/icon-entry/7":                                    productInfolist(iconentry.RedCrossInfolist),
-	"infolists/icon-entry/8":                                    orderInfolist(iconentry.OrderStatusInfolist),
+	"infolists/icon-entry/8":                                    func() resource { return iconentry.Orders() },
 	"infolists/icon-entry/9":                                    productInfolist(iconentry.FeaturedIconInfolist),
 	"infolists/icon-entry/10":                                   productInfolist(iconentry.MediumFeaturedInfolist),
 	"infolists/icon-entry/11":                                   customerInfolist(iconentry.ContactChannelsInfolist),
 	"infolists/icon-entry/image-entry-1":                        productInfolist(iconentry.PhotosInfolist),
 	"infolists/icon-entry/image-entry-4":                        productInfolist(iconentry.CoverInfolist),
-	"infolists/icon-entry/image-entry-5":                        productInfolist(iconentry.StoredPhotosInfolist),
+	"infolists/icon-entry/image-entry-5":                        func() resource { return imageentry.Products() },
 	"infolists/icon-entry/image-entry-7":                        productInfolist(iconentry.FallbackPhotoInfolist),
 	"infolists/icon-entry/image-entry-8":                        productInfolist(iconentry.RingedPhotosInfolist),
 	"infolists/image-entry/circular":                            productInfolist(iconentry.RoundPhotosInfolist),
@@ -536,14 +538,14 @@ var scenes = map[string]func() resource{
 	"infolists/image-entry/square":                              productInfolist(iconentry.SquarePhotosInfolist),
 	"infolists/image-entry/width":                               productInfolist(iconentry.WidePhotosInfolist),
 	"infolists/image-entry/wrap":                                productInfolist(iconentry.WrappedPhotosInfolist),
-	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
+	"infolists/icon-entry/color-entry-1":                        func() resource { return colorentry.Products() },
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
 	"infolists/icon-entry/stored":                               categoryInfolist(iconentry.ShelfIconInfolist),
 	"infolists/image-entry/openable":                            productInfolist(iconentry.OpenablePhotosInfolist),
-	"infolists/file-entry/manual":                               productInfolist(fileentry.ManualInfolist),
+	"infolists/file-entry/manual":                               func() resource { return fileentry.Products() },
 	"infolists/file-entry/list":                                 productInfolist(fileentry.PhotosInfolist),
 	"infolists/file-entry/file-names":                           productInfolist(fileentry.NamedManualInfolist),
-	"infolists/sparkline-entry/1":                               customerInfolist(iconentry.OrdersPerMonthInfolist),
+	"infolists/sparkline-entry/1":                               func() resource { return iconentry.Customers() },
 	"infolists/sparkline-entry/days":                            customerInfolist(iconentry.OrdersPerDayInfolist),
 	"infolists/sparkline-entry/sum":                             customerInfolist(iconentry.SpentPerMonthInfolist),
 	"infolists/sparkline-entry/color":                           customerInfolist(iconentry.GreenOrdersInfolist),
@@ -555,7 +557,7 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/progress-entry-6":                     customerInfolist(iconentry.LoyaltyInfolist),
 	"infolists/icon-entry/progress-entry-7":                     customerInfolist(iconentry.SpentInfolist),
 	"infolists/color-and-progress-entries/lower-is-better":      productInfolist(iconentry.MarginWarningInfolist),
-	"infolists/icon-entry/code-entry-1":                         productInfolist(iconentry.StructuredDataInfolist),
+	"infolists/icon-entry/code-entry-1":                         func() resource { return iconentry.Products() },
 	"infolists/code-and-key-value-entries/copyable":             productInfolist(iconentry.CopyableStructuredDataInfolist),
 	"infolists/icon-entry/key-value-entry-1":                    productInfolist(iconentry.SpecificationsInfolist),
 	"infolists/icon-entry/key-value-entry-4":                    productInfolist(iconentry.DetailedSpecificationsInfolist),
@@ -592,7 +594,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/32":                                   productInfolist(textentry.DescriptionInfolist),
 	"infolists/text-entry/attachments":                          productInfolist(textentry.IllustratedDescriptionInfolist),
 	"infolists/text-entry/33":                                   productInfolist(textentry.CategoryInfolist),
-	"infolists/text-entry/1":                                    customerInfolist(textentry.NameInfolist),
+	"infolists/text-entry/1":                                    func() resource { return textentry.Customers() },
 	"infolists/text-entry/without-wrap":                         orderInfolist(textentry.OneLineNotesInfolist),
 	"infolists/text-entry/clock-time":                           orderInfolist(textentry.DeliverAfterInfolist),
 	"infolists/text-entry/since":                                orderInfolist(textentry.PlacedAgoInfolist),

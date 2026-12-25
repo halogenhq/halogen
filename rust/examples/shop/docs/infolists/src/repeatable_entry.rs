@@ -1,14 +1,33 @@
 //! The samples of docs/infolists/repeatable-entry.md.
 
 pub mod addresses {
-    use crate::models::*;
-    use halogen::entries::*;
     //#region infolists/repeatable-entry/addresses
-    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((RepeatableEntry::new(Customer::addresses).schema((
-            TextEntry::new(Address::label),
-            TextEntry::new(Address::street),
-        )),))
+    use halogen::entries::{Infolist, RepeatableEntry, TextEntry};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Address, Customer, CustomerPolicy};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required(),))
+        }
+
+        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+            infolist.components((RepeatableEntry::new(Customer::addresses).schema((
+                TextEntry::new(Address::label),
+                TextEntry::new(Address::street),
+            )),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name),))
+        }
     }
     //#endregion infolists/repeatable-entry/addresses
 }

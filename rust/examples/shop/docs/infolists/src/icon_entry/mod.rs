@@ -8,19 +8,36 @@ pub mod progress_entry;
 pub mod sparkline_entry;
 
 pub mod icons {
-    use crate::models::*;
-    use halogen::entries::*;
+    //#region infolists/icon-entry/8
+    use halogen::entries::{IconEntry, Infolist};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
     use halogen::{HasColor, HasIcon, HasOptions};
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
-            //#region infolists/icon-entry/8
-            IconEntry::new(Order::status)
+
+    use crate::models::{Order, OrderPolicy, OrderStatus};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+            infolist.components((IconEntry::new(Order::status)
                 .icons(OrderStatus::icons())
                 .colors(OrderStatus::colors())
-                .labels(OrderStatus::options()),
-            //#endregion infolists/icon-entry/8
-        ))
+                .labels(OrderStatus::options()),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
     }
+    //#endregion infolists/icon-entry/8
 }
 
 pub mod usage {

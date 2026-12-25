@@ -20,9 +20,9 @@ An icon entry shows an icon beside the meaning of a value. For example, an order
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A truck in the primary color beside Shipped."'}
 
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/order_resource.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/infolists/icon-entry.php#infolists/icon-entry/8]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/IconEntry/OrderResource.php#infolists/icon-entry/8]{meta='title="app/Admin/OrderResource.php"'}
 
 The :rust[`icons`]:go[`Icons`]:php[`icons`], :rust[`colors`]:go[`Colors`]:php[`colors`] and :rust[`labels`]:go[`Labels`]:php[`labels`] methods each take :rust[pairs of a value and what to show for it]:go[pairs of a value and what to show for it]:php[an array of what to show, with the values as keys]. :rust[Here, all three come from the `OrderStatus` enum.]:go[If the values are an enum's, as here, `EnumIcons`, `EnumColors` and `EnumLabels` read all three from the enum's own methods.]:php[Here, all three come from the `OrderStatus` enum.]
 

@@ -23,9 +23,9 @@ Pass a field that holds one color or a list to :rust[`ColorEntry::new`]:go[`entr
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/icon-entry/color-entry-1]{meta='title="src/admin/resources/products.rs" preview="Three swatches, each beside its hex code."'}
 
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/color_entry.go#infolists/icon-entry/color-entry-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/infolists/icon-entry/colors/admin/resource.go#infolists/icon-entry/color-entry-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/color-entry-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/ColorAndProgressEntries/ProductResource.php#infolists/icon-entry/color-entry-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Each color is text such as `#1d4ed8`. The entry shows this code beside the swatch, so your team can tell similar shades apart.
 
