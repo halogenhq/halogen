@@ -21,7 +21,7 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth, formPageWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { LockIcon } from '@lucide/vue';
 import { computed, h, provide, shallowRef, type FunctionalComponent } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
@@ -50,6 +50,7 @@ import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { discussionControl } from '@/lib/record-header';
 import { suspended } from '@/lib/suspended';
+import { useIsBelow } from '@/lib/use-breakpoint';
 import { useFormStatus } from '@/lib/use-form-status';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
@@ -147,8 +148,12 @@ const hasAside = computed(() =>
     components.value.some((component) => isBuiltin(component) && component.component === 'Section' && component.aside),
 );
 // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
-// the column of the cards under it.
-const hasFormCard = computed(() => isProfile && !!endpoint.value && !hasAside.value && !wizard.value);
+// the column of the cards under it. So is any other form of one card, whose button a phone's bar holds instead.
+const phone = useIsBelow('sm');
+const hasFormCard = computed(
+    () => !!endpoint.value && !wizard.value && (isProfile ? !hasAside.value : isOneCard(page.form, operation.value)),
+);
+const hasFooter = computed(() => hasFormCard.value && (isProfile || !phone.value));
 
 const save = shallowRef<HTMLElement | null>(null);
 const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
@@ -157,7 +162,7 @@ const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
         SubmitButton,
         {
             ref: (drawn) => void (save.value = elementOf(drawn as Element | null)),
-            size: hasFormCard.value ? 'default' : 'lg',
+            size: hasFooter.value ? 'default' : 'lg',
             pending: saving.value,
         },
         () => label ?? page.submitLabel ?? t('resources.form.save'),
@@ -230,10 +235,10 @@ function submit() {
                         <AlertDescription>{{ page.submitDenial }}</AlertDescription>
                     </Alert>
                     <RenderHook hook="formStart" />
-                    <div v-if="hasFormCard" :class="ASIDE_COLUMN">
+                    <div v-if="hasFormCard" :class="isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)">
                         <FormCard>
                             <Fields />
-                            <template #footer>
+                            <template v-if="hasFooter" #footer>
                                 <Submit />
                                 <Status />
                             </template>
@@ -242,7 +247,7 @@ function submit() {
                     <Fields v-else />
                     <RenderHook hook="formEnd" />
                     <FormActionsBar
-                        v-if="endpoint && !hasFormCard && !wizard"
+                        v-if="endpoint && !hasFooter && !wizard"
                         sticky
                         :class="cn(cardsWidth(components, operation), hasAside && ASIDE_COLUMN)"
                     >

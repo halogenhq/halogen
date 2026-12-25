@@ -74,6 +74,7 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 - **`form-renders.test.tsx`** counts what a letter, an error and a write draw. A part that draws with every keystroke fails it.
 - **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws, those in a lazy layout included: as the page resolves, as the user reaches for an action, and as a form mounts that neither knew of.
 - **A placeholder** has the size of what it stands for.
+- **The form's buttons** stand in `FormActionsBar`, docked at the window's end. A form of one card (`isOneCard` of `./page-cards`) holds them in the footer of `FormCard`: a page's but on a phone, and a resource's once it turns the docked bar off. A wizard's use the bar, docked on a phone alone.
 - **`pageCards`** puts each section on its own and the components between them in one card, on forms and infolists. A form's cards keep `max-w-form`, but one that `fills`: cards beside an aside, or a card of lists and editors alone. A form's own `maxWidth` wins, through `formWidth`.
 - **`grid.ts`** turns a schema's columns into container-sized tracks.
 - **Labels** beside their controls, fused groups and tables of fields are CSS of `fields.css` and `fused-group.css` over the same markup.

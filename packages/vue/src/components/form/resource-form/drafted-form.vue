@@ -21,7 +21,7 @@ import {
     type FormValues,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
-import { cardsWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/vue3';
 import { computed, h, provide, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
 import FormActionsBar from '@/components/form/form-actions-bar.vue';
@@ -32,6 +32,7 @@ import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import PanelLink from '@/components/panel-link.vue';
 import Banner from '@/components/patterns/banner.vue';
 import { Button } from '@/components/patterns/button';
+import FormCard from '@/components/patterns/form-card.vue';
 import { LIVE_FIELDS, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import RecordChangedBanner from '@/components/record-changed-banner.vue';
 import { RenderHook } from '@/components/render-hook';
@@ -51,6 +52,11 @@ import SubmitButtons, { ANOTHER } from './submit-buttons.vue';
 const {
     resource,
     record,
+    optionLabels,
+    fileUrls,
+    downloadUrls,
+    fileDetails,
+    entryUrls,
     formActions = {},
     draft,
     draftKey,
@@ -142,6 +148,10 @@ let focused: Element | null = null;
 // The button that sent the last save.
 const submitter = shallowRef<HTMLElement | null>(null);
 const wizard = computed(() => hasWizard(resource.form.components));
+const operation = computed(() => (record ? 'edit' : 'create'));
+const oneCard = computed(
+    () => !wizard.value && !resource.formActionsAreSticky && isOneCard(resource.form, operation.value),
+);
 
 useKeyBindings(() =>
     wizard.value || locked.value
@@ -162,7 +172,7 @@ const sending = computed(() => {
     if (!processing.value || autosave.value === 'saving') return null;
     return submitter.value?.getAttribute('name') === ANOTHER ? 'another' : 'save';
 });
-const size = computed(() => (wizard.value ? 'default' : 'lg'));
+const size = computed(() => (wizard.value || oneCard.value ? 'default' : 'lg'));
 
 const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
     locked.value
@@ -205,6 +215,24 @@ provide(WizardActions, {
     submit: (label) => h(Submit, { label }),
     cancel: () => [h(Cancel), h(Status)],
 });
+
+const Fields: FunctionalComponent = () =>
+    h(FormRenderer, {
+        store,
+        resourceUrl: base.value,
+        optionLabels,
+        entryUrls,
+        columns: resource.form.columns,
+        recordKey: key.value,
+        files: {
+            target: { resource: resource.slug, record: key.value },
+            urls: fileUrls,
+            downloadUrls,
+            details: fileDetails,
+        },
+        tableOfContents: resource.form.tableOfContents,
+        fillsPage: true,
+    });
 
 function retry() {
     // The button goes with the failure.
@@ -276,27 +304,18 @@ function collaborativeFields(components: Component[]): string[] {
                 </template>
             </Banner>
             <RenderHook hook="formStart" />
-            <FormRenderer
-                :store="store"
-                :resource-url="base"
-                :option-labels="optionLabels"
-                :entry-urls="entryUrls"
-                :columns="resource.form.columns"
-                :record-key="key"
-                :files="{
-                    target: { resource: resource.slug, record: key },
-                    urls: fileUrls,
-                    downloadUrls,
-                    details: fileDetails,
-                }"
-                :table-of-contents="resource.form.tableOfContents"
-                fills-page
-            />
+            <div v-if="oneCard" :class="cardsWidth(resource.form.components, operation)">
+                <FormCard>
+                    <Fields />
+                    <template #footer><Submit /><Cancel /><Status /></template>
+                </FormCard>
+            </div>
+            <Fields v-else />
             <RenderHook hook="formEnd" />
             <FormActionsBar
-                v-if="!wizard"
+                v-if="!wizard && !oneCard"
                 :sticky="!!resource.formActionsAreSticky"
-                :class="cardsWidth(resource.form.components, record ? 'edit' : 'create')"
+                :class="cardsWidth(resource.form.components, operation)"
             >
                 <Submit />
                 <Cancel />
