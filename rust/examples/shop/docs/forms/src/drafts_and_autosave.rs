@@ -25,7 +25,7 @@ pub mod save_anywhere_long_form {
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name).searchable(),))
+            table.columns([TextColumn::new(Category::name).searchable()])
         }
     }
     //#endregion forms/drafts-and-autosave/1
@@ -71,7 +71,7 @@ pub mod autosave_edit_page {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion forms/drafts-and-autosave/3

@@ -429,7 +429,7 @@ pub(crate) struct FiltersForm {
 /// A grid of some of a table's filters in its filters form, in columns of its own:
 ///
 /// ```ignore
-/// table.filters_form_schema((FiltersGrid::new(6).filters(["stage", "author", "category", "tags", "featured", "created_at"]),))
+/// table.filters_form_schema([FiltersGrid::new(6).filters(["stage", "author", "category", "tags", "featured", "created_at"])])
 /// ```
 #[derive(Debug, Clone)]
 pub struct FiltersGrid {
@@ -538,7 +538,8 @@ impl FiltersFormPart for FiltersSection {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of filters form parts",
     label = "expected a tuple, array or `Vec` of `FiltersGrid`s and `FiltersSection`s",
-    note = "write the parts as a tuple to mix them: `(FiltersSection::new(\"Audience\").filters([..]), FiltersGrid::new(2).filters([..]))`"
+    note = "write the parts as a tuple to mix them: `(FiltersSection::new(\"Audience\").filters([..]), \
+            FiltersGrid::new(2).filters([..]))`"
 )]
 pub trait IntoFiltersFormParts {
     /// The parts, in order.

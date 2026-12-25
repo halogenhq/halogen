@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::CellStates;
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
+use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summary, TableColumn, column};
@@ -297,9 +298,24 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, icon) in icons {
-            let value = self.spec.column.value(value.into());
-            self.spec.builtin.icons.retain(|entry| entry.value != value);
-            self.spec.builtin.icons.push(ValueIcon { value, icon });
+            self.spec.set_icon(value.into(), icon);
+        }
+        self
+    }
+
+    /// Shows the icon that each value's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_icons(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        for (value, icon) in V::Enum::icons() {
+            self.spec.set_icon(value, icon);
         }
         self
     }
@@ -316,9 +332,24 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, color) in colors {
-            let value = self.spec.column.value(value.into());
-            self.spec.builtin.colors.retain(|entry| entry.value != value);
-            self.spec.builtin.colors.push(ValueColor { value, color });
+            self.spec.set_color(value.into(), color);
+        }
+        self
+    }
+
+    /// Colors each value by its enum's [`HasColor`](crate::HasColor), as [`colors`](Self::colors) does with
+    /// `Status::colors()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_colors(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasColor>,
+    {
+        for (value, color) in V::Enum::colors() {
+            self.spec.set_color(value, color);
         }
         self
     }
@@ -337,10 +368,24 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, label) in labels {
-            let value = self.spec.column.value(value.into());
-            self.spec.builtin.labels.retain(|entry| entry.value != value);
-            let label = self.spec.labels.add(value.clone(), label.into());
-            self.spec.builtin.labels.push(ValueLabel { value, label });
+            self.spec.set_label(value.into(), label.into());
+        }
+        self
+    }
+
+    /// Shows the label that each value's enum gives it with [`HasLabel`](crate::HasLabel), as
+    /// [`labels`](Self::labels) does with `Status::options()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_labels(mut self) -> Self
+    where
+        V: EnumColumn,
+    {
+        for (value, label) in V::Enum::options() {
+            self.spec.set_label(value, label);
         }
         self
     }
@@ -354,6 +399,28 @@ impl<M, V, S> IconColumn<M, V, S> {
 }
 
 impl IconColumnSpec {
+    #[track_caller]
+    fn set_icon(&mut self, value: impl Serialize, icon: Icon) {
+        let value = self.column.value(value);
+        self.builtin.icons.retain(|entry| entry.value != value);
+        self.builtin.icons.push(ValueIcon { value, icon });
+    }
+
+    #[track_caller]
+    fn set_color(&mut self, value: impl Serialize, color: Color) {
+        let value = self.column.value(value);
+        self.builtin.colors.retain(|entry| entry.value != value);
+        self.builtin.colors.push(ValueColor { value, color });
+    }
+
+    #[track_caller]
+    fn set_label(&mut self, value: impl Serialize, label: Label) {
+        let value = self.column.value(value);
+        self.builtin.labels.retain(|entry| entry.value != value);
+        let label = self.labels.add(value.clone(), label);
+        self.builtin.labels.push(ValueLabel { value, label });
+    }
+
     fn to_builtin(&self) -> schema::IconColumn {
         let mut builtin = schema::IconColumn {
             column: self.column.base(),

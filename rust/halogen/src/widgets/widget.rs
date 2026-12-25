@@ -95,6 +95,14 @@ pub trait Widget: WidgetName + Send + Sync + 'static {
         Self::HEADING.map(Into::into)
     }
 
+    /// The text under its heading for the user of `context`, as [`heading`](Self::heading) is, such as one in their
+    /// language, `Some(lang::get!("Placed in the last 30 days."))`: [`DESCRIPTION`](Self::DESCRIPTION) unless
+    /// implemented.
+    fn description(context: &Context<'_, Self>) -> Option<String> {
+        let _ = context;
+        Self::DESCRIPTION.map(Into::into)
+    }
+
     /// What the widget shows to the user of `context`, with the page's filters, and on a resource's
     /// page, its table's query or its record's key.
     fn content(context: &Context<'_, Self>) -> impl Future<Output = laravel::Result<Self::Content>> + Send;
@@ -103,6 +111,12 @@ pub trait Widget: WidgetName + Send + Sync + 'static {
 /// What a [`Widget`] shows, which names the component that renders it. The trait is sealed:
 /// Halogen renders a stats overview, a chart or a resource's table itself, and a host's
 /// [`CustomWidget`](super::CustomWidget) through its asset module.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the content of a widget",
+    label = "no `impl halogen::widgets::CustomWidget` for this type",
+    note = "use a built-in content, such as `StatsOverviewWidget` or `ChartWidget`, or implement \
+            `halogen::widgets::CustomWidget` for `{Self}`, the props of your component"
+)]
 pub trait WidgetContent: sealed::Sealed + Send + 'static {
     /// The component that renders it.
     const COMPONENT: &'static str;
@@ -454,7 +468,9 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
 type ContentFn<U, F> =
     fn(Arc<AnyPanel<U>>, U, Arc<F>, Location, Option<PageResource<U>>, String) -> BoxFuture<'static, Data>;
 
-type HeadingFn<U, F> = fn(&AnyPanel<U>, &U, &F, &Location, Option<&dyn Resource<U>>, &str) -> Option<String>;
+// A widget's heading and description.
+type WordsFn<U, F> =
+    fn(&AnyPanel<U>, &U, &F, &Location, Option<&dyn Resource<U>>, &str) -> (Option<String>, Option<String>);
 
 type PageResource<U> = Arc<dyn Resource<U>>;
 
@@ -465,8 +481,7 @@ pub struct WidgetConfiguration<U, F = ()> {
     component: &'static str,
     when_visible: bool,
     custom: bool,
-    heading: HeadingFn<U, F>,
-    description: Option<&'static str>,
+    words: WordsFn<U, F>,
     model: Option<TypeId>,
     options: WidgetOptions<U>,
     content: ContentFn<U, F>,
@@ -481,7 +496,6 @@ impl<U, F> std::fmt::Debug for WidgetConfiguration<U, F> {
             .field("component", &self.component)
             .field("when_visible", &self.when_visible)
             .field("custom", &self.custom)
-            .field("description", &self.description)
             .finish_non_exhaustive()
     }
 }
@@ -494,8 +508,7 @@ impl<U, F> Clone for WidgetConfiguration<U, F> {
             component: self.component,
             when_visible: self.when_visible,
             custom: self.custom,
-            heading: self.heading,
-            description: self.description,
+            words: self.words,
             model: self.model,
             options: self.options.clone(),
             content: self.content,
@@ -593,8 +606,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             component: W::Content::COMPONENT,
             when_visible: W::Content::WHEN_VISIBLE,
             custom: <W::Content as sealed::Sealed>::CUSTOM,
-            heading: heading::<W>,
-            description: W::DESCRIPTION,
+            words: words::<W>,
             model: W::Content::model(),
             options,
             content: content::<W>,
@@ -660,22 +672,23 @@ fn content<W: Widget>(
     })
 }
 
-fn heading<W: Widget>(
+fn words<W: Widget>(
     panel: &AnyPanel<W::User>,
     user: &W::User,
     filters: &W::Filters,
     location: &Location,
     resource: Option<&dyn Resource<W::User>>,
     query: &str,
-) -> Option<String> {
-    W::heading(&Context::<W> {
+) -> (Option<String>, Option<String>) {
+    let context = Context::<W> {
         panel,
         user,
         filters,
         location,
         resource,
         query,
-    })
+    };
+    (W::heading(&context), W::description(&context))
 }
 
 pub(crate) fn prop_name(name: &str) -> String {
@@ -755,11 +768,12 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         live: bool,
     ) -> schema::Widget {
         let query = scoped_query(query_string, &self.name);
+        let (heading, description) = (self.words)(panel, user, filters, location, resource, &query);
         schema::Widget {
             name: self.name.clone(),
             component: self.component.into(),
-            heading: (self.heading)(panel, user, filters, location, resource, &query),
-            description: self.description.map(Into::into),
+            heading,
+            description,
             column_span: self.options.column_span,
             // A live widget reloads on the writes it follows rather than on an interval.
             polling_interval: self

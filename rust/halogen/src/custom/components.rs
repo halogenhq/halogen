@@ -270,11 +270,11 @@ pub trait CustomEntry: 'static {
 ///     type Value = Near;
 /// }
 ///
-/// table.filters((VenueRadius::new("near", VenueRadiusProps { zoom: 11 })
+/// table.filters([VenueRadius::new("near", VenueRadiusProps { zoom: 11 })
 ///     .label("Near a venue")
 ///     .query_with(|query: Builder<Meetup>, _user: &User, near: &Near| {
 ///         query.filter(Meetup::venue_id.eq(near.venue))
-///     }),))
+///     })])
 /// ```
 ///
 /// The filter's `query_with` closure receives the value typed, once it decodes as `Value` does; a
@@ -316,7 +316,7 @@ pub trait CustomFilter: 'static {
 ///     type Props = PostcardProps;
 /// }
 ///
-/// Postcard::new(PostcardProps { stamp: "Hà Nội".into() }).schema((TextInput::new(Meetup::title),))
+/// Postcard::new(PostcardProps { stamp: "Hà Nội".into() }).schema([TextInput::new(Meetup::title)])
 /// ```
 ///
 /// Its fields are the form's own, and it shows and hides as a [`Group`](crate::form::Group) does.

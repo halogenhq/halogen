@@ -14,6 +14,12 @@ use crate::schema::props::{SavedView, TableState};
 /// A view is the user's own, or shared with the team. Each query that changes one view, by its
 /// `id`, fails with a `404` when the user owns no view of the list with that `id`, as when it is
 /// another user's, shared or not.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the saved views of a `{U}`",
+    label = "derive `halogen::SavedViewStore` for this `#[model]`",
+    note = "add `#[derive(halogen::SavedViewStore)]` and `#[saved_view(user = {U})]` to `{Self}`, or run \
+            `halogen:install --saved-views`, which writes the model and its migration"
+)]
 pub trait SavedViewStore<U>: Send + Sync + 'static {
     /// The views of the list that the user may apply, their own first and then those that others
     /// share, each in name order. Their states are as stored, before the table's whitelist.

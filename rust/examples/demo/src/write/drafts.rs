@@ -100,8 +100,8 @@ impl halogen::ResourceHooks for DraftResource {
                     .card_title(),
                 TextColumn::new(Post::stage)
                     .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors())
+                    .enum_labels()
+                    .enum_colors()
                     .card_badge(),
                 TextColumn::new(Post::updated_at)
                     .label("Updated")

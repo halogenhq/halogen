@@ -1,7 +1,7 @@
 error[E0277]: a boolean component can't show a column of type `String`
  --> tests/compile_fail/reference/boot_errors/component_doesnt_fit_column.rs:8:34
   |
-8 |     form.components((Toggle::new(Product::name),))
+8 |     form.components([Toggle::new(Product::name)])
   |                      ----------- ^^^^^^^^^^^^^ this column isn't `bool`
   |                      |
   |                      required by a bound introduced by this call

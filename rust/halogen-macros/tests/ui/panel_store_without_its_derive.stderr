@@ -1,0 +1,224 @@
+error[E0277]: `Post` doesn't keep the activity log of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:16:36
+   |
+16 |     let _ = panel().activity_log::<Post>();
+   |                     ------------   ^^^^ derive `halogen::ActivityLogStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `ActivityLogStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::ActivityLogStore)]` and `#[activity_log(user = support::User)]` to `Post`, or run `halogen:install --activity-log`, which writes the model and its migration
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::activity_log`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn activity_log<S: ActivityLogStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                            ^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::activity_log`
+
+error[E0277]: `Post` doesn't keep the saved views of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:17:35
+   |
+17 |     let _ = panel().saved_views::<Post>();
+   |                     -----------   ^^^^ derive `halogen::SavedViewStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `SavedViewStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::SavedViewStore)]` and `#[saved_view(user = support::User)]` to `Post`, or run `halogen:install --saved-views`, which writes the model and its migration
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::saved_views`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn saved_views<S: SavedViewStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                           ^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::saved_views`
+
+error[E0277]: `Post` doesn't keep the drafts of collaborative fields
+  --> tests/ui/panel_store_without_its_derive.rs:18:44
+   |
+18 |     let _ = panel().collaboration_drafts::<Post>();
+   |                     --------------------   ^^^^ derive `halogen::CollaborationDraftStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `CollaborationDraftStore` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::CollaborationDraftStore)]` to `Post`, or run `halogen:install --collaboration`, which writes the model and its migration
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::collaboration_drafts`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn collaboration_drafts<S: CollaborationDraftStore>(mut self) -> Self {
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::collaboration_drafts`
+
+error[E0277]: `Post` doesn't keep the discussions of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:19:35
+   |
+19 |     let _ = panel().discussions::<Post>();
+   |                     -----------   ^^^^ derive `halogen::DiscussionStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `DiscussionStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::DiscussionStore)]` and `#[discussion(user = support::User)]` to `Post`, or run `halogen:install --discussions`, which writes the model and its migration
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::discussions`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
+...
+   |     pub fn discussions<S: DiscussionStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                           ^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::discussions`
+
+error[E0277]: `Post` doesn't keep the database notifications of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:20:46
+   |
+20 |     let _ = panel().database_notifications::<Post>();
+   |                     ----------------------   ^^^^ derive `halogen::DatabaseNotificationStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `DatabaseNotificationStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::DatabaseNotificationStore)]` and `#[database_notification(user = support::User)]` to `Post`, or run `halogen:install --notifications`, which writes the model and its migration
+help: the trait `DatabaseNotificationStore<U>` is implemented for `FixtureNotification`
+  --> $WORKSPACE/halogen/src/testing/fixture_notification.rs
+   |
+   | impl<U: PanelUser> DatabaseNotificationStore<U> for FixtureNotification {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::panel::notifications::<impl halogen::Panel<U, I>>::database_notifications`
+  --> $WORKSPACE/halogen/src/panel/notifications.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn database_notifications<S: DatabaseNotificationStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::notifications::<impl Panel<U, I>>::database_notifications`
+
+error[E0277]: `Post` doesn't keep the personal access tokens of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:21:37
+   |
+21 |     let _ = panel().access_tokens::<Post>();
+   |                     -------------   ^^^^ derive `halogen::AccessTokenStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `AccessTokenStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::AccessTokenStore)]` and `#[access_token(user = support::User)]` to `Post`, or run `halogen:install --ai`, which writes the model and its migration
+note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::access_tokens`
+  --> $WORKSPACE/halogen/src/panel/ai.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn access_tokens<S: AccessTokenStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                             ^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::access_tokens`
+
+error[E0277]: `Post` doesn't keep the assistant's conversations of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:22:37
+   |
+22 |     let _ = panel().conversations::<Post>();
+   |                     -------------   ^^^^ derive `halogen::ConversationStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `ConversationStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::ConversationStore)]` and `#[conversation(user = support::User)]` to `Post`, or run `halogen:install --assistant`, which writes the model and its migration
+note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::conversations`
+  --> $WORKSPACE/halogen/src/panel/ai.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn conversations<S: ConversationStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                             ^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::conversations`
+
+error[E0277]: `Post` doesn't keep the saved screens of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:23:31
+   |
+23 |     let _ = panel().screens::<Post>();
+   |                     -------   ^^^^ derive `halogen::ScreenStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `ScreenStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::ScreenStore)]` and `#[screen(user = support::User)]` to `Post`, or run `halogen:install --assistant`, which writes the model and its migration
+note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::screens`
+  --> $WORKSPACE/halogen/src/panel/ai.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn screens<S: ScreenStore<U> + laravel::model::Model>(mut self) -> Self {
+   |                       ^^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::screens`
+
+error[E0277]: `Post` doesn't keep the OAuth clients of a `support::User`
+  --> tests/ui/panel_store_without_its_derive.rs:24:29
+   |
+24 |     let _ = panel().oauth::<Post>();
+   |                     -----   ^^^^ derive `halogen::OauthStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `OauthStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::OauthStore)]` and `#[oauth(user = support::User)]` to `Post`, or run `halogen:install --ai`, which writes the model and its migration
+note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::oauth`
+  --> $WORKSPACE/halogen/src/panel/ai.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn oauth<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+   |                     ^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::oauth`
+
+error[E0277]: `Post` doesn't keep the identities of a `support::User` at an identity provider
+  --> tests/ui/panel_store_without_its_derive.rs:24:29
+   |
+24 |     let _ = panel().oauth::<Post>();
+   |                     -----   ^^^^ derive `halogen::OauthStore` for this `#[model]`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `EnterpriseIdentityStore<support::User>` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: `#[derive(halogen::OauthStore)]` implements both `OauthStore` and `EnterpriseIdentityStore`
+note: required by a bound in `halogen::panel::ai::<impl halogen::Panel<U, I>>::oauth`
+  --> $WORKSPACE/halogen/src/panel/ai.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn oauth<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::ai::<impl Panel<U, I>>::oauth`

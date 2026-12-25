@@ -513,7 +513,9 @@ impl<M: 'static> Default for Form<M> {
     message = "`{Self}` isn't a list of components for this form or infolist",
     label = "expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, \
              entries and layouts in an infolist",
-    note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`",
+    note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), \
+            Toggle::new(Post::published))`",
+    note = "for one component, write `[component]`",
     note = "a tuple holds up to 32 components: call `.components(..)` or `.schema(..)` again with the rest"
 )]
 pub trait IntoComponents<C: LayoutChild + ?Sized> {

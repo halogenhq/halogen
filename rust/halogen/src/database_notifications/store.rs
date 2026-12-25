@@ -20,6 +20,12 @@ use crate::schema::{self, IconNodes};
 ///
 /// Each query of one notification, by its `id`, fails with a `404` when the user has no notification
 /// with that `id`, as when it is another user's.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the database notifications of a `{U}`",
+    label = "derive `halogen::DatabaseNotificationStore` for this `#[model]`",
+    note = "add `#[derive(halogen::DatabaseNotificationStore)]` and `#[database_notification(user = {U})]` to \
+            `{Self}`, or run `halogen:install --notifications`, which writes the model and its migration"
+)]
 pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
     /// Stores `notification`, unread, for the user whose key `user` holds.
     fn store(

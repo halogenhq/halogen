@@ -2,7 +2,7 @@ use halogen::action::{Actions, AssociateAction, CreateAction, DissociateAction, 
 use halogen::form::{Form, Operation, TextInput};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon};
+use halogen::{Color, Icon};
 use laravel::lang;
 
 use crate::models::{Issue, IssueStatus, Meetup, Post, User};
@@ -34,13 +34,10 @@ impl halogen::RelationManagerHooks for PostIssuesRelationManager {
             .columns((
                 TextColumn::new(Issue::number).prefix("#").sortable(),
                 TextColumn::new(Issue::subject).searchable().limit(60).grow(),
-                TextColumn::new(Issue::status)
-                    .badge()
-                    .labels(IssueStatus::options())
-                    .colors([
-                        (IssueStatus::Scheduled, Color::Warning),
-                        (IssueStatus::Sent, Color::Success),
-                    ]),
+                TextColumn::new(Issue::status).badge().enum_labels().colors([
+                    (IssueStatus::Scheduled, Color::Warning),
+                    (IssueStatus::Sent, Color::Success),
+                ]),
                 TextColumn::new(Issue::send_at).label("Sends").date_time(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)
@@ -89,13 +86,10 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
             .columns((
                 TextColumn::new(Issue::number).prefix("#").sortable(),
                 TextColumn::new(Issue::subject).searchable().limit(60).grow(),
-                TextColumn::new(Issue::status)
-                    .badge()
-                    .labels(IssueStatus::options())
-                    .colors([
-                        (IssueStatus::Scheduled, Color::Warning),
-                        (IssueStatus::Sent, Color::Success),
-                    ]),
+                TextColumn::new(Issue::status).badge().enum_labels().colors([
+                    (IssueStatus::Scheduled, Color::Warning),
+                    (IssueStatus::Sent, Color::Success),
+                ]),
                 TextColumn::new(Issue::send_at).label("Sends").date_time(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)

@@ -1,7 +1,7 @@
 error[E0277]: a component whose `Value` is `i32` can't bind to a column of type `String`
   --> tests/compile_fail/extending/custom_components/bind_field_column_2.rs:10:40
    |
-10 |     form.components((StockStepper::new(Product::sku, StockStepperProps { step: 10 }),))
+10 |     form.components([StockStepper::new(Product::sku, StockStepperProps { step: 10 })])
    |                      ----------------- ^^^^^^^^^^^^ this column doesn't hold the component's `Value`
    |                      |
    |                      required by a bound introduced by this call

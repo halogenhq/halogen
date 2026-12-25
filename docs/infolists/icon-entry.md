@@ -24,7 +24,7 @@ An icon entry shows an icon beside the meaning of a value. For example, an order
 
 ::include[../../php/examples/shop/docs/infolists/icon-entry.php#infolists/icon-entry/8]{meta='title="app/Admin/OrderResource.php"'}
 
-The :rust[`icons`]:go[`Icons`]:php[`icons`], :rust[`colors`]:go[`Colors`]:php[`colors`] and :rust[`labels`]:go[`Labels`]:php[`labels`] methods each take :rust[pairs of a value and what to show for it]:go[pairs of a value and what to show for it]:php[an array of what to show, with the values as keys]. :rust[Here, all three come from the `OrderStatus` enum.]:go[If the values are an enum's, as here, `EnumIcons`, `EnumColors` and `EnumLabels` read all three from the enum's own methods.]:php[If your model casts the column to an enum, use `IconEntry::enum`. It reads the labels from the enum, and the icons and colors too if the enum implements `HasIcon` and `HasColor`.]
+The :rust[`icons`]:go[`Icons`]:php[`icons`], :rust[`colors`]:go[`Colors`]:php[`colors`] and :rust[`labels`]:go[`Labels`]:php[`labels`] methods each take :rust[pairs of a value and what to show for it]:go[pairs of a value and what to show for it]:php[an array of what to show, with the values as keys]. :rust[If the values are an enum's, as here, `enum_icons`, `enum_colors` and `enum_labels` read all three from the enum.]:go[If the values are an enum's, as here, `EnumIcons`, `EnumColors` and `EnumLabels` read all three from the enum's own methods.]:php[If your model casts the column to an enum, use `IconEntry::enum`. It reads the labels from the enum, and the icons and colors too if the enum implements `HasIcon` and `HasColor`.]
 
 You may use the built-in icons or [register your own](../panels/appearance.md#icon-sets). A value that you leave out shows the entry's [placeholder](entries.md#explaining-a-value), or a dash if there's none. If you give the same value two icons, Halogen uses the last one.
 
@@ -133,7 +133,7 @@ An icon entry also has the [methods that entries share](entries.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Value | `IconEntry::new` | `NewIconEntry` | `IconEntry::make`, `IconEntry::enum` | Read a field from the record, or draw the icon it names. |
-| Meanings | `icons`, `colors`, `labels` | `Icons`, `Colors`, `Labels`, `EnumIcons`, `EnumColors`, `EnumLabels` | `icons`, `colors`, `labels` | Give each value an icon, a color and a name. |
+| Meanings | `icons`, `colors`, `labels`, `enum_icons`, `enum_colors`, `enum_labels` | `Icons`, `Colors`, `Labels`, `EnumIcons`, `EnumColors`, `EnumLabels` | `icons`, `colors`, `labels` | Give each value an icon, a color and a name. |
 | Yes or no | `boolean` | `Boolean` | `IconEntry::boolean` | Show a check for true and a cross for false. |
 | Answer icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | `trueIcon`, `falseIcon` | Replace the check or the cross. |
 | Answer colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | `trueColor`, `falseColor` | Color the check or the cross. |

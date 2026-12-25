@@ -200,9 +200,9 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     ///
     /// ```ignore
     /// action
-    ///     .columns((ExportColumn::new(Subscriber::email)
-    ///         .state_with_options(|reader: &Subscriber, options: &ReportOptions| reader.address(options.masked)),))
-    ///     .options::<ReportOptions>((Toggle::new(ReportOptions::masked).label("Mask the addresses"),))
+    ///     .columns([ExportColumn::new(Subscriber::email)
+    ///         .state_with_options(|reader: &Subscriber, options: &ReportOptions| reader.address(options.masked))])
+    ///     .options::<ReportOptions>([Toggle::new(ReportOptions::masked).label("Mask the addresses")])
     /// ```
     ///
     /// # Panics

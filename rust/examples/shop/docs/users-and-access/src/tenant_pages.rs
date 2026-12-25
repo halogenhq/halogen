@@ -241,11 +241,11 @@ pub mod override_resource_page {
     )]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name),))
+            table.columns([TextColumn::new(Category::name)])
         }
     }
     //#endregion users-and-access/tenant-pages/billing-3

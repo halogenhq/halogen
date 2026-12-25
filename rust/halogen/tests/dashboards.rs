@@ -6,6 +6,7 @@ use halogen::i18n::Label;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{Dashboard, Panel, PanelPage, any_user};
+use laravel::lang;
 use laravel::testing::prelude::*;
 
 pub mod support;
@@ -15,7 +16,7 @@ use support::{User, boot_report};
 
 const USER: User = User::new(1, "Ann");
 
-/// A widget without figures.
+/// A widget without figures, described to its user.
 #[derive(Widget)]
 struct Figures;
 
@@ -23,6 +24,10 @@ impl Widget for Figures {
     type User = User;
     type Filters = ();
     type Content = StatsOverviewWidget;
+
+    fn description(context: &Context<'_, Self>) -> Option<String> {
+        Some(lang::get!("Read by :name", name = context.user().name))
+    }
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         Ok(StatsOverviewWidget::new([]))
@@ -130,7 +135,8 @@ async fn the_panels_path_leads_to_its_home_and_the_logo_too(app: Application) {
         .equals("panel.homeUrl", "/admin/reports")
         .equals("dashboard.title", "Reports")
         .equals("dashboard.url", "/admin/reports")
-        .equals("dashboard.widgets.0.name", "figures");
+        .equals("dashboard.widgets.0.name", "figures")
+        .equals("dashboard.widgets.0.description", "Read by Ann");
 }
 
 #[test]

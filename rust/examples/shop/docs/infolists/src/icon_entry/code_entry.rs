@@ -5,11 +5,11 @@ pub mod usage {
     use halogen::entries::*;
     use halogen::form::Language;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/icon-entry/code-entry-1
             CodeEntry::new(Product::structured_data).language(Language::Json),
             //#endregion infolists/icon-entry/code-entry-1
-        ))
+        ])
     }
 }
 
@@ -18,12 +18,12 @@ pub mod copyable {
     use halogen::entries::*;
     use halogen::form::Language;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/code-and-key-value-entries/copyable
             CodeEntry::new(Product::structured_data)
                 .language(Language::Json)
                 .copyable(),
             //#endregion infolists/code-and-key-value-entries/copyable
-        ))
+        ])
     }
 }

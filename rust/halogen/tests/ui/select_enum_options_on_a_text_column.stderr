@@ -2,7 +2,7 @@ error[E0277]: `String` isn't a column of a type with options
  --> tests/ui/select_enum_options_on_a_text_column.rs:9:71
   |
 9 |     let _ = Form::<Post>::new().components((Select::new(Post::status).enum_options(),));
-  |                                                                       ^^^^^^^^^^^^ `enum_options()` needs a column of a type that implements `halogen::HasOptions`
+  |                                                                       ^^^^^^^^^^^^ `enum_options()`, `enum_labels()`, `enum_colors()` and `enum_icons()` need a column of a type that implements `halogen::HasOptions`
   |
   = help: the trait `HasOptions` is not implemented for `String`
   = note: derive `HasLabel` and `HasOptions` on a unit-only enum, as `#[derive(halogen::HasLabel, halogen::HasOptions)]`

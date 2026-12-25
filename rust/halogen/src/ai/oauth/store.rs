@@ -212,6 +212,12 @@ impl<U> fmt::Debug for OauthCredential<U> {
 ///
 /// Each query of a user's consents filters by the user's key. When the framework ships an
 /// authorization server, the panel moves to it, and this store goes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the OAuth clients of a `{U}`",
+    label = "derive `halogen::OauthStore` for this `#[model]`",
+    note = "add `#[derive(halogen::OauthStore)]` and `#[oauth(user = {U})]` to `{Self}`, or run `halogen:install \
+            --ai`, which writes the model and its migration"
+)]
 pub trait OauthStore<U>: Send + Sync + 'static {
     /// The client whose `client_id` is `client_id`.
     fn client(client_id: &str) -> impl Future<Output = laravel::Result<Option<OauthClient>>> + Send;
@@ -306,6 +312,11 @@ pub trait OauthStore<U>: Send + Sync + 'static {
 
 /// The links between the identity provider's users and the panel's, which `#[derive(halogen::OauthStore)]`
 /// implements on the same host type as [`OauthStore`].
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the identities of a `{U}` at an identity provider",
+    label = "derive `halogen::OauthStore` for this `#[model]`",
+    note = "`#[derive(halogen::OauthStore)]` implements both `OauthStore` and `EnterpriseIdentityStore`"
+)]
 pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
     /// The user whom `identity` is linked to.
     fn find(identity: &EnterpriseIdentity) -> impl Future<Output = laravel::Result<Option<U>>> + Send;

@@ -11,6 +11,12 @@ pub(crate) const DEFAULT_RETENTION_DAYS: i64 = 30;
 /// The table of the collaborative fields' drafts, which the host's model implements with
 /// `#[derive(halogen::CollaborationDraftStore)]`: one draft per document, a field of a record of a resource of
 /// a panel, which holds the Yjs document's state, every update merged into it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the drafts of collaborative fields",
+    label = "derive `halogen::CollaborationDraftStore` for this `#[model]`",
+    note = "add `#[derive(halogen::CollaborationDraftStore)]` to `{Self}`, or run `halogen:install --collaboration`, \
+            which writes the model and its migration"
+)]
 pub trait CollaborationDraftStore: Send + Sync + 'static {
     /// The document's draft, if it has one.
     fn find(document: &Document<'_>) -> impl Future<Output = laravel::Result<Option<Draft>>> + Send;

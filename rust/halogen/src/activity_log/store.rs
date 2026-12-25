@@ -10,6 +10,12 @@ use crate::resource::BoxFuture;
 
 /// The activity log's table, which the host's model implements with
 /// `#[derive(halogen::ActivityLogStore)]`: typed queries of the panel's entries, newest first.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the activity log of a `{U}`",
+    label = "derive `halogen::ActivityLogStore` for this `#[model]`",
+    note = "add `#[derive(halogen::ActivityLogStore)]` and `#[activity_log(user = {U})]` to `{Self}`, or run \
+            `halogen:install --activity-log`, which writes the model and its migration"
+)]
 pub trait ActivityLogStore<U>: Send + Sync + 'static {
     /// Writes `activity`, in the transaction of the write that it records, if any.
     fn record(activity: NewActivity) -> impl Future<Output = laravel::Result<()>> + Send;

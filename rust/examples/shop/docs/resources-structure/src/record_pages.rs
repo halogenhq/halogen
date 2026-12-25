@@ -27,10 +27,10 @@ pub mod register_destinations {
     )]
     impl halogen::RecordPage for StockPage {
         fn components(form: Form<StockLevel>) -> Form<StockLevel> {
-            form.components((TextInput::new(StockLevel::stock)
+            form.components([TextInput::new(StockLevel::stock)
                 .min_value(0)
                 .suffix("units")
-                .helper_text("Count the shelf, then save."),))
+                .helper_text("Count the shelf, then save.")])
         }
 
         async fn mount(_user: &User, product: &Product) -> laravel::Result<StockLevel> {
@@ -80,11 +80,11 @@ pub mod register_destinations {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
 
         //#region resources/record-pages/register
@@ -129,7 +129,7 @@ pub mod name_page {
     //#endregion resources/record-pages/names
     impl halogen::RecordPage for SearchPage {
         fn components(form: Form<SearchText>) -> Form<SearchText> {
-            form.components((TextInput::new(SearchText::keywords),))
+            form.components([TextInput::new(SearchText::keywords)])
         }
 
         async fn mount(_user: &User, product: &Product) -> laravel::Result<SearchText> {
@@ -227,11 +227,11 @@ pub mod show_manager_own_page {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
 
         //#region resources/record-pages/4
@@ -258,7 +258,7 @@ pub mod show_manager_own_page {
             ))
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }

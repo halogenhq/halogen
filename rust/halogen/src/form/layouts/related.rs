@@ -20,7 +20,7 @@ use crate::schema;
 ///
 /// ```ignore
 /// Group::belongs_to(Order::customer).schema(|customer: Form<Customer>| {
-///     customer.components((TextInput::new(Customer::email).email().required(),))
+///     customer.components([TextInput::new(Customer::email).email().required()])
 /// })
 /// ```
 #[must_use = "a related record's layout is a component once `schema` gives it fields"]

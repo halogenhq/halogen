@@ -121,7 +121,7 @@ pub mod translate_own_texts {
     use halogen::table::{Table, TextColumn};
     pub fn table(table: Table<Product>) -> Table<Product> {
         //#region panels/languages/9
-        table.columns((TextColumn::new(Product::stock).label("In stock"),))
+        table.columns([TextColumn::new(Product::stock).label("In stock")])
         //#endregion panels/languages/9
     }
 }
@@ -290,7 +290,7 @@ pub mod write_numbers_readers_locale_2 {
     use crate::models::Order;
 
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::total).money("USD").required(),))
+        form.components([TextInput::new(Order::total).money("USD").required()])
     }
     //#endregion panels/languages/time-zones-7
 }
