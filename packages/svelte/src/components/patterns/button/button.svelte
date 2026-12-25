@@ -11,7 +11,8 @@
     import PendingLabel from './pending-label.svelte';
 
     // The registry's button with a pending state. A link takes the primary that reads as text, which a panel's own light
-    // primary isn't, and `data-size` is what a coarse pointer sizes it by (`app.css`).
+    // primary isn't, and `data-size` is what a coarse pointer sizes it by (`app.css`). The registry's `transition-all`
+    // would animate the `visibility` that a toolbar hides it by.
     let {
         variant,
         size = 'default',
@@ -30,7 +31,7 @@
     {variant}
     {size}
     data-size={size}
-    class={cn(variant === 'link' && 'text-primary-text', variant === 'ghost' && DISCLOSURE, className)}
+    class={cn('transition', variant === 'link' && 'text-primary-text', variant === 'ghost' && DISCLOSURE, className)}
     disabled={pending || disabled}
     focusableWhenDisabled={pending}
     aria-busy={pending || undefined}
