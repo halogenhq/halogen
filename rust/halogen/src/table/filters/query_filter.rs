@@ -113,6 +113,7 @@ impl<M: HasQuery> QueryFilter<M> {
     /// Keeps the records that `scope` keeps of the model's query while the filter is on, as in
     /// `scope(|query| query.filter(Product::stock.lt(10)))`, or `scope(Post::trending)` for a scope of
     /// the model.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
     pub fn scope<F>(mut self, scope: F) -> Self
     where
         F: Fn(M::Query) -> M::Query + Send + Sync + 'static,
@@ -123,6 +124,7 @@ impl<M: HasQuery> QueryFilter<M> {
 
     /// Keeps the records that `query` keeps of the model's query for the panel's user while the
     /// filter is on, as in `query_with(|query, user: &User| query.filter(Post::user_id.eq(user.id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, query: F) -> Self
     where
         U: Send + Sync + 'static,

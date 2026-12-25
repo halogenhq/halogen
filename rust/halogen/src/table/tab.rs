@@ -168,11 +168,13 @@ impl<M: HasQuery> Tab<M> {
     /// ```ignore
     /// Tab::new("scheduled").scope(|query| query.filter(Post::published_at.gt(Timestamp::now())))
     /// ```
+    ///
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
     pub fn scope<F>(mut self, scope: F) -> Self
     where
         F: Fn(M::Query) -> M::Query + Send + Sync + 'static,
     {
-        self.spec.closure = Some(QueryClosure::scope(scope));
+        self.spec.closure = Some(QueryClosure::scope(scope).after(self.spec.closure.take()));
         self
     }
 
@@ -184,14 +186,14 @@ impl<M: HasQuery> Tab<M> {
     /// ```
     ///
     /// A guest's list runs none: the tab keeps no record for a guest.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, query: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
     {
-        self.spec.closure = Some(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
-            query(builder, user)
-        }));
+        let closure = QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| query(builder, user));
+        self.spec.closure = Some(closure.after(self.spec.closure.take()));
         self
     }
 }
@@ -298,5 +300,23 @@ mod tests {
         assert_eq!(callback.owner(), "scheduled");
         assert_eq!(callback.queried(&"ann".to_owned()), ["scheduled for ann"]);
         assert!(tab.spec.closure().is_some() && Tab::<Post>::new("all").spec.closure().is_none());
+    }
+
+    #[test]
+    fn a_tab_applies_its_scope_and_its_closure_of_the_user() {
+        let tab = Tab::<Post>::new("mine")
+            .query_with(|mut query, user: &String| {
+                query.push(format!("posts of {user}"));
+                query
+            })
+            .scope(|mut query| {
+                query.push("late".to_owned());
+                query
+            });
+        let constraints = tab.spec.constraints();
+        let [Constraint::Query(callback)] = &constraints[..] else {
+            panic!("the tab has one constraint");
+        };
+        assert_eq!(callback.queried(&"ann".to_owned()), ["posts of ann", "late"]);
     }
 }
