@@ -1,3 +1,7 @@
+<script module lang="ts">
+    const TITLE_LIMIT = 120;
+</script>
+
 <script lang="ts">
     import type { SavedScreen, ScreenSource } from '@halogenhq/core';
     import { router } from '@inertiajs/svelte';
@@ -5,6 +9,7 @@
     import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
     import ConfirmDialog from '@/components/confirm-dialog.svelte';
     import { Button } from '@/components/patterns/button';
+    import RenameDialog from '@/components/rename-dialog.svelte';
     import {
         DropdownMenu,
         DropdownMenuCheckboxItem,
@@ -17,7 +22,6 @@
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { toastErrors } from '@/lib/writes';
-    import RenameDialog from './rename-dialog.svelte';
 
     // A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied,
     // each opening the user's own. The owner of a saved one shares, pins, renames and deletes it. Each write is a visit,
@@ -42,6 +46,20 @@
     const copy = (url: string, id: string) => router.post(url, { copy: id }, writing);
     const change = (url: string, changes: { shared?: boolean; pinned?: boolean }) =>
         router.patch(url, changes, { ...writing, preserveScroll: true, preserveState: true });
+    const rename = (url: string, title: string) =>
+        new Promise<boolean>((resolve) =>
+            router.patch(
+                url,
+                { title },
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: () => resolve(true),
+                    onError: toastErrors,
+                    onFinish: () => resolve(false),
+                },
+            ),
+        );
 </script>
 
 <div class="flex items-center gap-2">
@@ -97,7 +115,12 @@
     {/if}
     {#if saved && screensUrl}
         {#if renaming}
-            <RenameDialog title={saved.title} url={saved.url} onClose={() => (renaming = false)} />
+            <RenameDialog
+                title={saved.title}
+                limit={TITLE_LIMIT}
+                onRename={(title) => rename(saved.url, title)}
+                onClose={() => (renaming = false)}
+            />
         {/if}
         <ConfirmDialog
             bind:open={deleting}
