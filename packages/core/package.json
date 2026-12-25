@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/core",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Framework-free frontend code for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",

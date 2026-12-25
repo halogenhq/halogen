@@ -1863,6 +1863,17 @@ checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
 name = "fancy-regex"
+version = "0.20.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0a2e16b9a584b602f1e0e5e22c30ca0906786088c27500653e432d086def8b53"
+dependencies = [
+ "bit-set",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "fancy-regex"
 version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4c0c707940e9d2a4b631e00c38ca68e562893adadfb411ec81e4dad22e052f2"
@@ -2147,9 +2158,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 5.3.0",
  "wasip2",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2221,7 +2234,56 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.6.0"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08f55236f952f06cb4d8c93f06643e2d9d0e0a9ea69a0a59ed6b93455eea71f2"
+dependencies = [
+ "aide",
+ "ammonia",
+ "base64 0.23.1",
+ "brotli",
+ "crc32fast",
+ "csscolorparser",
+ "cssparser",
+ "encoding_rs",
+ "form_urlencoded",
+ "getrandom 0.4.4",
+ "halogen-macros 0.6.3",
+ "halogen-schema 0.6.3",
+ "hex",
+ "hmac",
+ "icu_locale_core",
+ "icu_plurals",
+ "imagesize",
+ "inertia-laravel-rust",
+ "jsonschema 0.65.0",
+ "jsonwebtoken",
+ "laravel-rust",
+ "libtest-mimic",
+ "mime_guess",
+ "palette",
+ "percent-encoding",
+ "pulldown-cmark",
+ "rmcp",
+ "schemars 1.2.3",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "tokio",
+ "toml",
+ "totp-rs",
+ "tower-http 0.7.1",
+ "tracing",
+ "unicode-normalization",
+ "unicode-properties",
+ "yrs",
+]
+
+[[package]]
+name = "halogen"
+version = "0.7.0"
 dependencies = [
  "aide",
  "ammonia",
@@ -2234,15 +2296,15 @@ dependencies = [
  "encoding_rs",
  "form_urlencoded",
  "getrandom 0.4.4",
- "halogen-macros",
- "halogen-schema",
+ "halogen-macros 0.7.0",
+ "halogen-schema 0.7.0",
  "hex",
  "hmac",
  "icu_locale_core",
  "icu_plurals",
  "imagesize",
  "inertia-laravel-rust",
- "jsonschema",
+ "jsonschema 0.66.1",
  "jsonwebtoken",
  "laravel-rust",
  "libtest-mimic",
@@ -2285,7 +2347,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a8880ac44d7af9660530d1acd567506a889cf27e90ff15966d1ae158de9e8e4"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde",
  "spatie-laravel-backup",
@@ -2301,7 +2363,7 @@ dependencies = [
  "base64 0.23.1",
  "csv",
  "flate2",
- "halogen",
+ "halogen 0.7.0",
  "halogen-backup",
  "halogen-forge-theme",
  "halogen-health",
@@ -2332,9 +2394,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-forge-theme"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "laravel-rust",
 ]
@@ -2345,7 +2407,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a930fa8c88d81739b321a699a4832e09c4ac7c4f78143ffc079ba1ef6cb01498"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde",
  "spatie-laravel-health",
@@ -2353,11 +2415,25 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.6.0"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d06f03ae231f4d6fe57c8df3b5a1a44ee434735bd0e92ba410f80b1f0e77d0f4"
 dependencies = [
  "darling",
- "halogen",
- "halogen-schema",
+ "halogen-schema 0.6.3",
+ "proc-macro2",
+ "quote",
+ "serde_derive_internals",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "halogen-macros"
+version = "0.7.0"
+dependencies = [
+ "darling",
+ "halogen 0.7.0",
+ "halogen-schema 0.7.0",
  "laravel-rust",
  "proc-macro2",
  "quote",
@@ -2374,7 +2450,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67c3e9dd8657d62306b5c2d177c2c046871646bd0fca061ccc873063bf5f7c3d"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "schemars 1.2.3",
  "serde",
@@ -2392,7 +2468,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8fdc2848a40e0a4491ae94634b068edfe63ea1c6ae9d37b35411ab1760287a8"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde",
  "serde_json",
@@ -2405,7 +2481,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6e514e0e769ce2e301596394e60b5dca98b2eaafbce63ae110a4e1624497c5c"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde",
  "serde_json",
@@ -2414,17 +2490,17 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "laravel-rust",
 ]
 
 [[package]]
 name = "halogen-redirects"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "laravel-rust",
  "percent-encoding",
@@ -2434,9 +2510,21 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.6.0"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ea391bd60abe885e5e4ddca463fe40c8aedec46b3567406376c9013c6495522"
 dependencies = [
- "jsonschema",
+ "pluralizer",
+ "serde",
+ "serde_json",
+ "serde_with",
+]
+
+[[package]]
+name = "halogen-schema"
+version = "0.7.0"
+dependencies = [
+ "jsonschema 0.66.1",
  "pluralizer",
  "proptest",
  "serde",
@@ -2451,7 +2539,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a2e5815aafa7623fb879de269cceaeea404ffe07bc353e3219442e588d14473"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde",
  "serde_json",
@@ -2461,7 +2549,7 @@ dependencies = [
 name = "halogen-shop"
 version = "0.0.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "laravel-rust",
  "serde",
@@ -2471,9 +2559,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-actions"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2481,9 +2569,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-extending"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2493,9 +2581,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2504,9 +2592,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-fields"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2514,9 +2602,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-rich-fields"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2525,9 +2613,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-getting-started"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2536,9 +2624,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-infolists"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2546,9 +2634,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-integrations"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-panels",
@@ -2560,9 +2648,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-layouts"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2570,9 +2658,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-panels"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2581,9 +2669,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-previews"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-actions",
@@ -2612,18 +2700,18 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-reference"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
 ]
 
 [[package]]
 name = "halogen-shop-docs-resources"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2631,9 +2719,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-data"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2642,9 +2730,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-structure"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2653,9 +2741,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2664,9 +2752,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-columns"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2674,9 +2762,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-filters"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2684,9 +2772,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-test-and-deploy"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-extending",
@@ -2697,9 +2785,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-users-and-access"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2708,9 +2796,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-widgets"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2718,9 +2806,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-svelte"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "laravel-rust",
 ]
 
@@ -2730,7 +2818,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c368de7479de254cc715a908bce651efd0ccc1864889bd4f3675468408b7ebae"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "schemars 1.2.3",
  "serde",
@@ -2744,7 +2832,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2f7c5fe4dab3fd1d36f02e05409930cc7d557f082e164bb0c7d1b10fed061bce"
 dependencies = [
- "halogen",
+ "halogen 0.6.3",
  "laravel-rust",
  "serde_json",
  "spatie-laravel-translatable",
@@ -2752,9 +2840,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-vue"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "halogen",
+ "halogen 0.7.0",
  "laravel-rust",
 ]
 
@@ -3537,6 +3625,35 @@ dependencies = [
 
 [[package]]
 name = "jsonschema"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9bcaf4377b58ea1100d926fb8eb86426bd6ec2e2dba8fe6fd2ffcbebdbf4049"
+dependencies = [
+ "ahash",
+ "bytecount",
+ "data-encoding",
+ "email_address",
+ "fancy-regex 0.20.2",
+ "getrandom 0.3.4",
+ "itoa",
+ "jsonschema-graph 0.65.0",
+ "jsonschema-regex 0.65.0",
+ "jsonschema-value 0.65.0",
+ "num-bigint 0.4.8",
+ "num-integer",
+ "num-traits",
+ "percent-encoding",
+ "referencing 0.65.0",
+ "regex",
+ "serde",
+ "serde_json",
+ "strum 0.28.0",
+ "unicode-general-category",
+ "uuid-simd",
+]
+
+[[package]]
+name = "jsonschema"
 version = "0.66.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4c61a58bdc092eb91bc2b8753f82109b0a317b892cc74da6e56141375da9326b"
@@ -3545,16 +3662,16 @@ dependencies = [
  "bytecount",
  "data-encoding",
  "email_address",
- "fancy-regex",
+ "fancy-regex 0.21.0",
  "itoa",
- "jsonschema-graph",
- "jsonschema-regex",
- "jsonschema-value",
+ "jsonschema-graph 0.66.1",
+ "jsonschema-regex 0.66.1",
+ "jsonschema-value 0.66.1",
  "num-bigint 0.4.8",
  "num-integer",
  "num-traits",
  "percent-encoding",
- "referencing",
+ "referencing 0.66.1",
  "regex",
  "serde",
  "serde_json",
@@ -3565,14 +3682,35 @@ dependencies = [
 
 [[package]]
 name = "jsonschema-graph"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b933a381d46fa64864c0f9ed8655bb9d57def0cd41345002e03364fca17f731"
+dependencies = [
+ "ahash",
+ "jsonschema-value 0.65.0",
+ "referencing 0.65.0",
+ "serde_json",
+]
+
+[[package]]
+name = "jsonschema-graph"
 version = "0.66.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ad5e5b98294f58c524d65562fed8c6d50c6326f4d85bccebe2407e96a004a393"
 dependencies = [
  "ahash",
- "jsonschema-value",
- "referencing",
+ "jsonschema-value 0.66.1",
+ "referencing 0.66.1",
  "serde_json",
+]
+
+[[package]]
+name = "jsonschema-regex"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "723d58cb08051f479662f756ae2ed535afd0314bcc0381631f5a863c7d4268ed"
+dependencies = [
+ "regex-syntax",
 ]
 
 [[package]]
@@ -3582,6 +3720,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f85528c391db0b0197f06b8ebae6e75896619651f94af94d0328488bbda0cad5"
 dependencies = [
  "regex-syntax",
+]
+
+[[package]]
+name = "jsonschema-value"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bf0874ee12e88106e6ff7e09563af209e45a16deca387eac7cd54e30345cbe5"
+dependencies = [
+ "ahash",
+ "bytecount",
+ "getrandom 0.3.4",
+ "memchr",
+ "num-traits",
+ "serde_json",
+ "zmij",
 ]
 
 [[package]]
@@ -5857,6 +6010,23 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "referencing"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78ac21c72f1472ef75c8e9dda4102edc47b74103543e22244bacd186f1e117a2"
+dependencies = [
+ "ahash",
+ "fluent-uri",
+ "getrandom 0.3.4",
+ "hashbrown 0.17.2",
+ "itoa",
+ "micromap",
+ "parking_lot",
+ "percent-encoding",
+ "serde_json",
 ]
 
 [[package]]
