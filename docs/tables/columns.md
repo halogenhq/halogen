@@ -11,7 +11,9 @@ related:
 
 ## Introduction
 
-A column shows one value from each record in your [table](index.md). For example, you may count each customer's orders and give the count a heading using the :rust[`label`]:go[`Label`]:php[`label`] method:
+A column shows one value from each record in your [table](index.md). By default, Halogen looks for its heading in your catalog. If there isn't one, it turns the field name into a heading such as **Created at**.
+
+You may write your own heading using the :rust[`label`]:go[`Label`]:php[`label`] method. Here, one column counts each customer's orders:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/2]{meta='preview="An Orders column holding the two customers’ order counts, 7 and 1."'}
 
@@ -19,13 +21,11 @@ A column shows one value from each record in your [table](index.md). For example
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/2]{meta='title="app/Admin/CustomerResource.php"'}
 
-By default, Halogen looks for a label in your catalog. If there isn't one, it turns the field name into a heading such as **Created at**.
-
-The options on this page work across several kinds of columns. Each column also has its own options, such as formatting a [price](text-column.md) or cropping a [photo](image-column.md).
+The options on this page work on several kinds of columns. Each kind also has its own, such as formatting a [price](text-column.md) or cropping a [photo](image-column.md).
 
 ## Explaining a heading
 
-If your team needs to know what a total includes, you may add a :rust[`header_tooltip`]:go[`HeaderTooltip`]:php[`headerTooltip`]. A help icon appears beside the heading, and the explanation opens when the user hovers over the icon, focuses it or presses it:
+If your team needs to know what a total includes, you may explain it using :rust[`header_tooltip`]:go[`HeaderTooltip`]:php[`headerTooltip`]. A help icon appears beside the heading, and the explanation opens when the user hovers over the icon, focuses it or presses it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/3]{meta='preview="Order numbers beside a Total column with $378.00, $129.00 and $64.50 and a help icon beside its heading."'}
 
@@ -33,7 +33,7 @@ If your team needs to know what a total includes, you may add a :rust[`header_to
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/3]{meta='title="app/Admin/OrderResource.php"'}
 
-A long heading can take up more room than the values below it. To let it run onto a second line, use the :rust[`wrap_header`]:go[`WrapHeader`]:php[`wrapHeader`] method:
+A long heading can take up more room than the values below it. To let it continue on a second line, use :rust[`wrap_header`]:go[`WrapHeader`]:php[`wrapHeader`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/4]{meta='preview="Customer names beside 7 and 1 under the heading Number of orders placed, split across lines."'}
 
@@ -43,7 +43,7 @@ A long heading can take up more room than the values below it. To let it run ont
 
 ## Sorting and searching
 
-To let your team sort the table by clicking a heading, use the :rust[`sortable`]:go[`Sortable`]:php[`sortable`] method:
+To let your team sort the table by clicking a heading, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a Display button above the list."'}
 
@@ -51,9 +51,7 @@ To let your team sort the table by clicking a heading, use the :rust[`sortable`]
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/5]{meta='title="app/Admin/OrderResource.php"'}
 
-By default, records without a value come last in both directions.
-
-If you're packing orders, you may want those that haven't shipped to come first. Pass :rust[`Nulls::First` to `sort_nulls`]:go[`table.NullsFirst` to `SortNulls`]:php[`Nulls::First` to `sortNulls`]:
+By default, records without a value come last in both directions. If you're packing orders, you may want those that haven't shipped to come first. Pass :rust[`Nulls::First` to `sort_nulls`]:go[`table.NullsFirst` to `SortNulls`]:php[`Nulls::First` to `sortNulls`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/16]{meta='preview="A Shipped at column sorted with an empty date above November 15, 2026."'}
 
@@ -61,9 +59,9 @@ If you're packing orders, you may want those that haven't shipped to come first.
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/16]{meta='title="app/Admin/OrderResource.php"'}
 
-If the table uses [cursor pagination](sorting-and-pagination.md), only make a column sortable if every record has a value for it.
+If the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), only make a column sortable if every record has a value for it.
 
-To include a column in the table's search, use the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
+To include a column in the table's search, use :rust[`searchable`]:go[`Searchable`]:php[`searchable`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."'}
 
@@ -71,11 +69,11 @@ To include a column in the table's search, use the :rust[`searchable`]:go[`Searc
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/6]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may also give a column [its own search box](searching.md).
+You may also give a column [its own search box](searching.md#giving-a-column-its-own-search-box).
 
 ## Letting users choose their columns
 
-If some people need a column and others don't, you may make it :rust[`toggleable`]:go[`Toggleable`]:php[`toggleable`]. Your team can hide it under **Display**:
+If some people need a column and others don't, you may make it :rust[`toggleable`]:go[`Toggleable`]:php[`toggleable`]. Your team can then hide it under **Display**:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/7]{meta='preview="The open Columns menu with Created at selected."'}
 
@@ -99,7 +97,7 @@ A column hidden by default still reaches the browser. If only some users may rea
 
 ## Restricting access to a column
 
-You may pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. The ability receives the user without a record, since it decides whether they can see the whole column:
+If only some users may see a column, pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. The ability receives the user without a record, since it decides about the whole column:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/9]
 
@@ -117,7 +115,7 @@ For example, only admins may see how much a customer has spent. Here is the poli
 
 ::include[../../php/examples/shop/docs/app/Pages/Spending/CustomerResource.php#tables/column-basics/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen checks the ability on every request. If it fails, Halogen removes the column from the table definition, the records, searches, sorts and filters.
+Halogen checks the ability on every request. For a user who doesn't pass, the server leaves out the column and its values. They can't search, sort or filter by it either.
 
 To leave a column out for everyone, use the :rust[`hidden`]:go[`Hidden`]:php[`hidden`] method:
 
@@ -129,7 +127,7 @@ To leave a column out for everyone, use the :rust[`hidden`]:go[`Hidden`]:php[`hi
 
 ## Fitting the available space
 
-If a column is useful only when there's room, you may set a minimum size using :rust[`visible_from`]:go[`VisibleFrom`]:php[`visibleFrom`]. Halogen measures the table's container, so the same table can show fewer columns in a side panel:
+If a column is useful only when there's room, you may set a minimum size using :rust[`visible_from`]:go[`VisibleFrom`]:php[`visibleFrom`]. Halogen measures the table and not the window, so the same table can show fewer columns in a side panel:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/11]{meta='preview="A Name column with Country beside it."'}
 
@@ -139,7 +137,7 @@ If a column is useful only when there's room, you may set a minimum size using :
 
 When rows turn into [cards](#cards), a card may still show the column.
 
-You may pass a CSS width to the :rust[`width`]:go[`Width`]:php[`width`] method. In this example, the order number takes up `8rem`:
+To set a column's width, pass a CSS value to :rust[`width`]:go[`Width`]:php[`width`]. In this example, the order number takes up `8rem`:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/14]{meta='preview="A narrow Number column beside a delivery note that wraps."'}
 
@@ -147,7 +145,7 @@ You may pass a CSS width to the :rust[`width`]:go[`Width`]:php[`width`] method. 
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/14]{meta='title="app/Admin/OrderResource.php"'}
 
-To give a column the space the others leave, use :rust[`grow`]:go[`Grow`]:php[`grow`]. This also works inside a [split](layout.md):
+To give a column the space the others leave, use :rust[`grow`]:go[`Grow`]:php[`grow`]. This also works inside a [split](layout.md#laying-out-a-card):
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/15]{meta='preview="A Number column beside a Notes column that fills the rest of the row."'}
 
@@ -175,9 +173,9 @@ By default, values sit in the middle of a tall row. To line up a date with the f
 
 ### Choosing what appears on a card [#cards]
 
-When the table is too narrow for rows, Halogen shows a card for each record. By default, it uses the record title or the first plain text column as the heading. It also looks for a badge, an image and up to two more values.
+When the table is too narrow for rows, such as on a phone, Halogen shows a card for each record. By default, the card's heading is the record title or the first plain text column. The card also shows a badge, an image and up to two more values if the table has them.
 
-You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it. A card leaves out a fact that's empty, unless its column has a placeholder:
+You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line, and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total. On a narrow screen, they form a card."'}
 
@@ -187,11 +185,11 @@ You may choose the heading and the line below it using :rust[`card_title`]:go[`C
 
 If you narrow your browser window, the example turns into a card.
 
-Once you assign a place to any column, the card shows only the columns with a place and the one that links to the record. You may also [put a photo beside the title](image-column.md#card_image).
+A card leaves out a fact that's empty, unless its column has a placeholder. Once you assign a place to any column, the card shows only the columns with a place and the one that links to the record. You may also [put a photo beside the title](image-column.md#card_image).
 
 ## Linking a cell [#url_with]
 
-You may link a text or icon cell to a different destination for each record using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. For example, clicking a customer's email address can open a message to them:
+You may link a text or icon cell to a different address for each record using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Here, clicking a customer's email address opens a message to them:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/18]{meta='preview="Two linked customer email addresses under the Email heading."'}
 
@@ -199,15 +197,13 @@ You may link a text or icon cell to a different destination for each record usin
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/18]{meta='title="app/Admin/CustomerResource.php"'}
 
-The function runs on the server for each row. Return :rust[`None`]:go[an empty string]:php[`null`] to keep the row's usual destination.
+The function runs on the server for each row. If a row should keep its usual link, return :rust[`None`]:go[an empty string]:php[`null`].
 
-:::php
-Links normally open in the same tab. You may keep the table open using `openUrlInNewTab`.
-:::
+By default, the link opens in the same tab. To keep the table open, add :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`].
 
 ### Linking to a related record [#url_to_related]
 
-If the text comes from a [related record](relationship-columns.md), use :rust[`url_to_related`]:go[`URLToRelated`]:php[`urlToRelated`] to link to its page. Links normally open in the same tab. You may keep the table open using :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]:
+If the text comes from a [related record](relationship-columns.md), you may link to that record's page using :rust[`url_to_related`]:go[`URLToRelated`]:php[`urlToRelated`]. This example opens the page in a new tab:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/19]{meta='preview="A Customer column with links to Ethan Carter and Poppy Turner."'}
 
@@ -215,9 +211,9 @@ If the text comes from a [related record](relationship-columns.md), use :rust[`u
 
 ::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/19]{meta='title="app/Admin/OrderResource.php"'}
 
-The relationship must point to one record and its model must have a resource in the panel. For a belongs-to relationship, the foreign key must hold the related record's primary key.
+The relationship must point to one record, and its model must have a resource in the panel. For a belongs-to relationship, the foreign key must hold the related record's primary key.
 
-Halogen looks up the related records for the page together. The link opens the view page if the user may view the record, or the edit page if they may only edit it. If the scope or policy rules out both pages, the user sees the text alone.
+The link opens the view page if the user may view the record, or the edit page if they may only edit it. If the scope or policy rules out both, the user sees the text alone. Halogen looks up the related records of a page together, so a long page doesn't mean a query for each row.
 
 ## Available methods
 

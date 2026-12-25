@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A board shows your records as cards, in columns by their status. Your team sees at a glance how many orders wait to be packed, and moves a card to the next column when one is done. Pass a board of the status to the table's :rust[`board`]:go[`Board`]:php[`board`] method:
+A board shows your records as cards, with a column for each status. Your team sees how many orders wait to be packed, and moves a card to the next column when one is done. Pass a board of the status to the table's :rust[`board`]:go[`Board`]:php[`board`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/1]{meta='title="src/admin/resources/orders.rs" preview="Eight orders as cards in the columns Pending, Processing, Shipped, Delivered and Cancelled, each column with its count."'}
 
@@ -23,9 +23,11 @@ A board shows your records as cards, in columns by their status. Your team sees 
 
 ::include[../../php/examples/shop/docs/app/Tables/Board/OrderResource.php#tables/board/1]{meta='title="app/Admin/OrderResource.php"'}
 
-The list still opens as rows. Your team chooses **Board** in the toolbar, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
+The list still opens as rows. Your team chooses **Board** in the toolbar, or under **Display** where the list is narrow. A [saved view](tabs-and-saved-views.md#saved-views) remembers the choice. To link to the board, add `?layout=board` to the address of the list.
 
-The heading of a column counts its records, and more cards load as someone scrolls down. The search, the filters and the tabs apply to the board too. If someone filters by the status itself with a [select filter](filters.md#select-filter), the board shows only the columns they chose.
+The heading of a column counts its records, and more cards load as someone scrolls down.
+
+The search, the filters and the tabs apply to the board too. If someone filters by the status itself with a [select filter](filters.md#select-filter), the board shows only the columns they chose.
 
 ## Choosing the columns
 
@@ -41,7 +43,7 @@ Pass a pointer to the field to `table.NewBoard`, and the values to `Columns` in 
 If your model casts the column to an enum, `Board::enum` gives a column to each case, in the order you declare them. For text or a number, use `Board::make` and pass the headings to its `columns` method, as in `->columns(['small' => 'Small', 'large' => 'Large'])`.
 :::
 
-If your team only cares about open orders, you may pass those values alone to the :rust[`columns`]:go[`Columns`]:php[`only`] method:
+If your team only cares about open orders, you may show those columns alone using :rust[`columns`]:go[`Columns`]:php[`only`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/columns]{meta='title="src/admin/resources/orders.rs" preview="Orders in three columns, Pending, Processing and Shipped."'}
 
@@ -49,7 +51,7 @@ If your team only cares about open orders, you may pass those values alone to th
 
 ::include[../../php/examples/shop/docs/tables/board.php#tables/board/columns]{meta='title="app/Admin/OrderResource.php"'}
 
-An order with another status stays off the board. It's still in the rows.
+An order with another status is still in the rows, but not on the board.
 
 :::rust
 If the field may be empty, the records without a value have a column of their own, before the others.
@@ -73,11 +75,11 @@ You may also give each related record a column, such as each category of your pr
 
 ::include[../../php/examples/shop/docs/tables/board.php#tables/board/relationship]{meta='title="app/Admin/ProductResource.php"'}
 
-The board shows the first 50 categories by name. The categories need a resource in the panel, and the user sees the ones that its policy lets them list.
+The categories need a resource in the panel, and the user sees the ones that it lets them list. The board shows the first 50 by name.
 
 ## Styling the headings
 
-To tell the columns apart, you may color their headings using the :rust[`colors`]:go[`EnumColors`]:php[`colors`] method. Each heading then starts with a dot:
+To tell the columns apart, you may give each heading a colored dot using :rust[`colors`]:go[`EnumColors`]:php[`colors`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/colors]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a colored dot before each heading, from amber for Pending to red for Cancelled."'}
 
@@ -97,7 +99,7 @@ Here `OrderStatus::colors()` returns a color for each value, as in `['pending' =
 `EnumColors` reads the color from the `Color` method of each status. To color some values only, pass pairs such as `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
-If you prefer icons, use the :rust[`icons`]:go[`EnumIcons`]:php[`icons`] method:
+If you prefer icons, use :rust[`icons`]:go[`EnumIcons`]:php[`icons`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/icons]{meta='title="src/admin/resources/orders.rs" preview="Five columns with a gray icon before each heading, such as a clock for Pending and a truck for Shipped."'}
 
@@ -111,9 +113,9 @@ If you use both, the icon takes the place of the dot and shows its color.
 
 A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record.
 
-Cards are small, so a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
+To save space, a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
 
-A date appears as its day and month, with the year if it isn't this one. Your team points at it to read the whole date and time. On a touch screen, they read them on the record's page or in the rows. If you give the date a [format of its own](text-column.md#time), the card uses that format.
+A date appears as its day and month, with the year if it isn't this one. Your team may hover over it to read the whole date and time. On a touch screen, they find both on the record's page or in the rows. If you give the date a [format of its own](text-column.md#time), the card uses that format.
 
 ## Moving cards
 
@@ -129,11 +131,13 @@ A move saves the value like an [editable column](editable-columns.md#saving-a-ch
 - the field's rules check the value
 - the user needs the :rust[`update`]:go[`Update`]:php[`update`] ability for the record
 
-If the server refuses the move, the card goes back and the user reads why. If the search, the tab or a filter leaves the moved record out, its card disappears and a message says where it went. A user who may not update an order can't drag its card, and has no **Move to** in its menu.
+If the server refuses the move, the card goes back and the user reads why. A user who may not update an order can't drag its card, and has no **Move to** in its menu.
+
+If the search, the tab or a filter leaves out the moved record, its card disappears and a message says where it went.
 
 ### Refusing a move
 
-Some moves may be wrong even for a user who can edit the order. For example, only an admin should reopen an order that has been delivered. The :rust[`can_move_with`]:go[`CanMoveFunc`]:php[`canMoveUsing`] method receives :rust[the record, the old value, the new value and the user]:go[the record, the old value, the new value and the user]:php[the record as it's stored, the new value and the user]:
+Some moves may be wrong even for a user who can edit the order. For example, only an admin should reopen an order that has been delivered. You may refuse a move using :rust[`can_move_with`]:go[`CanMoveFunc`]:php[`canMoveUsing`]. Your function receives :rust[the record, the old value, the new value and the user]:go[the record, the old value, the new value and the user]:php[the record as it's stored, the new value and the user]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/can-move]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -145,7 +149,11 @@ Some moves may be wrong even for a user who can edit the order. For example, onl
 Return `true` or `false` if the user doesn't need a reason.
 :::
 
-Halogen asks this function after the policy. It also asks it when someone changes the status in a [select column](editable-columns.md#select-column), but not when they save the edit form. If the rule must hold there too, put it in the policy.
+Halogen asks the policy first, then this function. It also asks the function when someone changes the status in a [select column](editable-columns.md#select-column).
+
+:::warning
+Halogen doesn't ask this function when someone saves the edit form. If the rule must hold there too, put it in the policy.
+:::
 
 ## Using the keyboard
 
@@ -160,9 +168,9 @@ Press Tab to enter the board. The focus lands on a card, and the arrow keys take
 | Space, `X` | Selects the card, if the table has actions for selected records. |
 | Tab | Moves to the link, the menu and the handle of the card. |
 
-Tab skips the controls of the other cards. The [keyboard shortcuts](../actions/index.md#adding-a-keyboard-shortcut) of your actions run on the focused card too.
+Tab skips the controls of the cards that don't have the focus. The [keyboard shortcuts](../actions/index.md#adding-a-keyboard-shortcut) of your actions run on the focused card too.
 
-A screen reader announces each column as a grid with its heading, and each card by the record's title and its facts.
+A screen reader announces the heading of each column, and the title and facts of each card.
 
 ## Selecting cards
 
@@ -172,7 +180,7 @@ A bar with the actions then appears below the cards. From there, your team may a
 
 ## Ordering the cards
 
-The cards follow the sort of the list. If the table is [reorderable](reordering.md), your team may also drag a card up or down in its column. This works while the list is in its own order.
+The cards follow the sort of the list. If the table is [reorderable](reordering.md), your team may also drag a card up or down in its column. This works while nobody has sorted the list in another way.
 
 :::rust
 Such a board needs a column for every value, so don't combine it with `columns`.

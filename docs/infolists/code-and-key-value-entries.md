@@ -14,7 +14,7 @@ api:
 
 ## Introduction
 
-A code entry shows text the way a programmer reads it. A key-value entry shows a set of names and values as a table. For example, the shop shows the data a product page sends to search engines and the product's specifications.
+A code entry shows text the way a programmer reads it. A key-value entry shows names and values as a table. For example, a product's page may show the data it sends to search engines and the product's specifications.
 
 ## Showing code
 
@@ -28,7 +28,7 @@ Pass the field to :rust[`CodeEntry::new`]:go[`entries.NewCodeEntry`]:php[`CodeEn
 
 JSON is the only language that Halogen highlights. Without a language, the entry shows plain text in a monospace font.
 
-The field may hold text or a JSON value. The entry keeps text exactly as you stored it, including its line breaks and spaces. It indents a JSON value for you.
+The field may hold text or a JSON value. Text appears exactly as you stored it, including its line breaks and spaces. A JSON value is indented for you.
 
 ### Copying the code
 
