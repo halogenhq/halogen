@@ -178,7 +178,7 @@ fn an_unknown_action_is_not_found() {
 fn a_record_offers_an_action_that_its_closures_and_policy_allow() {
     let actions = actions();
     let (publish, archive) = (actions.find("publish").unwrap(), actions.find("archive").unwrap());
-    let state = |action: &RecordAction<()>, title: &str| ready(action.state(&(), &record(title))).unwrap();
+    let state = |action: &RecordAction<()>, title: &str| ready(action.state(&(), &record(title), None)).unwrap();
     assert_eq!(state(publish, "mine"), ActionState::Enabled);
     assert_eq!(state(publish, "hidden"), ActionState::Hidden);
     assert_eq!(state(publish, "theirs"), ActionState::Hidden);
@@ -282,7 +282,7 @@ fn a_resource_action_runs_on_no_record_beside_the_record_actions() {
     assert_eq!(actions.record_less_names(), ["tidy", "sweep"]);
 
     // The record's states hold the record-less actions' too, as the edit and View pages show both.
-    let states = ready(actions.states(&(), &record("mine"))).unwrap();
+    let states = ready(actions.states(&(), &record("mine"), None)).unwrap();
     assert_eq!(states["tidy"], schema::RecordActionState::default());
     assert_eq!(states["sweep"].tooltip.as_deref(), Some("Nothing to sweep."));
     assert!(states["sweep"].disabled);
@@ -595,7 +595,7 @@ fn a_url_action_has_no_endpoint() {
 #[test]
 fn each_record_gets_the_state_of_the_actions_it_shows() {
     let actions = grouped();
-    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title))).unwrap()).unwrap();
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title), None)).unwrap()).unwrap();
     assert_eq!(
         states("mine"),
         json!({
@@ -664,7 +664,7 @@ fn the_builtin_page_actions_open_their_pages() {
     );
     assert_eq!(schema[1]["name"], json!("view"));
 
-    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title))).unwrap()).unwrap();
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title), None)).unwrap()).unwrap();
     assert_eq!(
         states("mine"),
         json!({
@@ -725,7 +725,7 @@ fn a_disabled_page_action_has_no_url() {
         Actions::<Notes>::new()
             .add_with::<EditAction>(|definition| definition.disabled_with(|note| note.title == "locked")),
     );
-    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title))).unwrap()).unwrap();
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title), None)).unwrap()).unwrap();
     assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
     assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
 }
@@ -1224,7 +1224,7 @@ fn a_record_words_draws_and_badges_the_trigger_of_its_action() {
             })
             .badge_with(|note| (note.title == "pinned").then(|| crate::Badge::new(1)))
     }));
-    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title))).unwrap()).unwrap();
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &record(title), None)).unwrap()).unwrap();
     assert_eq!(
         states("pinned"),
         json!({ "pin": { "label": "Unpin", "icon": "pin-off", "color": "gray", "badge": { "label": "1" } } })
@@ -1244,7 +1244,7 @@ fn a_denial_shows_as_a_toast_or_a_tooltip_with_its_own_message_or_the_fallback()
     let notified =
         ActionsSpec::from(Actions::<Notes>::new().add_with::<Pin>(ActionDefinition::authorization_notification));
     let states = |actions: &ActionsSpec<()>, title: &str| {
-        serde_json::to_value(ready(actions.states(&(), &record(title))).unwrap()).unwrap()
+        serde_json::to_value(ready(actions.states(&(), &record(title), None)).unwrap()).unwrap()
     };
     assert_eq!(
         states(&notified, "theirs"),
@@ -1291,7 +1291,7 @@ fn a_group_holds_sections_of_its_own() {
     assert_eq!(schema[0]["dropdownPlacement"], json!("top-end"));
     assert_eq!(schema[0]["maxHeight"], json!(240));
     assert!(actions.find("archive").is_ok());
-    let states = serde_json::to_value(ready(actions.states(&(), &record("mine"))).unwrap()).unwrap();
+    let states = serde_json::to_value(ready(actions.states(&(), &record("mine"), None)).unwrap()).unwrap();
     assert!(states.get("archive").is_some() && states.get("publish").is_some());
     let shown = serde_json::to_value(ready(actions.schema_for(&())).unwrap()).unwrap();
     assert_eq!(shown[0]["group"][1]["group"][0]["name"], json!("archive"));

@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::auth::Access;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
@@ -27,6 +28,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::{AbilityList, Decider};
 use crate::records::StaleRecord;
+use crate::resource::engine::managers::needs_update;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, schema};
 
@@ -406,7 +408,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         if !run.footers.is_empty() {
             let mut states = BTreeMap::new();
             for Footer { action, .. } in &run.footers {
-                if let Some(state) = action.record_state(user, record).await? {
+                if let Some(state) = action.record_state(user, record, None).await? {
                     states.insert(action.name().to_owned(), state);
                 }
             }
@@ -420,8 +422,14 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// when `authorize` denies, unless the action shows the denial as a tooltip or a notification
     /// and the denial has a message; disabled when its `disabled` closure says so. A URL action is
     /// hidden on the records that it gives no URL that it may open, and from the users whom its
-    /// `visible_for` ability denies.
-    pub async fn state(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<ActionState> {
+    /// `visible_for` ability denies. `update` is what a relation manager's related policy answers of an
+    /// update of the record, which decides once the action's own `authorize` allows it.
+    pub async fn state(
+        &self,
+        user: &U,
+        record: &ErasedRecord<'_>,
+        update: Option<&Access>,
+    ) -> laravel::Result<ActionState> {
         if !self.is_visible(record) {
             return Ok(ActionState::Hidden);
         }
@@ -438,7 +446,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 });
             }
         };
-        let access = run.runner.authorize(user, record).await?;
+        let own = run.runner.authorize(user, record).await?;
+        let access = match update {
+            Some(update) if own.allowed() && needs_update(self.name()) => update.clone(),
+            _ => own,
+        };
         if !access.allowed() {
             return Ok(match (self.authorization.denied, self.authorization.message(access)) {
                 (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
@@ -475,7 +487,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 )));
             }
         }
-        if self.state(user, record).await? != ActionState::Enabled {
+        if self.state(user, record, None).await? != ActionState::Enabled {
             return Ok(None);
         }
         let url = format!("{url}/actions/{}", self.name());
@@ -489,8 +501,9 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         &self,
         user: &U,
         record: &ErasedRecord<'_>,
+        update: Option<&Access>,
     ) -> laravel::Result<Option<schema::RecordActionState>> {
-        let mut state = match self.state(user, record).await? {
+        let mut state = match self.state(user, record, update).await? {
             ActionState::Hidden => return Ok(None),
             ActionState::Disabled { tooltip } => schema::RecordActionState {
                 disabled: true,

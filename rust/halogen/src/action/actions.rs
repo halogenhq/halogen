@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::auth::Access;
 #[cfg(feature = "dev-mcp")]
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -414,15 +415,17 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
 
     /// What each action is on `record` for `user`, by name, as the page receives it beside the
     /// record: the actions that the record hides are left out, and so are the actions that run on no
-    /// record and that the user may not run.
+    /// record and that the user may not run. `update` is what a relation manager's related policy
+    /// answers of an update of the record, which the actions that change it need too.
     pub async fn states(
         &self,
         user: &U,
         record: &ErasedRecord<'_>,
+        update: Option<&Access>,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         let mut states = self.record_less_states(user).await?;
         for action in self.actions() {
-            if let Some(state) = action.record_state(user, record).await? {
+            if let Some(state) = action.record_state(user, record, update).await? {
                 states.insert(action.name().to_owned(), state);
             }
         }
@@ -451,7 +454,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         let Some(action) = self.actions().find(|action| action.name() == name) else {
             return Ok(None);
         };
-        let mut state = action.record_state(user, record).await?;
+        let mut state = action.record_state(user, record, None).await?;
         if let Some(state) = state.as_mut().filter(|_| action.requires_version) {
             state.version = version.cloned();
         }

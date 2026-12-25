@@ -112,6 +112,10 @@ A page’s own `headerActions` and an infolist’s actions belong to one user an
 
 A read-only table has no toolbar, so the page’s `actionStates` leave the toolbar’s actions out.
 
+In a relation manager:
+
+- A row’s action asks its own policy, then the related record’s update. The first of them that refuses is the refusal that the row shows, as a tooltip, as a notification or by leaving the action out.
+
 A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
 
 A field’s `pattern` comes from the setters that declare one, such as `alpha_dash`, `AlphaDash` and `alphaDash`. A framework’s rule added as it is runs on the server alone, since a backend can’t read a regex off every rule.
