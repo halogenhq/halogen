@@ -1,0 +1,55 @@
+{
+    "name": "halogen/settings",
+    "description": "Settings pages for a Halogen panel, over spatie/laravel-settings.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "settings"],
+    "support": {
+        "source": "https://github.com/halogenhq/halogen-settings"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": ".halogen/php",
+            "options": { "reference": "none", "versions": { "halogen/halogen": "dev-main" } }
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "dev-main",
+        "spatie/laravel-settings": "^3.10"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/mcp": "^1.4",
+        "laravel/pint": "^1.33",
+        "laravel/sanctum": "^4.5",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Settings\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\Settings\\Tests\\": "php/tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Halogen\\Settings\\SettingsServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "vendor-dir": "php/vendor"
+    }
+}
