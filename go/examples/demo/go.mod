@@ -4,14 +4,14 @@ go 1.27
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/halogenhq/halogen-backup/go v0.2.0
-	github.com/halogenhq/halogen-health/go v0.2.0
-	github.com/halogenhq/halogen-media-library/go v0.2.0
-	github.com/halogenhq/halogen-operations/go v0.2.0
-	github.com/halogenhq/halogen-permissions/go v0.2.0
-	github.com/halogenhq/halogen-settings/go v0.2.0
-	github.com/halogenhq/halogen-tags/go v0.2.0
-	github.com/halogenhq/halogen-translatable/go v0.2.0
+	github.com/halogenhq/halogen-backup/go v0.3.0
+	github.com/halogenhq/halogen-health/go v0.3.0
+	github.com/halogenhq/halogen-media-library/go v0.3.0
+	github.com/halogenhq/halogen-operations/go v0.3.0
+	github.com/halogenhq/halogen-permissions/go v0.3.0
+	github.com/halogenhq/halogen-settings/go v0.3.0
+	github.com/halogenhq/halogen-tags/go v0.3.0
+	github.com/halogenhq/halogen-translatable/go v0.3.0
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.63.0
 	github.com/spatie/laravel-backup-go v0.1.6
