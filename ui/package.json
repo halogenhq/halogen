@@ -10,8 +10,8 @@
         "test": "vitest run"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "^0.6.0",
-        "@halogenhq/core": "^0.6.0",
+        "@halogenhq/conformance": "^0.7.0",
+        "@halogenhq/core": "^0.7.0",
         "@inertiajs/core": "^3.11.0",
         "@testing-library/dom": "^10.4.2",
         "axe-core": "^4.14.1",
