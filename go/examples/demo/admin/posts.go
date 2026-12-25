@@ -366,8 +366,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).
-			IconFunc(func(post *models.Post) schema.Icon { return post.Stage.Icon() }).
+		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...).
 			Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().

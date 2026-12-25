@@ -104,7 +104,7 @@ impl halogen::ResourceHooks for OrderResource {
                     .badge()
                     .labels(OrderStatus::options())
                     .colors(OrderStatus::colors())
-                    .icon_with(|order: &Order| Some(order.status.icon()))
+                    .icons(OrderStatus::icons())
                     // An open order placed more than two days ago turns red.
                     .color_with(|order: &Order| {
                         let overdue = (laravel::now() - 48.hours()).timestamp();

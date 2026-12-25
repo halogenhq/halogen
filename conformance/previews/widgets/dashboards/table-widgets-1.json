@@ -106,6 +106,28 @@
                                     "value": "cancelled",
                                     "color": "danger"
                                 }
+                            ],
+                            "icons": [
+                                {
+                                    "value": "pending",
+                                    "icon": "clock"
+                                },
+                                {
+                                    "value": "processing",
+                                    "icon": "package"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "icon": "truck"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "icon": "package-check"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "icon": "circle-x"
+                                }
                             ]
                         },
                         {
@@ -259,12 +281,7 @@
                         "status": "processing",
                         "items_count": 2,
                         "total": "488.00",
-                        "placed_at": "2026-12-18T11:34:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-18T11:34:00Z"
                     },
                     {
                         "number": "10308",
@@ -273,12 +290,7 @@
                         "status": "processing",
                         "items_count": 1,
                         "total": "119.00",
-                        "placed_at": "2026-12-18T18:28:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-18T18:28:00Z"
                     },
                     {
                         "number": "10309",
@@ -287,12 +299,7 @@
                         "status": "processing",
                         "items_count": 2,
                         "total": "288.00",
-                        "placed_at": "2026-12-19T01:20:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-19T01:20:00Z"
                     },
                     {
                         "number": "10310",
@@ -301,12 +308,7 @@
                         "status": "processing",
                         "items_count": 2,
                         "total": "397.00",
-                        "placed_at": "2026-12-19T08:13:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-19T08:13:00Z"
                     },
                     {
                         "number": "10311",
@@ -315,12 +317,7 @@
                         "status": "processing",
                         "items_count": 1,
                         "total": "196.00",
-                        "placed_at": "2026-12-19T15:04:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-19T15:04:00Z"
                     },
                     {
                         "number": "10313",
@@ -329,12 +326,7 @@
                         "status": "processing",
                         "items_count": 2,
                         "total": "53.00",
-                        "placed_at": "2026-12-20T04:45:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "package"
-                            }
-                        }
+                        "placed_at": "2026-12-20T04:45:00Z"
                     }
                 ],
                 "first_page_url": "/admin/packing",

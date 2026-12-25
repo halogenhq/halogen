@@ -324,7 +324,7 @@ pub mod panel_shows_customer_choices {
                         .badge()
                         .labels(OrderStatus::options())
                         .colors(OrderStatus::colors())
-                        .icon_with(|order: &Order| Some(order.status.icon()))
+                        .icons(OrderStatus::icons())
                         .sortable(),
                     TextColumn::count(Order::items).label("Items"),
                     TextColumn::new(Order::total).money("USD").sortable(),

@@ -570,7 +570,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
-                    .icon_with(|post: &Post| Some(post.stage.icon()))
+                    .icons(Stage::icons())
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
