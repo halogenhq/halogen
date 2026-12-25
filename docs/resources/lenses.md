@@ -35,7 +35,7 @@ By default, the label comes from the name. You may set another using the :rust[`
 
 ### Choosing the records
 
-By default, a lens lists every record that the main list can. To keep only some of them, use the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. The query you receive already follows the [resource's scope](../users/authorization.md), and your conditions add to it.:rust[ If the list depends on who is reading it, use `query_with`, whose function also receives the user.]:go[ If the list depends on who is reading it, use `QueryFunc`, whose function also receives the context and the user.]:php[ If the list depends on who is reading it, call Laravel's `auth()->user()`.]
+By default, a lens lists every record that the main list can. To keep only some of them, use the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. The query you receive already follows the [resource's scope](../users/authorization.md), and your conditions add to it.:rust[ If the list depends on who is reading it, use `query_with`, whose function also receives the user. If you use both, both apply.]:go[ If the list depends on who is reading it, use `QueryFunc`, whose function also receives the context and the user. If you use both, both apply.]:php[ If the list depends on who is reading it, call Laravel's `auth()->user()`.]
 
 Tabs, summaries, selected rows and [exports](exporting.md) on this page follow the query too.
 

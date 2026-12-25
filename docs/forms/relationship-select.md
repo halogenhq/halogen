@@ -93,7 +93,7 @@ Halogen writes these values to the rows it adds and to the rows it keeps.
 
 ## Limiting the records [#limit-the-choices]
 
-You may offer only some of the records using the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. :rust[Your function receives the query. If the choice depends on the user, use `query_with`, whose function also receives the user.]:go[Your function receives the query. If the choice depends on the user, use `QueryFunc`, whose function receives the context, the query and the user.]:php[Your function receives the query.] In this example, staff who take phone orders can only choose customers in Canada:
+You may offer only some of the records using the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. Your function receives the query.:rust[ If the choice depends on the user, use `query_with`, whose function also receives the user. If you use both, both apply.]:go[ If the choice depends on the user, use `QueryFunc`, whose function receives the context, the query and the user. If you use both, both apply.] In this example, staff who take phone orders can only choose customers in Canada:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 

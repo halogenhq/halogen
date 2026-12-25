@@ -73,7 +73,7 @@ Some conditions depend on the time or on the user. In that case, change the quer
 
 ::include[../../php/examples/shop/docs/tables/tabs-and-saved-views.php#tables/saved-views/tabs-3]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[To show the orders assigned to the signed-in user, for example, use `query_with`. Its function also receives the user.]:go[If the condition depends on the user, use `QueryFunc` instead. Its function receives the request's context, the query and the user, so you may use it]:php[You may also read the signed-in user with `Auth::user()`]:go[ to show the orders assigned to them, for example.]:php[, to show the orders assigned to them, for example.]
+:rust[If the condition depends on the user, use `query_with`. Its function also receives the user, so you may use it]:go[If the condition depends on the user, use `QueryFunc`. Its function receives the request's context, the query and the user, so you may use it]:php[You may also read the signed-in user with `Auth::user()`,] to show the orders assigned to them, for example.:rust[ If you use both, both apply.]:go[ If you use both, both apply.]
 
 ## Naming and counting
 
