@@ -90,7 +90,10 @@ jobs:
         with:
           cache: ''
       - uses: ./.github/actions/setup-rust
-      # The pre-release command's `cargo set-version`.
+      # The pre-release command's `go mod edit` and `cargo set-version`.
+      - uses: ./.github/actions/setup-go
+        with:
+          cache: false
       - run: cargo install cargo-edit --version "$CARGO_EDIT" --locked --no-default-features --features set-version
       - name: Prepare the release branch
         env:
@@ -125,7 +128,8 @@ jobs:
           path: '*.tgz'
           if-no-files-found: error
 
-  # The Go module as the proxy will serve it: the pushed commit, read through halogenhq.dev's go-import tag.
+  # The Go module as the proxy will serve it: the pushed commit, read through halogenhq.dev's go-import tag. A plugin's
+  # module is in the repository of its split, which has the commit only once the release is out.
   module:
     needs: copies
     if: github.event_name == 'push'
@@ -149,6 +153,14 @@ jobs:
           go mod tidy -diff
           go mod edit -json | jq --exit-status '.Replace == null and .Exclude == null
             and any(.Require[]; .Path == "go.laravel.com" and (.Version | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))'
+      # An application ignores the plugins' `replace` and takes the Halogen that they require.
+      - name: Check that the plugins' modules are tidy and require this version
+        run: |
+          for module in plugins/*/go; do
+            (cd "$module" && go mod tidy -diff)
+            go mod edit -json "$module/go.mod" | jq --exit-status --arg version "v${GITHUB_REF_NAME#release/}" \
+              'any(.Require[]; .Path == "halogenhq.dev/halogen" and .Version == $version)'
+          done
       - name: Check what the module's zip holds
         working-directory: ${{ runner.temp }}
         run: |
@@ -170,7 +182,8 @@ jobs:
           go get -t "halogenhq.dev/halogen/...@$GITHUB_SHA"
           go vet halogenhq.dev/halogen/...
 
-  # The Composer package as Packagist will serve it: GitHub's archive of the split commit, at the release's version.
+  # The Composer package as Packagist will serve it: GitHub's archive of the split commit, whose files are those of php/,
+  # at the release's version.
   composer:
     needs: copies
     if: github.event_name == 'push'
@@ -181,7 +194,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       # .github/actions/setup-php installs the locked dependencies too, which nothing here runs.
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -196,16 +208,22 @@ jobs:
           composer validate --strict
           version=${GITHUB_REF_NAME#release/}
           jq --exit-status --arg line "${version%.*}.x-dev" '.extra["branch-alias"]["dev-main"] == $line' composer.json
+      - name: Check that the plugins require this line of Halogen
+        run: |
+          version=${GITHUB_REF_NAME#release/}
+          for manifest in plugins/*/composer.json; do
+            composer validate --strict "$manifest"
+            jq --exit-status --arg line "^${version%.*}" '.require["halogen/halogen"] == $line' "$manifest"
+          done
       - name: Check what the split's archive holds
         run: |
-          split=$(git subtree split --quiet --prefix php HEAD)
+          git archive --format zip HEAD:php > "$RUNNER_TEMP/halogen.zip"
           cd "$RUNNER_TEMP"
-          git -C "$GITHUB_WORKSPACE" archive --format zip "$split" > halogen.zip
           unzip -Z1 halogen.zip > files.txt
           grep --line-regexp LICENSE.md files.txt
           grep --line-regexp README.md files.txt
           if grep -E '^(examples|scripts|((react|svelte|vue)/)?tests)/' files.txt; then exit 1; fi
-          echo "$split: $(wc -l < files.txt) files, $(stat --format %s halogen.zip) bytes"
+          echo "$(wc -l < files.txt) files, $(stat --format %s halogen.zip) bytes"
       - name: Install the archive in an application of its own
         working-directory: ${{ runner.temp }}
         run: |
@@ -236,7 +254,7 @@ jobs:
       checks: read
       id-token: write
     outputs:
-      php: ${{ steps.checks.outputs.php }}
+      splits: ${{ steps.splits.outputs.names }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -258,7 +276,7 @@ jobs:
           [ "$SKIP_ROUND" = true ] || checks+=(ci)
           case "$VERSION" in
             0.5.* | 0.6.*) ;;
-            *) checks+=(composer) && echo php=true >> "$GITHUB_OUTPUT" ;;
+            *) checks+=(composer) ;;
           esac
           for check in "${checks[@]}"; do
             conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '[.check_runs[] | .conclusion // "running"] | unique | join(", ")')
@@ -267,15 +285,28 @@ jobs:
               exit 1
             fi
           done
-      # Nothing is out yet, so a bot that can't reach the split repository stops the release here.
-      - if: steps.checks.outputs.php
+      # The repositories that Packagist and Go's proxy read: halogen-php, and one for each plugin that the line has.
+      - id: splits
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            0.5.* | 0.6.*) names='' ;;
+            *) names=$(for manifest in $(git ls-files php/composer.json ':(glob)plugins/*/composer.json'); do
+                 echo "halogen-$(basename "$(dirname "$manifest")")"
+               done) ;;
+          esac
+          { echo 'names<<NAMES'; echo "$names"; echo NAMES; } >> "$GITHUB_OUTPUT"
+      # Nothing is out yet, so a bot that can't push to a split repository stops the release here.
+      - if: steps.splits.outputs.names
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
           owner: halogenhq
-          repositories: halogen-php
-          permission-contents: read
+          repositories: ${{ steps.splits.outputs.names }}
+          permission-contents: write
+          permission-workflows: write
       - uses: ./.github/actions/setup-node
         with:
           cache: ''
@@ -350,11 +381,12 @@ jobs:
           done
           echo "::warning::proxy.golang.org doesn't serve halogenhq.dev/halogen v$VERSION yet. Run the go list of this step later."
 
-  # Packagist reads composer.json at a repository's root alone, so php/ has halogenhq/halogen-php. A job of its own, since
-  # `publish` can't run twice and this one can.
+  # Packagist reads composer.json at a repository's root alone, and a Go module's path names its repository, so php/ and
+  # each plugin have a read-only one of their own, to which a release adds one commit. A job of its own, since `publish`
+  # can't run twice and this one can.
   split:
     needs: publish
-    if: needs.publish.outputs.php
+    if: needs.publish.outputs.splits
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -371,20 +403,50 @@ jobs:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
           owner: halogenhq
-          repositories: halogen-php
+          repositories: ${{ needs.publish.outputs.splits }}
           permission-contents: write
-      - name: Push the split of php/ as the tag and as main
+          # A plugin's split has the workflow that the plugin directory reads.
+          permission-workflows: write
+      - uses: ./.github/actions/halogen-bot
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          app-slug: ${{ steps.bot.outputs.app-slug }}
+      # On the split's main, or for a line's patch, which leaves main alone, on the release that it follows. The push is
+      # atomic, so a tag that is there tells a run that is repeated to leave the repository alone.
+      - name: Push each split as the release's tags and as main
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           VERSION: ${{ inputs.version }}
           BASE: ${{ inputs.base }}
-          REMOTE: https://github.com/halogenhq/halogen-php
+          SPLITS: ${{ needs.publish.outputs.splits }}
         run: |
           gh auth setup-git
-          split=$(git subtree split --quiet --prefix php HEAD)
-          git push "$REMOTE" "$split:refs/tags/v$VERSION"
-          # A line's patch leaves main alone, and main may be past the release already.
-          if [ "$BASE" = main ]; then
-            git fetch "$REMOTE" main
-            git merge-base --is-ancestor "$split" FETCH_HEAD || git push "$REMOTE" "$split:refs/heads/main"
-          fi
+          parent=main
+          [ "$BASE" = main ] || parent=$(git describe --tags --abbrev=0 --match 'v*' "v$VERSION^")
+          for name in $SPLITS; do
+            remote=https://github.com/halogenhq/$name
+            directory=plugins/${name#halogen-}
+            [ "$name" = halogen-php ] && directory=php
+            if [ -n "$(git ls-remote "$remote" "refs/tags/v$VERSION")" ]; then
+              echo "$name has v$VERSION"
+              continue
+            fi
+            git fetch --quiet --no-tags "$remote" "$parent"
+            split=$(git commit-tree "v$VERSION:$directory" -p FETCH_HEAD -m "$VERSION" -m "halogenhq/halogen@$(git rev-parse "v$VERSION^{commit}")")
+            refs=("$split:refs/tags/v$VERSION")
+            [ -d "$directory/go" ] && refs+=("$split:refs/tags/go/v$VERSION")
+            [ "$BASE" = main ] && refs+=("$split:refs/heads/main")
+            git push --atomic "$remote" "${refs[@]}"
+          done
+      # pkg.go.dev lists a version once the proxy has it. The tags are out by now, so a slow proxy fails nothing.
+      - name: Ask Go's proxy for the plugins' modules
+        env:
+          GOPROXY: https://proxy.golang.org
+          VERSION: ${{ inputs.version }}
+          SPLITS: ${{ needs.publish.outputs.splits }}
+        run: |
+          for name in $SPLITS; do
+            [ "$name" = halogen-php ] && continue
+            module=github.com/halogenhq/$name/go@v$VERSION
+            go list -m "$module" || echo "::warning::proxy.golang.org doesn't serve $module yet. Run go list -m of it later."
+          done
