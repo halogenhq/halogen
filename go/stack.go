@@ -387,7 +387,11 @@ func (l sessionLock) block(r *web.Request, next web.Next) *web.Response {
 	// The ID is hashed, so that the cache never holds it.
 	lock := cache.Lock("halogen.session:"+hex.EncodeToString(sum[:]), *cmp.Or(l.lock, new(sessionLockDefault)))
 	var res *web.Response
-	err = lock.BlockRun(r, *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
+	// A canceled context would give up on a store that still takes the lock, which nothing would then release.
+	err = lock.BlockRun(context.WithoutCancel(r), *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
+		if err := r.Err(); err != nil {
+			return err
+		}
 		res = next(r)
 		return nil
 	})
