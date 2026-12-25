@@ -1,1 +1,0 @@
-import"./svelte-BsVf1Cz3.js";import{t as e}from"./summary-items-VTUvIk54.js";function t(t,n){e(t,{get class(){return n.class},get columns(){return n.columns},get values(){return n.values}})}export{t as default};

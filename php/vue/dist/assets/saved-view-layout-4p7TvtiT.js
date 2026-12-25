@@ -1,1 +1,0 @@
-import{Lt as e,it as t}from"./vue-CuBI7xnz.js";import{Et as n}from"./table-sfE_INHR.js";var r=t({render:()=>null,__name:`saved-view-layout`,props:{views:{},url:{}},emits:[`layout`],setup(t,{emit:r}){let i=r;return e(()=>{let e=n(t.views.views,t.url);e?.isDefault&&e.isOwn&&e.state.layout&&i(`layout`,e.state.layout)}),()=>{}}});export{r as default};
