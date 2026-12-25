@@ -136,7 +136,7 @@ Call `Clone` before you change the slug, labels or query, so the Orders list kee
 :::
 
 :::php
-Extend your resource, which can't be `final` then, and give the new class its own slug, labels and query. You may also give it its own `table` and `indexHeaderActions`. Returning `false` from `hasCreatePage` removes creation from the queue:
+Extend your resource, which can't be `final` then. Name the model in `$model`, since the new class has another name, and give it its own slug, labels and query. You may also give it its own `table` and `indexHeaderActions`. Returning `false` from `hasCreatePage` removes creation from the queue:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}

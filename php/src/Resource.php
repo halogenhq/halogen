@@ -65,7 +65,7 @@ abstract class Resource
 
     use JoinsCluster;
 
-    /** @var class-string<TModel> */
+    /** @var class-string<TModel> Without one, `PostResource` manages the application's `Models\Post`. */
     protected string $model;
 
     /**
@@ -695,7 +695,20 @@ abstract class Resource
     /** @return class-string<TModel> */
     final public function model(): string
     {
-        return $this->model ?? throw new LogicException(static::class.' names no model. Declare it on the class, as in `protected string $model = '.(Str::beforeLast(class_basename(static::class), 'Resource') ?: 'Post').'::class;`.');
+        return $this->model ??= self::guessedModel();
+    }
+
+    /** @return class-string<TModel> */
+    private static function guessedModel(): string
+    {
+        $name = Str::beforeLast(class_basename(static::class), 'Resource') ?: 'Post';
+        $guess = app()->getNamespace()."Models\\{$name}";
+        if (! is_a($guess, Model::class, true)) {
+            throw new LogicException(static::class." names no model, and [{$guess}] is none. Declare it on the class, as in `protected string \$model = Post::class;`.");
+        }
+
+        /** @var class-string<TModel> */
+        return $guess;
     }
 
     /**

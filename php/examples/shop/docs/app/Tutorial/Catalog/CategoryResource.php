@@ -20,8 +20,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Category> */
 class CategoryResource extends Resource
 {
-    protected string $model = Category::class;
-
     public function isSimple(): bool
     {
         return true;

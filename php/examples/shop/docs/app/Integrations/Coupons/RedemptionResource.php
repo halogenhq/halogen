@@ -17,8 +17,6 @@ use Illuminate\Validation\Rule;
 /** @extends ResourceWithoutPages<Redemption> */
 final class RedemptionResource extends ResourceWithoutPages
 {
-    protected string $model = Redemption::class;
-
     protected ?string $input = IssuedRedemption::class;
 
     public function represent(Model $redemption): IssuedRedemption

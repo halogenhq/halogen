@@ -26,8 +26,6 @@ use SortDirection;
  */
 final class MeetupResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Meetup::class;
-
     public function isScopedToTenant(): bool
     {
         return false;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Models\Post;
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Columns;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
 /** The posts published more than 90 days ago, which editors go back to for corrections and search updates. */
 final class ArchivedPostResource extends PostResource
 {
+    protected string $model = Post::class;
+
     public function slug(): string
     {
         return 'archived-posts';

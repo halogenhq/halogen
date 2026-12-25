@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Customer> */
 class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function navigationIcon(): Icon
     {
         return Icon::Users;

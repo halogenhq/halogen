@@ -63,8 +63,6 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Subscriber> */
 final class SubscriberResource extends Resource
 {
-    protected string $model = Subscriber::class;
-
     public function recordTitle(Columns $subscriber): Column
     {
         return $subscriber->email;

@@ -31,8 +31,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     // The letters and numbers of any alphabet, with single hyphens between them.
     private const string SLUG = '^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$';
 

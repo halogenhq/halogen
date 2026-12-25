@@ -22,8 +22,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Article> */
 class ArticleResource extends Resource
 {
-    protected string $model = Article::class;
-
     public function form(Columns $article): Form
     {
         return Form::make([

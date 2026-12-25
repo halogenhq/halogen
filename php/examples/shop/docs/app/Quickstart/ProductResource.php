@@ -14,8 +14,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     // #region getting-started/quickstart/form
     public function form(Columns $product): Form
     {

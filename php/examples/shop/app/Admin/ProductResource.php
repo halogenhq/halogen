@@ -38,8 +38,6 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     // The letters and numbers of any alphabet, as the slug that follows the name writes them.
     private const string SLUG = '^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$';
 

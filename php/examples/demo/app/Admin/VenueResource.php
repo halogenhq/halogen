@@ -56,8 +56,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Venue> */
 final class VenueResource extends Resource
 {
-    protected string $model = Venue::class;
-
     // Where the magazine runs its meetups.
     private const array COUNTRIES = ['VN', 'SG', 'TH'];
 

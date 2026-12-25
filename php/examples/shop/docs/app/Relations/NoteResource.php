@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Note> */
 final class NoteResource extends Resource
 {
-    protected string $model = Note::class;
-
     public function recordTitle(Columns $note): Column
     {
         return $note->body;

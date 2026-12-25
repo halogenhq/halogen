@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Coupon> */
 final class CouponResource extends Resource
 {
-    protected string $model = Coupon::class;
-
     public function recordTitle(Columns $coupon): Column
     {
         return $coupon->code;

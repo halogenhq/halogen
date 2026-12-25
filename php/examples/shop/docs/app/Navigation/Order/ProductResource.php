@@ -17,8 +17,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function navigationGroup(): string
     {
         return 'Catalog';

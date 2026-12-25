@@ -17,8 +17,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<User> */
 final class UserResource extends Resource
 {
-    protected string $model = User::class;
-
     public function slug(): string
     {
         return 'team';

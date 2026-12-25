@@ -29,8 +29,6 @@ use SortDirection;
 /** @extends \Halogen\Resource<Order> */
 class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function navigationIcon(): Icon
     {
         return Icon::ShoppingCart;

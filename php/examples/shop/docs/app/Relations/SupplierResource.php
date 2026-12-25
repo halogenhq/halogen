@@ -20,8 +20,6 @@ final class SupplierResource extends Resource
     /** @param list<class-string<RelationManager<Supplier, *>>> $managers */
     public function __construct(private readonly array $managers = [SupplierProducts::class, SupplierNotes::class]) {}
 
-    protected string $model = Supplier::class;
-
     public function recordTitle(Columns $supplier): Column
     {
         return $supplier->name;

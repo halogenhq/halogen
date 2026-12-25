@@ -22,8 +22,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Order::class;
-
     public function form(Columns $order): Form
     {
         return Form::make([

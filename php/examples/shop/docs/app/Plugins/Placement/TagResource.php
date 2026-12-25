@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Tag> */
 final class TagResource extends Resource
 {
-    protected string $model = Tag::class;
-
     public function __construct(private readonly TagManager $plugin) {}
 
     public function cluster(): ?string

@@ -37,8 +37,6 @@ use Halogen\Table\ToggleColumn;
  */
 final class AgendaItemResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = AgendaItem::class;
-
     public function parentRelationship(Columns $item): Relation
     {
         return $item->meetup;

@@ -21,8 +21,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     // The list says when the team ships.
     public function pageHeading(Page $page): ?PageHeading
     {

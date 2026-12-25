@@ -59,8 +59,6 @@ use SortDirection;
 /** @extends \Halogen\Resource<Comment> */
 final class CommentResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Comment::class;
-
     public function recordTitle(Columns $comment): Column
     {
         return $comment->author_name;

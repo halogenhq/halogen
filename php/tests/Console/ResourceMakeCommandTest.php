@@ -142,7 +142,7 @@ it('writes a resource that the panel serves', function () {
 it('keeps a model\'s name apart from a builder\'s', function () {
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->assertSuccessful();
 
-    expect(File::get(app_path('Admin/FormResource.php')))->toContain('protected string $model = \App\Models\Form::class;')->not()->toContain('use App\Models\Form;');
+    expect(File::get(app_path('Admin/FormResource.php')))->toContain('extends \Halogen\Resource<\App\Models\Form>')->not()->toContain('use App\Models\Form;', '$model');
 });
 
 it('leaves a resource that exists alone, unless forced', function () {

@@ -65,8 +65,6 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Issue> */
 final class IssueResource extends Resource
 {
-    protected string $model = Issue::class;
-
     private const string TIMEZONE = 'Asia/Ho_Chi_Minh';
 
     public function recordTitle(Columns $issue): Column

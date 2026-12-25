@@ -130,8 +130,6 @@ class PostResource extends Resource
 {
     use RefusesTakenSlug;
 
-    protected string $model = Post::class;
-
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
 

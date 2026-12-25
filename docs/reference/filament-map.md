@@ -144,7 +144,7 @@ A panel for several stores or teams uses these names. [Tenancy](../users/tenancy
 
 ## Resources
 
-:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationIcon`, is a method here. Only `$model` stays a property.] [Resource methods](resource-methods.md) lists the rest:
+:rust[A resource implements `ResourceHooks`. For [data of your own](../resources/custom-data-sources.md), it implements `StoreHooks`, and a relation manager implements `RelationManagerHooks`.]:go[You name the user type once, with `panels := halogen.For[models.User]()`. Then you create each resource from `panels`.]:php[A resource extends `Halogen\Resource`, as in Filament, but its methods aren't static. What Filament keeps in a static property, such as `$navigationIcon`, is a method here. Only `$model` stays a property, and a `PostResource` for `App\Models\Post` doesn't need it.] [Resource methods](resource-methods.md) lists the rest:
 
 | In Filament | In Halogen |
 |---|---|

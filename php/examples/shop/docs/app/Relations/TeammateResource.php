@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Teammate> */
 final class TeammateResource extends Resource
 {
-    protected string $model = Teammate::class;
-
     public function recordTitle(Columns $teammate): Column
     {
         return $teammate->name;

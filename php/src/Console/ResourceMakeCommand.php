@@ -123,6 +123,7 @@ final class ResourceMakeCommand extends GeneratorCommand
         return strtr(parent::buildClass($name), [
             '{{ imports }}' => $uses,
             '{{ model }}' => $type,
+            '{{ declaredModel }}' => $model::class === "{$this->rootNamespace()}Models\\".class_basename($model) ? '' : "    protected string \$model = {$type}::class;\n\n",
             '{{ modelVariable }}' => $variable,
             '{{ fields }}' => $lines(...$body->fields),
             '{{ columns }}' => $lines(...$body->columns),

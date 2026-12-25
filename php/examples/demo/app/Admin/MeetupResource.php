@@ -95,8 +95,6 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Meetup> */
 final class MeetupResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Meetup::class;
-
     // The meetups are in Hanoi, wherever the organiser is.
     private const string TIMEZONE = 'Asia/Ho_Chi_Minh';
 
