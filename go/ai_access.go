@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/credentials"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/oauth"
@@ -273,7 +274,7 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 		at := bind.Interface(i)
 		exposure, err := access(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its %s access: %w", at, err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("its %s access", at), err))
 			continue
 		}
 		problems = append(problems, r.exposureProblems(at, &exposure)...)

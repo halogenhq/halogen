@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -27,6 +28,7 @@ import (
 // when the write fails. A time that the user selects opens the create page
 // with the start and the end filled in.
 type Calendar struct {
+	site              callsite.Site
 	start, end, title any
 	color             schema.Color
 	view              schema.CalendarView
@@ -36,7 +38,7 @@ type Calendar struct {
 // NewCalendar returns a calendar of the records from the moment that start
 // holds, a column of instants or of dates.
 func NewCalendar[V any](start *V) *Calendar {
-	return &Calendar{start: start}
+	return &Calendar{site: callsite.Here(), start: start}
 }
 
 // End shows each record until the moment that end holds, of the start's
@@ -86,10 +88,15 @@ func (t *Table) Calendar(calendar *Calendar) *Table {
 	return t
 }
 
-func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
-	if c == nil {
+func (t *Table) bindCalendar(probe *bind.Probe, table *bind.Table) error {
+	if t.calendar == nil {
 		return nil
 	}
+
+	return t.calendar.site.At(t.calendar.bind(probe, table))
+}
+
+func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
 	if table.Cursor {
 		return errors.New("its Calendar shows every record of its days at once: remove CursorPaginate or InfiniteScroll, or the Calendar")
 	}

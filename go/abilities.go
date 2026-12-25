@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -295,7 +296,7 @@ func (p *panel) abilityProblems() []error {
 	list := p.listAbilities()
 	problems := append(list.problems, list.policyProblems()...)
 	for i, problem := range problems {
-		problems[i] = fmt.Errorf("halogen: the %s panel: %w", p.id, problem)
+		problems[i] = callsite.Within("halogen: the "+p.id+" panel", problem)
 	}
 
 	return problems

@@ -45,7 +45,7 @@ Each field takes a column, such as `Customer::email`. The compiler checks that t
 :::go
 Call `halogen.For` once, with the type of user who signs in to your panel. Pass the model to `NewResource` and its [policy](../users/policies.md) to `Policy`.
 
-Your form and table functions receive the model. Give each field and column a pointer to one of its fields, such as `&c.Email`. Halogen finds the matching column when the panel boots.
+Give the form and the table a function each, and pass their names to `Form` and `Table`. Both receive the model. Give each field and column a pointer to one of its fields, such as `&c.Email`. Halogen finds the matching column when the panel boots.
 :::
 
 :::php

@@ -36,7 +36,7 @@ Add `providers.add(admin::panel())` to `src/app.rs`. The panel is then at `/admi
 :::
 
 :::go
-Add `admin.Panel()` to `laravel.Options.Packages` in `bootstrap/app.go`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
+List `admin.Panel()` in `laravel.Options.Packages` in `bootstrap/app.go`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
 :::
 
 :::php

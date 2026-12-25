@@ -113,7 +113,7 @@ The command writes the resource, a policy that allows everything and a test. It 
 :::
 
 :::go
-The command writes the resource, with a policy that allows everything, and a test. Register the resource by adding `.Resources(Products())` to the panel in `admin/panel.go`.
+The command writes the resource, with a policy that allows everything, and a test. It also adds `Resources(Products())` to the panel in `admin/panel.go`.
 :::
 
 :::php

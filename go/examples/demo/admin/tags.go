@@ -17,9 +17,6 @@ import (
 // and the form that names them, deriving the handle from the name.
 func Tags() *Resource[models.Tag] {
 	return panels.NewResource[models.Tag]().
-		ModelLabel("tag").
-		PluralModelLabel("tags").
-		NavigationLabel("Tags").
 		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).

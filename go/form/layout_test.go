@@ -125,12 +125,12 @@ func TestAFormRefusesTwoFieldsOfOneColumnAcrossItsLayouts(t *testing.T) {
 	}
 }
 
-func TestAFieldOfALayoutThatIsntAColumnNamesTheLayout(t *testing.T) {
+func TestAFieldOfALayoutThatIsntAColumnNamesItsLine(t *testing.T) {
 	var outside string
 	_, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewWizard().Step(form.NewStep("Draft").Schema(form.NewTextInput(&outside))))
 	})
-	if err == nil || !strings.HasPrefix(err.Error(), `the form's component 1: the "Draft" step's component 1: `) {
+	if err == nil || !strings.HasPrefix(err.Error(), "form/layout_test.go:131: a field of type string isn't a column of story") {
 		t.Errorf("the error is %v", err)
 	}
 }

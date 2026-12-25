@@ -44,9 +44,6 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // plan each issue in its own thread.
 func Issues() *Resource[models.Issue] {
 	return panels.NewResource[models.Issue]().
-		ModelLabel("issue").
-		PluralModelLabel("issues").
-		NavigationLabel("Issues").
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).

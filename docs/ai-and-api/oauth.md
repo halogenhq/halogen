@@ -55,7 +55,7 @@ Run `laravel migrate`, then pass the client model to the panel's `oauth` method:
 :::
 
 :::go
-Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the common prefix of the tables to `ai.NewOAuthServer`, and the result to the panel's `OAuth` method:
+Run `laravel migrate`, then pass the common prefix of the tables to `ai.NewOAuthServer`, and the result to the panel's `OAuth` method:
 :::
 
 ::include[../../rust/examples/shop/src/models/oauth_client.rs#integrations/oauth/2]{meta='title="src/models/oauth_client.rs"'}

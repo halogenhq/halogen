@@ -3,18 +3,16 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -32,6 +30,7 @@ type RenderHook[U auth.Authenticatable] struct {
 }
 
 type renderHook struct {
+	site      callsite.Site
 	item      schema.RenderHookComponent
 	props     func(ctx context.Context, page HookPage) (any, error)
 	visible   *users.Named
@@ -54,7 +53,7 @@ type HookPage struct {
 // NewRenderHook returns the render hook that renders component, the name
 // that the asset module registers it under, in hook.
 func (Typed[U]) NewRenderHook(hook schema.RenderHook, component string) *RenderHook[U] {
-	return &RenderHook[U]{&renderHook{item: schema.RenderHookComponent{Hook: hook, Component: component, Props: jsontext.Value("null")}}}
+	return &RenderHook[U]{&renderHook{site: callsite.Here(), item: schema.RenderHookComponent{Hook: hook, Component: component, Props: jsontext.Value("null")}}}
 }
 
 // Props sets the props that the component receives on every page, for
@@ -126,24 +125,20 @@ func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 }
 
 func (p *panel) renderHookProblems() []error {
-	places, err := renderHookPlaces()
-	if err != nil {
-		return []error{err}
-	}
 	var problems []error
 	for i, hook := range p.renderHooks {
 		owner := "halogen: " + p.owner("render hook "+string(hook.item.Hook), p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i))
 		if strings.TrimSpace(hook.item.Component) == "" {
-			problems = append(problems, fmt.Errorf("%s has no component: name the one that the asset module registers", owner))
+			problems = append(problems, hook.site.At(fmt.Errorf("%s has no component: name the one that the asset module registers", owner)))
+		}
+		if hook.item.Hook == "" {
+			problems = append(problems, hook.site.At(fmt.Errorf("%s has no place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd", owner)))
 		}
 		if !hook.has {
-			problems = append(problems, fmt.Errorf("%s's %s has no props: give them with Props or PropsFunc", owner, hook.item.Component))
-		}
-		if !slices.Contains(places, hook.item.Hook) {
-			problems = append(problems, fmt.Errorf("%s isn't a place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd", owner))
+			problems = append(problems, hook.site.At(fmt.Errorf("%s's %s has no props: give them with Props or PropsFunc", owner, hook.item.Component)))
 		}
 		for _, problem := range hook.problems {
-			problems = append(problems, fmt.Errorf("%s: %w", owner, problem))
+			problems = append(problems, hook.site.At(callsite.Within(owner, problem)))
 		}
 	}
 
@@ -223,32 +218,6 @@ func (p *panel) enterRecord(r *web.Request, resource *resource, record any) erro
 
 	return nil
 }
-
-// An untyped string passes as a schema.RenderHook, so the boot checks it against these.
-var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
-	shared, err := fs.ReadFile(schema.Contract(), "shared.schema.json")
-	if err != nil {
-		return nil, err
-	}
-	var contract struct {
-		Defs struct {
-			RenderHook struct {
-				OneOf []struct {
-					Const schema.RenderHook `json:"const"`
-				} `json:"oneOf"`
-			} `json:"RenderHook"`
-		} `json:"$defs"`
-	}
-	if err := json.Unmarshal(shared, &contract); err != nil {
-		return nil, fmt.Errorf("halogen: the contract's render hooks don't read: %w", err)
-	}
-	places := make([]schema.RenderHook, len(contract.Defs.RenderHook.OneOf))
-	for i, place := range contract.Defs.RenderHook.OneOf {
-		places[i] = place.Const
-	}
-
-	return places, nil
-})
 
 func (p *panel) hasLazyHookProps() bool {
 	return slices.ContainsFunc(p.renderHooks, func(hook *renderHook) bool { return hook.props != nil })

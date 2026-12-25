@@ -56,7 +56,7 @@ func NewLoadedSparklineColumn[M any, K comparable](name string, key func(record 
 }
 
 func (c *TextColumn) forSparkline(self *SparklineColumn) column[*SparklineColumn] {
-	return column[*SparklineColumn]{self: self, kind: c.kind, name: c.name, model: c.model, computed: c.computed, state: c.state, load: c.load}
+	return column[*SparklineColumn]{self: self, site: c.site, kind: c.kind, name: c.name, model: c.model, computed: c.computed, state: c.state, load: c.load}
 }
 
 // Count draws how many related records each bucket holds, which is the
@@ -143,7 +143,7 @@ func (c *SparklineColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &line.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{SparklineColumn: line}}, nil
 }
 
-func (c *column[C]) trendSource(probe *bind.Probe) (source, error) {
+func (c *column[Self]) trendSource(probe *bind.Probe) (source, error) {
 	trend, err := c.trend.Bind(probe)
 	if err != nil {
 		return source{}, err

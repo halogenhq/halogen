@@ -25,7 +25,6 @@ type (
 )
 
 // Panel returns the {{.Title}} panel at /{{.ID}}, which {{.RendererName}} draws.
-// List it in Packages in bootstrap/app.go.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("{{.ID}}", viewPanel).
 		Renderer({{.RendererName}}.New()){{range .Setters}}.

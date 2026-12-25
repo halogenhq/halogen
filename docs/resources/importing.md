@@ -34,7 +34,7 @@ If the installer warns that the queue's tables are missing, add a migration with
 laravel halogen:install --imports
 ```
 
-Add the migration it prints to your migration list, together with `queue.CreateTables` and `workflow.CreateTables`. Then run `laravel migrate`.
+The installer lists its migration and `workflow.CreateTables` in `database/migrations/migrations.go`. If your list has no `queue.CreateTables`, add it. Then run `laravel migrate`.
 :::
 
 :::php
