@@ -4,7 +4,7 @@ See the health checks of your application in your [Halogen](https://halogenhq.de
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 cargo add halogen-health
@@ -105,6 +105,7 @@ The names and results of laravel-health's own checks are translated too, such as
 
 | halogen | halogen-health |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 

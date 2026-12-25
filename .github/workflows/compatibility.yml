@@ -51,3 +51,10 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-health/go
       plugin: health.New[health.CheckUser]
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/health
+      plugin: Halogen\Health\CheckHealth::make
