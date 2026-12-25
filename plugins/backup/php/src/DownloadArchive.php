@@ -7,9 +7,7 @@ namespace Halogen\Backup;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Streams an archive from its disk, once the user has confirmed their password.
@@ -18,8 +16,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class DownloadArchive extends Action
 {
-    protected string $model = Archive::class;
-
     public function __construct(private readonly Archives $archives) {}
 
     public function ability(): string
@@ -32,7 +28,7 @@ final class DownloadArchive extends Action
         return $action->label(__('Download'))->icon(Icon::Download)->requiresPasswordConfirmation()->downloads();
     }
 
-    public function handle(Model $archive, Input $input): ActionResult
+    public function handle(Archive $archive): ActionResult
     {
         $stored = $this->archives->stored($archive) ?? abort(404);
         $stream = $stored->stream();

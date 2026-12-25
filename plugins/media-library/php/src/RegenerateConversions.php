@@ -7,19 +7,15 @@ namespace Halogen\MediaLibrary;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Icon;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\Conversions\FileManipulator;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /** @extends Action<Media, NoInput> */
 final class RegenerateConversions extends Action
 {
-    protected string $model = Media::class;
-
     public function __construct(private readonly FileManipulator $files) {}
 
     public function ability(): string
@@ -36,9 +32,9 @@ final class RegenerateConversions extends Action
             ->rateLimit(Limit::perHour(3));
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Media $media): ActionResult
     {
-        $this->files->createDerivedFiles($record, queueAll: true);
+        $this->files->createDerivedFiles($media, queueAll: true);
 
         return ActionResult::success(__('The conversions are on their way.'));
     }

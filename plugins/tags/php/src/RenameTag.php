@@ -7,19 +7,15 @@ namespace Halogen\Tags;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\KeyValue;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Spatie\Tags\Tag;
 
 /** @extends Action<Tag, RenameTagInput> */
 final class RenameTag extends Action
 {
-    protected string $model = Tag::class;
-
     public function ability(): string
     {
         return 'update';
@@ -38,9 +34,9 @@ final class RenameTag extends Action
             ->modalSubmitActionLabel(__('Rename'));
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Tag $tag, RenameTagInput $input): ActionResult
     {
-        $held = $record->getTranslations('name');
+        $held = $tag->getTranslations('name');
         $refused = [];
         foreach ($input->names as $locale => $name) {
             $locale = (string) $locale;
@@ -50,16 +46,16 @@ final class RenameTag extends Action
             }
             if (preg_match('/^[A-Za-z0-9_-]+$/D', $locale) !== 1) {
                 $refused[] = __('`:language` isn\'t a language tag, such as `en` or `pt-BR`.', ['language' => $locale]);
-            } elseif ($record::findManyFromString([$name], $record->getAttribute('type'), $locale)->except([$record->getKey()])->isNotEmpty()) {
+            } elseif ($tag::findManyFromString([$name], $tag->getAttribute('type'), $locale)->except([$tag->getKey()])->isNotEmpty()) {
                 $refused[] = __('Another tag of this type is named :name in `:language`.', ['name' => $name, 'language' => $locale]);
             } else {
-                $record->setTranslation('name', $locale, $name);
+                $tag->setTranslation('name', $locale, $name);
             }
         }
         if ($refused !== []) {
             throw ValidationException::withMessages(['names' => $refused]);
         }
-        $record->save();
+        $tag->save();
 
         return ActionResult::success(__('Tag renamed.'));
     }

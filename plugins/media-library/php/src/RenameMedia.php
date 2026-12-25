@@ -7,11 +7,9 @@ namespace Halogen\MediaLibrary;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -21,8 +19,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 final class RenameMedia extends Action
 {
-    protected string $model = Media::class;
-
     public function ability(): string
     {
         return 'update';
@@ -35,10 +31,10 @@ final class RenameMedia extends Action
             ->fillUsing(fn (Media $media): RenameInput => new RenameInput($media->name));
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Media $media, RenameInput $input): ActionResult
     {
-        $record->name = trim($input->name);
-        $record->save();
+        $media->name = trim($input->name);
+        $media->save();
 
         return ActionResult::success(__('The media is renamed.'));
     }

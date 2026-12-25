@@ -6,7 +6,6 @@ namespace Halogen\Health;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Notification;
 use Halogen\Schema\Icon;
@@ -33,7 +32,7 @@ final class RunHealthChecks extends PageAction
         return $action->label(__('Run checks'))->icon(Icon::RefreshCw)->rateLimit(Limit::perMinute(5));
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         return ActionResult::notify($this->run());
     }

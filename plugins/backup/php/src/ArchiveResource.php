@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Backup;
 
 use Halogen\Action\DeleteAction;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -18,6 +20,8 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Archive> */
+#[Navigation(icon: Icon::DatabaseBackup)]
+#[Slug('backups')]
 final class ArchiveResource extends Resource implements HasNavigationBadge
 {
     private const int POLL_SECONDS = 10;
@@ -27,11 +31,6 @@ final class ArchiveResource extends Resource implements HasNavigationBadge
     protected ?string $recordStore = Archives::class;
 
     public function __construct(private readonly Backup $plugin, private readonly Destinations $destinations) {}
-
-    public function slug(): string
-    {
-        return 'backups';
-    }
 
     public function modelLabel(): string
     {
@@ -46,11 +45,6 @@ final class ArchiveResource extends Resource implements HasNavigationBadge
     public function navigationLabel(): string
     {
         return __('Backups');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::DatabaseBackup;
     }
 
     public function navigationGroup(): ?string

@@ -6,7 +6,6 @@ namespace Halogen\Permissions;
 
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Skip;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -14,8 +13,6 @@ use Illuminate\Validation\ValidationException;
 /** @extends BulkAction<Model, RolesInput> */
 final class AssignRolesInBulk extends BulkAction
 {
-    protected string $model = Model::class;
-
     public function __construct(private readonly Assignments $assignments) {}
 
     public function ability(): string
@@ -28,10 +25,10 @@ final class AssignRolesInBulk extends BulkAction
         return $this->assignments->define($action);
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Model $user, RolesInput $input): void
     {
         try {
-            $change = $this->assignments->assign($record, $input);
+            $change = $this->assignments->assign($user, $input);
         } catch (ValidationException $refused) {
             throw new Skip($refused->getMessage());
         }

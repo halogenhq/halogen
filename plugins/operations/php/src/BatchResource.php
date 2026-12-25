@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Operations;
 
 use Halogen\Action\ViewAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -17,6 +18,7 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Batch> */
+#[Navigation(icon: Icon::Boxes, sort: 3)]
 final class BatchResource extends Resource
 {
     use PlacedByPlugin;
@@ -38,16 +40,6 @@ final class BatchResource extends Resource
     public function navigationLabel(): string
     {
         return __('Batches');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Boxes;
-    }
-
-    public function navigationSort(): int
-    {
-        return 3;
     }
 
     public function recordTitle(Columns $batch): Column

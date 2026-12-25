@@ -125,7 +125,7 @@ final class MediaCollection extends RelatedValue
         $field = CustomField::related($column, $this, MediaLibrary::UPLOAD)->props($this->props($limit))
             ->uploads($this->maxSize === null ? $rules : $rules->maxSize($this->maxSize));
 
-        return $limit === null ? $field : $field->rule("max:{$limit}")->validationMessage(RuleKind::Max, $limit === 1
+        return $limit === null ? $field : $field->rules(["max:{$limit}"])->validationMessage(RuleKind::Max, $limit === 1
             ? __('The :attribute field holds at most one file.')
             : __('The :attribute field holds at most :count files.', ['count' => $limit]));
     }

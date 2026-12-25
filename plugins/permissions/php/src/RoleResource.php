@@ -6,6 +6,8 @@ namespace Halogen\Permissions;
 
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CheckboxList;
@@ -28,6 +30,8 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /** @extends \Halogen\Resource<Role> */
+#[Navigation(icon: Icon::ShieldCheck)]
+#[Slug('roles')]
 final class RoleResource extends Resource
 {
     // More than any panel checks, so that the limit on a list's items never cuts a role short.
@@ -36,11 +40,6 @@ final class RoleResource extends Resource
     public function __construct(private readonly Permissions $plugin, private readonly Roles $roles, private readonly Abilities $abilities)
     {
         $this->model = Roles::model();
-    }
-
-    public function slug(): string
-    {
-        return 'roles';
     }
 
     public function modelLabel(): string
@@ -56,11 +55,6 @@ final class RoleResource extends Resource
     public function navigationLabel(): string
     {
         return __('Roles');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ShieldCheck;
     }
 
     public function navigationGroup(): ?string
