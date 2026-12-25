@@ -5,10 +5,10 @@
 </script>
 
 <script lang="ts">
+    import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@halogenhq/core';
     import { router } from '@inertiajs/svelte';
     import { setContext } from 'svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@/lib/leaving';
     import { PANEL_CONTEXT, panelContext, type PanelContext } from '@/lib/panel-context.svelte';
     import { useSnapshot } from '@/lib/use-snapshot.svelte';
 

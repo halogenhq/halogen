@@ -1,7 +1,6 @@
-import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation } from '@halogenhq/core';
+import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation, mayLeave } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
-import { mayLeave } from '@/lib/leaving';
 import { usePanel } from '@/lib/panel-context';
 
 // A visit to another page asks in the panel's dialog, and closing or reloading the tab with the browser's. A

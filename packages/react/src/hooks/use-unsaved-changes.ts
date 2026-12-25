@@ -1,7 +1,6 @@
-import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation } from '@halogenhq/core';
+import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation, mayLeave } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { mayLeave } from '@/lib/leaving';
 import { useLocale, usePanel } from '@/lib/panel-context';
 
 // A visit to another page asks in the panel's dialog, and closing or reloading the tab with the browser's. A

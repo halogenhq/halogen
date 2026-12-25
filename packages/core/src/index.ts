@@ -34,7 +34,7 @@ export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
 export { formatNumber, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
-export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
+export { type MessageKey, type Translator, type Locale, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
 export {
     userStorageKey,
@@ -151,6 +151,7 @@ export { type Place, placeOf, renderHookClass, renderHooksAt } from './render-ho
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
+export { getLeaving, keepEditing, leave, mayLeave, subscribeToLeaving } from './leaving';
 export {
     MIN_COLUMN_WIDTH,
     MAX_COLUMN_WIDTH,
