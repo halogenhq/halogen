@@ -388,7 +388,8 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
         ['Audience', 'Overview', 'Subscribers', 'Issues'],
         ['Administration', 'Staff', 'Website', 'Analytics', 'Search Console'],
         ['Assistant', 'Screens'],
-    ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
+    ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories')
+        ->and($page->inertiaProps('panel.navigation.0.items.2.activePattern'))->toBe('/admin/forge/posts/create');
 });
 
 it('tells whoever saves a live post that the readers see it', function () {

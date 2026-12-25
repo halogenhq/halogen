@@ -3,8 +3,10 @@ package bind
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/optional"
@@ -129,7 +131,7 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 		URL:   url,
 		// Exact, since a URL such as / would otherwise be the prefix of
 		// every page.
-		ActivePattern:   url,
+		ActivePattern:   pathOf(ctx, url),
 		Icon:            i.Icon,
 		ActiveIcon:      i.ActiveIcon,
 		Sort:            i.Sort,
@@ -195,6 +197,18 @@ func (m *MenuItem) Resolve(ctx context.Context) (schema.MenuItem, bool, error) {
 	}
 
 	return schema.MenuItem{Label: label, URL: &url, Icon: m.Icon, Color: m.Color, OpenURLInNewTab: optional.Of(m.NewTab)}, true, nil
+}
+
+// The pages' own paths carry no host, while a link that the host's code builds may name the application's.
+func pathOf(ctx context.Context, url string) string {
+	if strings.HasPrefix(url, "/") {
+		return url
+	}
+	if path, ok := strings.CutPrefix(url, strings.TrimSuffix(urls.To(ctx, "/"), "/")); ok && strings.HasPrefix(path, "/") {
+		return path
+	}
+
+	return url
 }
 
 // A guest has no URL of urlFunc's.

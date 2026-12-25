@@ -108,6 +108,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             "panel.navigation.0.items.2.url",
             "http://localhost/admin/forge/posts/create",
         )
+        .equals("panel.navigation.0.items.2.activePattern", "/admin/forge/posts/create")
         .missing("panel.navigation.0.items.2.openUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/backups")
         .equals("panel.navigation.3.items.2.url", "/admin/forge/website")

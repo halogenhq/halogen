@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { hasActiveChild, matches, readJson, writeJson, type NavigationGroup } from '@halogenhq/core';
+    import { navigationItems, readJson, writeJson, type NavigationGroup } from '@halogenhq/core';
     import { SidebarGroup } from '@/components/ui/sidebar';
     import { useTranslator } from '@/lib/i18n';
     import { useCurrentItemInView } from '@/lib/use-current-item-in-view.svelte';
@@ -31,9 +31,7 @@
     // The group of the current page shows it, whatever the browser kept, until the user closes the group on that page.
     let closedOn = $state<string>();
     const current = $derived(
-        nav.grouped.find((group) =>
-            group.items.some((item) => matches(item.activePattern, here) || hasActiveChild(item, here)),
-        ),
+        nav.grouped.find((group) => navigationItems([group]).some((item) => item === nav.current)),
     );
     const isOpen = (group: NavigationGroup) =>
         shell.collapsed ||

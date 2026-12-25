@@ -171,7 +171,7 @@ async fn item_entry<U: PanelUser>(
                 item: schema::NavigationItem {
                     label: item.label.text(),
                     // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
-                    active_pattern: url.clone(),
+                    active_pattern: path_of(&url).to_owned(),
                     url,
                     ..schema::NavigationItem::default()
                 },
@@ -653,6 +653,15 @@ fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<Label> {
     match found {
         Found::Resource(resource) => resource.navigation().navigation_group(),
         Found::Page(page) => page.navigation()?.group,
+    }
+}
+
+// The pages' own paths carry no host, while a link that the host's code builds may name the application's.
+fn path_of(url: &str) -> &str {
+    let root = laravel::url::to("/");
+    match url.strip_prefix(root.trim_end_matches('/')) {
+        Some(path) if path.starts_with('/') => path,
+        _ => url,
     }
 }
 

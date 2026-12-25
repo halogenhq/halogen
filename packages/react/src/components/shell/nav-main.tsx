@@ -1,11 +1,12 @@
 import {
+    activeItem,
     countTone,
-    hasActiveChild,
     isPanelUrl,
     isWriting,
     linkCacheTags,
     matches,
     mostUrgentBadge,
+    navigationItems,
     readJson,
     sameJson,
     writeJson,
@@ -96,14 +97,15 @@ export function useNavLinks() {
     const { path, navigation, homeUrl } = usePanel();
     const badges = useBadges();
     const t = useTranslator();
+    const current = activeItem(navigation ?? [], url);
     const link = (item: NavigationItem): NavLink => {
-        const active = matches(item.activePattern, url);
+        const active = item === current;
         return {
             url: item.url,
             label: item.label,
             icon: (active && item.activeIcon) || item.icon,
             active,
-            childActive: hasActiveChild(item, url),
+            childActive: (item.children ?? []).some((child) => child === current),
             badge: badges[item.url],
             newTab: item.openUrlInNewTab,
             children: (item.children ?? []).map(link),
@@ -123,6 +125,7 @@ export function useNavLinks() {
     return {
         url,
         path,
+        current,
         link,
         home: homeUrl ? [] : [dashboard],
         ungrouped: (navigation ?? []).filter((group) => !group.label),
@@ -160,7 +163,7 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
 // Every item shows its own icon, in groups too, so a group's icon stands for it only on the rail, as one menu of its
 // items.
 export function NavMain() {
-    const { url, path, link, home, ungrouped, grouped } = useNavLinks();
+    const { url, path, current: item, link, home, ungrouped, grouped } = useNavLinks();
     const { collapsed } = useShellSidebar();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
@@ -175,9 +178,7 @@ export function NavMain() {
         },
         [here, setOpen],
     );
-    const current = grouped.find((group) =>
-        group.items.some((item) => matches(item.activePattern, here) || hasActiveChild(item, here)),
-    );
+    const current = grouped.find((group) => navigationItems([group]).some((each) => each === item));
 
     return (
         <nav ref={nav} aria-label={t('layout.navigation')} data-halogen-navigation="">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hasActiveChild, matches, readJson, writeJson, type NavigationGroup } from '@halogenhq/core';
+import { readJson, writeJson, type NavigationGroup } from '@halogenhq/core';
 import { computed, ref, useTemplateRef } from 'vue';
 import { SidebarGroup } from '@/components/ui/sidebar';
 import { useTranslator } from '@/lib/i18n';
@@ -31,10 +31,7 @@ const stored = useBrowserState<Record<string, boolean>>(
 // The group of the current page shows it, whatever the browser kept, until the user closes the group on that page.
 const closedOn = ref<string>();
 const current = computed(
-    () =>
-        links.value.grouped.find(({ group }) =>
-            group.items.some((item) => matches(item.activePattern, here.value) || hasActiveChild(item, here.value)),
-        )?.group,
+    () => links.value.grouped.find(({ links: items }) => items.some((item) => item.active || item.childActive))?.group,
 );
 
 const isOpen = (group: NavigationGroup) =>
