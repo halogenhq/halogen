@@ -86,7 +86,7 @@ Filament's method may have another name here. Look it up in the docs, then in th
 ## Check the change
 
 1. PHPStan, where the application has it. It rejects a column that the model doesn't have and a component that can't show the column's type.
-2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination, each with its fix.
+2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination and every column that a table lacks, each with its fix.
 3. A test of the behaviour that you changed, through `panel()` of the same trait, with a user for each role that should be refused.
 4. `php artisan halogen:doctor`, or the `doctor` tool, when the database or the deployment's configuration changed.
 

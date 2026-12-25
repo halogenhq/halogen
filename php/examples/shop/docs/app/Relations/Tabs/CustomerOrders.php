@@ -59,6 +59,7 @@ final class CustomerOrders extends RelationManagers\CustomerOrders
     // #endregion resources/managing-relationships/slide-over
 
     // #region resources/managing-relationships/hooks
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         $attributes['user_id'] = Auth::id();
