@@ -1,10 +1,10 @@
-# halogen/health
+# Halogen Health for Laravel PHP
 
-The application's health checks on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-health](https://spatie.be/docs/laravel-health). Each check has a card with its last result, a table keeps the runs before it, and **Run checks** runs them again. The sidebar counts the checks that need attention, and so does a card on the home dashboard.
+See your application's health checks in a [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-health](https://spatie.be/docs/laravel-health).
 
-## Installation
+## Install
 
-Install the package, and publish laravel-health's migration if your application hasn't yet:
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/health
@@ -12,7 +12,7 @@ php artisan vendor:publish --tag="health-migrations"
 php artisan migrate
 ```
 
-Register your checks and say who sees the results, which name your services and may quote their errors, and who runs the checks, in a service provider of your application:
+Register your checks, and say who may see the results and who may run the checks, in a service provider:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -32,9 +32,9 @@ public function boot(): void
 }
 ```
 
-Nobody sees the results or runs the checks until the gate defines both. The checks are the whole application's, whatever the panel's tenant, so allow your own staff, never a tenant's admin.
+Nobody sees the page until you define them. The checks are about the whole application, not one tenant, so allow only your own staff.
 
-Then add the plugin to the panel, in its provider:
+Add the plugin to the panel, in its provider:
 
 ```php
 use Halogen\Health\Health;
@@ -42,8 +42,6 @@ use Halogen\Health\Health;
 return Panel::make('admin')
     ->plugins([Health::make()->navigationGroup('Administration')]);
 ```
-
-The plugin's card shows on the panel's home dashboard. A panel without one has the page alone.
 
 ## Schedule the checks
 
@@ -56,23 +54,41 @@ use Spatie\Health\Commands\RunHealthChecksCommand;
 Schedule::command(RunHealthChecksCommand::class)->everyMinute();
 ```
 
-The queue's and the schedule's checks read heartbeats, whose commands laravel-health's [documentation](https://spatie.be/docs/laravel-health) lists.
+The checks of the queue and of the schedule need another command each. [laravel-health's documentation](https://spatie.be/docs/laravel-health) lists them.
 
-## Run the checks from the page
+## The Health page
 
-**Run checks** runs every check and keeps the run, as `health:check` does, and sends the same notifications. The checks run in the request, so keep them short. Each user runs them five times a minute at most, and a sixth run waits with a toast that says how long. A run while the checks are paused says so, and runs nothing. A run that fails, such as one whose store refuses its results, is reported to your application's exception handler, and its toast says that the checks didn't finish.
+- **A card for each check** shows its last result.
+- **Past runs** lists the runs of the last five days.
+- **Run checks** runs every check, keeps the result and sends the same notifications as `health:check`. A user can press it five times a minute. The checks run in the request, so keep them short.
 
-## Configuration
+The sidebar shows the number of checks that need attention, and so does a card on the panel's home dashboard. A dashboard with `withoutPanelWidgets()` that returns `[HealthSummary::class]` leaves the card out.
 
-laravel-health reads its settings from `config/health.php`, which `php artisan vendor:publish --tag="health-config"` writes.
+If a run fails, its toast says so, and the error goes to your application's exception handler.
 
-The table of runs reads `health_check_result_history_items`, the table of laravel-health's database store, which is its first store unless you configure others, and keeps five days. With stores of your own and none of them the database store, the table is empty, and the cards show what your first store holds.
+## Options
 
-`Health::make()->cluster(OperationsCluster::class)` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `withoutPanelWidgets()`, which returns `[HealthSummary::class]`.
+| Setter | What it does |
+|---|---|
+| `navigationGroup('Administration')` | Puts the page in this sidebar group |
+| `cluster(OperationsCluster::class)` | Puts it in your cluster instead |
+
+laravel-health has its own settings in `config/health.php`. To write the file, run `php artisan vendor:publish --tag="health-config"`.
+
+**Past runs** reads the table of laravel-health's database store. If you use only other stores, it's empty, and the cards show what your first store holds.
+
+## Roles
+
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), these are the plugin's. The gate still has to allow the user too.
+
+| Ability | Allows | Your gate's ability |
+|---|---|---|
+| `Gate::view_health` | Opening the page and seeing the dashboard's card | `viewHealth` |
+| `Gate::run_health_checks` | **Run checks** | `runHealthChecks` |
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys), which come before the plugin's:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
@@ -80,31 +96,20 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 }
 ```
 
-[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+[`lang/vi.json`](lang/vi.json) lists every text. A text without a translation shows in English.
 
-A check that laravel-health builds in shows its name and what it finds in the reader's language, such as **Disk space used** and **The disk is almost full (82% used).** for `UsedDiskSpaceCheck`. A check that you label shows its label. A check of your own, and the checks of Ping, Meilisearch and Reverb, show what they find in their own words.
+The names and results of laravel-health's own checks are translated too, such as **Disk space used** for `UsedDiskSpaceCheck`. The checks of Ping, Meilisearch and Reverb, and a check of your own, show their messages as they are written.
 
 ## Compatibility
 
 | halogen/halogen | halogen/health |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=health vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-health/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-health/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

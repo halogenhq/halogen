@@ -4,7 +4,18 @@ Ask before a big change, in [Discussions](https://github.com/halogenhq/halogen/d
 
 ## Run the tests
 
-The tests use SQLite. To use another database, name it in `DATABASE_URL`.
+The tests use SQLite unless you name another database.
+
+PHP: `composer.json` is at the root of the repository, and the checks run in `php/`.
+
+```shell
+composer install
+cd php
+vendor/bin/pint
+vendor/bin/phpstan analyse
+vendor/bin/phpunit
+DB_CONNECTION=pgsql DB_DATABASE=health vendor/bin/phpunit
+```
 
 Rust, in `rust/`:
 
@@ -12,8 +23,6 @@ Rust, in `rust/`:
 cargo clippy --all-targets --features database-sqlite -- -D warnings
 cargo test
 DATABASE_URL=postgres://127.0.0.1/health cargo test
-DATABASE_URL=mysql://root@127.0.0.1/health cargo test
-DATABASE_URL=mariadb://root@127.0.0.1/health cargo test
 ```
 
 Go, in `go/`:
@@ -22,8 +31,6 @@ Go, in `go/`:
 go vet ./...
 go test ./...
 DATABASE_URL=postgres://127.0.0.1/health go test ./...
-DATABASE_URL=mysql://root@127.0.0.1/health go test ./...
-DATABASE_URL=mariadb://root@127.0.0.1/health go test ./...
 ```
 
 ## Release
@@ -36,4 +43,4 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-The `release` workflow publishes the crate and tags the Go module `go/v1.2.3`. It publishes nothing if the changelog or the version doesn't match, if `Cargo.toml` patches a dependency, or if a package doesn't build.
+The `release` workflow publishes the crate and tags the Go module `go/v1.2.3`. Packagist reads the PHP package from the tag. The workflow publishes nothing if the changelog or the version doesn't match, if `Cargo.toml` patches a dependency, or if a package doesn't build.
