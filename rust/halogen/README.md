@@ -2,9 +2,11 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen)
 
-Open-source admin panels for Laravel.
+**Open-source admin panels for Laravel.** This crate is for Laravel Rust.
 
-This crate is Halogen for Laravel Rust. Declare an admin panel with typed model columns and policy methods, and the crate handles requests, validates input and sends an Inertia schema to your renderer. The `halogen-react` crate embeds the browser assets.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
+
+[Documentation](https://halogenhq.dev/rust/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins)
 
 ## Install
 
@@ -12,11 +14,11 @@ This crate is Halogen for Laravel Rust. Declare an admin panel with typed model 
 cargo add halogen halogen-react
 ```
 
-Keep the database driver in your application. In `src/app.rs`, register `halogen::HalogenServiceProvider::<halogen_react::React>::new()` in `with_providers`. Run `laravel halogen:install` and replace that provider with `admin::panel()`. Follow [installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to set access and create an account.
+`halogen-react` draws the panel with React. Use `halogen-vue` or `halogen-svelte` for another renderer. The [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) takes you to your first login.
 
-## Example
+## A resource
 
-Shop's `app` crate supplies the product and its policy. Bind the editor and list to the same typed column.
+A resource describes one model: its form and its table.
 
 ```rust,standalone_crate
 use app::models::{self, Product, ProductPolicy};
@@ -37,36 +39,13 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) adds the remaining product fields, runs a smoke test and records the resource's schema.
+Every field and column is a column of your model, so a wrong name doesn't compile. The policy decides who can open the list and who can save.
 
-## Builders
+The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/rust/docs/0.x/forms) and [Tables](https://halogenhq.dev/rust/docs/0.x/tables).
 
-[Forms](https://halogenhq.dev/rust/docs/0.x/forms) collect values. [Tables](https://halogenhq.dev/rust/docs/0.x/tables) display records and apply filters. Use `Select::tree` for a `TreeSelect` and supply a writable form field for each editable column.
+## Upgrade
 
-| Fields | `halogen::form` |
-|---|---|
-| Text and code | `TextInput`, `Textarea`, `OneTimeCodeInput`, `RichEditor`, `MarkdownEditor`, `CodeEditor` |
-| Choices | `Select`, `TreeSelect`, `MorphToSelect`, `Radio`, `CheckboxList`, `ToggleButtons` |
-| Flags | `Checkbox`, `Toggle` |
-| Dates and times | `DatePicker`, `DateTimePicker`, `DateRangePicker`, `TimePicker` |
-| Other values | `PhoneInput`, `ColorPicker`, `IconPicker`, `Slider`, `Hidden`, `FileUpload` |
-| Collections | `TagsInput`, `KeyValue`, `Repeater`, `Builder` |
-
-| Columns | `halogen::table` |
-|---|---|
-| Display | `TextColumn`, `IconColumn`, `ImageColumn`, `ColorColumn` |
-| Inline edits | `CheckboxColumn`, `ToggleColumn`, `SelectColumn`, `TextInputColumn` |
-
-| Filters | `halogen::table` |
-|---|---|
-| Values | `SelectFilter`, `TernaryFilter`, `DateFilter` |
-| Record state | `TrashedFilter`, `UntranslatedFilter` |
-| Queries | `QueryFilter`, `QueryBuilder` |
-| Custom input | `HostFilter` |
-
-## Releases
-
-Match the Laravel minor to the Halogen minor. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade) when changing versions.
+Each Halogen minor runs on one Laravel minor, and a minor may change the public API before 1.0. Read the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade) first.
 
 ## License
 
