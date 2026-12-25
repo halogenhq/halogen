@@ -67,7 +67,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
-| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
