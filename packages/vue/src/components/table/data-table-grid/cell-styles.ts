@@ -1,5 +1,5 @@
 import type { Column, ResourceRecord, TableLayout } from '@halogenhq/core';
-import { ACTIONS, columnClass, EXPAND, SELECT, verticalClass } from '@halogenhq/core/table';
+import { ACTIONS, columnClass, EXPAND, PIN_END_OVERLAP, SELECT, verticalClass } from '@halogenhq/core/table';
 import type { Column as TanStackColumn } from '@tanstack/vue-table';
 import type { StyleValue } from 'vue';
 import { CELL } from '@/components/table/data-table-cells';
@@ -88,7 +88,7 @@ export function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: 
 function pinnedInset(column: TableColumn) {
     const side = column.getIsPinned();
     if (!side) return {};
-    const size = side === 'start' ? column.getStart('start') : column.getAfter('end');
+    const size = side === 'start' ? column.getStart('start') : column.getAfter('end') - PIN_END_OVERLAP;
     const offset = `var(--pin-${side}-${column.getPinnedIndex()}, ${size}px)`;
     return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
 }

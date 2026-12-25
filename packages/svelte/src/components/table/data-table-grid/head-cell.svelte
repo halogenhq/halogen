@@ -53,7 +53,26 @@
     const tabIndex = $derived(bar?.shows && isSelecting(rows.selected) ? -1 : undefined);
 </script>
 
-{#snippet body()}
+<TableHead
+    class={cn(
+        CELL,
+        'text-muted-foreground',
+        HEAD_SURFACE,
+        grouped && 'h-8',
+        header.column.id === SELECT ? SELECT_CELL : columnClass(column),
+        grouped && !rowSpan && !isFirst && underGroupClass(column),
+        column?.wrapHeader && 'whitespace-normal',
+        styles.pinnedClassName(header.column, 'z-4', ''),
+    )}
+    rowspan={rowSpan}
+    data-column={column ? header.column.id : undefined}
+    data-select-head={header.column.id === SELECT ? '' : undefined}
+    {...styles.pinnedProps(header.column)}
+    style={styles.cellStyle(header.column)}
+    aria-sort={sorts || header.column.getSortIndex() === 0
+        ? ariaSort(header.column.getSortIndex() === 0 && direction)
+        : undefined}
+>
     <FixedWidth width={column && styles.fixedWidth(header.column)}>
         <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
                  the two stay within the cell's own padding, so that neighbours never overlap. An end-aligned label ends
@@ -97,33 +116,4 @@
             </Suspense>
         {/if}
     </FixedWidth>
-{/snippet}
-
-<TableHead
-    class={cn(
-        CELL,
-        'text-muted-foreground',
-        HEAD_SURFACE,
-        grouped && 'h-8',
-        rowSpan && 'align-bottom',
-        header.column.id === SELECT ? SELECT_CELL : columnClass(column),
-        grouped && !rowSpan && !isFirst && underGroupClass(column),
-        column?.wrapHeader && 'whitespace-normal',
-        styles.pinnedClassName(header.column, 'z-4', ''),
-    )}
-    rowspan={rowSpan}
-    data-column={column ? header.column.id : undefined}
-    data-select-head={header.column.id === SELECT ? '' : undefined}
-    {...styles.pinnedProps(header.column)}
-    style={styles.cellStyle(header.column)}
-    aria-sort={sorts || header.column.getSortIndex() === 0
-        ? ariaSort(header.column.getSortIndex() === 0 && direction)
-        : undefined}
->
-    <!-- A name that spans the header's two rows stands in the height of the second. -->
-    {#if rowSpan === undefined}
-        {@render body()}
-    {:else}
-        <div class="min-h-8 content-center">{@render body()}</div>
-    {/if}
 </TableHead>
