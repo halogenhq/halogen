@@ -59,6 +59,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
 | Tests | `vendor/bin/pest`, or one file's path |
 | The Forge and Shop | The same Pint, PHPStan and Pest in `examples/demo` and `examples/shop`, each after its own `composer install` |
+| The official plugins | In `../plugins`, as the [root guide](../AGENTS.md#the-official-plugins) says |
 | After a change to the contract's icons | `composer icons` |
 
 `tests/Http`, `react/tests`, `vue/tests` and `svelte/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.

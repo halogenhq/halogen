@@ -48,6 +48,7 @@ Halogen consists of several packages, which are released together with one versi
 | Laravel Go | `halogenhq.dev/halogen`, which includes the renderers in `react`, `vue` and `svelte` |
 | Laravel PHP | `halogen/halogen`, which includes the renderers `Halogen\React\React`, `Halogen\Vue\Vue` and `Halogen\Svelte\Svelte` |
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
+| Every language | The official plugins, such as Tags. Halogen 0.7 takes their version 0.3 |
 
 Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
