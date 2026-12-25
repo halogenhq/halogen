@@ -2,6 +2,7 @@
     import { chartColor, colorClass, type Stat } from '@halogenhq/core';
     import { comparisonChange } from '@halogenhq/core/chart';
     import { replaceValues } from '@halogenhq/core/formatted-value';
+    import { hasLine } from '@halogenhq/core/grid';
     import { progressBar } from '@halogenhq/core/progress';
     import { Link } from '@inertiajs/svelte';
     import Icon from '@/components/icon.svelte';
@@ -19,7 +20,12 @@
     // Every figure has the same rows, whatever it shows, so that a row of them lines up: the label with the range picker at
     // its end, the value with its sparkline, the bar toward its target, then the comparison and the description. One that
     // links stretches its label's link over itself, under the picker, since a link holds no control.
-    let { stat, figure, reload }: { stat: Stat; figure: Stat['value']; reload?: WidgetReload } = $props();
+    let {
+        stat,
+        figure,
+        isLineUnder,
+        reload,
+    }: { stat: Stat; figure: Stat['value']; isLineUnder: boolean; reload?: WidgetReload } = $props();
 
     const t = useTranslator();
     const locale = useFormattingLocale();
@@ -73,8 +79,8 @@
                 </div>
             {/if}
         </div>
-        <!-- The sparkline takes the room the figure leaves, and moves under a long figure in a narrow cell. -->
-        <div class="mt-0.5 flex flex-wrap items-end justify-between gap-x-6" role="definition">
+        <!-- A sparkline beside its figure takes the room that the figure leaves. -->
+        <div class={cn('mt-0.5 flex', isLineUnder ? 'flex-col' : 'items-end justify-between gap-4')} role="definition">
             <span
                 class="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @max-xs:text-xl/7 @2xl:text-[1.75rem]/8"
             >
@@ -86,8 +92,12 @@
                     </span>
                 {/if}
             </span>
-            {#if stat.chart && stat.chart.length > 1}
-                <Sparkline class="max-w-45 min-w-24 flex-1" points={stat.chart} color={chartColor(lineColor, 0)} />
+            {#if stat.chart && hasLine(stat)}
+                <Sparkline
+                    class={cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
+                    points={stat.chart}
+                    color={chartColor(lineColor, 0)}
+                />
             {/if}
         </div>
     </div>

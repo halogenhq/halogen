@@ -5,7 +5,7 @@ const LONG = 11;
 
 <script setup lang="ts">
 import type { Stat } from '@halogenhq/core';
-import { gridItem, statPlaces } from '@halogenhq/core/grid';
+import { gridItem, hasLine, statPlaces } from '@halogenhq/core/grid';
 import { computed } from 'vue';
 import StatCell from './stat-cell.vue';
 import { useWritten } from './use-written';
@@ -24,7 +24,8 @@ const figures = computed(() => stats.map((stat) => written(stat, stat.value) ?? 
 const places = computed(() =>
     statPlaces(
         stats.map((stat, index) => ({
-            isWide: (!!reload && !!stat.ranges && !!stat.range) || (stat.chart?.length ?? 0) > 1,
+            isWide: (!!reload && !!stat.ranges && !!stat.range) || hasLine(stat),
+            hasLine: hasLine(stat),
             isLong: String(figures.value[index] ?? '').length > LONG,
         })),
     ),
@@ -44,7 +45,7 @@ const spans = computed(() => {
             :class="cn('min-w-0 border-s border-t', spans[index].className)"
             :style="spans[index].style"
         >
-            <StatCell :stat="stat" :figure="figures[index]" :reload="reload" />
+            <StatCell :stat="stat" :figure="figures[index]" :is-line-under="places.isLineUnder" :reload="reload" />
         </div>
     </GridLayout>
 </template>
