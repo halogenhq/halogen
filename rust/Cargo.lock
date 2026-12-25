@@ -2710,7 +2710,7 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "aide",
  "ammonia",
@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-backup"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2822,7 +2822,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-forge-theme"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2831,7 +2831,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-health"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2844,7 +2844,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "darling",
  "halogen",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-media-library"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2879,7 +2879,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-operations"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2892,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-permissions"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2904,7 +2904,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-redirects"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2924,7 +2924,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "jsonschema",
  "pluralizer",
@@ -2937,7 +2937,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-settings"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2961,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-actions"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2971,7 +2971,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-extending"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2983,7 +2983,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2994,7 +2994,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-fields"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3004,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-rich-fields"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-getting-started"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3026,7 +3026,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-infolists"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3036,7 +3036,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-integrations"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3051,7 +3051,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-layouts"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3061,7 +3061,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-panels"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3072,7 +3072,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-previews"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3103,7 +3103,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-reference"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3112,7 +3112,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3122,7 +3122,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-data"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3133,7 +3133,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-structure"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3144,7 +3144,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3155,7 +3155,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-columns"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3165,7 +3165,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-filters"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-test-and-deploy"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-users-and-access"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3200,7 +3200,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-widgets"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -3210,7 +3210,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-svelte"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -3218,7 +3218,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-tags"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3231,7 +3231,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-translatable"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -3243,7 +3243,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-vue"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "laravel-rust",
