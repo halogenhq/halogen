@@ -8,6 +8,10 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 - The field keeps its height and the size of its remove buttons on Halogen 0.7, whose panel has no `--control-h` or `--hit`.
 
+### Added
+
+- `halogen/tags` brings the field, the column, the entry, the filters and the page of a type to Laravel PHP, over spatie/laravel-tags.
+
 ### Fixed
 
 - iOS no longer zooms in when the field is tapped, on an iPad too.
