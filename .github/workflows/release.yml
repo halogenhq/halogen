@@ -22,6 +22,10 @@ on:
         description: The branch to cut from and merge into, main or a line such as release/0.6
         default: main
         type: string
+      skip_round:
+        description: Publish without waiting for the full round, on pack, module and composer alone
+        default: false
+        type: boolean
   push:
     branches: ['release/*.*.*']
 
@@ -242,14 +246,16 @@ jobs:
       # Craft's own status check reads only the first page of a commit's check runs, which nightly.yml's jobs outgrow.
       # `ci` is nightly.yml's, or ci.yml's on a line whose workflows are older.
       # The lines 0.5 and 0.6 release no PHP package.
-      - name: Check that the release commit passed ci, pack, module and composer
+      - name: Check that the release commit passed its checks
         id: checks
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          SKIP_ROUND: ${{ inputs.skip_round }}
         run: |
           sha=$(git rev-parse HEAD)
-          checks=(ci pack module)
+          checks=(pack module)
+          [ "$SKIP_ROUND" = true ] || checks+=(ci)
           case "$VERSION" in
             0.5.* | 0.6.*) ;;
             *) checks+=(composer) && echo php=true >> "$GITHUB_OUTPUT" ;;
