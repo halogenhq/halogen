@@ -186,7 +186,7 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes. `ShellSidebarProvider` collapses it below `xl` while the side panel is docked, unless the user opens it, and gives back the user's own choice as the panel closes.
 - **The page's name** shows in the top bar once its heading has scrolled under it, where the sidebar is hidden (`use-scrolled-past.ts`). It is hidden from assistive technology, which has the heading.
-- **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, and a record's share one menu.
+- **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, a record's share one menu, and a lone action stands by the title in its own style while it fits.
 - **The palette** finds the user's and the tenant's menus once the user types. `use-user-menu.ts` and `use-tenant-menu.ts` run them for the menus and the palette alike.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
 - **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
