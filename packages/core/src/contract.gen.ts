@@ -11286,13 +11286,6 @@ export type RichEditorTool =
  */
 export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
 /**
- * How a table's search matches the searchable columns (D41).
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "SearchMode".
- */
-export type SearchMode = 'contains' | 'trigram' | 'fullText' | 'engine';
-/**
  * A built-in action in a form section's footer.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11552,11 +11545,6 @@ export interface Action {
      * Whether the action asks the user to confirm before it runs.
      */
     requiresConfirmation: boolean;
-    /**
-     * Whether a run needs the user's password, or their second factor, confirmed within the panel's
-     * timeout: a run without it leads to the confirm page first.
-     */
-    requiresPasswordConfirmation?: boolean;
     /**
      * Whether a run carries the version of the record as the page or the row showed it, which the
      * server compares with the record's current one before the action runs: a record action's in
@@ -14767,10 +14755,6 @@ export interface Table {
      */
     searchLabels?: string[];
     /**
-     * How the search matches the searchable columns, when not by the text that they contain.
-     */
-    searchMode?: SearchMode;
-    /**
      * Whether the search input searches only as it loses the focus or the user presses Enter,
      * rather than as the user types.
      */
@@ -14816,10 +14800,6 @@ export interface Table {
      * it, rather than returning to them.
      */
     withoutQueryPersistence?: boolean;
-    /**
-     * Whether the list offers no Views menu, though the panel keeps saved views.
-     */
-    withoutSavedViews?: boolean;
     /**
      * Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
      * as cards of label and value pairs.
@@ -15867,13 +15847,6 @@ export type SidebarCollapsible = 'icon' | 'offcanvas' | 'none';
  */
 export type SubNavigationPosition = 'start' | 'end' | 'top';
 /**
- * The theme of the panel's pages, which the user menu's theme choice picks among.
- *
- * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
- * via the `definition` "ThemeMode".
- */
-export type ThemeMode = 'light' | 'dark' | 'system';
-/**
  * Where the user menu shows.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -16291,10 +16264,6 @@ export interface Panel {
      * scroll prop `databaseNotifications`.
      */
     databaseNotifications?: DatabaseNotifications;
-    /**
-     * The theme of a user who hasn't chosen one, the system's unless set.
-     */
-    defaultThemeMode?: ThemeMode;
     /**
      * How much room the controls, rows and sections take: `comfortable` unless the panel sets
      * `compact`.

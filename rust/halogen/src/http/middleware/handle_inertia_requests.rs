@@ -396,7 +396,6 @@ fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)>
         without_navigation: shell.without_navigation,
         without_topbar: shell.without_topbar,
         sub_navigation_position: shell.sub_navigation_position,
-        default_theme_mode: branding.theme.default_mode,
         density: panel.applied_density(),
         without_theme_switcher: !branding.theme.has_switcher,
         without_unsaved_changes_alerts: panel.layout.without_unsaved_changes_alerts,

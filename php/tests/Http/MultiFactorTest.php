@@ -429,7 +429,7 @@ describe('a provider of the application\'s own', function () {
         actingAs($ada);
         $state = data_get(wire(propsOf(get('/vault/profile'), 'PagesShowProps')), 'multiFactorAuthentication.providers.0');
         expect($state)->toMatchArray(['id' => 'riddle', 'label' => 'Riddle', 'isEnabled' => false])
-            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle', 'requiresPasswordConfirmation' => true]);
+            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle']);
         postJson('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertStatus(423);
         confirmed($ada);
         from('/vault/profile')->post('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertRedirect('/vault/profile');

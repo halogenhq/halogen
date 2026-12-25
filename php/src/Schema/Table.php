@@ -79,7 +79,6 @@ final readonly class Table extends WireObject
         public bool|Absent $reorderable = Absent::Property,
         public int|Absent $searchDebounce = Absent::Property,
         public array|Absent $searchLabels = Absent::Property,
-        public SearchMode|Absent $searchMode = Absent::Property,
         public bool|Absent $searchOnBlur = Absent::Property,
         public string|Absent $searchPlaceholder = Absent::Property,
         public bool|Absent $searchable = Absent::Property,
@@ -89,7 +88,6 @@ final readonly class Table extends WireObject
         public array|Absent $tabs = Absent::Property,
         public bool|Absent $withoutPagination = Absent::Property,
         public bool|Absent $withoutQueryPersistence = Absent::Property,
-        public bool|Absent $withoutSavedViews = Absent::Property,
         public bool|Absent $withoutStackedOnMobile = Absent::Property,
     ) {}
 }

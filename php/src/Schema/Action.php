@@ -40,7 +40,6 @@ final readonly class Action extends WireObject implements ActionItem
         public bool|Absent $outlined = Absent::Property,
         public bool|Absent $queued = Absent::Property,
         public bool|Absent $recordModal = Absent::Property,
-        public bool|Absent $requiresPasswordConfirmation = Absent::Property,
         public bool|Absent $requiresVersion = Absent::Property,
         public bool|Absent $resourceAction = Absent::Property,
         public string|Absent $runUrl = Absent::Property,

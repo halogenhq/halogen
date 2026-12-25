@@ -486,10 +486,6 @@
                     "$ref": "#/$defs/DatabaseNotifications",
                     "description": "The users' notifications, when the panel keeps them: the bell in the header shows the prop\n`unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite\nscroll prop `databaseNotifications`."
                 },
-                "defaultThemeMode": {
-                    "$ref": "#/$defs/ThemeMode",
-                    "description": "The theme of a user who hasn't chosen one, the system's unless set."
-                },
                 "density": {
                     "$ref": "#/$defs/Density",
                     "description": "How much room the controls, rows and sections take: `comfortable` unless the panel sets\n`compact`."
@@ -1272,23 +1268,6 @@
             },
             "type": "object",
             "additionalProperties": false
-        },
-        "ThemeMode": {
-            "description": "The theme of the panel's pages, which the user menu's theme choice picks among.",
-            "oneOf": [
-                {
-                    "const": "light",
-                    "description": "Light."
-                },
-                {
-                    "const": "dark",
-                    "description": "Dark."
-                },
-                {
-                    "const": "system",
-                    "description": "The system's color scheme."
-                }
-            ]
         },
         "UserMenu": {
             "description": "The user menu of the logged-in user: where it shows, and its items in groups, which its theme\nchoice and logout follow.",

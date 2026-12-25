@@ -108,7 +108,7 @@ func TestAPanelNamesEachValueThatItsEnumDoesntHave(t *testing.T) {
 			return infolist.New(infolist.NewTextEntry(&p.Title).Alignment("centre"))
 		}).
 		Table(func(p *page) *table.Table {
-			return table.New(table.NewTextColumn(&p.Title).Alignment("rihgt").VisibleFrom("mdd")).Density("compactt").FiltersLayout("dropdow")
+			return table.New(table.NewTextColumn(&p.Title).Alignment("rihgt").VisibleFrom("mdd")).Density("compactt").FiltersLayout("dropdow").SearchMode("trigrams")
 		}).
 		RecordActions(action.NewEditAction().Size("smm"), action.NewDeleteAction().ModalWidth("4xll"))
 	panel := halogen.NewPanel("admin", everyone).
@@ -128,6 +128,7 @@ func TestAPanelNamesEachValueThatItsEnumDoesntHave(t *testing.T) {
 		`the title TextColumn: "rihgt" isn't a schema.Alignment, which is one of start, center, end`,
 		`the title TextColumn: "mdd" isn't a schema.ContainerSize`,
 		`"compactt" isn't a schema.TableDensity`,
+		`"trigrams" isn't a schema.SearchMode: did you mean "trigram"?`,
 		`"dropdow" isn't a schema.FiltersLayout: did you mean "dropdown"?`,
 		`"7xll" isn't a schema.Width`,
 		`"smm" isn't a schema.ActionSize`,

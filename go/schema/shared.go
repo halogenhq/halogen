@@ -261,8 +261,6 @@ type Panel struct {
 	// header shows the prop `unreadDatabaseNotificationsCount` and opens the drawer, which asks for
 	// the optional infinite scroll prop `databaseNotifications`.
 	DatabaseNotifications *DatabaseNotifications `json:"databaseNotifications,omitzero"`
-	// DefaultThemeMode is the theme of a user who hasn't chosen one, the system's unless set.
-	DefaultThemeMode ThemeMode `json:"defaultThemeMode,omitzero"`
 	// Density is how much room the controls, rows and sections take: `comfortable` unless the panel
 	// sets `compact`.
 	Density Density `json:"density"`

@@ -443,9 +443,6 @@ func (p *panel) fixedPanel() (inertia.Props, error) {
 	panel.LoginField = p.loginField
 	panel.Icons = p.icons()
 	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
-	if p.look.defaultMode != schema.ThemeModeSystem {
-		panel.DefaultThemeMode = p.look.defaultMode
-	}
 	if p.look.withoutSwitcher {
 		panel.WithoutThemeSwitcher = new(true)
 	}
