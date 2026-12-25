@@ -465,7 +465,12 @@ export function ListTable({
                     selection={selection}
                     bar={bar}
                     selectPage={
-                        cards && !board && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                        cards &&
+                        !board &&
+                        !calendar &&
+                        rows.length > 0 &&
+                        selectable &&
+                        embedded?.choosing?.multiple !== false ? (
                             <SelectPageCheckbox />
                         ) : undefined
                     }
