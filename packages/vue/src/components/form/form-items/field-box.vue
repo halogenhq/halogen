@@ -20,7 +20,7 @@ const { component, context } = defineProps<{
     context: FormContext;
 }>();
 const { store } = context;
-const suggested = useFormSelector(store, () => !!store.getField(component.name).suggestion);
+const suggested = useFormSelector(store, (_, shown) => !!shown.getField(component.name).suggestion);
 const link = computed(() => context.labelLinks?.[component.name]);
 </script>
 

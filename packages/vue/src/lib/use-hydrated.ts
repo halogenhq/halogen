@@ -2,7 +2,7 @@ import { getCurrentInstance, onMounted, readonly, ref, type Ref } from 'vue';
 
 // Whether the component takes over markup of the server's, whose vnode has its node before its setup runs. A lazy part
 // does so long after the page around it has mounted.
-const isHydrating = () => typeof window !== 'undefined' && !!getCurrentInstance()?.vnode.el;
+export const isHydrating = () => typeof window !== 'undefined' && !!getCurrentInstance()?.vnode.el;
 
 // `false` while the server renders the page and while the browser takes its markup over, whose first render has to draw
 // the same, and `true` once the component has mounted. A component that the browser draws itself starts from `true`.

@@ -57,6 +57,9 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
 
+// Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
+const BESIDE_ACTION = 'me-0 flex max-w-full pe-3';
+
 type CardProps = {
     state: RowState;
     columns: Column[];
@@ -362,8 +365,7 @@ function Placed({
                 )}
             >
                 {rows.hasPrimaryAction && (
-                    // As high as the line whose middle it stands on, however high its button is. A finger's target reaches
-                    // past that line, so a fact too wide to stand beside it starts under it.
+                    // As high as the line whose middle it stands on, however high its button is.
                     <div className="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                         {rows.actions(state, 'primary')}
                     </div>
@@ -381,11 +383,12 @@ function Placed({
                                 </dd>
                             </div>
                         )}
-                        {facts.map((column) => (
+                        {facts.map((column, index) => (
                             <div
                                 key={column.name}
                                 className={cn(
                                     FACT,
+                                    !badge && index === 0 && rows.hasPrimaryAction && BESIDE_ACTION,
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >

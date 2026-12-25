@@ -115,6 +115,7 @@ test.describe('an organiser', () => {
         const views = page.getByRole('group', { name: 'View', exact: true });
         const pressed = views.getByRole('button', { pressed: true });
         await expect(pressed).toHaveText('Agenda');
+        await expect(page.getByText('Select page'), 'an event takes no selection').toHaveCount(0);
         await page.getByRole('button', { name: 'Next', exact: true }).click();
         await page.waitForURL(/date=/);
         await expect(pressed, 'and stays on it from month to month').toHaveText('Agenda');

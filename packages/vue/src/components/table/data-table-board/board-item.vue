@@ -5,6 +5,7 @@ import BoardCard from '@/components/table/data-table-board-card/board-card.vue';
 import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
 import { useRows, type RowState } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
+import { useSnapshot } from '@/lib/use-snapshot';
 import { Item } from './parts';
 
 const { state, isFixed, ordered } = defineProps<{
@@ -24,7 +25,7 @@ const { state, isFixed, ordered } = defineProps<{
 }>();
 const rows = useRows();
 const movable = computed(() => ordered || !isFixed);
-const selected = computed(() => rows.selected.keys.has(state.key));
+const selected = useSnapshot(rows.selection, ({ keys }) => keys.has(state.key));
 </script>
 
 <template>

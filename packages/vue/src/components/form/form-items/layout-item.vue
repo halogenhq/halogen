@@ -11,7 +11,7 @@ import RelatedRecord from './related-record.vue';
 // too.
 const { component, context } = defineProps<{ component: LayoutComponent; context: FormContext }>();
 const { store } = context;
-const hidden = useFormSelector(store, () => isHidden(component, store, context.operation));
+const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, context.operation));
 const inner = computed(() =>
     'inlineLabel' in component && component.inlineLabel ? { ...context, inlineLabel: true } : context,
 );

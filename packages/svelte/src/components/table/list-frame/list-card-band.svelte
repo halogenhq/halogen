@@ -11,6 +11,7 @@
 
 {#if isOnCard}
     <div
+        data-slot="list-card-band"
         class="flex min-w-0 flex-col gap-3 px-4 py-3 not-has-[>*:not(.hidden)]:hidden @max-3xl/list:not-has-[>*:not(.hidden,[data-shown-from='3xl'])]:hidden @3xl/list:not-has-[>*:not(.hidden,[data-hidden-from='3xl'])]:hidden @4xl/list:not-has-[>*:not(.hidden,[data-hidden-from])]:hidden"
     >
         {@render children()}
