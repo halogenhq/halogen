@@ -15,11 +15,11 @@ export const repository = join(import.meta.dirname, '..');
 export const docs = join(repository, 'docs');
 
 // The languages, by the name of their blocks and variants, with the files that their samples are and the Shop that
-// holds those. A language that hasn't had a release has no guide to upgrade from one.
+// holds those. `guidesFrom` is the minor that a language's first upgrade guide moves to.
 export const languages = [
-    { slug: 'rust', extensions: ['.rs'], shop: 'rust/examples/shop', isReleased: true },
-    { slug: 'go', extensions: ['.go'], shop: 'go/examples/shop', isReleased: true },
-    { slug: 'php', extensions: ['.php'], shop: 'php/examples/shop', isReleased: false },
+    { slug: 'rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 4 },
+    { slug: 'go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 4 },
+    { slug: 'php', extensions: ['.php'], shop: 'php/examples/shop', guidesFrom: 8 },
 ];
 
 // The renderers that npm has: each public package of `packages/` with the stubs of the generators, by its folder.
@@ -236,9 +236,15 @@ function pageOf(file) {
     return page.replace(new RegExp(`\\.(${slugs.join('|')})$`), '');
 }
 
+// Whether `page` is the guide to a release that `language` has no upgrade to: its first release, or one before it.
+export function isEarlierGuide(page, language) {
+    const minor = /^prologue\/upgrade\/0-(\d+)$/.exec(page ?? '')?.[1];
+    return minor !== undefined && Number(minor) < (languages.find(({ slug }) => slug === language)?.guidesFrom ?? 0);
+}
+
 // Whether `language` has no `page` yet.
 function waits(page, language, missing) {
-    if (page?.startsWith('prologue/upgrade/')) return !languages.find(({ slug }) => slug === language)?.isReleased;
+    if (isEarlierGuide(page, language)) return true;
     return missing.some((entry) => entry.language === language && entry.page === page && !entry.section);
 }
 

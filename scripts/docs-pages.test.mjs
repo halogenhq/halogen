@@ -15,6 +15,7 @@ import remarkDirective from "remark-directive";
 import {
   docs,
   includeTarget,
+  isEarlierGuide,
   isInclude,
   isRendered,
   isRendererSample,
@@ -204,11 +205,9 @@ const isWritten = (file, language) => {
 };
 // Each language's guide to a release, which holds the changes that its own hosts make.
 const isUpgradeGuide = (page) => /^prologue\/upgrade\/\d/.test(page);
-// Whether a language waits for the whole of `page`, or for its index when it names a folder. Before its first release, a
-// language has no upgrade guides.
+// Whether a language waits for the whole of `page`, or for its index when it names a folder.
 const isListed = (page, language) =>
-  (page.startsWith("prologue/upgrade") &&
-    !languages.find(({ slug }) => slug === language).isReleased) ||
+  isEarlierGuide(page, language) ||
   knownMissing.some(
     (entry) =>
       entry.language === language && !entry.section && [page, `${page}/index`].includes(entry.page),
@@ -330,7 +329,7 @@ test("each language has the pages of Rust, apart from the known missing", () => 
       problems.push(`${name}: the page is written; take it off`);
     }
   }
-  for (const { slug, isReleased } of languages.filter(({ slug }) => slug !== "rust")) {
+  for (const { slug } of languages.filter(({ slug }) => slug !== "rust")) {
     const own = renderings.get(slug);
     for (const [page, { file, data }] of own) {
       const twin = rust.get(page);
@@ -340,7 +339,7 @@ test("each language has the pages of Rust, apart from the known missing", () => 
           `${at(file)}: title it \`${twin.data?.title}\` and type it ${twin.data?.type}, as the Rust page`,
         );
       }
-      if (!isReleased && !isWritten(file, slug))
+      if (!isUpgradeGuide(page) && !isWritten(file, slug))
         problems.push(`${at(file)}: write it for ${slug}, or list it in known-missing.json`);
     }
     for (const page of rust.keys()) {
