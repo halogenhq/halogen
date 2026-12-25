@@ -180,7 +180,7 @@ const Fields = () =>
     );
 
 // The links to the profile's sections, the form's and then the panel's own.
-const formHeadings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
+const formHeadings = useFormSelector(store, (form, shown) => sectionHeadings(form.components, shown, form.operation));
 const headings = computed(() =>
     [
         ...formHeadings.value,

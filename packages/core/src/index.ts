@@ -111,6 +111,7 @@ export {
     type FormStore,
     type SaveFailure,
     changeField,
+    fieldReader,
     leaveField,
 } from './form-store';
 // The session itself is `./form-session`'s, so that the shell doesn't load it.

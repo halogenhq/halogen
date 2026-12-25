@@ -9,7 +9,7 @@ import SuggestedValue from './suggested-value.vue';
 // The value that the assistant suggests for the field, under it, until the user accepts or dismisses it.
 const { store, component } = defineProps<{ store: FormStore; component: FormField; id: string }>();
 const t = useTranslator();
-const suggestion = useFormSelector(store, () => store.getField(component.name).suggestion);
+const suggestion = useFormSelector(store, (_, shown) => shown.getField(component.name).suggestion);
 </script>
 
 <template>

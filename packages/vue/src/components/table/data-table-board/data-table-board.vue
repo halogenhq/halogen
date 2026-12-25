@@ -30,6 +30,7 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useRecordWrite } from '@/lib/use-record-write';
 import { useNavigation } from '@/lib/use-row-navigation';
+import { useSnapshot } from '@/lib/use-snapshot';
 import BoardItem from './board-item.vue';
 import BoardLane from './board-lane.vue';
 import { Root, type BoardRoot } from './parts';
@@ -78,7 +79,7 @@ const byKey = computed(() => new Map(cards.map((state) => [state.key, state])));
 // The column says what the badge of the same value would.
 const cardColumns = computed(() => shownColumns.filter((column) => column.name !== board.column));
 const selects = computed(() => cards.some(({ canSelect }) => canSelect));
-const selecting = computed(() => isSelecting(rows.selected));
+const selecting = useSnapshot(rows.selection, isSelecting);
 const canEdit = (state: RowState) => rows.edit(state, board.column) !== null;
 
 function move(moved: BoardMove) {

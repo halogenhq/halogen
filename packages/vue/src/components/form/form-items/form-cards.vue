@@ -17,7 +17,9 @@ const { store } = context;
 const cards = computed(() => pageCards(components, context.operation));
 const nested = computed(() => ({ ...context, nested: true }));
 const inCard = useInCard();
-const empty = useFormSelector(store, () => cards.value.map((card) => isCardHidden(card, store, context.operation)));
+const empty = useFormSelector(store, (_, shown) =>
+    cards.value.map((card) => isCardHidden(card, shown, context.operation)),
+);
 const first = computed(() => empty.value.indexOf(false));
 </script>
 

@@ -19,6 +19,14 @@ import { scenePage } from '../preview/scene-page';
 vi.unmock('@inertiajs/vue3');
 vi.unmock('@/lib/panel-context');
 
+// What the browser's lazy parts wait for before their code comes.
+const code = vi.hoisted(() => ({ arrives: Promise.resolve() }));
+vi.mock('@/lib/lazy', async (original) => {
+    const { lazyPart } = await original<typeof import('@/lib/lazy')>();
+    const held: typeof lazyPart = (load) => lazyPart(() => code.arrives.then(load));
+    return { lazyPart: held };
+});
+
 const VERSION = 'build-1';
 
 const post = { id: 1, title: 'Rust in production' };
@@ -172,6 +180,43 @@ const pages: [string, Page][] = [
             }),
         ),
     ],
+    [
+        'a form whose tab holds a field that another shows',
+        page(
+            'Halogen/Resources/Create',
+            resourcePage({
+                resourcePage: 'create',
+                record: undefined,
+                resource: {
+                    ...base,
+                    form: {
+                        columns: { default: 1 },
+                        components: [
+                            { component: 'TextInput', name: 'title', label: 'Title' },
+                            {
+                                component: 'Tabs',
+                                children: [
+                                    {
+                                        component: 'Tab',
+                                        label: 'Address',
+                                        children: [
+                                            {
+                                                component: 'TextInput',
+                                                name: 'slug',
+                                                label: 'Slug',
+                                                visibleWhen: { op: 'filled', field: 'title' },
+                                            },
+                                            { component: 'TextInput', name: 'path', label: 'Path' },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                } as unknown as Resource,
+            }),
+        ),
+    ],
     ['the home without a dashboard', page('Halogen/Dashboard', list, { dashboard: null })],
     ['the activity log', page('Halogen/Activity/Index', list, { recordUrls: {} })],
     [
@@ -264,7 +309,7 @@ const quoted = (value: unknown) =>
           : String(value);
 
 // Takes the server's markup over as Inertia does, and answers what Vue found to differ.
-async function hydrate({ body }: InertiaAppSSRResponse) {
+async function hydrate({ body }: InertiaAppSSRResponse, whileLoading?: () => void) {
     const problems: string[] = [];
     const report = (...values: unknown[]) => {
         if (/hydrat/i.test(String(values[0]))) problems.push(values.map(quoted).join(' '));
@@ -273,6 +318,8 @@ async function hydrate({ body }: InertiaAppSSRResponse) {
         vi.spyOn(console, 'warn').mockImplementation(report),
         vi.spyOn(console, 'error').mockImplementation(report),
     ];
+    let arrive = () => {};
+    if (whileLoading) code.arrives = new Promise((resolve) => (arrive = resolve));
     document.body.innerHTML = body;
     const { setup, title, defaults } = appOptions;
     await createInertiaApp({
@@ -284,6 +331,14 @@ async function hydrate({ body }: InertiaAppSSRResponse) {
         },
         setup: (options) => void (app = setup(options)),
     });
+    if (whileLoading) {
+        await vi.waitFor(() =>
+            expect(document.querySelector('[data-halogen-page-header]')!.closest('[inert]')).toBeNull(),
+        );
+        whileLoading();
+        await nextTick();
+        arrive();
+    }
     await vi.waitFor(() => expect(whenLoaded()).toBeUndefined(), 10_000);
     // A part takes its markup over once its code loads, with no fallback that counts as loading.
     await vi.dynamicImportSettled();
@@ -299,6 +354,33 @@ describe("the server's render of a page", () => {
         expect(answer!.head.join('')).toContain('<title');
         expect(answer!.body).toContain('data-server-rendered="true"');
         expect(await hydrate(answer!)).toEqual([]);
+    });
+
+    it.each([
+        [
+            'optimistic-actions.json a bulk action whose selected rows show its outcome at once',
+            () => document.querySelector<HTMLElement>('tbody [role="checkbox"]')!.click(),
+            () => expect(document.querySelector('main [role="region"]')).not.toBeNull(),
+        ],
+        [
+            'cards whose rows share a menu',
+            () => document.querySelector<HTMLElement>('main [role="checkbox"]')!.click(),
+            () =>
+                expect(document.querySelectorAll('main li [role="checkbox"][aria-checked="true"]')).not.toHaveLength(0),
+        ],
+        [
+            'a form whose tab holds a field that another shows',
+            () => {
+                const title = document.querySelector<HTMLInputElement>('input[name="title"]')!;
+                title.value = 'Rust';
+                title.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+            () => expect(document.querySelector('input[name="slug"]')!.closest('[hidden]')).toBeNull(),
+        ],
+    ])('%s hydrates once its parts load, after the user has changed it', async (name, change, shows) => {
+        const at = pages.findIndex(([candidate]) => candidate.endsWith(name));
+        expect(await hydrate(rendered[at]!, change)).toEqual([]);
+        await vi.waitFor(shows);
     });
 
     it('holds the rows of a list and the values of a form', () => {
