@@ -16,6 +16,15 @@ Describe a form and a table for a model. Halogen gives you the pages, and your p
   <img alt="The orders list of a Halogen panel, with status tabs, search, badges and two selected rows" src="art/orders-light.webp">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/product-dark.webp">
+  <img width="49%" alt="A product's edit form, with a rich text editor and a side column for its status and category" src="art/product-light.webp">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/dashboard-dark.webp">
+  <img width="49%" alt="A dashboard with four stats, a chart of revenue per week and a chart of orders by status" src="art/dashboard-light.webp">
+</picture>
+
 ## What you get
 
 - **Lists** with search, filters, saved views, inline edits and bulk actions.
