@@ -50,9 +50,7 @@ class PaperResource extends Resource
     {
         return Form::make([
             TextInput::make($paper->title)->required(),
-            Section::make('Cover')->schema([
-                FileUpload::make($paper->cover)->disk('local')->directory('covers')->image()->maxSize(100)->storeFileNamesIn($paper->cover_name),
-            ]),
+            Section::make('Cover')->schema($this->covers($paper)),
             Tabs::make([
                 Tab::make('Files')->schema([
                     FileUpload::make($paper->scans)->disk('local')->directory('scans')->acceptedFileTypes('application/pdf', '.txt', 'image/*')->maxFiles(3)
@@ -63,6 +61,15 @@ class PaperResource extends Resource
             ]),
             Select::relationship($paper->binder->name)->createOptionForm()->editOptionForm()->tableSelect(),
         ]);
+    }
+
+    /**
+     * @param  Columns<Paper>  $paper
+     * @return list<FileUpload>
+     */
+    protected function covers(Columns $paper): array
+    {
+        return [FileUpload::make($paper->cover)->disk('local')->directory('covers')->image()->maxSize(100)->storeFileNamesIn($paper->cover_name)];
     }
 
     public function table(Columns $paper): Table
