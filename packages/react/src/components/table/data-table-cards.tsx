@@ -57,13 +57,8 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
 
-// The first fact stays beside the action, however wide it is: cut before an icon, and on a line of its own before a label,
-// whose width no rule knows.
-const BESIDE_ACTION = [
-    'peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*11.5)]',
-    'pointer-coarse:peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*14.5)]',
-    'peer-has-[:is(a,button):not([aria-label]),[role=group]]/action:[&>:first-child]:flex',
-];
+// Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
+const BESIDE_ACTION = 'me-0 flex max-w-full pe-3';
 
 type CardProps = {
     state: RowState;
@@ -371,14 +366,14 @@ function Placed({
             >
                 {rows.hasPrimaryAction && (
                     // As high as the line whose middle it stands on, however high its button is.
-                    <div className="peer/action float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
+                    <div className="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                         {rows.actions(state, 'primary')}
                     </div>
                 )}
                 {(badge || facts.length > 0) && (
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
-                    <dl className={cn('-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6', BESIDE_ACTION)}>
+                    <dl className="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
                         {/* First, so that the badges of a list's cards line up. */}
                         {badge && (
                             <div className={FACT}>
@@ -388,11 +383,12 @@ function Placed({
                                 </dd>
                             </div>
                         )}
-                        {facts.map((column) => (
+                        {facts.map((column, index) => (
                             <div
                                 key={column.name}
                                 className={cn(
                                     FACT,
+                                    !badge && index === 0 && rows.hasPrimaryAction && BESIDE_ACTION,
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >

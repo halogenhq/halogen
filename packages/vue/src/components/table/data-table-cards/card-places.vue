@@ -10,13 +10,8 @@ import DescriptionCell from './description-cell.vue';
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
 
-// The first fact stays beside the action, however wide it is: cut before an icon, and on a line of its own before a label,
-// whose width no rule knows.
-const BESIDE_ACTION = [
-    'peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*11.5)]',
-    'pointer-coarse:peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*14.5)]',
-    'peer-has-[:is(a,button):not([aria-label]),[role=group]]/action:[&>:first-child]:flex',
-];
+// Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
+const BESIDE_ACTION = 'me-0 flex max-w-full pe-3';
 
 const { columns, linkColumn, state, isBrief } = defineProps<{
     columns: Column[];
@@ -102,16 +97,13 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
             <!-- As high as the line whose middle it stands on, however high its button is. -->
             <div
                 v-if="rows.reserved.primary"
-                class="peer/action float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3"
+                class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3"
             >
                 <ActionsCell place="primary" />
             </div>
             <!-- The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as the
                  row's controls can be right under it, on a line that stays as high as its text. -->
-            <dl
-                v-if="places.badge || facts.length > 0"
-                :class="cn('-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6', BESIDE_ACTION)"
-            >
+            <dl v-if="places.badge || facts.length > 0" class="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
                 <!-- First, so that the badges of a list's cards line up. -->
                 <div v-if="places.badge" :class="FACT">
                     <dt class="sr-only">{{ places.badge.label }}</dt>
@@ -120,9 +112,15 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
                     </dd>
                 </div>
                 <div
-                    v-for="column in facts"
+                    v-for="(column, index) in facts"
                     :key="column.name"
-                    :class="cn(FACT, WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline')"
+                    :class="
+                        cn(
+                            FACT,
+                            !places.badge && index === 0 && rows.reserved.primary && BESIDE_ACTION,
+                            WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
+                        )
+                    "
                 >
                     <!-- An avatar or a swatch marks what the value is, as the label would. -->
                     <dt :class="cn('shrink-0 text-muted-foreground', showsMark(column, record) && 'sr-only')">
