@@ -5,14 +5,15 @@ pub mod queue_action {
     use halogen::{Action, ActionDefinition, BulkAction, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
     /// Takes the selected products off the store, a chunk of them at a time on the queue.
     #[derive(Action)]
     pub struct ArchiveSelected;
 
-    impl BulkAction<ProductResource> for ArchiveSelected {
+    impl BulkAction for ArchiveSelected {
+        type Model = Product;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -64,13 +65,14 @@ pub mod limit_action {
     use laravel::mail::{self, Message};
     use laravel::rate_limit::Limit;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Customer, Order, User};
 
     #[derive(Action)]
     pub struct ResendConfirmation;
 
-    impl Action<OrderResource> for ResendConfirmation {
+    impl Action for ResendConfirmation {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(

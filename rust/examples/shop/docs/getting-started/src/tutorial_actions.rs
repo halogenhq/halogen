@@ -48,7 +48,6 @@ pub mod typed_action_records_shipment {
     use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     /// Hands a pending or processing order to the carrier. The row shows it shipped at
@@ -56,7 +55,9 @@ pub mod typed_action_records_shipment {
     #[derive(Action)]
     pub struct MarkAsShipped;
 
-    impl Action<OrderResource> for MarkAsShipped {
+    impl Action for MarkAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -99,7 +100,6 @@ pub mod selection_has_per_record {
     use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     /// Hands a pending or processing order to the carrier. The row shows it shipped at
@@ -107,7 +107,9 @@ pub mod selection_has_per_record {
     #[derive(Action)]
     pub struct MarkAsShipped;
 
-    impl Action<OrderResource> for MarkAsShipped {
+    impl Action for MarkAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -141,7 +143,9 @@ pub mod selection_has_per_record {
     #[derive(Action)]
     pub struct MarkSelectedAsShipped;
 
-    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    impl BulkAction for MarkSelectedAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {

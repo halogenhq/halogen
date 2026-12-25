@@ -8,12 +8,14 @@ pub mod write_toast_buttons {
     };
     use laravel::auth::Access;
 
-    use crate::admin::resources::{CustomerResource, OrderResource};
+    use crate::admin::resources::CustomerResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct CancelOrder;
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,
@@ -148,13 +150,14 @@ pub mod hand_user_file {
     use laravel::auth::Access;
     use laravel::http::Download;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderItem, Product, User};
 
     #[derive(Action)]
     pub struct DownloadPackingSlip;
 
-    impl Action<OrderResource> for DownloadPackingSlip {
+    impl Action for DownloadPackingSlip {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -220,13 +223,14 @@ pub mod make_run_undoable {
     use halogen::{Action, ActionDefinition, BulkAction, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct MarkSelectedAsShipped;
 
-    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    impl BulkAction for MarkSelectedAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
@@ -262,7 +266,6 @@ pub mod undo_another_action {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderItem, OrderPolicy, OrderStatus, Product, User};
 
     /// Calls off a pending order and puts its items back on the shelf.
@@ -273,7 +276,9 @@ pub mod undo_another_action {
     #[derive(Action)]
     pub struct ReopenOrder;
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -303,7 +308,9 @@ pub mod undo_another_action {
         }
     }
 
-    impl Action<OrderResource> for ReopenOrder {
+    impl Action for ReopenOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -362,13 +369,14 @@ pub mod patch_row_once {
     use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct MarkAsShipped;
 
-    impl Action<OrderResource> for MarkAsShipped {
+    impl Action for MarkAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -407,13 +415,14 @@ pub mod patch_selected_rows {
     use halogen::{Action, ActionDefinition, BulkAction, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct MarkSelectedAsShipped;
 
-    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    impl BulkAction for MarkSelectedAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
@@ -448,13 +457,14 @@ pub mod patch_record {
     use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
     use laravel::auth::Access;
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, User};
 
     #[derive(Action)]
     pub struct ToggleFeatured;
 
-    impl Action<ProductResource> for ToggleFeatured {
+    impl Action for ToggleFeatured {
+        type Model = Product;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -489,12 +499,13 @@ pub mod run_record_user_saw {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, User};
 
     #[derive(Action)]
     pub struct RefundOrder;
-    impl Action<OrderResource> for RefundOrder {
+    impl Action for RefundOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,

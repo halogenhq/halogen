@@ -1,10 +1,11 @@
 use laravel::url::RouteParam;
 
+use crate::action::ActionOf;
 use crate::action::trigger::{Trigger, trigger_methods};
 use crate::i18n::Label;
 use crate::resource::key_segment;
 use crate::schema::names;
-use crate::{Action, ModelResource, schema};
+use crate::{ModelResource, schema};
 
 /// An action under a notification's body: a link, such as "View" for the record that the
 /// notification is about, or the run of one of a resource's record actions on a record, such as
@@ -136,7 +137,7 @@ impl NotificationAction {
     pub fn run<R, A>(mut self, key: &(impl RouteParam + ?Sized)) -> laravel::Result<Self>
     where
         R: ModelResource,
-        A: Action<R, Input = ()>,
+        A: ActionOf<R, Model = R::Model, User = R::User, Input = ()>,
     {
         let index = R::page_url(crate::ResourcePage::Index)?;
         self.run_url = Some(format!(

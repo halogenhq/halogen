@@ -459,7 +459,7 @@ You may also put a link at the end of a value on a View page using :rust[`suffix
 ## Sharing an action between resources
 
 :::rust
-If two resources show the same model, you may write the action for any resource with that model and user:
+If two resources show the same model, both may list the same action. It names the model and the user, and not a resource:
 :::
 
 :::go

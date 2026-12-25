@@ -5,7 +5,6 @@ pub mod write_bulk_action {
     use halogen::{Action, ActionDefinition, BulkAction, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     /// Hands every selected order that is still open to the carrier, and skips the
@@ -13,7 +12,9 @@ pub mod write_bulk_action {
     #[derive(Action)]
     pub struct MarkSelectedAsShipped;
 
-    impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    impl BulkAction for MarkSelectedAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
@@ -67,7 +68,6 @@ pub mod run_all_none {
     use laravel::numeric::Decimal;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
     #[derive(Action)]
@@ -78,7 +78,9 @@ pub mod run_all_none {
         pub percent: i32,
     }
 
-    impl BulkAction<ProductResource> for PutOnSale {
+    impl BulkAction for PutOnSale {
+        type Model = Product;
+        type User = User;
         type Input = PutOnSaleInput;
 
         fn definition(
@@ -177,7 +179,6 @@ pub mod handle_selection_one_call {
     use laravel::mail::{self, Message};
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::CustomerResource;
     use crate::models::{Customer, CustomerPolicy, User};
 
     #[derive(Action)]
@@ -189,7 +190,9 @@ pub mod handle_selection_one_call {
         pub message: String,
     }
 
-    impl BulkCollectionAction<CustomerResource> for EmailCustomers {
+    impl BulkCollectionAction for EmailCustomers {
+        type Model = Customer;
+        type User = User;
         type Input = EmailCustomersInput;
 
         fn definition(
@@ -238,7 +241,6 @@ pub mod read_selection_record_action {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, User};
 
     #[derive(Action)]
@@ -250,7 +252,9 @@ pub mod read_selection_record_action {
         pub products: Vec<String>,
     }
 
-    impl Action<ProductResource> for CopyCategoryToSelected {
+    impl Action for CopyCategoryToSelected {
+        type Model = Product;
+        type User = User;
         type Input = CopyCategoryInput;
 
         fn definition(

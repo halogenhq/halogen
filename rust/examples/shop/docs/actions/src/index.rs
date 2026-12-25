@@ -5,14 +5,15 @@ pub mod write_does {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     /// Calls off an order that hasn't left the warehouse.
     #[derive(Action)]
     pub struct CancelOrder;
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -67,7 +68,7 @@ pub mod list_resource {
 
 pub mod serve_several_resources_one {
     //#region actions/index/write-an-action-4
-    use halogen::{Action, ActionDefinition, ActionResult, ModelResource};
+    use halogen::{Action, ActionDefinition, ActionResult};
     use laravel::auth::Access;
 
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -75,7 +76,9 @@ pub mod serve_several_resources_one {
     #[derive(Action)]
     pub struct CancelOrder;
 
-    impl<R: ModelResource<Model = Order, User = User>> Action<R> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -401,12 +404,12 @@ pub mod call_a_service {
     //#region actions/index/call-a-service
     use halogen::{Action, ActionDefinition, ActionResult};
 
-    use crate::admin::resources::OrderResource;
-
     #[derive(Action)]
     pub struct BookPickup;
 
-    impl Action<OrderResource> for BookPickup {
+    impl Action for BookPickup {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(

@@ -523,11 +523,9 @@ pub mod run_application_actions {
     use halogen::action::{Actions, DeleteAction, EditAction};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{Action, ActionDefinition, ActionResult, Icon};
-    use laravel::auth::Access;
 
     use crate::admin::actions::MarkAsShipped;
-    use crate::models::{Customer, Order, OrderPolicy, OrderStatus, User};
+    use crate::models::{Customer, Order};
 
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
     impl halogen::RelationManagerHooks for OrdersRelationManager {
@@ -542,35 +540,6 @@ pub mod run_application_actions {
                 .add::<MarkAsShipped>()
                 .add::<EditAction>()
                 .add::<DeleteAction>()
-        }
-    }
-    impl Action<OrdersRelationManager> for MarkAsShipped {
-        type Input = ();
-
-        fn definition(
-            definition: ActionDefinition<Order, ()>,
-        ) -> ActionDefinition<Order, ()> {
-            definition.icon(Icon::Truck)
-        }
-
-        async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-            Ok(OrderPolicy::ship(user, order))
-        }
-
-        async fn handle(
-            order: &mut Order,
-            _user: &User,
-            _input: (),
-        ) -> laravel::Result<ActionResult> {
-            order
-                .update()
-                .status(OrderStatus::Shipped)
-                .shipped_at(laravel::now())
-                .await?;
-            Ok(ActionResult::success(format!(
-                "Order #{} shipped.",
-                order.number
-            )))
         }
     }
     //#endregion resources/relation-managers/7

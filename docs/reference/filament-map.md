@@ -26,7 +26,7 @@ These examples show how a few common lines look:
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`]:php[`label('SKU')`] |
 | `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple or a single field in an array]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`]:php[`TextColumn::relationship($order->customer->name)`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
+| `Action::make('ship')` | :rust[A type that implements `Action`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`]:php[`callAction(MarkAsShipped::class, $order)`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
 | `getCreateAuthorizationResponse` | The :rust[`create`]:go[`Create`]:php[`create`] check of your policy |
@@ -311,7 +311,7 @@ A view page shows these entries:
 
 | In Filament | In Halogen |
 |---|---|
-| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
+| `Action`, `action` | :rust[`Action`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
 | `schema` | :rust[`Input`, `schema`]:go[`action.Definition`, `Schema`]:php[`Input`, and `schema` in `definition`] |
 | `recordActions`, `toolbarActions` | :rust[`record_actions`, `toolbar_actions`]:go[`RecordActions`, `ToolbarActions`]:php[`recordActions`, `toolbarActions`] |
 | `getHeaderActions` | :rust[`index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions`]:go[`IndexHeaderActions`, `CreateHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`]:php[`indexHeaderActions`, `createHeaderActions`, `editHeaderActions`, `viewHeaderActions`] |

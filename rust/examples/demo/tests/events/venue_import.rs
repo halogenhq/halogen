@@ -67,7 +67,9 @@ impl halogen::RelationManagerHooks for SeasonRelationManager {
 #[derive(Action)]
 struct ConfirmBooking;
 
-impl Action<SeasonRelationManager> for ConfirmBooking {
+impl Action for ConfirmBooking {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {

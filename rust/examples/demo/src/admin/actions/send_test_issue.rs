@@ -7,7 +7,7 @@ use laravel::view::{data, view};
 
 use serde::Serialize;
 
-use crate::admin::resources::{IssueResource, meetup_time};
+use crate::admin::resources::meetup_time;
 use crate::http::handlers::posts;
 use crate::models::{Issue, IssuePolicy, Leadable, SubscriberTag, User};
 
@@ -16,7 +16,9 @@ use crate::models::{Issue, IssuePolicy, Leadable, SubscriberTag, User};
 #[derive(Action)]
 pub struct SendTestIssue;
 
-impl Action<IssueResource> for SendTestIssue {
+impl Action for SendTestIssue {
+    type Model = Issue;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {

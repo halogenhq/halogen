@@ -127,12 +127,10 @@ impl halogen::StoreHooks for StockResource {
 #[derive(Action)]
 pub struct Reserve;
 
-impl Action<StockResource> for Reserve {
+impl Action for Reserve {
+    type Model = Product;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Product, ()>) -> ActionDefinition<Product, ()> {
-        definition
-    }
 
     async fn authorize(_user: &User, _product: &Product) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -146,7 +144,9 @@ impl Action<StockResource> for Reserve {
 #[derive(Action)]
 pub struct ReserveTogether;
 
-impl BulkCollectionAction<StockResource> for ReserveTogether {
+impl BulkCollectionAction for ReserveTogether {
+    type Model = Product;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Product, ()>) -> ActionDefinition<Product, ()> {

@@ -70,7 +70,9 @@ impl halogen::ResourceHooks for LineUpResource {
 #[derive(Action)]
 struct Announce;
 
-impl Action<LineUpResource> for Announce {
+impl Action for Announce {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {

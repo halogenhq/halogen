@@ -136,7 +136,7 @@ pub mod user_abilities {
 pub mod reuse_in_action {
     //#region users-and-access/policies/reuse
     use halogen::action::Action;
-    use halogen::{ActionDefinition, ActionResult, ModelResource, RecordAbility};
+    use halogen::{ActionResult, ModelResource, RecordAbility};
     use laravel::auth::Access;
 
     use crate::admin::resources::OrderResource;
@@ -145,14 +145,10 @@ pub mod reuse_in_action {
     #[derive(halogen::Action)]
     pub struct ClearNotes;
 
-    impl Action<OrderResource> for ClearNotes {
+    impl Action for ClearNotes {
+        type Model = Order;
+        type User = User;
         type Input = ();
-
-        fn definition(
-            definition: ActionDefinition<Order, ()>,
-        ) -> ActionDefinition<Order, ()> {
-            definition
-        }
 
         async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
             OrderResource::check(user, order, RecordAbility::Update).await

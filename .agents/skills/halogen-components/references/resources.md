@@ -16,7 +16,7 @@ An attribute or a derive goes on a trait's `impl`, so the compiler refuses a mis
 | A custom page, a dashboard | `impl halogen::PanelPage` for what every page declares, beside `impl halogen::CustomPage` or `impl halogen::Dashboard` |
 | A cluster | `#[derive(halogen::Cluster)]` with `#[cluster(title = .., navigation_icon = .., navigation_group = ..)]` |
 | A widget | `#[derive(Widget)]` beside `impl Widget`, whose `Content` is the stats, the chart, the table or a `CustomWidget` |
-| An action | `#[derive(Action)]` for its name, beside `impl Action<R>`, `BulkAction<R>`, `BulkCollectionAction<R>`, `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
+| An action | `#[derive(Action)]` for its name, beside `impl Action`, `BulkAction` or `BulkCollectionAction`, whose `type Model` and `type User` say which resources can add it, or `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
 | An action's or a page's input | `#[derive(halogen::Input)]`, and `#[derive(halogen::Blocks)]` for a builder's blocks |
 | A table's rows from elsewhere | `#[derive(halogen::Row)]` for a `TableSource` |
 | A model's optional store | A derive on the host's model: `SavedViewStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore` |
@@ -38,7 +38,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`input`** is a struct for what the form sends beside its model's columns.
 - **`database_transactions = false`** takes the resource's writes out of the panel's transaction.
 - **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each. Its hooks are `StoreHooks`, which the macro hands over as the function pointers of `WrittenHooks`, only those that the `impl` writes. A hook that you add to a model's resource goes to a store's too, in Rust and in Go's `StoreResource`, unless it reads a model's table: P65 T65.39 lists those that do.
-- **A resource generic over the user,** as `impl<U: AnnouncementsUser> ResourceHooks for AnnouncementResource<U>`, takes its user from the parameter. `generics.rs` refuses its `export` and `import`, since a queue restores a job by its type.
+- **A resource generic over the user,** as `impl<U: AnnouncementsUser> ResourceHooks for AnnouncementResource<U>`, takes its user from the parameter. An action of it carries the parameter too, as `Dismiss<U>(PhantomData<fn() -> U>)` with `type User = U`. `generics.rs` refuses its `export` and `import`, since a queue restores a job by its type.
 - **A resource over the application's model,** as `model = T` on `impl<U: TagManagerUser, T: TagModel> ResourceHooks for TagResource<U, T>`, takes the model after the user. Each generated item takes only the parameters that it names, and its calls, struct literals and macro arguments name them, so a generated local must not share a generated function's name. `facts_of` keeps the facts for each model. The plugin's trait gives the columns as constants and `query` and `delete` by those names. A type parameter has no setter for each column, so `generics.rs` requires `create_record` and `save_record` and refuses `version`, `soft_deletes` and `parent`.
 
 An argument that you add gets its field, its exclusions with a message that says what to write instead, and a case in `rust/halogen-macros/tests/ui/`.

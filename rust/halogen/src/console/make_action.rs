@@ -120,14 +120,18 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     };
 
     let mut uses = Uses::default();
-    for named in [Some(owner), model.as_ref(), policy.as_ref(), Some(user)]
+    // A page's action names its page, and a record's only the model.
+    let page_owner = matches!(target, Target::Page(_)).then_some(owner);
+    for named in [page_owner, model.as_ref(), policy.as_ref(), Some(user)]
         .into_iter()
         .flatten()
     {
         uses.add(&named.module, &named.name);
     }
     uses.add("halogen", "Action");
-    uses.add("halogen", "ActionDefinition");
+    if input || page_owner.is_some() {
+        uses.add("halogen", "ActionDefinition");
+    }
     uses.add("laravel::auth", "Access");
     match target {
         Target::Record(_) => uses.add("halogen", "ActionResult"),
@@ -160,6 +164,14 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         uses.add("serde", "Deserialize");
         uses.add("serde", "Serialize");
     }
+
+    let definition_method = if input {
+        format!(
+            "    fn definition(definition: {definition}) -> {definition} {{\n        definition{schema}\n    }}\n\n"
+        )
+    } else {
+        String::new()
+    };
 
     let record = model.as_ref().map(|model| model.name.snake()).unwrap_or_default();
     let words = record.replace('_', " ");
@@ -197,6 +209,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         ("input", &input_struct),
         ("input_type", &input_type),
         ("definition", &definition),
+        ("definition_method", &definition_method),
         ("schema", &schema),
         ("test_input", &test_input),
     ];
@@ -384,14 +397,17 @@ mod tests {
         let action = project.read("src/admin/actions/publish.rs");
         assert!(
             action.starts_with(
-                "use halogen::{Action, ActionDefinition, ActionResult};\nuse \
-                 laravel::auth::{Ability, Access};\n\nuse crate::admin::resources::PostResource;\nuse \
-                 crate::models::{Post, User};\nuse crate::policies::PostPolicy;\n"
+                "use halogen::{Action, ActionResult};\nuse laravel::auth::{Ability, Access};\n\nuse crate::models::{Post, User};\nuse crate::policies::PostPolicy;\n"
             ),
             "{action}"
         );
-        assert!(action.contains("impl Action<PostResource> for Publish {"), "{action}");
-        assert!(action.contains("fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {"));
+        assert!(
+            action.contains(
+                "impl Action for Publish {\n    type Model = Post;\n    type User = User;\n    type Input = ();\n\n    \
+                 async fn authorize("
+            ),
+            "{action}"
+        );
         assert!(
             action.contains("Ability::check(PostPolicy::update, Some(user), post).await"),
             "{action}"
@@ -455,7 +471,8 @@ mod tests {
         assert!(action.contains("use serde::{Deserialize, Serialize};"), "{action}");
         assert!(action.contains("use halogen::form::Textarea;"), "{action}");
         assert!(action.contains("#[derive(Input, Serialize, Deserialize)]\npub struct PublishSelectedInput {"));
-        assert!(action.contains("impl BulkAction<PostResource> for PublishSelected {"));
+        assert!(action.contains("impl BulkAction for PublishSelected {\n    type Model = Post;\n"));
+        assert!(!action.contains("PostResource"), "{action}");
         assert!(
             action.contains(".schema([Textarea::new(PublishSelectedInput::note)])"),
             "{action}"

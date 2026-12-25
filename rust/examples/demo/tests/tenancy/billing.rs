@@ -104,7 +104,9 @@ pub struct GiveBeatInput {
 #[derive(halogen::Action)]
 pub struct GiveBeat;
 
-impl Action<WriterResource> for GiveBeat {
+impl Action for GiveBeat {
+    type Model = User;
+    type User = User;
     type Input = GiveBeatInput;
 
     fn definition(definition: ActionDefinition<User, GiveBeatInput>) -> ActionDefinition<User, GiveBeatInput> {

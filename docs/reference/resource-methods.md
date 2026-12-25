@@ -241,9 +241,11 @@ These methods build a link to a page of the resource:
 | [Nested resource](../resources/nested-resources.md#linking-from-elsewhere) | `url` | `Under` | The `parent` argument | Name the parent record first. |
 
 :::rust
-An action that works for several resources may ask the resource itself to do the work. This one deletes a record as the panel does, then goes back to the list:
+An action may ask the resource that lists it to do the work. This one deletes a record as the panel does, then goes back to the list:
 
 ::include[../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/model-resource]{meta='title="src/admin/actions/discard.rs"'}
+
+A resource lists it with `actions.add::<Discard<Self>>()`.
 
 Import `halogen::ModelResource` for these methods, which work for a resource with a model:
 

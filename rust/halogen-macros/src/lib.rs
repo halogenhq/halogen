@@ -124,8 +124,8 @@ pub fn ability(input: TokenStream) -> TokenStream {
 /// Names an action on the wire: `#[derive(halogen::Action)] pub struct PublishSelected;` is the
 /// action `publish-selected`, its type's name in the contract's kebab case, in which a run of capitals
 /// is one word (`HTTPPing` and `HttpPing` are both `http-ping`). `#[action(id = "ping")]` declares
-/// another ID, in kebab case. Implement `halogen::Action<R>` for the type to make it an action of the
-/// resource `R`.
+/// another ID, in kebab case. Implement `halogen::Action` for the type to say what it runs on
+/// a record.
 #[proc_macro_derive(Action, attributes(action))]
 pub fn action(item: TokenStream) -> TokenStream {
     action::expand(item.into())

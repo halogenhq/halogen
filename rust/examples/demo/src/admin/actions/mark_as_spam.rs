@@ -1,8 +1,7 @@
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, ModelResource, RowPatch};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, RowPatch};
 use laravel::auth::Access;
 use laravel::lang;
 
-use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
 /// Hides a comment from the website as spam, from the comment queue or a post's Comments page, which
@@ -10,7 +9,9 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 #[derive(Action)]
 pub struct MarkAsSpam;
 
-impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
+impl Action for MarkAsSpam {
+    type Model = Comment;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
@@ -45,7 +46,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
 #[derive(Action)]
 pub struct MarkSelectedAsSpam;
 
-impl BulkAction<CommentResource> for MarkSelectedAsSpam {
+impl BulkAction for MarkSelectedAsSpam {
+    type Model = Comment;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {

@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Notification};
+use halogen::{Action, ActionDefinition, ActionResult, Notification};
 use laravel::auth::Access;
 use laravel::lang;
 
@@ -24,7 +24,9 @@ impl SubmitForReview {
     }
 }
 
-impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview {
+impl Action for SubmitForReview {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {

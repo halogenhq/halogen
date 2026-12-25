@@ -888,19 +888,22 @@ impl halogen::ResourceHooks for PostResource {
 
     /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().add::<SubmitForReview>().group(
-            ActionGroup::new()
-                .group(
-                    ActionGroup::new()
-                        .label("Editorial")
-                        .add::<Feature>()
-                        .add::<ChangeAuthor>()
-                        .add::<CopyCategoryToSelected>(),
-                )
-                .add_url(open_original())
-                .add::<EditAction>()
-                .add::<DeleteAction>(),
-        )
+        actions
+            .add_with::<Publish>(Publish::or_schedule)
+            .add::<SubmitForReview>()
+            .group(
+                ActionGroup::new()
+                    .group(
+                        ActionGroup::new()
+                            .label("Editorial")
+                            .add::<Feature>()
+                            .add::<ChangeAuthor>()
+                            .add::<CopyCategoryToSelected>(),
+                    )
+                    .add_url(open_original())
+                    .add::<EditAction>()
+                    .add::<DeleteAction>(),
+            )
     }
 
     /// The partners' articles come in from above the whole shelf's list, by their feed or by their
@@ -1195,7 +1198,7 @@ impl PostResource {
     /// The actions that the post's edit and View pages both show first.
     fn post_header(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<Publish>()
+            .add_with::<Publish>(Publish::or_schedule)
             .add::<ChangeAuthor>()
             .add_url(open_original())
             .add_url(preview_post())

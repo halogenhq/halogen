@@ -1,7 +1,7 @@
 use laravel::auth::Access;
 
 use crate::Icon;
-use crate::action::{ActionDefinition, ActionName, BulkAction};
+use crate::action::{ActionDefinition, ActionName, BulkActionOf};
 use crate::resource::ModelResource;
 use crate::schema::BuiltinActionName;
 
@@ -24,7 +24,9 @@ impl ActionName for ExportBulkAction {
     const NAME: &'static str = BuiltinActionName::Export.as_str();
 }
 
-impl<R: ModelResource> BulkAction<R> for ExportBulkAction {
+impl<R: ModelResource> BulkActionOf<R> for ExportBulkAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {

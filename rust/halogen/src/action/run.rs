@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::definition::RateLimit;
 use super::input::Input;
 use super::result::ActionResult;
-use super::{Action, own_ability};
+use super::{ActionOf, own_ability};
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_relationships, stop_precognition_after_step};
@@ -22,7 +22,7 @@ use crate::form::{
 use crate::http::precognition::Precognition;
 use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
+use crate::resource::{BoxFuture, ErasedRecord, RecordOptions};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
@@ -111,7 +111,7 @@ pub(super) trait Runner<U>: Send + Sync {
 
 pub(super) struct Typed<A, R>(pub(super) PhantomData<fn() -> (A, R)>);
 
-impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
+impl<A: ActionOf<R>, R: 'static> Runner<A::User> for Typed<A, R> {
     fn ability(&self) -> Option<PolicyAbility> {
         own_ability::<A>(true)
     }
@@ -120,7 +120,7 @@ impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
         TypeId::of::<A>()
     }
 
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
+    fn authorize<'a>(&'a self, user: &'a A::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
         match record.downcast_ref() {
             Ok(record) => hooked(self.ability(), Some(user), Box::pin(A::authorize(user, record))),
             Err(error) => failed(error),
@@ -133,7 +133,7 @@ impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
 
     fn run<'a>(
         &'a self,
-        user: &'a R::User,
+        user: &'a A::User,
         record: &'a mut ErasedRecord<'static>,
         values: Map<String, Value>,
     ) -> laravel::Result<BoxFuture<'a, ActionResult>> {

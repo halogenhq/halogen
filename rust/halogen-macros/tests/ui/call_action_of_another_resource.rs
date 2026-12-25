@@ -7,7 +7,7 @@ mod models {
 use halogen::form::Form;
 use halogen::table::Table;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult};
+use halogen::{Action, ActionResult};
 use laravel::auth::Access;
 use support::{Category, CategoryPolicy, Post, PostPolicy, User};
 
@@ -37,12 +37,10 @@ impl halogen::ResourceHooks for CategoryResource {
 #[derive(halogen::Action)]
 struct Unpublish;
 
-impl Action<CategoryResource> for Unpublish {
+impl Action for Unpublish {
+    type Model = Category;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
-        definition
-    }
 
     async fn authorize(_user: &User, _category: &Category) -> laravel::Result<Access> {
         Ok(Access::allow())

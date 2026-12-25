@@ -533,7 +533,9 @@ impl halogen::ResourceHooks for DeliveryResource {
 #[derive(Action)]
 struct Rebrand;
 
-impl Action<DeliveryResource> for Rebrand {
+impl Action for Rebrand {
+    type Model = Supplier;
+    type User = User;
     type Input = ();
 
     fn definition(

@@ -640,7 +640,9 @@ pub mod add_header_actions {
     #[derive(Action)]
     pub struct CancelOrder;
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(

@@ -12,7 +12,7 @@ use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
-use super::{Action, ActionDefinition, Definition};
+use super::{ActionDefinition, ActionOf, Definition};
 use crate::form::FormSpec;
 use crate::panel::AbilityList;
 use crate::panel_id::PanelKey;
@@ -113,7 +113,10 @@ impl<R: ModelResource> Actions<R> {
     /// that it isn't, or when the action's modal can't be submitted: its fields' conditions read one
     /// another in a cycle, or a field is `unique` without the column that `unique_in` names, since an
     /// action's input has no table of its own to check against.
-    pub fn add<A: Action<R>>(self) -> Self {
+    pub fn add<A>(self) -> Self
+    where
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+    {
         self.add_with::<A>(|definition| definition)
     }
 
@@ -124,7 +127,10 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
-    pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
+    pub fn add_with<A>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
+    where
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+    {
         let action = RecordAction::new::<A, R>(configure);
         self.spec.add(None, Entry::Action(Box::new(action)));
         self

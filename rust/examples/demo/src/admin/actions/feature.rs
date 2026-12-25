@@ -2,7 +2,6 @@ use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::lang;
 
-use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
 /// Pins a published post to the top of the home page, or takes it down: one action whose trigger
@@ -11,7 +10,9 @@ use crate::models::{Post, PostPolicy, User};
 #[derive(Action)]
 pub struct Feature;
 
-impl Action<PostResource> for Feature {
+impl Action for Feature {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {

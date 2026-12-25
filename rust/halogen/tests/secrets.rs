@@ -160,7 +160,9 @@ pub struct RotateKeyInput {
 #[derive(Action)]
 pub struct RotateKey;
 
-impl Action<MerchantResource> for RotateKey {
+impl Action for RotateKey {
+    type Model = Merchant;
+    type User = User;
     type Input = RotateKeyInput;
 
     fn definition(

@@ -1,4 +1,4 @@
-use std::any::{Any, TypeId, type_name};
+use std::any::{Any, type_name};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -15,12 +15,12 @@ use super::builtin::{IntoAttributes, Replica};
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{Action, Footer, FooterAction, Input, InputField};
+use super::{Footer, FooterAction, Input, InputField};
 use crate::form::{Form, FormComponent, FormData, FormSpec, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, KeyBinding};
-use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
+use crate::{Badge, Color, Icon, ModelColumn, Notification};
 
 pub(super) type FillFn<U> = dyn Fn(&ErasedRecord<'_>, &U) -> laravel::Result<Value> + Send + Sync;
 
@@ -165,8 +165,7 @@ pub(crate) struct RateLimit {
 
 pub(super) struct FooterEntry {
     pub(super) name: &'static str,
-    pub(super) resource: TypeId,
-    pub(super) footer: Box<dyn Any + Send + Sync>,
+    pub(super) footer: ForUser,
 }
 
 /// How an action shows, and on which records of the model `M`. `I` is the action's input, whose
@@ -441,8 +440,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     pub fn extra_footer_action<A>(mut self) -> Self
     where
         I: Input,
-        A: FooterAction<I> + Action<A::Resource>,
-        A::Resource: ModelResource<Model = M>,
+        A: FooterAction<I, Model = M>,
     {
         assert!(
             self.spec.footers.iter().all(|footer| footer.name != A::NAME),
@@ -451,8 +449,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         );
         self.spec.footers.push(FooterEntry {
             name: A::NAME,
-            resource: TypeId::of::<A::Resource>(),
-            footer: Box::new(Footer::new::<A, I>()),
+            footer: ForUser::new::<A::User, _>(Footer::new::<A, I>()),
         });
         self
     }

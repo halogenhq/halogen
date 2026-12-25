@@ -1,11 +1,8 @@
 use halogen::entries::{Infolist, TextEntry};
-use halogen::{
-    Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource, RowPatch,
-};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, RowPatch};
 use laravel::auth::Access;
 use laravel::lang;
 
-use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
 /// Shows a comment on the website, from the comment queue or a post's Comments page, once the
@@ -15,7 +12,9 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 #[derive(Action)]
 pub struct Approve;
 
-impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
+impl Action for Approve {
+    type Model = Comment;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
@@ -62,7 +61,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
 #[derive(Action)]
 pub struct ApproveSelected;
 
-impl BulkAction<CommentResource> for ApproveSelected {
+impl BulkAction for ApproveSelected {
+    type Model = Comment;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {

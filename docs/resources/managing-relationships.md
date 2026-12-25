@@ -383,7 +383,7 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 ::include[../../php/examples/shop/docs/app/Relations/Shipping/CustomerOrders.php#resources/relation-managers/7]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-:rust[Implement the action for the manager's type, because an action belongs to one table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
+:rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
 
 ### Opening the form in a slide-over
 

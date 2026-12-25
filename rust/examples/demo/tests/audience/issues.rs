@@ -826,8 +826,8 @@ async fn two_sends_of_one_issue_reach_each_reader_once(app: Application) -> lara
         .halogen::<User>()
         .tenant(&forge)
         .scope(async || {
-            <SendIssue as Action<IssueResource>>::handle(&mut first, &editor, ()).await?;
-            laravel::Result::Ok(<SendIssue as Action<IssueResource>>::handle(&mut second, &editor, ()).await)
+            SendIssue::handle(&mut first, &editor, ()).await?;
+            laravel::Result::Ok(SendIssue::handle(&mut second, &editor, ()).await)
         })
         .await?;
     assert_eq!(

@@ -485,7 +485,9 @@ async fn retitle(ticket: Ticket, data: FormData<Ticket>, _user: &User) -> larave
 #[derive(Action)]
 pub struct Close;
 
-impl Action<MisplacedTicketResource> for Close {
+impl Action for Close {
+    type Model = Ticket;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Ticket, ()>) -> ActionDefinition<Ticket, ()> {
@@ -520,7 +522,9 @@ impl halogen::StoreHooks for MisplacedTicketResource {
 #[derive(Action)]
 pub struct Reopen;
 
-impl Action<ClosedTicketResource> for Reopen {
+impl Action for Reopen {
+    type Model = Ticket;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Ticket, ()>) -> ActionDefinition<Ticket, ()> {

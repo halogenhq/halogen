@@ -51,7 +51,9 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 |---|---|
 | `Draft: laravel::model::Model` … `is not satisfied` | Add `#[model]` to the type, or choose one that has it. |
 | `lacks a method` … `authorizes with` | Add the missing method to the policy. It needs `view_any`, `create`, `update` and `delete`, and also `restore` and `force_delete` with soft deletes, and `reorder` for a table that your team can reorder. Without `view`, Halogen asks `update`. The note under the error shows [their arguments](../users/policies.md). |
-| `isn't an action of` | Implement `halogen::Action` for this resource. An action of one resource can't run on another. |
+| `isn't an action` | Implement `halogen::Action` for the type. |
+| `type mismatch resolving` … `Model ==` | The action's `type Model` is another model than the resource's. Add it to a resource of its own model. |
+| `type mismatch resolving` … `User ==` | The action's `type User` is another type than the panel's user. |
 | `isn't a column of` | Use a column of the resource's own model. For a related record, use `TextColumn::relationship(Product::category, Category::name)`. |
 | `a resource's slug is one path segment` | Remove the slash, as in `slug = "blog-posts"`. |
 

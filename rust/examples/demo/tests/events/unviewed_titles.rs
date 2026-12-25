@@ -79,12 +79,10 @@ impl halogen::ResourceHooks for AgendaResource {
 #[derive(Action)]
 struct StampSelected;
 
-impl BulkAction<AgendaResource> for StampSelected {
+impl BulkAction for StampSelected {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Meetup>) -> ActionDefinition<Meetup> {
-        definition
-    }
 
     async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -98,7 +96,9 @@ impl BulkAction<AgendaResource> for StampSelected {
 #[derive(Action)]
 struct StampLater;
 
-impl BulkAction<AgendaResource> for StampLater {
+impl BulkAction for StampLater {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup>) -> ActionDefinition<Meetup> {

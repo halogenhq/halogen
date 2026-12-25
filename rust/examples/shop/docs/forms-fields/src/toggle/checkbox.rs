@@ -44,7 +44,6 @@ pub mod accepted {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderStatus, User};
 
     /// Cancels an open order, once the team has refunded its payment.
@@ -57,7 +56,9 @@ pub mod accepted {
         pub dispatched: bool,
     }
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = CancelOrderInput;
 
         fn definition(

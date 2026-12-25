@@ -14,7 +14,7 @@ use super::form_state::Target;
 use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, IntoFieldPath, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
-    Action, ActionName, BulkAction, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
+    ActionName, ActionOf, BulkActionOf, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
     version_text,
 };
 use crate::cluster::ClusterInfo;
@@ -749,7 +749,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     ) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         self.upload_for(
             &[
@@ -808,7 +808,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn call_action<R, A>(&self, key: impl Display, input: A::Input) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         let key = key.to_string();
         let mut url = self.record_url::<R>(&key, &format!("/actions/{}", A::NAME));
@@ -830,7 +830,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn action_modal<R, A>(&self, key: impl Display) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         self.modal_read::<R>(A::NAME, key, None)
     }
@@ -843,8 +843,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn footer_action_modal<R, A, F>(&self, key: impl Display, parent: impl Serialize) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
-        F: FooterAction<A::Input, Resource = R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+        F: FooterAction<A::Input, Model = R::Model, User = R::User>,
     {
         let name = format!("{}.{}", A::NAME, F::NAME);
         let parent = match serde_json::to_string(&parent) {
@@ -859,11 +859,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// `call_footer_action::<PostResource, Publish, SchedulePost>(post.id, input)`. The run is under
     /// `F`'s own authorization.
     #[track_caller]
-    pub fn call_footer_action<R, A, F>(&self, key: impl Display, input: <F as Action<R>>::Input) -> TestRequest
+    pub fn call_footer_action<R, A, F>(&self, key: impl Display, input: F::Input) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
-        F: FooterAction<A::Input, Resource = R> + Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+        F: FooterAction<A::Input, Model = R::Model, User = R::User>,
     {
         let name = format!("{}.{}", A::NAME, F::NAME);
         let url = self.record_url::<R>(key, &format!("/actions/{name}"));
@@ -879,7 +879,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn action_form_state<R, A>(&self, key: impl Display, input: FormData<A::Input>) -> TestFormState<A::Input>
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         let url = self.record_url::<R>(key, &format!("/actions/{}/form-state", A::NAME));
         TestFormState::new(self.app.post(url), input, Target::NoRecord)
@@ -893,7 +893,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn action_options<R, A>(&self, key: impl Display, field: impl IntoFieldPath<A::Input>) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         let path = format!("/actions/{}/fields/{}/options", A::NAME, field.into_field_path());
         self.app.get(self.record_url::<R>(key, &path))
@@ -944,7 +944,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn bulk_action_form_state<R, A>(&self, input: FormData<A::Input>) -> TestFormState<A::Input>
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkAction<R>,
+        A: BulkActionOf<R, Model = R::Model, User = R::User>,
     {
         let path = format!("/bulk-actions/{}/form-state", A::NAME);
         TestFormState::new(self.app.post(self.list_url::<R>(&path)), input, Target::NoRecord)
@@ -957,7 +957,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn bulk_action_options<R, A>(&self, field: impl IntoFieldPath<A::Input>) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkAction<R>,
+        A: BulkActionOf<R, Model = R::Model, User = R::User>,
     {
         let path = format!("/bulk-actions/{}/fields/{}/options", A::NAME, field.into_field_path());
         self.app.get(self.list_url::<R>(&path))
@@ -970,7 +970,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn call_bulk_action<R, A>(&self, keys: impl IntoIterator<Item = impl Display>, input: A::Input) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkAction<R>,
+        A: BulkActionOf<R, Model = R::Model, User = R::User>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
         self.bulk_action::<R, A>(self.selection(keys, input_map(A::NAME, input)))
@@ -987,7 +987,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     ) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkCollectionAction<R>,
+        A: BulkCollectionAction<Model = R::Model, User = R::User>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
         self.bulk_action::<R, A>(self.selection(keys, input_map(A::NAME, input)))
@@ -999,7 +999,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn call_bulk_action_on_matching<R, A>(&self, input: A::Input) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkAction<R>,
+        A: BulkActionOf<R, Model = R::Model, User = R::User>,
         T: TableOf<R::Model>,
     {
         self.bulk_action::<R, A>(json!({ "all": true, "except": [], "input": input_map(A::NAME, input) }))
@@ -1017,7 +1017,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     ) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
-        A: BulkAction<R>,
+        A: BulkActionOf<R, Model = R::Model, User = R::User>,
         T: TableOf<R::Model>,
     {
         let except: Vec<String> = except.into_iter().map(|key| key.to_string()).collect();
@@ -1535,7 +1535,11 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Runs the row action `A`, such as `DetachAction` or the host's `Publish`, on the related record
     /// whose route key is `key`, with the `input` its modal collects.
     #[track_caller]
-    pub fn call_action<A: Action<M>>(&self, key: impl Display, input: A::Input) -> TestRequest {
+    pub fn call_action<A: ActionOf<M, Model = M::Model, User = M::User>>(
+        &self,
+        key: impl Display,
+        input: A::Input,
+    ) -> TestRequest {
         let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::NAME);
         self.app.post(self.url(&path)).json(input_map(A::NAME, input))
     }
@@ -1543,7 +1547,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Changes a live field of the modal of the row action `A` on the related record whose route key
     /// is `key`, as [`TestPanel::action_form_state`] does for a resource's.
     #[track_caller]
-    pub fn action_form_state<A: Action<M>>(
+    pub fn action_form_state<A: ActionOf<M, Model = M::Model, User = M::User>>(
         &self,
         key: impl Display,
         input: FormData<A::Input>,
@@ -1555,7 +1559,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Changes a live field of the modal of the toolbar action `A`, as
     /// [`TestPanel::bulk_action_form_state`] does for a resource's.
     #[track_caller]
-    pub fn bulk_action_form_state<A: BulkAction<M>>(&self, input: FormData<A::Input>) -> TestFormState<A::Input> {
+    pub fn bulk_action_form_state<A: BulkActionOf<M, Model = M::Model, User = M::User>>(
+        &self,
+        input: FormData<A::Input>,
+    ) -> TestFormState<A::Input> {
         let path = format!("/bulk-actions/{}/form-state", A::NAME);
         TestFormState::new(self.app.post(self.url(&path)), input, Target::NoRecord)
     }
@@ -1564,7 +1571,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// record whose route key is `key`, whose label contains `search`, as
     /// [`TestPanel::action_options`] does for a resource's.
     #[track_caller]
-    pub fn action_options<A: Action<M>>(
+    pub fn action_options<A: ActionOf<M, Model = M::Model, User = M::User>>(
         &self,
         key: impl Display,
         field: impl IntoFieldPath<A::Input>,
@@ -1581,7 +1588,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Fetches the options of the select on `field` of the modal of the toolbar action `A`, whose
     /// label contains `search`, as [`TestPanel::bulk_action_options`] does for a resource's.
     #[track_caller]
-    pub fn bulk_action_options<A: BulkAction<M>>(
+    pub fn bulk_action_options<A: BulkActionOf<M, Model = M::Model, User = M::User>>(
         &self,
         field: impl IntoFieldPath<A::Input>,
         search: &str,
@@ -1596,7 +1603,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Runs the toolbar action `A`, such as `DetachBulkAction`, on the related records whose route
     /// keys are `keys`, with the `input` its modal collects.
     #[track_caller]
-    pub fn call_bulk_action<A: BulkAction<M>>(
+    pub fn call_bulk_action<A: BulkActionOf<M, Model = M::Model, User = M::User>>(
         &self,
         keys: impl IntoIterator<Item = impl Display>,
         input: A::Input,
