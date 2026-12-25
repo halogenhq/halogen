@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
-/** @internal */
+/** A condition that the browser and the server evaluate alike, such as `field($post->status)->eq(Status::Draft)`. */
 interface Expr
 {
     /** Holds while both do. */
