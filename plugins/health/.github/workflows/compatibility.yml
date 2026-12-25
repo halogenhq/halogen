@@ -1,0 +1,60 @@
+name: compatibility
+
+# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on
+# each Halogen release that a language's package allows boots the plugin, which passes its conformance check on each
+# renderer.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Whether the crate's manifest patches crates.io, as it does while it requires a Halogen between two releases.
+  rust-manifest:
+    runs-on: ubuntu-latest
+    outputs:
+      patched: ${{ steps.patch.outputs.patched }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: patch
+        run: |
+          if grep -q '^\[patch\.crates-io\]' rust/Cargo.toml; then
+            echo "patched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "patched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The check installs Halogen's releases from crates.io, so it waits for the one that the crate requires.
+  rust:
+    needs: rust-manifest
+    if: needs.rust-manifest.outputs.patched == 'false'
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: rust
+      package: halogen-health
+      plugin: halogen_health::Health[halogen_health::CheckUser]
+
+  go:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: go
+      package: github.com/halogenhq/halogen-health/go
+      plugin: health.New[health.CheckUser]
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/health
+      plugin: Halogen\Health\CheckHealth::make
