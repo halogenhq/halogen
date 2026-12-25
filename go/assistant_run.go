@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -555,9 +556,22 @@ func (x *run) write(ctx context.Context) {
 	x.written = time.Now()
 	written, err := x.writing()
 	if err != nil {
+		laravel.Report(ctx, err)
 		return
 	}
-	if running, err := x.panel.ai.conversations.Write(ctx, x.answerID, written); err == nil && !running {
+	x.beat(ctx, func() (bool, error) { return x.panel.ai.conversations.Write(ctx, x.answerID, written) })
+}
+
+// beat marks the row, and ends the run once the row no longer runs. A beat that fails is reported, and the run goes
+// on: its next one says whether the row still runs.
+func (x *run) beat(ctx context.Context, mark func() (running bool, err error)) {
+	switch running, err := mark(); {
+	case err != nil:
+		// The end of a run stops the beat that goes on.
+		if ctx.Err() == nil {
+			laravel.Report(ctx, fmt.Errorf("halogen: the assistant's run couldn't mark its answer: %w", err))
+		}
+	case !running:
 		x.cancel()
 	}
 }
@@ -566,10 +580,11 @@ func (x *run) write(ctx context.Context) {
 // that streams nothing would otherwise leave to read as interrupted, and cancels the run once the user stopped it.
 func (x *run) keepAlive(ctx context.Context) (stop func()) {
 	ticker := time.NewTicker(runHeartbeat)
-	done := make(chan struct{})
+	done, stopped := make(chan struct{}), make(chan struct{})
 	// The goroutine writes beside the run, in the run's transaction when there is one.
 	touching := db.Concurrent(ctx)
 	go func() {
+		defer close(stopped)
 		defer ticker.Stop()
 		for {
 			select {
@@ -578,14 +593,15 @@ func (x *run) keepAlive(ctx context.Context) (stop func()) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if running, err := x.panel.ai.conversations.Touch(touching, x.answerID); err == nil && !running {
-					x.cancel()
-				}
+				x.beat(touching, func() (bool, error) { return x.panel.ai.conversations.Touch(touching, x.answerID) })
 			}
 		}
 	}()
 
-	return func() { close(done) }
+	return func() {
+		close(done)
+		<-stopped
+	}
 }
 
 func (x *run) writing() (assistant.Written, error) {

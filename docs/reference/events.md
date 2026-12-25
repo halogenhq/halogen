@@ -370,7 +370,7 @@ These events cover changes to a user's own account. You find them in the `accoun
 | `ImpersonationStopped` | The admin goes back to their own account. | `Impersonated`, `IP` |
 | `AccountDeleted` | A user deletes their own account. | `IP` |
 
-Halogen logs them as `Panel account event`. Only `AccountDeleted` is a warning, with a message of its own.
+Each is logged with a message of its own, such as `Panel email changed`. `EmailChangeReverted`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `AccountDeleted` are logged as warnings.
 ::::
 
 ::::php

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Export\PlanExport;
+use Halogen\Export\WriteExportPart;
 use Halogen\Panel;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -16,9 +18,12 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\LazyCollection;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\from;
@@ -197,6 +202,49 @@ it('queues a file that is too large to wait for', function () {
     export(['columns' => ['reference']])->assertRedirect();
 
     expect(rowsOf(get(fileOf($editor))->streamedContent()))->toBe([['Reference'], ['F-1'], ['F-2']]);
+});
+
+it('plans every part once and in the list\'s order, though a try fails between them', function () {
+    config(['queue.default' => 'database']);
+    [$publication] = depot();
+    LazyCollection::range(1, 50_001)->chunk(1_000)->each(fn (LazyCollection $numbers) => DB::table('orders')->insert(array_values($numbers->map(fn (int $number): array => [
+        'publication_id' => $publication->id, 'reference' => sprintf('F-%05d', $number), 'email' => 'f@example.com',
+    ])->all())));
+    export(['format' => 'xlsx', 'query' => 'sort=-reference'])->assertRedirect();
+    $commands = fn (): array => DB::table('jobs')->orderBy('id')->pluck('payload')->map(function (mixed $payload): object {
+        $command = unserialize(textOf(data_get(json_decode(textOf($payload)), 'data.command')));
+        assert(is_object($command));
+
+        return $command;
+    })->all();
+    [$plan] = $commands();
+    assert($plan instanceof PlanExport);
+    $failures = 0;
+    DB::listen(function (QueryExecuted $query) use (&$failures): void {
+        if ($failures === 0 && str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'jobs') && DB::table('jobs')->count() > 51) {
+            $failures++;
+            throw new RuntimeException('The database went away.');
+        }
+    });
+
+    expect(fn () => app()->call([$plan, 'handle']))->toThrow(RuntimeException::class)->and(DB::table('jobs')->count())->toBe(51);
+    app()->call([$plan, 'handle']);
+
+    $parts = array_values(array_filter($commands(), fn (object $job): bool => $job instanceof WriteExportPart));
+    $read = fn (string $property): array => array_map(fn (WriteExportPart $part): mixed => (new ReflectionProperty($part, $property))->getValue($part), $parts);
+    /** @var list<list<int>> $keys */
+    $keys = $read('keys');
+    expect($read('at'))->toBe(range(0, 50))
+        ->and(array_merge(...$keys))->toBe(Order::query()->orderByDesc('reference')->pluck('id')->all())
+        ->and(DB::table('job_batches')->value('total_jobs'))->toBe(52);
+});
+
+it('writes a file without a row', function () {
+    [, $editor] = depot();
+    export(['format' => 'xlsx', 'query' => 'search=nothing'])->assertRedirect();
+
+    expect(told($editor))->toMatchArray(['title' => 'Export ready', 'body' => '0 rows exported']);
+    get(fileOf($editor))->assertOk();
 });
 
 it('keeps a file for the panel\'s days alone', function () {
