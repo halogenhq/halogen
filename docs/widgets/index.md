@@ -265,7 +265,7 @@ This table lists every option on this page. The options for a widget's width and
 | Filters | `Context::filters` | `Context.Filters` | `Context::$filters` | Returns the filters of the dashboard. |
 | Place | `Context::table_query`, `record_key`, `page` | `Context.TableQuery`, `RecordKey`, `Page` | `Context::tableQuery()`, `record()`, `$page` | Describes the resource page around the widget. |
 | Chart filter | `Context::chart_filter` | `Context.ChartFilter` | `Context::$filter` | Returns the choice made above a chart. |
-| Panel | `Context::is_panel` | None | | Tells whether the widget is on a given panel. |
+| Panel | `Context::is_panel` | | | Tells whether the widget is on a given panel. |
 | Placement | `Widgets::add`, `add_with` | `widgets.New` | `Widget::make()` | Places the widget on a page, with its options. |
 | Audience | `visible_for` | `VisibleFor` | `visibleFor` | Shows the widget to users with an ability. |
 | First load | `eager` | `Eager` | `eager` | Sends the data with the page. |

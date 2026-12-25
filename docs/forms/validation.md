@@ -348,8 +348,8 @@ A kind is named after its rule's method: :rust[`RuleKind::StartsWith` for `start
 | Kind | Rust | Go | PHP |
 |---|---|---|---|
 | Required | `RuleKind::Required` | `form.RuleKindRequired` | `RuleKind::Required` |
-| `unique` and its variants | `RuleKind::Unique` | `form.RuleKindUnique` | `RuleKind::Unique` |
-| `exists_in` and its variants | `RuleKind::Exists` | `form.RuleKindExists` | `RuleKind::Exists` |
+| :rust[`unique`]:go[`Unique`]:php[`unique`] and its variants | `RuleKind::Unique` | `form.RuleKindUnique` | `RuleKind::Unique` |
+| :rust[`exists_in`]:go[`ExistsIn`]:php[`existsIn`] and its variants | `RuleKind::Exists` | `form.RuleKindExists` | `RuleKind::Exists` |
 | A pattern or a phone number | `RuleKind::Regex` | `form.RuleKindRegex` | `RuleKind::Regex` |
 | Listed words and the options of a select | `RuleKind::OneOf` | `form.RuleKindOneOf` | `RuleKind::OneOf` |
 

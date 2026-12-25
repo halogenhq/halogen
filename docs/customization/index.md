@@ -88,12 +88,12 @@ Your renderer sets these values:
 | Value | Rust | Go | PHP | Holds |
 |---|---|---|---|---|
 | Name | `ID` | `ID` | `id` | A short name in lowercase, which the [asset modules](custom-components.md#targets) for this renderer use too. |
-| Type | `PATH` | Not needed | Not needed | The path of your type, which commands write into the panel. |
+| Type | `PATH` | | | The path of your type, which commands write into the panel. |
 | npm package | `PACKAGE`, `STYLESHEET` | `Package`, `Stylesheet` | `package` | The package that components import, and the stylesheet that a theme imports. |
 | Files | `ASSETS`, `DIST` | `Assets` | `directory` | The built files:rust[, and their directory during development]. |
 | Shared code | `SHARED_MODULES` | `SharedModules` | `sharedModules` | The packages that components share with the panel, each with its file. |
 | Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | `pages`, `extension` | The directory and the file extension of your pages, so that the panel can load the first one early. |
-| Server script | `SSR` | Not needed | `serverModule` | The file that [draws the pages on the server](../shared/renderer-contract.md#render-on-the-server), if you have one. |
+| Server script | `SSR` | | `serverModule` | The file that [draws the pages on the server](../shared/renderer-contract.md#render-on-the-server), if you have one. |
 | Templates | `STUBS` | `Stubs` | `stubs` | The six [templates](../reference/commands.md#generators) that commands write components from. |
 
 A component must use the same copy of a package as the panel. List the packages of your framework in :rust[`SHARED_MODULES`]:go[`SharedModules`]:php[`sharedModules`]. Halogen shares four more packages, and your bundle must have a file for each:

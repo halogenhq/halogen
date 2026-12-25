@@ -55,7 +55,8 @@ Check a fact in each backend before writing it. Describe a difference between th
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
 - A page answers one subject. If it grows past about 2,500 words, look for a second subject in it.
-- In `## Available methods`, use `Option | Rust | Go | PHP | Does`. Keep a method's variants and its opt-out on one row. Leave a cell empty where a language has no such method. A page that PHP waits for has no PHP column.
+- In `## Available methods`, write `Option | Rust | Go | PHP | Does`. A reader gets `Option | Method | Does` with their language's names, and no row whose cell is empty for them. Keep a method's variants and its opt-out on one row. Leave the cell empty where a language has no such method.
+- Any table may have a column for each language, headed `Rust`, `Go` and `PHP`. In the other columns, put a name that differs between the languages in [spans](#language-blocks-and-spans).
 
 ## Demos
 
