@@ -249,7 +249,7 @@ export default function Show({
 
 // The links to the profile's sections, the form's and then the panel's own.
 function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
-    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
+    const headings = useFormSelector(store, (form, shown) => sectionHeadings(form.components, shown, form.operation));
     return (
         <TableOfContents
             isLine

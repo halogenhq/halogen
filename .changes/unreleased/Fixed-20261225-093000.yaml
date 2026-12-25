@@ -1,0 +1,3 @@
+kind: Fixed
+body: On a panel that renders on the server, a change that the user makes while the page hydrates draws none of its parts from scratch.
+time: 2026-12-25T09:30:00+07:00
