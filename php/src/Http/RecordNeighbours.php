@@ -32,7 +32,7 @@ use Stringable;
  */
 final readonly class RecordNeighbours
 {
-    // A page counts no further for the record's place.
+    // A page counts no further for the record's place, where the table's `countLimit()` isn't lower.
     private const int MAX_COUNTED = 10_000;
 
     // The most keys that a page reads of a list that no columns order, to find its record among them.
@@ -93,15 +93,16 @@ final readonly class RecordNeighbours
         $isText = $table->declared->pagination !== Pagination::Cursor;
         $beside = fn (bool $isNext): Query => $this->beside($matching, $listed, $own, $order, $isNext, $isText);
 
-        $total = self::count($matching, (clone $listed));
+        $most = self::most($table);
+        $total = self::count($matching, (clone $listed), $most);
         $isListed = $matching->getQuery()->newQuery()->fromSub($listed, 'halogen_list')->where('halogen_key', $record->getKey())->exists();
-        $position = $isListed ? self::count($matching, $beside(false)->reorder()) : null;
+        $position = $isListed ? self::count($matching, $beside(false)->reorder(), $most) : null;
 
         return new RecordNavigation(
             next: $this->nearest($resource, $beside(true), $ability),
-            position: $position === null || $position + 1 > self::MAX_COUNTED ? null : $position + 1,
+            position: $position === null || $position + 1 > $most ? null : $position + 1,
             previous: $this->nearest($resource, $beside(false), $ability),
-            total: $total > self::MAX_COUNTED ? null : $total,
+            total: $total > $most ? null : $total,
         );
     }
 
@@ -189,10 +190,15 @@ final readonly class RecordNeighbours
         return $query;
     }
 
-    /** @param Builder<Model> $of */
-    private static function count(Builder $of, Query $query): int
+    private static function most(ListTable $table): int
     {
-        return $of->getQuery()->newQuery()->fromSub($query->select(new Sql('1 as halogen_one'))->limit(self::MAX_COUNTED + 1), 'halogen_counted')->count();
+        return min($table->declared->countLimit ?? self::MAX_COUNTED, self::MAX_COUNTED);
+    }
+
+    /** @param Builder<Model> $of */
+    private static function count(Builder $of, Query $query, int $most): int
+    {
+        return $of->getQuery()->newQuery()->fromSub($query->select(new Sql('1 as halogen_one'))->limit($most + 1), 'halogen_counted')->count();
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -234,7 +240,8 @@ final readonly class RecordNeighbours
     {
         $name = $matching->getModel()->getKeyName();
         $keys = ListRecords::sorted($resource, ListRecords::loaded($resource, $matching, $table, $asked), $table, $asked)->limit(self::MAX_LISTED + 1)->toBase()->get()->pluck($name)->values();
-        $total = $keys->count() > self::MAX_LISTED ? null : $keys->count();
+        $counted = min(self::most($table), self::MAX_LISTED);
+        $total = $keys->count() > $counted ? null : $keys->count();
         $keys = $keys->take(self::MAX_LISTED);
         $at = $keys->search(fn (mixed $key): bool => self::text($key) === self::text($record->getKey()));
         if ($at === false) {
@@ -244,7 +251,7 @@ final readonly class RecordNeighbours
 
         return new RecordNavigation(
             next: $this->first($resource, $keys->slice($at + 1, $most)->values(), $ability),
-            position: $at + 1,
+            position: $at + 1 > $counted ? null : $at + 1,
             previous: $this->first($resource, $keys->take($at)->reverse()->take($most)->values(), $ability),
             total: $total,
         );
