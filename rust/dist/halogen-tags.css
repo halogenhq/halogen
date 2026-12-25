@@ -2,15 +2,14 @@
  * The Tags plugin's stylesheet, which the page links after the panel's own, so that its rules read the panel's design
  * tokens.
  */
-/* The field's frame takes its presses, as the panel's own chips do, at the panel's control height: 44 px on a touch
-   screen. */
+/* The field's frame takes its presses, as the panel's own chips do. */
 .halogen-tags {
     position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
-    min-height: var(--control-h);
+    min-height: calc(var(--spacing, 0.25rem) * 8);
     padding: 0.125rem 0.25rem;
     border: 1px solid var(--input);
     border-radius: var(--radius);
@@ -43,12 +42,22 @@
     color: inherit;
 }
 
-/* The remove button's target reaches the panel's hit size, 24 px with a mouse and 44 px on a touch screen, in a box
-   around its middle, as the panel's own chips' do, so the chip keeps its size. */
+/* The remove button's target reaches 24 px around its middle, as the panel's own chips' do, so the chip keeps its size. */
 .halogen-tags-chip button::after {
     content: '';
     position: absolute;
-    inset: min(0px, calc((100% - var(--hit)) / 2));
+    inset: min(0px, calc((100% - 1.5rem) / 2));
+}
+
+/* Both are 44 px on a touch screen, as the panel's. */
+@media (pointer: coarse) {
+    .halogen-tags {
+        min-height: 2.75rem;
+    }
+
+    .halogen-tags-chip button::after {
+        inset: min(0px, calc((100% - 2.75rem) / 2));
+    }
 }
 
 .halogen-tags > input {
@@ -62,8 +71,8 @@
     font-size: 1rem;
 }
 
-/* The panel's inputs take 16 px below this width, since iOS zooms into a smaller one. */
-@media (width >= 48rem) {
+/* The panel's inputs keep 16 px on a touch screen and below this width, since iOS zooms into a smaller one. */
+@media (width >= 48rem) and (not (pointer: coarse)) {
     .halogen-tags > input {
         font-size: 0.875rem;
     }
@@ -93,6 +102,8 @@
 }
 
 .halogen-tags-suggestions [role='option'] {
+    display: flex;
+    align-items: center;
     padding: 0.25rem 0.5rem;
     border-radius: var(--radius);
     cursor: pointer;

@@ -4,9 +4,14 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- The field keeps its height and the size of its remove buttons on Halogen 0.7, whose panel has no `--control-h` or `--hit`.
+
 ### Fixed
 
-- iOS no longer zooms in when the field is tapped.
+- iOS no longer zooms in when the field is tapped, on an iPad too.
+- A suggestion's name is centered in its row on a touch screen.
 
 ## [0.2.0] - 2026-12-23
 
