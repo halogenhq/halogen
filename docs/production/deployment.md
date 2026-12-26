@@ -332,6 +332,76 @@ To avoid this, pause the panel until every server has the same version. If you c
 
 Your load balancer may use `/up` to see that the application runs. To see that the panel can work too, use its [readiness route](health-checks.md#checking-a-server-before-it-gets-traffic), and send visitors to a server only after this route answers `204`.
 
+## Going back
+
+If a release fails in production, you may put the last version back. Its code expects the database as it was, so look at the migrations of the release first:
+
+| The release | Before the last version returns |
+|---|---|
+| Changed nothing in the database | You have nothing to undo. |
+| Added a table, or a column that may be empty | Leave it. The last version doesn't read it. |
+| Added a column that needs a value | Undo the migration, because the last version saves without that column. |
+| Renamed something, or changed how data is stored | Undo the migration. |
+| Dropped a table or a column, or wrote over data | Undo the migration, and take the lost data from the backup. |
+
+:::rust
+Migrations in Laravel Rust only run forward. To undo one, write another migration that puts the database back, and add it to the code of the last version. Then build that version and release it:
+
+```sh
+./shop halogen:down --retry=60
+./shop queue:work --stop-when-empty
+
+# Stop the workers and copy the build of the last version here
+
+./shop migrate --force
+./shop halogen:doctor --strict
+./shop halogen:up
+```
+
+`migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
+:::
+
+:::go
+Migrations in Laravel Go only run forward. To undo one, write another migration that puts the database back, and add it to the code of the last version. Then build that version and release it:
+
+```sh
+./shop halogen:down --retry=60
+./shop queue:work --stop-when-empty
+
+# Stop the workers and copy the build of the last version here
+
+./shop migrate --force
+./shop halogen:doctor --strict
+./shop halogen:up
+```
+
+`migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
+:::
+
+:::php
+Undo the migrations while the code of the release is still on the server, because their `down` methods are in it:
+
+```sh
+php artisan down --retry=60
+php artisan queue:work --stop-when-empty --force
+php artisan migrate:rollback --force
+
+# Stop the workers and check out the last version here
+
+composer install --no-dev --optimize-autoloader
+php artisan vendor:publish --tag=halogen-assets --force
+php artisan optimize
+php artisan halogen:doctor --strict
+php artisan up
+```
+
+`migrate:rollback` undoes everything that the last `migrate` ran, which also drops the tables and columns it added. To undo only the latest migration, add `--step=1`. If you use Octane, run `php artisan octane:reload` after `optimize`.
+:::
+
+The second command runs the jobs that wait in the queue, since the last version may not understand a job from the release. Pass it the queues that your workers listen to, and start the workers again at the end. Keep the same `APP_KEY`, or the panel can't read its encrypted columns.
+
+Restore the whole backup only if nothing else brings the data back. You lose everything that your users saved after it was made. To get back one dropped column, restore the backup to another database and copy the column from there.
+
 ## Using a CDN
 
 A CDN may keep the panel's own files. It must never keep a page, because a page holds what one user may see. Let the CDN follow the `Cache-Control` header, and never keep a response that has none:

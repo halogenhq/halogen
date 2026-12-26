@@ -19,14 +19,37 @@ var lenses = []string{"low-stock"}
 var NameTabsAndLensesApart = db.Migration{
 	Name: "2026_12_26_090000_name_tabs_and_lenses_apart",
 	Run: func(ctx context.Context) error {
-		if err := nameApartIn(ctx, "halogen_screens", "screen"); err != nil {
-			return err
-		}
-		return nameApartIn(ctx, "halogen_conversation_messages", "steps")
+		return renameInScreens(ctx, nameApart)
 	},
 }
 
-func nameApartIn(ctx context.Context, table, column string) error {
+func nameApart(object map[string]jsontext.Value) error {
+	read, ok := object["read"]
+	if !ok || read.Kind() != '"' {
+		return nil
+	}
+	var name string
+	if err := json.Unmarshal(read, &name); err != nil {
+		return err
+	}
+	delete(object, "read")
+	if slices.Contains(lenses, name) {
+		object["lens"] = read
+	} else {
+		object["tab"] = read
+	}
+	return nil
+}
+
+// renameInScreens calls rename with each object that names a resource.
+func renameInScreens(ctx context.Context, rename func(map[string]jsontext.Value) error) error {
+	if err := renameIn(ctx, "halogen_screens", "screen", rename); err != nil {
+		return err
+	}
+	return renameIn(ctx, "halogen_conversation_messages", "steps", rename)
+}
+
+func renameIn(ctx context.Context, table, column string, rename func(map[string]jsontext.Value) error) error {
 	type row struct {
 		ID    string
 		Value crypt.Encrypted[jsontext.Value]
@@ -37,7 +60,7 @@ func nameApartIn(ctx context.Context, table, column string) error {
 			return err
 		}
 		for _, row := range rows {
-			value, err := nameApart(row.Value.Value)
+			value, err := renamed(row.Value.Value, rename)
 			if err != nil {
 				return err
 			}
@@ -51,7 +74,7 @@ func nameApartIn(ctx context.Context, table, column string) error {
 	return nil
 }
 
-func nameApart(value jsontext.Value) (jsontext.Value, error) {
+func renamed(value jsontext.Value, rename func(map[string]jsontext.Value) error) (jsontext.Value, error) {
 	switch value.Kind() {
 	case '[':
 		var items []jsontext.Value
@@ -60,7 +83,7 @@ func nameApart(value jsontext.Value) (jsontext.Value, error) {
 		}
 		for i, item := range items {
 			var err error
-			if items[i], err = nameApart(item); err != nil {
+			if items[i], err = renamed(item, rename); err != nil {
 				return nil, err
 			}
 		}
@@ -72,21 +95,13 @@ func nameApart(value jsontext.Value) (jsontext.Value, error) {
 		}
 		for name, member := range object {
 			var err error
-			if object[name], err = nameApart(member); err != nil {
+			if object[name], err = renamed(member, rename); err != nil {
 				return nil, err
 			}
 		}
-		read, isRead := object["read"]
-		if _, ok := object["resource"]; ok && isRead && read.Kind() == '"' {
-			var name string
-			if err := json.Unmarshal(read, &name); err != nil {
+		if _, ok := object["resource"]; ok {
+			if err := rename(object); err != nil {
 				return nil, err
-			}
-			delete(object, "read")
-			if slices.Contains(lenses, name) {
-				object["lens"] = read
-			} else {
-				object["tab"] = read
 			}
 		}
 		return json.Marshal(object)
@@ -96,3 +111,26 @@ func nameApart(value jsontext.Value) (jsontext.Value, error) {
 }
 
 //#endregion upgrade/0-8/tab-or-lens
+
+//#region upgrade/0-8/tab-or-lens-undo
+
+// NameTabsAndLensesTogether gives the screens the read of 0.7 again.
+var NameTabsAndLensesTogether = db.Migration{
+	Name: "2026_12_27_090000_name_tabs_and_lenses_together",
+	Run: func(ctx context.Context) error {
+		return renameInScreens(ctx, nameTogether)
+	},
+}
+
+func nameTogether(object map[string]jsontext.Value) error {
+	for _, member := range []string{"tab", "lens"} {
+		name, ok := object[member]
+		delete(object, member)
+		if ok && name.Kind() == '"' {
+			object["read"] = name
+		}
+	}
+	return nil
+}
+
+//#endregion upgrade/0-8/tab-or-lens-undo
