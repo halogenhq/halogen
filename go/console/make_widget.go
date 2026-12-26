@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -97,36 +98,45 @@ func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	model := ""
-	if len(models) > 0 {
-		model = models[0]
+	var lists []modelList
+	if len(models) > 0 && !m.table {
+		if lists, err = m.lists(base, models); err != nil {
+			return err
+		}
 	}
-	data := map[string]any{
-		"Module": module,
-		"Widget": name,
-		"Label":  str.UpperFirst(names.LabelsOf(name).Model),
-		"Chart":  m.chart,
-		"Model":  model,
-	}
-	stub := "widget.go.stub"
+	data := statsData(module, name, lists)
+	data["Chart"], data["Label"] = m.chart, str.UpperFirst(names.LabelsOf(name).Model)
+	stub, visible := "widget.go.stub", ""
 	switch {
 	case m.table:
+		model, err := modelNamed(filepath.Join(base, "models"), models[0])
+		if err != nil {
+			return err
+		}
 		stub = "widget.table.go.stub"
-		field, goType, err := newestField(filepath.Join(base, "models"), model)
+		plural := names.LabelsOf(models[0]).Plural
+		data["Model"], data["Plural"], data["Label"] = models[0], plural, str.UpperFirst(plural)
+		if created, ok := model.createdAt(); ok {
+			data["Sort"], data["Date"], data["Label"] = created.name, created.goType, "Latest "+plural
+		}
+	case m.chart && len(models) > 0:
+		model, err := modelNamed(filepath.Join(base, "models"), models[0])
 		if err != nil {
 			return err
 		}
-		data["Sort"], data["Date"] = field, goType
-	case m.chart && model != "":
-		field, goType, err := dateField(filepath.Join(base, "models"), model)
-		if err != nil {
-			return err
+		date, ok := model.dateField()
+		if !ok {
+			return fmt.Errorf("%s has no time field to chart its records by", models[0])
 		}
-		data["DateField"], data["Date"] = field, goType
-		data["Headline"] = str.UpperFirst(names.LabelsOf(model).Plural)
+		data["DateField"], data["Date"] = date.name, date.goType
+		// The chart's placement asks in place of its content, which would leave an empty card.
+		data["Checked"] = false
+		data["Headline"] = str.UpperFirst(names.LabelsOf(models[0]).Plural)
+		if lists[0].ability != "" {
+			visible = ".VisibleFor(" + lists[0].ability + ")"
+		}
 	}
-	data["Plural"], data["Counts"] = countsOf(models)
-	file := filepath.Join(m.dir, "widgets", str.Snake(name)+".go")
+	file := filepath.Join(m.dir, "widgets", fileStem(name, "widget")+".go")
 	display := filepath.ToSlash(file)
 	err = write(base, file, stub, data)
 	if exists(err) {
@@ -141,20 +151,51 @@ func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 	if m.table || len(models) == 1 && !m.chart {
 		span = ".ColumnSpan(1)"
 	}
-	c.Infof("Place it with `halogenwidgets.New(widgets.%s{})%s` in a dashboard's Widgets, or a resource's HeaderWidgets or FooterWidgets, where `halogenwidgets` is `halogenhq.dev/halogen/widgets`.", name, span)
+	c.Infof("Place it with `halogenwidgets.New(widgets.%s{})%s%s` in a dashboard's Widgets, or a resource's HeaderWidgets or FooterWidgets, where `halogenwidgets` is `halogenhq.dev/halogen/widgets`.", name, visible, span)
 
 	return nil
 }
 
-type modelCount struct{ Model, Var string }
+// lists returns the models with the abilities that list them, as the panel's resources declare them.
+func (m *makeWidgetCommand) lists(base string, models []string) ([]modelList, error) {
+	resources, err := listedModels(filepath.Join(base, m.dir))
+	if err != nil {
+		return nil, err
+	}
+	lists := make([]modelList, len(models))
+	for i, model := range models {
+		lists[i].model = model
+		at := slices.IndexFunc(resources, func(list modelList) bool { return list.model == model })
+		if at < 0 {
+			continue
+		}
+		lists[i] = resources[at]
+		if !lists[i].isCallable() || m.chart && lists[i].guests {
+			return nil, fmt.Errorf("the widgets package can't ask who may list the %s: the resource's ViewAny isn't a function that it can import. Declare it in the policies package first, such as `policies.ViewAny%s`", names.LabelsOf(model).Plural, model)
+		}
+	}
 
-// countsOf returns the plural labels of models, as a sentence lists them, and what an overview counts of each.
-func countsOf(models []string) (string, []modelCount) {
+	return lists, nil
+}
+
+type modelCount struct {
+	Model, Var string
+	// The ability that lists the model's records, "" when no resource of the panel says who may.
+	Ability string
+}
+
+// countsOf returns the plural labels of the lists' models, as a sentence lists them, and what an overview counts of
+// each.
+func countsOf(lists []modelList) (string, []modelCount) {
 	var plurals []string
 	var counts []modelCount
-	for _, model := range models {
-		plurals = append(plurals, names.LabelsOf(model).Plural)
-		counts = append(counts, modelCount{Model: model, Var: str.Camel(model) + "Count"})
+	for i, list := range lists {
+		name := str.Camel(list.model) + "Count"
+		if slices.ContainsFunc(counts, func(count modelCount) bool { return count.Var == name }) {
+			name += strconv.Itoa(i + 1)
+		}
+		plurals = append(plurals, names.LabelsOf(list.model).Plural)
+		counts = append(counts, modelCount{Model: list.model, Var: name, Ability: list.ability})
 	}
 	if last := len(plurals) - 1; last > 0 {
 		return strings.Join(plurals[:last], ", ") + " and " + plurals[last], counts
@@ -163,54 +204,59 @@ func countsOf(models []string) (string, []modelCount) {
 	return strings.Join(plurals, ""), counts
 }
 
-// newestField returns the field that the newest records have the highest value of, and its type: created_at, or else
-// the id. A model with neither, or with one of another package's type than time's, gives none.
-func newestField(dir, name string) (string, string, error) {
+// statsData is what the widget stub writes the counts of the lists from.
+func statsData(module, widget string, lists []modelList) map[string]any {
+	data := map[string]any{"Module": module, "Widget": widget, "Chart": false, "Model": "", "Checked": false}
+	var policies []string
+	for _, list := range lists {
+		data["Model"] = list.model
+		if list.ability != "" {
+			data["Checked"] = true
+			policies = append(policies, list.spec)
+		}
+	}
+	slices.Sort(policies)
+	data["Policies"] = slices.Compact(policies)
+	data["Plural"], data["Counts"] = countsOf(lists)
+
+	return data
+}
+
+func modelNamed(dir, name string) (modelStruct, error) {
 	models, err := readModels(dir)
 	if err != nil {
-		return "", "", err
+		return modelStruct{}, err
 	}
 	model, ok := models[name]
 	if !ok {
-		return "", "", fmt.Errorf("the models package declares no %s struct", name)
-	}
-	for _, column := range []string{"created_at", "id"} {
-		for _, field := range model.fields {
-			held := strings.TrimPrefix(field.goType, "*")
-			if field.column == column && (held == "time.Time" || !strings.Contains(held, ".")) {
-				return field.name, field.goType, nil
-			}
-		}
+		return modelStruct{}, fmt.Errorf("the models package declares no %s struct", name)
 	}
 
-	return "", "", nil
+	return model, nil
+}
+
+func (f modelField) isTime() bool {
+	return f.relation == "" && strings.TrimPrefix(f.goType, "*") == "time.Time"
+}
+
+func (m modelStruct) createdAt() (modelField, bool) {
+	i := slices.IndexFunc(m.fields, func(field modelField) bool { return field.column == "created_at" && field.isTime() })
+	if i < 0 {
+		return modelField{}, false
+	}
+
+	return m.fields[i], true
 }
 
 // created_at, or else the model's first time field.
-func dateField(dir, name string) (string, string, error) {
-	models, err := readModels(dir)
-	if err != nil {
-		return "", "", err
+func (m modelStruct) dateField() (modelField, bool) {
+	if created, ok := m.createdAt(); ok {
+		return created, true
 	}
-	model, ok := models[name]
-	if !ok {
-		return "", "", fmt.Errorf("the models package declares no %s struct", name)
-	}
-	var first *modelField
-	for i, field := range model.fields {
-		if field.relation != "" || strings.TrimPrefix(field.goType, "*") != "time.Time" {
-			continue
-		}
-		if field.column == "created_at" {
-			return field.name, field.goType, nil
-		}
-		if first == nil {
-			first = &model.fields[i]
-		}
-	}
-	if first == nil {
-		return "", "", fmt.Errorf("%s has no time field to chart its records by", name)
+	i := slices.IndexFunc(m.fields, modelField.isTime)
+	if i < 0 {
+		return modelField{}, false
 	}
 
-	return first.name, first.goType, nil
+	return m.fields[i], true
 }

@@ -5,9 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"os"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -73,29 +72,39 @@ func (m *makeDashboardCommand) Run(ctx context.Context, c *console.Console) erro
 	if m.home {
 		data["Slug"], data["Stats"] = "", name+"Stats"
 	}
-	file := filepath.Join(m.dir, str.Snake(name)+"_dashboard.go")
-	source, err := render(base, "dashboard.go.stub", data)
+	dashboard, err := drafted(base, filepath.Join(m.dir, str.Snake(name)+"_dashboard.go"), "dashboard.go.stub", data)
 	if err != nil {
 		return err
 	}
-	if m.force {
-		err = os.Remove(filepath.Join(base, file))
+	display := filepath.ToSlash(dashboard.file)
+	write := dashboard.create
+	if missing(base, dashboard.file) != nil {
+		if !m.force {
+			return fmt.Errorf("`%s` is there already: pass --force to replace it", display)
+		}
+		write = dashboard.replace
 	}
-	if err == nil || os.IsNotExist(err) {
-		err = create(filepath.Join(base, file), source)
-	}
-	if exists(err) {
-		return fmt.Errorf("`%s` is there already: pass --force to replace it", filepath.ToSlash(file))
-	}
-	if err != nil {
-		return err
-	}
-	c.Successf("Dashboard created at `%s`.", filepath.ToSlash(file))
-	if m.home {
-		if err := m.writeStats(ctx, c, base, module, name+"Stats"); err != nil {
+	if m.home || m.force {
+		if err := m.refuseAnother(base, function, filepath.Base(dashboard.file)); err != nil {
 			return err
 		}
 	}
+	var stats *draft
+	if m.home {
+		if stats, err = m.stats(ctx, base, module, name+"Stats"); err != nil {
+			return err
+		}
+	}
+	if stats != nil {
+		if err := stats.create(base); err != nil {
+			return err
+		}
+		c.Successf("Widget created at `%s`.", filepath.ToSlash(stats.file))
+	}
+	if err := write(base); err != nil {
+		return err
+	}
+	c.Successf("Dashboard created at `%s`.", display)
 	listed, err := registerOnPanel(base, m.dir, "Dashboards", function)
 	if err != nil {
 		return err
@@ -110,11 +119,71 @@ func (m *makeDashboardCommand) Run(ctx context.Context, c *console.Console) erro
 	return nil
 }
 
-// writeStats writes the figures of a home, so that it isn't blank before the first widget of the application's own.
-func (m *makeDashboardCommand) writeStats(ctx context.Context, c *console.Console, base, module, widget string) error {
-	models, err := listedModels(filepath.Join(base, m.dir))
+// refuseAnother refuses a home beside another one, and to replace the file written when it holds something other than
+// function, or another file does.
+func (m *makeDashboardCommand) refuseAnother(base, function, written string) error {
+	files, err := packageOf(filepath.Join(base, m.dir))
 	if err != nil {
 		return err
+	}
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		display := m.dir + "/" + filepath.Base(path)
+		holds := false
+		for _, decl := range files[path].Decls {
+			declared, ok := decl.(*ast.FuncDecl)
+			if !ok || declared.Recv != nil {
+				continue
+			}
+			if declared.Name.Name == function {
+				holds = true
+			} else if m.home && isHome(declared) {
+				return fmt.Errorf("the panel has a home, %s in `%s`, and a panel has one. Change it, or remove it from the panel first", declared.Name.Name, display)
+			}
+		}
+		if holds != (filepath.Base(path) == written) {
+			if holds {
+				return fmt.Errorf("%s is in `%s` already", function, display)
+			}
+
+			return fmt.Errorf("`%s` holds something other than %s. Move it first", display, function)
+		}
+	}
+
+	return nil
+}
+
+// isHome reports whether function makes a dashboard at the panel's own path, as panels.NewDashboard[struct{}]("") does.
+func isHome(function *ast.FuncDecl) bool {
+	home := false
+	ast.Inspect(function, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || len(call.Args) != 1 {
+			return true
+		}
+		called := call.Fun
+		if typed, ok := called.(*ast.IndexExpr); ok {
+			called = typed.X
+		}
+		method, isMethod := called.(*ast.SelectorExpr)
+		slug, isText := call.Args[0].(*ast.BasicLit)
+		home = home || isMethod && isText && method.Sel.Name == "NewDashboard" && (slug.Value == `""` || slug.Value == "``")
+
+		return !home
+	})
+
+	return home
+}
+
+// stats renders the figures of a home, so that it isn't blank before the first widget of the application's own, or
+// returns nil when the application has them.
+func (m *makeDashboardCommand) stats(ctx context.Context, base, module, widget string) (*draft, error) {
+	file := filepath.Join(m.dir, "widgets", str.Snake(widget)+".go")
+	if missing(base, file) != nil {
+		return nil, nil
+	}
+	resources, err := listedModels(filepath.Join(base, m.dir))
+	if err != nil {
+		return nil, err
 	}
 	// The users of a tenant's panel belong to other tenants too.
 	hasTenants := slices.ContainsFunc(panelsOf(ctx), func(panel panel) bool {
@@ -122,56 +191,128 @@ func (m *makeDashboardCommand) writeStats(ctx context.Context, c *console.Consol
 
 		return info.ID == m.dir && info.TenantModel != nil
 	})
-	if len(models) == 0 && !hasTenants {
-		models = []string{"User"}
+	lists := slices.DeleteFunc(slices.Clone(resources), func(list modelList) bool { return !list.isCallable() })
+	if len(resources) == 0 && !hasTenants {
+		lists = []modelList{{model: "User"}}
 	}
-	plural, counts := countsOf(models[:min(len(models), 4)])
-	file := filepath.Join(m.dir, "widgets", str.Snake(widget)+".go")
-	err = write(base, file, "widget.go.stub", map[string]any{
-		"Module": module, "Widget": widget, "Chart": false, "Date": "", "Model": strings.Join(models, ","), "Plural": plural, "Counts": counts,
-	})
-	if exists(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	c.Successf("Widget created at `%s`.", filepath.ToSlash(file))
+	stats, err := drafted(base, file, "widget.go.stub", statsData(module, widget, lists[:min(len(lists), 4)]))
 
-	return nil
+	return &stats, err
 }
 
+// A model that a resource of the panel lists.
+type modelList struct {
+	model string
+	// The function of the policy that says who may list the records, such as policies.ViewAnyPost, and the import that
+	// it needs, "" when another package can't call it.
+	ability, spec string
+	// Whether the function decides for a guest too.
+	guests bool
+}
+
+func (l modelList) isCallable() bool { return l.ability != "" }
+
 // listedModels returns the models whose resources the panel's package declares, in the order of its files.
-func listedModels(dir string) ([]string, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+func listedModels(dir string) ([]modelList, error) {
+	files, err := packageOf(dir)
 	if err != nil {
 		return nil, err
 	}
-	var models []string
-	for _, path := range files {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			return nil, err
-		}
+	var lists []modelList
+	policies := map[string]modelList{}
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		file := files[path]
 		ast.Inspect(file, func(node ast.Node) bool {
-			typed, ok := node.(*ast.IndexExpr)
-			if !ok {
-				return true
-			}
-			function, isMethod := typed.X.(*ast.SelectorExpr)
-			model, isNamed := typed.Index.(*ast.SelectorExpr)
-			if isMethod && isNamed && function.Sel.Name == "NewResource" && !slices.Contains(models, model.Sel.Name) {
-				if from, ok := model.X.(*ast.Ident); ok && from.Name == "models" {
-					models = append(models, model.Sel.Name)
+			switch node := node.(type) {
+			case *ast.IndexExpr:
+				function, isMethod := node.X.(*ast.SelectorExpr)
+				model, isModel := modelIn(node.Index)
+				if isMethod && isModel && function.Sel.Name == "NewResource" && !slices.ContainsFunc(lists, func(list modelList) bool { return list.model == model }) {
+					lists = append(lists, modelList{model: model})
+				}
+			case *ast.CompositeLit:
+				if model, ok := policyModel(node.Type); ok && !policies[model].isCallable() {
+					policies[model] = listOf(file, model, node)
 				}
 			}
 
 			return true
 		})
 	}
+	for i, list := range lists {
+		if policy, ok := policies[list.model]; ok {
+			lists[i] = policy
+		}
+	}
 
-	return models, nil
+	return lists, nil
+}
+
+func modelIn(expr ast.Expr) (string, bool) {
+	model, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	from, ok := model.X.(*ast.Ident)
+
+	return model.Sel.Name, ok && from.Name == "models"
+}
+
+// policyModel returns the model of the type Policy[models.Post], the panel's alias, or of
+// halogen.Policy[models.Post, models.User].
+func policyModel(policy ast.Expr) (string, bool) {
+	var model ast.Expr
+	switch typed := policy.(type) {
+	case *ast.IndexExpr:
+		policy, model = typed.X, typed.Index
+	case *ast.IndexListExpr:
+		policy, model = typed.X, typed.Indices[0]
+	default:
+		return "", false
+	}
+	if qualified, ok := policy.(*ast.SelectorExpr); ok {
+		policy = qualified.Sel
+	}
+	if name, ok := policy.(*ast.Ident); !ok || name.Name != "Policy" {
+		return "", false
+	}
+
+	return modelIn(model)
+}
+
+// The names that a widget's own code calls something else.
+var widgetNames = []string{"auth", "context", "ctx", "c", "err", "model", "models", "schema", "stats", "time", "widgets"}
+
+// listOf reads who may list the model's records of the policy that file holds. GuestViewAny decides in place of ViewAny.
+func listOf(file *ast.File, model string, policy *ast.CompositeLit) modelList {
+	list := modelList{model: model}
+	for _, element := range policy.Elts {
+		pair, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		key, ok := pair.Key.(*ast.Ident)
+		if !ok || key.Name != "ViewAny" && key.Name != "GuestViewAny" || list.guests {
+			continue
+		}
+		list.ability, list.spec, list.guests = "", "", key.Name == "GuestViewAny"
+		function, isSelector := pair.Value.(*ast.SelectorExpr)
+		if !isSelector || !function.Sel.IsExported() {
+			continue
+		}
+		from, isName := function.X.(*ast.Ident)
+		if !isName || slices.Contains(widgetNames, from.Name) {
+			continue
+		}
+		for _, spec := range file.Imports {
+			if _, name := importOf(spec); name == from.Name {
+				list.ability, list.spec = from.Name+"."+function.Sel.Name, spec.Path.Value
+				if spec.Name != nil {
+					list.spec = spec.Name.Name + " " + list.spec
+				}
+			}
+		}
+	}
+
+	return list
 }

@@ -4,12 +4,14 @@ import (
 	"context"{{if .Date}}
 	"time"{{end}}{{if .Model}}
 
-	"go.laravel.com/model"{{end}}
+{{if .Checked}}	"go.laravel.com/auth"
+{{end}}	"go.laravel.com/model"{{end}}
 {{if and .Model .Chart}}
 	"halogenhq.dev/halogen/schema"{{end}}
 	"halogenhq.dev/halogen/widgets"
 
-	"{{.Module}}/models"
+	"{{.Module}}/models"{{if .Checked}}{{range .Policies}}
+	{{.}}{{end}}{{end}}
 )
 {{if .Model}}{{if .Chart}}
 // {{.Widget}} is the {{.Plural}} that the user may list, created each day of
@@ -39,13 +41,28 @@ type {{.Widget}} struct{}
 
 // Content returns the widget's stats.
 func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-{{range .Counts}}	{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+{{if .Checked}}	var stats []*widgets.Stat
+{{range .Counts}}{{if .Ability}}	if auth.Authorize(ctx, {{.Ability}}()) == nil {
+		{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		stats = append(stats, {{.Var}})
+	}
+{{else}}	{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stats = append(stats, {{.Var}})
+{{end}}{{end}}
+	return widgets.NewStatsOverview(stats...), nil
+{{else}}{{range .Counts}}	{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
 {{end}}
 	return widgets.NewStatsOverview({{range $i, $count := .Counts}}{{if $i}}, {{end}}{{$count.Var}}{{end}}), nil
-}
+{{end}}}
 {{end}}{{else}}{{if .Chart}}
 // {{.Widget}} is a chart, such as of a widgets.NewTrend of a model's records
 // per day.

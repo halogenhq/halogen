@@ -32,11 +32,17 @@ func application(t *testing.T) (*laraveltest.Client, string) {
 
 func applicationOf(t *testing.T, packages ...laravel.Package) (*laraveltest.Client, string) {
 	t.Helper()
+
+	return applicationAt(t, "http://localhost", packages...)
+}
+
+func applicationAt(t *testing.T, address string, packages ...laravel.Package) (*laraveltest.Client, string) {
+	t.Helper()
 	base := t.TempDir()
 	if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module app\n\ngo 1.27\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: packages}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
+	client := laraveltest.New(t, laravel.Options{Packages: packages}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "APP_URL": address}))
 
 	return client, base
 }
@@ -58,6 +64,13 @@ func assertHolds(t *testing.T, source string, wants ...string) {
 			t.Errorf("the file doesn't hold %s:\n%s", want, source)
 		}
 	}
+}
+
+func TestInstallPrintsTheAddressBelowTheApplicationsPath(t *testing.T) {
+	client, _ := applicationAt(t, "https://ann:secret@example.com/shop?theme=dark", New[operator]())
+
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
+		AssertErrorOutputContains("Then open https://example.com/shop/admin\n")
 }
 
 func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
@@ -435,6 +448,9 @@ func TestMakeDashboardListsItOnThePanel(t *testing.T) {
 func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
 	client, base := application(t)
 	client.Command("halogen:install --renderer react").AssertSuccessful()
+	for _, model := range []string{"Order", "Customer"} {
+		client.Command("make:halogen-resource " + model).AssertSuccessful()
+	}
 
 	client.Command("make:halogen-dashboard Home --home").AssertSuccessful().
 		AssertErrorOutputContains("Widget created at `admin/widgets/home_stats.go`.")
@@ -442,17 +458,48 @@ func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
 		"HomeDashboard is the panel's home.",
 		"panels.NewDashboard[struct{}](\"\").\n\t\tWidgets(halogenwidgets.New(widgets.HomeStats{}))\n}",
 	)
-	assertHolds(t, read(t, base, "admin/widgets/home_stats.go"), "return widgets.NewStatsOverview(userCount), nil")
-
-	for _, model := range []string{"Order", "Customer"} {
-		client.Command("make:halogen-resource " + model).AssertSuccessful()
-	}
-	client.Command("make:halogen-dashboard Home --home --force").AssertSuccessful().AssertErrorOutputMissing("Widget created")
-	client.Command("make:halogen-dashboard Start --home").AssertSuccessful()
-	assertHolds(t, read(t, base, "admin/widgets/start_stats.go"),
-		"// StartStats counts the customers and orders that the user may list.",
-		"return widgets.NewStatsOverview(customerCount, orderCount), nil",
+	assertHolds(t, read(t, base, "admin/widgets/home_stats.go"),
+		"// HomeStats counts the customers and orders that the user may list.",
+		"if auth.Authorize(ctx, policies.ViewAnyCustomer()) == nil {",
+		"if auth.Authorize(ctx, policies.ViewAnyOrder()) == nil {",
 	)
+	client.Command("make:halogen-dashboard Home --home --force").AssertSuccessful().AssertErrorOutputMissing("Widget created")
+}
+
+func TestAPanelHasOneHome(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+	put(t, base, "admin/home_dashboard.go", "package admin\n\nvar notes = 1\n")
+	client.Command("make:halogen-dashboard Home --home --force").AssertFailed().
+		AssertErrorOutputContains("`admin/home_dashboard.go` holds something other than HomeDashboard. Move it first")
+	put(t, base, "admin/home_dashboard.go", "package admin\n\nfunc HomeDashboard() *halogen.Dashboard[models.User, struct{}] {\n\treturn panels.NewDashboard[struct{}](\"\")\n}\n")
+
+	client.Command("make:halogen-dashboard Home --home --force").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/widgets/home_stats.go"), "return widgets.NewStatsOverview(userCount), nil")
+	panel := read(t, base, "admin/panel.go")
+	for _, command := range []string{"make:halogen-dashboard Start --home", "make:halogen-dashboard Start --home --force"} {
+		client.Command(command).AssertFailed().
+			AssertErrorOutputContains("the panel has a home, HomeDashboard in `admin/home_dashboard.go`, and a panel has one")
+	}
+	for _, file := range []string{"admin/start_dashboard.go", "admin/widgets/start_stats.go"} {
+		if _, err := os.Stat(filepath.Join(base, file)); err == nil {
+			t.Errorf("the refused home writes %s", file)
+		}
+	}
+	if read(t, base, "admin/panel.go") != panel {
+		t.Error("the refused home changes the panel")
+	}
+}
+
+func TestAHomeThatCannotBeWrittenLeavesNoFile(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+	put(t, base, "admin/widgets", "")
+
+	client.Command("make:halogen-dashboard Home --home").AssertFailed()
+	if _, err := os.Stat(filepath.Join(base, "admin/home_dashboard.go")); err == nil {
+		t.Error("the dashboard is written without its widget")
+	}
 }
 
 func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {

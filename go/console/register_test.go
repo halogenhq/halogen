@@ -147,3 +147,25 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	}
 	assertHolds(t, read(t, base, "admin/panel.go"), "\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t\tPosts(),\n\t\t).\n\t\tPages(SettingsPage())")
 }
+
+func TestAPolicyThatImportsOnePackageTakesTheRest(t *testing.T) {
+	client, base := application(t)
+	put(t, base, "policies/tag.go", "package policies\n\nimport \"app/models\"\n\nfunc isPinned(tag *models.Tag) bool { return tag.ID == 1 }\n")
+	client.Command("make:halogen-action Publish --model Tag").AssertSuccessful().
+		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
+	assertHolds(t, read(t, base, "policies/tag.go"),
+		"import (\n\t\"app/models\"\n\t\"context\"\n\t\"go.laravel.com/auth\"\n)",
+		"func isPinned(",
+		"func UpdateTag(*models.Tag) auth.Ability[models.User] {",
+	)
+
+	put(t, base, "policies/post.go", "package policies\n\nimport \"app/auth\"\n\nvar post = auth.Rule\n")
+	client.Command("make:halogen-action Archive --model Post").AssertFailed().
+		AssertErrorOutputContains("the imports of `policies/post.go` leave no place for those of `UpdatePost`")
+	client.Command("make:halogen-resource Post").AssertFailed()
+	for _, file := range []string{"admin/archive.go", "admin/posts.go"} {
+		if _, err := os.Stat(filepath.Join(base, file)); err == nil {
+			t.Errorf("%s calls an ability that no file declares", file)
+		}
+	}
+}

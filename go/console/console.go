@@ -40,17 +40,25 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/build"
 	"go/format"
+	"go/parser"
+	"go/token"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"text/template"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/ssr"
@@ -76,7 +84,7 @@ func New[U auth.Authenticatable]() *Console[U] {
 func (*Console[U]) Register(app *laravel.Registrar) error {
 	registry.For(app)
 	app.Commands(
-		&installCommand{},
+		&installCommand{users: bind.TableOf(reflect.TypeFor[U]())},
 		&makePanelCommand{},
 		&stubsCommand{},
 		&makeResourceCommand{},
@@ -170,6 +178,69 @@ func render(base, name string, data any) ([]byte, error) {
 	}
 
 	return source, nil
+}
+
+// A file that a command has rendered and writes once it has everything.
+type draft struct {
+	file   string
+	source []byte
+}
+
+func drafted(base, file, stub string, data any) (draft, error) {
+	source, err := render(base, stub, data)
+
+	return draft{file, source}, err
+}
+
+func (d draft) create(base string) error {
+	err := create(filepath.Join(base, d.file), d.source)
+	if exists(err) {
+		return fmt.Errorf("`%s` is there already: %w", filepath.ToSlash(d.file), err)
+	}
+
+	return err
+}
+
+func (d draft) replace(base string) error {
+	path := filepath.Join(base, d.file)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, d.source, 0o644)
+}
+
+// fileStem returns the name, without .go, of the file that declares name. Go leaves a file that ends in _test or in a
+// platform's name out of a build, such as ab_test.go, so that one ends in kind.
+func fileStem(name, kind string) string {
+	stem := str.Snake(name)
+	elsewhere := build.Context{Compiler: "gc", OpenFile: func(string) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("package " + kind + "\n")), nil
+	}}
+	if built, err := elsewhere.MatchFile("", stem+".go"); err != nil || !built || strings.HasSuffix(stem, "_test") {
+		stem += "_" + kind
+	}
+
+	return stem
+}
+
+// packageOf parses the files of the package at dir by their paths, without its tests.
+func packageOf(dir string) (map[string]*ast.File, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]*ast.File{}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		if files[path], err = parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution); err != nil {
+			return nil, err
+		}
+	}
+
+	return files, nil
 }
 
 func create(path string, data []byte) error {

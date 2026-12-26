@@ -1,7 +1,7 @@
 package widgets
 
 import (
-	"context"{{if eq .Date "time.Time" "*time.Time"}}
+	"context"{{if .Sort}}
 	"time"{{end}}
 {{if .Sort}}
 	"halogenhq.dev/halogen/table"{{end}}
@@ -10,8 +10,8 @@ import (
 	"{{.Module}}/models"
 )
 
-// {{.Widget}} is the newest {{.Plural}} that the user may list, in the columns
-// of their resource's table.
+// {{.Widget}} is the {{if .Sort}}latest {{end}}{{.Plural}} that the user may list, in the
+// columns of their resource's table.
 type {{.Widget}} struct{}
 
 // Heading returns the table's heading.

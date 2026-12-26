@@ -98,25 +98,36 @@ func (m *makeActionCommand) Run(ctx context.Context, c *console.Console) error {
 		data["Page"], data["PageTitle"], data["URL"] = page, str.Headline(page), "/"+m.dir+"/"+str.Kebab(page)
 		stub = "action.page.go.stub"
 	}
-	file := filepath.Join(m.dir, str.Snake(name)+".go")
-	test := filepath.Join(m.dir, str.Snake(name)+"_test.go")
-	if err := missing(base, file, test); err != nil {
+	stem := filepath.Join(m.dir, fileStem(name, "action"))
+	if err := missing(base, stem+".go", stem+"_test.go"); err != nil {
 		return err
 	}
-	if err := write(base, file, stub, data); err != nil {
+	action, err := drafted(base, stem+".go", stub, data)
+	if err != nil {
 		return err
 	}
-	c.Successf("Action created at `%s`.", filepath.ToSlash(file))
+	test, err := drafted(base, stem+"_test.go", "action_test.go.stub", data)
+	if err != nil {
+		return err
+	}
+	var policy policyDraft
 	if m.page == "" {
 		update := []policyAbility{{Name: "Update" + m.model, Verb: "change", Record: true}}
-		if err := writePolicy(c, base, module, m.model, update, true); err != nil {
+		if policy, err = draftPolicy(base, module, m.model, update, true); err != nil {
 			return err
 		}
 	}
-	if err := write(base, test, "action_test.go.stub", data); err != nil {
+	if err := action.create(base); err != nil {
 		return err
 	}
-	c.Successf("Created `%s`, which runs the action.", filepath.ToSlash(test))
+	c.Successf("Action created at `%s`.", filepath.ToSlash(action.file))
+	if err := policy.write(c, base); err != nil {
+		return err
+	}
+	if err := test.create(base); err != nil {
+		return err
+	}
+	c.Successf("Created `%s`, which runs the action.", filepath.ToSlash(test.file))
 	switch {
 	case m.page != "":
 		c.Infof("List it with `.HeaderActions(action.NewPageAction(%s{}))` on the %s page.", name, data["PageTitle"])
@@ -126,7 +137,7 @@ func (m *makeActionCommand) Run(ctx context.Context, c *console.Console) error {
 		c.Infof("List it with `.RecordActions(action.NewRecordAction(%s{}))` on the resource.", name)
 	}
 	if m.page == "" {
-		c.Warnf("`%s` creates its %s with `factories.%s`: give %s a factory before you run it.", filepath.ToSlash(test), m.model, m.model, m.model)
+		c.Warnf("`%s` creates its %s with `factories.%s`: give %s a factory before you run it.", filepath.ToSlash(test.file), m.model, m.model, m.model)
 	}
 
 	return nil
