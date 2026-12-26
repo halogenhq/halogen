@@ -138,7 +138,7 @@ The Media page, at `/admin/media-library`, lists the files of every collection, 
 | `MediaLibrary` | What it does |
 |---|---|
 | `navigationGroup('Content')` | Puts the page in this sidebar group |
-| `navigationLabel('Files')` | Names the page in the sidebar, "Media" by default |
+| `navigationLabel('Files')` | Names the page in the sidebar, "Media" by default. Your `lang` files translate it |
 | `cluster(ContentCluster::class)` | Puts the page in a cluster instead of a group |
 | `preview('thumb')` | Chooses the conversion that the page shows |
 | `withoutMediaPage()` | Leaves the page out |

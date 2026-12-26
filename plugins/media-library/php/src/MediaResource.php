@@ -49,7 +49,7 @@ final class MediaResource extends Resource
 
     public function navigationLabel(): string
     {
-        return $this->plugin->navigationLabel ?? __('Media');
+        return __($this->plugin->navigationLabel ?? 'Media');
     }
 
     public function navigationGroup(): ?string

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The Media library plugin translates the label that you give it with `navigationLabel()` in PHP.'
+time: 2026-12-26T10:33:00.000000+07:00
