@@ -52,7 +52,7 @@ Add the nested resource to the order's [sub-navigation](record-pages.md) using :
 
 ### Showing a count
 
-You may show the number of items beside the link using the :rust[`navigation_badge`]:go[`ParentNavigationBadgeFunc`]:php[`navigationBadge`] method. :rust[On a nested resource, the function also receives the parent record:]:go[On a nested resource, the function also receives the parent record:]:php[On a nested resource, `scopedQuery` holds the records of the parent that is open:]
+You may show the number of items beside the link using :rust[the `navigation_badge` method]:go[the `ParentNavigationBadgeFunc` method]:php[the `navigationBadge` method of the `HasNavigationBadge` interface]. :rust[On a nested resource, the function also receives the parent record:]:go[On a nested resource, the function also receives the parent record:]:php[On a nested resource, `scopedQuery` holds the records of the parent that is open:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/nested-resources/badge]{meta='title="src/admin/resources/order_items.rs"'}
 
