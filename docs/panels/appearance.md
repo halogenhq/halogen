@@ -54,7 +54,7 @@ People who use a screen reader hear the panel's name in place of the logo, so se
 
 ## Setting the browser and home screen icons
 
-You may set the icon of the browser tab using :rust[`favicon`]:go[`Favicon`]:php[`favicon`]. The :rust[`touch_icon`]:go[`TouchIcon`]:php[`touchIcon`] is the one that a phone shows when someone adds the panel to their home screen. It should be a PNG image of 180 by 180 pixels:
+The browser tab shows the first letters of the panel's name. You may set your own icon using :rust[`favicon`]:go[`Favicon`]:php[`favicon`]. The :rust[`touch_icon`]:go[`TouchIcon`]:php[`touchIcon`] is the one that a phone shows when someone adds the panel to their home screen. It should be a PNG image of 180 by 180 pixels:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/browser-icons]{meta='title="src/admin/mod.rs"'}
 

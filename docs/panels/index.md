@@ -362,7 +362,7 @@ If you prefer a full error page when a save fails, use :rust[`without_error_noti
 
 ### Changing the refusal page
 
-A user who opens a page they may not see gets an error page. You may use it to tell them whom to ask. This text appears when the refusal has no message of its own:
+A user who opens a page they may not see gets an error page. You may use it to tell them whom to ask. This text appears when the refusal has no message of its own, and `APP_DEBUG` is off:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/errors-3]{meta='title="src/admin/mod.rs"'}
 

@@ -23,7 +23,9 @@
 
 {#if look.iconPosition !== 'after'}{@render icon?.()}{/if}
 {#if view !== 'iconButton'}
-    <span class={cn(look.labeledFrom && icon ? LABELED_FROM[look.labeledFrom] : undefined)}>{label}</span>
+    <span class={cn(view === 'button' && 'truncate', look.labeledFrom && icon && LABELED_FROM[look.labeledFrom])}>
+        {label}
+    </span>
 {/if}
 {#if look.iconPosition === 'after'}{@render icon?.()}{/if}
 {#if badge}

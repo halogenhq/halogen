@@ -134,7 +134,7 @@ export {
 } from './form-values';
 export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
-export { frameDraft } from './login';
+export { clearLoginError, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
 export {

@@ -118,6 +118,11 @@
             "types": "./dist/fit.d.ts",
             "import": "./dist/fit.js"
         },
+        "./error-page": {
+            "@halogenhq/source": "./src/error-page.ts",
+            "types": "./dist/error-page.d.ts",
+            "import": "./dist/error-page.js"
+        },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",
             "types": "./dist/filters.d.ts",

@@ -1,8 +1,9 @@
-import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup, type Column } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isBlankList,
     isNarrowed,
     isSelecting,
     listsTableOrder,
@@ -12,6 +13,7 @@ import {
     showsCards,
     shownTab,
     shownView,
+    withoutTools,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
@@ -86,6 +88,8 @@ export function DataTable({ tabCounts, summaries, ...list }: DataTableProps) {
         </TabCountsContext>
     );
 }
+
+const NO_COLUMNS: Column[] = [];
 
 type ListProps = Omit<DataTableProps, 'tabCounts' | 'summaries'>;
 
@@ -334,6 +338,8 @@ export function ListTable({
     };
     useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
     const narrowed = toolbar && isNarrowed(query, resource.table);
+    const isBlank = !embedded && isBlankList(resource, records, query);
+    const toolbarResource = useMemo(() => (isBlank ? withoutTools(resource) : resource), [isBlank, resource]);
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =
@@ -356,7 +362,7 @@ export function ListTable({
             onApply: session.filter,
             onReset: session.reset,
         },
-        toolbar,
+        toolbar && !isBlank,
     );
     // The view that the list was last in, which a change of the list leaves the user in.
     const [chosenView, setChosenView] = useState<string>();
@@ -365,7 +371,7 @@ export function ListTable({
         : undefined;
     if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
     const hasTabs = !!tabs?.length;
-    const viewsMenu = views && (
+    const viewsMenu = views && !isBlank && (
         <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
             <SavedViewsMenu
                 views={views}
@@ -408,7 +414,10 @@ export function ListTable({
                 resource,
                 narrowed,
                 tab: emptyTab?.label,
-                createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
+                isBlank,
+                canCreate,
+                isSimple: !!editInModal,
+                url,
                 headerActions,
                 states: toolbarStates,
                 onReset: session.reset,
@@ -490,7 +499,7 @@ export function ListTable({
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
-    const chips = toolbar && filtered && (
+    const chips = toolbar && filtered && !isBlank && (
         <FilterIndicators
             filters={resource.table.filters}
             values={filters}
@@ -520,7 +529,7 @@ export function ListTable({
                 )}
                 {toolbar && (
                     <ListToolbar
-                        resource={resource}
+                        resource={toolbarResource}
                         base={listBase}
                         embedded={embedded}
                         infinite={infinite}
@@ -535,10 +544,12 @@ export function ListTable({
                         bar={bar}
                         onClear={() => clearSelection(true)}
                         onDeselected={() => focusList()}
-                        reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
+                        reorder={
+                            reorderable && !isBlank ? { reordering, onToggle: setReordering, inTableOrder } : undefined
+                        }
                         filters={listed.props}
                         beside={beside}
-                        shownColumns={shownColumns}
+                        shownColumns={isBlank ? NO_COLUMNS : shownColumns}
                         layout={layout}
                         onLayout={setLayout}
                         measure={elements.widthOf}

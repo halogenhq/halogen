@@ -4144,6 +4144,11 @@ export type DashboardProps = SharedProps & {
  */
 export type ErrorProps = SharedProps & {
     /**
+     * What a refused page of a resource asked, for the developer: only on a `403`, and only while the application runs in
+     * its framework's debug mode. Absent everywhere else.
+     */
+    denial?: ErrorDenial;
+    /**
      * The failure.
      */
     error: PageError;
@@ -5972,6 +5977,23 @@ export interface DiscussionThread {
      * How many messages of the others came after the one that the request said the reader saw last.
      */
     unread: number;
+}
+/**
+ * What a refused page of a resource asked of the policy.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ErrorDenial".
+ */
+export interface ErrorDenial {
+    /**
+     * What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.
+     */
+    label?: string;
+    /**
+     * The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may
+     * have refused before it. Absent when the policy has no such method, which lets nobody in.
+     */
+    policyMethod?: string;
 }
 /**
  * Why a visit failed, as the error page tells it.

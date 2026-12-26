@@ -23,13 +23,13 @@ export function matches(pattern: string, url: string): boolean {
     return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(url.split(end, 1)[0] ?? '');
 }
 
-export function navigationItems(groups: NavigationGroup[]): NavigationItem[] {
+export function navigationItems(groups: NavigationGroup[] = []): NavigationItem[] {
     return groups.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])]));
 }
 
 // The one item that is current. Of several that match, such as a list and a link to its create page, the longest pattern
 // is the closest to the page.
-export function activeItem(groups: NavigationGroup[], url: string): NavigationItem | undefined {
+export function activeItem(groups: NavigationGroup[] | undefined, url: string): NavigationItem | undefined {
     return navigationItems(groups)
         .filter((item) => matches(item.activePattern, url))
         .reduce<NavigationItem | undefined>(

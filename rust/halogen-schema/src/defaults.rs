@@ -393,6 +393,7 @@ fn checked() -> Vec<Checked> {
         props::DashboardProps,
         props::DatabaseNotificationPage,
         props::EmailAuthenticationState,
+        props::ErrorDenial,
         props::ErrorProps,
         props::FieldFocus,
         props::FileDetails,

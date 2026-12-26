@@ -1,4 +1,5 @@
 import {
+    clearLoginError,
     frameDraft,
     isBuiltin,
     requestJson,
@@ -86,6 +87,7 @@ export default function Login({
         plain.closest('[data-halogen-shell]')?.remove();
     });
     useLayoutEffect(() => takeFrame(), []);
+    useEffect(() => clearLoginError(store, panel.loginField), [store, panel.loginField]);
 
     return (
         <>

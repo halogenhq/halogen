@@ -99,11 +99,18 @@ final readonly class ResourceAccess
         if ($ability === 'create' && ! $resource->hasCreatePage()) {
             return Response::denyAsNotFound();
         }
-        if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
-            $ability = 'update';
-        }
 
-        return $this->answers->inspect($ability, $record ?? $resource->model());
+        return $this->answers->inspect($this->deciding($resource, $ability), $record ?? $resource->model());
+    }
+
+    /**
+     * The policy's method that answers, which `update` does for a policy without `view`.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function deciding(Resource $resource, string $ability): string
+    {
+        return $ability === 'view' && ! $this->hasMethod($resource->model(), 'view') ? 'update' : $ability;
     }
 
     /** Whether nobody has logged in. */
@@ -193,7 +200,11 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function authorize(Resource $resource, string $ability, ?Model $record = null): void
     {
-        $this->inspect($resource, $ability, $record)->authorize();
+        $answer = $this->inspect($resource, $ability, $record);
+        if ($answer->denied() && ! $this->isGuest() && ! $resource instanceof PageResource && ! $resource instanceof SourceResource) {
+            throw new ResourceRefusal($answer, $resource, $this->deciding($resource, $ability));
+        }
+        $answer->authorize();
     }
 
     /**
