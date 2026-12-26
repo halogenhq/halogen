@@ -52,14 +52,15 @@ func scopeOf(operation bind.OperationKind) ai.Scope {
 // records does, and the record's own check comes once the panel reads it. An action's record asks View, since a
 // program reaches a record only by reading it, and the action's own Authorize runs where the panel runs the action.
 func can(r *web.Request, c *caller, res *resource, operation interfaceOperation, record any) (verdict, error) {
-	if !res.resolved.exposures[operation.Interface].Allows(operation.Operation) {
+	panel, _ := r.Context().Value(panelKey{}).(*panel)
+	if !res.exposure(panel, operation.Interface).Allows(operation.Operation) {
 		return verdict{kind: closed}, nil
 	}
 	scope, slug := scopeOf(operation.Kind), res.ownSlug()
 	if !c.grant.Allows(scope, slug) {
 		return verdict{kind: insufficientScope, scope: c.grant.Needed(scope, slug)}, nil
 	}
-	if panel, ok := r.Context().Value(panelKey{}).(*panel); ok {
+	if panel != nil {
 		if err := panel.refusesUnsubscribed(r, res, operation.Operation); web.StatusOf(err) == http.StatusPaymentRequired {
 			return verdict{kind: denied, denial: err}, nil
 		} else if err != nil {
