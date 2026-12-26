@@ -972,10 +972,10 @@ func list(table *bind.Table, column bound) error {
 			table.SearchRelated = append(table.SearchRelated, *shown.related)
 		}
 	case shown.aggregate != nil:
+		if column.base.Sortable && table.Cursor {
+			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a total of related records: leave it unsortable, or page by number", name)
+		}
 		if shown.aggregate.Fn == "count" {
-			if column.base.Sortable && table.Cursor {
-				return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
-			}
 			if table.Counts == nil {
 				table.Counts = map[string]string{}
 			}

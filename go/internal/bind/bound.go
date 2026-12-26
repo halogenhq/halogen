@@ -1191,13 +1191,6 @@ type ImageColumn struct {
 	Openable bool
 }
 
-// Aggregate describes a relationship calculation and its destination field.
-type Aggregate struct {
-	Fn, Column string
-	Relation   Relation
-	Field      Field
-}
-
 // Trend describes what a sparkline draws of a relationship's records: an
 // aggregate of them per bucket of their date column, up to the current one.
 type Trend struct {

@@ -70,20 +70,20 @@ func TestEachEngineFoldsCaseAndAccentsOrMatchesTheExactText(t *testing.T) {
 }
 
 func TestATrigramSearchFoldsThroughTheIndexedFunctionOnPostgreSQLAlone(t *testing.T) {
-	clause, value := dialect.Trigram(db.Postgres, "email", "lan_", true)
+	clause, value := dialect.Trigram(db.Postgres, "email", "lan_", true, dialect.Within)
 	if want := `immutable_unaccent("email") ilike immutable_unaccent(?) escape '!'`; clause != want || value != "%lan!_%" {
 		t.Errorf("PostgreSQL: %s with %v", clause, value)
 	}
 	for _, d := range []db.Dialect{db.MySQL, db.MariaDB, db.SQLite} {
 		for _, folded := range []bool{true, false} {
-			clause, value := dialect.Trigram(d, "email", "lan_", folded)
+			clause, value := dialect.Trigram(d, "email", "lan_", folded, dialect.Within)
 			contains, pattern := dialect.Contains(d, "email", "lan_", folded)
 			if clause != contains || value != pattern {
 				t.Errorf("%s, folded %v: %s, not Contains' %s", d, folded, clause, contains)
 			}
 		}
 	}
-	if clause, _ := dialect.Trigram(db.Postgres, "code", "x", false); !strings.HasPrefix(clause, "cast(") {
+	if clause, _ := dialect.Trigram(db.Postgres, "code", "x", false, dialect.Within); !strings.HasPrefix(clause, "cast(") {
 		t.Errorf("an exact match on PostgreSQL is %s", clause)
 	}
 }
@@ -148,6 +148,25 @@ func TestAnUnsignedBoundPastAnInt64IsWholeWhereAColumnHoldsIt(t *testing.T) {
 	for _, d := range []db.Dialect{db.Postgres, db.SQLite} {
 		if clause, ok := dialect.UnsignedWhole(d, "total", ">="); ok {
 			t.Errorf("%s compares it by %q", d, clause)
+		}
+	}
+}
+
+func TestAMatchAtItsPlaceEscapesTheTermAsAContainedOneDoes(t *testing.T) {
+	for _, c := range []struct {
+		dialect db.Dialect
+		folded  bool
+		place   dialect.Place
+		clause  string
+		value   any
+	}{
+		{db.Postgres, true, dialect.Entirely, `unaccent(cast("name" as text)) ilike unaccent(?) escape '!'`, "50!%"},
+		{db.MariaDB, true, dialect.AtStart, "`name` collate utf8mb4_uca1400_ai_ci like ? escape '!'", "50!%%"},
+		{db.SQLite, false, dialect.AtStart, `instr("name", ?) = 1`, "50%"},
+		{db.SQLite, false, dialect.Entirely, `cast("name" as text) = ? collate binary`, "50%"},
+	} {
+		if clause, value := dialect.Matches(c.dialect, "name", "50%", c.folded, c.place); clause != c.clause || value != c.value {
+			t.Errorf("%s matches by %s with %v, not %s with %v", c.dialect, clause, value, c.clause, c.value)
 		}
 	}
 }

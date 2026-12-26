@@ -291,7 +291,7 @@ func (b *toolbox) searchRecords(r *web.Request, asked searchArguments) (toolRepl
 // search finds the records that the user may read. A title or a detail that a function computes may read a field that
 // the exposure keeps out.
 func (e exposed) search(ctx context.Context, text string) ([]searchHit, error) {
-	found, err := e.resource.searchRecords(ctx, strings.TrimSpace(text))
+	found, _, err := e.resource.searchRecords(ctx, strings.TrimSpace(text))
 	if err != nil {
 		return nil, err
 	}

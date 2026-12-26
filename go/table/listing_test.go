@@ -104,8 +104,9 @@ type mark struct{}
 func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
 	for name, build := range map[string]*table.Table{
-		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
-		"a sorted maximum":        table.New(table.NewMaxTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
+		"a sorted existence":      table.New(table.NewExistsIconColumn(&n.Stories).Sortable()),
+		"a searched sum":          table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Searchable()),
+		"a total under cursors":   table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()).CursorPaginate(),
 		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
 		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Stories, func(*story) *string { return new(string) })),
 		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(context.Context, *newsroom) any { return "" }).Sortable()),

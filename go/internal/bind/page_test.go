@@ -83,7 +83,7 @@ func TestAPageOfACountedList(t *testing.T) {
 }
 
 func TestAnOrderByColumnsAloneReadsFromItsEnd(t *testing.T) {
-	terms := dispatches().order(db.Postgres, ParseQuery("", dispatches()), "id", nil)
+	terms := dispatches().order(db.Postgres, ParseQuery("", dispatches()), "id", Totals{})
 	backward, ok := reversed(terms)
 	if !ok {
 		t.Fatal("the default order reads one way alone")

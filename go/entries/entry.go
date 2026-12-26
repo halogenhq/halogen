@@ -399,21 +399,17 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 		if err := e.relatedBy.Check(relation.Related); err != nil {
 			return b, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 		}
-		var field bind.Field
-		if e.aggregate == "count" {
-			field, err = probe.Count(relation)
-		} else {
-			field, err = probe.Aggregate(relation, e.aggregate, e.column)
-		}
+		aggregate, err := probe.AggregateOf(relation, e.aggregate, e.relatedBy)
 		if err != nil {
 			return b, err
 		}
+		field := aggregate.Field
 		if !place.Infolist {
 			return b, fmt.Errorf("the %s entry aggregates related records, which the View page loads with its record: put it in the resource's Infolist", field.Column)
 		}
 		b.field, b.entry.Name = field.Type, field.Column
 		b.entry.State = attribute(field.Column)
-		b.entry.Aggregate = &bind.Aggregate{Fn: e.aggregate, Column: e.column, Relation: relation, Field: field}
+		b.entry.Aggregate = &aggregate
 	case sourceTrend:
 		trend, err := e.trend.Bind(probe)
 		if err != nil {

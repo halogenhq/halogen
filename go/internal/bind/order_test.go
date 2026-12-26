@@ -38,7 +38,7 @@ func dispatches() *Table {
 
 func orderOf(t *testing.T, d db.Dialect, query schema.TableQuery) []string {
 	t.Helper()
-	terms := dispatches().order(d, query, "id", nil)
+	terms := dispatches().order(d, query, "id", Totals{})
 	order := make([]string, len(terms))
 	for i, term := range terms {
 		order[i] = term.sql + term.column
@@ -141,7 +141,7 @@ func TestOnlyAFullTextSearchReadsScores(t *testing.T) {
 	search, unindexed := "rust", "the of"
 	table := dispatches()
 	reads := func(d db.Dialect, search string) bool {
-		_, scores := joined(db.Table("dispatches"), table.order(d, schema.TableQuery{Search: &search}, "id", nil))
+		_, scores := joined(db.Table("dispatches"), table.order(d, schema.TableQuery{Search: &search}, "id", Totals{}))
 		return scores
 	}
 	if !reads(db.Postgres, search) {

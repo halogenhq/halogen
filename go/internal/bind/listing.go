@@ -37,7 +37,7 @@ type Listing struct {
 // relevance to a full-text search while it asks for none, and then in the
 // default sort's, then key's, in the direction of the level before it, so
 // that a page holds the same records each time.
-func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (Listing, error) {
+func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery, key string, totals Totals) (Listing, error) {
 	relations := table.Relations()
 	if group, ok := table.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
 		relations = append(relations, group.Related.Relation)
@@ -45,7 +45,7 @@ func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuer
 	if len(relations) > 0 {
 		q = q.With(relations...)
 	}
-	q = WithAggregates(q, table.Aggregates, filtered)
+	q = WithAggregates(q, table.Aggregates, totals)
 	matching, capped, err := Searches(ctx, q, table, query)
 	if err != nil {
 		return Listing{}, err
@@ -56,24 +56,26 @@ func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuer
 	// Every table of a page shows the page's content locale.
 	query.Locale = ShownContentLocale(ctx)
 
-	return Listing{Capped: capped, loaded: q, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, filtered)}, nil
+	return Listing{Capped: capped, loaded: q, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, totals)}, nil
 }
 
 // Found returns limit of the records of q that search finds in searched's
-// columns and that narrow keeps, the most relevant to a full-text search
-// first, then in narrow's order, if any, and then the highest key first.
+// columns and that narrow keeps, in narrow's order, if any, then those with
+// a column equal to search, then those with one that starts with it, then
+// the most relevant to a full-text search, and then the highest key first.
 func Found(ctx context.Context, q rows.Rows, searched Searched, search, key string, narrow func(rows.Rows) rows.Rows, limit int) ([]any, error) {
 	matching, _, err := Search(ctx, q, searched, search)
 	if err != nil {
 		return nil, err
 	}
-	order := searched.relevance(db.From(ctx).Dialect(), search)
-	matching = ordered(narrow(ordered(matching, order)), []orderTerm{{column: key, descending: true}})
+	order := append(searched.closest(ctx, search), searched.relevance(db.From(ctx).Dialect(), search)...)
+	order = append(order, orderTerm{column: key, descending: true})
+	matching = ordered(narrow(matching), order)
 
 	return page(ctx, narrow(q), matching, order, key, 0, limit)
 }
 
-func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) []orderTerm {
+func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, totals Totals) []orderTerm {
 	var terms []orderTerm
 	descending := false
 	if group, ok := t.OpenGroup(query); ok {
@@ -92,7 +94,7 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 		}
 		sorted = append(sorted, level.Name)
 		descending = level.Descending
-		terms = append(terms, t.sortTerms(d, level, query.Locale, filtered)...)
+		terms = append(terms, t.sortTerms(d, level, query.Locale, totals)...)
 	}
 	if !slices.Contains(sorted, key) {
 		terms = append(terms, orderTerm{column: key, descending: descending})
@@ -243,9 +245,9 @@ func pluckKeys(ctx context.Context, matching *db.Query, key string) ([]any, erro
 }
 
 // WithAggregates leaves calculations that need a trash condition to the page query.
-func WithAggregates(q rows.Rows, aggregates []Aggregate, filtered map[string]*db.Query) rows.Rows {
+func WithAggregates(q rows.Rows, aggregates []Aggregate, totals Totals) rows.Rows {
 	for _, a := range aggregates {
-		if filtered[a.Field.Column] != nil {
+		if totals.Values[a.Field.Column] != nil {
 			continue
 		}
 		name := a.Relation.Name

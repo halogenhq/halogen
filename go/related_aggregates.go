@@ -12,53 +12,29 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
-func (r *resource) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
+// Only WithCountWhere accepts a constraint. Use the same rows for a total's value and order.
+func (r *resource) totals(ctx context.Context, aggregates []bind.Aggregate) bind.Totals {
 	panel, _ := ctx.Value(panelKey{}).(*panel)
-	if panel == nil || len(aggregates) == 0 {
-		return nil
-	}
-	filtered := map[string]*db.Query{}
+	totals := bind.Totals{Values: map[string]*db.Query{}, Related: map[string]*db.Query{}}
 	for _, a := range aggregates {
-		rel := a.Relation
-		related, ok := panel.resourceOf(modelOf(rel.Related))
-		if !ok || !related.hasSoftDeletes() {
-			continue
+		name := a.Field.Column
+		if panel != nil {
+			if related, ok := panel.resourceOf(modelOf(a.Relation.Related)); ok && related.hasSoftDeletes() {
+				rows := related.aggregateRows(a.Relation.Scope)
+				totals.Values[name], totals.Related[name] = a.Of(db.From(ctx).Dialect(), rows), rows
+				continue
+			}
 		}
-		rows, key := related.aggregateRows(rel.Scope)
-		filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
+		if a.Related != nil {
+			totals.Related[name] = a.Related.Scoped(a.Related.Query(), a.Relation.Scope).Select().Reorder()
+		}
 	}
-	return filtered
+
+	return totals
 }
 
-func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
-	rel := a.Relation
-	q := db.TableSub(rows, "halogen_related")
-	local, remote := rel.LocalKey, "halogen_related."+rel.ForeignKey
-	switch rel.Kind {
-	case "belongs_to":
-		local, remote = rel.ForeignKey, "halogen_related."+rel.OwnerKey
-	case "belongs_to_many":
-		q = q.Join(rel.JoinTable, rel.JoinTable+"."+rel.RelatedColumn, "=", "halogen_related."+key)
-		local, remote = r.resolved.keyColumn, rel.JoinTable+"."+rel.ParentColumn
-	}
-	q = q.WhereColumn(remote, "=", bind.TableOf(r.model.Type())+"."+local)
-	switch a.Fn {
-	case "sum":
-		q = q.SelectRaw("coalesce(sum(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + "), 0)")
-	case "avg", "max", "min":
-		q = q.SelectRaw(a.Fn + "(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + ")")
-	case "exists":
-		q = q.SelectRaw("count(*) > 0")
-	case "count":
-		q = q.SelectRaw("count(*)")
-	}
-
-	return q
-}
-
-func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
-	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder(), r.resolved.keyColumn
+func (r *resource) scopedRows(ctx context.Context, scope string) *db.Query {
+	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder()
 }
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
@@ -84,8 +60,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 			return err
 		}
 		if allowed {
-			rows, key := related.scopedRows(ctx, a.Relation.Scope)
-			filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
+			filtered[a.Field.Column] = a.Of(db.From(ctx).Dialect(), related.scopedRows(ctx, a.Relation.Scope))
 		}
 	}
 	if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
@@ -103,7 +78,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		}
 		keys[i], byKey[fmt.Sprint(key)] = key, record
 	}
-	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.resolved.keyColumn, keys), whole, nil).Get(ctx)
+	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.resolved.keyColumn, keys), whole, bind.Totals{}).Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -121,8 +96,8 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 	return nil
 }
 
-func (r *resource) aggregateRows(scope string) (*db.Query, string) {
-	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder(), r.resolved.keyColumn
+func (r *resource) aggregateRows(scope string) *db.Query {
+	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder()
 }
 
 // One query fills the page's aggregate fields with their declared Go types.

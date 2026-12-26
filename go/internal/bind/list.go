@@ -381,7 +381,7 @@ func (c RelatedColumn) Name() string {
 const relatedAlias = "halogen_related"
 
 // The related rows that hold word in the column, as a query of the related table, with its column that holds the values
-// of the list's c.ForeignKey: the related rows' keys through a belongs-to, the column that holds the list's record's key
+// of the list's c.ForeignKey, which reached returns: the related rows' keys through a belongs-to, the column that holds the list's record's key
 // through a has-one, a has-many or their polymorphic forms, and the join table's or the intermediate table's through a
 // many-to-many or a through relationship.
 func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
@@ -390,6 +390,13 @@ func (c RelatedColumn) holding(d db.Dialect, word string) (*db.Query, string) {
 	if c.Trash != "" {
 		related = related.WhereNull(relatedAlias + "." + c.Trash)
 	}
+
+	return c.reached(d, related)
+}
+
+// The rows of related, under relatedAlias, that the relationship relates to a record of the list, with the column that
+// holds the value of the list's c.ForeignKey.
+func (c RelatedColumn) reached(d db.Dialect, related *db.Query) (*db.Query, string) {
 	owner := relatedAlias + "." + c.Key
 	if c.Join != (JoinTable{}) {
 		related = related.Join(c.Join.Table, c.Join.Table+"."+c.Join.Related, "=", relatedAlias+"."+c.Key)
@@ -448,13 +455,13 @@ func (s Searched) through(trigrams []string) Searched {
 	return s
 }
 
-func (s Searched) contains(d db.Dialect, column, word string) (string, any) {
+func (s Searched) holds(d db.Dialect, column, word string, place dialect.Place) (string, any) {
 	folded := !slices.Contains(s.Exact, column)
 	if s.Mode == schema.SearchModeTrigram || slices.Contains(s.Trigrams, column) {
-		return dialect.Trigram(d, column, word, folded)
+		return dialect.Trigram(d, column, word, folded, place)
 	}
 
-	return dialect.Contains(d, column, word, folded)
+	return dialect.Matches(d, column, word, folded, place)
 }
 
 // What one search asks of the database at most, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS.
@@ -475,12 +482,7 @@ func SearchPhrase(search string) string {
 // contained in one of the columns, ignoring case and accents but in its
 // exact columns, and the user's text matches literally.
 func Search(ctx context.Context, q rows.Rows, searched Searched, search string) (rows.Rows, bool, error) {
-	var words []string
-	if !searched.Whole {
-		words = searchTerms(search)
-	} else if phrase := SearchPhrase(search); phrase != "" {
-		words = []string{phrase}
-	}
+	words := searched.words(search)
 	if len(words) == 0 {
 		return q, false, nil
 	}
@@ -497,6 +499,17 @@ func Search(ctx context.Context, q rows.Rows, searched Searched, search string) 
 	found, err := containsSearch(ctx, q, searched, words)
 
 	return found, false, err
+}
+
+func (s Searched) words(search string) []string {
+	if !s.Whole {
+		return searchTerms(search)
+	}
+	if phrase := SearchPhrase(search); phrase != "" {
+		return []string{phrase}
+	}
+
+	return nil
 }
 
 func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) (rows.Rows, error) {
@@ -517,7 +530,7 @@ func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 		q = q.WhereGroup(func(group rows.Rows) rows.Rows {
 			for _, column := range searched.Columns {
 				if !slices.Contains(searched.Translatable, column) {
-					group = group.OrWhereRaw(searched.contains(d, column, word))
+					group = group.OrWhereRaw(searched.holds(d, column, word, dialect.Within))
 					continue
 				}
 				for _, locale := range locales {
@@ -914,6 +927,42 @@ const (
 	rankedKey   = "halogen_ranked_key"
 	rankedScore = "halogen_ranked_score"
 )
+
+// The records with a column that is the whole search first, and then those with one that starts with it. The related
+// columns are those of belongs-to relationships, which alone the palette looks through.
+func (s Searched) closest(ctx context.Context, search string) []orderTerm {
+	d := db.From(ctx).Dialect()
+	term := SearchPhrase(strings.ReplaceAll(search, `"`, ""))
+	if term == "" || len(s.Columns)+len(s.Related) == 0 {
+		return nil
+	}
+	var args []any
+	either := func(place dialect.Place) string {
+		var clauses []string
+		add := func(clause string, value any) {
+			clauses, args = append(clauses, clause), append(args, value)
+		}
+		for _, name := range s.Columns {
+			if !slices.Contains(s.Translatable, name) {
+				add(s.holds(d, s.Table+"."+name, term, place))
+				continue
+			}
+			for _, locale := range SearchedLocales(ctx) {
+				add(dialect.MatchesText(d, dialect.JSONText(d, s.Table+"."+name, locale), term, !slices.Contains(s.Exact, name), place))
+			}
+		}
+		for _, column := range s.Related {
+			clause, value := dialect.Matches(d, relatedAlias+"."+column.Column, term, !column.Exact, place)
+			add("exists (select 1 from "+d.Quote(column.Table)+" as "+d.Quote(relatedAlias)+" where "+
+				d.Quote(relatedAlias+"."+column.Key)+" = "+d.Quote(column.Owner+"."+column.ForeignKey)+" and "+clause+")", value)
+		}
+
+		return strings.Join(clauses, " or ")
+	}
+	sql := "case when " + either(dialect.Entirely) + " then 0 when " + either(dialect.AtStart) + " then 1 else 2 end"
+
+	return []orderTerm{{sql: sql, args: args}}
+}
 
 // The most relevant to a full-text search first, and the records that its index doesn't find after them. The scores of
 // the rows that the index matches join the records by their keys, so that the database ranks those rows alone, not the

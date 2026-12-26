@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The command palette shows the closest record first: one that has exactly what the user typed, then one that starts with it, then the rest. An order of your own still comes first.'
+time: 2026-12-27T02:41:00+07:00

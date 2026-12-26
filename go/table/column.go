@@ -112,7 +112,7 @@ const (
 )
 
 // As Laravel Go's model tags name them.
-var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg", kindMax: "max", kindMin: "min"}
+var aggregates = map[columnKind]string{kindCount: "count", kindExists: "exists", kindSum: "sum", kindAvg: "avg", kindMax: "max", kindMin: "min"}
 
 func newColumn[Self any](self Self, ptr any) column[Self] {
 	return column[Self]{self: self, site: callsite.Here(), ptr: ptr}
@@ -472,15 +472,6 @@ func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 		return source{}, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 	}
 	switch c.kind {
-	case kindCount:
-		field, err := probe.Count(relation)
-		if err != nil {
-			return source{}, err
-		}
-		if c.searchable {
-			return source{}, fmt.Errorf("the %s column counts records, which a search can't look in: leave Searchable off", field.Column)
-		}
-		return source{field: field, aggregate: &bind.Aggregate{Fn: "count", Relation: relation, Field: field}}, nil
 	case kindRelated:
 		return c.relatedSource(probe, relation)
 	}
@@ -489,16 +480,21 @@ func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 			return source{}, err
 		}
 	}
-	fn := aggregates[c.kind]
-	field, err := probe.Aggregate(relation, fn, c.relatedColumn)
+	aggregate, err := probe.AggregateOf(relation, aggregates[c.kind], c.relatedBy)
 	if err != nil {
 		return source{}, err
 	}
-	if c.sortable || c.searchable {
-		return source{}, fmt.Errorf("the %s column aggregates records, which the list neither sorts nor searches by: leave Sortable and Searchable off", field.Column)
+	name := aggregate.Field.Column
+	switch {
+	case c.searchable:
+		return source{}, fmt.Errorf("the %s column computes its value from related records, which a search can't look in: leave Searchable off", name)
+	case c.sortable && c.kind == kindExists:
+		return source{}, fmt.Errorf("the %s column only tells whether there are related records, which the list can't sort by: sort by a count of them", name)
+	case c.sortable && c.kind != kindCount && relation.OfMany:
+		return source{}, fmt.Errorf("the %s relationship picks one record of several, whose total the list can't sort by: leave Sortable off the %s column", relation.Name, name)
 	}
 
-	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation, Field: field, Column: c.relatedColumn}}, nil
+	return source{field: aggregate.Field, aggregate: &aggregate}, nil
 }
 
 // The list sorts through a belongs-to relationship's foreign key, and searches through the relationships that it can

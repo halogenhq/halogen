@@ -1554,11 +1554,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	}
 	list := seen.list
 	query = seen.sorted(query)
-	filtered := r.aggregateQueries(req, list.Aggregates)
+	totals := r.totals(req, list.Aggregates)
 	if query.Layout == schema.ListLayoutCalendar {
 		scoped = list.Calendar.On(req, scoped, query)
 	}
-	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, filtered)
+	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, totals)
 	if err != nil {
 		return recordList{}, err
 	}
@@ -1628,7 +1628,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 		paginator, items = counted.WithQueryString().Map(bind.BlankRow), counted.Items()
 	}
-	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
+	if err := r.loadAggregates(req, items, list.Aggregates, totals.Values); err != nil {
 		return recordList{}, err
 	}
 	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {

@@ -57,7 +57,7 @@ func (pg *resourcePages) neighbours(r *web.Request, record any, queryString stri
 	if err != nil {
 		return nil, err
 	}
-	listing, err := bind.List(r, scoped, seen.list, query, resource.resolved.keyColumn, resource.aggregateQueries(r, seen.list.Aggregates))
+	listing, err := bind.List(r, scoped, seen.list, query, resource.resolved.keyColumn, resource.totals(r, seen.list.Aggregates))
 	if err != nil {
 		return nil, err
 	}
