@@ -22,7 +22,7 @@ require (
 	github.com/spatie/laravel-tags-go v0.1.3
 	github.com/spatie/laravel-translatable-go v0.1.3
 	github.com/xuri/excelize/v2 v2.11.1
-	go.laravel.com v0.5.1-0.20261225200603-d6ab2f445baf
+	go.laravel.com v0.6.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0
@@ -80,6 +80,7 @@ require (
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.11 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/spatie/db-dumper-go v0.1.1 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect

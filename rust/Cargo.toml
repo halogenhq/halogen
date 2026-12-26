@@ -35,7 +35,7 @@ categories = ["web-programming"]
 
 [workspace.dependencies]
 halogen-schema = { path = "halogen-schema", version = "=0.8.0-dev.0" }
-laravel-rust = "0.5.0"
+laravel-rust = "0.6.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, `halogen::testing` and the assistant's screens.
 jsonschema = { version = "0.66.1", default-features = false }
@@ -69,8 +69,3 @@ debug = false
 [workspace.metadata.cargo-machete.renamed]
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
-
-[patch.crates-io]
-# Laravel 1.0 until its tag, and the macros of its models, which Spatie's ports name.
-laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "cafce43e5a350acff0b93445b77af5fcae6aae68" }
-laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "cafce43e5a350acff0b93445b77af5fcae6aae68" }

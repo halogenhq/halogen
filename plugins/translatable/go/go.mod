@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/spatie/laravel-translatable-go v0.1.3
-	go.laravel.com v0.5.1-0.20261225200603-d6ab2f445baf
+	go.laravel.com v0.6.0
 	halogenhq.dev/halogen v0.7.0
 )
 
@@ -50,6 +50,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/cors v1.11.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/x448/float16 v0.8.4 // indirect

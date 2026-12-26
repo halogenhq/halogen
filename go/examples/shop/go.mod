@@ -3,7 +3,7 @@ module shop
 go 1.27
 
 require (
-	go.laravel.com v0.5.1-0.20261225200603-d6ab2f445baf
+	go.laravel.com v0.6.0
 	halogenhq.dev/halogen v0.0.0
 )
 
@@ -55,6 +55,7 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
