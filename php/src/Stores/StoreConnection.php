@@ -29,7 +29,7 @@ final class StoreConnection extends Connection
 
     public function __construct()
     {
-        parent::__construct(fn () => throw new LogicException('The records of a store are in no table that a query reads.'));
+        parent::__construct(static fn () => throw new LogicException('The records of a store are in no table that a query reads.'));
     }
 
     public function transaction(Closure $callback, $attempts = 1): mixed

@@ -82,33 +82,62 @@ final class DeclarationCheck
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     public array $queued = [];
 
-    public readonly AbilityProblems $abilities;
+    // Each area holds the check, which makes one as it is asked and holds none.
+    public AbilityProblems $abilities {
+        get => new AbilityProblems($this);
+    }
 
-    public readonly ActionProblems $actions;
+    public ActionProblems $actions {
+        get => new ActionProblems($this);
+    }
 
-    public readonly ColumnProblems $columns;
+    public ColumnProblems $columns {
+        get => new ColumnProblems($this);
+    }
 
-    public readonly EntryProblems $entries;
+    public EntryProblems $entries {
+        get => new EntryProblems($this);
+    }
 
-    public readonly ExporterProblems $exports;
+    public ExporterProblems $exports {
+        get => new ExporterProblems($this);
+    }
 
-    public readonly FieldProblems $fields;
+    public FieldProblems $fields {
+        get => new FieldProblems($this);
+    }
 
-    public readonly FormProblems $forms;
+    public FormProblems $forms {
+        get => new FormProblems($this);
+    }
 
-    public readonly ImporterProblems $imports;
+    public ImporterProblems $imports {
+        get => new ImporterProblems($this);
+    }
 
-    public readonly ItemProblems $items;
+    public ItemProblems $items {
+        get => new ItemProblems($this);
+    }
 
-    public readonly ManagerProblems $managers;
+    public ManagerProblems $managers {
+        get => new ManagerProblems($this);
+    }
 
-    public readonly PageProblems $pages;
+    public PageProblems $pages {
+        get => new PageProblems($this);
+    }
 
-    public readonly ResourceProblems $resources;
+    public ResourceProblems $resources {
+        get => new ResourceProblems($this);
+    }
 
-    public readonly TableProblems $tables;
+    public TableProblems $tables {
+        get => new TableProblems($this);
+    }
 
-    public readonly WidgetProblems $widgets;
+    public WidgetProblems $widgets {
+        get => new WidgetProblems($this);
+    }
 
     /**
      * @param  array<\Halogen\Resource<Model>>  $resources
@@ -131,20 +160,6 @@ final class DeclarationCheck
         $this->tenants = $panel?->tenant;
         $this->registered = $panel?->look->colors()->registered();
         $this->impersonated = $panel?->accounts->impersonates ? $panel->userModel() : null;
-        $this->abilities = new AbilityProblems($this);
-        $this->actions = new ActionProblems($this);
-        $this->columns = new ColumnProblems($this);
-        $this->entries = new EntryProblems($this);
-        $this->exports = new ExporterProblems($this);
-        $this->fields = new FieldProblems($this);
-        $this->forms = new FormProblems($this);
-        $this->imports = new ImporterProblems($this);
-        $this->items = new ItemProblems($this);
-        $this->managers = new ManagerProblems($this);
-        $this->pages = new PageProblems($this);
-        $this->resources = new ResourceProblems($this);
-        $this->tables = new TableProblems($this);
-        $this->widgets = new WidgetProblems($this);
     }
 
     public function colors(string $at, object $declared): void
