@@ -102,6 +102,48 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
     );
 }
 
+/// The panel of an application whose Vite dev server runs.
+fn beside_vite(debug: &str) -> Application {
+    let base = std::env::temp_dir().join(format!("halogen-vite-{}-{debug}", std::process::id()));
+    std::fs::create_dir_all(base.join("public")).unwrap();
+    std::fs::write(base.join("public/hot"), "http://[::1]:5173\n").unwrap();
+    support::configure(panel())
+        .for_testing(base)
+        .with_env("APP_DEBUG", debug)
+        .create()
+}
+
+fn debugging_beside_vite() -> Application {
+    beside_vite("true")
+}
+
+fn released_beside_vite() -> Application {
+    beside_vite("false")
+}
+
+/// Whether the login page loads Vite's client and Laravel's reload script, whose policy lets them connect.
+async fn reloads(app: &Application) -> [bool; 3] {
+    let page = app.get("/admin/login").await.assert_ok();
+    let policy = page.header("content-security-policy").expect("the panel's policy");
+    let connects = policy.contains("connect-src 'self' ws:;");
+    let html = page.text();
+    [
+        connects,
+        html.contains(r#"<script type="module" src="http://[::1]:5173/@vite/client" nonce=""#),
+        html.contains("laravel:restarted"),
+    ]
+}
+
+#[laravel::test(app = debugging_beside_vite)]
+async fn an_open_page_reloads_with_the_application_while_vite_runs(app: Application) {
+    assert_eq!(reloads(&app).await, [true; 3]);
+}
+
+#[laravel::test(app = released_beside_vite)]
+async fn a_release_ignores_a_hot_file(app: Application) {
+    assert_eq!(reloads(&app).await, [false; 3]);
+}
+
 /// The files of the bundle that `html` prefetches, in order.
 fn prefetched(html: &str) -> Vec<&str> {
     html.split(r#"<link rel="prefetch" as="script" crossorigin href="http://localhost/vendor/halogen-fixture/"#)
