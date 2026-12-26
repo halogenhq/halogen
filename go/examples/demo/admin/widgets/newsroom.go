@@ -70,7 +70,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 			return nil, err
 		}
 		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).
-			Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate).
+			Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate, schema.StatRangeQuarterToDate).
 			Label("New subscribers").Count(ctx)
 		if err != nil {
 			return nil, err
