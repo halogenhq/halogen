@@ -27,6 +27,7 @@ final readonly class DefaultHome
         private PanelResources $resources,
         private ResourceAccess $access,
         private AbilityNames $abilities,
+        private PanelNavigation $navigation,
     ) {}
 
     /** @return array{guide?: HomeGuide, hiddenResources?: non-empty-list<HiddenResource>} */
@@ -53,10 +54,10 @@ final readonly class DefaultHome
         );
     }
 
-    /** @return list<HiddenResource> Those that the menu would list for a user whom their policies let in. */
+    /** @return list<HiddenResource> */
     private function hidden(): array
     {
-        $hidden = array_filter($this->resources->all(), fn (Resource $resource): bool => $resource->isPlaced() && $resource->hasNavigation() && ! $this->access->allows($resource, 'viewAny'));
+        $hidden = array_filter($this->resources->all(), fn (Resource $resource): bool => $this->navigation->hasPlace($resource) && ! $this->access->allows($resource, 'viewAny'));
 
         return array_map(fn (Resource $resource): HiddenResource => new HiddenResource(
             $resource->navigationLabel(),

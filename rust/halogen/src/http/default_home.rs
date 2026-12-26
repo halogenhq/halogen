@@ -1,6 +1,7 @@
 use laravel::config::app::Environment;
 use laravel::inertia::Props;
 
+use crate::navigation::has_place;
 use crate::panel::AnyPanel;
 use crate::schema::props::{HiddenResource, HomeGuide};
 use crate::{PanelUser, ResourceAbility};
@@ -44,15 +45,11 @@ fn guide(panel: &str, is_local: bool) -> HomeGuide {
     }
 }
 
-// Those that the menu would list for a user whom their policies let in.
 async fn hidden_resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<HiddenResource>> {
     let mut hidden = Vec::new();
     for resource in &panel.resources {
         let authorization = resource.authorization();
-        if resource.identity().parent_model().is_some()
-            || !resource.navigation().should_register_navigation()
-            || authorization.can_view_any(Some(user)).await?
-        {
+        if !has_place(panel, user, &**resource).await? || authorization.can_view_any(Some(user)).await? {
             continue;
         }
         let Some(ability) = authorization.policy_ability(ResourceAbility::ViewAny) else {

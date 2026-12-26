@@ -456,7 +456,7 @@ type DashboardProps struct {
 	Guide *HomeGuide `json:"guide,omitzero"`
 	// HiddenResources is the resources that the menu leaves out because their policies refuse the
 	// user, only while the application runs in its framework's debug mode. Absent when no policy does,
-	// and on the page of a dashboard.
+	// when the host builds the menu itself, and on the page of a dashboard.
 	HiddenResources []HiddenResource `json:"hiddenResources,omitzero"`
 	// OptionLabels is the labels of the records that the filters' relationship selects hold, by field.
 	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`

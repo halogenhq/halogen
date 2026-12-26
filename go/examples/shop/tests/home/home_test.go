@@ -1,6 +1,5 @@
 // Package home runs the cases of a panel's own home, conformance/http/home,
-// against Go Shop with three panels beside its own: an empty one, the floor's,
-// which has a page alone, and the catalog's, whose tags only an admin may list.
+// against Go Shop with panels of its own beside Shop's.
 package home
 
 import (
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest/conformance"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
@@ -29,24 +29,37 @@ func stocktaking() *halogen.Page[struct{}, models.User] {
 	return halogen.NewPage[struct{}]("Stocktaking", policies.ViewPanel)
 }
 
-func empty() *halogen.Panel[models.User] {
-	return halogen.NewPanel("empty", policies.ViewPanel).Renderer(react.New()).Profile(stocktaking())
+func panel(id string) *halogen.Panel[models.User] {
+	return halogen.NewPanel(id, policies.ViewPanel).Renderer(react.New()).AuthorizeFunc(mayCreateUnlistedTags)
 }
 
-func floor() *halogen.Panel[models.User] {
-	return halogen.NewPanel("floor", policies.ViewPanel).Renderer(react.New()).Pages(stocktaking())
+// The staff may create a category and a tag, and list the categories alone.
+func mayCreateUnlistedTags(_ context.Context, user *models.User, ability halogen.PolicyAbility) (*bool, error) {
+	switch {
+	case user.Role == models.RoleAdmin:
+		return nil, nil
+	case ability.Name == "TagPolicy::view_any":
+		return new(false), nil
+	case ability.Name == "TagPolicy::create", ability.Name == "CategoryPolicy::create":
+		return new(true), nil
+	}
+
+	return nil, nil
 }
 
-func catalog() *halogen.Panel[models.User] {
-	return halogen.NewPanel("catalog", policies.ViewPanel).
-		Renderer(react.New()).
-		Resources(admin.Categories(), admin.Tags()).
-		AuthorizeFunc(func(_ context.Context, user *models.User, ability halogen.PolicyAbility) (*bool, error) {
-			if ability.Name == "TagPolicy::view_any" && user.Role != models.RoleAdmin {
-				return new(false), nil
-			}
-			return nil, nil
-		})
+func panels() []laravel.Package {
+	categories := admin.Categories()
+
+	return []laravel.Package{
+		panel("empty").Profile(stocktaking()),
+		panel("floor").Pages(stocktaking()),
+		panel("office").Pages(halogen.NewPage[struct{}]("Payroll", policies.UpdateSettings)),
+		panel("catalog").Resources(admin.Categories(), admin.Tags()),
+		panel("labels").Resources(admin.Tags()),
+		panel("counter").Resources(categories, admin.Tags()).NavigationFunc(func(*models.User) *navigation.Builder {
+			return navigation.NewBuilder().Items(navigation.NewResourceItem(categories))
+		}),
+	}
 }
 
 func TestShopPassesTheHomeCases(t *testing.T) {
@@ -54,7 +67,7 @@ func TestShopPassesTheHomeCases(t *testing.T) {
 	home := slices.DeleteFunc(all.Names(), func(name string) bool { return !strings.HasPrefix(name, "home/") })
 	all.RunEach(t, home, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {
 		client := tests.New(t, laraveltest.Env(env), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-			options.Packages = append(options.Packages, empty(), floor(), catalog())
+			options.Packages = append(options.Packages, panels()...)
 		}))
 		return client, conformance.ActAsFirst[models.User](t, client.Context(), "role")
 	})

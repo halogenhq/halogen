@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A menu that the host builds has the places that the host chose, so the home names no resource that it leaves out, in debug mode too.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "true" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/counter" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [{ "items": [{ "label": "Categories", "url": "/counter/categories", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

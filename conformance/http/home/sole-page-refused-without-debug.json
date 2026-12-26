@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Outside debug mode, the home of a panel whose only page is refused to the reader has an empty menu and no guide.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/office" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

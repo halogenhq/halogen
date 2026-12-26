@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
@@ -194,6 +195,28 @@ func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, tar
 	}
 
 	return entries, s.groups, nil
+}
+
+// hasPlace tells whether the menu that the panel builds itself has a place for
+// resource, for a user whom its policy lets in. A menu of the host's has the
+// places that the host chose.
+func (s *panelShell) hasPlace(ctx context.Context, resource *resource) (bool, error) {
+	if s.build != nil || optional.Value(s.brand.WithoutNavigation) || resource.isNested() || !resource.hasPages() {
+		return false, nil
+	}
+	registered := !resource.navigationPlace().Without
+	var target any = resource
+	if c := clusterOf(resource); c != nil {
+		if !registered {
+			return false, nil
+		}
+		target = c
+	}
+	if own := s.ownItem(target); own != nil {
+		return own.IsVisible(ctx)
+	}
+
+	return registered, nil
 }
 
 func (s *panelShell) itemEntry(ctx context.Context, targets []navigationTarget, item *bind.NavigationItem) (navigationEntry, bool, error) {

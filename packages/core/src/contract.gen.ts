@@ -4159,7 +4159,8 @@ export type DashboardProps = SharedProps & {
     guide?: HomeGuide;
     /**
      * The resources that the menu leaves out because their policies refuse the user, only while the application runs in
-     * its framework's debug mode. Absent when no policy does, and on the page of a dashboard.
+     * its framework's debug mode. Absent when no policy does, when the host builds the menu itself, and on the page of a
+     * dashboard.
      */
     hiddenResources?: HiddenResource[];
     /**

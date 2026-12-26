@@ -1,16 +1,15 @@
 //! The cases of a panel's own home, `conformance/http/home`, which every language's Shop answers the
-//! same, on three panels beside Shop's: an empty one, the floor's, which has a page alone, and the
-//! catalog's, whose tags only an admin may list.
+//! same, on panels of its own beside Shop's.
 
 use std::path::Path;
 use std::process::ExitCode;
 
 use app::admin::resources::{CategoryResource, TagResource};
 use app::models::{Role, User};
-use app::policies::AdminPolicy;
+use app::policies::{AdminPolicy, ReportPolicy};
 use halogen::form::Form;
 use halogen::testing::HttpCases;
-use halogen::{Panel, PanelId, PolicyAbility};
+use halogen::{NavigationItem, Panel, PanelId, PolicyAbility};
 use halogen_react::React;
 
 struct Empty;
@@ -25,10 +24,28 @@ impl PanelId for Floor {
     const ID: &'static str = "floor";
 }
 
+struct Office;
+
+impl PanelId for Office {
+    const ID: &'static str = "office";
+}
+
 struct Catalog;
 
 impl PanelId for Catalog {
     const ID: &'static str = "catalog";
+}
+
+struct Labels;
+
+impl PanelId for Labels {
+    const ID: &'static str = "labels";
+}
+
+struct Counter;
+
+impl PanelId for Counter {
+    const ID: &'static str = "counter";
 }
 
 #[halogen::page(user = User, policy = AdminPolicy::view_panel)]
@@ -38,39 +55,34 @@ impl halogen::Page for StocktakingPage {
     }
 }
 
-fn empty() -> Panel<User, Empty> {
-    Panel::new(AdminPolicy::view_panel)
-        .id::<Empty>()
-        .path("/empty")
-        .renderer::<React>()
-        .profile::<StocktakingPage>()
+#[halogen::page(user = User, policy = ReportPolicy::view_revenue)]
+impl halogen::Page for PayrollPage {
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
 }
 
-fn floor() -> Panel<User, Floor> {
+fn panel<I: PanelId>() -> Panel<User, I> {
     Panel::new(AdminPolicy::view_panel)
-        .id::<Floor>()
-        .path("/floor")
+        .id::<I>()
+        .path(format!("/{}", I::ID))
         .renderer::<React>()
-        .page::<StocktakingPage>()
+        .authorize_with(may_create_unlisted_tags)
 }
 
-fn catalog() -> Panel<User, Catalog> {
-    Panel::new(AdminPolicy::view_panel)
-        .id::<Catalog>()
-        .path("/catalog")
-        .renderer::<React>()
-        .resource::<CategoryResource>()
-        .resource::<TagResource>()
-        .authorize_with(keeps_tags_for_admins)
-}
-
-async fn keeps_tags_for_admins(
+// The staff may create a category and a tag, and list the categories alone.
+async fn may_create_unlisted_tags(
     user: &User,
     ability: PolicyAbility,
 ) -> laravel::Result<Option<bool>> {
-    let is_refused =
-        ability.name() == "TagPolicy::view_any" && !matches!(user.role, Role::Admin);
-    Ok(is_refused.then_some(false))
+    if matches!(user.role, Role::Admin) {
+        return Ok(None);
+    }
+    Ok(match ability.name().as_str() {
+        "TagPolicy::view_any" => Some(false),
+        "TagPolicy::create" | "CategoryPolicy::create" => Some(true),
+        _ => None,
+    })
 }
 
 fn main() -> ExitCode {
@@ -81,9 +93,23 @@ fn main() -> ExitCode {
     .acting_as_first(User::role)
     .run(|| {
         app::testing::configure(app::configure()).with_providers(|providers| {
-            providers.add(empty());
-            providers.add(floor());
-            providers.add(catalog());
+            providers.add(panel::<Empty>().profile::<StocktakingPage>());
+            providers.add(panel::<Floor>().page::<StocktakingPage>());
+            providers.add(panel::<Office>().page::<PayrollPage>());
+            providers.add(
+                panel::<Catalog>()
+                    .resource::<CategoryResource>()
+                    .resource::<TagResource>(),
+            );
+            providers.add(panel::<Labels>().resource::<TagResource>());
+            providers.add(
+                panel::<Counter>()
+                    .resource::<CategoryResource>()
+                    .resource::<TagResource>()
+                    .navigation_with(|menu, _| {
+                        menu.items([NavigationItem::resource::<CategoryResource>()])
+                    }),
+            );
         })
     })
 }

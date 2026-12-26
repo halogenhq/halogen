@@ -68,8 +68,8 @@ pub struct DashboardProps {
     /// dashboard.
     pub guide: Option<HomeGuide>,
     /// The resources that the menu leaves out because their policies refuse the user, only while the
-    /// application runs in its framework's debug mode. Absent when no policy does, and on the page of a
-    /// dashboard.
+    /// application runs in its framework's debug mode. Absent when no policy does, when the host builds
+    /// the menu itself, and on the page of a dashboard.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_resources: Vec<HiddenResource>,
     /// The data of each widget, under its prop; a prop of any other name is refused.

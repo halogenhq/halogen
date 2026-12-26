@@ -246,6 +246,32 @@ pub(super) async fn navigation<U: PanelUser>(
     Ok(groups)
 }
 
+/// Whether the menu that the panel builds itself has a place for `resource`, for a user whom its policy lets in. A menu
+/// of the host's has the places that the host chose.
+pub(crate) async fn has_place<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+) -> laravel::Result<bool> {
+    let is_registered = resource.navigation().should_register_navigation();
+    if panel.navigation.shell.without_navigation
+        || panel.navigation.builder.is_some()
+        || panel.is_outside_tenant()
+        || resource.identity().parent_model().is_some()
+    {
+        return Ok(false);
+    }
+    let target = match resource.identity().cluster() {
+        Some(_) if !is_registered => return Ok(false),
+        Some(cluster) => Some(cluster.type_id()),
+        None => resource_type(panel, resource),
+    };
+    match target.and_then(|id| own_item(panel, id)) {
+        Some(item) => is_visible(item.visible.as_ref(), Some(user)).await,
+        None => Ok(is_registered),
+    }
+}
+
 pub(super) async fn creatable_resources<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

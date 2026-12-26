@@ -49,11 +49,14 @@ func (p *panel) homeGuide(r *web.Request) *schema.HomeGuide {
 	return guide
 }
 
-// Those that the menu would list for a user whom their policies let in.
 func (p *panel) hiddenResources(r *web.Request) ([]schema.HiddenResource, error) {
 	var hidden []schema.HiddenResource
 	for _, resource := range p.resources {
-		if resource.isNested() || !resource.hasPages() || resource.navigationPlace().Without {
+		placed, err := p.shell.hasPlace(r, resource)
+		if err != nil {
+			return nil, err
+		}
+		if !placed {
 			continue
 		}
 		allowed, err := isAllowed(resource.authorizeViewAny(r))

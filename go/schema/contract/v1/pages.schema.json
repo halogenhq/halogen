@@ -1118,7 +1118,7 @@
                             "description": "The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once\nit registers one, whoever reads the page, and on the page of a dashboard."
                         },
                         "hiddenResources": {
-                            "description": "The resources that the menu leaves out because their policies refuse the user, only while the application runs in\nits framework's debug mode. Absent when no policy does, and on the page of a dashboard.",
+                            "description": "The resources that the menu leaves out because their policies refuse the user, only while the application runs in\nits framework's debug mode. Absent when no policy does, when the host builds the menu itself, and on the page of a\ndashboard.",
                             "items": {
                                 "$ref": "#/$defs/HiddenResource"
                             },
