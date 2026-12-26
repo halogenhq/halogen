@@ -2,6 +2,8 @@
 import type { ActivityChange, ActivityEntry } from './contract.gen';
 import type { Translator } from './i18n';
 
+export { changeOptionLabel, changeParts, type ChangeParts, heldItems, type ItemChange } from './activity-items';
+
 // With the client that acted as them: "Minh Nguyen via Claude".
 export function actorName(entry: ActivityEntry, t: Translator): string {
     const name = entry.actor?.name ?? t('activity.system');

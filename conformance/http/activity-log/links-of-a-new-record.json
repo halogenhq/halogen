@@ -1,0 +1,72 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "An editor creates a post with two tags. Its timeline holds no earlier value of them, as of any field of a new record.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/posts",
+        "inertia": true,
+        "from": "/admin/forge/posts/create",
+        "json": {
+          "title": "Tagged from the start",
+          "excerpt": "An article that was written elsewhere.",
+          "stage": "draft",
+          "visibility": "public",
+          "tags": ["2", "7"]
+        }
+      },
+      "response": { "status": 302, "redirect": "/admin/forge/posts/67/edit" }
+    },
+    {
+      "request": { "method": "GET", "path": "/admin/forge/posts/67" },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": { "hasActivity": true, "$etc": true }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts/67",
+        "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": {
+          "activity": {
+            "data": {
+              "$contains": [
+                {
+                  "event": "created",
+                  "changes": {
+                    "$contains": [
+                      {
+                        "field": "tags",
+                        "old": null,
+                        "new": ["2", "7"],
+                        "optionLabels": {
+                          "tags": [
+                            { "value": "2", "label": "Laravel" },
+                            { "value": "7", "label": "Security" }
+                          ]
+                        },
+                        "$etc": true
+                      }
+                    ]
+                  },
+                  "$etc": true
+                }
+              ]
+            },
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

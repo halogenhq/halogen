@@ -122,6 +122,7 @@ impl RecordFiles {
                     label: None,
                     old,
                     new: Value::Null,
+                    ..FieldChange::default()
                 })
             })
             .collect();

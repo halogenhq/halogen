@@ -39,6 +39,11 @@ type ActivityChange struct {
 	Component *Component `json:"component,omitzero"`
 	// Field is the field's name, or the name of what an action reported.
 	Field string `json:"field"`
+	// ItemKeys is what the items of a list of related records hold their record's key under, by the
+	// list's path, as `slots.cues`. Two items with one key are the same item before and after the
+	// write. A related record that the write left as it was may hold its key alone. A list that a
+	// column holds has no entry here.
+	ItemKeys map[string]string `json:"itemKeys,omitzero"`
 	// Label is the field's label, or the one that the action gave what it reported.
 	Label string `json:"label"`
 	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
@@ -48,6 +53,10 @@ type ActivityChange struct {
 	New jsontext.Value `json:"new"`
 	// Old is the value before the write, `null` for a create.
 	Old jsontext.Value `json:"old"`
+	// OptionLabels is the titles of the records that either value names, by the field or by the path
+	// of a select in a list's items. A record whose title the viewer may not see has none, so its key
+	// shows.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Restorable is whether Restore puts the field's old value back for the viewer: the resource is
 	// Restorable, the viewer may write the field, and the log kept its old value, which it keeps of no
 	// secret, relationship or file.

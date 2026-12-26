@@ -111,6 +111,7 @@
 //! [`ImportStarted`]: crate::events::ImportStarted
 //! [`Origin`]: crate::events::Origin
 
+pub(crate) mod items;
 pub(crate) mod listeners;
 pub(crate) mod page;
 pub(crate) mod restore;

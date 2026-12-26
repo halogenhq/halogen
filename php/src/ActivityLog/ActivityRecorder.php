@@ -11,22 +11,28 @@ use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
 use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Http\Links;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedItems;
+use Halogen\Http\SavedItem;
+use Halogen\Http\SavedItems;
 use Halogen\PanelDefinition;
 use Halogen\RelatedValues\Change as RelatedChange;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\JsonOrder;
+use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsEncryptedCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use ReflectionMethod;
@@ -36,7 +42,7 @@ use ReflectionMethod;
  *
  * @internal
  *
- * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true, label?: string}
+ * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true, label?: string, labels?: array<string, list<array{value: string, label: string, parent?: string}>>}
  */
 #[Scoped]
 final readonly class ActivityRecorder
@@ -66,14 +72,17 @@ final readonly class ActivityRecorder
      * @param  string|null  $batch  What the records of one run share.
      * @param  array<string, RelatedChange>  $related  What changed of the values that another table holds.
      * @param  list<ActionChange>  $reported  What the action said that it changed.
+     * @param  array<string, SavedItems>  $items  What the save did to the related records and the join rows that the form edits.
      */
-    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = [], array $reported = []): void
+    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = [], array $reported = [], array $items = []): void
     {
         $record = $after ?? $before;
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->declaredPath(), $record, $this->titleOf($resource, $record), [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...self::ofReported($reported)], $batch, $restoredFrom);
+        $written = [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related, isNew: $before === null), ...$this->ofItems($resource, $items, isNew: $before === null)];
+        $changes = [...$this->app->make(RecordTitles::class)->kept(self::fields($resource), $written, $after), ...self::ofReported($reported)];
+        $this->add($event, self::own($resource)->declaredPath(), $record, $this->titleOf($resource, $record), $changes, $batch, $restoredFrom);
     }
 
     /**
@@ -182,7 +191,7 @@ final readonly class ActivityRecorder
      */
     public function changes(Resource $resource, ?Model $before, ?Model $after): array
     {
-        $fields = [...self::own($resource)->resolveForm()->fields, ...($resource instanceof ManagedResource ? $resource->resolveForm()->fields : [])];
+        $fields = self::fields($resource);
         $changes = $names = $lists = [];
         foreach ($fields as $field) {
             $name = $field->name();
@@ -216,6 +225,127 @@ final readonly class ActivityRecorder
     }
 
     /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Field>
+     */
+    public static function fields(Resource $resource): array
+    {
+        return [...self::own($resource)->resolveForm()->fields, ...($resource instanceof ManagedResource ? $resource->resolveForm()->fields : [])];
+    }
+
+    /**
+     * What a save did to the items of related records: each side whole, but for an item that stayed as it was, which keeps
+     * its key alone.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, SavedItems>  $items
+     * @return list<Change>
+     */
+    private function ofItems(Resource $resource, array $items, bool $isNew): array
+    {
+        $changes = [];
+        foreach (array_intersect_key(RelatedItems::of(self::fields($resource)), $items) as $name => $list) {
+            if ($list instanceof RelatedRecord) {
+                array_push($changes, ...($list->manager === null ? $this->ofRecord($list, $items[$name]) : []));
+
+                continue;
+            }
+            $change = $this->ofList($list, $items[$name]);
+            $changes[] = $change === null ? self::masked($name) : ['field' => $name, 'old' => $isNew ? null : $change[0], 'new' => $change[1]];
+        }
+
+        return $changes;
+    }
+
+    /**
+     * The one record that a layout edits, with a change of its own for each secret of it.
+     *
+     * @return list<Change>
+     */
+    private function ofRecord(RelatedRecord $layout, SavedItems $saved): array
+    {
+        [$name, $form, $item] = [$layout->name(), $layout->itemForms()[0], $saved->new[0]];
+        [$old, $new, $secrets] = $this->sidesOf($form, $item);
+        $lists = array_map(fn (string $secret): array => self::masked("{$name}.{$secret}"), $secrets);
+
+        return [...(JsonOrder::same($old, $new) && $item->before !== null ? [] : [['field' => $name, 'old' => $old, 'new' => $new]]), ...$lists];
+    }
+
+    /**
+     * @param  Repeater<*>  $list
+     * @return array{list<array<string, mixed>>, list<array<string, mixed>>}|null Null where a secret changed, or what the form shows none of.
+     */
+    private function ofList(Repeater $list, SavedItems $saved): ?array
+    {
+        $form = $list->itemForms()[0];
+        $key = (string) $list->keyName();
+        [$sides, $isTold] = [[], array_filter([...$saved->old, ...$saved->new], fn (SavedItem $item): bool => $item->before === null || $item->after === null) !== []];
+        foreach ([...$saved->old, ...$saved->new] as $item) {
+            $id = spl_object_id($item);
+            if (isset($sides[$id])) {
+                continue;
+            }
+            [$old, $new, $secrets] = $item->hasChanged() ? $this->sidesOf($form, $item) : [[], [], []];
+            if ($secrets !== []) {
+                return null;
+            }
+            $isSame = JsonOrder::same($old, $new);
+            $isTold = $isTold || ! $isSame;
+            $sides[$id] = array_map(fn (?array $side): array => [...($isSame ? [] : $side ?? []), $key => $item->key], [$old, $new]);
+        }
+        $old = array_map(fn (SavedItem $item): array => $sides[spl_object_id($item)][0], $saved->old);
+        $new = array_map(fn (SavedItem $item): array => $sides[spl_object_id($item)][1], $saved->new);
+
+        return $isTold || array_column($old, $key) !== array_column($new, $key) ? [$old, $new] : null;
+    }
+
+    /**
+     * What the form holds of an item before and after a save, and the names of the secrets that the save changed.
+     *
+     * @return array{array<string, mixed>|null, array<string, mixed>|null, list<string>}
+     */
+    private function sidesOf(ItemForm $form, SavedItem $item): array
+    {
+        $lists = RelatedItems::of($form->form->fields);
+        $names = $secrets = [];
+        $row = $item->after ?? $item->before;
+        foreach ($form->form->fields as $field) {
+            $name = $field->name();
+            if ($row === null || self::leavesOut($form->form->fields, $field)) {
+                continue;
+            }
+            if (! $field->isWriteOnly() && ! self::isSecret($row, $name)) {
+                $names[$name] = $field instanceof ListField ? $field : null;
+            } elseif ($item->after !== null && self::differs($item->before, $item->after, $name)) {
+                $secrets[] = $name;
+            }
+        }
+        $values = $this->app->make(RecordValues::class);
+        $read = function (?Model $row) use ($values, $names, $form): ?array {
+            if ($row === null) {
+                return null;
+            }
+            $held = $values->attributes($row, array_keys($names));
+            $key = $form->key === null ? [] : [$form->key => RecordKey::of($row->getAttribute($form->key))];
+
+            return [...$key, ...Arr::map($names, fn (?ListField $list, string $name): mixed => self::plain(self::withoutSecrets($list, $held[$name] ?? null)))];
+        };
+        [$old, $new] = [$read($item->before), $read($item->after)];
+        foreach ($item->lists as $name => $saved) {
+            $under = $lists[$name];
+            $change = $under instanceof Repeater ? $this->ofList($under, $saved) : null;
+            if ($change === null) {
+                $secrets[] = $name;
+            } else {
+                $old === null || $old[$name] = $change[0];
+                $new === null || $new[$name] = $change[1];
+            }
+        }
+
+        return [$old, $new, $secrets];
+    }
+
+    /**
      * Whether the record holds no value of the field's own: an input, a file or the links to other records.
      *
      * @param  list<Field>  $fields  Those of its form.
@@ -229,9 +359,9 @@ final readonly class ActivityRecorder
      * @param  array<string, RelatedChange>  $changes
      * @return list<Change>
      */
-    public static function ofRelated(array $changes): array
+    public static function ofRelated(array $changes, bool $isNew = false): array
     {
-        return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
+        return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => $isNew ? null : self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
     }
 
     /**
@@ -265,7 +395,7 @@ final readonly class ActivityRecorder
 
     private static function differs(?Model $before, ?Model $after, string $name): bool
     {
-        [$old, $new] = [$before?->getRawOriginal($name), $after?->getRawOriginal($name)];
+        [$old, $new] = [$before?->getAttributes()[$name] ?? null, $after?->getAttributes()[$name] ?? null];
         if ($before === null || $after === null || $old === null || $new === null) {
             return $old !== $new;
         }

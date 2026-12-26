@@ -9,13 +9,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::PAGE_SAVED;
+use super::items::{self, holds_same_items, in_form, item_keys};
 use super::page::ActivityUrl;
 use super::restore::{self, Restorer};
 use super::store::{ActivityRecord, StoredActivity, UserActivity};
 use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::passwords::Passwords;
-use crate::form::{FieldAccess, FormSpec, translatable};
+use crate::form::{Field, FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::i18n::{self, ACTIVITY_EVENT};
 use crate::icon_nodes;
@@ -24,6 +25,7 @@ use crate::panel::AnyPanel;
 use crate::resource::unseen::Unseen;
 use crate::resource::{ErasedRecord, bound_slug, key_segment};
 use crate::resource::{PageReader, Seen};
+use crate::schema::props::OptionLabels;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -170,16 +172,26 @@ pub(crate) async fn record_props<U: PanelUser>(
         };
         let sources = restored_from(&*store, place.key(), &page.entries).await?;
         let mut data = Vec::new();
-        for stored in page.entries {
-            let (id, changes) = (stored.id.clone(), stored.changes.clone());
+        for stored in &page.entries {
             let source = stored.restored_from.as_ref().and_then(|id| sources.get(id)).cloned();
-            let mut entry = entry(&panel, stored, Some(&narrowing), &opened, None)?;
+            let mut entry = entry(&panel, stored.clone(), Some(&narrowing), &opened, None)?;
             entry.restored_from = source;
             if let Some(restorer) = &restorer {
-                restorer.mark(&mut entry, &changes, || format!("{base}/{id}/restore"));
+                restorer.mark(&mut entry, &stored.changes, || format!("{base}/{}/restore", stored.id));
             }
             data.push(entry);
         }
+        let mut named: Vec<_> = page
+            .entries
+            .iter()
+            .zip(&mut data)
+            .map(|(stored, entry)| items::Shown {
+                stored: &stored.changes,
+                tenant: stored.tenant.as_deref(),
+                changes: &mut entry.changes,
+            })
+            .collect();
+        narrowing.name(&panel, &user, &mut named).await?;
         Ok::<_, laravel::Error>(TimelinePage {
             page: schema::ActivityPage {
                 icon_nodes: icon_nodes::of(&data),
@@ -229,8 +241,10 @@ async fn restored_from<U>(
         .collect())
 }
 
-pub(crate) struct Narrowing {
+pub(crate) struct Narrowing<'a> {
     model_label: String,
+    // The fields that the form and the record's pages declare, whoever sees them.
+    declared: Vec<&'a Field>,
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
     unseen: Unseen,
@@ -306,10 +320,10 @@ pub async fn opened_pages<U>(
     Ok(opened)
 }
 
-impl Narrowing {
+impl<'a> Narrowing<'a> {
     pub(crate) async fn of<U: PanelUser>(
         panel: &AnyPanel<U>,
-        resource: &dyn Resource<U>,
+        resource: &'a dyn Resource<U>,
         user: &U,
     ) -> laravel::Result<Self> {
         let access = resource.schema().form_access(user).await?;
@@ -365,6 +379,7 @@ impl Narrowing {
         };
         Ok(Self {
             model_label: schema.model_label,
+            declared: items::fields_of(resource),
             fields,
             access,
             unseen,
@@ -378,7 +393,7 @@ impl Narrowing {
 
     pub(crate) async fn of_page<U: PanelUser>(
         title: String,
-        form: &FormSpec,
+        form: &'a FormSpec,
         actions: Vec<(String, RunLabel)>,
         user: &U,
     ) -> laravel::Result<Self> {
@@ -389,6 +404,7 @@ impl Narrowing {
         }
         let fields = one_for_each_column(fields);
         Ok(Self {
+            declared: form.fields().collect(),
             fields,
             unseen: Unseen::between(&form.to_schema(), &shown)?,
             access: Arc::new(access),
@@ -401,6 +417,7 @@ impl Narrowing {
     pub(crate) fn of_actions(title: String, actions: Vec<(String, RunLabel)>) -> Self {
         Self {
             model_label: title,
+            declared: Vec::new(),
             fields: Vec::new(),
             unseen: Unseen::default(),
             access: Arc::default(),
@@ -415,6 +432,34 @@ impl Narrowing {
     /// Whether the viewer may see the titles that the entries keep of the records.
     pub(crate) fn shows_titles(&self) -> bool {
         self.shows_titles
+    }
+
+    /// Gives the changes of `entries` the titles of the records that they name.
+    pub(crate) async fn name<U: PanelUser>(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        entries: &mut [items::Shown<'_>],
+    ) -> laravel::Result<()> {
+        items::name(panel, user, &self.declared, entries).await
+    }
+
+    /// What the viewer sees of `changes`, which a write would make or an entry holds, with the titles of the records
+    /// that they name.
+    pub(crate) async fn named_changes<U: PanelUser>(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        changes: &[FieldChange],
+    ) -> laravel::Result<Vec<schema::ActivityChange>> {
+        let mut shown = self.changes(changes, &[]);
+        let entry = items::Shown {
+            stored: changes,
+            tenant: None,
+            changes: &mut shown,
+        };
+        self.name(panel, user, &mut [entry]).await?;
+        Ok(shown)
     }
 
     // `opened` names the pages of the record that the viewer may open, whose own fields show.
@@ -467,6 +512,8 @@ impl Narrowing {
                 new: value(&change.new, &locale.code),
                 masked: false,
                 component: Some(component.clone()),
+                item_keys: BTreeMap::new(),
+                option_labels: OptionLabels::default(),
                 restorable: false,
             })
             .filter(|change| change.old != change.new)
@@ -486,23 +533,44 @@ impl Narrowing {
         let shown = |value: &Value| self.shown_value(&self.access, &layout.name, value);
         let (old, new) = (shown(&change.old), shown(&change.new));
         let value = |record: &Value, name: &str| record.get(name).cloned().unwrap_or_default();
+        let declared = |name: &str| {
+            let kinds = self.declared(&layout.name)?.items()?.kinds();
+            kinds
+                .into_iter()
+                .flat_map(|kind| kind.form.fields())
+                .find(|field| field.name() == name)
+        };
         fields
             .iter()
-            .map(|field| {
+            .filter_map(|field| {
                 let (old, new) = (value(&old, &field.name), value(&new, &field.name));
                 let masked = old == MASKED || new == MASKED;
-                let shown = |value| if masked { Value::Null } else { value };
-                schema::ActivityChange {
-                    field: format!("{}.{}", layout.name, field.name),
+                let declared = declared(&field.name);
+                let shown = |value: Value| match declared {
+                    _ if masked => Value::Null,
+                    Some(declared) => in_form(&field.component, declared, &value),
+                    None => value,
+                };
+                let (old, new) = (shown(old), shown(new));
+                if !masked && (old == new || declared.is_some_and(|field| holds_same_items(field, &old, &new))) {
+                    return None;
+                }
+                let path = format!("{}.{}", layout.name, field.name);
+                Some(schema::ActivityChange {
                     label: format!("{}: {}", layout.label, field.label),
-                    old: shown(old),
-                    new: shown(new),
+                    old,
+                    new,
                     masked,
                     component: (!masked).then(|| field.component.clone()),
+                    item_keys: declared
+                        .filter(|_| !masked)
+                        .map(|declared| item_keys(&field.component, declared, &path))
+                        .unwrap_or_default(),
+                    option_labels: OptionLabels::default(),
                     restorable: false,
-                }
+                    field: path,
+                })
             })
-            .filter(|change| change.masked || change.old != change.new)
             .collect()
     }
 
@@ -516,22 +584,35 @@ impl Narrowing {
         let masked = [&change.old, &change.new]
             .into_iter()
             .any(|value| value.as_str() == Some(MASKED));
+        let field = self.declared(&shown.name).filter(|_| !masked);
         let value = |value: &Value| {
             if masked {
-                Value::Null
-            } else {
-                self.shown_value(access, &shown.name, value)
+                return Value::Null;
             }
+            let value = self.shown_value(access, &shown.name, value);
+            field.map_or(value.clone(), |field| in_form(&shown.component, field, &value))
         };
+        let (old, new) = (value(&change.old), value(&change.new));
+        if field.is_some_and(|field| holds_same_items(field, &old, &new)) {
+            return None;
+        }
         Some(schema::ActivityChange {
             field: shown.name.clone(),
             label: shown.label.clone(),
-            old: value(&change.old),
-            new: value(&change.new),
+            old,
+            new,
             masked,
             component: (!masked).then(|| shown.component.clone()),
+            item_keys: field
+                .map(|field| item_keys(&shown.component, field, &shown.name))
+                .unwrap_or_default(),
+            option_labels: OptionLabels::default(),
             restorable: false,
         })
+    }
+
+    fn declared(&self, name: &str) -> Option<&'a Field> {
+        self.declared.iter().find(|field| field.name() == name).copied()
     }
 }
 
@@ -557,6 +638,8 @@ fn reported(changes: &[FieldChange]) -> impl Iterator<Item = schema::ActivityCha
             new: value(&change.new),
             masked,
             component: None,
+            item_keys: BTreeMap::new(),
+            option_labels: OptionLabels::default(),
             restorable: false,
         })
     })
@@ -609,7 +692,7 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
         name,
         label,
         component: component.clone(),
-        related: Some(children),
+        related: Some(one_for_each_column(children)),
     });
 }
 
@@ -628,7 +711,7 @@ pub(crate) fn is_security<U>(stored: &StoredActivity<U>) -> bool {
 pub(crate) fn entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     stored: StoredActivity<U>,
-    narrowing: Option<&Narrowing>,
+    narrowing: Option<&Narrowing<'_>>,
     opened: &[String],
     record_url: Option<String>,
 ) -> laravel::Result<schema::ActivityEntry> {
@@ -731,6 +814,8 @@ fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<sc
             new: worded_factor(panel, change),
             masked: false,
             component: None,
+            item_keys: BTreeMap::new(),
+            option_labels: OptionLabels::default(),
             restorable: false,
         })
         .collect()
@@ -765,7 +850,7 @@ mod tests {
         }
     }
 
-    fn narrowing() -> Narrowing {
+    fn narrowing() -> Narrowing<'static> {
         let form: schema::Component = serde_json::from_value(json!({
             "component": "Section",
             "children": [
@@ -778,6 +863,7 @@ mod tests {
         shown_fields(&form, &mut fields);
         Narrowing {
             model_label: "post".into(),
+            declared: Vec::new(),
             fields,
             access: Arc::default(),
             unseen: Unseen::default(),
@@ -795,6 +881,7 @@ mod tests {
             field: field.into(),
             old,
             new,
+            ..FieldChange::default()
         }
     }
 
@@ -879,6 +966,26 @@ mod tests {
     }
 
     #[test]
+    fn a_related_records_column_with_a_field_on_each_page_changes_once() {
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "Group",
+            "relationship": { "name": "venue", "key": "id", "label": "Venue" },
+            "children": [
+                { "component": "TextInput", "name": "name", "label": "First name", "hiddenOn": ["edit"] },
+                { "component": "TextInput", "name": "name", "label": "Name", "hiddenOn": ["create"] },
+            ],
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing { fields, ..narrowing() };
+        let venue = |name: &str| json!({ "id": 4, "name": name });
+        let changes = narrowing.changes(&[change("venue", venue("Hall"), venue("Barn"))], &[]);
+        let labels: Vec<_> = changes.iter().map(|change| change.label.as_str()).collect();
+        assert_eq!(labels, ["Venue: Name"]);
+    }
+
+    #[test]
     fn a_translatable_fields_change_is_one_for_each_locale_that_it_changed() {
         let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| schema::ContentLocale {
             code: code.into(),
@@ -960,6 +1067,7 @@ mod tests {
         shown_fields(&form, &mut fields);
         let narrowing = Narrowing {
             model_label: "post".into(),
+            declared: Vec::new(),
             fields,
             access: Arc::new(FieldAccess::hiding_item_fields(
                 &["members", "sections.sponsor"],

@@ -458,3 +458,89 @@ func TestAnEditThroughClaudeReadsViaClaude(t *testing.T) {
 
 	assertActedThrough(t, c, "2", claude, editor.Name+" (Editor) via Claude")
 }
+
+// titlesOf returns the titles that the newest update of the first post shows of the records that field names.
+func titlesOf(t *testing.T, reader *webtest.Client, field string) []string {
+	t.Helper()
+	entries := reader.Get("/admin/forge/posts/1").AssertOK().ReloadOnly("activity").AssertOK().Prop[[]schema.ActivityEntry]("activity.data")
+	at := slices.IndexFunc(entries, func(e schema.ActivityEntry) bool { return e.Event == "updated" })
+	if at < 0 {
+		t.Fatalf("no update shows among %+v", entries)
+	}
+	var titles []string
+	for _, change := range entries[at].Changes {
+		for _, option := range change.OptionLabels[field].Options {
+			titles = append(titles, option.Label)
+		}
+	}
+
+	return titles
+}
+
+func TestADeletedTagIsNamedInTheHistoryOfItsOwnTitleAlone(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	chief := tests.As(t, c, models.RoleAdmin)
+	record := func(tenant string) {
+		t.Helper()
+		if err := admin.Activity.Record(ctx, halogen.Activity{
+			Actor: "1", Panel: "/admin", Resource: "posts", RecordKey: "1", Event: "updated", Tenant: tenant,
+			Changes: []halogen.FieldChange{{
+				Field: "tags", Old: []byte(`["1"]`), New: []byte(`["1","987654"]`),
+				Labels: map[string][]schema.SelectOption{"tags": {{Value: "987654", Label: "Gone"}}},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("1")
+	if titles := titlesOf(t, chief, "tags"); !slices.Equal(titles, []string{"Gone"}) {
+		t.Errorf("the title's own history names the tag %q", titles)
+	}
+	record("2")
+	if titles := titlesOf(t, chief, "tags"); len(titles) > 0 {
+		t.Errorf("the history of another title names the tag %q", titles)
+	}
+}
+
+func TestADeletedColleagueIsNamedToNobodySinceTheStaffListKeepsThemFromSome(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	chief := tests.As(t, c, models.RoleAdmin)
+	reviewer := tests.Hire(t, ctx, models.RoleEditor, "grace@example.com")
+	chief.WithoutRedirects().PatchJSON("/admin/forge/posts/1", map[string]any{
+		"title": "Rust 1.92 in practice", "excerpt": "What changes when Rust 1.92 meets a real codebase.", "cover_licensed": true, "reviewer_id": reviewer.ID,
+	}).AssertFound()
+	named := func() bool {
+		return slices.ContainsFunc(titlesOf(t, chief, "reviewer_id"), func(title string) bool { return strings.HasPrefix(title, reviewer.Name) })
+	}
+	if !named() {
+		t.Error("the history doesn't name the reviewer")
+	}
+	if err := model.Delete(ctx, reviewer); err != nil {
+		t.Fatal(err)
+	}
+	if named() {
+		t.Error("the history names a colleague who is gone")
+	}
+}
+
+func TestAnEntryOfAFieldThatHeldTextStillReads(t *testing.T) {
+	c := tests.New(t)
+	chief := tests.As(t, c, models.RoleAdmin)
+	if err := admin.Activity.Record(c.Context(), halogen.Activity{
+		Actor: "1", Panel: "/admin", Resource: "posts", RecordKey: "1", Event: "updated", Tenant: "1",
+		Changes: []halogen.FieldChange{
+			{Field: "reviewer_id", Old: []byte(`"draft"`), New: []byte(`"published"`)},
+			{Field: "tags", Old: []byte(`["rust","1"]`), New: []byte(`["2.5"]`)},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if titles := titlesOf(t, chief, "reviewer_id"); len(titles) > 0 {
+		t.Errorf("the entry names %q", titles)
+	}
+	if titles := titlesOf(t, chief, "tags"); !slices.Equal(titles, []string{"Rust"}) {
+		t.Errorf("the entry names the tags %q", titles)
+	}
+}

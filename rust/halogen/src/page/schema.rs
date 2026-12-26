@@ -541,7 +541,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         self.options.title_or(P::title).text()
     }
 
-    fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing> {
+    fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing<'a>> {
         Box::pin(Narrowing::of_page(self.title(), &self.form, self.action_labels(), user))
     }
 

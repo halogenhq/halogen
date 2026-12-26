@@ -129,6 +129,9 @@ func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, 
 		return schema.Proposal{}, err
 	}
 	proposed.Changes = projection.changes(changes, nil)
+	if err := projection.name(e.within(r), shownChanges(Activity{Changes: changes}, proposed.Changes)); err != nil {
+		return schema.Proposal{}, err
+	}
 	for i, change := range proposed.Changes {
 		if change.Masked == nil {
 			continue

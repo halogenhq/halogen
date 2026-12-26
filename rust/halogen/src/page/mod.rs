@@ -201,7 +201,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         Vec::new()
     }
 
-    fn narrowing<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Narrowing> {
+    fn narrowing<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Narrowing<'a>> {
         let _ = user;
         Box::pin(async { Ok(Narrowing::of_actions(self.title(), self.action_labels())) })
     }

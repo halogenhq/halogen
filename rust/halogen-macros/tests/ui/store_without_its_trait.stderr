@@ -22,7 +22,7 @@ note: required because it's used within this `async` fn body
    | |     let trace = Trace::new(&slug, "delete");
    | |     let hooks = R::hooks();
 ...  |
-   | |     .await
+   | |     Written::by(user).during(dispatch).await
    | | }
    | |_^
 note: required because it's used within this `async` fn body

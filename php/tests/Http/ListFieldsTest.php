@@ -37,17 +37,24 @@ function slot(Festival $festival, array $attributes = []): Slot
     return Slot::query()->create(['festival_id' => $festival->id, 'title' => 'Doors', ...$attributes])->refresh();
 }
 
-it("shows no item's value in the log that the form keeps from the reader", function () {
+it('compares the items of a change by the fields that the reader sees', function () {
     $festival = festival(['contracts' => [['party' => 'Ada', 'fee' => 900]]]);
     $changes = fn (): mixed => get("/festival/festivals/{$festival->id}", [
         'X-Inertia' => 'true', 'X-Inertia-Version' => version('festival'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
-    ])->assertOk()->json('props.activity.data.0.changes.0.new');
+    ])->assertOk()->json('props.activity.data.0.changes');
 
     switchTo(user('admin', 'chief@example.com'));
     patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
-    expect($changes())->toBe([['party' => 'Ada', 'fee' => 950]]);
+    expect($changes())->toHaveCount(1)
+        ->and(data_get($changes(), '0.old'))->toBe([['party' => 'Ada', 'fee' => 900]])
+        ->and(data_get($changes(), '0.new'))->toBe([['party' => 'Ada', 'fee' => 950]]);
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Grace', 'fee' => 990]]])->assertRedirect();
     switchTo(user('editor', 'grace@example.com'));
-    expect($changes())->toBe([['party' => 'Ada']]);
+    expect(data_get($changes(), '0.new'))->toBe([['party' => 'Grace']]);
+    switchTo(user('admin', 'alan@example.com'));
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Grace', 'fee' => 995]]])->assertRedirect();
+    switchTo(user('editor', 'edsger@example.com'));
+    expect($changes())->toBe([]);
 });
 
 describe('items in a column', function () {

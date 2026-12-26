@@ -76,6 +76,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.typed.has_own_title()
     }
 
+    fn narrows_query(&self) -> bool {
+        self.typed.narrows_query()
+    }
+
     fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         if self.related_resource().is_some() {
             return Err(laravel::Error::msg(format!(

@@ -9,9 +9,11 @@ use laravel::http::Request;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::items;
 use super::runs::REORDER;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
+use crate::events::FieldChange;
 use crate::form::OPTIONS_LIMIT;
 use crate::i18n::upper_first;
 use crate::page::AnyPage;
@@ -429,8 +431,8 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.actors = chosen.into_iter().map(|actor| actor.value).collect();
         }
 
-        let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
-        let (mut skipped, mut rows) = (0, Vec::new());
+        let mut narrowings: BTreeMap<String, Narrowing<'_>> = BTreeMap::new();
+        let (mut skipped, mut rows, mut kept) = (0, Vec::new(), Vec::new());
         loop {
             let chunk = self.store.list(&query).await?;
             let is_last = (chunk.len() as u64) < CHUNK;
@@ -487,7 +489,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     };
                     narrowings.extend(narrowing.map(|narrowing| (slug.clone(), narrowing)));
                 }
-                let narrowing = place.and_then(|slug| narrowings.get(&slug));
+                let narrowing = place.as_ref().and_then(|slug| narrowings.get(slug));
                 let title = narrowing
                     .filter(|narrowing| narrowing.shows_titles())
                     .and(entry.record_title.take());
@@ -503,12 +505,15 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     Some(ActivityReach::Viewable { pages, .. }) => pages.as_slice(),
                     _ => &[],
                 };
+                kept.push((place, entry.tenant.clone(), entry.changes.clone()));
                 rows.push(row(&self.panel, entry, title, narrowing, opened, url)?);
                 if rows.len() as u64 >= asked.per_page {
+                    name(&self.panel, user, &narrowings, &kept, &mut rows).await?;
                     return Ok(SourcePage { rows, total: None });
                 }
             }
             if is_last {
+                name(&self.panel, user, &narrowings, &kept, &mut rows).await?;
                 return Ok(SourcePage { rows, total: None });
             }
         }
@@ -614,11 +619,36 @@ async fn reach<U: PanelUser>(
         .collect())
 }
 
+// Gives `rows` the titles of the records that their changes name, the rows of each resource and page together. `kept`
+// holds the place, the tenant and the changes of each row's entry.
+async fn name<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    narrowings: &BTreeMap<String, Narrowing<'_>>,
+    kept: &[(Option<String>, Option<String>, Vec<FieldChange>)],
+    rows: &mut [ActivityRow],
+) -> laravel::Result<()> {
+    for (slug, narrowing) in narrowings {
+        let mut entries: Vec<_> = kept
+            .iter()
+            .zip(rows.iter_mut())
+            .filter(|((place, ..), _)| place.as_ref() == Some(slug))
+            .map(|((_, tenant, changes), row)| items::Shown {
+                stored: changes,
+                tenant: tenant.as_deref(),
+                changes: &mut row.entry.changes,
+            })
+            .collect();
+        narrowing.name(panel, user, &mut entries).await?;
+    }
+    Ok(())
+}
+
 fn row<U: PanelUser>(
     panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
     title: Option<String>,
-    narrowing: Option<&Narrowing>,
+    narrowing: Option<&Narrowing<'_>>,
     opened: &[String],
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {

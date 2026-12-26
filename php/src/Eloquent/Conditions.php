@@ -6,7 +6,9 @@ namespace Halogen\Eloquent;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use LogicException;
 
 /** @internal */
@@ -58,9 +60,12 @@ final class Conditions
         return self::grouped($narrowed);
     }
 
-    /** Whether the column can hold the key: text is none of a numeric key's. */
+    /** Whether the column can hold the key: text is none of a numeric key's, nor of a UUID's, which PostgreSQL refuses to compare. */
     public static function takesKey(Model $model, string $column, int|string $key): bool
     {
+        if (in_array(HasUuids::class, class_uses_recursive($model), true) && in_array($column, $model->uniqueIds(), true)) {
+            return Str::isUuid($key);
+        }
         $isNumber = $column === $model->getKeyName() && in_array($model->getKeyType(), ['int', 'integer'], true);
 
         // "+1" and " 1" would name the record a second time.

@@ -226,6 +226,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         false
     }
 
+    /// Whether a user may reach fewer records than the resource's tenant holds: those that its `query` hook keeps, or
+    /// those of a nested resource's parent.
+    fn narrows_query(&self) -> bool {
+        true
+    }
+
     /// The key of `record`, a record of the resource's model, as the write events carry it, such as
     /// `42`. A record of another model is a `500`.
     fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
@@ -892,6 +898,13 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
+
+    /// Those of `keys`, JSON values of the model's key, that no record has, whoever may reach it, as text: none by
+    /// default.
+    fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+        let _ = keys;
+        Box::pin(async { Ok(Vec::new()) })
+    }
 
     /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key

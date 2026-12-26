@@ -1,14 +1,57 @@
 // What the listeners read of the run that dispatches a write event: an entry has the name of the action that wrote the
 // record, and the records of one run share a batch.
 
-use laravel::context::{self, Context};
+use std::any::Any;
+use std::sync::Arc;
 
+use laravel::context::{self, Context};
+use serde_json::Value;
+
+use crate::PanelUser;
 use crate::macro_support::dispatch_write;
 use crate::schema::BuiltinActionName;
 
 const BATCH: &str = "halogen.activity.batch";
 
 const ACTION: &str = "halogen.activity.action";
+
+tokio::task_local! {
+    static WRITTEN: Written;
+}
+
+/// The user of a write and the record that it left, whose entry names the records that it relates as the user's form
+/// shows them.
+#[derive(Debug, Clone)]
+pub struct Written {
+    user: Arc<dyn Any + Send + Sync>,
+    record: Arc<Value>,
+}
+
+impl Written {
+    pub(crate) fn by<U: PanelUser>(user: &U) -> Self {
+        Self {
+            user: Arc::new(user.clone()),
+            record: Arc::default(),
+        }
+    }
+
+    /// `record`, as the model serializes it.
+    pub(crate) fn of(mut self, record: Value) -> Self {
+        self.record = Arc::new(record);
+        self
+    }
+
+    /// Runs `dispatch`, which dispatches the event of the write.
+    pub(crate) async fn during<T>(self, dispatch: impl Future<Output = T>) -> T {
+        WRITTEN.scope(self, dispatch).await
+    }
+}
+
+/// The user and the record of the write whose event the panel dispatches.
+pub(crate) fn written<U: PanelUser>() -> Option<(Arc<U>, Arc<Value>)> {
+    let Written { user, record } = WRITTEN.try_with(Written::clone).ok()?;
+    Some((user.downcast().ok()?, record))
+}
 
 /// The event of an entry that a reordering leaves.
 pub const REORDER: &str = "reorder";

@@ -209,10 +209,11 @@ func NewRecords(choices Choices) (Records, error) {
 			return pagination.New(of(ctx, found.Items()), found.Total(), page), nil
 		},
 		Labels: func(ctx context.Context, from rows.Rows, values []string) ([]schema.SelectOption, error) {
-			if len(values) == 0 {
+			keys := ParsedKeys(values, t.FieldByIndex(key.Index).Type)
+			if len(keys) == 0 {
 				return nil, nil
 			}
-			found, err := base(ctx, from).WhereIn(keyColumn, values).Get(ctx)
+			found, err := base(ctx, from).WhereIn(keyColumn, keys).Get(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -262,6 +263,19 @@ func ParseKey(text string, of reflect.Type) (any, error) {
 	}
 
 	return value.Elem().Interface(), nil
+}
+
+// ParsedKeys returns texts as keys of the type of, without those that are none,
+// which a database may refuse to compare with one.
+func ParsedKeys(texts []string, of reflect.Type) []any {
+	var keys []any
+	for _, text := range texts {
+		if key, err := ParseKey(text, of); err == nil {
+			keys = append(keys, key)
+		}
+	}
+
+	return keys
 }
 
 func compareKeys(a, b reflect.Value) int {
