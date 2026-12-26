@@ -164,7 +164,7 @@ func TestAnApprovedAttachAndDetachChangeTheSectionThatTheCardNames(t *testing.T)
 	if want := "Add existing “" + category.Name + "” (User “" + owner.Name + "”, Beats)"; card.Summary != want {
 		t.Errorf("the card says %q, not %q", card.Summary, want)
 	}
-	if len(card.Records) != 1 || card.Count != nil || card.Records[0].Title != category.Name || card.Records[0].URL == nil || !strings.HasSuffix(*card.Records[0].URL, "/categories?edit="+category.Slug) {
+	if len(card.Records) != 1 || card.Count != nil || card.Records[0].Title != category.Name || card.Records[0].URL == nil || !strings.HasSuffix(*card.Records[0].URL, "/categories/"+category.Slug+"/edit") {
 		t.Errorf("the card counts %v of the records %+v", card.Count, card.Records)
 	}
 	if len(card.Input) != 1 || card.Input[0].Field != "lead_editor" || card.Input[0].Label != "Lead editor" || string(card.Input[0].Value) != "true" {
