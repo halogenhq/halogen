@@ -79,6 +79,10 @@ The guide takes you to your first login. The panel ships its own frontend, drawn
 
 Ask questions in [Discussions](https://github.com/halogenhq/halogen/discussions/categories/q-a), report bugs in [Issues](https://github.com/halogenhq/halogen/issues/new/choose), and read the [contributing guide](.github/CONTRIBUTING.md) before you open a pull request. Report vulnerabilities [privately](.github/SECURITY.md).
 
+## Credits
+
+Many of Halogen's names and ideas come from [Filament](https://filamentphp.com). Thank you to Dan Harrin and everyone who builds it.
+
 ## License
 
 [MIT](LICENSE.md)
