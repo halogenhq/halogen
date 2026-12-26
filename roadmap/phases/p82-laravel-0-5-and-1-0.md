@@ -18,12 +18,52 @@
 | T82.6 | **Go's queue carries the language.** `Locale` in `go/origin.go` goes once an empty language no longer stands for something else. | `go/origin.go` | dropped: Laravel's queue fake runs a job without its payload, and an empty `Locale` says that no request started the work |
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | done: 0.6.0 and a 0.2.0 of each plugin shipped on 2026-12-23 |
-| T82.9 | **What Laravel merges next:** API resources and OpenAPI (rust#1267), MCP (rust#1142), and two-factor with password confirmation (rust#1472). Each replaces Halogen's own only where it covers what a host uses. | the API, `ai`, accounts | todo: the three are open on 2026-12-24. Laravel's `0.x` has access tokens (rust#1435, go#867), which don't replace Halogen's: they have no panel, resource, tenant or OAuth |
-| T82.10 | **0.8.0 on Laravel 1.0,** in Rust and Go, with the plugins. See the order below. | both implementations | in progress: the port is written on a branch against Laravel's `0.x`. It lands after the panel (D96), and the release waits for Laravel's tag |
+| T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: API resources (rust#1267), the OAuth server (rust#1502), MCP (rust#1142) and Go's second factors (go#929) are open on 2026-12-26 |
+| T82.10 | **0.8.0 on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress: the port is on `build/laravel-1-next`, over the 0.8 line, on Laravel's `0.x` of 2026-12-25. It waits for Laravel's tag and Spatie's crates |
 
-**T82.10's order.**
-1. The eight `spatie-laravel-*` crates. A Rust application has one `laravel-rust`, so Halogen's plugins can't resolve until these crates run on 1.0.
-2. Halogen 0.8.0, on one commit.
-3. Halogen's eight plugins, on 0.8.0.
+## The port
 
-A Go module isn't held in this way, so the first step is Rust's alone.
+| Framework | Pin | Where |
+|---|---|---|
+| Laravel Rust | `cafce43e5a35` | `[patch.crates-io]` in `rust/Cargo.toml`, and `allow-git` in `rust/deny.toml` |
+| Laravel Go | `d6ab2f445baf` | the twelve `go.mod` files: the module, The Forge, Redirects, Shop and the eight plugins |
+| Laravel PHP | 13.47 or later | `php/composer.json` |
+
+**What breaks Halogen.**
+
+| Change of Laravel | What Halogen does |
+|---|---|
+| A command's `isolation_lock_expires_at` is `isolated_for` (rust#1413). The old name compiles and falls back to one hour | `halogen:prune` sets `isolated_for` |
+| `auth.login` doesn't ask for Laravel's second factor (rust#1472) | A password, a social login and a registration go through `log_in`, which leads to the application's challenge page |
+| `auth.validate` counts failures and refuses with a `422` (rust#1472) | The refusal shows under the login field, with the panel's `Lockout` |
+| Plurals follow Doctrine in Rust and Go | Slugs and labels use Laravel's helpers. `pluralizer` and `go-pluralize` are gone. The 0.8 upgrade guide lists the names that change |
+| `m.Proxies` is `m.TrustedProxies` (go#818) | Shop's deployment sample |
+
+These change nothing in Halogen: a route's constraint decides whether the route matches (go#819), a rollback puts a model's fields back (go#823), a value changed in place is written (go#820), a multipart body has the body limit unless a form reads it (go#688), and responses sort their JSON keys (go#821).
+
+**What Laravel covers.**
+
+| Halogen's | Laravel's | Verdict |
+|---|---|---|
+| Plurals | `str`'s plural | replaced |
+| The cache lock's wait through a deadlock on MySQL | rust#1455 | replaced |
+| The `queue:retry` command to copy, in the Rust Operations plugin | `queue::retry` (rust#1451) | replaced by the Retry actions that Go and PHP have. A batch keeps its command: Rust has no public retry of one |
+| The login's limit | `auth.validate`'s | stays. Laravel's has no limit of a network whatever the login, and a right password that the access rule refuses clears its count |
+| Password confirmation | `Auth::confirm_password` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
+| Second factors | `TwoFactor` | stays. Halogen's has email codes, passkeys and required factors |
+| Access tokens | rust#1435, go#867 | stays. Laravel's have no panel, resource, tenant or OAuth |
+| AI clients | the AI SDKs | stay until both SDKs name a refusal and Go's reports a stream that was cut off (go#896, go#903) |
+
+## The day of the tag
+
+1. Read the changelog and the upgrade guide of 1.0.0, and each framework's log from the pins to the tag. Look for silent renames, as `isolated_for` was.
+2. Go: `go.laravel.com v1.0.0` in the twelve `go.mod` files, `go mod tidy`, the suites. Go waits for nobody, since Spatie's modules set a minimum.
+3. Rust: `laravel-rust = "1.0"` in `rust/Cargo.toml` and in each `plugins/*/rust/Cargo.toml`, twice in each. Remove the patch and `allow-git`.
+4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. Seven of the eight plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Settings plugin do. The crates' code compiles on `0.x`, so they need a wider requirement and no change of code.
+5. `model_that_is_not_a_model.stderr` takes the registry's path.
+6. The skeletons' skills from their 1.0 tags, with the commits in `rust/AGENTS.md` and `go/AGENTS.md`, the pins' lines there and in `AGENTS.md`, and `v0.5.0` in `nightly.yml`'s `plugin` job.
+7. Docs: a "Laravel 1.0" step at the top of the 0.8 upgrade guide for Rust and Go, the support policy, the installation page and the release notes.
+8. The night on the branch, for MySQL, MariaDB, the packages and the first installs. Before the tag, `packages` and `first install` fail in Rust: a package drops the patch, and 0.5.0 has no `isolated_for`.
+9. 0.8.0, with the plugins.
+
+**After it.** P45 T45.7 lifts the one test thread on SQLite files (rust#1456). Once go#929 merges, Go's logins ask for Laravel's second factor as Rust's do, and `Validate`'s `429` shows under the login field.
