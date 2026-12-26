@@ -148,7 +148,7 @@ pub(super) fn add_uses(source: &str, module: &str, items: &[&str]) -> Option<Str
 
 /// Adds `call`, such as `.resource::<resources::PostResource>()`, to the panel: after its last call of that
 /// method, or else its last registration, or else its `.id::<..>()`, whose handlers the call's pages route
-/// with, or else `Panel::new(..)`. A panel has it already when any call of the file makes it, such as one in a
+/// with, or its `.renderer::<..>()`, or else `Panel::new(..)`. A panel has it already when any call of the file makes it, such as one in a
 /// branch or in a function that the panel goes through.
 pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     let file = parse(source)?;
@@ -169,7 +169,7 @@ pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     };
     let after = last(&[added.method.to_string().as_str()])
         .or_else(|| last(&REGISTRATIONS))
-        .or_else(|| last(&["id"]))
+        .or_else(|| last(&["id", "renderer"]))
         .map_or(panel.paren_token, |call| call.paren_token);
     Some(insert_below(
         source,

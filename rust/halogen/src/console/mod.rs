@@ -18,6 +18,8 @@ mod make_cluster;
 #[cfg(feature = "generators")]
 mod make_component;
 #[cfg(feature = "generators")]
+mod make_dashboard;
+#[cfg(feature = "generators")]
 mod make_exporter;
 #[cfg(feature = "generators")]
 mod make_icon_set;

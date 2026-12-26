@@ -17,8 +17,6 @@ pub mod support;
 use support::renderer::Fixture;
 
 /// The templates without placeholders, compiled as the application has them.
-#[path = "../src/console/stubs/dashboard.rs.stub"]
-mod dashboard;
 #[path = "../src/console/stubs/policy.admin.verified.rs.stub"]
 mod policy;
 
@@ -355,7 +353,7 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take, and
 /// with each option that writes other templates.
-const GENERATORS: [&str; 35] = [
+const GENERATORS: [&str; 37] = [
     "make:halogen-resource --model User --view --simple -F",
     "make:halogen-resource --model User -F",
     "make:halogen-exporter --model User -F",
@@ -368,6 +366,8 @@ const GENERATORS: [&str; 35] = [
     "make:halogen-page Usage --read-only -F",
     "make:halogen-page Calendar --custom -F",
     "make:halogen-page Agenda --custom --element -F",
+    "make:halogen-dashboard Home --home -F",
+    "make:halogen-dashboard Sales -F",
     "make:halogen-widget SalesOverview -F",
     "make:halogen-widget SalesChart --chart -F",
     "make:halogen-widget UsersOverview --model User -F",
@@ -501,10 +501,4 @@ async fn the_installed_policy_lets_verified_users_in_locally_and_in_tests() {
     for env in ["production", "staging"] {
         assert!(!lets_in(env, &verified).await, "{env}");
     }
-}
-
-#[test]
-fn the_installed_dashboard_has_no_widget_yet() {
-    let widgets = <dashboard::AdminDashboard as halogen::Dashboard>::widgets(halogen::widgets::Widgets::new());
-    assert!(widgets.into_vec().is_empty());
 }

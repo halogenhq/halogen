@@ -3,7 +3,7 @@
 use super::user::{unset_columns, user_command};
 use super::*;
 use crate::Renderer;
-use crate::console::model::Crate;
+use crate::console::model::{Crate, Model};
 use crate::console::scratch::Scratch;
 use crate::renderer::fixture::Fixture;
 
@@ -121,11 +121,8 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
             .contains(".renderer::<support::renderer::Fixture>()")
     );
     assert_eq!(project.read(RESOURCES), "");
-    // The dashboard, which `make:halogen-widget` adds its widgets to.
-    assert_eq!(
-        project.read(DASHBOARD),
-        project.project().render("dashboard.rs.stub", &[])
-    );
+    // The panel's own home shows until the application has a dashboard.
+    assert!(!project.exists("src/admin/dashboard.rs"));
     assert_eq!(
         project.read(PANEL_TEST),
         project.project().render("panel.test.rs.stub", &[])
@@ -260,6 +257,22 @@ fn prints_what_it_cannot_add() {
     assert!(snippets.contains(&"pub mod admin;"));
     assert!(snippets.contains(&"pub mod policies;"));
     assert!(has_snippet(&notes, "providers.add(admin::panel());"), "{notes:?}");
+}
+
+#[test]
+fn the_next_steps_lead_to_a_login() {
+    let project = skeleton();
+    install(&project, Options::default());
+    assert_eq!(
+        next_steps(&project.project(), "http://localhost:8000/"),
+        "Your panel is ready. Next:\n\n  1. laravel migrate\n  2. laravel make:halogen-user --verified\n  \
+         3. laravel dev\n\nThen open http://localhost:8000/admin\n\
+         Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
+    );
+
+    let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
+    project.write(USER_MODEL, &unverified);
+    assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
 }
 
 #[test]

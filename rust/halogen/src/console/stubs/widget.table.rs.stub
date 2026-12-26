@@ -1,9 +1,6 @@
-use halogen::widgets::{Context, TableWidget, Widget};
+{{ imports }}
 
-use crate::admin::resources::{{ resource }};
-use crate::models::User;
-
-/// The records of `{{ resource }}` in its own table, read-only, for the users it lets list them.
+/// The {{ order }}records of `{{ resource }}` that the user may list.
 #[derive(Widget)]
 pub struct {{ widget }};
 
@@ -15,6 +12,6 @@ impl Widget for {{ widget }} {
     const HEADING: Option<&'static str> = Some("{{ label }}");
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<{{ resource }}>> {
-        Ok(TableWidget::new())
+        Ok(TableWidget::new(){{ sort }}.limit(5))
     }
 }

@@ -335,6 +335,25 @@ impl Crate {
             .collect()
     }
 
+    /// The crate's models whose resources a file under `directory` declares, such as `src/admin/`, in the
+    /// order of the resources' names.
+    pub(super) fn resource_models(&self, directory: &str) -> Vec<&str> {
+        let mut models = Vec::new();
+        for resource in self
+            .structs
+            .values()
+            .filter(|declared| declared.file.starts_with(directory))
+        {
+            if let Some(model) = resource.argument("model")
+                && self.find(model).is_some_and(|declared| declared.is_model)
+                && !models.contains(&model)
+            {
+                models.push(model);
+            }
+        }
+        models
+    }
+
     /// The enum `name` of the crate, whose variants hold nothing.
     pub(super) fn find_enum(&self, name: &str) -> Option<&Enum> {
         self.enums.get(name)
