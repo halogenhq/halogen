@@ -6,12 +6,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem};
+use super::select::{as_text, cards_problem, labelled, options_problem};
 use crate::form::{Field, FormValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::options::{EnumColumn, enum_options};
-use crate::schema::{self, GridDirection, Responsive, SelectOption};
+use crate::options::{EnumColumn, HasIcon, enum_options};
+use crate::schema::{self, GridDirection, Icon, Responsive, SelectOption};
 
 /// A choice of one option among radio buttons, bound to a column of type `V` that a form can write
 /// (see [`FormValue`]) and that serializes. Unlike a [`Select`](super::select::Select), it shows
@@ -37,6 +37,8 @@ struct RadioSpec {
     // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
     descriptions: BTreeMap<String, Label>,
+    cards: bool,
+    icons: BTreeMap<String, Icon>,
     boolean: bool,
     inline: bool,
     columns: Responsive<u8>,
@@ -50,6 +52,7 @@ impl<M, V> std::fmt::Debug for Radio<M, V> {
             .debug_struct("Radio")
             .field("boolean", &self.spec.boolean)
             .field("inline", &self.spec.inline)
+            .field("cards", &self.spec.cards)
             .finish_non_exhaustive()
     }
 }
@@ -80,6 +83,8 @@ impl<M, V: FormValue> Radio<M, V> {
             fixed: false,
             option_labels: KeyLabels::default(),
             descriptions: BTreeMap::new(),
+            cards: false,
+            icons: BTreeMap::new(),
             boolean: false,
             inline: false,
             columns: Responsive::default(),
@@ -221,15 +226,51 @@ impl<M, V> Radio<M, V> {
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
-        let name = self.spec.field.name();
         for (value, text) in descriptions {
-            let (value, _) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
-                panic!("a description of the `{name}` radio is for a value that isn't a string, a number or a boolean")
-            });
+            let value = self.spec.option_value(value, "a description");
             self.spec.descriptions.insert(value, text.into());
         }
         self.spec.settle_details();
         self
+    }
+
+    /// Draws each option as a card, with its icon, its label and its description. The whole card chooses it, and
+    /// [`columns`](Self::columns) sets cards beside each other.
+    pub fn cards(mut self) -> Self {
+        self.spec.cards = true;
+        self.spec.settle_details();
+        self
+    }
+
+    /// Shows an icon on the [`cards`](Self::cards) of some options, as `(value, icon)` pairs, such as
+    /// `[("express", Icon::Zap)]`, before or after the options. The panel fails to boot when a value
+    /// isn't one of the options, or without `cards`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to a string, a number or a boolean.
+    #[track_caller]
+    pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
+        for (value, icon) in icons {
+            let value = self.spec.option_value(value, "an icon");
+            self.spec.icons.insert(value, icon);
+        }
+        self.spec.settle_details();
+        self
+    }
+
+    /// Shows the icon that each option's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// As [`icons`](Self::icons) does.
+    #[track_caller]
+    pub fn enum_icons(self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        self.icons(V::Enum::icons())
     }
 
     /// Lays the options out in a row, beside each other, rather than stacked.
@@ -277,11 +318,27 @@ impl RadioSpec {
         self.settle_details();
     }
 
+    #[track_caller]
+    fn option_value<O: Serialize>(&self, value: O, what: &str) -> String {
+        let name = self.field.name();
+        serde_json::to_value(value)
+            .ok()
+            .and_then(choice)
+            .map(|(value, _)| value)
+            .unwrap_or_else(|| {
+                panic!("{what} of the `{name}` radio is for a value that isn't a string, a number or a boolean")
+            })
+    }
+
     fn settle_details(&mut self) {
-        let details = [("a description", self.descriptions.keys().collect())];
+        let details = [
+            ("a description", self.descriptions.keys().collect()),
+            ("an icon", self.icons.keys().collect()),
+        ];
         let sources = "`options`, `enum_options` or `boolean`";
         let given = self.fixed || self.boolean;
-        let problem = options_problem(&self.field, given, sources, &self.values(), details);
+        let problem = options_problem(&self.field, given, sources, &self.values(), details)
+            .or_else(|| cards_problem(&self.field, self.cards, &self.icons));
         self.field.set_option_problem(problem);
     }
 
@@ -309,6 +366,8 @@ impl RadioSpec {
                 .iter()
                 .map(|(value, text)| (value.clone(), text.text()))
                 .collect(),
+            cards: self.cards,
+            icons: self.icons.clone(),
             boolean: self.boolean,
             inline: self.inline,
             columns: self.columns,
@@ -393,7 +452,7 @@ mod tests {
             schema["options"],
             json!([{ "value": "public", "label": "Public" }, { "value": "private", "label": "Private" }])
         );
-        for absent in ["descriptions", "boolean", "inline", "nullable"] {
+        for absent in ["descriptions", "cards", "icons", "boolean", "inline", "nullable"] {
             assert!(schema.get(absent).is_none(), "{absent}");
         }
     }
@@ -438,6 +497,22 @@ mod tests {
                 detail: "a description",
                 value: "secret".into(),
             })
+        );
+    }
+
+    #[test]
+    fn cards_draw_the_icons_of_the_options() {
+        let radio = visibility().cards().icons([(Visibility::Private, Icon::Lock)]);
+        let shown = schema(radio);
+        assert_eq!(shown["cards"], true);
+        assert_eq!(shown["icons"], json!({ "private": "lock" }));
+
+        let check = |radio| Form::<Post>::new().components((radio,)).spec.check(&[]);
+        let icons = [(Visibility::Private, Icon::Lock)];
+        assert_eq!(check(visibility().icons(icons).cards()), Ok(()));
+        assert_eq!(
+            check(visibility().icons([(Visibility::Private, Icon::Lock)])),
+            Err(SchemaError::IconsWithoutCards { field: ["visibility"] })
         );
     }
 

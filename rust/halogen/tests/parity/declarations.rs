@@ -790,6 +790,15 @@ fn checkbox_list() -> Vec<Built> {
                 ])
                 .disabled_options_with(|value, offer| value == "print" && offer.user::<Editor>().is_some()),)),
         ),
+        Built::form(
+            Form::<Post>::new()
+                .components((CheckboxList::new(Post::channels)
+                    .options([("web", "Website"), ("newsletter", "Newsletter")])
+                    .descriptions([("newsletter", "Every Friday.")])
+                    .cards()
+                    .icons([("newsletter", Icon::Mail)]),))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -802,17 +811,27 @@ fn seen_form(form: Form<Post>) -> Built {
 }
 
 fn radio() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((
-                Radio::new(Post::status)
-                    .options([("draft", "Draft"), ("published", "Published")])
-                    .descriptions([("draft", "Only staff see it."), ("published", "Everyone sees it.")])
-                    .default("draft"),
-                Radio::new(Post::sponsored).boolean().inline(),
-            ))
-            .to_schema(),
-    )]
+    let status = || {
+        Radio::new(Post::status)
+            .options([("draft", "Draft"), ("published", "Published")])
+            .descriptions([("draft", "Only staff see it."), ("published", "Everyone sees it.")])
+            .default("draft")
+    };
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((status(), Radio::new(Post::sponsored).boolean().inline()))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((status()
+                    .cards()
+                    .icons([("draft", Icon::Pencil), ("published", Icon::Globe)])
+                    .columns(2),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn hidden() -> Vec<Built> {

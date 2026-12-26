@@ -113,6 +113,23 @@ pub mod descriptions {
     }
 }
 
+pub mod cards {
+    use crate::models::{Customer, Newsletter};
+    use halogen::HasDescription;
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components([
+            //#region forms/checkbox-list/cards
+            CheckboxList::new(Customer::newsletters)
+                .enum_options()
+                .descriptions(Newsletter::descriptions())
+                .cards()
+                .enum_icons(),
+            //#endregion forms/checkbox-list/cards
+        ])
+    }
+}
+
 pub mod disabled_options {
     use crate::models::Customer;
     use halogen::form::{CheckboxList, Form};

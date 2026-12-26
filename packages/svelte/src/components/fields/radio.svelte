@@ -6,6 +6,7 @@
     import { ChoiceGrid } from '@/components/fields/grid';
     import { FieldError, FieldSet } from '@/components/ui/field';
     import { RadioGroup } from '@/components/ui/radio-group';
+    import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { booleanOptions } from './boolean-options';
     import RadioOption from './radio-option.svelte';
@@ -26,6 +27,7 @@
             id={`${id}-${index}`}
             {option}
             description={component.descriptions?.[option.value]}
+            card={component.cards ? { icon: component.icons?.[option.value], inline: component.inline } : undefined}
             unavailable={component.disabledOptions?.includes(option.value) ?? false}
             {disabled}
             invalid={!!error}
@@ -44,7 +46,10 @@
         aria-labelledby={`${id}-legend`}
         aria-invalid={!!error}
         aria-describedby={ariaDescribedBy}
-        class={component.inline ? 'flex flex-wrap gap-x-6 gap-y-3' : undefined}
+        class={cn(
+            component.cards && 'gap-3',
+            component.inline && ['flex flex-wrap', !component.cards && 'gap-x-6 gap-y-3'],
+        )}
         onfocusout={onBlur}
     >
         {#if component.columns && !component.inline}

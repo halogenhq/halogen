@@ -9,6 +9,7 @@ import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import RadioOption from '@/components/fields/radio-option.vue';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { RadioGroup } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with no choice has.
@@ -34,6 +35,7 @@ const items = computed(() =>
         unavailable: component.disabledOptions?.includes(option.value) ?? false,
         disabled,
         invalid: !!error,
+        card: component.cards ? { icon: component.icons?.[option.value], inline: component.inline } : undefined,
     })),
 );
 </script>
@@ -50,7 +52,12 @@ const items = computed(() =>
             :aria-labelledby="`${id}-legend`"
             :aria-invalid="!!error"
             :aria-describedby="ariaDescribedBy"
-            :class="component.inline ? 'flex flex-wrap gap-x-6 gap-y-3' : undefined"
+            :class="
+                cn(
+                    component.cards && 'gap-3',
+                    component.inline && ['flex flex-wrap', !component.cards && 'gap-x-6 gap-y-3'],
+                )
+            "
             @value-change="
                 (next: string | null) =>
                     emit('change', next === null ? null : component.boolean ? next === 'true' : next)

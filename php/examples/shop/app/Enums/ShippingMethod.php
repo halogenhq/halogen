@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Halogen\Schema\Icon;
+
 enum ShippingMethod: string
 {
     case Standard = 'standard';
@@ -17,6 +19,16 @@ enum ShippingMethod: string
             self::Standard->value => '3 to 5 business days.',
             self::Express->value => 'The next business day, for orders placed by 2 pm.',
             self::Pickup->value => "The customer collects it from the shop's counter.",
+        ];
+    }
+
+    /** @return array<string, Icon> */
+    public static function icons(): array
+    {
+        return [
+            self::Standard->value => Icon::Truck,
+            self::Express->value => Icon::Zap,
+            self::Pickup->value => Icon::Store,
         ];
     }
 }

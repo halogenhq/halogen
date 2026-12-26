@@ -105,6 +105,23 @@ pub mod descriptions {
     }
 }
 
+pub mod cards {
+    use crate::models::{Order, ShippingMethod};
+    use halogen::HasDescription;
+    use halogen::form::{Form, Radio};
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components([
+            //#region forms/checkbox-list/radio-cards
+            Radio::new(Order::shipping_method)
+                .enum_options()
+                .descriptions(ShippingMethod::descriptions())
+                .cards()
+                .enum_icons(),
+            //#endregion forms/checkbox-list/radio-cards
+        ])
+    }
+}
+
 pub mod disabled_options {
     use crate::models::Order;
     use halogen::form::{Form, Radio};

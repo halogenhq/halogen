@@ -175,6 +175,30 @@ If a label isn't enough, you may show a line of text under each option using the
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/6]{meta='title="app/Admin/CustomerResource.php"'}
 
+## Drawing the options as cards
+
+You may give each option a card of its own using the :rust[`cards`]:go[`Cards`]:php[`cards`] method. The :rust[`enum_icons`]:go[`Icons`]:php[`icons`] method adds an icon to each card:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/cards]{meta='title="src/admin/resources/customers.rs" preview="Three newsletters as cards, each with an icon and a description. New arrivals and Offers are checked."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/cards]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/cards]{meta='title="app/Admin/CustomerResource.php"'}
+
+A click anywhere on a card checks its option or clears it.
+
+:::rust
+The enum must derive `HasIcon`. If your options aren't an enum, pass pairs to the `icons` method instead. An icon needs `cards`, so the panel refuses to start if you leave it out.
+:::
+
+:::go
+Each key is an option's value. If your enum has an `Icon` method, pass its constants to `EnumIcons` instead. An icon needs `Cards`, so the panel refuses to start if you leave it out.
+:::
+
+:::php
+Each key is an option's value. If your enum implements `HasIcon`, `CheckboxList::enum` puts its icons on the cards without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+:::
+
 ## Arranging the options in columns
 
 By default, the options are stacked. You may split them into columns using the :rust[`columns`]:go[`Columns`]:php[`columns`] method:
@@ -281,7 +305,7 @@ Build the list with `Options::make`. It takes labels by value, or options from `
 
 Nobody can add a value that is disabled or that you don't offer, but a record that already holds it may keep it. The server checks this first, then calls the :rust[`check`]:go[`Check`]:php[`check`] method of your type, if you wrote one.
 
-These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions` and `DisabledOptionsFunc`]:php[`options`, `optionGroups`, `descriptions` and `disabledOptionsUsing`] don't apply to them.
+These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions`, `icons` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions`, `Icons` and `DisabledOptionsFunc`]:php[`options`, `optionGroups`, `descriptions`, `icons` and `disabledOptionsUsing`] don't apply to them.
 
 ## Available methods
 
@@ -296,6 +320,8 @@ A checkbox list also has the [methods that all fields share](fields.md).
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the 500-value processing limit. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can check or save. |
 | Details | `descriptions` | `Descriptions` | `descriptions` | Explain each option under its label. |
+| Cards | `cards` | `Cards` | `cards` | Draw each option as a card. |
+| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon on each card. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Split the options into columns. |
 | Fill direction | `grid_direction` | `GridDirection` | `gridDirection` | Fill the columns across or down. |
 | Search | `searchable` | `Searchable` | `searchable` | Filter the options by their label. |

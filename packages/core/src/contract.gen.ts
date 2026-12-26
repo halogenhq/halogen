@@ -8575,6 +8575,10 @@ export type Radio = FieldBase & {
      */
     boolean?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the options are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -8592,6 +8596,12 @@ export type Radio = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * Whether the options are laid out in a row rather than stacked.
      */
@@ -9059,6 +9069,10 @@ export type CheckboxList = FieldBase & {
      */
     bulkToggleable?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the checkboxes are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -9076,6 +9090,12 @@ export type CheckboxList = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * The most options that may be checked. The renderer stops offering more once they are.
      */
