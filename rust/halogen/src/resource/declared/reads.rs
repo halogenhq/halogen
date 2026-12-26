@@ -243,21 +243,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         self.typed.existing_keys(keys)
     }
 
-    fn relationship_options_for<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        values: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
-        Box::pin(async move {
-            self.parts
-                .form
-                .relationship_options_for(user, field, related, values)
-                .await
-        })
-    }
-
     fn relationship_filter_options(&self, relation: &str) -> Option<RecordOptions> {
         self.table().relationship_options(relation, OPTIONS_LIMIT)
     }
@@ -273,14 +258,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
 
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
         self.table().relationship_column_options(column)
-    }
-
-    fn dependent_options<'a>(
-        &'a self,
-        field: &'a str,
-        parent: Value,
-    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
-        Box::pin(self.parts.form.dependent_options(field, parent))
     }
 
     fn related_options<'a>(

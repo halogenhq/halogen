@@ -7,6 +7,8 @@ use serde_json::Value;
 
 use super::ResourceEngine;
 use crate::form::input::to_wire;
+use crate::form::options::operation_of;
+use crate::form::{Field, field_of_page};
 use crate::macro_support::boxed;
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceFacts, parse_key};
@@ -166,7 +168,12 @@ pub(crate) fn related_options<'a>(
     Box::pin(async move {
         let user = engine.viewer().user().ok_or_else(|| laravel::abort(403))?;
         let edit = engine.edit_form();
-        let Some(value) = edit.related_values().find(|value| value.name() == field) else {
+        let plugins = edit
+            .form
+            .fields()
+            .filter(|candidate| candidate.related_value().is_some());
+        let asked = field_of_page(plugins, field, operation_of(key)).and_then(Field::related_value);
+        let Some(value) = asked.or_else(|| edit.related_values().find(|value| value.name() == field)) else {
             return Ok(None);
         };
         let record = match key {

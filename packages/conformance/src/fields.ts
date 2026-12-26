@@ -600,7 +600,7 @@ export function runFields({ mount }: FieldsOptions): void {
             });
 
             it("loads a relationship's records once, from the field's options", async () => {
-                form.answers(({ url }) => (url.endsWith('/fields/title/options') ? options : []));
+                form.answers(({ url }) => (url.includes('/fields/title/options') ? options : []));
                 await form.field({ component: 'CheckboxList', relationship: { titleAttribute: 'name' } }, []);
                 await click(await get('checkbox', 'Published'));
                 expect(await form.written()).toEqual(['published']);
@@ -623,9 +623,7 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(group.getByRole('checkbox', { name: 'Delete' }).getAttribute('aria-disabled')).toBe('true');
                 await click(edit);
                 expect(await form.written()).toEqual(['PostPolicy::update']);
-                expect(form.requests.map(({ url, params }) => [url, params])).toEqual([
-                    ['/admin/posts/fields/title/options', { record: '1' }],
-                ]);
+                expect(form.requests.map(({ url }) => url)).toEqual(['/admin/posts/fields/title/options?record=1']);
             });
         });
 
@@ -827,7 +825,7 @@ export function runFields({ mount }: FieldsOptions): void {
                 await click(button);
                 const cell = await get('gridcell', 'Graduation cap');
                 expect(form.requests[0]).toMatchObject({
-                    url: '/admin/posts/fields/title/options',
+                    url: '/admin/posts/fields/title/options?record=1',
                     params: { page: 1 },
                 });
                 await click(cell);

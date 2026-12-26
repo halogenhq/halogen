@@ -67,9 +67,9 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 				continue
 			}
 			if r.resolved.createForms == nil {
-				r.resolved.createForms = map[string]*resource{}
+				r.resolved.createForms = map[*bind.Form]*resource{}
 			}
-			r.resolved.createForms[input.Field.Column] = creates
+			r.resolved.createForms[input.CreateForm] = creates
 		}
 		for _, list := range r.resolved.lensLists {
 			list.resolved.createForms = r.resolved.createForms
@@ -123,6 +123,28 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 }
 
 func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, error) {
+	return r.selectModalsOf(ctx, r.resolved.inputs)
+}
+
+// selectAsked returns the relationship select that q names, on the page that it names.
+func (r *resource) selectAsked(q *web.Request) (bind.Input, bool) {
+	chooses := func(input bind.Input) bool { return input.Related != nil || input.Morph != nil }
+
+	return bind.InputAt(r.resolved.inputs, q.PathValue("field"), chooses, bind.ShownOn(operationOf(q)))
+}
+
+// selectModalsAsked returns the modals of the select that q names, on the page that it names.
+func (r *resource) selectModalsAsked(q *web.Request) (selectModals, error) {
+	input, ok := r.selectAsked(q)
+	if !ok {
+		return selectModals{}, nil
+	}
+	offered, err := r.selectModalsOf(q, []bind.Input{input})
+
+	return offered[modalsKey(q)], err
+}
+
+func (r *resource) selectModalsOf(ctx context.Context, inputs []bind.Input) (map[string]selectModals, error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
@@ -132,7 +154,7 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 	if !ok {
 		return modals, nil
 	}
-	for _, field := range r.resolved.inputs {
+	for _, field := range inputs {
 		if access.IsLocked(field.Field.Column) {
 			continue
 		}
@@ -175,7 +197,7 @@ func (r *resource) grantSelectModals(ctx context.Context, panel *panel, field, i
 		}
 	}
 	if grant.Any() {
-		modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[column], related), records: input.Records}
+		modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[input.CreateForm], related), records: input.Records}
 	}
 
 	return nil
@@ -201,18 +223,15 @@ func (r *resource) optionOf(record any) (key, title string, err error) {
 }
 
 func (pg *resourcePages) optionFormOf(r *web.Request, creating bool) (*resourcePages, error) {
-	offered, err := pg.resource.selectModals(r)
+	form, err := pg.resource.selectModalsAsked(r)
 	if err != nil {
 		return nil, err
 	}
-	form, ok := offered[modalsKey(r)]
-	related := form.related
+	related, granted := form.related, form.grant.EditOptionForm
 	if creating {
-		ok, related = ok && form.grant.CreateOptionForm, form.creates
-	} else {
-		ok = ok && form.grant.EditOptionForm
+		related, granted = form.creates, form.grant.CreateOptionForm
 	}
-	if !ok {
+	if !granted {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
@@ -376,26 +395,16 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 		return web.Fail(err)
 	}
 	option := schema.SelectOption{Value: key, Label: cmp.Or(title, key)}
-	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), r.URL.Query().Get("parent"), []string{key})
-	if err != nil {
-		return web.Fail(err)
-	}
-	if len(found) > 0 {
-		option = found[0]
+	if input, ok := pg.resource.selectAsked(r); ok {
+		found, err := optionsOf(r, input.OfMorph(r.URL.Query().Get("parent")), []string{key})
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(found) > 0 {
+			option = found[0]
+		}
 	}
 	inertia.Flash(r, "option", option)
 
 	return web.Back()
-}
-
-// fieldOptionLabels labels keys as the select field does, or as its type
-// kind does for a polymorphic relationship's.
-func (r *resource) fieldOptionLabels(ctx context.Context, field, kind string, keys []string) ([]schema.SelectOption, error) {
-	for _, input := range r.resolved.inputs {
-		if input.Field.Column == field {
-			return optionsOf(ctx, input.OfMorph(kind), keys)
-		}
-	}
-
-	return nil, nil
 }

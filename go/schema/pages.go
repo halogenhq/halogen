@@ -844,6 +844,10 @@ type RelationManagerTable struct {
 	// the labels of the records that they choose. A value that the form's rules refuse has none.
 	// Absent for a table without such a filter.
 	FilterForms map[string]FilterForm `json:"filterForms,omitzero"`
+	// FilterIndicators is what the custom filters that the query sets keep, by filter name, as their
+	// `indicators` say: none for a filter without them, whose chip shows its label. Absent when no
+	// filter has any.
+	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`
 	// Groups is the groups of the page's records, in order, when the query groups them.
 	Groups []RecordGroup `json:"groups,omitzero"`
 	// OptionLabels is the labels of the records that the create modal's relationship selects start

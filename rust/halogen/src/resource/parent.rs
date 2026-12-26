@@ -9,6 +9,8 @@ pub struct ParentRecord {
     pub path: String,
     /// The breadcrumbs above the nested resource's pages: the parent's list and the parent record.
     pub breadcrumbs: Vec<schema::Breadcrumb>,
+    /// Whether a relation manager of the parent lists the resource, which leaves the trash to the resource's own list.
+    pub is_managed: bool,
 }
 
 impl std::fmt::Debug for ParentRecord {

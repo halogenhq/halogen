@@ -55,7 +55,6 @@ use Halogen\Schema\AccountDeletionState;
 use Halogen\Schema\ActionItem;
 use Halogen\Schema\AiAccessState;
 use Halogen\Schema\Breadcrumb;
-use Halogen\Schema\Conflict;
 use Halogen\Schema\Dashboard as DashboardSchema;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
@@ -116,7 +115,7 @@ final readonly class PageController
         $version = $isSubmitted && ! $page instanceof OfRecord ? $page->version() : null;
         $mounted = $page->mount();
         if ($isSubmitted && $page instanceof OfRecord) {
-            $version = self::versionOf($mounted);
+            $version = PageForm::versionOf($mounted);
         }
         $fields = $form->fields($this->resource, null);
         $shown = $this->actionSchema->form($this->resource, $fields, null);
@@ -238,20 +237,10 @@ final readonly class PageController
         [$holder, $record] = [$save->resource->parentResource(), $save->resource->parentRecord()];
         try {
             $run = function (FormPage $page) use ($request, $save, $data, $form, $files, $log): array {
-                $version = $request->input('version');
-                $isCompared = is_string($version) && $version !== '';
-                $current = $isCompared && ! $page instanceof OfRecord ? $page->version() : null;
-                $mounted = $page->mount();
-                if ($isCompared && $page instanceof OfRecord) {
-                    $current = self::versionOf($mounted);
-                }
-                if ($current !== null && ! hash_equals($current, $version)) {
-                    $fields = $form->fields($save->resource, null);
-                    throw new StaleRecord(new Conflict(new Map($mounted === null ? [] : $data->shown($fields, $mounted)), $current));
-                }
-                $held = $mounted === null ? [] : InputClass::values($mounted);
                 $fields = $form->fields($save->resource, null);
-                $values = $files->store($save->resource, $fields, $mounted === null ? new NoRecord : NoRecord::holding($held), $save->values);
+                $mounted = $data->current($page, $fields, $request->input('version'));
+                $held = $mounted === null ? [] : InputClass::values($mounted);
+                $values = $files->store($save->resource, $fields, $mounted === null ? new NoRecord : NoRecord::holding($held), $save->values());
                 $input = InputClass::make($page->data(), [...$held, ...$values]);
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
@@ -287,11 +276,6 @@ final readonly class PageController
     }
 
     /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */
-    private static function versionOf(?Input $mounted): string
-    {
-        return substr(hash_hmac('sha256', serialize($mounted === null ? [] : InputClass::values($mounted)), config()->string('app.key')), 0, 16);
-    }
-
     /** @return array<string, mixed> Of a page whose form places it where the user sees it. */
     private function aiAccess(ShownForm $shown, PanelDefinition $panel, Container $container): array
     {

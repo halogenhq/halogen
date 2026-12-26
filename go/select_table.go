@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 
 	"go.laravel.com/web"
@@ -16,11 +15,10 @@ import (
 
 // The user must see the select, be allowed to change it and list the related records, or it is a 403.
 func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
-	offered, err := pg.resource.selectModals(r)
+	modals, err := pg.resource.selectModalsAsked(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	modals := offered[modalsKey(r)]
 	if !modals.grant.TableSelect || modals.records == nil {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -112,7 +110,7 @@ func onlyChoosing(table schema.Table) schema.Table {
 	table.Board, table.Calendar, table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil, nil, nil
 	table.Importer, table.Exporter = nil, nil
 	table.Live, table.PollingInterval, table.PollingToggle, table.Reorderable = nil, nil, nil, nil
-	table.Filters = slices.DeleteFunc(slices.Clone(table.Filters), func(filter schema.Filter) bool { return filter.Component == "TrashedFilter" })
+	table.Filters = withoutTrashedFilters(table.Filters)
 
 	return table
 }

@@ -18,7 +18,7 @@ const { component, field, context } = defineProps<{
 }>();
 const panel = usePanel();
 const path = computed(() => (context.fieldPath ?? '') + component.name);
-const options = computed(() => fieldOptions(context.optionsUrl, path.value));
+const options = computed(() => fieldOptions(context.optionsUrl, path.value, context.recordKey));
 const upload = computed(() =>
     fieldUpload({
         panelPath: panel.value.path,

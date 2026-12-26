@@ -2,18 +2,25 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
 use Halogen\Icons\IconDrawings;
+use Halogen\Schema\Operation;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Room;
 use Halogen\Tests\Fixtures\Newsroom\Series;
+use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -180,6 +187,33 @@ it('narrows the options and the writes by the query of the select, and never pas
         refuses($forge->series, ['issue_id' => $refused->id], ['issue_id']);
     }
     expect(saves($forge->series, ['issue_id' => $reopened->id])->issue_id)->toBe($reopened->id);
+});
+
+it('answers for the field of the page that asks, of two on one column', function () {
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function form(Columns $series): Form
+        {
+            return Form::make([
+                Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Next'))->tableSelect()->hiddenOn(Operation::Edit),
+                Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Last'))->tableSelect()->hiddenOn(Operation::Create),
+                TextInput::make($series->city)->nullable()->hiddenOn(Operation::Edit),
+                Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => self::CITIES)->hiddenOn(Operation::Create),
+            ]);
+        }
+    });
+    [$forge] = newsrooms();
+    [$next, $last] = array_map(fn (string $title): Issue => Issue::query()->create(['publication_id' => $forge->publication->id, 'title' => $title]), ['Next', 'Last']);
+    $fields = '/newsroom/forge/series/fields';
+    $record = "record={$forge->series->id}";
+
+    expect(offeredBy("{$fields}/issue_id/options"))->toBe(asKeys([$next]))
+        ->and(offeredBy("{$fields}/issue_id/options?{$record}"))->toBe(asKeys([$last]));
+    getJson("{$fields}/issue_id/table")->assertJsonPath('options.*.value', asKeys([$next]));
+    getJson("{$fields}/issue_id/table?{$record}")->assertJsonPath('options.*.value', asKeys([$last]));
+    // The create page's field has no options, so the other answers for both pages.
+    expect(offeredBy("{$fields}/city/options"))->toBe(['hanoi', 'hue', 'oslo'])
+        ->and(offeredBy("{$fields}/city/options?{$record}"))->toBe(['hanoi', 'hue', 'oslo']);
 });
 
 it('links what the page sends, with the values of the join table, and tells of the change', function () {

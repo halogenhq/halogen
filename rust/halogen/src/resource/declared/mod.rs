@@ -173,8 +173,26 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
                 slug: format!("{}/{}", parent.path, self.parts.labels.slug),
                 breadcrumbs: parent.breadcrumbs,
             },
-            filtered: self.filtered.clone(),
+            filtered: if parent.is_managed {
+                self.without_trashed_filter()
+            } else {
+                self.filtered.clone()
+            },
             added: self.added.clone(),
+        }))
+    }
+
+    // A nested resource has no lenses.
+    fn without_trashed_filter(&self) -> Option<Arc<Filtered>> {
+        if !self.table().has_trashed_filter() {
+            return self.filtered.clone();
+        }
+        let mut table = self.table().clone();
+        table.remove_trashed_filter();
+        Some(Arc::new(Filtered {
+            table,
+            revisions: Revisions::default(),
+            lenses: Vec::new(),
         }))
     }
 

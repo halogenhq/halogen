@@ -369,7 +369,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
     ) -> BoxFuture<'a, FieldOptions> {
         Box::pin(async move {
             let (_, access) = self.filters.schema_for(user).await?;
-            form_options(panel, user, &self.filters, &access, field, query).await
+            form_options(panel, user, &self.filters, (&access, Operation::Create), field, query).await
         })
     }
 }
