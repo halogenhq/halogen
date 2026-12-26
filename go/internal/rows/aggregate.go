@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
@@ -225,7 +226,7 @@ func DecimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
 // change from that one, none when either has no value or the earlier one is
 // 0.
 func Compared(ctx context.Context, a Aggregate, period schema.StatRange, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
-	spans, err := Spans(period, date.Now(ctx).UTC())
+	spans, err := Spans(period, date.Now(ctx).In(i18n.Timezone(ctx)))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -247,47 +248,44 @@ func Compared(ctx context.Context, a Aggregate, period schema.StatRange, within 
 
 // StatSpans is what a stat's range covers up to now, from its first moment
 // to the moment after its last, and the span that it compares with: the days
-// before its last days, or the same stretch of the month or the year before,
-// which ends on the same day of it, or on its last day when that is earlier,
-// as March 31's ends on February 28.
+// before its last days, or the same stretch of the month, the quarter or the
+// year before, which ends on the same day of it, or on its last day when that
+// is earlier, as March 31's ends on February 28.
 type StatSpans struct {
 	Current, Previous [2]time.Time
-	// Days is how many days each span covers, or the days of the month or the
-	// year so far, today's included.
+	// Days is how many days each span covers, or the days of the month, the
+	// quarter or the year so far, today's included.
 	Days int
 }
 
-// Spans returns what period covers up to now, in UTC.
+// Spans returns what period covers up to now, in UTC. A month, a quarter and
+// a year start at a midnight of now's location.
 func Spans(period schema.StatRange, now time.Time) (StatSpans, error) {
-	now = now.UTC()
-	year, month, day := now.Date()
+	today := date.Of(now)
+	toDate := func(first date.Date, months int) (StatSpans, error) {
+		return StatSpans{
+			Current:  [2]time.Time{first.In(now.Location()).UTC(), now.UTC()},
+			Previous: [2]time.Time{first.AddMonths(-months).In(now.Location()).UTC(), date.AddMonths(now, -months).UTC()},
+			Days:     first.DaysUntil(today) + 1,
+		}, nil
+	}
 	switch period {
 	case schema.StatRangeMonthToDate:
-		start := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-		return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.AddDate(0, -1, 0), monthsBefore(now, 1)}, Days: day}, nil
+		return toDate(date.Date{Year: today.Year, Month: today.Month, Day: 1}, 1)
+	case schema.StatRangeQuarterToDate:
+		return toDate(date.Date{Year: today.Year, Month: today.Month - (today.Month-1)%3, Day: 1}, 3)
 	case schema.StatRangeYearToDate:
-		start := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-		return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.AddDate(-1, 0, 0), monthsBefore(now, 12)}, Days: now.YearDay()}, nil
+		return toDate(date.Date{Year: today.Year, Month: time.January, Day: 1}, 12)
 	}
 	days, ok := period.Days()
 	if !ok {
-		return StatSpans{}, fmt.Errorf("%q isn't a stat's range, such as 30d, mtd or ytd", period)
+		return StatSpans{}, fmt.Errorf("%q isn't a stat's range, such as 30d, mtd, qtd or ytd", period)
 	}
 	window := time.Duration(days) * 24 * time.Hour
-	start := now.Add(-window)
+	end := now.UTC()
+	start := end.Add(-window)
 
-	return StatSpans{Current: [2]time.Time{start, now}, Previous: [2]time.Time{start.Add(-window), start}, Days: days}, nil
-}
-
-// monthsBefore returns at, months earlier, on the same day, or on the last
-// day of its month when that month is shorter, rather than in the next one
-// as time.AddDate normalizes it.
-func monthsBefore(at time.Time, months int) time.Time {
-	year, month, day := at.Date()
-	first := time.Date(year, month-time.Month(months), 1, at.Hour(), at.Minute(), at.Second(), at.Nanosecond(), time.UTC)
-	last := first.AddDate(0, 1, -1).Day()
-
-	return first.AddDate(0, 0, min(day, last)-1)
+	return StatSpans{Current: [2]time.Time{start, end}, Previous: [2]time.Time{start.Add(-window), start}, Days: days}, nil
 }
 
 // Calendar buckets moments by an interval, in UTC, its weeks starting on

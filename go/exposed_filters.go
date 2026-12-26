@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/enums"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -62,8 +63,11 @@ func (e exposed) filterSchema(bound bind.Filter, shown schema.Filter, access fun
 			end += "(?:T[0-9]{2}:[0-9]{2})?"
 		}
 		return map[string]any{
-			"type": "string", "pattern": `^(?:(?:` + end + `)?\.\.(?:` + end + `)?)$`,
-			"description": "The range `from..until`, inclusive, either end of which may be left out.",
+			"anyOf": []any{
+				map[string]any{"type": "string", "enum": enums.Of(reflect.TypeFor[schema.DateRange]())},
+				map[string]any{"type": "string", "pattern": `^(?:(?:` + end + `)?\.\.(?:` + end + `)?)$`},
+			},
+			"description": "A range that moves with today, or the range `from..until`, inclusive, either end of which may be left out.",
 		}, err
 	case "QueryFilter":
 		var query schema.QueryFilter

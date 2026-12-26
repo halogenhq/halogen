@@ -774,3 +774,19 @@ func containsAll(values []string, want ...string) bool {
 
 	return true
 }
+
+func TestADateFilterOpensOnANamedRange(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewDateFilter(&s.PublishedAt).Default(schema.DateRangeLast7Days))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(mustJSON(t, bound.Schema.Filters)); !strings.Contains(got, `"default":"last_7_days"`) {
+		t.Errorf("the filters are %s", got)
+	}
+	probe, s := bind.NewProbe[story]()
+	if _, err := table.New().Filters(table.NewDateFilter(&s.PublishedAt).Default("last_9_days")).BindTable(probe, ""); err == nil {
+		t.Error("a filter opens on a range that the contract lacks")
+	}
+}
