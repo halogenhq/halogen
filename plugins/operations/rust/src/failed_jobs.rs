@@ -1,10 +1,15 @@
-use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, ViewAction};
+use std::marker::PhantomData;
+
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, Fail, Skip, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::{Badge, Color, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, Badge, BulkAction, Color, Icon};
+use laravel::auth::Access;
 use laravel::config::queue::{DatabaseFailedJobs, FailedJobs as Kept};
 use laravel::db::{self, Builder, FromRow, col};
+use laravel::lang;
+use laravel::queue::{self, JobId};
 use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
@@ -23,8 +28,6 @@ pub struct FailedJob {
     pub queue: String,
     pub error: String,
     pub failed_at: Timestamp,
-    /// The command that queues the job again.
-    pub retry: String,
 }
 
 #[derive(FromRow)]
@@ -41,7 +44,6 @@ impl From<Record> for FailedJob {
     fn from(record: Record) -> Self {
         Self {
             job: job_name(&record.payload),
-            retry: format!("queue:retry {}", record.job_id),
             job_id: record.job_id,
             connection: record.connection,
             queue: record.queue,
@@ -174,18 +176,21 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
             TextEntry::new(FailedJob::queue).label("Queue"),
             TextEntry::new(FailedJob::connection).label("Connection"),
             TextEntry::new(FailedJob::failed_at).label("Failed at").date_time(),
-            TextEntry::new(FailedJob::retry).label("Queue it again with").copyable(),
             TextEntry::new(FailedJob::error).label("Error").column_span_full(),
         ))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<ViewAction>().add::<DeleteAction>()
+        actions.add::<ViewAction>().add::<RetryJob<U>>().add::<DeleteAction>()
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<RetryJob<U>>().add::<DeleteAction>()
     }
 
     // After an outage, hundreds of jobs fail at once, and those that aren't worth running again go together.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<DeleteBulkAction>()
+        actions.add::<RetryJobs<U>>().add::<DeleteBulkAction>()
     }
 
     async fn navigation_badge(_user: &U) -> laravel::Result<Option<Badge>> {
@@ -194,6 +199,92 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
         };
         let count = jobs.count().await?;
         Ok((count > 0).then(|| Badge::new(count).color(Color::Danger)))
+    }
+}
+
+enum Retried {
+    Queued,
+    Gone,
+    // Another dispatch holds its unique lock, its batch is cancelled or its connection refuses it.
+    Kept,
+}
+
+async fn retry(job: &FailedJob) -> Retried {
+    let Ok(id) = job.job_id.parse::<JobId>() else {
+        return Retried::Gone;
+    };
+    match queue::retry(id).await {
+        Ok(true) => Retried::Queued,
+        Ok(false) => Retried::Gone,
+        Err(error) => {
+            laravel::report(error);
+            Retried::Kept
+        }
+    }
+}
+
+/// Queues a failed job again on its own connection and queue.
+#[derive(Action)]
+pub struct RetryJob<U>(PhantomData<fn() -> U>);
+
+impl<U: OperationsUser> Action for RetryJob<U> {
+    type Model = FailedJob;
+    type User = U;
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<FailedJob, ()>) -> ActionDefinition<FailedJob, ()> {
+        definition
+            .label("Retry")
+            .icon(Icon::RotateCcw)
+            .requires_confirmation()
+            .modal_description("The job runs again on its own queue, with all its tries.")
+            // In a transaction, Laravel queues the job after the commit, too late to say that it couldn't.
+            .without_database_transactions()
+    }
+
+    async fn authorize(user: &U, _job: &FailedJob) -> laravel::Result<Access> {
+        Ok(OperationsPolicy::manage(user))
+    }
+
+    async fn handle(job: &mut FailedJob, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(match retry(job).await {
+            Retried::Queued => ActionResult::success(lang::get!("The job is queued again.")),
+            Retried::Gone => ActionResult::danger(lang::get!("The job is gone: it was retried or forgotten.")),
+            Retried::Kept => ActionResult::danger(lang::get!(
+                "The job wasn't queued again. Another dispatch may hold its unique lock, and the log has the error."
+            )),
+        })
+    }
+}
+
+/// Queues the selected failed jobs again, as after an outage. One that can't be queued leaves the others to theirs.
+#[derive(Action)]
+pub struct RetryJobs<U>(PhantomData<fn() -> U>);
+
+impl<U: OperationsUser> BulkAction for RetryJobs<U> {
+    type Model = FailedJob;
+    type User = U;
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<FailedJob, ()>) -> ActionDefinition<FailedJob, ()> {
+        definition
+            .label("Retry")
+            .icon(Icon::RotateCcw)
+            .requires_confirmation()
+            .modal_description("Each job runs again on its own queue, with all its tries.")
+            .without_database_transactions()
+    }
+
+    async fn authorize(user: &U, _job: &FailedJob) -> laravel::Result<Access> {
+        Ok(OperationsPolicy::manage(user))
+    }
+
+    async fn handle(job: &mut FailedJob, _user: &U, _input: &()) -> laravel::Result<()> {
+        match retry(job).await {
+            Retried::Queued => Ok(()),
+            Retried::Gone => Err(Skip(lang::get!("Retried or forgotten already")).into()),
+            Retried::Kept => Err(Fail(lang::get!("Not queued again. The log has the error.")).into()),
+        }
     }
 }
 

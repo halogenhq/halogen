@@ -1,8 +1,10 @@
 use crate::i18n::Label;
+use laravel::str::Str;
+
 use crate::schema::names;
 
 /// The names a resource shows for its model, derived from the model's declared name by the contract's
-/// naming rule (`halogen_schema::names`): the records of `BlogPost` are listed at `blog-posts` under
+/// naming rule (`halogen_schema::names`, with the plurals of [`Str::plural`]): the records of `BlogPost` are listed at `blog-posts` under
 /// "Blog Posts", and each is a "blog post". A run of capitals is one word, so `HttpLog` and `HTTPLog`
 /// both list at `http-logs` as "http log": a name with an acronym declares its labels.
 ///
@@ -24,11 +26,11 @@ impl Labels {
     /// The names derived from the model's declared name, such as `BlogPost`.
     pub fn new(model: &str) -> Self {
         let words = names::words(model);
-        Self::derived(names::plural(&words.join("-")), &words.join(" "))
+        Self::derived(plural(&words.join("-")), &words.join(" "))
     }
 
     fn derived(slug: String, model_label: &str) -> Self {
-        let plural_model_label = names::plural(model_label);
+        let plural_model_label = plural(model_label);
         Self {
             slug,
             model_label: model_label.into(),
@@ -60,6 +62,13 @@ impl Labels {
         self.navigation_label = label.into();
         self
     }
+}
+
+// The last word alone, which ends at a space or a dash.
+fn plural(text: &str) -> String {
+    let start = text.rfind([' ', '-']).map_or(0, |index| index + 1);
+    let (stem, word) = text.split_at(start);
+    format!("{stem}{}", word.plural())
 }
 
 #[cfg(test)]

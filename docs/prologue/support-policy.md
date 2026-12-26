@@ -21,7 +21,8 @@ Each minor release of Halogen runs on one minor release of Laravel Rust and Lara
 
 | Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
 |---|---|---|---|---|---|
-| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
+| 0.8 | 0.6 | 0.6 | 13.47 or a later 13 release | Supported | [0.8.0](https://github.com/halogenhq/halogen/tree/v0.8.0/docs) |
+| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Security fixes until January 26, 2027 | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
 | 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
 | 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
 | 0.4 | 0.4 | None | None | Ended | [0.4.1](https://github.com/halogenhq/halogen/tree/v0.4.1/docs/rust) |
@@ -51,7 +52,7 @@ Halogen consists of several packages, which are released together with one versi
 | Laravel Go | `halogenhq.dev/halogen`, which includes the renderers in `react`, `vue` and `svelte` |
 | Laravel PHP | `halogen/halogen`, which includes the renderers `Halogen\React\React`, `Halogen\Vue\Vue` and `Halogen\Svelte\Svelte` |
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
-| Every language | The official plugins, such as Tags. Halogen 0.7 takes their version 0.3 |
+| Every language | The official plugins, such as Tags, from 0.8. Halogen 0.7 takes their version 0.3 |
 
 Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 

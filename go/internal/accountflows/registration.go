@@ -95,11 +95,11 @@ func (a *Accounts) register(r *web.Request) *web.Response {
 		return web.Fail(errors.New("halogen: registration returned no user"))
 	}
 	dispatchUnlogged(r, a.users.Registered(user))
-	if err := a.users.Login(r, user, false); err != nil {
-		return web.Fail(err)
+	dispatch(r, accounts.Registered{Panel: path, Actor: user.AuthIdentifier(), IP: r.IP()})
+	if elsewhere := a.LogIn(r, user, false); elsewhere != nil {
+		return elsewhere
 	}
 	accounts.RecordLogin(r, user)
-	dispatch(r, accounts.Registered{Panel: path, Actor: user.AuthIdentifier(), IP: r.IP()})
 	home := urls.To(r, path)
 	if a.services.Verification {
 		a.services.Verify(r)
