@@ -12,9 +12,9 @@ use Halogen\Http\Catalog;
 use Halogen\I18n\Catalogs;
 use Halogen\PanelDefinition;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Notification as Notifications;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -74,7 +74,7 @@ final readonly class EmailFactor implements BuiltinFactor
         $locale = ($challenge->user instanceof HasLocalePreference ? $challenge->user->preferredLocale() : null) ?? app()->getLocale();
         $catalog = $this->catalogs->of($this->panel, $locale);
         $minutes = (int) ceil($this->settings->codeExpiry / 60);
-        Notifications::send($challenge->user, (new EmailAuthenticationCode($code, $minutes, $catalog->message('mail.sign_in_code.subject'), [
+        app(Dispatcher::class)->send($challenge->user, (new EmailAuthenticationCode($code, $minutes, $catalog->message('mail.sign_in_code.subject'), [
             $catalog->message('mail.sign_in_code.intro', ['app' => $this->panel->brandName ?? config()->string('app.name')]),
             $catalog->choice('mail.sign_in_code.expiry', $minutes),
             $catalog->message('mail.sign_in_code.unexpected'),
