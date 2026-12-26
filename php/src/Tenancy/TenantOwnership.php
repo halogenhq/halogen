@@ -113,6 +113,30 @@ final readonly class TenantOwnership
     }
 
     /**
+     * Whether no two tenants reach one of the resource's records. A store alone knows whose its records are.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function isOfOneTenant(Resource $resource): bool
+    {
+        $tenant = $this->current->get();
+        if ($tenant === null || ! $this->keepsToTenant($resource)) {
+            return false;
+        }
+        $record = new ($resource->model());
+        foreach (self::path($resource, $tenant::class, $this->container->make(PanelResources::class)->all()) as $name) {
+            $relation = $record->{$name}();
+            if ($relation instanceof BelongsToMany) {
+                return false;
+            }
+            /** @var BelongsTo<Model, Model> $relation */
+            $record = $relation->getRelated();
+        }
+
+        return true;
+    }
+
+    /**
      * The relations that lead from a record to its tenant.
      *
      * @param  Resource<*>  $resource

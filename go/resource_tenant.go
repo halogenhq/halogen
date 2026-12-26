@@ -187,6 +187,19 @@ func (r *resource) tenantScope(builder rows.Rows, key any) rows.Rows {
 	return builder.Where(owner.field.Column, "=", key)
 }
 
+// Whether more than one tenant may reach a record of the resource. A store alone knows whose its records are.
+func (r *resource) spansTenants() bool {
+	owner := r.resolved.ownedBy
+	switch {
+	case owner == nil || owner.by == ownedByPivot:
+		return true
+	case owner.by == ownedByParent && r.resolved.ownerParent != nil:
+		return r.resolved.ownerParent.spansTenants()
+	}
+
+	return false
+}
+
 func (r *resource) ownedKeys(key any, column string) *db.Query {
 	return r.tenantScope(r.model.Query(), key).Select(column)
 }
@@ -201,6 +214,7 @@ func (r *resource) ownership() (tenantOwner, bool) {
 
 func (r *resource) ownThrough(parent *resource) {
 	column := r.resolved.ownedBy.relation.OwnerKey
+	r.resolved.ownerParent = parent
 	r.resolved.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
 	for _, list := range r.resolved.lensLists {
 		list.resolved.parentKeys = r.resolved.parentKeys

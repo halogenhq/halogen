@@ -29,6 +29,7 @@ use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Subscription;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +66,7 @@ final class ActivityListing
         private readonly ResourceSchema $schema,
         private readonly SharedPanel $shared,
         private readonly CurrentTenant $tenant,
+        private readonly TenantOwnership $ownership,
         Subscription $subscription,
     ) {
         $places = $actions = [];
@@ -90,6 +92,9 @@ final class ActivityListing
         $table = $resource->listed();
         $asked = ListQuery::read($request, $table);
         $query = $this->reader->query()->where(fn (Builder $query) => $query->whereNull('resource')->orWhereIn('resource', array_map(strval(...), array_keys($this->places))));
+        if ($this->tenant->get() !== null) {
+            $query->where(fn (Builder $query) => $query->where('tenant', $this->tenantKey())->orWhereNull('tenant')->orWhereIn('resource', $this->shared()));
+        }
         foreach ($table->filters as $filter) {
             if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
@@ -117,6 +122,12 @@ final class ActivityListing
             'query' => $asked->toSchema(),
             'can' => new Map,
         ];
+    }
+
+    /** @return list<string> The resources whose records more than one tenant may reach, by their paths. */
+    private function shared(): array
+    {
+        return array_map(strval(...), array_keys(array_filter($this->places, fn (Resource $resource): bool => ! $resource instanceof PageResource && ! $this->ownership->isOfOneTenant($resource))));
     }
 
     /**
@@ -308,17 +319,10 @@ final class ActivityListing
     /** @return array<string, string> */
     private function people(): array
     {
-        $isTenanted = $this->tenant->get() !== null;
-        /** @var list<ActivityLogEntry> $acted */
-        $acted = $this->reader->query()->whereNotNull('user_id')
-            ->when($isTenanted, fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('tenant')->orWhere('tenant', $this->tenantKey())))
-            ->distinct()->get(['user_id', 'tenant'])->all();
-        $users = $this->reader->users($acted);
         $people = [];
-        foreach ($acted as $entry) {
-            $user = $users[$entry->user_id ?? ''] ?? null;
-            if ($user !== null && (! $isTenanted || $entry->tenant !== null || $this->isMember($user))) {
-                $people[(string) $entry->user_id] = $this->shared->user($user)->name;
+        foreach ($this->reader->actors() as $key => $user) {
+            if ($this->tenant->get() === null || $this->isMember($user)) {
+                $people[$key] = $this->shared->user($user)->name;
             }
         }
         asort($people, SORT_NATURAL | SORT_FLAG_CASE);

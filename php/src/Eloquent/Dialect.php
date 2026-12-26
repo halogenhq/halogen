@@ -276,6 +276,20 @@ final class Dialect
     }
 
     /**
+     * The value of a column as text, such as a key to find in a column that keeps the keys of any model.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function text(Builder $query, string $column): Sql
+    {
+        $sql = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+
+        return new Sql(in_array(self::engine($query), ['mysql', 'mariadb'], true) ? "cast({$sql} as char)" : "cast({$sql} as text)");
+    }
+
+    /**
      * The SQL of a column to order by or to compare. The text at a JSON path has a binary collation on MySQL and MariaDB, and
      * takes the connection's as a column of its own would.
      *
