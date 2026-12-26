@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\getJson;
@@ -36,3 +37,11 @@ it('keeps readers\' addresses with the community team', function () {
         ->and(paletteOf(Role::Admin, 'Hanoi'))->toHaveKey('venues')
         ->and(data_get(paletteOf(Role::Admin, 'Rust in production'), 'meetups.details.0.value'))->toBe('The Forge Loft');
 });
+
+it('searches a list in trigram mode through its indexes', function () {
+    DB::enableQueryLog();
+    expect(paletteOf(Role::Moderator, 'anh.nguyen@example.net'))->toHaveKey('subscribers');
+    $searches = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'from "subscribers"') && str_contains($sql, 'ilike'));
+
+    expect($searches)->toHaveCount(1)->each->toContain('immutable_unaccent("subscribers"."email") ilike');
+})->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
