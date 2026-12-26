@@ -63,7 +63,7 @@ pub use crate::resource::engine::finders::{
     find_key, first_record, key_value, record_json, required_columns, route_key, route_key_by_key, route_key_of,
     tree_node,
 };
-pub use crate::resource::engine::global_search::{closest_first, global_searched};
+pub use crate::resource::engine::global_search::{all_results, closest_first, global_searched};
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
 pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow, SaveJoinRow};
 pub use crate::resource::engine::links::{JoinRowValues, LinkFact};

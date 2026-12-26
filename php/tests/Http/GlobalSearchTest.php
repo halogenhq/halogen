@@ -127,6 +127,19 @@ it('keeps the order that a query of the host asks for', function () {
     expect(found('ada'))->toBe(["user {$zed->id}", "user {$byron->id}", "user {$ada->id}"]);
 });
 
+it('leads to every match on a tab that keeps them all, where the list finds the same records', function () {
+    foreach (range(1, 11) as $at) {
+        user(email: "ada{$at}@example.com", name: "Ada Ng {$at}");
+    }
+    actingAs(user('admin', 'reader@example.com', 'Reader'));
+
+    expect(data_get(palette('ada'), '0.allResultsUrl'))->toBe('http://localhost/finder/people?search=ada&tab=all')
+        ->and(data_get(palette('ada ng 1'), '0'))->not->toHaveKey('allResultsUrl')
+        // The list looks for each word.
+        ->and(data_get(palette('ada ng'), '0.results'))->toHaveCount(10)
+        ->and(data_get(palette('ada ng'), '0'))->not->toHaveKey('allResultsUrl');
+});
+
 it('asks nothing of the database for an empty search, and cuts a long one', function () {
     actingAs(user());
     HelpCenter::$searches = [];

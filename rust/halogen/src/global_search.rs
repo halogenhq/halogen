@@ -450,6 +450,7 @@ pub(crate) async fn groups<U: PanelUser>(
                 resource: None,
                 provider: Some(id.to_owned()),
                 label: provider.label().text(),
+                all_results_url: None,
                 results: safe_results(id, results?),
             })),
             Err(_) => {

@@ -187,27 +187,43 @@ pub(super) fn global_search(
         Some(_) => quote!(nested_page_url(page, &parent_route_key(owner)?)?),
         None => quote!(<#resource as ::halogen::ModelResource>::page_url(page)?),
     };
-    let searched = quote! {
-        let records = ::halogen::ModelQuery::new(builder);
-        let records = ::halogen::macro_support::global_searched(
-            model_facts(),
-            records,
-            &table,
-            &global,
-            &columns,
-            search,
-        );
-        let builder = records.await?.downcast::<ResourceModel>();
-        let records = ::halogen::ModelQuery::new(#modify);
-        let records = ::halogen::macro_support::closest_first(
-            model_facts(),
-            records,
-            &table,
-            &global,
-            &columns,
-            search,
-        )?;
-        let builder = records.downcast::<ResourceModel>().limit(global.limit());
+    let searched = |limit: TokenStream| {
+        quote! {
+            let records = ::halogen::ModelQuery::new(builder);
+            let records = ::halogen::macro_support::global_searched(
+                model_facts(),
+                records,
+                &table,
+                &global,
+                &columns,
+                search,
+            );
+            let builder = records.await?.downcast::<ResourceModel>();
+            let records = ::halogen::ModelQuery::new(#modify);
+            let records = ::halogen::macro_support::closest_first(
+                model_facts(),
+                records,
+                &table,
+                &global,
+                &columns,
+                search,
+            )?;
+            let builder = records.downcast::<ResourceModel>().limit(#limit);
+        }
+    };
+    let searched_past_limit = searched(quote!(global.limit() + 1));
+    let searched_to_limit = searched(quote!(global.limit()));
+    let all_results = match nested {
+        Some(_) => quote!(::core::option::Option::None),
+        None => quote! {
+            match ::halogen::macro_support::all_results(&list, &table, &columns, search) {
+                ::core::option::Option::Some(query) if records.len() as u64 > global.limit() => {
+                    let list = <#resource as ::halogen::ModelResource>::page_url(::halogen::ResourcePage::Index)?;
+                    ::core::option::Option::Some(::std::format!("{list}?{query}"))
+                }
+                _ => ::core::option::Option::None,
+            }
+        },
     };
     let body = quote! {
         ::std::boxed::Box::pin(async move {
@@ -217,8 +233,8 @@ pub(super) fn global_search(
             if !::halogen::macro_support::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
-            let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
-            let table = global.table(&table, search);
+            let list = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
+            let table = global.table(&list, search);
             let search = search.text;
             let columns = global.columns_for(&table);
             if columns.is_empty() || table.search_terms(search).is_empty() {
@@ -226,14 +242,14 @@ pub(super) fn global_search(
             }
             let scope = self.current_scope();
             #start
-            #searched
+            #searched_past_limit
             #load_parents
             let records = trace.query(builder.get()).await?;
             let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
             let actions = global.visible_actions(actions, user).await?;
             let pages = resource.facts.record_pages;
             let mut results = ::std::vec::Vec::new();
-            for record in &records {
+            for record in records.iter().take(global.limit() as usize) {
                 #parent_check
                 let page = if pages.edit
                     && allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
@@ -255,6 +271,7 @@ pub(super) fn global_search(
                 resource: ::core::option::Option::Some(::std::string::String::from(slug)),
                 provider: ::core::option::Option::None,
                 label: resource.labels.navigation_label.text(),
+                all_results_url: #all_results,
                 results,
             }))
         })
@@ -304,7 +321,7 @@ pub(super) fn global_search(
                     }
                     let scope = self.current_scope();
                     let builder = scoped(user, scope);
-                    #searched
+                    #searched_to_limit
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {

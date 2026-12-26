@@ -11,6 +11,7 @@
                     {
                         "resource": "subscribers",
                         "label": "Subscribers",
+                        "allResultsUrl": "http://localhost/admin/forge/subscribers?filter%5B%5D=&search=ANH",
                         "results": [
                             { "title": "anh.smith@example.net", "url": "http://localhost/admin/forge/subscribers/481/edit" },
                             { "title": "anh.muller@example.net", "url": "http://localhost/admin/forge/subscribers/461/edit" },
@@ -35,6 +36,7 @@
                     {
                         "resource": "subscribers",
                         "label": "Subscribers",
+                        "allResultsUrl": "http://localhost/admin/forge/subscribers?filter%5B%5D=&search=hu",
                         "results": [
                             { "title": "huong.smith@example.net", "url": "http://localhost/admin/forge/subscribers/487/edit" },
                             { "title": "huong.muller@example.net", "url": "http://localhost/admin/forge/subscribers/467/edit" },

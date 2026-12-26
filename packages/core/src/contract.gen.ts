@@ -6153,6 +6153,11 @@ export interface GlobalSearchResultDetail {
  */
 export interface GlobalSearchResultGroup {
     /**
+     * The URL of the resource's list with the same search, on a tab and with filters that hide none of its records.
+     * Absent when `results` has every match, and for a list that searches other columns or in another way.
+     */
+    allResultsUrl?: string;
+    /**
      * The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
      * provider's label.
      */

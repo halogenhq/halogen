@@ -1432,6 +1432,10 @@
         "GlobalSearchResultGroup": {
             "description": "The results of one place that a global search looked in: the records of a resource, under its\nnavigation label, or the results of a global search provider, under its label. A group names the\none or the other.",
             "properties": {
+                "allResultsUrl": {
+                    "description": "The URL of the resource's list with the same search, on a tab and with filters that hide none of its records.\nAbsent when `results` has every match, and for a list that searches other columns or in another way.",
+                    "type": "string"
+                },
                 "label": {
                     "description": "The resource's navigation label, as its sidebar item names it, as \"Blog Posts\", or the\nprovider's label.",
                     "type": "string"

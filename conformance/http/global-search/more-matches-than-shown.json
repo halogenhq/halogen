@@ -11,6 +11,7 @@
                     {
                         "resource": "subscribers",
                         "label": "Subscribers",
+                        "allResultsUrl": "http://localhost/admin/forge/subscribers?filter%5B%5D=&search=.nguyen%40example.net",
                         "results": [
                             { "title": "yen.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/20/edit" },
                             { "title": "viet.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/19/edit" },

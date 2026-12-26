@@ -104,6 +104,25 @@ pub fn closest_first(
     Ok(records.order_by(model.key_column().order(Direction::Desc)))
 }
 
+/// The query string that opens the resource's `list` on every record that its global search finds in
+/// `columns` by the words of `table`, or `None` when the list searches other columns or in another way.
+pub fn all_results(
+    list: &TableSpec,
+    table: &TableSpec,
+    columns: &[GlobalSearchColumn],
+    search: &str,
+) -> Option<String> {
+    let mut searched: Vec<String> = list.searchable_columns().into_iter().map(str::to_owned).collect();
+    let mut own: Vec<String> = columns.iter().map(GlobalSearchColumn::table_name).collect();
+    searched.sort_unstable();
+    own.sort_unstable();
+    own.dedup();
+    let finds_alike = searched == own
+        && list.search_terms(search) == table.search_terms(search)
+        && matches!(list.matching_search_mode(), SearchMode::Engine) == asks_engine(table, columns);
+    if finds_alike { list.query_of_all(search) } else { None }
+}
+
 // The condition that one of `columns` holds `phrase` at `place`.
 fn held(
     model: &ModelFacts,
