@@ -10,11 +10,13 @@ export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';
 export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
+export { runLayouts, type LayoutsOptions } from './layouts';
 export { runList, type ListOptions } from './list';
 export { runSelects, type SelectsOptions } from './selects';
 export { runShell, type ShellOptions } from './shell';
 export { runTable, type TableOptions } from './table';
 export { runUploads, type UploadsOptions } from './uploads';
+export { runWidgets, type WidgetsOptions } from './widgets';
 export type { CorpusCase, Message, Query, RoleQuery } from './case.gen';
 export {
     isScene,

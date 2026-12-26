@@ -105,6 +105,8 @@ export function formPage(mount: Mount) {
         // Saves the form, which the server refuses with `errors`.
         async refused(errors: Record<string, string>) {
             const { options } = await save();
+            options.onStart?.({} as never);
+            await settle();
             await options.onError?.(errors, {} as never);
             options.onFinish?.({} as ActiveVisit);
             await settle();
