@@ -1378,8 +1378,11 @@ pub(crate) async fn store_files(
         };
         if let Some(column) = upload.names {
             // The names come from what the record held and from the uploads, never from the input.
-            let held = record.map_or(Value::Null, |record| record[column].clone());
-            values.insert(column.to_owned(), held);
+            values.remove(column);
+            if values.contains_key(field.name()) {
+                let held = record.map_or(Value::Null, |record| record[column].clone());
+                values.insert(column.to_owned(), held);
+            }
         }
         if values.contains_key(field.name()) {
             let base = upload.base().await?;
