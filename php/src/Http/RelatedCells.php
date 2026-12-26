@@ -78,7 +78,7 @@ final readonly class RelatedCells
      * @param  array<int, int|string>  $keys
      * @return array<Model>
      */
-    private function reached(Resource $resource, array $keys): array
+    public function reached(Resource $resource, array $keys): array
     {
         return $resource->scopedQuery()->with($resource->parentResource() === null ? [] : [(string) $resource->resolveParentRelationship()?->name()])->findMany(array_unique($keys))->getDictionary();
     }

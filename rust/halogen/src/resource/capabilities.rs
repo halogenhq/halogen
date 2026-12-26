@@ -21,6 +21,7 @@ use super::{
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
+use crate::RecordLink;
 use crate::ResourcePage;
 use crate::action::run::RunInput;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
@@ -194,6 +195,11 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
+
+    /// What a polymorphic relation's type column holds for the model, such as `post`. None for the rows of a store.
+    fn morph_name(&self) -> Option<&'static str> {
+        None
+    }
 
     /// The attribute that holds a record's route key, which the URLs of its pages carry.
     fn record_route_key_name(&self) -> &'static str;
@@ -899,6 +905,14 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
     /// and by default.
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![None; keys.len()]) })
+    }
+
+    /// For each of `keys`, JSON values of the model's key, what names its record to `user` with the
+    /// URL of the page that they may open, as [`record_links`](crate::record_links) gives it. None
+    /// for a record that [`viewable_records`](Self::viewable_records) doesn't give, and by default.
+    fn viewable_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<RecordLink>>> {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }

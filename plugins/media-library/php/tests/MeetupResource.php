@@ -7,6 +7,7 @@ namespace Halogen\MediaLibrary\Tests;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Ai\AiAccess;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
@@ -31,6 +32,11 @@ final class MeetupResource extends Resource
     public function isScopedToTenant(): bool
     {
         return false;
+    }
+
+    public function recordTitle(Columns $meetup): Column
+    {
+        return $meetup->title;
     }
 
     public function form(Columns $meetup): Form

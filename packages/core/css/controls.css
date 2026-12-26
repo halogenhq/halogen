@@ -36,6 +36,41 @@
             dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50
             dark:aria-invalid:ring-destructive/40;
     }
+
+    /* On a group, such as chips before the input that adds one, it is the frame of the registry's `ComboboxChips`. */
+    .halogen-input[role='group'] {
+        @apply flex h-auto min-h-8 flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent
+            bg-clip-padding px-2.5 py-1 text-sm transition-colors focus-within:border-ring focus-within:ring-3
+            focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-3
+            has-aria-invalid:ring-destructive/20 has-[.halogen-chip]:px-1 dark:bg-input/30
+            dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40;
+    }
+
+    .halogen-input[role='group']:has(> input:disabled) {
+        @apply opacity-50;
+    }
+
+    .halogen-input[role='group'] > input {
+        @apply min-w-16 flex-1 bg-transparent outline-none placeholder:text-muted-foreground max-md:text-base;
+    }
+
+    /* The registry's `ComboboxChip`: the text in a `span`, which cuts it short, then the button that removes the chip. */
+    .halogen-chip {
+        @apply flex h-[calc(--spacing(5.25))] w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-sm
+            bg-muted px-1.5 text-xs font-medium whitespace-nowrap text-foreground has-disabled:pointer-events-none
+            has-disabled:cursor-not-allowed has-disabled:opacity-50 has-[>button]:pe-0;
+    }
+
+    .halogen-chip > span {
+        @apply min-w-0 truncate;
+    }
+
+    .halogen-chip > button {
+        @apply hit-area relative -ms-1 inline-flex size-6 shrink-0 items-center justify-center
+            rounded-[min(var(--radius-md),10px)] border border-transparent opacity-50 transition-all outline-none
+            hover:opacity-100 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50
+            focus-visible:opacity-100 [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0;
+    }
 }
 
 /* A link in the text, which draws no focus of its own as a button, a menu's item or a stretched link does. */

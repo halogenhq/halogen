@@ -190,18 +190,18 @@ func RelationNamed(model reflect.Type, name string) (Relation, error) {
 func (r Relation) MorphType(owner reflect.Type) TypeColumn {
 	switch r.Kind {
 	case "morph_one", "morph_many", "morph_to_many":
-		return TypeColumn{Column: r.Morph + "_type", Name: morphName(owner)}
+		return TypeColumn{Column: r.Morph + "_type", Name: MorphName(owner)}
 	case "morphed_by_many":
-		return TypeColumn{Column: r.Morph + "_type", Name: morphName(r.Related)}
+		return TypeColumn{Column: r.Morph + "_type", Name: MorphName(r.Related)}
 	}
 
 	return TypeColumn{}
 }
 
-// morphName is what a polymorphic relationship's type column holds for a
+// MorphName is what a polymorphic relationship's type column holds for a
 // record of the model t, as Laravel Go's model.MorphName gives it: its
 // MorphName method's name, or its type's name in snake case.
-func morphName(t reflect.Type) string {
+func MorphName(t reflect.Type) string {
 	if named, ok := reflect.New(t).Interface().(interface{ MorphName() string }); ok {
 		return named.MorphName()
 	}
