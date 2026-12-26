@@ -16,6 +16,7 @@
                 "json": {
                     "title": "Rust 1.92 in practice",
                     "excerpt": "What changes when Rust 1.92 meets a real codebase, and what doesn't.",
+                    "cover_licensed": true,
                     "tags": ["2", "7"],
                     "reviewer_id": 1
                 }

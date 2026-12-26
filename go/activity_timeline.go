@@ -94,6 +94,7 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 			return nil, err
 		}
 		shown := timelinePage{scroll: entries.ScrollMetadata()}
+		var named []shownChange
 		for _, stored := range entries.Items() {
 			entry, err := p.activityEntry(ctx, stored, projection, opens)
 			if err != nil {
@@ -108,6 +109,10 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 				entry.RestoredFrom = &source
 			}
 			shown.Data = append(shown.Data, entry)
+			named = append(named, shownChanges(stored.Activity, entry.Changes)...)
+		}
+		if err := projection.name(ctx, named); err != nil {
+			return nil, err
 		}
 		shown.IconNodes = icons.Of(shown.Data)
 
@@ -369,7 +374,20 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 		}
 	}
 
-	return append(activityChanges(fields, old, current, pr.locales), reported...)
+	for _, field := range fields {
+		name := bind.FieldOf(field)
+		if input, ok := bind.InputAt(pr.inputs, name); ok && old[name] != nil && current[name] != nil {
+			old[name], current[name] = inForm(field, input, old[name]), inForm(field, input, current[name])
+		}
+	}
+	shown := activityChanges(fields, old, current, pr.locales)
+	for i := range shown {
+		if _, input, ok := bind.Find(pr.inputs, shown[i].Field); ok && shown[i].Component != nil {
+			shown[i].ItemKeys = itemKeysOf(*shown[i].Component, input, shown[i].Field)
+		}
+	}
+
+	return append(shown, reported...)
 }
 
 // The pages of record that the reader may open, which their policy lets them view.
@@ -440,6 +458,9 @@ func activityChanges(fields []schema.Component, old, current schema.ResourceReco
 			label = name
 		}
 		field := masking(schema.ActivityChange{Field: name, Label: label, Old: old[name], New: current[name], Component: &c})
+		if field.Masked == nil && sameItems(c, field.Old, field.New) {
+			continue
+		}
 		if field.Masked == nil && len(locales) > 0 && string(c.Props["translatable"]) == "true" {
 			shown = append(shown, changesInLocales(field, locales)...)
 			continue

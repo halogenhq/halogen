@@ -375,7 +375,8 @@ func keepEvents(query *ActivityQuery, events []string) {
 
 // Apply the offset only after policy checks: a hidden record must not shorten a page or tell that another follows.
 func (l *activityListing) records(r *web.Request, query ActivityQuery, number, size int64) (schema.Records, schema.RecordURLs, error) {
-	var rows []schema.ResourceRecord
+	var shown []shownRow
+	follows := false
 	links := schema.RecordURLs{}
 	skip := (number - 1) * size
 	var tenant string
@@ -434,10 +435,8 @@ read:
 				skip--
 				continue
 			}
-			if int64(len(rows)) == size {
-				// A visible entry after the page's: NewSimple reads that
-				// another page follows from the row past the page.
-				rows = append(rows, nil)
+			if int64(len(shown)) == size {
+				follows = true
 				break read
 			}
 			var opens openPages
@@ -446,17 +445,21 @@ read:
 					return schema.Records{}, nil, err
 				}
 			}
-			row, err := l.row(r, stored, pr, link, opens)
-			if err != nil {
-				return schema.Records{}, nil, err
-			}
-			rows = append(rows, row)
+			shown = append(shown, shownRow{stored, pr, link, opens})
 			links[stored.id] = link
 		}
 		if len(chunk) < query.Limit {
 			break
 		}
 		query.Before = chunk[len(chunk)-1].id
+	}
+	rows, err := l.rows(r, shown)
+	if err != nil {
+		return schema.Records{}, nil, err
+	}
+	if follows {
+		// NewSimple reads that another page follows from the row past the page.
+		rows = append(rows, nil)
 	}
 	at := r.Page(int(size))
 	at.Number = int(number)
@@ -488,11 +491,43 @@ func (l *activityListing) reach(ctx context.Context, chunk []storedActivity) (ma
 	return reached, nil
 }
 
-func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *activityProjection, link *string, opens openPages) (schema.ResourceRecord, error) {
-	entry, err := l.panel.activityEntry(ctx, stored, pr, opens)
-	if err != nil {
-		return nil, err
+// A shownRow is an entry that the reader sees on the page, with its record's URL and what they may open of it.
+type shownRow struct {
+	stored storedActivity
+	pr     *activityProjection
+	link   *string
+	opens  openPages
+}
+
+func (l *activityListing) rows(ctx context.Context, shown []shownRow) ([]schema.ResourceRecord, error) {
+	entries := make([]schema.ActivityEntry, len(shown))
+	named := map[*activityProjection][]shownChange{}
+	for i, of := range shown {
+		var err error
+		if entries[i], err = l.panel.activityEntry(ctx, of.stored, of.pr, of.opens); err != nil {
+			return nil, err
+		}
+		if of.pr != nil {
+			named[of.pr] = append(named[of.pr], shownChanges(of.stored.Activity, entries[i].Changes)...)
+		}
 	}
+	for pr, changes := range named {
+		if err := pr.name(ctx, changes); err != nil {
+			return nil, err
+		}
+	}
+	rows := make([]schema.ResourceRecord, len(shown))
+	for i, of := range shown {
+		var err error
+		if rows[i], err = l.row(ctx, of.stored, entries[i], of.link); err != nil {
+			return nil, err
+		}
+	}
+
+	return rows, nil
+}
+
+func (l *activityListing) row(ctx context.Context, stored storedActivity, entry schema.ActivityEntry, link *string) (schema.ResourceRecord, error) {
 	if ran, ok := l.actions[stored.Event]; ok && stored.Resource == "" {
 		entry.Label = l.panel.runLabel(ctx, stored.Event, ran)
 	}
