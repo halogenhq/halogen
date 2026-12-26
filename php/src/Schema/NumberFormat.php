@@ -12,5 +12,6 @@ final readonly class NumberFormat extends WireObject
         public int|Absent $decimalPlaces = Absent::Property,
         public int|Absent $divideBy = Absent::Property,
         public string|Absent $locale = Absent::Property,
+        public bool|Absent $minorUnits = Absent::Property,
     ) {}
 }

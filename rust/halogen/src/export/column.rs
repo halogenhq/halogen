@@ -669,18 +669,24 @@ impl Format {
         separator: &str,
         currency: Option<&str>,
     ) -> String {
-        let divided = column
-            .numeric
-            .as_ref()
-            .and_then(|numeric| numeric.divide_by)
-            .and_then(|by| {
-                let amount = match value {
-                    Value::Number(number) => number.as_f64(),
-                    Value::String(text) => text.parse::<f64>().ok(),
-                    _ => None,
-                }?;
-                serde_json::Number::from_f64(amount / f64::from(by)).map(Value::Number)
-            });
+        let numeric = column.numeric.as_ref();
+        let minor = numeric.filter(|numeric| numeric.minor_units).and_then(|numeric| {
+            let code = currency.or(numeric.currency.as_deref())?;
+            Some(crate::codes::minor_units(code))
+        });
+        let divisor = match minor {
+            Some(digits) => Some(10_f64.powi(digits.into())),
+            None => numeric.and_then(|numeric| numeric.divide_by).map(f64::from),
+        };
+        let places = numeric.and_then(|numeric| numeric.decimal_places).or(minor);
+        let divided = divisor.and_then(|by| {
+            let amount = match value {
+                Value::Number(number) => number.as_f64(),
+                Value::String(text) => text.parse::<f64>().ok(),
+                _ => None,
+            }?;
+            serde_json::Number::from_f64(amount / by).map(Value::Number)
+        });
         let value = divided.as_ref().unwrap_or(value);
         let instant = || match value {
             Value::String(text) if column.format.is_some() => text.parse::<Timestamp>().ok(),
@@ -689,10 +695,7 @@ impl Format {
         let label = column.labels.iter().find(|label| label.value == *value);
         let text = match label {
             Some(label) => label.label.clone(),
-            None => match (
-                value,
-                column.numeric.as_ref().and_then(|numeric| numeric.decimal_places),
-            ) {
+            None => match (value, places) {
                 (Value::Number(number), Some(places)) => fixed(number, places),
                 (value, _) => match instant() {
                     Some(at) => at.display_with_offset(zone.to_offset(at)).to_string(),
@@ -806,6 +809,19 @@ mod tests {
         assert_eq!(header(&sheet), "\u{feff}Rating\r\n");
         assert_eq!(row(&sheet, &json!({ "rating": 500 })), "500 JPY\r\n");
         assert_eq!(row(&sheet, &json!({ "rating": null })), "\r\n");
+    }
+
+    #[test]
+    fn an_amount_in_minor_units_is_divided_by_its_own_currencys() {
+        let cell = |currency: Option<&'static str>| {
+            let own = move |_: &Post| currency.map(str::to_owned);
+            let table = Table::<Post>::new().columns([TextColumn::new(Post::RATING).money_with(own).minor_units()]);
+            row(&sheet(table, Vec::<ExportColumn<Post>>::new()), &json!({ "rating": 500 }))
+        };
+        assert_eq!(cell(Some("USD")), "5.00 USD\r\n");
+        assert_eq!(cell(Some("JPY")), "500 JPY\r\n");
+        assert_eq!(cell(Some("KWD")), "0.500 KWD\r\n");
+        assert_eq!(cell(None), "500\r\n");
     }
 
     #[test]

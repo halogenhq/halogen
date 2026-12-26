@@ -12609,6 +12609,10 @@ export interface NumberFormat {
      * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
      */
     locale?: string;
+    /**
+     * Whether the value counts the minor unit of its currency, as an amount stored in cents: it is divided by what ISO 4217 gives that currency, 100 for `USD`, 1 for `JPY` and 1000 for `KWD`, and shows with as many digits unless `decimalPlaces` says otherwise. A value without a currency shows as it is. It takes no `divideBy`.
+     */
+    minorUnits?: boolean;
 }
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.

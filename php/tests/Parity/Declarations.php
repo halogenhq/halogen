@@ -830,6 +830,11 @@ final class Declarations
                 TextColumn::make($post->fee)->moneyUsing(fn (): string => 'JPY'),
                 TextColumn::make($post->reading_time)->label('Deposit')->money('EUR')->moneyUsing(fn (): null => null),
             ])],
+            'minor-units' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::make($post->fee)->moneyUsing(fn (): string => 'JPY')->minorUnits(),
+                TextColumn::make($post->reading_time)->label('Deposit')->money('EUR')->minorUnits(),
+            ])],
             'sparkline-column' => [self::columns(fn (Columns $post): array => [
                 TextColumn::make($post->title),
                 SparklineColumn::trend($post->comments->created_at)->per(Interval::Week)->label('Comments per week')->color(Color::Info)->placeholder('No comments'),
