@@ -30,7 +30,7 @@ final readonly class PanelValidator
     {
         $validator = $this->factory->make($data, $rules, $messages, $attributes);
         if ($validator instanceof LaravelValidator) {
-            $validator->setTranslator(new PanelTranslator($validator->getTranslator(), Catalog::current()));
+            $validator->setTranslator(new PanelTranslator($validator->getTranslator()));
         }
 
         return $validator;

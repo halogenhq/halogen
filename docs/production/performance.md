@@ -150,7 +150,12 @@ Widgets load after the page by default. If one is quick to read, send it with th
 :::php
 PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release, such as the list of resources and pages that the panel [discovers](../panels/index.md#adding-pages-to-a-panel). Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
 
-Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request. [Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory. The panel runs on it without a change.
+Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request.
+
+[Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory between requests. The panel runs on it without a change. Since a worker lives through many requests, memory can build up before PHP clears it. Two settings of Octane limit this:
+
+- The `CollectGarbage` listener makes PHP clear that memory once the worker uses more megabytes than the `garbage` option allows, which is 50 by default. Octane's `config/octane.php` lists it under `OperationReleased` as a comment, so uncomment it to turn it on.
+- Octane restarts a worker after 500 requests. To change this number, use `php artisan octane:start --max-requests=250`.
 :::
 
 :rust[Browsers]:go[Browsers]:php[With the [right headers](deployment.md#using-a-cdn), browsers] keep the panel's scripts and fonts for a year. This applies to a file whose address changes with its content, through its name or an `id` at the end. For any other file, the browser asks each time whether it has changed.
