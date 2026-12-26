@@ -5,35 +5,34 @@ use serde_json::{Map, Value};
 use super::{Answer, Key, Refusal, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::records::{ListQuery, MAX_PER_PAGE};
+use crate::records::{ListQuery, ListedRecord, MAX_PER_PAGE};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// A tab from describe-resources, by name.
+    /// A tab, by name.
     tab: Option<String>,
-    /// A lens from describe-resources, by name, in place of a tab.
+    /// A lens, by name, in place of a tab.
     lens: Option<String>,
     /// Words that each record matches.
     #[schemars(length(max = 1000))]
     search: Option<String>,
-    /// Values by filter name, following the schemas in describe-resources.
+    /// Values by filter name, as describe-resources gives their schemas.
     #[serde(default)]
     filters: Map<String, Value>,
-    /// Comma-separated columns. Prefix a column with `-` for descending order.
+    /// Comma-separated columns, each after a - for descending order.
     sort: Option<String>,
-    /// A group name. Prefix it with `-` for descending order.
+    /// A group, by name, after a - for descending order.
     group: Option<String>,
-    /// Include column summaries.
+    /// Include the columns' summaries.
     #[serde(default)]
     summaries: bool,
     #[schemars(range(min = 1, max = MAX_PER_PAGE))]
     per_page: Option<u64>,
-    /// The previous page's `next` value. Omit the other list options.
+    /// The previous page's next value. Omit the other list options.
     cursor: Option<String>,
 }
 
@@ -50,6 +49,13 @@ pub(super) struct Output {
     groups: Option<Value>,
     #[schemars(with = "Option<Map<String, Value>>")]
     summaries: Option<Value>,
+}
+
+#[derive(Serialize)]
+struct Listed {
+    #[serde(flatten)]
+    record: ListedRecord,
+    url: Option<String>,
 }
 
 pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
@@ -70,10 +76,12 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
             cursor: arguments.cursor,
         })
         .await?;
+    let keys: Vec<String> = page.records.iter().map(|record| record.key.clone()).collect();
     let records = page
         .records
         .into_iter()
-        .map(|record| Ok(truncated(serde_json::to_value(record)?)))
+        .zip(toolbox.pages(&*resource, &keys).await?)
+        .map(|(record, url)| Ok(truncated(serde_json::to_value(Listed { record, url })?)))
         .collect::<laravel::Result<_>>()?;
     let groups = value(page.groups)?;
     let summaries = value(page.summaries)?;

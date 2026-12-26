@@ -487,6 +487,9 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// value alone tells.
     fn unread_filters(&self, answer: &TableAnswer, query: &TableQuery) -> Vec<String>;
 
+    /// Each filter of a relationship that the table declares, by name, with the model of the records that it offers.
+    fn filter_models(&self) -> Vec<(&'static str, TypeId)>;
+
     /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
     /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see
     /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
@@ -734,6 +737,9 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
+    /// The names of the filters of `query` whose value the list of `user` doesn't read, which a page ignores.
+    fn unread_filters<'a>(&'a self, user: &'a U, query: &'a TableQuery) -> BoxFuture<'a, Vec<String>>;
+
     /// The neighbours of the record whose key is `key`, the model's, in the list that `query` selects, for `user`
     /// or a guest: the nearest before and after it in the list's order whose View page, or edit page for an
     /// [`Operation::Edit`], the policy lets them open, and its place in the list, counted up to the table's
@@ -928,6 +934,9 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
+
+    /// [`record_links`](Self::record_links) of the records whose route keys are `keys`.
+    fn page_links<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<Option<String>>>;
 
     /// For each of `keys`, JSON values of the model's key, the URL that answers a peek at its record,
     /// which [`viewable_records`](Self::viewable_records) gives `user`. None for any other, and by

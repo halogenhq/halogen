@@ -300,8 +300,9 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
         Box::pin(async move {
             let user = member(self.user)?;
             let mut asked = SourceQuery::new(table, <R::Model as Row>::KEY, query);
-            if let Some(limit) = narrowing.limit() {
-                (asked.page, asked.per_page) = (1, limit);
+            match narrowing.limit() {
+                Some(limit) => (asked.page, asked.per_page) = (1, limit),
+                None => asked.per_page = narrowing.per_page(table, query.per_page),
             }
             let store = laravel::resolve::<R::Store>().await?;
             let page = store.records(&asked, user).await?;
@@ -320,6 +321,7 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
                     per_page: asked.per_page,
                 },
                 search_capped: false,
+                count: None,
                 groups: None,
                 page_summaries,
                 all_summaries,

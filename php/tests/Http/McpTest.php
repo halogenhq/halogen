@@ -139,12 +139,9 @@ it('leaves a token in the tenants that it names', function () {
 
 it('goes on from a page with the cursor that its caller got', function () {
     $desk = new Desk;
-    foreach (['Closures', ...array_map(fn (int $number): string => "Borrowing {$number}", range(1, 9))] as $title) {
-        Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => $title]);
-    }
+    Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => 'Closures']);
     $token = WireTestCase::token($desk->ada);
-    // The table offers no smaller page.
-    $first = tool($token, 'list-records', ['resource' => 'articles', 'per_page' => 1, 'sort' => 'title'])->assertJsonCount(10, 'result.structuredContent.records')->assertJsonPath('result.structuredContent.records.0.title', 'Borrowing');
+    $first = tool($token, 'list-records', ['resource' => 'articles', 'per_page' => 1, 'sort' => 'title'])->assertJsonPath('result.structuredContent.records.*.title', ['Borrowing'])->assertJsonPath('result.structuredContent.count', 2);
     $next = ['resource' => 'articles', 'cursor' => $first->json('result.structuredContent.next')];
 
     tool($token, 'list-records', $next)->assertJsonPath('result.structuredContent.records.*.title', ['Closures']);
@@ -350,8 +347,8 @@ it('searches what the caller reads, and nothing that a resource withholds', func
     $search = fn (string $token, string $query): mixed => tool($token, 'search-records', ['query' => $query])->assertOk()->json('result.structuredContent.results');
 
     expect($search($token, 'borrow'))->toEqual([
-        ['resource' => 'articles', 'key' => (string) $desk->article->id, 'title' => 'Borrowing', 'details' => ['Section' => 'news']],
-        ['resource' => 'series', 'key' => '1', 'title' => 'Borrowed', 'details' => []],
+        ['resource' => 'articles', 'key' => (string) $desk->article->id, 'title' => 'Borrowing', 'details' => ['Section' => 'news'], 'url' => "http://localhost/wire/forge/articles/{$desk->article->id}/edit"],
+        ['resource' => 'series', 'key' => '1', 'title' => 'Borrowed', 'details' => [], 'url' => 'http://localhost/wire/forge/series/1/edit'],
     ])
         ->and($search($token, 'film'))->toBe([])
         ->and($search($token, 'lending'))->toBe([])

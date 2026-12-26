@@ -11,6 +11,7 @@ import (
 
 	compiled "shop/docs/extending/themes/compiled"
 	layered "shop/docs/extending/themes/layered"
+	own "shop/docs/extending/themes/own"
 	"shop/tests"
 )
 
@@ -28,4 +29,8 @@ func TestAPanelLinksItsThemeModuleAfterTheRenderersStylesheet(t *testing.T) {
 
 func TestThePanelTakesAThemeThatTheApplicationCompiles(t *testing.T) {
 	halogentest.AssertPanelBoots(t, compiled.Panel())
+}
+
+func TestThePanelTakesAStylesheetOfTheApplication(t *testing.T) {
+	halogentest.AssertPanelBoots(t, own.Panel())
 }

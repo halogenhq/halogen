@@ -1,5 +1,5 @@
-//! What the `visible_for` of a field in a filter's form hides: the field in the list's schema, and its value wherever
-//! the list is read, its indicators and the API among them, which The Forge's own filter has none of.
+//! What the `visible_for` of a field in a filter's form hides: the field in the list's schema, and its value in the list
+//! and its indicators, which The Forge's own filter has none of. The API refuses it.
 
 use app::models::{Post, PostPolicy, Role, User};
 use halogen::api::ApiAccess;
@@ -11,6 +11,7 @@ use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::support::{draft, forge, staff};
 
@@ -104,9 +105,22 @@ async fn a_filter_leaves_out_the_fields_that_its_user_may_not_see(app: Applicati
     }
 
     let api = app.halogen().tenant(&forge).api(&editor);
-    let path = "/payments?filter%5Bpaid%5D%5Bleast%5D=999999999";
-    let listed = api.request(Method::GET, path).await;
-    listed.assert_ok();
-    assert_eq!(listed.json()["data"].as_array().map(Vec::len), Some(2));
+    let by_title = "filter%5Bpaid%5D%5Btitle%5D=Field%20notes%20from%20Hoi%20An";
+    api.request(Method::GET, &format!("/payments?{by_title}"))
+        .await
+        .assert_ok();
+    // A script hears the same of the fee as of a field that the filter doesn't have.
+    for field in ["least", "nothing"] {
+        let sent = format!("/payments?filter%5Bpaid%5D%5B{field}%5D=999999999");
+        for path in [sent.clone(), format!("{sent}&{by_title}")] {
+            let refused = api.request(Method::GET, &path).await;
+            refused.assert_unprocessable();
+            assert_eq!(
+                refused.json()["errors"],
+                json!([{ "detail": "`filter[paid]`: The filter `paid` doesn't take this value." }]),
+                "{path}"
+            );
+        }
+    }
     Ok(())
 }

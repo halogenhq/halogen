@@ -194,7 +194,7 @@ it('groups and sums up what a program asks it to', function () {
     $token = WireTestCase::token($desk->ada);
 
     shelfOf($token)->assertOk()->assertJsonPath('data.*.title', ['Allotments', 'Borrowing'])->assertJsonMissingPath('groups')->assertJsonMissingPath('summaries');
-    $page = shelfOf($token, ['group' => '-section', 'summaries' => 'true', 'per_page' => 1])->assertOk();
+    $page = shelfOf($token, ['group' => '-section', 'summaries' => 'true', 'per_page' => 2])->assertOk();
     $page->assertJsonPath('data.*.title', ['Allotments', 'Borrowing'])->assertJsonPath('groups.0.key', 'news')->assertJsonPath('groups.0.count', 2)
         ->assertJsonPath('groups.0.summaries.title.count', 2)->assertJsonPath('summaries.all.title.count', 3)->assertJsonPath('summaries.page.title.count', 2);
     shelfOf($token, ['group' => 'section'])->assertJsonMissingPath('groups.0.summaries')->assertJsonMissingPath('summaries');

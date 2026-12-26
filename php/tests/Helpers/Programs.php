@@ -60,6 +60,15 @@ function membersOf(mixed $document, string|int ...$path): array
     return is_array($part) ? array_map(strval(...), array_keys($part)) : [];
 }
 
+/** @return list<object{tools: list<string>, instructions: string, widgets: list<string>, tool: object{description: string, parameters: object}}> */
+function assistantCases(string $file): array
+{
+    /** @var object{cases: list<object{tools: list<string>, instructions: string, widgets: list<string>, tool: object{description: string, parameters: object}}>} $shared */
+    $shared = json_decode((string) file_get_contents(dirname(__DIR__, 3)."/conformance/assistant/{$file}.json"), flags: JSON_THROW_ON_ERROR);
+
+    return $shared->cases;
+}
+
 /** @param array<string, string> $changes */
 function authorizeUrl(string $client, array $changes = []): string
 {

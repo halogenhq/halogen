@@ -78,6 +78,35 @@ func (t *Table) Unread(ctx context.Context, rawQuery string) ([]string, error) {
 	return unread, nil
 }
 
+// UnreadByProgram returns what [Table.Unread] does, with the filters that set
+// a form's field which the user may not. A page leaves such a field out, and a
+// program hears the same of it as of a field that the form doesn't have.
+func (t *Table) UnreadByProgram(ctx context.Context, rawQuery string) ([]string, error) {
+	unread, err := t.Unread(ctx, rawQuery)
+	if err != nil {
+		return nil, err
+	}
+	for name, value := range ParseQuery(rawQuery, t).Filters {
+		filter, ok := t.filterNamed(name)
+		if !ok || filter.Inputs == nil || slices.Contains(unread, "filters."+name) {
+			continue
+		}
+		access, err := ResolveAccess(ctx, filter.Inputs)
+		if err != nil {
+			return nil, err
+		}
+		for field := range value.Fields {
+			if access.IsLocked(field) {
+				unread = append(unread, "filters."+name)
+				break
+			}
+		}
+	}
+	slices.Sort(unread)
+
+	return unread, nil
+}
+
 // Kept returns query without what the table doesn't read of it, so that a page
 // whose query a run on every match sends back shows the records that it takes.
 // The filters whose options a host's function finds stay, since only a run

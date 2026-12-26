@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\Tools;
 
+use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
@@ -98,14 +99,21 @@ final readonly class FieldSchemas
         return $this->object($fields, ShownComponents::in(array_map(fn (Field $field) => $field->toSchema(), $fields), self::names($fields)), true, Operation::Create);
     }
 
-    /** @return JsonSchema Of the list's filters by name. */
-    public function filters(ListTable $table): array
+    /**
+     * @param  (Closure(class-string<Model>): (string|null))|null  $resourceOf  The resource whose records' keys a model's are, where the program reads it.
+     * @return JsonSchema Of the list's filters by name.
+     */
+    public function filters(ListTable $table, ?Closure $resourceOf = null): array
     {
         $schemas = [];
         foreach ($table->filters as $filter) {
-            $schema = $this->filter($filter, $filter->toSchema());
+            $shown = $filter->toSchema();
+            $schema = $this->filter($filter, $shown);
             if ($schema !== null) {
-                $schemas[$filter->name] = [...$schema, 'title' => $filter->label];
+                $related = $shown instanceof SelectFilter && $filter->column instanceof RelatedColumn && $filter->column->keyName() === $filter->column->holder()->getRouteKeyName()
+                    ? $resourceOf?->__invoke($filter->column->holder()::class)
+                    : null;
+                $schemas[$filter->name] = [...$schema, 'title' => $filter->label, ...($related === null ? [] : ['description' => "The key of a `{$related}` record."])];
             }
         }
 
