@@ -6,6 +6,7 @@ namespace App\Admin\RelationManagers;
 
 use App\Admin\Actions\Approve;
 use App\Admin\Actions\MarkAsSpam;
+use App\Admin\CommentResource;
 use App\Models\Category;
 use App\Models\Comment;
 use Halogen\Action\DeleteAction;
@@ -64,6 +65,7 @@ final class SectionComments extends RelationManager
         ])
             ->filters([SelectFilter::enum($comment->status)])
             ->defaultSort($comment->created_at, SortDirection::Descending)
+            ->recordUrlUsing(fn (Comment $comment): string => CommentResource::viewUrl($comment))
             ->recordActions([Approve::class, MarkAsSpam::class, DeleteAction::make()])->toolbarActions([]);
     }
 }

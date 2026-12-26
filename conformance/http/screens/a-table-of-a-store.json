@@ -1,0 +1,146 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A table outside its resource's list shows the records of a store as it shows a model's: a screen's part lists the ten images of the library, whose records are files. Its rows lead to their records: an image to its edit page, which needs no address of its own, and a section, which has no page, to the list that opens its modal.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "What does the library hold?"
+                }
+            },
+            "response": {
+                "status": 200,
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": "$any"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "show-screen",
+                        "input": "$any",
+                        "dynamic": true,
+                        "title": "Show a screen"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "screen": {
+                                "parts": [
+                                    {
+                                        "dataUrl": {
+                                            "$capture": "images"
+                                        },
+                                        "$etc": true
+                                    },
+                                    {
+                                        "dataUrl": {
+                                            "$capture": "sections"
+                                        },
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            }
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "$any"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "$any"
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": "$any"
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{images}"
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "type": "table",
+                    "table": {
+                        "resource": {
+                            "slug": "media",
+                            "$etc": true
+                        },
+                        "records": {
+                            "data": "$any",
+                            "per_page": 10,
+                            "$etc": true
+                        },
+                        "can": {
+                            "hanoi-meetup-crowd.jpg": [
+                                "update",
+                                "delete"
+                            ],
+                            "$etc": true
+                        },
+                        "recordUrls": "$absent",
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{sections}"
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "type": "table",
+                    "table": {
+                        "resource": {
+                            "slug": "categories",
+                            "$etc": true
+                        },
+                        "recordUrls": {
+                            "news": "/admin/forge/categories?edit=news",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

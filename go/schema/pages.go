@@ -860,6 +860,9 @@ type RelationManagerTable struct {
 	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
 	// the closures of the columns and the actions.
 	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// RecordURLs is where the table's `record_url` leads the rows. Absent for a table without one,
+	// whose rows open their Edit action, or their View action, over the page.
+	RecordURLs RecordURLs `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a toolbar action requiring versions may
 	// select.
 	RecordVersions *RecordVersions `json:"recordVersions,omitzero"`

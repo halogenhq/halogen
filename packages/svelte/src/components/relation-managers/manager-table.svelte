@@ -141,6 +141,7 @@
     const embedded = $derived({
         namespace: name,
         prop,
+        rows: 'action' as const,
         recordUrl: relatedUrl,
         runnerFor,
         url,
@@ -178,6 +179,7 @@
     records={table.records}
     can={table.can}
     recordActions={table.recordActions}
+    recordUrls={table.recordUrls}
     bulkActions={table.bulkActions}
     recordVersions={table.recordVersions ?? undefined}
     query={table.query}

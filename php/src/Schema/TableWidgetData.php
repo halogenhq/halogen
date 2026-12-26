@@ -14,6 +14,7 @@ final readonly class TableWidgetData extends WireObject
      * @param  Map<list<RecordAbility>>  $can
      * @param  Map<Map<RecordActionState>>  $recordActions
      * @param  Map<list<IconElement>>|Absent  $recordIconNodes
+     * @param  Map<string|null>|Absent  $recordUrls
      * @param  CursorPaginator<int, ResourceRecord>|Paginator<int, ResourceRecord>  $records
      */
     public function __construct(
@@ -24,6 +25,7 @@ final readonly class TableWidgetData extends WireObject
         public CursorPaginator|Paginator $records,
         public Resource $resource,
         public Map|Absent $recordIconNodes = Absent::Property,
+        public Map|Absent $recordUrls = Absent::Property,
         public TableSummaries|Absent $summaries = Absent::Property,
     ) {}
 }

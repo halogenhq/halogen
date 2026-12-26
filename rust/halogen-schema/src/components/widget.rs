@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, StatProgress, is_false};
-use crate::props::{RecordAbilities, RecordActionStates, TableQuery, TableSummaries};
+use crate::props::{RecordAbilities, RecordActionStates, RecordUrls, TableQuery, TableSummaries};
 use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
@@ -119,6 +119,11 @@ pub struct TableWidgetData {
     /// the columns and the actions.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub record_icon_nodes: IconNodes,
+    /// Where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View page: where the
+    /// table's `record_url` says, to the list that opens a simple resource's modal, or nowhere for a
+    /// nested resource's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_urls: Option<RecordUrls>,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
     /// Whether the table pages its records, rather than showing the first of them alone.

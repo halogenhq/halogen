@@ -1,4 +1,5 @@
 import { actionsOf } from './action-run';
+import { builtinName } from './builtin-actions';
 import { colorClass, isColor } from './color-map';
 import type {
     BulkActionNames,
@@ -6,12 +7,13 @@ import type {
     RecordAbilities,
     RecordAbility,
     RecordActionStates,
+    RecordClick,
     Records,
     RecordUrls,
     Resource,
     ResourceRecord,
 } from './contract.gen';
-import { cellState, recordKey, rowTarget, type RowTarget } from './record';
+import { cellState, recordKey, rowTarget, type EmbeddedRows, type RowTarget } from './record';
 import { isEditableColumn } from './table-columns';
 import { isSafeUrl, pathOf } from './url';
 
@@ -26,7 +28,7 @@ export type RowRulesOptions = {
     bulkActions: BulkActionNames;
     base: string;
     panelPath: string;
-    embedded: boolean;
+    embedded?: EmbeddedRows;
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
     expands: boolean;
 };
@@ -39,6 +41,10 @@ export type RowRules = {
     // Whether any of the page's records is.
     selectable: boolean;
     clicks: (record: ResourceRecord, canSelect: boolean) => boolean;
+    // What a click on a row does.
+    recordClick: RecordClick;
+    // The action that a click runs on a relation manager's row.
+    rowAction: (record: ResourceRecord) => string | null;
 };
 
 // Where each of a list's rows leads, whether its record can be selected, and whether a click on it does more than
@@ -66,18 +72,31 @@ export function rowRules({
         resource.table.selectable === true &&
         records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
     const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
-    const recordClick = resource.table.recordClick ?? 'page';
+    const recordClick = (embedded !== 'page' && resource.table.recordClick) || 'page';
+    // The order that a list's rows pick their page in.
+    const opening = recordClick === 'preview' ? ['view'] : recordClick === 'page' ? ['edit', 'view'] : [];
+    const openers = opening.flatMap((name) =>
+        actionsOf(resource.table.recordActions).filter((action) => builtinName(action) === name),
+    );
+    const rowAction = (record: ResourceRecord) => {
+        if (embedded !== 'action' || (recordClick === 'page' && Object.hasOwn(recordUrls, key(record)))) return null;
+        const states = recordActions[key(record)];
+        return openers.find(({ name }) => states?.[name] && !states[name].disabled)?.name ?? null;
+    };
     return {
         key,
         allows,
         rowTarget: (record) =>
             rowTarget({ resource, record, base, panelPath, recordUrls, can, list, editInModal, embedded }),
+        recordClick,
+        rowAction,
         isSelectable,
         selectable: records.data.some(isSelectable),
         clicks: (record, canSelect) =>
             (recordClick === 'select' && canSelect) ||
             (recordClick === 'expand' && expands) ||
-            (recordClick === 'preview' && !embedded && allows(record, 'view')),
+            (recordClick === 'preview' && !embedded && allows(record, 'view')) ||
+            rowAction(record) !== null,
     };
 }
 

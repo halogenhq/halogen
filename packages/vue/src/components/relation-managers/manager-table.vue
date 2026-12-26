@@ -129,6 +129,7 @@ function run(action: Action, trigger: HTMLElement | null) {
 const embedded = computed(() => ({
     namespace: name,
     prop: prop.value,
+    rows: 'action' as const,
     recordUrl: relatedUrl,
     runnerFor,
     url: url.value,
@@ -158,6 +159,7 @@ function closed() {
         :records="table.records"
         :can="table.can"
         :record-actions="table.recordActions"
+        :record-urls="table.recordUrls"
         :bulk-actions="table.bulkActions"
         :record-versions="table.recordVersions ?? undefined"
         :query="table.query"

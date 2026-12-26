@@ -1,4 +1,4 @@
-import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
@@ -150,7 +150,7 @@ export function ListTable({
     const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
     const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
-    const isEmbedded = !!embedded;
+    const embeddedRows = embedded?.rows;
     const rules = useMemo(
         () =>
             rowRules({
@@ -163,7 +163,7 @@ export function ListTable({
                 bulkActions,
                 base,
                 panelPath: panel.path,
-                embedded: isEmbedded,
+                embedded: embeddedRows,
                 editInModal,
                 expands,
             }),
@@ -177,7 +177,7 @@ export function ListTable({
             bulkActions,
             base,
             panel.path,
-            isEmbedded,
+            embeddedRows,
             editInModal,
             expands,
         ],
@@ -220,7 +220,7 @@ export function ListTable({
     const reordering = reorderable && reorderingOn && inTableOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
+    const [preview, setPreview] = useState<{ key: string; title?: string; open: boolean } | null>(null);
     const views = embedded ? null : savedViews;
     const session = useListSession({
         resource,
@@ -253,6 +253,10 @@ export function ListTable({
         showsActions,
         sortBy: session.sort,
     });
+    const openPreview = (key: string) => {
+        const row = shownRows.find(({ id }) => id === key);
+        setPreview({ key, title: row && recordTitle(resource, row.original), open: true });
+    };
     const clientSummaries = useMemo(
         () =>
             client?.summaries(
@@ -291,7 +295,7 @@ export function ListTable({
         expansion,
         hasRowHooks,
         reordering,
-        onPreview: (key) => setPreview({ key, open: true }),
+        onPreview: openPreview,
     });
 
     const menuItems = (group: ActionGroup, { row: key, trigger }: MenuTarget) => {
@@ -447,7 +451,7 @@ export function ListTable({
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 onVisit={session.visit}
-                onPreview={(key) => setPreview({ key, open: true })}
+                onPreview={openPreview}
             />
         </Suspense>
     );
@@ -618,6 +622,7 @@ export function ListTable({
                         <ViewModal
                             resourceUrl={base}
                             recordKey={preview.key}
+                            record={preview.title}
                             open={preview.open}
                             onOpenChange={(open) => setPreview({ ...preview, open })}
                             finalFocus={() => null}

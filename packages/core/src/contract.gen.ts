@@ -6162,6 +6162,11 @@ export interface RelationManagerTable {
      */
     recordIconNodes?: IconNodes;
     /**
+     * Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open their
+     * Edit action, or their View action, over the page.
+     */
+    recordUrls?: RecordUrls;
+    /**
      * The version of each record that a toolbar action requiring versions may select.
      */
     recordVersions?: RecordVersions;
@@ -15138,6 +15143,11 @@ export interface TableWidgetData {
      * the columns and the actions.
      */
     recordIconNodes?: IconNodes;
+    /**
+     * Where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View page: where the table's
+     * `record_url` says, to the list that opens a simple resource's modal, or nowhere for a nested resource's.
+     */
+    recordUrls?: RecordUrls;
     /**
      * The page of records that the widget's query asks for.
      */

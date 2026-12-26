@@ -143,6 +143,8 @@ pub(super) struct ManagerPage {
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
     #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
     record_icon_nodes: schema::IconNodes,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    record_urls: BTreeMap<String, Option<String>>,
     bulk_actions: BTreeMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     record_versions: BTreeMap<String, Value>,
@@ -188,6 +190,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         can,
         record_actions,
         record_icon_nodes,
+        record_urls,
         bulk_actions,
         record_versions,
         groups,
@@ -235,6 +238,7 @@ pub(super) async fn manager_page<U: PanelUser>(
             record_actions
         },
         record_icon_nodes,
+        record_urls,
         bulk_actions: if read_only { BTreeMap::new() } else { bulk_actions },
         record_versions: if read_only { BTreeMap::new() } else { record_versions },
         groups,

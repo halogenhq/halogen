@@ -649,6 +649,9 @@ pub struct RelationManagerTable {
     /// the columns and the actions.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub record_icon_nodes: IconNodes,
+    /// Where the table's `record_url` leads the rows. None for a table without one, whose rows open
+    /// their Edit action, or their View action, over the page.
+    pub record_urls: Option<RecordUrls>,
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
     /// The version of each record that a toolbar action requiring versions may select.

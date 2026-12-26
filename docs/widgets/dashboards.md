@@ -330,6 +330,8 @@ The table keeps the scope of its resource, and only appears for users who may li
 
 The :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] method adds the actions of each row. Without it, the table is for reading only. The buttons above the list, the bulk actions and the inline editing of cells don't come along.
 
+Clicking a row opens the record's edit page, or its view page if the user may only view it. If the resource's table [sends its rows to another address](../tables/layout.md#choosing-what-a-click-does), the widget does the same.
+
 After an action runs, the widget reloads and stays on the same page, sort and search. The badges in the menu are updated too.
 
 To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
@@ -346,7 +348,7 @@ A widget often has less room than the list. The :rust[`columns`]:go[`Columns`]:p
 
 ### Choosing the records
 
-To show only some of the records, change the query using the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. The user can't leave this selection:
+To show only some of the records, change the query using the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. The user can't leave this selection. It needs a model, so a resource on a [custom data source](../resources/custom-data-sources.md) uses a filter instead:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/table-widgets-3]{meta='title="src/admin/widgets/large_orders.rs"'}
 

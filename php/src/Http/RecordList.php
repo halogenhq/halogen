@@ -375,6 +375,26 @@ final class RecordList
     }
 
     /**
+     * As `urls()` on a page that isn't the resource's, whose rows lead to the list that opens a simple resource's modal,
+     * and nowhere under a parent that they don't name.
+     *
+     * @return Map<string|null>|null
+     */
+    public function urlsOutsideTheList(): ?Map
+    {
+        return match (true) {
+            $this->table->declared->recordUrl !== null => $this->urls(),
+            $this->resource->parentResource() !== null => $this->each(fn (): ?string => null),
+            $this->resource->isSimple() => $this->each(fn (Model $record): ?string => match (true) {
+                $this->access->allows($this->resource, 'update', $record) => app(PanelResources::class)->url($this->resource, 'edit', $record),
+                $this->access->opens($this->resource, Page::View, $record) => app(PanelResources::class)->url($this->resource, 'show', $record),
+                default => null,
+            }),
+            default => $this->urls(),
+        };
+    }
+
+    /**
      * The bulk actions that each record allows. One that allows none can't be selected.
      *
      * @return Map<list<string>>

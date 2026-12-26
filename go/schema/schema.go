@@ -1798,6 +1798,10 @@ type TableWidgetData struct {
 	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
 	// the closures of the columns and the actions.
 	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// RecordURLs is where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View
+	// page: where the table's `record_url` says, to the list that opens a simple resource's modal, or
+	// nowhere for a nested resource's.
+	RecordURLs RecordURLs `json:"recordUrls,omitzero"`
 	// Records is the page of records that the widget's query asks for.
 	Records Records `json:"records"`
 	// Resource is the resource, as the user may see it, with the columns that the widget shows.

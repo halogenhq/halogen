@@ -42,6 +42,7 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         withoutToolbar: inAnswer,
         isOnCard: inAnswer,
         isNarrow: inAnswer && isNarrow,
+        rows: 'page',
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => NO_RUNNER,
         url: base,
@@ -61,6 +62,7 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
                 resource={resource}
                 records={data.records}
                 can={data.can}
+                recordUrls={data.recordUrls}
                 query={data.query}
                 summaries={data.summaries}
                 embedded={embedded}

@@ -16,7 +16,7 @@ import type {
     SavedViews,
     TableQuery,
 } from '@halogenhq/core';
-import type { HeldSelection, ListParams } from '@halogenhq/core/table';
+import type { EmbeddedRows, HeldSelection, ListParams } from '@halogenhq/core/table';
 import type { Snippet } from 'svelte';
 import type { RunnerState } from '@/components/actions/action-runner';
 import type { FooterSummaries } from '@/components/table/data-table-summary';
@@ -36,6 +36,8 @@ export type EmbeddedTable = {
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
+    // What a click on a row opens. None for a table that chooses a record.
+    rows?: EmbeddedRows;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => RunnerState;
     url: string;

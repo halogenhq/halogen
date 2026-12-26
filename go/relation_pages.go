@@ -321,6 +321,10 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		}
 	}
 	reading := mp.reading()
+	// A record of a manager has no page, so that only the table's own URLs lead its rows away.
+	if resource.resolved.list.RecordURL != nil {
+		table.RecordURLs = schema.RecordURLs{}
+	}
 	for _, row := range listing.Rows {
 		key, err := resource.routeKeyOf(row)
 		if err != nil {
@@ -328,6 +332,11 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		}
 		if table.Can[key], err = reading.abilities(r, row); err != nil {
 			return schema.RelationManagerTable{}, err
+		}
+		if table.RecordURLs != nil {
+			if err := reading.addRecordURL(r, row, table.Can[key], table.RecordURLs); err != nil {
+				return schema.RelationManagerTable{}, err
+			}
 		}
 		states, err := reading.actionStates(r, mp.placed(placeRecord), row)
 		if err != nil {

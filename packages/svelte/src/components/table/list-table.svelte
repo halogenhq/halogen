@@ -30,7 +30,7 @@
 </script>
 
 <script lang="ts">
-    import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+    import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
@@ -164,7 +164,7 @@
             bulkActions,
             base,
             panelPath: panel.current.path,
-            embedded: isEmbedded,
+            embedded: embedded?.rows,
             editInModal,
             expands: expansion.expands,
         }),
@@ -227,8 +227,11 @@
         if (!canReorder) reorderingOn = false;
     });
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    let preview = $state<{ key: string; open: boolean } | null>(null);
-    const onPreview = (key: string) => (preview = { key, open: true });
+    let preview = $state<{ key: string; title?: string; open: boolean } | null>(null);
+    function onPreview(key: string) {
+        const row = listTable.shownRows.find(({ id }) => id === key);
+        preview = { key, title: row && recordTitle(resource.current, row.original), open: true };
+    }
 
     const views = $derived(embedded ? null : savedViews);
     const session = useListSession(() => ({
@@ -568,6 +571,7 @@
             bind:open={preview.open}
             resourceUrl={base}
             recordKey={preview.key}
+            record={preview.title}
             finalFocus={() => null}
             onClosed={() => (preview = null)}
         />

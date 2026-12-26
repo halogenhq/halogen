@@ -85,7 +85,7 @@ export function runTable({ mount }: TableOptions): void {
     describe("a list's table", { timeout: 20_000 }, () => {
         const scene = stage(mount);
         const visits = recordVisits();
-        const { answers, requests } = server();
+        const { answers, holds, requests } = server();
         const query = () => Object.fromEntries(visits.at(-1)?.query ?? []);
         const filtered = () =>
             Object.fromEntries(Object.entries(query()).filter(([name]) => name.startsWith('filter')));
@@ -159,6 +159,37 @@ export function runTable({ mount }: TableOptions): void {
                 await show({ toolbarActions: [remove], recordClick: 'select' });
                 await click(within(await row('Rust in production')).getByText('published'));
                 expect(selected()).toEqual(['Select Rust in production']);
+            });
+
+            it('preview their record in a modal, which their title names from the first moment', async () => {
+                holds();
+                await show(
+                    { recordClick: 'preview' },
+                    { rows: [{ ...records[0], $title: 'Rust in production, by Linh Tran' }] },
+                );
+                await click(within(await row('Rust in production')).getByText('published'));
+                await get('dialog', 'View Rust in production, by Linh Tran');
+                expect(requests.map(({ url }) => url)).toEqual(['/admin/posts/1/record-view']);
+            });
+
+            it("open their record's Edit, or else its View, over its owner's page in a relation manager", async () => {
+                holds();
+                const view = { ...edit, name: 'view', label: 'View' };
+                const create = { type: 'action', name: 'create', label: 'New', isBuiltin: true };
+                const managed = async (recordActions: object[], more: object = {}) => {
+                    await scene.clear();
+                    const resource = { ...posts, table: { ...posts.table, recordActions, headerActions: [create] } };
+                    await scene.show({ resource: { ...resource, ...more } as unknown as Resource, records, props: {} });
+                    await click(within(await row('Async traits')).getByText('draft'));
+                };
+                await managed([view, edit]);
+                await get('dialog', 'Edit Async traits');
+                expect(requests.at(-1)?.url).toMatch(/\/relations\/posts\/2$/);
+                await managed([view]);
+                await get('dialog', 'View Async traits');
+                await managed([]);
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(screen.queryByRole('link', { name: 'Async traits' })).toBeNull();
             });
 
             it("run a column's action from its value, which holds no link", async () => {
@@ -546,6 +577,20 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.audit();
             });
 
+            it('leaves the sort alone to the headings, but beside other controls or over cards', async () => {
+                const display = () => screen.queryByRole('button', { name: 'Display' });
+                await show({ columns: sortable, searchable: false });
+                await row('Rust in production');
+                expect(display()).toBeNull();
+                await scene.clear();
+                await show({ columns: sortable, searchable: true });
+                await get('button', 'Display');
+                await scene.clear();
+                onPhone();
+                await show({ columns: sortable, searchable: false });
+                await get('button', 'Display');
+            });
+
             it('shows the sort that the list has, the default order included', async () => {
                 const levels = [
                     { name: 'status', descending: false },
@@ -553,6 +598,7 @@ export function runTable({ mount }: TableOptions): void {
                 ];
                 const defaults = {
                     columns: sortable,
+                    searchable: true,
                     defaultSort: { column: 'status', descending: false },
                     defaultSortThen: [{ column: 'title', descending: true }],
                 };
@@ -948,6 +994,16 @@ export function runTable({ mount }: TableOptions): void {
                 await click(card);
                 expect(followed).toHaveBeenCalledOnce();
                 await scene.audit();
+            });
+
+            it('shows each badge of a card, the first at its end and the others under it', async () => {
+                onPhone();
+                const badge = (name: string, label: string) => column(name, label, { badge: true, card: 'badge' });
+                const columns = [title, badge('status', 'Status'), badge('priority', 'Priority')];
+                await show({ columns }, { rows: [{ ...records[0], priority: 'urgent' }] });
+                const [card] = await cards();
+                within(card).getByText('published');
+                within(card).getByText('urgent');
             });
 
             it('selects every card of the page from the toolbar’s checkbox', async () => {

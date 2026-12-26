@@ -14,6 +14,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -629,6 +630,75 @@ func TestAWidgetAboveAStoresListReadsTheListsQuery(t *testing.T) {
 	if len(sorted.Stats) != 1 || sorted.Stats[0].Label != "Sorted by" || fmt.Sprint(sorted.Stats[0].Value) != "1" {
 		t.Errorf("the widget above the list has %+v", sorted.Stats)
 	}
+}
+
+// The first of the clippings by name, on the panel's home.
+type latestClippings struct{}
+
+func (latestClippings) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.TableWidget[clipping], error) {
+	return widgets.NewTableWidget[clipping]().
+		Columns(func(c *clipping) []any { return []any{&c.Name} }).
+		DefaultSort(func(c *clipping) *string { return &c.Name }, table.SortDirectionDesc).
+		Limit(1), nil
+}
+
+func TestATableWidgetShowsAStoresRecords(t *testing.T) {
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}, versions: map[string]string{"hanoi.png": "7"}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions().EditHeaderActions()).
+		Widgets(widgets.New(latestClippings{}))
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	data := member.Get("/admin").AssertOK().ReloadOnly("widget:latest-clippings").Prop[schema.TableWidgetData]("widget:latest-clippings")
+	if rows := data.Records.Simple; rows == nil || len(rows.Data) != 1 || string(rows.Data[0]["name"]) != `"hanoi.png"` {
+		t.Errorf("the widget has the records %+v", data.Records)
+	}
+	if len(data.Query.Sort) != 1 || data.Query.Sort[0].Name != "name" {
+		t.Errorf("the widget sorts by %+v", data.Query.Sort)
+	}
+	if data.RecordURLs != nil {
+		t.Errorf("the rows, which lead to their records' pages, carry the URLs %v", data.RecordURLs)
+	}
+}
+
+func TestTheRowsOfAWidgetLeadWhereTheTablesRecordURLSays(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png"}, {Name: "draft.png"}}}}
+	clippings := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions().
+		Table(func(c *clipping) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name).Sortable()).RecordURLFunc(func(_ context.Context, c *clipping) (string, error) {
+				if c.Name == "draft.png" {
+					return "", nil
+				}
+
+				return "https://example.com/" + c.Name, nil
+			})
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Resources(clippings).Widgets(widgets.New(everyClipping{}), widgets.New(scopedClippings{}))
+	home := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Get("/admin").AssertOK()
+
+	urls := home.ReloadOnly("widget:every-clipping").Prop[schema.TableWidgetData]("widget:every-clipping").RecordURLs
+	if to := urls["hanoi.png"]; to == nil || *to != "https://example.com/hanoi.png" {
+		t.Errorf("the row leads to %v", to)
+	}
+	if to, ok := urls["draft.png"]; !ok || to != nil {
+		t.Errorf("a row without an address leads to %v", to)
+	}
+	home.ReloadOnly("widget:scoped-clippings").AssertStatus(http.StatusInternalServerError)
+}
+
+type everyClipping struct{}
+
+func (everyClipping) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.TableWidget[clipping], error) {
+	return widgets.NewTableWidget[clipping](), nil
+}
+
+// A scope narrows a model's query, which a store doesn't have.
+type scopedClippings struct{}
+
+func (scopedClippings) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.TableWidget[clipping], error) {
+	return widgets.NewTableWidget[clipping]().Scope(func(query *model.Builder[clipping]) *model.Builder[clipping] { return query }), nil
 }
 
 type clippingNote struct {

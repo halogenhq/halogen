@@ -60,7 +60,9 @@
     const image = $derived(cardImage(columns, linkColumn));
     const facts = $derived.by(() => {
         const { badge, meta } = places;
-        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(factKind);
+        const kinds = columns
+            .filter((column) => (column.card === 'meta' || meta.includes(column)) && column !== lead)
+            .map(factKind);
         const isLabelled = (column: Column) => {
             const kind = factKind(column);
             return (

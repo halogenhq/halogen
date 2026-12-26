@@ -127,7 +127,7 @@ To leave every row without a link, use :rust[`without_record_url`]:go[`WithoutRe
 
 ### Previewing a record
 
-If your team reads many orders in a row, you may keep them on the list. Pass :rust[`RecordClick::Preview` to `record_click`]:go[`schema.RecordClickPreview` to `RecordClick`]:php[`RecordClick::Preview` to `recordClick`] to open the view page in a modal:
+If your team reads many orders in a row, you may keep them on the list. Pass :rust[`RecordClick::Preview` to `record_click`]:go[`schema.RecordClickPreview` to `RecordClick`]:php[`RecordClick::Preview` to `recordClick`] to open the view page in a modal, under the [title of the record](../resources/labels-and-urls.md#name-individual-records):
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -160,6 +160,12 @@ Some details are only useful for one record at a time. You may put them under th
 A button at the start of each row opens the details, and Halogen only loads them then. In this example, a click on the row opens them too.
 
 To close one row when the user opens another, use :rust[`expand_single`]:go[`ExpandSingle`]:php[`expandSingle`].
+
+### In widgets and relation managers
+
+A [table widget](../widgets/dashboards.md#table-widgets) uses the address that you set here. Without one, its rows open the record's own page, even if a click previews or selects a record on the list.
+
+A [relation manager](../resources/managing-relationships.md) has a table of its own, so set the address on that table. Without one, clicking a row opens the related record over the page.
 
 ## Showing records as cards
 

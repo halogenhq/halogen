@@ -107,7 +107,8 @@ it('lists the records of a resource, within its query and as its policy lets', f
         ->and($data['paginated'])->toBeFalse()
         ->and(data_get($data, 'resource.table.toolbarActions'))->toBe([])
         ->and(data_get($data, 'resource.table.recordActions.0.name'))->toBe('publish')
-        ->and(data_get($data, "can.{$old->id}"))->toBe(['view', 'update', 'delete']);
+        ->and(data_get($data, "can.{$old->id}"))->toBe(['view', 'update', 'delete'])
+        ->and($data)->not->toHaveKey('recordUrls');
 });
 
 it('hides a table of records that the user may not list', function () {

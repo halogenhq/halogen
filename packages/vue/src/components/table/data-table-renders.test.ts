@@ -305,6 +305,7 @@ describe("a list's renders", () => {
             ({
                 resource: resourceWith({ toolbarActions: [] }),
                 ...recordProps(),
+                recordUrls: undefined,
                 query: { ...query },
                 paginated: true,
             }) as unknown as TableWidgetData;

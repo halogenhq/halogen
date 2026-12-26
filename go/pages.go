@@ -245,19 +245,8 @@ func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRow
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
-		if link := pg.resource.resolved.list.RecordURL; link != nil {
-			read.recordURLs[key] = nil
-			location, err := link(r, row)
-			if err != nil {
-				return indexRows{}, err
-			}
-			if location != "" && safeurl.IsSafe(location) {
-				read.recordURLs[key] = &location
-			}
-		} else if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
-			if read.recordURLs[key], err = pg.viewURL(r, read.can[key], key); err != nil {
-				return indexRows{}, err
-			}
+		if err := pg.addRecordURL(r, row, read.can[key], read.recordURLs); err != nil {
+			return indexRows{}, err
 		}
 		if pg.panel.accounts.IsGuestRead(r) {
 			continue
@@ -283,6 +272,51 @@ func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRow
 	withoutLazy(read.listing.Records, names)
 
 	return read, nil
+}
+
+// addRecordURL adds to urls where the row of record leads, unless the renderer leads it to its page by itself: to its
+// edit page where the user may update it, or else to its View page.
+func (pg *resourcePages) addRecordURL(r *web.Request, record any, can []schema.RecordAbility, urls schema.RecordURLs) error {
+	key, err := pg.resource.routeKeyOf(record)
+	if err != nil {
+		return err
+	}
+	if link := pg.resource.resolved.list.RecordURL; link != nil {
+		location, err := link(r, record)
+		if err != nil {
+			return err
+		}
+		urls[key] = nil
+		if location != "" && safeurl.IsSafe(location) {
+			urls[key] = &location
+		}
+	} else if !pg.resource.hasEditPage() && slices.Contains(can, schema.RecordAbilityUpdate) {
+		urls[key], err = pg.viewURL(r, can, key)
+	}
+
+	return err
+}
+
+// addWidgetRecordURL is addRecordURL on a page that isn't the resource's: a simple resource's list opens its record's
+// modal, and a nested record's pages are under a parent that the row doesn't name.
+func (pg *resourcePages) addWidgetRecordURL(r *web.Request, record any, can []schema.RecordAbility, urls schema.RecordURLs) error {
+	isLinked := pg.resource.resolved.list.RecordURL != nil
+	switch {
+	case !isLinked && pg.resource.isNested():
+		key, err := pg.resource.routeKeyOf(record)
+		urls[key] = nil
+		return err
+	case !isLinked && pg.resource.isSimple() && slices.Contains(can, schema.RecordAbilityUpdate):
+		key, err := pg.resource.routeKeyOf(record)
+		if err != nil {
+			return err
+		}
+		location, err := pageURL(r, pg.resource, "edit", key)
+		urls[key] = &location
+		return err
+	}
+
+	return pg.addRecordURL(r, record, can, urls)
 }
 
 // completeRows adds to the rows of listing what its query doesn't read: the labels of the related records that cells

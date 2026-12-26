@@ -66,6 +66,7 @@ const embedded = computed((): EmbeddedTable => ({
     withoutToolbar: inAnswer,
     isOnCard: inAnswer,
     isNarrow: inAnswer && isNarrow.value,
+    rows: 'page',
     recordUrl: (record: ResourceRecord) => recordUrl(base.value, resource.value, record),
     runnerFor: () => NO_RUNNER,
     url: base.value,
@@ -82,6 +83,7 @@ const embedded = computed((): EmbeddedTable => ({
             :resource="resource"
             :records="data.records"
             :can="data.can"
+            :record-urls="data.recordUrls"
             :query="data.query"
             :summaries="data.summaries"
             :embedded="embedded"

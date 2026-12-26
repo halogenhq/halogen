@@ -39,6 +39,7 @@ const embedded = computed(() => ({
     prop,
     isCard: true,
     withoutPagination: !data.paginated,
+    rows: 'page' as const,
     recordUrl: (record: ResourceRecord) => recordUrl(base.value, resource.value, record),
     runnerFor: () => runner,
     url: base.value,
@@ -54,6 +55,7 @@ const embedded = computed(() => ({
             :records="data.records"
             :can="data.can"
             :record-actions="data.recordActions"
+            :record-urls="data.recordUrls"
             :query="data.query"
             :summaries="data.summaries"
             :embedded="embedded"

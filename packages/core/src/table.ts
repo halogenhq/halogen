@@ -18,7 +18,7 @@ export {
 export { type SavedViewErrors, type SavedViewNaming, writeSavedView } from './saved-views';
 export { savedViewsUrl, viewUrl, viewQuery, activeView, shownView, viewGroups, opensDefaultView } from './saved-views';
 export { type ListSession, type ListSessionOptions, createListSession, shownTab, carriedList } from './list-session';
-export { type RowTarget, rowTarget } from './record';
+export { type EmbeddedRows, type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export {
     type TableColumns,
