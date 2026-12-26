@@ -21,10 +21,11 @@ import (
 // makeWidgetCommand is make:halogen-widget, which writes a widget into the panel's
 // widgets package: a stats overview, or with --chart a chart, each empty
 // until --model names a model of the application's models package, whose
-// records that the user may list the overview counts, and the chart per day
-// of the last 30 by their created_at, or else their first time field; or
-// with --table the newest records of the --model's resource. The overview
-// counts each model of a repeated --model.
+// records the overview counts, and the chart per day of the last 30 by their
+// created_at, or else their first time field; or with --table five records of
+// the --model's resource, the latest when the model has a created_at. The
+// overview counts each model of a repeated --model. A count and a chart are
+// for the users whom the model's resource lets list its records.
 type makeWidgetCommand struct {
 	dir    string
 	models []string
