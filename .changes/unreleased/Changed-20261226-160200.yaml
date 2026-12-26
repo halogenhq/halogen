@@ -1,3 +1,0 @@
-kind: Changed
-body: 'In Rust and Go, `make:halogen-resource` asks who may manage the records, and its policy refuses everyone unless you choose everyone in the panel. The generated tests are skipped until you write the policy.'
-time: 2026-12-26T16:02:00.000000+07:00

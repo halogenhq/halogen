@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In PHP, `halogen:doctor` names a policy''s missing method as its class spells it, such as `PostPolicy::viewAny`.'
-time: 2026-12-26T19:37:00.000000+07:00

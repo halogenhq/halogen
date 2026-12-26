@@ -1,3 +1,0 @@
-kind: Changed
-body: 'What the assistant sends to the model before each question is about 40% shorter, and it names only the tools that the user may use.'
-time: 2026-12-27T01:20:04.000000+07:00

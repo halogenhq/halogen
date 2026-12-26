@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Breaking:** A plugin''s resource stays closed to AI until the application opens it, with all that the plugin''s `ai` offers.'
-time: 2026-12-26T21:32:07.000000+07:00

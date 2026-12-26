@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Go, a nil ability, `Scope` or `QueryFunc` stops the panel from booting, with the setter that it was given to.'
-time: 2026-12-26T14:20:00.000000+07:00
