@@ -135,7 +135,7 @@ final class ResourceBody
         }
 
         [$field, $shown] = isset($this->relations[$name])
-            ? $this->related($this->relations[$name], $name, $at)
+            ? $this->related($this->relations[$name], $column, $at)
             : $this->attribute($column, $cast, $at);
         if ($field === null && $shown === null) {
             return;
@@ -167,16 +167,19 @@ final class ResourceBody
 
     /**
      * @param  BelongsTo<Model, Model>  $relation
+     * @param  TableColumn  $column
      * @return array{string, string}
      */
-    private function related(BelongsTo $relation, string $name, string $at): array
+    private function related(BelongsTo $relation, array $column, string $at): array
     {
+        $name = $column['name'];
+        $nullable = $column['nullable'] ? '->nullable()' : '';
         $title = self::titleOf($relation->getRelated());
         if ($title === null) {
             $isText = ModelCast::of($this->model, $name) === null && $relation->getRelated()->getKeyType() === 'string';
 
             return [
-                $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()'),
+                $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()').$nullable,
                 $this->call(TextColumn::class, $at).'->sortable()',
             ];
         }
@@ -184,7 +187,7 @@ final class ResourceBody
 
         $this->filters[] = $this->call(SelectFilter::class, $at, 'relationship');
 
-        return [$this->call(Select::class, $at, 'relationship'), $this->call(TextColumn::class, $at, 'relationship')];
+        return [$this->call(Select::class, $at, 'relationship').$nullable, $this->call(TextColumn::class, $at, 'relationship')];
     }
 
     /**

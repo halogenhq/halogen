@@ -136,7 +136,7 @@ it('writes a resource that the panel serves', function () {
     get('/admin/articles/1/edit')->assertOk();
     get('/admin/articles?'.http_build_query(['search' => 'rust', 'sort' => '-title', 'filter' => ['featured' => 1, 'author' => $user->getKey()]]))->assertOk()->assertSee('Rust in production');
     get('/admin/articles?filter[featured]=0')->assertOk()->assertDontSee('Rust in production');
-    expect(Article::query()->sole()->getAttributes())->toMatchArray(['subtitle' => null, 'featured' => 1, 'words' => 2]);
+    expect(Article::query()->sole()->getAttributes())->toMatchArray(['editor_id' => null, 'form_id' => null, 'subtitle' => null, 'featured' => 1, 'words' => 2]);
 });
 
 it('keeps a model\'s name apart from a builder\'s', function () {
