@@ -1,9 +1,8 @@
 <script lang="ts">
-    import type { ListScene } from '@halogenhq/conformance/scene';
+    import { listProps, type ListScene } from '@halogenhq/conformance/scene';
     import { withLazyStates } from '@halogenhq/core/table';
     import RelationManagerTable from '@/components/relation-managers/relation-manager-table.svelte';
     import DataTable from '@/components/table/data-table.svelte';
-    import { listProps } from './scene-page';
 
     // A relation manager's table when the scene has header actions.
     let { scene }: { scene: ListScene } = $props();

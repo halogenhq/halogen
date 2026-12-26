@@ -2,14 +2,13 @@
 import { recordTitle, recordUrl, type Action } from '@halogenhq/core';
 import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
-import type { ActionScene } from '@halogenhq/conformance/scene';
+import { allowed, type ActionScene } from '@halogenhq/conformance/scene';
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import AppLayout from '@/layouts/app-layout.vue';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { allowed } from './scene-page';
 
 // Clicks the trigger of `open`, as its modal opens. The page grows to hold the modal, which the document's height
 // wouldn't count, as a dialog sits over the page rather than in its flow.
@@ -28,7 +27,13 @@ const resourceActions = useResourceActions(() => scene.resource, running);
 function run(action: Action, trigger: HTMLElement | null) {
     const { actions, resource, record } = scene;
     if (!record) return resourceActions.run(action, trigger);
-    const shared = { items: actions, states: states.value, resource, record, resourceUrl: base.value };
+    const shared = {
+        items: actions,
+        states: states.value,
+        resource,
+        record,
+        resourceUrl: base.value,
+    };
     const url = recordUrl(base.value, resource, record);
     recordActionRun({ ...shared, recordUrl: url, runner: running.value }, t, toast).run(action, trigger);
 }
@@ -39,7 +44,12 @@ const layout = computed(() => {
     return {
         title,
         breadcrumbs: record ? [{ title: resource.navigationLabel, href: base.value }, { title }] : undefined,
-        actions: h(HeaderActionBar, { items: actions, states: states.value, choice: 'auto', onRun: run }),
+        actions: h(HeaderActionBar, {
+            items: actions,
+            states: states.value,
+            choice: 'auto',
+            onRun: run,
+        }),
     };
 });
 

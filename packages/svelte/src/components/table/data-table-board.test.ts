@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import type { Column, Resource, ResourceRecord } from '@halogenhq/core';
-import { router } from '@inertiajs/svelte';
-import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
+import { screen, waitFor } from '@testing-library/svelte';
 import { cleanup, render, showPage } from '@/test/draw.svelte';
 import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,51 +108,6 @@ describe('DataTableBoard', () => {
         expect(screen.getByText('Author', { selector: 'dt' }).className).toBe('sr-only');
     });
 
-    it("holds a card's actions and its columns in its menu, whose choice writes as a drop does", async () => {
-        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        await renderBoard([]);
-        await fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
-        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
-        const move = screen.getByRole('menuitem', { name: 'Move to' });
-        expect(move.closest('[role=group]')).not.toBeNull();
-        await fireEvent.click(move);
-        const present = await screen.findByRole('menuitemradio', { name: 'Draft', checked: true });
-        expect(within(present.parentElement!).getAllByRole('menuitemradio')).toHaveLength(2);
-        await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ready' }));
-        await waitFor(() =>
-            expect(patch).toHaveBeenCalledWith(
-                '/admin/posts/1/columns/stage',
-                expect.objectContaining({ value: 'ready' }),
-                expect.objectContaining({ optimistic: expect.any(Function) }),
-            ),
-        );
-    });
-
-    it('says so in the toast of its save when a moved card leaves the list', async () => {
-        const answered = vi.fn();
-        vi.spyOn(router, 'patch').mockImplementation((_url, _data, options) => {
-            const boardColumns = [{ value: 'ready', label: 'Ready', total: 0 }];
-            const flash = { toasts: [{ status: 'success', title: 'Post saved', body: 'Rust in production' }] };
-            options?.onBeforeUpdate?.({ props: { records: { data: [] }, boardColumns }, flash } as never);
-            answered(flash);
-        });
-        await renderBoard([]);
-        await fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
-        await fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to' }));
-        await fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Ready' }));
-        await waitFor(() =>
-            expect(answered).toHaveBeenCalledWith({
-                toasts: [
-                    {
-                        status: 'success',
-                        title: 'Post saved',
-                        body: 'Rust in production moved to Ready, hidden by the current filters',
-                    },
-                ],
-            }),
-        );
-    });
-
     it('hands the focus of a card that leaves the list to the one that takes its place, or to the last', async () => {
         const [first, second, third] = ['First', 'Second', 'Third'].map((title, at) => ({
             ...records[0],
@@ -179,23 +133,5 @@ describe('DataTableBoard', () => {
             await show([second, first]);
             await waitFor(() => expect(document.activeElement).toBe(link));
         }
-    });
-
-    it('names a card by its record, describes it by its facts, and counts the cards of its column', async () => {
-        await renderBoard([text('author', 'Author', { card: 'meta' })]);
-        const card = await screen.findByRole('row', { name: 'Rust in production', description: 'Author Ada Obi' });
-        expect(card.getAttribute('aria-rowindex')).toBe('1');
-        const column = screen.getByRole('grid', { name: 'Draft' });
-        expect(column.contains(card)).toBe(true);
-        expect(column.getAttribute('aria-rowcount')).toBe('1');
-        expect(within(screen.getByRole('grid', { name: 'Ready' })).queryAllByRole('row')).toEqual([]);
-    });
-
-    it('offers no move to a user who may not change the record', async () => {
-        await renderBoard([], { can: { '1': ['view'] } });
-        await fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
-        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
-        expect(screen.queryByRole('menuitem', { name: 'Move to' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Move Rust in production' })).toBeNull();
     });
 });

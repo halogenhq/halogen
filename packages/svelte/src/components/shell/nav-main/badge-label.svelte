@@ -8,9 +8,10 @@
 
 {#if badge.tooltip}
     <Tooltip>
-        <TooltipTrigger>
+        <TooltipTrigger aria-label="{badge.label} {badge.tooltip}">
             {#snippet render({ props })}
-                <span {...props} class="pointer-events-auto">
+                <!-- An image, which may have a name: a plain element may not. -->
+                <span {...props} role="img" class="pointer-events-auto">
                     {badge.label}<span class="sr-only">{badge.tooltip}</span>
                 </span>
             {/snippet}

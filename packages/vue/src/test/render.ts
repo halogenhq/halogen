@@ -11,8 +11,10 @@ afterEach(() => {
 
 // Mounts what `setup` draws in an app that provides the panel, as the panel's own does. Testing Library's `render`
 // moves what it mounted out of the app's root, where a `<Suspense>` still waiting would put its content.
-export function render(setup: () => () => VNodeChild) {
-    const container = document.body.appendChild(document.createElement('div'));
+export function render(
+    setup: () => () => VNodeChild,
+    container: HTMLElement = document.body.appendChild(document.createElement('div')),
+) {
     const app = createApp({ setup });
     providePanel(app);
     app.mount(container);

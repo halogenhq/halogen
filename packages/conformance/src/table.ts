@@ -1,0 +1,974 @@
+import type { Paginator, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import { router } from '@inertiajs/core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SceneProps } from './case.gen';
+import { blur, click, find, focus, get, press, recordVisits, said, server, settle, stage, type } from './harness';
+import { posts, records, row } from './posts';
+import type { Mount } from './scene';
+
+const column = (name: string, label: string, more: object = {}) => ({
+    component: 'TextColumn',
+    name,
+    label,
+    sortable: false,
+    searchable: false,
+    toggleable: false,
+    ...more,
+});
+const title = column('title', 'Title');
+const status = column('status', 'Status');
+const sortable = [column('title', 'Title', { sortable: true }), column('status', 'Status', { sortable: true })];
+const edit = { type: 'action', name: 'edit', label: 'Edit', isBuiltin: true };
+const remove = { type: 'action', name: 'delete', label: 'Delete', isBuiltin: true };
+
+const stages = {
+    component: 'SelectFilter',
+    name: 'stage',
+    label: 'Stage',
+    multiple: true,
+    options: { pitch: 'Pitch', ready: 'Ready', published: 'Published' },
+};
+const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+const flag = (name: string, label: string) => ({ component: 'QueryFilter', name, label });
+
+const page = (more: Partial<Omit<Paginator, 'data'>>): Omit<Paginator, 'data'> => ({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 3,
+    from: 1,
+    to: 3,
+    links: [],
+    path: '/admin/posts',
+    first_page_url: '/admin/posts?page=1',
+    last_page_url: '/admin/posts?page=1',
+    next_page_url: null,
+    prev_page_url: null,
+    ...more,
+});
+
+const byStatus = {
+    query: { group: { name: 'status', descending: false } },
+    groups: [
+        { key: 'published', title: 'Published', start: 0, count: 1 },
+        { key: 'draft', title: 'Draft', start: 1, count: 2 },
+    ],
+};
+
+const table = () => get('table');
+const headers = async () => within(await table()).queryAllByRole('columnheader');
+const labels = async () => (await headers()).map(said);
+const push = async (name: string | RegExp) => click(await get('button', name));
+const select = async (record: string) => click(within(await row(record)).getByRole('checkbox'));
+const selected = () =>
+    screen
+        .getAllByRole('checkbox', { checked: true })
+        .map((checkbox) => checkbox.getAttribute('aria-label') ?? '')
+        .filter((name) => name !== 'Select page');
+const search = () => get<HTMLInputElement>('textbox', 'Search');
+const bar = () => get('region', 'Selected posts');
+const link = (element: HTMLElement) => {
+    const href = element.getAttribute('href') ?? '';
+    return href.replace(location.origin, '');
+};
+
+export type TableOptions = {
+    // Renders each case's scene.
+    mount: Mount;
+};
+
+// Registers a Vitest test for each part of a list's table: its rows and their links, its header, filters, groups,
+// pages and selection, and the list of a phone. The suite reads the visits that the panel asks Inertia's router for, and
+// fails as `runCorpus` does, on a console error or an axe violation.
+export function runTable({ mount }: TableOptions): void {
+    describe("a list's table", { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const { answers, requests } = server();
+        const query = () => Object.fromEntries(visits.at(-1)?.query ?? []);
+        const filtered = () =>
+            Object.fromEntries(Object.entries(query()).filter(([name]) => name.startsWith('filter')));
+
+        // The browser keeps a list's query, layout and polling, which no test shares with the next.
+        afterEach(() => localStorage.clear());
+
+        const show = async (
+            shown: object = {},
+            { rows = records, ...props }: SceneProps & { rows?: ResourceRecord[] } = {},
+        ) => {
+            const resource = {
+                ...posts,
+                table: { ...posts.table, columns: [title, status], ...shown },
+            } as unknown as Resource;
+            await scene.show({ resourcePage: 'index', resource, records: rows, headerActions: [], props });
+        };
+        const onPhone = () => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const queried = (query: Partial<TableQuery>): SceneProps => ({ query });
+
+        describe('its rows', () => {
+            it("link to the record's page with the list that the page shows, as their Edit does", async () => {
+                const recordActions = {
+                    '1': { edit: { url: '/admin/posts/1/edit' } },
+                    '2': { edit: { url: '/elsewhere' } },
+                    '3': { edit: {} },
+                };
+                const shown = { ...queried({ search: 'rust' }), page: { recordActions } };
+                await show({ recordActions: [edit] }, shown);
+                await row('Rust in production');
+                await scene.audit();
+                const editing = async (title: string) => {
+                    await push(`Open actions for ${title}`);
+                    const url = link(await get('menuitem', 'Edit'));
+                    await press(document.activeElement!, 'Escape');
+                    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+                    return url;
+                };
+                expect(await editing('Rust in production')).toBe('/admin/posts/1/edit?list=search%3Drust');
+                expect(await editing('Async traits')).toBe('/elsewhere');
+                expect(link(await get('link', 'Rust in production'))).toContain('?list=search%3Drust');
+                await scene.clear();
+                await show({ recordActions: [edit], recordClick: 'select' }, shown);
+                await table();
+                expect(screen.queryByRole('link', { name: 'Rust in production' })).toBeNull();
+            });
+
+            it('are headed by their title, which names their controls', async () => {
+                await show({ recordActions: [edit], toolbarActions: [remove] });
+                const first = within(await row('Rust in production'));
+                first.getByRole('rowheader', { name: 'Rust in production' });
+                first.getByRole('checkbox', { name: 'Select Rust in production' });
+                first.getByRole('button', { name: 'Open actions for Rust in production' });
+            });
+
+            it('keep their link in the next column where the title links to a URL of its own', async () => {
+                const url = 'https://partners.example/rust';
+                await show({}, { rows: [{ ...records[0], $cells: { title: { url } } }] });
+                const first = within(await row('Rust in production'));
+                expect(link(first.getByRole('link', { name: 'Rust in production' }))).toBe(url);
+                expect(link(first.getByRole('link', { name: 'published' }))).toMatch(/^\/admin\/posts\/1/);
+            });
+
+            it('keep their link on a title whose URL has a scheme that the panel doesn’t link to', async () => {
+                await show({}, { rows: [{ ...records[0], $cells: { title: { url: 'ftp://partners.example' } } }] });
+                const title = within(await row('Rust in production')).getByRole('link', { name: 'Rust in production' });
+                expect(link(title)).toMatch(/^\/admin\/posts\/1/);
+            });
+
+            it('are selected on a click, for a table whose rows select', async () => {
+                await show({ toolbarActions: [remove], recordClick: 'select' });
+                await click(within(await row('Rust in production')).getByText('published'));
+                expect(selected()).toEqual(['Select Rust in production']);
+            });
+
+            it("run a column's action from its value, which holds no link", async () => {
+                const approve = { type: 'action', name: 'approve', label: 'Approve', requiresConfirmation: false };
+                await show(
+                    { columns: [title, { ...status, action: 'approve' }], recordActions: [approve] },
+                    { page: { recordActions: { '1': { approve: {} }, '2': {}, '3': {} } } },
+                );
+                await push('published: Approve');
+                expect(visits.map(({ method, path }) => [method, path])).toEqual([
+                    ['post', '/admin/posts/1/actions/approve'],
+                ]);
+                expect(screen.getAllByRole('button', { name: /: Approve$/ })).toHaveLength(1);
+            });
+
+            it('expand to their expansion, whose entries load from the record as it expands', async () => {
+                answers(() => ({ values: { body: 'The whole comment' }, urls: {} }));
+                await show({ expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] } });
+                const toggle = await get('button', 'Show more of Rust in production');
+                await click(toggle);
+                expect(toggle.getAttribute('aria-expanded')).toBe('true');
+                await find({ text: 'The whole comment' });
+                expect(requests.map(({ url }) => url)).toEqual(['/admin/posts/1/expansion']);
+                await scene.audit();
+            });
+
+            it.each(['table', 'cards'])(
+                'run the shortcut of an action on the one in focus alone, in the %s',
+                async (shown) => {
+                    if (shown === 'cards') onPhone();
+                    const archive = {
+                        name: 'archive',
+                        label: 'Archive',
+                        requiresConfirmation: false,
+                        keyBindings: 'a',
+                    };
+                    await show({ recordActions: [archive] });
+                    for (const title of ['Rust in production', 'Async traits']) {
+                        const record = await get('link', title);
+                        await focus(record);
+                        await press(record, 'a', { code: 'KeyA' });
+                    }
+                    const archived = ['/admin/posts/1/actions/archive', '/admin/posts/2/actions/archive'];
+                    expect(visits.map(({ path }) => path)).toEqual(archived);
+                    await blur(document.activeElement as HTMLElement);
+                    await press(document.body, 'a', { code: 'KeyA' });
+                    expect(visits).toHaveLength(2);
+                },
+            );
+
+            it('disable the control of a cell that their record disables', async () => {
+                const toggle = column('featured', 'Featured', { component: 'ToggleColumn' });
+                const rows = records.map((record, index) => ({
+                    ...record,
+                    featured: false,
+                    $cells: index === 1 ? { featured: { disabled: true } } : undefined,
+                }));
+                await show({ columns: [title, toggle] }, { rows });
+                const switches = await screen.findAllByRole('switch', { name: 'Featured' });
+                expect(switches.map((control) => control.getAttribute('aria-disabled') === 'true')).toEqual([
+                    false,
+                    true,
+                    false,
+                ]);
+                await click(switches[1]);
+                expect(visits).toEqual([]);
+                await click(switches[0]);
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [write] = visits;
+                expect([write.method, write.path]).toEqual(['patch', '/admin/posts/1/columns/featured']);
+                expect(write.data).toMatchObject({ value: true });
+            });
+        });
+
+        describe('its header', () => {
+            it('groups its columns under a heading, and a column outside a group heads both rows', async () => {
+                const heading = { heading: 'Moderation', description: 'What waits for a moderator.' };
+                await show({ ...heading, columnGroups: [{ label: 'Publishing', columns: ['status'] }] });
+                await get('heading', 'Moderation');
+                await find({ text: 'What waits for a moderator.' });
+                expect((await get('columnheader', 'Publishing')).getAttribute('colspan')).toBe('1');
+                expect((await get('columnheader', 'Title')).getAttribute('rowspan')).toBe('2');
+                await scene.audit();
+            });
+
+            it('names the actions, before the checkboxes or the columns where the table says', async () => {
+                const actions = { recordActions: [edit], toolbarActions: [remove] };
+                const order = async (recordActionsPosition?: string) => {
+                    await show({ ...actions, recordActionsPosition });
+                    const at = (await labels()).indexOf('Actions');
+                    await scene.clear();
+                    return at;
+                };
+                expect([await order(), await order('beforeCells'), await order('beforeColumns')]).toEqual([3, 0, 1]);
+                await show(actions, { page: { recordActions: {} } });
+                expect(await labels(), 'no row has an action to show').not.toContain('Actions');
+            });
+
+            it('sorts, and adds the next level with a shift-click, numbering each', async () => {
+                await show({ columns: sortable }, queried({ sort: [{ name: 'title', descending: true }] }));
+                const byStatus = await get('button', /^Status/);
+                await click(byStatus, { shiftKey: true });
+                expect(query().sort).toBe('-title,status');
+                await click(byStatus);
+                expect(query().sort).toBe('status');
+                await scene.clear();
+                const sort = [
+                    { name: 'status', descending: false },
+                    { name: 'title', descending: true },
+                ];
+                await show({ columns: sortable }, queried({ sort }));
+                expect((await get('columnheader', /^Status/)).getAttribute('aria-sort')).toBe('ascending');
+                const second = await get('columnheader', /^Title/);
+                expect(second.getAttribute('aria-sort')).toBe('none');
+                expect(said(second)).toMatch(/^Title ?2$/);
+            });
+
+            it('marks the first level in a column that does not sort, and counts one that is hidden', async () => {
+                const then = { name: 'title', descending: false };
+                const [byTitle] = sortable;
+                await show(
+                    { columns: [byTitle, status] },
+                    queried({ sort: [{ name: 'status', descending: true }, then] }),
+                );
+                const first = await get('columnheader', /^Status/);
+                expect(first.getAttribute('aria-sort')).toBe('descending');
+                expect(said(first)).toMatch(/^Status ?1$/);
+                expect(within(first).queryByRole('button')).toBeNull();
+                expect(said(await get('columnheader', /^Title/))).toMatch(/^Title ?2$/);
+                await scene.clear();
+                await show({ columns: [byTitle] }, queried({ sort: [{ name: 'stage', descending: false }, then] }));
+                expect(said(await get('columnheader', /^Title/))).toMatch(/^Title ?2$/);
+            });
+
+            it('sorts a client-side table in the browser, showing the sort in the address alone', async () => {
+                await show({ clientSide: true, withoutPagination: true, columns: sortable });
+                await push(/^Title/);
+                expect(vi.mocked(router.replace).mock.lastCall?.[0]).toMatchObject({
+                    url: expect.stringContaining('sort=title'),
+                });
+                expect(visits).toEqual([]);
+            });
+        });
+
+        describe('its search', () => {
+            it('names the searched columns, and searches a column on its own once the input is still', async () => {
+                const one = { ...status, searchableIndividually: true };
+                const searched = { searchable: true, searchLabels: ['Title', 'Status'], searchDebounce: 100 };
+                await show({ ...searched, columns: [title, one] }, queried({ search: 'rust' }));
+                expect((await search()).placeholder).toBe('Search Title or Status');
+                await type(await get('textbox', 'Search Status'), 'draft');
+                expect(visits).toEqual([]);
+                await waitFor(() =>
+                    expect(query()).toMatchObject({ search: 'rust', 'search_columns[status]': 'draft' }),
+                );
+            });
+
+            it('takes the focus on "/", and clears with Escape or its button', async () => {
+                await show({ searchable: true }, queried({ search: 'rust' }));
+                const input = await search();
+                await press(document.body, '/', { code: 'Slash' });
+                expect(document.activeElement).toBe(input);
+                await press(input, 'Escape');
+                expect(input.value).toBe('');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect(query()).not.toHaveProperty('search');
+                expect(screen.queryByRole('button', { name: 'Clear the search' })).toBeNull();
+                await type(input, 'go');
+                await push('Clear the search');
+                expect([input.value, document.activeElement]).toEqual(['', input]);
+            });
+
+            it('waits for the input to lose the focus, for a table that asks', async () => {
+                await show({ searchable: true, searchOnBlur: true });
+                await type(await search(), 'async');
+                expect(visits).toEqual([]);
+                await blur(await search());
+                expect(query().search).toBe('async');
+            });
+
+            it('searches a client-side table in the browser, folds accents, and counts what it leaves', async () => {
+                const rows = [
+                    { id: 1, title: 'Hà Nội meetup' },
+                    { id: 2, title: 'Rust night' },
+                ];
+                const columns = [{ ...title, searchable: true }];
+                await show({ clientSide: true, columns }, { rows, ...queried({ search: 'ha noi' }) });
+                await row('Hà Nội meetup');
+                expect(screen.queryByText('Rust night')).toBeNull();
+                await find({ text: '1 post' });
+            });
+
+            it('sums up what the browser leaves of a client-side table, or its batch when there are more', async () => {
+                const seats = column('capacity', 'Capacity', { summarizers: [{ kind: 'sum', label: 'Seats' }] });
+                const rows = [
+                    { id: 1, title: 'Hanoi hall', capacity: 120 },
+                    { id: 2, title: 'Saigon loft', capacity: 40 },
+                    { id: 3, title: 'Hanoi garage', capacity: 30 },
+                ];
+                const halls = { clientSide: true, columns: [{ ...title, searchable: true }, seats] };
+                await show(halls, { rows, ...queried({ search: 'hanoi' }) });
+                expect(said((await get('rowheader', 'All posts')).closest('tr'))).toContain('150');
+                expect(screen.queryByRole('rowheader', { name: 'This page' })).toBeNull();
+                await scene.clear();
+                await show(halls, { rows, paginator: page({ next_page_url: '/admin/posts?page=2' }) });
+                expect(said((await get('rowheader', 'This page')).closest('tr'))).toContain('190');
+                expect(screen.queryByRole('rowheader', { name: 'All posts' })).toBeNull();
+            });
+        });
+
+        describe('its filters', () => {
+            const pitched = queried({ filters: { stage: ['pitch'] } });
+            const open = async () => {
+                // Disabled until its popup's code has loaded.
+                await click(
+                    await screen.findByRole('button', { name: /^Filters/, expanded: false }, { timeout: 5000 }),
+                );
+                return within(await get('dialog', 'Filters'));
+            };
+            const add = async (name: string) => {
+                await push('Add filter');
+                await click(await get('menuitem', name));
+            };
+
+            it('open under their heading, with a Reset while a filter filters the table', async () => {
+                const dropdown = { filters: [stages, featured], filtersLayout: 'dropdown' };
+                await show(dropdown, queried({ filters: { stage: ['pitch', 'ready'] } }));
+                const dialog = await open();
+                dialog.getByRole('heading', { name: 'Filters' });
+                expect(said(dialog.getByRole('combobox', { name: 'Stage' }))).toContain('2 selected');
+                await scene.audit();
+                await click(dialog.getByRole('button', { name: 'Reset' }));
+                expect(visits).toHaveLength(1);
+                expect(filtered()).toEqual({});
+            });
+
+            it('run one query for three changes once Apply, which counts them, is pressed', async () => {
+                await show({ filters: [flag('mine', 'Mine'), flag('long', 'Long reads'), flag('old', 'Old')] });
+                const dialog = await open();
+                for (const label of ['Mine', 'Long reads', 'Old']) await click(dialog.getByLabelText(label));
+                expect(visits).toEqual([]);
+                const apply = dialog.getByRole('button', { name: /^Apply/ });
+                expect(said(apply)).toContain('3');
+                await click(apply);
+                expect(visits).toHaveLength(1);
+                expect(filtered()).toEqual({ 'filter[mine]': '1', 'filter[long]': '1', 'filter[old]': '1' });
+            });
+
+            it('apply beside the list as they change, unless the table defers them', async () => {
+                const beside = { filters: [flag('mine', 'Mine')], filtersLayout: 'beforeContent' };
+                await show(beside);
+                await get('complementary', 'Filters');
+                await click((await find({ label: 'Mine' }))[0]);
+                expect(visits).toHaveLength(1);
+                await scene.clear();
+                await show({ ...beside, deferFilters: true });
+                await click((await find({ label: 'Mine' }))[0]);
+                expect(visits).toHaveLength(1);
+                await push(/^Apply/);
+                expect(visits).toHaveLength(2);
+            });
+
+            it('above the list show those always on, and the others as the user adds them', async () => {
+                const filters = [{ ...flag('mine', 'Mine'), alwaysOn: true }, flag('old', 'Old')];
+                await show({ filters, filtersLayout: 'aboveContent' });
+                await find({ label: 'Mine' });
+                expect(screen.queryByLabelText('Old')).toBeNull();
+                await add('Old');
+                await find({ label: 'Old' });
+            });
+
+            it('show the chips that the server names, which clear the field they name', async () => {
+                const reading_time = [
+                    { label: 'From 5 min', removable: true, field: 'min' },
+                    { label: 'Up to 10 min' },
+                ];
+                const filters = [{ ...flag('reading_time', 'Reading time'), form: {} }];
+                await show({ filters }, {
+                    ...queried({ filters: { reading_time: { min: '5', max: '10' } } }),
+                    filterIndicators: { reading_time },
+                } as SceneProps);
+                await find({ text: 'Up to 10 min' });
+                expect(screen.queryByRole('button', { name: 'Remove Up to 10 min' })).toBeNull();
+                await push('Remove From 5 min');
+                expect(filtered()).toEqual({ 'filter[reading_time][max]': '10' });
+            });
+
+            it('open from their chips, and apply what the user chooses at once', async () => {
+                await show({ filters: [stages, featured] }, pitched);
+                await click(await get('combobox', 'Stage: Pitch'));
+                await click(await get('option', 'Ready'));
+                expect(visits.at(-1)?.query.getAll('filter[stage][]')).toEqual(['pitch', 'ready']);
+            });
+
+            it('are added at the end of the chips, where one opens by itself', async () => {
+                await show({ filters: [stages, featured, flag('mine', 'Mine')] }, pitched);
+                await add('Featured');
+                await click(await get('option', 'Yes'));
+                expect(query()).toMatchObject({ 'filter[featured]': '1' });
+                await get('combobox', 'Featured');
+                await add('Mine');
+                expect(query()).toMatchObject({ 'filter[mine]': '1' });
+            });
+
+            it('give the focus to the filter that the user adds, and back to the button when they add none', async () => {
+                const reading = { ...flag('reading', 'Reading time'), form: { components: [] } };
+                await show({ filters: [stages, reading] }, pitched);
+                const button = await get('button', 'Add filter');
+                await focus(button);
+                await click(button);
+                const item = await get('menuitem', 'Reading time');
+                await waitFor(() => expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true));
+                await press(item, 'Escape');
+                await waitFor(() => expect(document.activeElement).toBe(button));
+                await add('Reading time');
+                const popover = await get('dialog', 'Reading time');
+                await waitFor(() => expect(popover.contains(document.activeElement)).toBe(true));
+            });
+
+            it("send what a chip's popover still waits for as it closes", async () => {
+                const from = { component: 'TextInput', name: 'min', label: 'From', required: false };
+                const reading = { ...flag('reading', 'Reading time'), form: { components: [from] } };
+                await show({ filters: [reading] }, queried({ filters: { reading: { min: '5' } } }));
+                const chip = await get('button', 'Reading time');
+                await click(chip);
+                await type((await find({ label: 'From' }))[0], '7');
+                await click(chip);
+                await waitFor(() => expect(query()).toMatchObject({ 'filter[reading][min]': '7' }));
+            });
+        });
+
+        describe('its groups', () => {
+            const groups = [{ name: 'status', label: 'Status', collapsible: true }];
+
+            it('run their rows under their own, which collapse them', async () => {
+                await show({ groups }, byStatus);
+                const draft = await get('button', 'Draft');
+                const rows = within(await table())
+                    .getAllByRole('row')
+                    .map(said);
+                expect(rows.slice(1)).toEqual([
+                    'Published',
+                    expect.stringContaining('Rust in production'),
+                    'Draft',
+                    expect.stringContaining('Async traits'),
+                    expect.stringContaining('Zero-cost futures'),
+                ]);
+                expect(draft.getAttribute('aria-expanded')).toBe('true');
+                await click(draft);
+                expect(draft.getAttribute('aria-expanded')).toBe('false');
+                expect(screen.queryByText('Async traits')).toBeNull();
+                await row('Rust in production');
+                await scene.audit();
+            });
+
+            it('start folded where the table asks for it, until their row opens them', async () => {
+                await show({ groups: [{ ...groups[0], collapsed: true }] }, byStatus);
+                const draft = await get('button', 'Draft');
+                expect(draft.getAttribute('aria-expanded')).toBe('false');
+                await click(draft);
+                await row('Async traits');
+                expect(screen.queryByText('Rust in production')).toBeNull();
+            });
+
+            it('turn off in the Display panel, a default group too', async () => {
+                const defaultGroup = { column: 'status', descending: false };
+                await show({ groups, defaultGroup }, byStatus);
+                await push('Display');
+                await click(await get('combobox', 'Group by'));
+                await click(await get('option', 'Not grouped'));
+                expect(query().group).toBe('');
+            });
+        });
+
+        describe('its Display panel', () => {
+            it('holds the sort, the group and the columns', async () => {
+                const toggled = [{ ...sortable[0], toggleable: true }, sortable[1]];
+                await show({ columns: toggled, groups: [{ name: 'status', label: 'Status' }] });
+                expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull();
+                await push('Display');
+                const panel = within(await get('dialog', 'Display'));
+                await panel.findByRole('combobox', { name: 'Sort by' });
+                panel.getByRole('combobox', { name: 'Group by' });
+                panel.getByRole('list', { name: 'Columns' });
+                await scene.audit();
+            });
+
+            it('shows the sort that the list has, the default order included', async () => {
+                const levels = [
+                    { name: 'status', descending: false },
+                    { name: 'title', descending: true },
+                ];
+                const defaults = {
+                    columns: sortable,
+                    defaultSort: { column: 'status', descending: false },
+                    defaultSortThen: [{ column: 'title', descending: true }],
+                };
+                const sortedBy = async (sort: TableQuery['sort']) => {
+                    await show(defaults, queried({ sort }));
+                    await push('Display');
+                    return get('combobox', 'Sort by');
+                };
+                expect(said(await sortedBy(levels))).toBe('Default (Status, then Title)');
+                await scene.clear();
+                expect(said(await sortedBy([levels[1]]))).toBe('Title, descending');
+                await scene.clear();
+                const select = await sortedBy([levels[1], { name: 'status', descending: true }]);
+                expect(said(select)).toBe('Title, descending, then Status, descending');
+                await click(select);
+                await click(await get('option', 'Default (Status, then Title)'));
+                expect(query()).not.toHaveProperty('sort');
+            });
+
+            it('switches to the board from the toolbar, which offers no layout that the table lacks', async () => {
+                await show({ board: { column: 'status' } });
+                const layouts = within(await get('group', 'Layout'));
+                expect(layouts.queryByRole('button', { name: 'Calendar' })).toBeNull();
+                await click(layouts.getByRole('button', { name: 'Board' }));
+                expect(query().layout).toBe('board');
+            });
+
+            it("lays the columns out as the user's default view does", async () => {
+                const layout = {
+                    columnVisibility: { status: false },
+                    columnOrder: [],
+                    pinned: [],
+                    columnSizing: {},
+                    density: 'compact',
+                };
+                const view = { id: '1', name: 'Titles', state: { query: '', layout }, shared: false };
+                const savedViews = { views: [{ ...view, isDefault: true, isOwn: true }], canShare: false };
+                await show({ columns: [title, { ...status, toggleable: true }] }, { savedViews } as SceneProps);
+                await row('Rust in production');
+                await waitFor(async () => expect(await labels()).not.toContain('Status'));
+            });
+        });
+
+        describe('its pages', () => {
+            it('lead to the first and the last, and to a typed one when the links leave pages out', async () => {
+                const numbered = (number: number | null) => ({
+                    url: null,
+                    label: number ? String(number) : '...',
+                    page: number,
+                    active: number === 3,
+                });
+                const links = [null, 1, 2, 3, 4, null, 9, null].map(numbered);
+                const third = page({ current_page: 3, last_page: 9, total: 90, links } as Partial<Paginator>);
+                await show({ extremePaginationLinks: true }, { paginator: third });
+                const pager = within(await get('navigation', 'Pagination'));
+                await click(pager.getByRole('button', { name: 'Last' }));
+                expect(query().page).toBe('9');
+                await click(pager.getByRole('button', { name: 'First' }));
+                expect(query().page).toBe('1');
+                const jump = pager.getByRole('spinbutton');
+                const count = visits.length;
+                await type(jump, '12');
+                await press(jump, 'Enter');
+                expect(visits, 'the list has no such page').toHaveLength(count);
+                await type(jump, '6');
+                await press(jump, 'Enter');
+                expect(query().page).toBe('6');
+                await scene.audit();
+            });
+
+            it('show no pager on the only page, which counts its records, nor on an empty one', async () => {
+                await show();
+                await find({ text: '3 posts' });
+                expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+                await scene.clear();
+                await show({ withoutPagination: true, paginationPageOptions: [1000] });
+                await find({ text: '3 posts' });
+                expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+                await scene.clear();
+                await show({}, { rows: [] });
+                expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+            });
+
+            it('open on the tab that the query names', async () => {
+                const tabs = [
+                    { name: 'all', label: 'All' },
+                    { name: 'drafts', label: 'Drafts' },
+                ];
+                await show({ tabs }, queried({ tab: 'drafts' }));
+                expect((await get('tab', 'Drafts')).getAttribute('aria-selected')).toBe('true');
+                expect((await get('tabpanel', 'Drafts')).contains(await table())).toBe(true);
+                await click(await get('tab', 'All'));
+                expect(query()).toMatchObject({ tab: 'all' });
+            });
+
+            it('count the records of a tab beside its label, up to the limit that the list counts to', async () => {
+                const tabs = [
+                    { name: 'all', label: 'All' },
+                    { name: 'drafts', label: 'Drafts', badgeCount: true },
+                ];
+                for (const [drafts, name] of [
+                    [4, 'Drafts 4'],
+                    [10_001, 'Drafts 10000+'],
+                ] as const) {
+                    await show({ tabs, countLimit: 10_000 }, { tabCounts: { drafts } } as SceneProps);
+                    await waitFor(async () =>
+                        expect(said(await get('tab', /^Drafts/))?.replace(/^Drafts ?/, 'Drafts ')).toBe(name),
+                    );
+                    await scene.audit();
+                    await scene.clear();
+                }
+            });
+
+            it('stop polling while the viewer pauses it, which the browser keeps', async () => {
+                const polled = { pollingInterval: 30_000, pollingToggle: true };
+                await show(polled);
+                await push('Pause live updates');
+                await get('button', 'Resume live updates');
+                await scene.clear();
+                await show(polled);
+                await push('Resume live updates');
+                await get('button', 'Pause live updates');
+            });
+        });
+
+        describe('its selection', () => {
+            const actions = { toolbarActions: [remove] };
+
+            it('marks the page’s checkbox mixed while some of its rows are selected', async () => {
+                await show(actions);
+                const whole = await get('checkbox', 'Select page');
+                await select('Rust in production');
+                expect(whole.getAttribute('aria-checked')).toBe('mixed');
+                expect((await row('Rust in production')).getAttribute('aria-selected')).toBe('true');
+                expect((await row('Async traits')).getAttribute('aria-selected')).toBe('false');
+                await select('Async traits');
+                await select('Zero-cost futures');
+                expect(whole.getAttribute('aria-checked')).toBe('true');
+            });
+
+            it('takes the rows between the last one clicked and a shift-clicked one', async () => {
+                await show(actions);
+                const boxes = async () => within(await table()).getAllByRole('checkbox', { name: /^Select (?!page)/ });
+                await click((await boxes())[0]);
+                await click((await boxes())[2], { shiftKey: true });
+                expect(selected()).toHaveLength(3);
+                await click((await boxes())[1]);
+                await click((await boxes())[0], { shiftKey: true });
+                expect(selected()).toEqual(['Select Zero-cost futures']);
+            });
+
+            it('shows its bar beside the search and the column names, whose sorts the focus skips meanwhile', async () => {
+                await show({ ...actions, searchable: true, columns: sortable });
+                const input = await search();
+                const sort = await get('button', 'Title');
+                expect(sort.tabIndex).toBe(0);
+                expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+                await select('Rust in production');
+                within(await bar()).getByRole('button', { name: 'Delete' });
+                expect((await table()).contains(await bar()), 'it is none of the rows and cells').toBe(false);
+                expect([await search(), sort.tabIndex]).toEqual([input, -1]);
+                expect(await labels()).toContain('Title');
+                await scene.audit();
+                await click(within(await bar()).getByRole('button', { name: 'Clear selection' }));
+                expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+                expect(document.activeElement).toBe(await get('checkbox', 'Select page'));
+            });
+
+            it('clears with Escape from a row, whose focus stays, and leaves a field its own', async () => {
+                await show({ ...actions, searchable: true });
+                const checkbox = within(await row('Rust in production')).getByRole('checkbox');
+                await focus(checkbox);
+                await click(checkbox);
+                await bar();
+                await press(await search(), 'Escape');
+                await bar();
+                await press(checkbox, 'Escape');
+                expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+                expect(document.activeElement).toBe(checkbox);
+            });
+
+            it("offers the board's cards from its bar, and clears with Escape from a card", async () => {
+                const boardColumns = [
+                    { value: 'draft', label: 'Draft', total: 2 },
+                    { value: 'published', label: 'Published', total: 1 },
+                ];
+                const props = { ...queried({ layout: 'board' }), boardColumns };
+                await show({ ...actions, board: { column: 'status' } }, props);
+                await get('heading', /Draft/);
+                const card = await get('checkbox', 'Select Async traits');
+                await click(card);
+                expect(screen.queryByRole('checkbox', { name: 'Select page' })).toBeNull();
+                await click(within(await bar()).getByRole('button', { name: 'Select the 3 shown' }));
+                expect(selected()).toHaveLength(3);
+                await press(card, 'Escape');
+                expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+            });
+
+            it('offers the restore and the permanent delete only while a record of the page allows them', async () => {
+                const names = ['Delete', 'Restore', 'Delete permanently'];
+                const toolbarActions = ['delete', 'restore', 'force-delete'].map((name, index) => ({
+                    ...remove,
+                    name,
+                    label: names[index],
+                }));
+                const offered = async (second: string[]) => {
+                    const bulkActions = { '1': ['delete'], '2': second, '3': ['delete'] };
+                    await show({ toolbarActions }, { page: { bulkActions } });
+                    await select('Rust in production');
+                    const shown = within(await bar());
+                    const found = names.filter((name) => shown.queryByRole('button', { name, hidden: true }));
+                    await scene.clear();
+                    return found;
+                };
+                expect(await offered(['delete'])).toEqual(['Delete']);
+                expect(await offered(['restore', 'force-delete'])).toEqual(names);
+            });
+
+            it('asks to type the count before a permanent delete of every matching record, and of no fewer', async () => {
+                const destroy = { ...remove, requiresConfirmation: true, color: 'danger' };
+                await show(
+                    { toolbarActions: [destroy], maxSelectableRecords: 5000 },
+                    { paginator: page({ total: 1204, last_page: 121 }) },
+                );
+                const confirm = async () => {
+                    await click(within(await bar()).getByRole('button', { name: 'Delete' }));
+                    return within(await get('alertdialog'));
+                };
+                await click(await get('checkbox', 'Select page'));
+                const few = await confirm();
+                expect(few.queryByRole('textbox')).toBeNull();
+                expect(few.getByRole<HTMLButtonElement>('button', { name: 'Delete 3 posts' }).disabled).toBe(false);
+                await click(few.getByRole('button', { name: 'Cancel' }));
+                await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+                await push('Select all 1204');
+                const all = await confirm();
+                const input = all.getByRole('textbox', { name: 'Type 1,204 to confirm' });
+                const submit = all.getByRole<HTMLButtonElement>('button', { name: 'Delete 1204 posts' });
+                expect(submit.disabled).toBe(true);
+                await scene.audit();
+                await type(input, '1,204');
+                expect(submit.disabled).toBe(false);
+                fireEvent.submit(input);
+                await settle();
+                expect(visits).toHaveLength(1);
+            });
+        });
+
+        describe('its order', () => {
+            const reorderable = { reorderable: true, withoutPagination: true, toolbarActions: [remove] };
+            const start = () => get('button', 'Reorder records');
+
+            it('moves by the handles of its rows while the user reorders them, which do nothing else', async () => {
+                await show(reorderable);
+                expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+                await click(await start());
+                await get('button', 'Reorder Rust in production');
+                expect(screen.queryAllByRole('checkbox')).toEqual([]);
+                expect(within(await table()).queryByRole('link')).toBeNull();
+                await scene.audit();
+                await push('Finish reordering');
+                expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
+                await get('checkbox', 'Select page');
+            });
+
+            it('waits for the list to show every record', async () => {
+                await show(reorderable, queried({ search: 'rust' }));
+                expect((await start()).getAttribute('aria-disabled')).toBe('true');
+            });
+        });
+
+        describe('on a board', () => {
+            const board = [
+                { value: 'published', label: 'Published', total: 1 },
+                { value: 'draft', label: 'Draft', total: 2 },
+            ];
+            const onBoard = (page: object = {}) => {
+                const author = column('author', 'Author', { card: 'meta' });
+                const publish = { type: 'action', name: 'publish', label: 'Publish' };
+                const shown = { board: { column: 'status' }, columns: [title, author], recordActions: [publish] };
+                const rows = records.map((record) => ({ ...record, author: 'Ada Obi' }));
+                const props = { ...queried({ layout: 'board' }), boardColumns: board, page };
+                return show(shown, { rows, ...props } as SceneProps & { rows: ResourceRecord[] });
+            };
+            const menu = async () => {
+                await push('Open actions for Rust in production');
+                await get('menuitem', 'Publish');
+            };
+
+            it('names a card by its record, describes it by its facts, and counts the cards of its column', async () => {
+                await onBoard();
+                const [card] = await screen.findAllByRole(
+                    'row',
+                    { name: 'Rust in production', description: 'Author Ada Obi' },
+                    { timeout: 5000 },
+                );
+                const published = await get('grid', 'Published');
+                expect([published.contains(card), published.getAttribute('aria-rowcount')]).toEqual([true, '1']);
+                expect((await get('grid', 'Draft')).getAttribute('aria-rowcount')).toBe('2');
+                await scene.audit();
+            });
+
+            it('moves a card from its menu to another column, and says where it went when it leaves the list', async () => {
+                await onBoard();
+                await menu();
+                await click(await get('menuitem', 'Move to'));
+                const present = await get('menuitemradio', 'Published');
+                expect(present.getAttribute('aria-checked')).toBe('true');
+                await click(await get('menuitemradio', 'Draft'));
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [move] = visits;
+                expect([move.method, move.path]).toEqual(['patch', '/admin/posts/1/columns/status']);
+                expect(move.data).toMatchObject({ value: 'draft' });
+                const flash = { toasts: [{ status: 'success', title: 'Post saved', body: 'Rust in production' }] };
+                move.options.onBeforeUpdate?.({
+                    props: { records: { data: [] }, boardColumns: board.map((lane) => ({ ...lane, total: 0 })) },
+                    flash,
+                } as never);
+                expect(flash.toasts[0].body).toBe('Rust in production moved to Draft, hidden by the current filters');
+            });
+
+            it('offers no move to a user who may not change the record', async () => {
+                await onBoard({ can: { '1': ['view'], '2': ['view'], '3': ['view'] } });
+                await menu();
+                expect(screen.queryByRole('menuitem', { name: 'Move to' })).toBeNull();
+            });
+        });
+
+        describe('its summaries', () => {
+            const summarizers = [{ kind: 'sum', label: 'Total fees' }, { kind: 'average' }];
+            const fee = column('fee', 'Fee', { numeric: { currency: 'USD' }, summarizers });
+            const all = { fee: { sum: '3750.50', average: '1875.25' } };
+            const summed = (props: object, shown: object = { columns: [title, fee] }) =>
+                show(shown, { ...props } as SceneProps);
+            const rowOf = async (name: string) => (await get('rowheader', name)).closest('tr')!;
+
+            it('head the page and all the records, each value under what it says', async () => {
+                await summed({ pageSummaries: { fee: { sum: 1250.5, average: 1250.5 } }, allSummaries: all });
+                expect(said(await rowOf('This page'))).toContain('$1,250.50');
+                const every = within(await rowOf('All posts'));
+                for (const text of ['Total fees', '$3,750.50', 'Average', '$1,875.25']) every.getByText(text);
+                await scene.audit();
+            });
+
+            it('leave out the page of a list that has one, and say when there is none to sum', async () => {
+                await summed({ allSummaries: { fee: { sum: null, average: null } } });
+                expect(within(await rowOf('All posts')).getAllByText('None')).toHaveLength(2);
+                expect(screen.queryByRole('rowheader', { name: 'This page' })).toBeNull();
+            });
+
+            it('sum up the cards of a phone, each value named by its label or its column', async () => {
+                onPhone();
+                await summed({ allSummaries: all });
+                const every = within(await get('region', 'All posts'));
+                expect(every.getAllByRole('term').map(said)).toEqual(['Total fees', 'Fee (Average)']);
+                every.getByText('$3,750.50');
+            });
+
+            it('count the icons of a column, each named by its value', async () => {
+                const live = {
+                    component: 'IconColumn',
+                    boolean: true,
+                    labels: [
+                        { value: true, label: 'Live' },
+                        { value: false, label: 'Not live' },
+                    ],
+                    summarizers: [{ kind: 'count', icons: true }],
+                };
+                const icons = [
+                    { value: true, count: 2 },
+                    { value: false, count: 1 },
+                ];
+                const columns = [title, column('live', 'Published', live)];
+                await summed({ allSummaries: { live: { count: 3, icons } } }, { columns });
+                const every = within(await rowOf('All posts'));
+                await every.findByRole('img', { name: 'Live' });
+                every.getByRole('img', { name: 'Not live' });
+                every.getByText('2');
+            });
+        });
+
+        describe('on a phone', () => {
+            const cards = async () => within(await get('list', 'Posts')).getAllByRole('listitem');
+
+            it("opens a card's record from its blank space, and leaves its controls alone", async () => {
+                onPhone();
+                await show({ toolbarActions: [remove] });
+                const [card] = await cards();
+                const followed = vi.fn((event: Event) => event.preventDefault());
+                within(card).getByRole('link', { name: 'Rust in production' }).addEventListener('click', followed);
+                await click(within(card).getByRole('checkbox'));
+                expect(followed).not.toHaveBeenCalled();
+                await click(card);
+                expect(followed).toHaveBeenCalledOnce();
+                await scene.audit();
+            });
+
+            it('selects every card of the page from the toolbar’s checkbox', async () => {
+                onPhone();
+                await show({ toolbarActions: [remove] });
+                await cards();
+                await click(await get('checkbox', 'Select page'));
+                expect(selected()).toHaveLength(3);
+            });
+
+            it('heads its groups a level under the heading above them', async () => {
+                for (const [heading, level] of [
+                    [undefined, 2],
+                    ['Moderation', 3],
+                ] as const) {
+                    onPhone();
+                    await show({ heading }, byStatus);
+                    await screen.findByRole('heading', { name: 'Published', level }, { timeout: 5000 });
+                    await scene.clear();
+                }
+            });
+        });
+    });
+}

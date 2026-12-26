@@ -15,6 +15,7 @@ import { PendingLabel } from '@/components/patterns/button';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormSelector } from '@/hooks/use-form-store';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -133,7 +134,7 @@ function ConfirmationDialog({
     const submit = useRef<HTMLButtonElement>(null);
     const danger = action.color === 'danger';
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialog open={open} onOpenChange={onOpenChange} container={body}>
             <AlertDialogContent
                 initialFocus={() => (danger ? cancel.current : submit.current)}
                 {...(!action.modalDescription && { 'aria-describedby': headingId })}

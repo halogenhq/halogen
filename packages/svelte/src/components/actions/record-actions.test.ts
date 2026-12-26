@@ -5,9 +5,8 @@ import type { RunOptions } from '@halogenhq/core/action-run';
 import { http, router } from '@inertiajs/svelte';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import { cleanup, render } from '@/test/draw.svelte';
-import { pathOf, textOf } from '@/test/events';
+import { textOf } from '@/test/events';
 import { component, part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chunks } from '@/components/actions/action-chunks';
@@ -55,13 +54,6 @@ const resource = {
     recordRouteKeyName: 'id',
     recordTitleAttribute: 'title',
 } as Resource;
-const openOriginal: Action = {
-    name: 'open-original',
-    label: 'Open original',
-    requiresConfirmation: false,
-    openUrlInNewTab: true,
-};
-
 async function renderActions(
     items: ActionItem[],
     states: Record<string, RecordActionState>,
@@ -121,129 +113,9 @@ describe('RowActions', () => {
         expect(textOf(document.querySelector('.invisible[aria-hidden]'))).toBe('Publish');
         expect(screen.getByRole('button', { name: 'Open actions for Hello' })).not.toBeNull();
     });
-
-    it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };
-        const Row = component((props: { selected: string[] }) => {
-            const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts' }));
-            return () =>
-                part(RowActions, {
-                    items: [copy],
-                    states: { copy: {} },
-                    resource,
-                    record: { id: 1, title: 'Hello' },
-                    recordUrl: '/admin/posts/1',
-                    runner: runner,
-                    view: 'link',
-                    slots: rowSlots([copy], true),
-                    reserved: { primary: true, menu: false },
-                    selected: { isEmpty: props.selected.length === 0, keys: () => props.selected },
-                });
-        });
-        const { rerender } = await render(() => part(Row, { selected: [] }));
-        expect(screen.getByRole('button', { name: 'Copy' }).getAttribute('aria-disabled')).toBe('true');
-        await rerender(() => part(Row, { selected: ['2', '3'] }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/copy', { posts: ['2', '3'] }, expect.anything());
-    });
 });
 
 describe('RecordActions', () => {
-    it('shows only the actions that the record has a state for', async () => {
-        await renderActions([archive, publish], { publish: {} });
-        expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
-        expect(screen.getByRole('button', { name: 'Publish' })).not.toBeNull();
-    });
-
-    it('runs an action without a modal at once, under the record', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([archive], { archive: {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-        expect(post).toHaveBeenCalledWith(
-            '/admin/posts/1/actions/archive',
-            {},
-            expect.objectContaining({ invalidateCacheTags: 'halogen:posts', preserveScroll: true }),
-        );
-    });
-
-    it('keeps the label in place under the spinner while the action runs', async () => {
-        vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([archive], { archive: {} });
-        const trigger = screen.getByRole('button', { name: 'Archive' });
-        await fireEvent.click(trigger);
-        expect(trigger.getAttribute('aria-busy')).toBe('true');
-        expect(textOf(trigger)).toBe('Archive');
-        expect(trigger.querySelector('svg')!.classList).toContain('absolute');
-    });
-
-    it('asks to confirm by naming the record, with its button on the action, before it runs', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([publish], { publish: {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
-        const submit = within(dialog).getByRole('button', { name: 'Publish' });
-        await waitFor(() => expect(document.activeElement).toBe(submit));
-        expect(post).not.toHaveBeenCalled();
-        await fireEvent.click(submit);
-        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish', {}, expect.anything());
-    });
-
-    it('sends the version the row showed with an action that requires it, after its confirmation', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([{ ...publish, requiresVersion: true }], { publish: { version: 3 } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-        await settle();
-        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish?version=3', {}, expect.anything());
-    });
-
-    it('shows the outcome of an optimistic action on its row at once, with the version the row showed', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
-        await renderActions([approve], { approve: { optimistic: { status: 'approved' }, version: 3 } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-        await settle();
-        expect(post).toHaveBeenCalledWith(
-            '/admin/posts/1/actions/approve?version=3',
-            {},
-            expect.objectContaining({ invalidateCacheTags: 'halogen:posts', optimistic: expect.any(Function) }),
-        );
-        const { optimistic } = post.mock.calls[0][2]!;
-        const records = {
-            data: [
-                { id: 1, status: 'pending' },
-                { id: 2, status: 'pending' },
-            ],
-        };
-        expect(optimistic!({ records } as never)).toEqual({
-            records: {
-                data: [
-                    { id: 1, status: 'approved' },
-                    { id: 2, status: 'pending' },
-                ],
-            },
-        });
-        expect(optimistic!({} as never)).toBeUndefined();
-    });
-
-    it("shows an action's own patch on its row when the row's state has none", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const approve: Action = {
-            name: 'approve',
-            label: 'Approve',
-            requiresConfirmation: false,
-            optimistic: { status: 'approved' },
-        };
-        await renderActions([approve], { approve: {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-        await settle();
-        const { optimistic } = post.mock.calls[0][2]!;
-        const records = { data: [{ id: 1, status: 'pending' }] };
-        expect(optimistic!({ records } as never)).toEqual({ records: { data: [{ id: 1, status: 'approved' }] } });
-    });
-
     it("shows the outcome of an optimistic action on its row in a relation manager's table", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
@@ -258,52 +130,6 @@ describe('RecordActions', () => {
         expect(optimistic!({ records: { data: [{ id: 1, status: 'pending' }] } } as never)).toBeUndefined();
     });
 
-    it("stays on the page with the policy's refusal as a toast when the server refuses an optimistic run", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
-        await renderActions([approve], { approve: { optimistic: { status: 'approved' } } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-        await settle();
-        const { onHttpException } = post.mock.calls[0][2]!;
-        const data = { props: { error: { status: 403, message: 'Only moderators approve.' } } };
-        expect(onHttpException!({ status: 403, data } as never)).toBe(false);
-        expect(toast).toHaveBeenCalledWith({
-            status: 'danger',
-            title: 'No access',
-            body: 'Only moderators approve.',
-        });
-
-        vi.mocked(toast).mockClear();
-        expect(onHttpException!({ status: 401, data: '{}' } as never), 'an ended session').toBeUndefined();
-        expect(toast).not.toHaveBeenCalled();
-    });
-
-    it('closes the confirmation of an optimistic action as its run starts', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([publish], { publish: { optimistic: { status: 'published' } } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-        await settle();
-        expect(post).toHaveBeenCalledWith(
-            '/admin/posts/1/actions/publish',
-            {},
-            expect.objectContaining({ optimistic: expect.any(Function) }),
-        );
-        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    });
-
-    it('opens a slide-over with the modal heading, description, fields and submit label', async () => {
-        await renderActions([changeAuthor], { 'change-author': {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
-        const dialog = await screen.findByRole('dialog');
-        expect(dialog.getAttribute('data-side')).toBe('right');
-        expect(screen.getByText('Hand the post over')).not.toBeNull();
-        expect(screen.getByText('The new author can edit it.')).not.toBeNull();
-        expect(screen.getByLabelText(/Reason/)).not.toBeNull();
-        expect(textOf(dialog.querySelector('button[type="submit"]'))).toBe('Change author');
-    });
-
     it('names an icon button by its label and keeps a disabled action focusable', async () => {
         await renderActions([{ ...archive, view: 'iconButton', icon: 'archive' }], {
             archive: { disabled: true, tooltip: 'Archived notes stay.' },
@@ -311,61 +137,6 @@ describe('RecordActions', () => {
         const button = screen.getByRole('button', { name: 'Archive' });
         expect(textOf(button)).toBe('');
         expect(button.getAttribute('aria-disabled')).toBe('true');
-    });
-
-    it('says why an action is disabled, as its description and in a popover that a tap opens', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([archive], { archive: { disabled: true, tooltip: 'Archived notes stay.' } });
-        const button = screen.getByRole('button', { name: 'Archive' });
-        expect(textOf(document.getElementById(button.getAttribute('aria-describedby')!))).toBe('Archived notes stay.');
-        await fireEvent.click(button);
-        expect(await screen.findByRole('dialog')).toHaveProperty('textContent', 'Archived notes stay.');
-        expect(post).not.toHaveBeenCalled();
-    });
-
-    it('groups actions in a menu, and links a URL action', async () => {
-        await renderActions([archive, { group: [changeAuthor, openOriginal] }], {
-            archive: {},
-            'open-original': { url: 'https://example.com/hello' },
-        });
-        expect(screen.getAllByRole('button', { name: 'Open actions' })).toHaveLength(1);
-        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
-        const items = await screen.findAllByRole('menuitem');
-        expect(items.map((item) => textOf(item))).toEqual(['Open original']);
-        expect(items[0].getAttribute('href')).toBe('https://example.com/hello');
-        expect(items[0].getAttribute('target')).toBe('_blank');
-        expect(items[0].getAttribute('rel')).toBe('noopener noreferrer');
-    });
-
-    it('hides a menu whose actions the record shows none of', async () => {
-        await renderActions([archive, { group: [openOriginal], label: 'More' }], { archive: {} });
-        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-    });
-
-    it("links the built-in Edit to its page by path, in the panel's words", async () => {
-        await renderActions([{ group: [edit, destroy] }], {
-            edit: { url: 'https://app.test/admin/posts/1/edit' },
-            delete: {},
-        });
-        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
-        const items = await screen.findAllByRole('menuitem');
-        expect(items.map((item) => textOf(item))).toEqual(['Edit', 'Delete']);
-        expect(pathOf(items[0])).toBe('/admin/posts/1/edit');
-    });
-
-    it('shows a disabled page action as a disabled button, in a row or a menu', async () => {
-        const disabled = { disabled: true, tooltip: 'Locked.', url: '/admin/posts/1/edit' };
-        await renderActions([edit, { group: [{ ...edit, name: 'view', label: 'View' }] }], {
-            edit: disabled,
-            view: disabled,
-        });
-        const button = screen.getByRole('button', { name: 'Edit' });
-        expect(button.getAttribute('href')).toBeNull();
-        expect(button.getAttribute('aria-disabled')).toBe('true');
-        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
-        const [item] = await screen.findAllByRole('menuitem');
-        expect(item.getAttribute('href')).toBeNull();
-        expect(item.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('shows a bulk group as a "Bulk actions" button, with the labels of actions on the selection', async () => {
@@ -378,89 +149,6 @@ describe('RecordActions', () => {
         expect(textOf(item)).toBe('Delete');
         await fireEvent.click(item);
         expect(onRun).toHaveBeenCalledWith(destroy, expect.anything());
-    });
-
-    it('asks to confirm the built-in Delete of the record by its title', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([destroy], { delete: {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-        const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
-        expect(textOf(dialog)).toContain("This can't be undone");
-        // So that Enter deletes nothing before the user reads what goes.
-        await waitFor(() =>
-            expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),
-        );
-        const submit = within(dialog).getByRole('button', { name: 'Delete post' });
-        expect(submit.className).toContain('bg-(--tone)');
-        expect(submit.className).toContain('color-danger');
-        await fireEvent.click(submit);
-        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
-    });
-
-    it('asks in the words of a built-in that the resource words itself', async () => {
-        const discard: Action = { ...destroy, label: 'Discard', icon: 'archive' };
-        await renderActions([discard], { delete: {} });
-        const trigger = screen.getByRole('button', { name: 'Discard' });
-        await fireEvent.click(trigger);
-        const dialog = await screen.findByRole('alertdialog', { name: 'Discard “Hello”' });
-        expect(within(dialog).getByRole('button', { name: 'Discard' })).not.toBeNull();
-        cleanup();
-
-        await renderActions(
-            [{ ...discard, modalHeading: 'Discard this post?', modalDescription: 'Its comments stay.' }],
-            {
-                delete: {},
-            },
-        );
-        await fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-        expect(textOf(await screen.findByRole('alertdialog', { name: 'Discard this post?' }))).toContain(
-            'Its comments stay.',
-        );
-    });
-
-    it("gives a view in a modal the action's heading and description", async () => {
-        const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({
-                resource: { ...resource, form: { columns: {}, components: [] } },
-                record: { id: 1, title: 'Hello' },
-                optionLabels: {},
-                entryUrls: {},
-            }),
-        });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const view: Action = {
-            name: 'view',
-            label: 'Look inside',
-            requiresConfirmation: false,
-            inModal: true,
-            slideOver: true,
-            modalHeading: 'The post',
-            modalDescription: 'As readers see it.',
-        };
-        await renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Look inside' }));
-        const dialog = await screen.findByRole('dialog', { name: 'The post' });
-        expect(textOf(dialog)).toContain('As readers see it.');
-        expect(dialog.getAttribute('data-side')).toBe('right');
-    });
-
-    it("shows the built-in View in a modal from the resource's record view", async () => {
-        const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({
-                resource: { ...resource, form: { columns: {}, components: [] } },
-                record: { id: 1, title: 'Hello' },
-                optionLabels: {},
-                entryUrls: {},
-            }),
-        });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const view: Action = { name: 'view', label: 'View', requiresConfirmation: false, inModal: true };
-        await renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
-        await fireEvent.click(screen.getByRole('button', { name: 'View' }));
-        expect(await screen.findByText('View Hello')).not.toBeNull();
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ method: 'get', url: '/admin/posts/1/record-view' }),
-        );
     });
 
     it("shows the View modal's fields as the modal's own, with no page card, in a bottom sheet on a phone (U7, U16)", async () => {
@@ -507,15 +195,6 @@ describe('RecordActions', () => {
         expect(heading.querySelector('svg')!.getAttribute('class')).toContain('color-danger');
     });
 
-    it('asks before it drops a change that was made right before the modal closes', async () => {
-        await renderActions([changeAuthor], { 'change-author': {} });
-        await fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
-        const dialog = await screen.findByRole('dialog');
-        await fireEvent.input(within(dialog).getByLabelText(/Reason/), { target: { value: 'On leave' } });
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-        expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeTruthy();
-    });
-
     it("keeps a form modal's buttons outside the body that scrolls", async () => {
         await renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
         await fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
@@ -555,45 +234,6 @@ describe('RecordActions', () => {
         expect(row.lastElementChild?.hasAttribute('data-toolbar-primary')).toBe(true);
         expect(within(row.lastElementChild as HTMLElement).getByRole('button', { name: 'Change author' })).toBeTruthy();
         expect(within(row).getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
-    });
-
-    it("shows the footer actions as the record's modal gives them: hidden without a state, disabled with why, denied with a toast", async () => {
-        windowWidth(390);
-        const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({
-                footerActions: {
-                    schedule: { disabled: true, tooltip: 'Only editors schedule posts.' },
-                    feature: { authorizationNotification: 'Only editors feature posts.' },
-                },
-            }),
-        });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const schedule: Action = { name: 'schedule', label: 'Schedule instead', requiresConfirmation: false };
-        const feature: Action = { name: 'feature', label: 'Feature instead', requiresConfirmation: false };
-        const preview: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
-        await renderActions(
-            [
-                {
-                    ...changeAuthor,
-                    slideOver: false,
-                    recordModal: true,
-                    extraFooterActions: [schedule, feature, preview],
-                },
-            ],
-            { 'change-author': {} },
-        );
-        await fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
-        const dialog = await screen.findByRole('dialog');
-        await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Preview' })).toBeNull());
-        const disabled = within(dialog).getByRole('button', { name: 'Schedule instead' });
-        expect(disabled.getAttribute('aria-disabled')).toBe('true');
-        const reason = document.getElementById(disabled.getAttribute('aria-describedby') ?? '');
-        expect(textOf(reason)).toBe('Only editors schedule posts.');
-        await fireEvent.click(disabled);
-        expect(request).toHaveBeenCalledTimes(1);
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Feature instead' }));
-        expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only editors feature posts.' });
-        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it("stacks a bottom sheet's buttons, Cancel first in the footer's reversed column", async () => {
@@ -810,21 +450,6 @@ describe('ActionTrigger', () => {
         expect(trigger.querySelector('span')?.className).toBe('hidden @4xl:inline');
     });
 
-    it("words, draws and colors the trigger as the record's state says", async () => {
-        const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false, icon: 'pin' };
-        await render(() =>
-            part(ActionTrigger, {
-                action: feature,
-                state: { label: 'Unfeature', icon: 'pin-off', color: 'gray', badge: { label: '1' } },
-                view: 'button',
-                running: false,
-                onRun: () => {},
-            }),
-        );
-        const trigger = screen.getByRole('button', { name: /Unfeature/ });
-        expect(textOf(trigger)).toBe('Unfeature 1');
-    });
-
     it("names a relation manager's create by the model it makes", async () => {
         const create: Action = { name: 'create', label: 'New review', requiresConfirmation: false, icon: 'plus' };
         const trigger = (action: Action) =>
@@ -881,20 +506,6 @@ describe('ActionGroupMenu', () => {
         expect(menu.className).toContain('text-start');
         expect(menu.className).toContain('w-max!');
         expect(menu.contains(screen.getByText('Review'))).toBe(true);
-    });
-
-    it('leaves out a section whose actions the record shows none of', async () => {
-        await render(() =>
-            part(ActionGroupMenu, {
-                group: { group: [archive, { group: [publish], label: 'Review' }] },
-                states: { archive: {} },
-                onRun: () => {},
-            }),
-        );
-        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
-        await screen.findByRole('menu');
-        expect(screen.queryByRole('separator')).toBeNull();
-        expect(screen.queryByText('Review')).toBeNull();
     });
 
     it('shows a button group as joined buttons that run their actions, its icon buttons in a neutral outline', async () => {
@@ -1000,74 +611,6 @@ describe("A modal's code", () => {
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         await fireEvent.focus(await screen.findByRole('menuitem', { name: 'Publish' }));
         expect(confirmation).toHaveBeenCalled();
-    });
-});
-
-describe('Authorization notification', () => {
-    it("shows the policy's denial as a toast rather than running the action", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await renderActions([archive], { archive: { authorizationNotification: 'Only editors archive posts.' } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-        expect(post).not.toHaveBeenCalled();
-        expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only editors archive posts.' });
-    });
-});
-
-describe('Deep links', () => {
-    async function renderAt(address: string, actions: ActionItem[]) {
-        window.history.replaceState({}, '', address);
-        const List = component(() => {
-            const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts', deepLinks: actions }));
-            return () => part(ActionRunnerModal, { runner });
-        });
-        await render(() => part(List));
-    }
-
-    it("opens the action's modal on the record once the server authorizes it, and drops the link", async () => {
-        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const request = vi.fn().mockResolvedValue({ data: '{}' });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await renderAt('/admin/posts?page=2&action=publish&record=12', [archive, { group: [publish] }]);
-        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?page=2' }));
-        expect(await screen.findByRole('alertdialog')).not.toBeNull();
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({
-                url: '/admin/posts/12/action-modal',
-                params: { action: 'publish' },
-            }),
-        );
-    });
-
-    it('shows a refusal, and no modal, when the server denies the action', async () => {
-        vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const request = vi.fn().mockRejectedValue(new Error('403'));
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await renderAt('/admin/posts?action=publish&record=12', [publish]);
-        await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
-        expect(screen.queryByRole('alertdialog')).toBeNull();
-    });
-
-    it('asks before it runs an action without a modal, with the version that the link carries', async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const request = vi.fn().mockResolvedValue({ data: '{}' });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await renderAt('/admin/posts?action=archive&record=12&version=3', [archive]);
-        const dialog = await screen.findByRole('alertdialog');
-        expect(post).not.toHaveBeenCalled();
-        await fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
-        expect(post).toHaveBeenCalledWith('/admin/posts/12/actions/archive?version=3', {}, expect.anything());
-    });
-
-    it('leaves alone a link to an action of another part of the page', async () => {
-        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const getClient = vi.spyOn(http, 'getClient');
-        for (const address of ['?action=publish', '?action=publish&records[]=12', '?action=feature&record=12'])
-            await renderAt(`/admin/posts${address}`, [publish]);
-        await tick();
-        expect(replace).not.toHaveBeenCalled();
-        expect(getClient).not.toHaveBeenCalled();
-        expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 });
 

@@ -2,10 +2,10 @@
 import { chartColor, type Widget } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/svelte';
-import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '@/test/draw.svelte';
-import { pathOf, textOf } from '@/test/events';
+import { textOf } from '@/test/events';
 import { part } from '@/test/parts';
 import { tick, type Component } from 'svelte';
 import StatsOverviewWidget from '@/components/widgets/stats-overview.svelte';
@@ -130,39 +130,6 @@ describe('Widgets', () => {
         expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
     });
 
-    it("keeps a list's header widgets behind a button on a phone, named by their headings, which hides them again", async () => {
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        const charts = ['Published per week', 'Readers'].map((heading) => ({
-            name: heading,
-            component: 'ChartWidget',
-            heading,
-        }));
-        const { container } = await render(Widgets, { widgets: charts, aboveList: true });
-        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
-        const show = screen.getByRole('button', { name: 'Show Published per week and Readers' });
-        expect(show.getAttribute('aria-expanded')).toBe('false');
-        await fireEvent.click(show);
-        expect(container.querySelectorAll('[data-halogen-widget]')).toHaveLength(2);
-        const hide = screen.getByRole('button', { name: 'Hide Published per week and Readers' });
-        expect(hide.getAttribute('aria-expanded')).toBe('true');
-        expect(document.getElementById(hide.getAttribute('aria-controls')!)).not.toBeNull();
-        await fireEvent.click(hide);
-        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
-    });
-
-    it("shows a list's header widgets on a wide screen until the user hides them, which the browser remembers", async () => {
-        const list = {
-            widgets: [{ name: 'week', component: 'ChartWidget', heading: 'This week' }],
-            aboveList: true,
-        };
-        const { container } = await render(Widgets, list);
-        expect(container.querySelector('[data-halogen-widget]')).not.toBeNull();
-        await fireEvent.click(screen.getByRole('button', { name: 'Hide This week' }));
-        cleanup();
-        await render(Widgets, list);
-        expect(screen.getByRole('button', { name: 'Show This week' }).getAttribute('aria-expanded')).toBe('false');
-    });
-
     it("folds a list's band until its chart has room beside the counts, and remembers the user's choice", async () => {
         const widget: Widget = { name: 'posts', component: 'ChartWidget', heading: 'Posts per week' };
         const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
@@ -180,26 +147,6 @@ describe('Widgets', () => {
         expect(await isOpen()).toBe(true);
     });
 
-    it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {
-        const chart = {
-            type: 'bar',
-            labels: ['News'],
-            datasets: [{ label: 'Posts', data: [3] }],
-            collapsible: true,
-        };
-        page.props['widget:posts'] = chart;
-        await render(Widgets, {
-            widgets: [{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }],
-        });
-        const hide = await screen.findByRole('button', { name: 'Hide Posts' });
-        expect(textOf(hide.closest('[data-halogen-card]')?.querySelector('h2'))).toBe('Posts');
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-        await fireEvent.click(hide);
-        expect(screen.queryByRole('application')).toBeNull();
-        await fireEvent.click(screen.getByRole('button', { name: 'Show Posts' }));
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-    });
-
     it('holds the height that a widget sets for its placeholder while its data loads', async () => {
         await render(Widgets, {
             widgets: [{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }],
@@ -214,36 +161,6 @@ const figureOf = (label: string) =>
 const shown = (label: string) => textOf(figureOf(label));
 
 describe('StatsOverviewWidget', () => {
-    it('shows an amount of money in its currency, and a missing figure as a dash', async () => {
-        await render(StatsOverviewWidget, {
-            data: {
-                stats: [
-                    { label: 'Fees', value: 0, numeric: { currency: 'VND' } },
-                    { label: 'Highest fee', value: null, numeric: { currency: 'VND' } },
-                ],
-            },
-        });
-        expect(shown('Fees')).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0));
-        expect(shown('Highest fee')).toBe('—');
-    });
-
-    it('formats the text of an exact decimal under its number format, and shows other text as it is', async () => {
-        await render(StatsOverviewWidget, {
-            data: {
-                stats: [
-                    { label: 'Revenue', value: '19523.00', numeric: { currency: 'USD' } },
-                    { label: 'Margin', value: '12345678901234567.25', numeric: {} },
-                    { label: 'Bounce rate', value: '21%' },
-                    { label: 'Year', value: '2026' },
-                ],
-            },
-        });
-        expect(shown('Revenue')).toBe('$19,523.00');
-        expect(shown('Margin')).toBe('12,345,678,901,234,567.25');
-        expect(shown('Bounce rate')).toBe('21%');
-        expect(shown('Year')).toBe('2026');
-    });
-
     it('writes a size, a length of time and the values of a description as their formats say', async () => {
         await render(StatsOverviewWidget, {
             data: {
@@ -269,49 +186,6 @@ describe('StatsOverviewWidget', () => {
         });
         expect(shown('Backups')).toBe(size.format(1.25));
         expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
-    });
-
-    it('fills a bar toward its target, which it writes as the value', async () => {
-        const stat = {
-            label: 'Sales',
-            value: '52.50',
-            numeric: { currency: 'EUR' },
-            progress: { maxValue: '80', thresholds: [{ from: 50, color: 'warning' as const }] },
-        };
-        await render(StatsOverviewWidget, { data: { stats: [stat] } });
-        const bar = screen.getByRole('progressbar', { name: 'Sales' });
-        expect(bar.getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
-        expect(screen.getByText('of €80.00')).toBeTruthy();
-        cleanup();
-        await render(StatsOverviewWidget, {
-            data: { stats: [{ ...stat, progress: { maxValue: 0 } }] },
-        });
-        expect(screen.queryByRole('progressbar')).toBeNull();
-        expect(screen.queryByText(/^of /)).toBeNull();
-    });
-
-    it('compares a figure with its previous period, and links to the records it counts', async () => {
-        await render(StatsOverviewWidget, {
-            data: {
-                stats: [
-                    {
-                        label: 'Published',
-                        value: 112,
-                        icon: 'newspaper',
-                        url: '/admin/posts?tab=published',
-                        comparison: { change: 0.12, days: 30 },
-                    },
-                    { label: 'Pending comments', value: 4, comparison: { change: null, days: 30 } },
-                ],
-            },
-        });
-        const published = screen.getByRole('link', { name: 'Published' });
-        expect(pathOf(published)).toBe('/admin/posts?tab=published');
-        const tile = published.closest('[data-halogen-stat]')!;
-        expect(tile.querySelector('[role="term"] svg')).toBeTruthy();
-        expect(within(tile as HTMLElement).getByText('+12% vs the previous 30 days')).toBeTruthy();
-        expect(screen.getByText('Pending comments').closest('a')).toBeNull();
-        expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
     });
 
     it("draws a compared figure's line in its comparison's colour, unless the stat names one", async () => {
@@ -371,43 +245,6 @@ describe('StatsOverviewWidget', () => {
         expect(await directions('$1,119,523.00')).toEqual([true, true]);
     });
 
-    it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        const stat = {
-            label: 'New subscribers',
-            value: 38,
-            comparison: { change: 0.12, days: 30 },
-            range: '30d',
-            ranges: ['7d', '30d', '90d', 'mtd'] as [string, ...string[]],
-        };
-        await render(StatsOverviewWidget, {
-            data: { stats: [stat] },
-            name: 'audience-overview',
-            prop: 'widget:audience-overview',
-        });
-        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
-        expect(textOf(picker)).toBe('Last 30 days');
-        expect(screen.getByText('+12% vs the previous 30 days')).toBeTruthy();
-        await fire('start', 'patch');
-        await fireEvent.keyDown(picker, { key: 'ArrowDown' });
-        expect(screen.getAllByRole('option').map((option) => textOf(option))).toEqual([
-            'Last 7 days',
-            'Last 30 days',
-            'Last 90 days',
-            'Month to date',
-        ]);
-        await fireEvent.click(screen.getByRole('option', { name: 'Month to date' }));
-        await tick();
-        expect(reload).not.toHaveBeenCalled();
-
-        await fire('finish', 'patch');
-        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-        expect(reload.mock.calls[0][0]).toMatchObject({
-            only: ['widget:audience-overview'],
-            data: { 'audience-overview': { range: 'mtd' } },
-        });
-    });
-
     it("compares the month or the year so far with the same stretch of the one before, and a screen's figure offers no picker", async () => {
         const ranged = (range: string, label: string) => ({
             label,
@@ -422,36 +259,6 @@ describe('StatsOverviewWidget', () => {
         expect(screen.getByText('+50% vs the same period last month')).toBeTruthy();
         expect(screen.getByText('+50% vs the same period last year')).toBeTruthy();
         expect(screen.queryByRole('combobox')).toBeNull();
-    });
-
-    it('stretches the link of a figure that picks a range over its tile, with the picker outside the link', async () => {
-        const stat = {
-            label: 'New subscribers',
-            value: 38,
-            url: '/admin/forge/subscribers',
-            comparison: { change: null, days: 7 },
-            range: '7d',
-            ranges: ['7d', '30d'] as [string, ...string[]],
-        };
-        await render(StatsOverviewWidget, {
-            data: { stats: [stat] },
-            name: 'audience-overview',
-            prop: 'widget:audience-overview',
-        });
-        const link = screen.getByRole('link', { name: 'New subscribers' });
-        expect(pathOf(link)).toBe('/admin/forge/subscribers');
-        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
-        expect(link.contains(picker)).toBe(false);
-    });
-
-    it('shows its empty state when it has no figures, with no heading of its own', async () => {
-        await render(StatsOverviewWidget, {
-            data: { stats: [], emptyState: { heading: 'Nothing to count yet' } },
-        });
-        const title = screen.getByText('Nothing to count yet');
-        expect(title.tagName).toBe('P');
-        const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
-        expect(state.querySelector('svg')).not.toBeNull();
     });
 
     it('shares one card among its figures, with its heading over them', async () => {

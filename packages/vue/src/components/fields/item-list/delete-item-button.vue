@@ -10,6 +10,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 
 const { heading, confirm } = defineProps<{ heading: string; confirm: boolean }>();
@@ -26,7 +27,7 @@ function onConfirm() {
 
 <template>
     <ItemButton :label="label" @click="confirm ? (open = true) : emit('delete')"><Trash2Icon /></ItemButton>
-    <AlertDialog v-if="confirm" v-model:open="open">
+    <AlertDialog v-if="confirm" v-model:open="open" :container="body">
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>{{ t('forms.fields.repeater.confirm_delete', { label: heading }) }}</AlertDialogTitle>

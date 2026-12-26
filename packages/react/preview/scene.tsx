@@ -1,26 +1,18 @@
 import {
     recordTitle,
     recordUrl,
-    registerCatalog,
-    type ActionItem,
     type ActionsEndpoint,
     type ActionView,
-    type BulkActionNames,
     type EntryAction,
     type HalogenLayoutDetail,
-    type RecordAbilities,
-    type RecordActionState,
-    type RecordActionStates,
-    type ResourceRecord,
-    type TableQuery,
-    managerProp,
 } from '@halogenhq/core';
 import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { withLazyStates } from '@halogenhq/core/table';
 import {
+    allowed,
     isScene,
-    sceneKind,
+    listProps,
     type ActionScene,
     type CustomPageScene,
     type FormScene,
@@ -33,7 +25,6 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
-import messages from '@halogenhq/core/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
@@ -66,63 +57,6 @@ import type { LayoutProps, PageLayout } from '@/types';
  * panel without a server: the renderer's binding of the conformance suites mounts it, and so does the docs' preview
  * frame, which draws the scene that a docs page's sample emits.
  */
-
-const catalogUrl = '/admin/lang/en.js';
-registerCatalog(catalogUrl, messages);
-
-// The components read its props through `usePage`.
-export type ScenePage = { url: string; props: Record<string, unknown> };
-
-// The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal, a resource's whole page and a
-// dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
-export function scenePage(scene: Scene): ScenePage {
-    const panel = {
-        path: '/admin',
-        locale: 'en',
-        catalogUrl,
-        formattingLocale: 'en',
-        timezone: 'UTC',
-        brandName: 'The Forge',
-        loginField: 'email',
-        navigation: [],
-        sidebar: {},
-    };
-    const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null } } };
-    if (['action', 'resourcePage', 'dashboard'].includes(sceneKind(scene))) {
-        page.props.panel = { ...panel, withoutNavigation: true, withoutTopbar: true, sidebar: { collapsible: 'none' } };
-    }
-    if (isScene(scene, 'form') && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
-    if (isScene(scene, 'resourcePage')) {
-        page.url = `/admin/${scene.resource.slug}`;
-        Object.assign(page.props, resourcePageProps(scene));
-    }
-    if (isScene(scene, 'list') && scene.resource.table.headerActions.length > 0) {
-        page.props[managerProp('posts')] = listProps(scene).manager;
-    }
-    if (isScene(scene, 'dashboard')) {
-        page.url = scene.dashboard.url;
-        Object.assign(page.props, {
-            dashboard: scene.dashboard,
-            actionStates: allowed(scene.dashboard.headerActions ?? []),
-            filters: {},
-            filterErrors: {},
-            optionLabels: null,
-        });
-    }
-    if (isScene(scene, 'widgets') || isScene(scene, 'dashboard')) {
-        for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
-    }
-    if (isScene(scene, 'menu')) Object.assign(page.props, menuProps(scene, page.props.panel as typeof panel));
-    const renderHooks = isScene(scene, 'renderHook') ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
-    if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
-    if (isScene(scene, 'customPage')) page.url = scene.page.url;
-    return page;
-}
-
-// What each action is for a user who may run it.
-function allowed(items: ActionItem[]): Record<string, RecordActionState> {
-    return Object.fromEntries(actionsOf(items).map((action) => [action.name, {}]));
-}
 
 // Drawn as the View page draws an entry's or a section's action, with no server to run it on.
 function shownAction(view?: ActionView) {
@@ -175,21 +109,6 @@ function SceneContent({ scene }: { scene: Scene }) {
     if (isScene(scene, 'dashboard')) return <DashboardView />;
     if (isScene(scene, 'renderHook')) return <RenderHook hook={scene.hook} />;
     return <CustomPage scene={scene} />;
-}
-
-function menuProps(scene: MenuScene, panel: Record<string, unknown>): Record<string, unknown> {
-    const user = { id: 1, name: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: null };
-    if (scene.menu === 'user') {
-        return {
-            auth: { user },
-            panel: {
-                ...panel,
-                userMenu: { position: 'topbar', groups: [[{ label: 'Profile', url: '/admin/profile' }]] },
-            },
-        };
-    }
-    const menu = { withoutSwitcher: true, items: [{ label: 'Masthead', url: '/admin/forge/masthead' }] };
-    return { auth: { user }, panel: { ...panel, tenant: { name: 'The Forge', url: '/admin/forge', menu } } };
 }
 
 // Where the top bar places it.
@@ -344,7 +263,11 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
         const begin = () => {
             clearTimeout(waiting);
             removeEventListener('resize', grown);
-            changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
+            changes.observe(document.body, {
+                attributeFilter: ['disabled'],
+                childList: true,
+                subtree: true,
+            });
             look();
             // A narrow page may not have the control, as a phone's list keeps its views under Display.
             missing = setTimeout(() => control || setOpened(true), CONTROL_WAIT);
@@ -366,61 +289,15 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
     return (
         <div
             ref={box}
-            style={{ minHeight: opened ? height : reserved, paddingBottom: opened ? undefined : POPUP_ROOM }}
+            style={{
+                minHeight: opened ? height : reserved,
+                paddingBottom: opened ? undefined : POPUP_ROOM,
+            }}
         >
             {children}
             {!opened && <Loading />}
         </div>
     );
-}
-
-// Every ability and every action is allowed.
-function listProps({ resource, records, props }: ListScene) {
-    const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
-    const each = <T,>(value: (record: ResourceRecord) => T) =>
-        Object.fromEntries(records.map((record) => [key(record), value(record)]));
-    const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
-    const recordActions: RecordActionStates = each(() => allowed(resource.table.recordActions));
-    const bulkActions: BulkActionNames = each(() =>
-        actionsOf(resource.table.toolbarActions)
-            .filter((action) => !action.resourceAction)
-            .map((action) => action.name),
-    );
-    const toolbarStates = Object.fromEntries(
-        actionsOf(resource.table.toolbarActions)
-            .filter((action) => action.resourceAction)
-            .map((action) => [action.name, {}]),
-    );
-    const query: TableQuery = {
-        search: null,
-        searchColumns: {},
-        sort: [],
-        group: null,
-        page: 1,
-        cursor: null,
-        perPage: resource.table.defaultPaginationPageOption || 10,
-        filters: {},
-        tab: null,
-        ...props?.query,
-    };
-    const paginator = {
-        current_page: 1,
-        last_page: 1,
-        per_page: query.perPage ?? 10,
-        total: records.length,
-        from: records.length ? 1 : null,
-        to: records.length || null,
-        links: [],
-        path: '/admin/posts',
-        first_page_url: '/admin/posts?page=1',
-        last_page_url: '/admin/posts?page=1',
-        next_page_url: null,
-        prev_page_url: null,
-        ...props?.paginator,
-        data: records,
-    };
-    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
-    return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
 }
 
 // A relation manager's table when the scene has header actions.
@@ -537,52 +414,15 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
     );
 }
 
-const RESOURCE_PAGES = { index: Index, create: Create, edit: Edit, view: View } as unknown as Record<
+const RESOURCE_PAGES = {
+    index: Index,
+    create: Create,
+    edit: Edit,
+    view: View,
+} as unknown as Record<
     ResourcePageScene['resourcePage'],
     ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout }
 >;
-
-// Every ability and every action is allowed, as on the list (see `listProps`).
-function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
-    const { resource, headerActions, props } = scene;
-    const actionStates = allowed(headerActions);
-    const formActions = props?.formActions ?? {};
-    const shared = { resource, headerActions, actionStates, headerWidgets: [], footerWidgets: [], subNavigation: [] };
-    const record = {
-        optionLabels: props?.optionLabels ?? {},
-        fileUrls: props?.fileUrls ?? {},
-        downloadUrls: props?.downloadUrls ?? {},
-        fileDetails: props?.fileDetails,
-        entryUrls: props?.entryUrls ?? {},
-    };
-    switch (scene.resourcePage) {
-        case 'index': {
-            const list = listProps({ resource, records: scene.records ?? [], props });
-            return {
-                ...shared,
-                records: list.paginator,
-                can: list.can,
-                recordActions: list.recordActions,
-                bulkActions: list.bulkActions,
-                query: list.query,
-                groups: props?.groups,
-                boardColumns: props?.boardColumns,
-                pageSummaries: props?.pageSummaries ?? null,
-                allSummaries: props?.allSummaries ?? null,
-                filterIndicators: props?.filterIndicators,
-                lazyStates: props?.lazyStates,
-                tabCounts: props?.tabCounts,
-                savedViews: props?.savedViews ?? null,
-                canCreate: true,
-                simple: scene.simple ?? false,
-            };
-        }
-        case 'create':
-            return { ...shared, optionLabels: record.optionLabels, formActions };
-        default:
-            return { ...shared, ...record, record: scene.record, formActions, canView: true, relationManagers: [] };
-    }
-}
 
 function ResourcePage({ scene }: { scene: ResourcePageScene }) {
     const props = usePage().props as unknown as Record<string, unknown>;

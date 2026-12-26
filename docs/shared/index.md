@@ -238,17 +238,20 @@ A placeholder has two braces and a space on each side, as in `{{ name }}`.
 
 `@halogenhq/conformance` has the tests that every renderer must pass. They draw real pages with your components and check what a user would see. They run in Vitest with jsdom.
 
-First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. Then run the four suites:
+First write a `mount` function. It receives a scene and an HTML element. Draw the scene in the element with your own components, and return a function that removes it. Both may be asynchronous. `scenePage`, from `@halogenhq/conformance/scene`, gives the URL and the props of the page that a scene stands on. Then pass `mount` to each suite:
 
 ```ts {title="src/corpus.test.ts"}
 // @vitest-environment jsdom
-import { runActions, runCorpus, runElements, runList } from '@halogenhq/conformance'
+import { runActions, runCorpus, runElements, runFields, runForms, runList, runTable } from '@halogenhq/conformance'
 import pkg from '../package.json' with { type: 'json' }
 import { mount } from './mount'
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] })
 runElements({ mount })
+runFields({ mount })
+runForms({ mount })
 runList({ mount })
+runTable({ mount })
 runActions({ mount })
 ```
 
@@ -264,10 +267,16 @@ Each suite covers a part of the panel:
 |---|---|
 | `runCorpus` | Every built-in component draws in each of its states, with the right icons and CSS hooks. Layouts follow the width of their container. |
 | `runElements` | Custom elements receive their properties, fields keep their labels, filters send their changes, layouts place their children and pages change the header. |
+| `runFields`, `runSelects`, `runDates`, `runUploads`, `runItems` | Each kind of field shows its value, takes what the user types or picks, and sends it in the right form. |
+| `runForms`, `runLayouts` | Fields hide and change as others do, errors get the focus, and tabs and wizard steps open in order. |
 | `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. Selected rows are kept, including the ones that a user leaves out of all rows. |
+| `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
+| `runEntries` | Each entry shows its value on a View page. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. |
+| `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
+| `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. |
 
-Replace navigation and network requests with stubs, and restore them after each test. The tests of the [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/corpus.test.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/corpus.test.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/corpus.test.ts) renderers show a complete `mount` function.
+Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
 
 The suites can't tell you how the panel feels. When they pass, open a real panel and try a few things by hand: partial visits, a save that fails, the keyboard, a theme in light and dark mode, and the [accessibility checks](renderer-contract.md#accessibility).
 

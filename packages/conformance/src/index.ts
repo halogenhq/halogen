@@ -1,11 +1,23 @@
-// `@halogenhq/conformance`: a renderer's Vitest file passes its `mount` to `runCorpus`, `runElements`, `runList` and
-// `runActions`. A plugin checks its own custom elements with `runPluginElements` from `@halogenhq/conformance/plugin`,
-// an entry apart from the corpus.
+// `@halogenhq/conformance`: a renderer's Vitest files pass its `mount` to each `run…` suite. A plugin checks its own custom
+// elements with `runPluginElements` from `@halogenhq/conformance/plugin`, an entry apart from the corpus.
 
 export { runActions, type ActionsOptions } from './actions';
+export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
+export { runDates, type DatesOptions } from './dates';
 export { runElements, type ElementsOptions } from './elements';
+export { runEntries, type EntriesOptions } from './entries';
+export { runFields, type FieldsOptions } from './fields';
+export { runFilters, type FiltersOptions } from './filters';
+export { runForms, type FormsOptions } from './forms';
+export { runItems, type ItemsOptions } from './items';
+export { runLayouts, type LayoutsOptions } from './layouts';
 export { runList, type ListOptions } from './list';
+export { runSelects, type SelectsOptions } from './selects';
+export { runShell, type ShellOptions } from './shell';
+export { runTable, type TableOptions } from './table';
+export { runUploads, type UploadsOptions } from './uploads';
+export { runWidgets, type WidgetsOptions } from './widgets';
 export type { CorpusCase, Message, Query, RoleQuery } from './case.gen';
 export {
     isScene,

@@ -17,6 +17,7 @@ import { DialogContent } from '@/components/patterns/dialog';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { Button } from '@/components/patterns/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -56,7 +57,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
     const key = (aspect: AspectRatio) => `${aspect.width}:${aspect.height}`;
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onDone(null)}>
+        <Dialog open onOpenChange={(open) => !open && onDone(null)} container={body}>
             <DialogContent className="responsive-dialog sm:max-w-2xl">
                 <DialogHeader className="pe-8">
                     <DialogTitle>{t('forms.fields.file_upload.editor.title', { label: file.name })}</DialogTitle>

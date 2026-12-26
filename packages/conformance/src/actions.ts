@@ -1,8 +1,16 @@
-import type { Action, ActionModal } from '@halogenhq/core';
-import { http, type HttpClient, type HttpRequestConfig } from '@inertiajs/core';
-import { fireEvent, waitFor, within } from '@testing-library/dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { find, message, recordVisits, stage } from './harness';
+import type {
+    Action,
+    ActionGroup,
+    ActionItem,
+    ActionModal,
+    BulkActionNames,
+    RecordActionState,
+    Resource,
+} from '@halogenhq/core';
+import { router } from '@inertiajs/core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { click, described, find, get, message, recordVisits, said, server, settle, stage, type } from './harness';
 import { posts, records, row } from './posts';
 import type { ActionScene, ListScene, Mount } from './scene';
 
@@ -68,22 +76,10 @@ export function runActions({ mount }: ActionsOptions): void {
     describe('an action', { timeout: 20_000 }, () => {
         const scene = stage(mount);
         const visits = recordVisits();
-        const reads: HttpRequestConfig[] = [];
+        const { requests: reads, answers, holds } = server();
         // What the server reads of a modal's record.
-        let answer: ActionModal = {};
-        let client: HttpClient;
-        beforeEach(() => {
-            reads.length = 0;
-            answer = {};
-            client = http.getClient();
-            http.setClient({
-                request: async (config) => {
-                    reads.push(config);
-                    return { status: 200, data: JSON.stringify(answer), headers: {} };
-                },
-            });
-        });
-        afterEach(() => http.setClient(client));
+        const answer = (modal: ActionModal | object) => answers(() => modal);
+        beforeEach(() => answer({}));
 
         it('runs at its endpoint on the record as its trigger is pressed, when it has no modal', async () => {
             await scene.show(list([feature]));
@@ -140,7 +136,7 @@ export function runActions({ mount }: ActionsOptions): void {
         });
 
         it('reads what its modal shows of the record each time it opens, as the server words and fills it', async () => {
-            answer = { heading: 'Schedule “Async traits”', fill: { note: 'For Friday' } };
+            answer({ heading: 'Schedule “Async traits”', fill: { note: 'For Friday' } });
             await scene.show(list([schedule]));
             const button = await trigger('Async traits', 'Schedule');
             fireEvent.click(button);
@@ -183,6 +179,667 @@ export function runActions({ mount }: ActionsOptions): void {
                 history.replaceState(null, '', '/');
                 localStorage.clear();
             }
+        });
+
+        // The page's address, which an action's link names, and what the browser keeps of the list.
+        const address = (url: string) => history.replaceState(null, '', url);
+        afterEach(() => {
+            address('/');
+            localStorage.clear();
+        });
+        const push = async (name: string | RegExp) => click(await get('button', name));
+        const runs = () => visits.filter(({ method }) => method === 'post');
+        const ran = () => runs().map(({ path }) => path);
+        // The built-in actions of a row are in its menu.
+        const pick = async (name: string) => {
+            await push('Open actions for Rust in production');
+            await click(await get('menuitem', name));
+        };
+        const confirm = async (heading: string | RegExp, submit: string) => {
+            const dialog = within(await get('alertdialog', heading));
+            await click(dialog.getByRole('button', { name: submit }));
+        };
+        const items = async () => (await screen.findAllByRole('menuitem')).map(said);
+
+        type States = Record<string, RecordActionState>;
+        const index = (
+            shown: Partial<Resource['table']>,
+            page: Record<string, unknown> = {},
+            headerActions: ActionItem[] = [],
+            rows = records,
+        ) =>
+            scene.show({
+                resourcePage: 'index',
+                resource: { ...posts, table: { ...posts.table, ...shown } },
+                records: rows,
+                headerActions,
+                props: { page },
+            });
+        // The list of one record, which holds `recordActions` as `states` say.
+        const onRow = async (recordActions: ActionItem[], states: States) => {
+            await index({ recordActions }, { recordActions: { '1': states } }, [], records.slice(0, 1));
+            await row('Rust in production');
+        };
+        const patched = (props: object) => runs().at(-1)!.options.optimistic!(props as never);
+
+        const exporting: Action = {
+            name: 'export',
+            label: 'Export',
+            requiresConfirmation: false,
+        };
+        const exporter = {
+            columns: [
+                { name: 'title', label: 'Title', selected: true },
+                { name: 'user__name', label: 'Author', selected: true },
+                { name: 'reading_time', label: 'Reading time' },
+            ],
+            formats: ['csv', 'xlsx'],
+        } as unknown as Resource['table']['exporter'];
+        const narrowed = { url: '/admin/posts?search=rust&sort=-title&page=3&per_page=25' };
+
+        describe('on a row', () => {
+            const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
+            const review: Action = { name: 'publish', label: 'Publish', requiresConfirmation: true };
+            const edit: Action = { name: 'edit', label: 'Edit', requiresConfirmation: false };
+            const destroy: Action = {
+                name: 'delete',
+                label: 'Delete',
+                requiresConfirmation: true,
+                color: 'danger',
+            };
+            const handOver: Action = {
+                name: 'hand-over',
+                label: 'Change author',
+                requiresConfirmation: false,
+                schema: [{ component: 'TextInput', name: 'reason', label: 'Reason', required: true }],
+                modalHeading: 'Hand the post over',
+                modalDescription: 'The new author can edit it.',
+                modalSubmitActionLabel: 'Hand over',
+            };
+
+            it('shows where the record has a state for it, and stays busy under its label while it runs', async () => {
+                await onRow([archive, review], { archive: {} });
+                expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+                const trigger = await get('button', 'Archive');
+                await click(trigger);
+                expect(ran()).toEqual(['/admin/posts/1/actions/archive']);
+                expect([trigger.getAttribute('aria-busy'), said(trigger)]).toEqual(['true', 'Archive']);
+            });
+
+            it('says why it is disabled, as its description and as the user presses it', async () => {
+                await onRow([archive], { archive: { disabled: true, tooltip: 'Archived notes stay.' } });
+                const trigger = await get('button', 'Archive');
+                expect(trigger.getAttribute('aria-disabled')).toBe('true');
+                expect(described(trigger)).toBe('Archived notes stay.');
+                await click(trigger);
+                expect(said(await get('dialog'))).toBe('Archived notes stay.');
+                expect(visits).toEqual([]);
+            });
+
+            it("shows the policy's denial in a toast rather than running", async () => {
+                await onRow([archive], { archive: { authorizationNotification: 'Only editors archive posts.' } });
+                await push('Archive');
+                await find({ text: 'Only editors archive posts.' });
+                expect(visits).toEqual([]);
+            });
+
+            it('is worded by the state of the record', async () => {
+                await onRow([feature], { feature: { label: 'Unfeature', badge: { label: '1' } } });
+                expect(said(await get('button', /^Unfeature/))).toMatch(/^Unfeature ?1$/);
+            });
+
+            it('sits in a menu, in sections headed by their labels, where a URL opens as a link', async () => {
+                const group: ActionGroup = {
+                    label: 'Tools',
+                    group: [
+                        archive,
+                        { group: [review], label: 'Review' },
+                        { group: [handOver], label: 'Staff' },
+                        {
+                            name: 'original',
+                            label: 'Open original',
+                            requiresConfirmation: false,
+                            openUrlInNewTab: true,
+                        },
+                        edit,
+                    ],
+                };
+                await onRow([group], {
+                    archive: {},
+                    publish: {},
+                    original: { url: 'https://example.com/hello' },
+                    edit: { disabled: true, tooltip: 'Locked.', url: '/admin/posts/1/edit' },
+                });
+                await push('Tools');
+                expect(await items()).toEqual([
+                    'Archive',
+                    'Publish',
+                    expect.stringMatching(/^Open original/),
+                    expect.stringMatching(/^Edit/),
+                ]);
+                await find({ text: 'Review' });
+                expect(screen.queryByText('Staff'), 'the record shows none of its actions').toBeNull();
+                const original = await get('menuitem', 'Open original');
+                expect(['href', 'target', 'rel'].map((name) => original.getAttribute(name))).toEqual([
+                    'https://example.com/hello',
+                    '_blank',
+                    'noopener noreferrer',
+                ]);
+                const locked = await get('menuitem', /^Edit/);
+                expect([locked.getAttribute('href'), locked.getAttribute('aria-disabled')]).toEqual([null, 'true']);
+                await scene.audit();
+                await scene.clear();
+                await onRow([archive, { group: [review], label: 'Tools' }], { archive: {} });
+                await get('button', 'Archive');
+                expect(screen.queryByRole('button', { name: 'Tools' })).toBeNull();
+            });
+
+            it('names the record as it asks, and sends the version that the row showed', async () => {
+                await onRow([{ ...review, requiresVersion: true }], { publish: { version: 3 } });
+                await push('Publish');
+                const dialog = within(await get('alertdialog', 'Publish “Rust in production”'));
+                const submit = dialog.getByRole('button', { name: 'Publish' });
+                await waitFor(() => expect(document.activeElement).toBe(submit));
+                expect(visits).toEqual([]);
+                await click(submit);
+                expect(ran()).toEqual(['/admin/posts/1/actions/publish']);
+                expect(runs()[0].query.get('version')).toBe('3');
+            });
+
+            it('starts on Cancel as it asks to delete the record, by its title and in its own words', async () => {
+                await onRow([destroy], { delete: {} });
+                await pick('Delete');
+                const dialog = await get('alertdialog', 'Delete “Rust in production”?');
+                expect(said(dialog)).toContain("This can't be undone");
+                const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+                await waitFor(() => expect(document.activeElement).toBe(cancel));
+                await scene.audit();
+                await confirm(/^Delete/, 'Delete post');
+                expect(ran()).toEqual(['/admin/posts/1/actions/delete']);
+                await scene.clear();
+                await onRow([{ ...destroy, label: 'Discard' }], { delete: {} });
+                await pick('Discard');
+                within(await get('alertdialog', 'Discard “Rust in production”')).getByRole('button', {
+                    name: 'Discard',
+                });
+            });
+
+            it("shows the outcome of an optimistic run at once, from the row's state or its own patch", async () => {
+                const pending = { records: { data: records.map(({ id }) => ({ id, status: 'pending' })) } };
+                const outcome = {
+                    records: { data: records.map(({ id }) => ({ id, status: id === 1 ? 'approved' : 'pending' })) },
+                };
+                const optimistic = { status: 'approved' };
+                await onRow([review], { publish: { optimistic } });
+                await push('Publish');
+                await confirm(/^Publish/, 'Publish');
+                await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+                expect(patched(pending)).toEqual(outcome);
+                expect(patched({})).toBeUndefined();
+                await scene.clear();
+                await onRow([{ ...archive, optimistic }], { archive: {} });
+                await push('Archive');
+                expect(patched(pending)).toEqual(outcome);
+            });
+
+            it('stays on the page with the refusal in a toast when the server refuses an optimistic run', async () => {
+                await onRow([archive], { archive: { optimistic: { status: 'archived' } } });
+                await push('Archive');
+                const { onHttpException } = runs()[0].options;
+                const data = { props: { error: { status: 403, message: 'Only moderators archive.' } } };
+                expect(onHttpException!({ status: 403, data } as never)).toBe(false);
+                await find({ text: 'Only moderators archive.' });
+                expect(onHttpException!({ status: 401, data: '{}' } as never), 'an ended session').toBeUndefined();
+            });
+
+            it('asks in a form what it needs, and before it drops what the user typed', async () => {
+                await onRow([handOver], { 'hand-over': {} });
+                await push('Change author');
+                const dialog = within(await get('dialog', 'Hand the post over'));
+                dialog.getByText('The new author can edit it.');
+                dialog.getByRole('button', { name: 'Hand over' });
+                await scene.audit();
+                await type(await dialog.findByLabelText(/^Reason/), 'On leave');
+                await click(dialog.getByRole('button', { name: 'Cancel' }));
+                await get('alertdialog', 'Discard your changes?');
+            });
+
+            it("shows the footer actions as the record's modal gives them", async () => {
+                answer({
+                    footerActions: {
+                        schedule: { disabled: true, tooltip: 'Only editors schedule posts.' },
+                        feature: { authorizationNotification: 'Only editors feature posts.' },
+                    },
+                });
+                // A phone's sheet stacks its buttons, so none is folded away.
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                const footer = (name: string, label: string) => ({ name, label, requiresConfirmation: false });
+                const extraFooterActions = [
+                    footer('schedule', 'Schedule instead'),
+                    footer('feature', 'Feature instead'),
+                    footer('preview', 'Preview'),
+                ];
+                await index(
+                    { recordActions: [{ ...handOver, recordModal: true, extraFooterActions }] },
+                    { recordActions: { '1': { 'hand-over': {} }, '2': {}, '3': {} } },
+                );
+                await push('Change author');
+                const dialog = within(await get('dialog', 'Hand the post over'));
+                await waitFor(() => expect(dialog.queryByRole('button', { name: 'Preview' })).toBeNull());
+                const disabled = dialog.getByRole('button', { name: 'Schedule instead' });
+                expect(disabled.getAttribute('aria-disabled')).toBe('true');
+                expect(described(disabled)).toBe('Only editors schedule posts.');
+                await click(dialog.getByRole('button', { name: 'Feature instead' }));
+                await find({ text: 'Only editors feature posts.' });
+                expect(reads).toHaveLength(1);
+            });
+
+            it("opens the record's view in a modal, under its own heading where it has one", async () => {
+                const form = { columns: {}, components: [{ component: 'TextInput', name: 'title', label: 'Title' }] };
+                answer({ resource: { ...posts, form }, record: records[0], optionLabels: {}, entryUrls: {} });
+                const view: Action = { name: 'view', label: 'View', requiresConfirmation: false, inModal: true };
+                const states = { view: { url: '/admin/posts/1' } };
+                await onRow([{ ...view, view: 'button' }], states);
+                await pick('View');
+                const dialog = await get('dialog', 'View Rust in production');
+                await within(dialog).findByText('Title');
+                expect(reads.map(({ method, url }) => [method, url])).toEqual([['get', '/admin/posts/1/record-view']]);
+                await scene.audit();
+                await scene.clear();
+                const own = { modalHeading: 'The post', modalDescription: 'As readers see it.' };
+                await onRow([{ ...view, ...own, label: 'Look inside' }], states);
+                await pick('Look inside');
+                expect(said(await get('dialog', 'The post'))).toContain('As readers see it.');
+            });
+
+            it('shows its fields and buttons while the record loads, then focuses the first empty field', async () => {
+                const held = holds();
+                const field = (name: string, label: string) => ({
+                    component: 'TextInput',
+                    name,
+                    label,
+                    required: false,
+                });
+                const schema = [field('title', 'Title'), field('note', 'Note')] as Action['schema'];
+                await onRow([{ ...schedule, modalHeading: undefined, schema }], { schedule: {} });
+                await push('Schedule');
+                const dialog = within(await get('dialog', 'Schedule “Rust in production”'));
+                await dialog.findByText('Title');
+                dialog.getByText('Loading Schedule “Rust in production”…');
+                expect(dialog.queryByRole('textbox')).toBeNull();
+                expect(dialog.getByRole('button', { name: 'Schedule' })).toHaveProperty('disabled', true);
+                expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false);
+                await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole('heading')));
+                await held[0].answer({ fill: { title: 'Rust night', note: null } });
+                const note = await dialog.findByRole('textbox', { name: 'Note' });
+                await waitFor(() => expect(document.activeElement).toBe(note));
+                expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Rust night');
+                expect(dialog.getByRole('button', { name: 'Schedule' })).toHaveProperty('disabled', false);
+            });
+
+            it("is described by the record's own words once they arrive, or by its heading without any", async () => {
+                const held = holds();
+                const asking = [{ ...review, recordModal: true }];
+                await onRow(asking, { publish: {} });
+                await push('Publish');
+                const dialog = await get('alertdialog', 'Publish “Rust in production”');
+                await held[0].answer({ description: 'Readers get an email.' });
+                await waitFor(() => expect(described(dialog)).toBe('Readers get an email.'));
+                await scene.clear();
+                await onRow(asking, { publish: {} });
+                await push('Publish');
+                const bare = await get('alertdialog', 'Publish “Rust in production”');
+                await held[1].answer({});
+                await waitFor(() => expect(described(bare)).toBe('Publish “Rust in production”'));
+            });
+
+            it('waits for the selection that it reads, and posts it as its input', async () => {
+                const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };
+                const toolbarActions = [{ ...archive, name: 'archive-all', label: 'Archive all' }];
+                await index({ recordActions: [copy], toolbarActions }, { recordActions: { '1': { copy: {} } } });
+                expect((await get('button', 'Copy')).getAttribute('aria-disabled')).toBe('true');
+                for (const title of ['Async traits', 'Zero-cost futures']) {
+                    await click(within(await row(title)).getByRole('checkbox'));
+                }
+                await push('Copy');
+                expect(runs().map(({ path, data }) => [path, data])).toEqual([
+                    ['/admin/posts/1/actions/copy', { posts: ['2', '3'] }],
+                ]);
+            });
+
+            describe("from the page's address", () => {
+                it('shows a refusal, and no modal, when the server denies it', async () => {
+                    address('/admin/posts?action=publish&record=12');
+                    answers(() => Promise.reject(new Error('403')));
+                    await index({ recordActions: [review] });
+                    await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).not.toBe(''));
+                    expect(screen.queryByRole('alertdialog')).toBeNull();
+                });
+
+                it('asks before it runs one without a modal, with the version that the link carries', async () => {
+                    address('/admin/posts?page=2&action=archive&record=12&version=3');
+                    await index({ recordActions: [archive] });
+                    const dialog = within(await get('alertdialog'));
+                    expect(vi.mocked(router.replace).mock.calls.map(([page]) => page)).toContainEqual(
+                        expect.objectContaining({ url: '/admin/posts?page=2' }),
+                    );
+                    expect(runs()).toEqual([]);
+                    await click(dialog.getByRole('button', { name: 'Archive' }));
+                    expect(ran()).toEqual(['/admin/posts/12/actions/archive']);
+                    expect(runs()[0].query.get('version')).toBe('3');
+                });
+
+                it('is left alone where the link is for another part of the page', async () => {
+                    for (const link of ['?action=publish', '?action=feature&record=12']) {
+                        address(`/admin/posts${link}`);
+                        await index({ recordActions: [review] });
+                        await row('Rust in production');
+                        expect(screen.queryByRole('alertdialog')).toBeNull();
+                        await scene.clear();
+                    }
+                    expect(reads).toEqual([]);
+                });
+            });
+        });
+
+        describe("in a page's header", () => {
+            const simple = (name: string, label: string, more: Partial<Action> = {}): Action => ({
+                name,
+                label,
+                requiresConfirmation: false,
+                ...more,
+            });
+            const view = (headerActions: ActionItem[], actionStates: States) =>
+                scene.show({
+                    resourcePage: 'view',
+                    resource: { ...posts, infolist: { columns: {}, components: [] } } as unknown as Resource,
+                    record: records[0],
+                    headerActions,
+                    props: { page: { actionStates } },
+                });
+            const bar = async () => within(await get('group', 'Page actions'));
+
+            it('runs under the resource, and hides where the user may not run it', async () => {
+                await index({}, { actionStates: { sync: {} } }, [
+                    sync,
+                    simple('import', 'Import', { resourceAction: true }),
+                ]);
+                await push('Sync feeds');
+                expect(ran()).toEqual(['/admin/posts/actions/sync']);
+                expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+                await scene.clear();
+                await view([sync], { sync: {} });
+                await push('Sync feeds');
+                expect(ran(), "a record's page has it too").toEqual(Array(2).fill('/admin/posts/actions/sync'));
+            });
+
+            it("asks first where the page's address names it, in the header or the list's toolbar", async () => {
+                const actionStates = { sync: {} };
+                const asked: string[] = [];
+                for (const [toolbarActions, headerActions] of [
+                    [[], [sync]],
+                    [[sync], []],
+                ]) {
+                    address('/admin/posts?action=sync');
+                    await index({ toolbarActions }, { actionStates }, headerActions);
+                    const dialog = within(await get('alertdialog', 'Sync feeds'));
+                    expect(ran()).toEqual(asked);
+                    await click(dialog.getByRole('button', { name: 'Sync feeds' }));
+                    asked.push('/admin/posts/actions/sync');
+                    expect(ran()).toEqual(asked);
+                    await scene.clear();
+                }
+            });
+
+            it("runs beside the list's deferred props, and after a visit in flight", async () => {
+                await index({}, {}, [sync]);
+                const send = (name: string, visit: object) =>
+                    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit } }));
+                const deferred = { method: 'get', async: true, only: ['tabCounts'] };
+                const visit = { method: 'get' };
+                send('start', deferred);
+                send('start', visit);
+                try {
+                    await push('Sync feeds');
+                    expect(runs()).toEqual([]);
+                } finally {
+                    send('finish', visit);
+                }
+                await waitFor(() => expect(ran()).toEqual(['/admin/posts/actions/sync']));
+                send('finish', deferred);
+            });
+
+            it("exports the checked columns of every record that the list's query selects", async () => {
+                await index({ exporter }, narrowed, [{ ...exporting, resourceAction: true }]);
+                await push('Export');
+                const dialog = within(await get('dialog', 'Export posts'));
+                const [title, , time] = ['Title', 'Author', 'Reading time'].map((name) =>
+                    dialog.getByRole('checkbox', { name }),
+                );
+                expect(time.getAttribute('aria-checked')).toBe('false');
+                await click(time);
+                await click(title);
+                await click(dialog.getByRole('radio', { name: 'Excel (XLSX)' }));
+                await scene.audit();
+                await click(dialog.getByRole('button', { name: 'Export' }));
+                expect(runs().map(({ path, data }) => [path, data])).toEqual([
+                    [
+                        '/admin/posts/exports',
+                        { query: 'search=rust&sort=-title', columns: ['user__name', 'reading_time'], format: 'xlsx' },
+                    ],
+                ]);
+            });
+
+            it("sends the export's options, and shows the error of one under its field", async () => {
+                const options = [{ component: 'TextInput', name: 'campaign', label: 'Campaign', required: false }];
+                await index({ exporter: { ...exporter, options } as typeof exporter }, narrowed, [
+                    { ...exporting, resourceAction: true },
+                ]);
+                await push('Export');
+                const dialog = within(await get('dialog', 'Export posts'));
+                await type(await dialog.findByLabelText('Campaign'), 'spring');
+                await click(dialog.getByRole('button', { name: 'Export' }));
+                expect(runs()[0].data).toMatchObject({ options: { campaign: 'spring' } });
+                await runs()[0].options.onError!({ 'options.campaign': 'The campaign is over.' }, {} as never);
+                await dialog.findByText('The campaign is over.');
+            });
+
+            it('folds the default group into one More menu before the destructive ones, and keeps a labelled one', async () => {
+                const archive = simple('archive', 'Archive');
+                const remove = simple('delete', 'Delete', { color: 'danger', requiresConfirmation: true });
+                const group = [simple('feature', 'Feature')];
+                const tools = { label: 'Tools', group: [simple('pin', 'Pin')] };
+                await view([archive, { group }, tools, remove], { archive: {}, feature: {}, pin: {}, delete: {} });
+                const row = await bar();
+                expect(row.getAllByRole('button').map((button) => said(button) || button.ariaLabel)).toEqual(
+                    expect.arrayContaining(['Archive', 'Tools', 'More']),
+                );
+                expect(row.queryByRole('button', { name: 'Open actions' })).toBeNull();
+                expect(row.queryByRole('button', { name: 'Delete' })).toBeNull();
+                await click(row.getByRole('button', { name: 'More' }));
+                expect(await items()).toEqual(['Feature', 'Delete']);
+                await scene.audit();
+            });
+
+            it("leaves one action beside the menu of the others on a phone's record page", async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                const edit = simple('edit', 'Edit', {});
+                const states = { publish: {}, archive: {}, edit: { url: '/admin/posts/1/edit' } };
+                await view(
+                    [simple('publish', 'Publish', { color: 'success' }), simple('archive', 'Archive'), edit],
+                    states,
+                );
+                const row = await bar();
+                row.getByRole('button', { name: 'Publish' });
+                await click(row.getByRole('button', { name: 'More' }));
+                expect(await items()).toEqual(['Archive', 'Edit']);
+            });
+
+            it('counts what waits for it once the page has the count', async () => {
+                const pending = simple('pending', 'Pending', { countBadge: true });
+                const queue = { label: 'Queue', group: [{ ...pending, name: 'spam', label: 'Spam' }] };
+                const actionBadges = { pending: { label: '40', color: 'warning' }, spam: { label: '7' } };
+                await view([pending, queue], { pending: {}, spam: {} });
+                expect(said(await get('button', /^Pending/))).toBe('Pending');
+                await scene.clear();
+                await scene.show({
+                    resourcePage: 'view',
+                    resource: posts,
+                    record: records[0],
+                    headerActions: [pending, queue],
+                    props: { page: { actionBadges } },
+                });
+                expect(said(await get('button', /^Pending/))).toMatch(/^Pending ?40$/);
+                await push('Queue');
+                expect(said(await get('menuitem', /^Spam/))).toMatch(/^Spam ?7$/);
+            });
+        });
+
+        describe("in a page's header, which has no resource", () => {
+            const share: Action = { name: 'share', label: 'Share the calendar', requiresConfirmation: false };
+            const purge: Action = { name: 'purge', label: 'Purge the cache', requiresConfirmation: false };
+            const why = 'Only editors change the settings.';
+            const calendar = { v: 1, title: 'Calendar', url: '/admin/calendar', columns: { default: 1 } } as const;
+            const page = (actionStates: States) =>
+                scene.show({
+                    dashboard: { ...calendar, widgets: [], headerActions: [share, purge] },
+                    data: {},
+                    props: { page: { actionStates } },
+                });
+
+            it("runs at the page's own address", async () => {
+                await page({ share: {}, purge: {} });
+                await push('Share the calendar');
+                expect(ran()).toEqual(['/admin/calendar/actions/share']);
+            });
+
+            it('says why it is disabled, or that the policy denies it, and hides without a state', async () => {
+                await page({ purge: { disabled: true, tooltip: why } });
+                expect(screen.queryByRole('button', { name: 'Share the calendar' })).toBeNull();
+                const trigger = await get('button', 'Purge the cache');
+                expect([trigger.getAttribute('aria-disabled'), described(trigger)]).toEqual(['true', why]);
+                await click(trigger);
+                await scene.clear();
+                await page({ purge: { authorizationNotification: why } });
+                await push('Purge the cache');
+                await find({ text: why });
+                expect(runs()).toEqual([]);
+            });
+
+            it("asks first where the page's address names it, unless the user may not run it", async () => {
+                for (const states of [{}, { purge: { disabled: true } }] as States[]) {
+                    address('/admin/calendar?month=2026-12&action=purge');
+                    await page(states);
+                    await settle();
+                    expect(screen.queryByRole('alertdialog')).toBeNull();
+                    await scene.clear();
+                }
+                await page({ purge: {} });
+                await confirm('Purge the cache', 'Purge the cache');
+                expect(ran()).toEqual(['/admin/calendar/actions/purge']);
+            });
+        });
+
+        describe('on the selection', () => {
+            const publishing: Action = { name: 'publish', label: 'Publish selected', requiresConfirmation: false };
+            const bar = async () => within(await get('region', 'Selected posts'));
+            const select = async (...titles: string[]) => {
+                for (const title of titles) await click(within(await row(title)).getByRole('checkbox'));
+            };
+            const every = async () => {
+                await click(await get('checkbox', 'Select page'));
+                await push(/^Select all/);
+            };
+            const paged = { paginator: { total: 40, last_page: 4 } };
+            const bulk = (
+                action: Partial<Action>,
+                page: Record<string, unknown> = {},
+                resource: Partial<Resource> = {},
+            ) =>
+                scene.show({
+                    resourcePage: 'index',
+                    resource: {
+                        ...posts,
+                        ...resource,
+                        table: { ...posts.table, toolbarActions: [{ ...publishing, ...action }] },
+                    },
+                    records,
+                    headerActions: [],
+                    props: { ...paged, page } as never,
+                });
+
+            it('runs under the lens that the list shows', async () => {
+                await bulk({}, {}, { lens: 'top-posts' });
+                await select('Rust in production');
+                await click((await bar()).getByRole('button', { name: 'Publish selected' }));
+                expect(runs().map(({ path, data }) => [path, data])).toEqual([
+                    ['/admin/posts/lenses/top-posts/bulk-actions/publish', { keys: ['1'], input: {} }],
+                ]);
+            });
+
+            it("exports the selected records under the list's lens", async () => {
+                const table = { ...posts.table, exporter, toolbarActions: [exporting] };
+                await scene.show({
+                    resourcePage: 'index',
+                    resource: { ...posts, lens: 'top-posts', table },
+                    records,
+                    headerActions: [],
+                    props: { page: narrowed },
+                });
+                await select('Rust in production', 'Zero-cost futures');
+                await click((await bar()).getByRole('button', { name: 'Export' }));
+                const dialog = within(await get('dialog', 'Export posts'));
+                dialog.getByText('2 records');
+                await click(dialog.getByRole('button', { name: 'Export' }));
+                const query = 'search=rust&sort=-title';
+                expect(runs().map(({ path, data }) => [path, data])).toEqual([
+                    [
+                        '/admin/posts/lenses/top-posts/exports',
+                        { query, columns: ['title', 'user__name'], format: 'csv', keys: ['1', '3'] },
+                    ],
+                ]);
+            });
+
+            it("sends the versions of the rows, which every match can't", async () => {
+                await bulk({ requiresVersion: true }, { recordVersions: { '1': 3 } });
+                await select('Rust in production', 'Zero-cost futures');
+                await click((await bar()).getByRole('button', { name: 'Publish selected' }));
+                expect(runs()[0].data).toEqual({ keys: ['1', '3'], versions: { '1': 3 }, input: {} });
+                await scene.clear();
+                await bulk({ requiresVersion: true });
+                await every();
+                const button = (await bar()).getByRole('button', { name: 'Publish selected' });
+                expect(button.getAttribute('aria-disabled')).toBe('true');
+            });
+
+            it('shows its patch at once over each selected row that allows it', async () => {
+                const page = { records: { data: records.map(({ id }) => ({ id, status: 'pending' })) } };
+                const statuses = () =>
+                    (patched(page) as typeof page).records.data.map(({ id, status }) => `${id}:${status}`);
+                const bulkActions: BulkActionNames = { '1': ['publish'], '2': ['publish'], '3': [] };
+                const optimistic = { status: 'approved' };
+                await bulk({ optimistic }, { bulkActions });
+                await select('Rust in production');
+                await click((await bar()).getByRole('button', { name: 'Publish selected' }));
+                expect(statuses()).toEqual(['1:approved', '2:pending', '3:pending']);
+                await scene.clear();
+                await bulk({ optimistic }, { bulkActions });
+                await every();
+                await click((await bar()).getByRole('button', { name: 'Publish selected' }));
+                expect(statuses()).toEqual(['1:approved', '2:approved', '3:pending']);
+            });
+
+            it("opens on the records that the page's address names, and selects them", async () => {
+                address('/admin/posts?tab=draft&action=publish&records[]=1&records[]=7&versions[1]=3');
+                await bulk({ requiresVersion: true });
+                const dialog = within(await get('alertdialog', 'Publish selected (2 posts)'));
+                await find({ text: '2 selected' });
+                expect(runs()).toEqual([]);
+                await click(dialog.getByRole('button', { name: 'Publish selected' }));
+                expect(runs().map(({ path, data }) => [path, data])).toEqual([
+                    ['/admin/posts/bulk-actions/publish', { keys: ['1', '7'], versions: { '1': '3' }, input: {} }],
+                ]);
+            });
         });
     });
 }

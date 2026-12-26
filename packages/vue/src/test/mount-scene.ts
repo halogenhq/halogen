@@ -1,0 +1,50 @@
+import { isScene, type Scene } from '@halogenhq/conformance';
+import { scenePage } from '@halogenhq/conformance/scene';
+import { router } from '@inertiajs/vue3';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { h, type FunctionalComponent } from 'vue';
+import SceneView from '../../preview/scene-view.vue';
+import { toaster } from '@/components/toaster.vue';
+import Toasts from '@/components/toasts.vue';
+import { cleanup, render, showPage } from '@/test/draw';
+
+vi.mock('@inertiajs/vue3', async (original) => {
+    const { page } = await import('@/test/page');
+    // `<WhenVisible>` loads its prop once it scrolls into view, which a page without a server never does.
+    const WhenVisible: FunctionalComponent = (_, { slots }) => slots.fallback?.();
+    // A deferred prop shows once the page has it, which a scene gives it from the start.
+    const Deferred: FunctionalComponent<{ data: string }> = ({ data }, { slots }) =>
+        (page.props as Record<string, unknown>)[data] === undefined ? slots.fallback?.() : slots.default?.({});
+    Deferred.props = ['data'];
+    return {
+        ...(await original<typeof import('@inertiajs/vue3')>()),
+        usePage: () => page,
+        WhenVisible,
+        Head: () => null,
+        Deferred,
+    };
+});
+
+beforeEach(() => {
+    for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch'] as const) {
+        vi.spyOn(router, visit).mockImplementation(() => {});
+    }
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+// The Vue renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
+// pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server. A
+// notification's scene has its own toaster, which the app's would double.
+export async function mount(scene: Scene, container: HTMLElement) {
+    const { url, props } = scenePage(scene);
+    showPage(url, props);
+    const hasToaster = isScene(scene, 'notification');
+    await render(() => [h(SceneView, { scene }), hasToaster ? null : h(Toasts)], container);
+    return () => {
+        toaster.dismiss();
+        cleanup();
+    };
+}

@@ -1,18 +1,11 @@
 // @vitest-environment jsdom
-import { isPresented, type PresentedField, type TreeSelect } from '@halogenhq/core';
-import type { FormDataConvertible } from '@inertiajs/core';
-import { screen, waitFor } from '@testing-library/svelte';
-import { fireEvent } from '@/test/events';
+import { isPresented, type PresentedField } from '@halogenhq/core';
+import { screen } from '@testing-library/svelte';
 import { cleanup, draw } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
 import FieldValue from '@/components/entries/field-value.svelte';
-import BareTreeSelectField from '@/components/fields/tree-select.svelte';
-import { base, framed } from '@/test/fields';
-import { serveOptions } from '@/test/combobox';
-
-const TreeSelectField = framed(BareTreeSelectField);
-
+import { base } from '@/test/fields';
 afterEach(() => {
     cleanup();
     if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
@@ -20,61 +13,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-const url = '/admin/posts';
-
 describe('TreeSelectField', () => {
-    const categories = [
-        { value: '1', label: 'Engineering' },
-        { value: '2', label: 'Rust', parent: '1' },
-        { value: '3', label: 'Async', parent: '2' },
-        { value: '4', label: 'Culture' },
-    ];
-
-    it('opens the tree, with the chosen record shown, and writes the record chosen in it', async () => {
-        const request = serveOptions(categories);
-        const component: TreeSelect = {
-            ...base,
-            name: 'parent_id',
-            label: 'Parent',
-            nullable: true,
-            relationship: { titleAttribute: 'name', preload: true, ignoreRecord: true },
-        };
-        const onChange = vi.fn<(value: FormDataConvertible) => void>();
-        draw(() =>
-            part(TreeSelectField, {
-                component,
-                optionsUrl: url,
-                optionLabel: 'Rust',
-                recordKey: '9',
-                value: '2',
-                id: 'parent_id',
-                disabled: false,
-                onChange,
-            }),
-        );
-        await waitFor(() =>
-            expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '9' } }),
-            ),
-        );
-        const trigger = screen.getByRole('button', { name: 'Parent' });
-        expect(trigger.textContent).toContain('Rust');
-        expect(screen.getByRole('button', { name: 'Clear' }).classList).toContain('end-9');
-        // It looks like the other inputs: their boundary, on the card, and on the surface under it in dark mode.
-        expect(trigger.classList).toContain('border-input');
-        await fireEvent.click(trigger);
-        const tree = await screen.findByRole('tree', { name: 'Parent' });
-        // The branches above the chosen record start expanded, and the others collapsed.
-        expect(tree.textContent?.split(/\s+/).filter(Boolean)).toEqual(['Engineering', 'Rust', 'Culture']);
-        await fireEvent.click(screen.getByRole('treeitem', { name: 'Culture' }));
-        expect(onChange).toHaveBeenLastCalledWith('4');
-        const clear = screen.getByRole('button', { name: 'Clear' });
-        clear.focus();
-        await fireEvent.click(clear);
-        expect(onChange).toHaveBeenLastCalledWith(null);
-        expect(document.activeElement).toBe(trigger);
-    });
-
     it("shows the chosen record's label on a View page, rather than its key", () => {
         const component = {
             component: 'TreeSelect',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { isScene, type DashboardScene, type Scene } from '@halogenhq/conformance/scene';
+import { isScene, scenePage, type DashboardScene, type Scene, type ScenePage } from '@halogenhq/conformance/scene';
 import { http, router } from '@inertiajs/react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { previewClient, type DocsPreview } from '../preview/client';
 import { atRest } from '../preview/rest';
-import { scenePage, SceneView, type ScenePage } from '../preview/scene';
+import { SceneView } from '../preview/scene';
 
 // Both Shops compare their sample builders with these frozen scenes.
 const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*.json', {

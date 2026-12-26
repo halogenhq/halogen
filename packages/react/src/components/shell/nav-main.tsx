@@ -398,7 +398,11 @@ function BadgeLabel({ badge }: { badge: NavigationBadge }) {
     if (!badge.tooltip) return badge.label;
     return (
         <Tooltip>
-            <TooltipTrigger render={<span className="pointer-events-auto" />}>
+            <TooltipTrigger
+                // An image, which may have a name: a plain element may not.
+                render={<span role="img" className="pointer-events-auto" />}
+                aria-label={`${badge.label} ${badge.tooltip}`}
+            >
                 {badge.label}
                 <span className="sr-only">{badge.tooltip}</span>
             </TooltipTrigger>
