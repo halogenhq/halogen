@@ -68,6 +68,7 @@ use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -239,6 +240,34 @@ it('lists what contradicts in a list', function () {
         "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
     ]);
+});
+
+it('refuses a reorder hook of a list that keeps no order', function (array $resources, bool $isRefused) {
+    /** @var list<Halogen\Resource<*>> $resources */
+    $refusals = array_filter(problems(fn (Declarations $declarations) => $declarations->check($resources)), fn (string $problem): bool => str_contains($problem, 'has a reorder hook, but its table isn\'t reorderable'));
+
+    expect($refusals)->toHaveCount($isRefused ? 1 : 0);
+})->with(function (): iterable {
+    yield 'before' => [[new class extends Faults\ShelfResource
+    {
+        public function beforeReorder(array $records): void {}
+    }], true];
+    yield 'after' => [[new class extends Faults\ShelfResource
+    {
+        public function afterReorder(array $records): void {}
+    }], true];
+    $ordered = new class extends Faults\ShelfResource
+    {
+        public function table(Columns $post): Table
+        {
+            return parent::table($post)->defaultSort($post->id)->withoutPagination()->reorderable($post->id);
+        }
+
+        public function afterReorder(array $records): void {}
+    };
+    $lens = Lens::make('latest')->table(fn (): Table => Table::make([]));
+    yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], false];
+    yield 'none' => [[new Faults\ShelfResource], false];
 });
 
 it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {

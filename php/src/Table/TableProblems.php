@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Inertia\LiveProp;
 use LogicException;
+use ReflectionMethod;
 use TypeError;
 
 /**
@@ -165,6 +166,8 @@ final readonly class TableProblems
             if ($resource->lens() !== null) {
                 $this->check->problems[] = "{$at}: reorderable() needs every record of the resource, and a lens has some of them. Reorder them in the resource's own table.";
             }
+        } elseif ($resource->lens() === null && self::hasReorderHook($resource)) {
+            $this->check->problems[] = DeclarationCheck::at($resource)." has a reorder hook, but its table isn't reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().";
         }
         if ($resource instanceof ManagedResource) {
             if (! $resource->isNested() && ($written !== [] || $table->position !== null)) {
@@ -330,5 +333,11 @@ final readonly class TableProblems
             }
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private static function hasReorderHook(Resource $resource): bool
+    {
+        return array_any(['beforeReorder', 'afterReorder'], fn (string $hook): bool => (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() !== Resource::class);
     }
 }

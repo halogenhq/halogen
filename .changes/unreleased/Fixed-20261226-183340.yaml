@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, `beforeReorder()` and `afterReorder()` belong to a resource alone, and a panel refuses them where the table isn''t `reorderable()`. A relation manager never ran them.'
+time: 2026-12-26T18:33:40.000000+07:00

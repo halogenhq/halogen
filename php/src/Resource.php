@@ -401,6 +401,12 @@ abstract class Resource
         return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
 
+    /** @param list<TModel> $records Every record of the list in its new order, whose positions aren't written yet. */
+    public function beforeReorder(array $records): void {}
+
+    /** @param list<TModel> $records */
+    public function afterReorder(array $records): void {}
+
     /**
      * The records that the user reaches. The list, each page of a record and each write start from it.
      *
