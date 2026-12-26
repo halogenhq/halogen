@@ -1,15 +1,13 @@
-// @vitest-environment jsdom
-import { runActions, runCorpus, runElements, runList, type Scene } from '@halogenhq/conformance';
+import type { Scene } from '@halogenhq/conformance';
+import { scenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/vue3';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { h, nextTick, type FunctionalComponent } from 'vue';
-import pkg from '../package.json' with { type: 'json' };
-import { scenePage } from '../preview/scene-page';
-import SceneView from '../preview/scene-view.vue';
+import { h, type FunctionalComponent } from 'vue';
+import SceneView from '../../preview/scene-view.vue';
+import { toaster } from '@/components/toaster.vue';
+import Toasts from '@/components/toasts.vue';
 import { cleanup, render, showPage } from '@/test/draw';
 
-// Mounts each scene of `@halogenhq/conformance` with the components that the panel's pages draw it with, on a page of
-// the panel without a server.
 vi.mock('@inertiajs/vue3', async (original) => {
     const { page } = await import('@/test/page');
     // `<WhenVisible>` loads its prop once it scrolls into view, which a page without a server never does.
@@ -37,16 +35,14 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-async function mount(scene: Scene, container: HTMLElement) {
+// The Vue renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
+// pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server.
+export async function mount(scene: Scene, container: HTMLElement) {
     const { url, props } = scenePage(scene);
     showPage(url, props);
-    const drawn = await render(() => h(SceneView, { scene }));
-    container.append(drawn.container);
-    await nextTick();
-    return cleanup;
+    await render(() => [h(SceneView, { scene }), h(Toasts)], container);
+    return () => {
+        toaster.dismiss();
+        cleanup();
+    };
 }
-
-runCorpus({ mount, lucide: pkg.dependencies['@lucide/vue'] });
-runElements({ mount });
-runList({ mount });
-runActions({ mount });

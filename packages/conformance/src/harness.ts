@@ -1,7 +1,11 @@
 import { registerCatalog, translator } from '@halogenhq/core';
 import {
+    HttpResponseError,
+    http,
     mergeDataIntoQueryString,
     router,
+    type HttpClient,
+    type HttpRequestConfig,
     type Method,
     type RequestPayload,
     type UrlMethodPair,
@@ -11,6 +15,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import messages from '@halogenhq/core/lang/en.json';
+import vietnamese from '@halogenhq/core/lang/vi.json';
 import type { Message, Query } from './case.gen';
 import type { Unmount } from './scene';
 
@@ -18,10 +23,19 @@ const catalogUrl = 'conformance/en.js';
 registerCatalog(catalogUrl, messages);
 const t = translator({ panel: { locale: 'en', catalogUrl } });
 
-// Every scene renders in `en`.
+// Every scene renders in `en`, unless its page is `inVietnamese`.
 export function message({ message, replace }: Message): string {
     return t(message, replace);
 }
+
+const vietnameseUrl = 'conformance/vi.js';
+registerCatalog(vietnameseUrl, vietnamese);
+
+// The props of a page whose panel speaks and formats in Vietnamese, and its words.
+export const inVietnamese = {
+    panel: { locale: 'vi', formattingLocale: 'vi', catalogUrl: vietnameseUrl },
+};
+export const sayVietnamese = translator(inVietnamese);
 
 // A request that the panel asked Inertia's router for, which every renderer's adapter shares: the query string that a
 // GET sends, whatever the shape of the data it was given, and the body that any other method sends.
@@ -119,6 +133,124 @@ export function find(query: Query): Promise<HTMLElement[]> {
     return screen.findAllByText(typeof text === 'object' ? message(text) : text, undefined, wait);
 }
 
+// Waits until what the last event changed shows, whichever turn the renderer's framework draws it in.
+export function settle(): Promise<void> {
+    return waitFor(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
+
+export async function click(element: Element, init?: MouseEventInit): Promise<void> {
+    fireEvent.click(element, init);
+    await settle();
+}
+
+export async function type(input: Element, value: string): Promise<void> {
+    const event = input instanceof HTMLSelectElement ? 'change' : 'input';
+    fireEvent[event](input, { target: { value } });
+    await settle();
+}
+
+export async function press(element: Element, key: string, init: KeyboardEventInit = {}): Promise<boolean> {
+    const isUntaken = fireEvent.keyDown(element, { key, code: key === ' ' ? 'Space' : key, ...init });
+    await settle();
+    return isUntaken;
+}
+
+export async function focus(element: HTMLElement): Promise<void> {
+    element.focus();
+    await settle();
+}
+
+// Focuses `element` as the keyboard does, which opens its tooltip.
+export async function tabTo(element: HTMLElement): Promise<void> {
+    await press(document.activeElement ?? document.body, 'Tab');
+    await focus(element);
+}
+
+export async function blur(element: HTMLElement): Promise<void> {
+    element.focus();
+    element.blur();
+    await settle();
+}
+
+// The first element that `role` and `name` find, once it shows.
+export async function get<E extends HTMLElement = HTMLElement>(role: string, name?: string | RegExp): Promise<E> {
+    return screen.findByRole<E>(role, { name }, { timeout: 5000 });
+}
+
+export async function labelled<E extends HTMLElement = HTMLInputElement>(label: string): Promise<E> {
+    return screen.findByLabelText<E>(label, undefined, { timeout: 5000 });
+}
+
+// What an element says, without the spaces that a component's markup leaves between its parts.
+export function said(element: Element | null | undefined): string | undefined {
+    return element?.textContent?.replaceAll(/\s+/g, ' ').trim();
+}
+
+// What an element's `aria-describedby` points at says.
+export function described(element: Element): string {
+    const ids = element.getAttribute('aria-describedby')?.split(' ') ?? [];
+    return ids.map((id) => said(document.getElementById(id)) ?? '').join(' ');
+}
+
+// What the page's live regions announce.
+export const announced = () => screen.queryAllByRole('status').map(said);
+
+type Answer = (config: HttpRequestConfig) => unknown;
+
+type Held = {
+    url: string;
+    body: Record<string, unknown> & { state: Record<string, unknown> };
+    answer: (data: unknown) => Promise<void>;
+    fail: (status: number, message: string) => Promise<void>;
+};
+
+// Registers the hooks that stand a server behind Inertia's HTTP client, which every renderer's adapter shares: it keeps
+// each request, and answers `[]` until a test gives it another answer.
+export function server() {
+    const requests: HttpRequestConfig[] = [];
+    let answer: Answer = () => [];
+    let client: HttpClient;
+    beforeEach(() => {
+        requests.length = 0;
+        answer = () => [];
+        client = http.getClient();
+        http.setClient({
+            request: async (config) => {
+                requests.push(config);
+                return { status: 200, data: JSON.stringify(await answer(config)), headers: {} };
+            },
+        });
+    });
+    afterEach(() => http.setClient(client));
+    return {
+        requests,
+        answers(next: Answer) {
+            answer = next;
+        },
+        // Holds each request until the test answers it, in the order that it chooses.
+        holds(): Held[] {
+            const held: Held[] = [];
+            answer = (config) =>
+                new Promise((resolve, reject) => {
+                    held.push({
+                        url: config.url,
+                        body: config.data as Held['body'],
+                        async answer(data) {
+                            resolve(data);
+                            await settle();
+                        },
+                        async fail(status, message) {
+                            const data = JSON.stringify({ message });
+                            reject(new HttpResponseError(message, { status, data, headers: {} }));
+                            await settle();
+                        },
+                    });
+                });
+            return held;
+        },
+    };
+}
+
 // Registers the hooks that give each test a container in the document and collect the errors that it logs and reports.
 export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | Promise<Unmount>) {
     const errors: unknown[][] = [];
@@ -148,6 +280,15 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
     return {
         async show(scene: S) {
             unmount = await mount(scene, container!);
+            // A part whose code arrives after a test pressed it takes its place, and forgets the press.
+            await waitFor(() => vi.dynamicImportSettled());
+        },
+        // Takes the scene away, so that a test may show another.
+        async clear() {
+            await unmount?.();
+            unmount = undefined;
+            container!.remove();
+            container = document.body.appendChild(document.createElement('div'));
         },
         // Fails when a component renders as unknown, when anything logged an error, or when axe finds a violation of
         // WCAG 2.2 A or AA in the document, which holds the popups and modals beside the container.

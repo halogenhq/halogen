@@ -8,8 +8,8 @@ import Run from '@/test/run.svelte';
 afterEach(() => cleanup());
 
 // Mounts the component with the panel's context, as the panel's own app does.
-export function render<C extends Component<any>>(component: C, props?: ComponentProps<C>) {
-    return mount(component as Component<any>, { props, context: providePanel() });
+export function render<C extends Component<any>>(component: C, props?: ComponentProps<C>, target?: HTMLElement) {
+    return mount(component as Component<any>, { props, target, context: providePanel() });
 }
 
 // Runs a rune module's function alone, in a component of its own.

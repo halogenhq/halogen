@@ -11,24 +11,18 @@ import {
 } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import messages from '@halogenhq/core/lang/en.json';
-import {
-    isScene,
-    sceneKind,
-    type ListScene,
-    type MenuScene,
-    type ResourcePageScene,
-    type Scene,
-} from '@halogenhq/conformance/scene';
+import type { ListScene, MenuScene, ResourcePageScene, Scene } from './case.gen';
+import { isScene, sceneKind } from './scene-kind';
 
 const catalogUrl = '/admin/lang/en.js';
-registerCatalog(catalogUrl, messages);
 
-// The components read its props through `usePage`.
+// The page that a binding gives its components, which read it through Inertia's `usePage`.
 export type ScenePage = { url: string; props: Record<string, unknown> };
 
 // The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal, a resource's whole page and a
 // dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
 export function scenePage(scene: Scene): ScenePage {
+    registerCatalog(catalogUrl, messages);
     const panel = {
         path: '/admin',
         locale: 'en',
@@ -74,6 +68,11 @@ export function scenePage(scene: Scene): ScenePage {
     const renderHooks = isScene(scene, 'renderHook') ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
     if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
     if (isScene(scene, 'customPage')) page.url = scene.page.url;
+    if ('props' in scene && scene.props?.page) {
+        const { panel: over, url, ...props } = scene.props.page;
+        if (typeof url === 'string') page.url = url;
+        Object.assign(page.props, props, { panel: { ...(page.props.panel as object), ...(over as object) } });
+    }
     return page;
 }
 

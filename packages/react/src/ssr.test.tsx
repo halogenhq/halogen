@@ -16,7 +16,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { whenLoaded } from '@/components/suspense';
 import { appOptions, loadPage } from '@/lib/panel-app';
-import { scenePage } from '../preview/scene';
+import { scenePage } from '@halogenhq/conformance/scene';
 
 vi.unmock('@inertiajs/react');
 vi.unmock('@/lib/panel-context');

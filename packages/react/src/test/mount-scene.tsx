@@ -1,17 +1,12 @@
-// @vitest-environment jsdom
-import { runActions, runCorpus, runElements, runList, type Scene } from '@halogenhq/conformance';
+import type { Scene } from '@halogenhq/conformance';
+import { scenePage, type ScenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import pkg from '../package.json' with { type: 'json' };
-import { scenePage, SceneView, type ScenePage } from '../preview/scene';
-
-/*
- * The React renderer's binding of `@halogenhq/conformance`: it mounts each scene of the schema corpus, of the element
- * cases and of the list's and the action's cases with the components that the panel's pages render it with
- * (`preview/scene.tsx`), on a page of the panel without a server.
- */
+import { SceneView } from '../../preview/scene';
+import { toaster } from '@/components/toaster';
+import { appOptions } from '@/lib/panel-app';
 
 // The components read the scene's page through `usePage`.
 const page: ScenePage = { url: '/admin', props: {} };
@@ -38,16 +33,17 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-async function mount(scene: Scene, container: HTMLElement) {
+// The React renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
+// pages render it with (`preview/scene.tsx`), in the panel's app, on a page without a server.
+export async function mount(scene: Scene, container: HTMLElement) {
     Object.assign(page, scenePage(scene));
     let unmount = () => {};
     await act(async () => {
-        ({ unmount } = render(<SceneView scene={scene} />, { container }));
+        ({ unmount } = render(appOptions.withApp(<SceneView scene={scene} />), { container }));
     });
-    return () => act(unmount);
+    return () =>
+        act(() => {
+            toaster.dismiss();
+            unmount();
+        });
 }
-
-runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
-runElements({ mount });
-runList({ mount });
-runActions({ mount });

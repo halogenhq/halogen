@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { CustomPageScene } from '@halogenhq/conformance/scene';
+import { allowed, type CustomPageScene } from '@halogenhq/conformance/scene';
 import type { HalogenLayoutDetail } from '@halogenhq/core';
 import { computed, h, shallowRef } from 'vue';
 import PageHeaderActions from '@/components/actions/page-header-actions.vue';
 import HostElement from '@/components/host-element.vue';
 import PartSuspense from '@/components/suspense.vue';
 import AppLayout from '@/layouts/app-layout.vue';
-import { allowed } from './scene-page';
 
 // The page takes its title from the element's `halogen-layout`.
 const { page } = defineProps<{ page: CustomPageScene['page'] }>();

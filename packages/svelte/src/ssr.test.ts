@@ -17,7 +17,7 @@ import { whenLoaded } from '@/lib/loading';
 import { appOptions, loadPage } from '@/lib/panel-app';
 import { providePanel } from '@/lib/panel-context.svelte';
 import { markHydrated } from '@/lib/use-hydrated.svelte';
-import { scenePage } from '../preview/scene-page';
+import { scenePage } from '@halogenhq/conformance/scene';
 
 vi.unmock('@inertiajs/svelte');
 vi.unmock('@/lib/panel-context.svelte');

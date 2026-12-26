@@ -1,6 +1,5 @@
-// `@halogenhq/conformance`: a renderer's Vitest file passes its `mount` to `runCorpus`, `runElements`, `runList` and
-// `runActions`. A plugin checks its own custom elements with `runPluginElements` from `@halogenhq/conformance/plugin`,
-// an entry apart from the corpus.
+// `@halogenhq/conformance`: a renderer's Vitest files pass its `mount` to each `run…` suite. A plugin checks its own custom
+// elements with `runPluginElements` from `@halogenhq/conformance/plugin`, an entry apart from the corpus.
 
 export { runActions, type ActionsOptions } from './actions';
 export { runCorpus, type CorpusOptions } from './corpus';
