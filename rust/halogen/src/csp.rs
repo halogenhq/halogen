@@ -222,6 +222,15 @@ impl ContentSecurityPolicy {
     }
 }
 
+/// The URL of the application's running Vite dev server, which serves no page outside of debug mode.
+pub(crate) fn dev_server() -> Option<String> {
+    let app = &laravel::config().app;
+    if !app.debug {
+        return None;
+    }
+    std::fs::read_to_string(app.public_path("hot")).ok()
+}
+
 #[track_caller]
 fn assert_source(source: &str, name: &str) {
     assert!(
@@ -239,7 +248,13 @@ impl Middleware for SendContentSecurityPolicy {
             laravel::view::use_csp_nonce(&nonce);
             let mut response = next.run(request).await;
             let report_url = self.0.report_url(&self.1);
-            let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
+            let mut policy = Cow::Borrowed(self.0.as_ref());
+            // The socket of Vite's client. A policy can't name `[::1]`, which Vite may listen on.
+            if let Some(url) = dev_server() {
+                let socket = if url.starts_with("https:") { "wss:" } else { "ws:" };
+                policy = Cow::Owned(policy.into_owned().add(Directive::ConnectSrc, [socket]));
+            }
+            let policy = HeaderValue::from_str(&policy.header(&nonce, report_url.as_deref()))?;
             let headers = response.headers_mut();
             // Appended, so that a page that forbids more, as the consent page forbids every frame, keeps its own policy.
             headers.append(self.0.header_name(), policy);

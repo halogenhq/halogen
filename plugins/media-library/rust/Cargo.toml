@@ -38,7 +38,6 @@ tracing.workspace = true
 uuid = "1"
 
 [dev-dependencies]
-halogen = { path = "../../../rust/halogen", version = "0.8.0-dev.0", default-features = false, features = ["contract-checks"] }
 halogen-react = { path = "../../../rust/halogen-react", version = "0.8.0-dev.0" }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }

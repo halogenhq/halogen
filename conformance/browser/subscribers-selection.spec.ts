@@ -18,7 +18,7 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     await expect(bar.getByRole('status')).toHaveText('25 selected');
 
     // The column search picks other records, so the rows selected before it are no longer selected.
-    await page.getByLabel('Search Email', { exact: true }).fill('h.');
+    await page.getByLabel('Search by Email', { exact: true }).fill('h.');
     await page.waitForURL(/search_columns%5Bemail%5D=h\.|search_columns\[email\]=h\./);
     await expect(bar, 'a column search clears the selection').toBeHidden();
 

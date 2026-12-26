@@ -159,7 +159,7 @@ Check `SearchMode` and `count_limit` before adding another way to search or coun
 
 ### Programs and the assistant
 
-`ResourceHooks::ai` and `StoreHooks::ai` default to `AiAccess::read()`. Use `AiAccess::none()` to close access. Open `create`, `update`, `delete`, `action::<A>()` and `bulk_action::<A>()` individually. The HTTP API has a separate `api` hook that defaults to `ApiAccess::none()`. Go resources expose the AI declaration through `AI`.
+`ResourceHooks::ai` and `StoreHooks::ai` open nothing by default. Return `AiAccess::read()` to open the reads. The host may open every resource, or a plugin's, with `ResourceAdditions::open_to_ai()`, and `AiAccess::none()` stays closed even then. The answer's `openToAi` tells the renderer, whose pages of a closed resource share nothing with the assistant. Open `create`, `update`, `delete`, `action::<A>()` and `bulk_action::<A>()` individually. The HTTP API has a separate `api` hook that defaults to `ApiAccess::none()`. Go resources expose the AI declaration through `AI`.
 
 - Check the resource's exposure, the credential grant, the user's policy and the tenant and resource scopes. Respect `without_fields` in queries, aggregates, results and shared forms. A hidden field can leak through the records a search matches even when absent from the response.
 - Use the toolbox and the same writes as the panel. Preserve `Origin::Mcp` or `Origin::Assistant`. Return a link to the panel for operations that need browser interaction, such as a password confirmation.

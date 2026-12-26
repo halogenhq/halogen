@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
@@ -29,6 +30,7 @@ type (
 var declarations = conformance.Declarations{
 	"v1/resource-names.json":    resourceNames,
 	"v1/record-navigation.json": recordNavigation,
+	"v1/open-to-ai.json":        openToAI,
 }
 
 // The models of the declarations, with the fields their builders name.
@@ -141,4 +143,8 @@ func resourceNames(t testing.TB) []conformance.Parts {
 
 func recordNavigation(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{{Resource: new(schemaOf(t, httpLogEntries().WithoutRecordNavigation()))}}
+}
+
+func openToAI(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{{Resource: new(schemaOf(t, httpLogEntries().AI(func(*HTTPLogEntry) *ai.Access { return ai.NewReadAccess() })))}}
 }

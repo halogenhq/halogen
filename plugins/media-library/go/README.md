@@ -141,7 +141,7 @@ halogen.NewPanel("admin", policies.ViewPanel).
 
 ## The Media page
 
-The Media page, at `/admin/media-library`, lists the files of every collection, newest first. You can search by name, and filter by the kind of record, collection and type. Each file has these actions:
+The Media page, at `/admin/media-library`, lists the files of every collection, newest first. Each one shows the title of its record, with a link, to a user who may open that record. You can search by name, and filter by the kind of record, collection and type. Each file has these actions:
 
 - **Download** the original.
 - **Rename** it. The name of the file on the disk stays the same.

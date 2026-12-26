@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	spatie "github.com/spatie/laravel-medialibrary-go"
@@ -54,7 +55,7 @@ func createMeetups(ctx context.Context) error {
 }
 
 // user is a member of the staff. Ada manages the media library, Bao sees it
-// alone, and Cam changes no meetup.
+// alone, and Cam changes no meetup and reads no secret one.
 type user struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -125,13 +126,18 @@ func library() *spatie.Package {
 }
 
 func meetups() *halogen.Resource[meetup, user] {
-	every := func(*meetup) auth.Ability[user] { return everyone() }
-
 	return halogen.For[user]().NewResource[meetup]().
 		Policy(halogen.Policy[meetup, user]{
 			ViewAny: everyone,
 			Create:  everyone,
-			View:    every,
+			View: func(m *meetup) auth.Ability[user] {
+				return func(_ context.Context, u *user) error {
+					if u.ID == cam.ID && strings.HasPrefix(m.Title, "Secret") {
+						return auth.Deny("Cam reads no secret meetup.")
+					}
+					return nil
+				}
+			},
 			Update: func(*meetup) auth.Ability[user] {
 				return func(_ context.Context, u *user) error {
 					if u.ID == cam.ID {
@@ -142,6 +148,7 @@ func meetups() *halogen.Resource[meetup, user] {
 			},
 			Delete: func(*meetup) auth.Ability[user] { return nobody() },
 		}).
+		RecordTitleAttribute(func(m *meetup) *string { return &m.Title }).
 		Form(func(m *meetup) *form.Form {
 			return form.New(
 				form.NewTextInput(&m.Title).Required(),

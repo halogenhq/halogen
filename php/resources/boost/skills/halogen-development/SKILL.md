@@ -19,7 +19,7 @@ When your client lists the tools of the `halogen` server, start with them. They 
 | Whether the database fits the panels | `doctor`, after the migrations |
 | What a user gets of a page | `page-schema` with the user's key as `as`, after the policies |
 
-The server answers for the code that it started with, so start it again after a change. It holds no record. It exists only in the `local` and `testing` environments. It names a policy's method in snake case, so `PostPolicy::view_any` is `viewAny()`.
+The server reads your panels again for each call, so it sees each change. It holds no record. It exists only in the `local` and `testing` environments. It names a policy's method in snake case, so `PostPolicy::view_any` is `viewAny()`.
 
 Without the server, ask the developer to run `composer require --dev laravel/mcp` and to register the command `php artisan halogen:mcp`, from the application's root. Until then, read the documentation on the site.
 

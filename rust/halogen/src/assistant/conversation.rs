@@ -23,7 +23,9 @@ use super::store::{ConversationCursor, ConversationRow, Conversations, MessageRo
 use super::transcript::Transcript;
 use super::{Assistant, stream, undone};
 use crate::PanelUser;
+use crate::ai::Operation;
 use crate::panel::AnyPanel;
+use crate::records::Interface;
 use crate::schema::{
     ApprovalsWrite, Conversation, ConversationMessage, ConversationMessageMetadata, ConversationMessageWrite,
     ConversationMessages, ConversationPage, ConversationPart, MessageRole, MessageStatus, SharedContext,
@@ -354,6 +356,7 @@ impl<U: PanelUser> Assisted<U> {
         let write: ConversationMessageWrite = read(blank("text", body))?;
         let text = write.text.trim().to_owned();
         self.check(&text, &write.context)?;
+        let context = self.opened(write.context);
         let assistant = self.assistant();
         let Some(provider) = assistant.provider_for(&self.user).await? else {
             return Err(laravel::abort(404));
@@ -367,7 +370,7 @@ impl<U: PanelUser> Assisted<U> {
         if let Some(over) = self.over_budget().await? {
             return Ok(over);
         }
-        let labels = self.labels(&write.context).await?;
+        let labels = self.labels(&context).await?;
         let undone = match &row {
             Some(row) => undone::note(&self.store.messages(&row.id, WINDOW).await?),
             None => None,
@@ -383,8 +386,8 @@ impl<U: PanelUser> Assisted<U> {
                 state: Some(TextState::Done),
             })]),
             steps: Steps {
-                messages: vec![Message::user(self.prompt(&text, &write.context, note.as_deref()))],
-                shared: write.context.clone(),
+                messages: vec![Message::user(self.prompt(&text, &context, note.as_deref()))],
+                shared: context.clone(),
                 labels,
                 told: told.unwrap_or_default(),
                 ..Steps::default()
@@ -422,7 +425,7 @@ impl<U: PanelUser> Assisted<U> {
         let Some((answer, before)) = rows.split_last().filter(|(last, _)| last.id == answer_id) else {
             return Err(laravel::abort(409));
         };
-        self.answer(conversation, answer.clone(), before, provider, write.context, None)
+        self.answer(conversation, answer.clone(), before, provider, context, None)
     }
 
     // A message of a conversation that has some: one run at a time, and a message sent instead of answering a proposal
@@ -526,7 +529,7 @@ impl<U: PanelUser> Assisted<U> {
             .iter()
             .rev()
             .find(|message| message.role == "user")
-            .map(|asked| Steps::read(&asked.steps).shared)
+            .map(|asked| self.opened(Steps::read(&asked.steps).shared))
             .unwrap_or_default();
         self.answer(
             row.id,
@@ -609,6 +612,32 @@ impl<U: PanelUser> Assisted<U> {
             }
         }
         Ok(())
+    }
+
+    // What of `context` the assistant may read, which is all that it hears of: a page, a selection or a form of a
+    // resource that isn't open to AI shares nothing.
+    fn opened(&self, mut context: Vec<SharedContext>) -> Vec<SharedContext> {
+        let opens = |slug: &str, operation: Operation<'_>| {
+            let mut resources = self.panel.resources.iter();
+            resources
+                .find(|resource| resource.identity().slug() == slug)
+                .is_some_and(|resource| Interface::Ai.exposure(&**resource).allows(&operation))
+        };
+        context.retain(|shared| match shared {
+            SharedContext::Record(record) => opens(&record.resource, Operation::Read),
+            SharedContext::List(list) => opens(&list.resource, Operation::List),
+            SharedContext::Selection(selection) => opens(&selection.resource, Operation::Read),
+            SharedContext::Form(form) => {
+                let write = if form.key.is_some() {
+                    Operation::Update
+                } else {
+                    Operation::Create
+                };
+                opens(&form.resource, Operation::Read) || opens(&form.resource, write)
+            }
+            SharedContext::Screen(_) => true,
+        });
+        context
     }
 
     fn check(&self, text: &str, context: &[SharedContext]) -> laravel::Result<()> {

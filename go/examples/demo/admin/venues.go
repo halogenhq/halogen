@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -25,6 +26,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
+		AI(func(*models.Venue) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Venue]{
 			Owner:   "VenuePolicy",
 			ViewAny: policies.ViewAnyVenues,

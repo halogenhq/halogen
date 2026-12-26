@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\ActivityLog;
+namespace App\Services;
 
 use App\Models\Order;
 use Illuminate\Support\Str;

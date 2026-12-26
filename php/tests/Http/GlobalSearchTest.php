@@ -48,7 +48,7 @@ it('shows what it found of each resource with the pages that the user opens', fu
             ],
             'details' => [['label' => 'Author', 'value' => 'Grace Hopper']],
             'title' => 'Rust in production',
-            'url' => "http://localhost/finder/posts/{$post->id}",
+            'url' => "http://localhost/finder/posts/{$post->id}/edit",
         ]],
     ]])
         // A person's whole name is one term, and a simple resource opens in a modal of its list.

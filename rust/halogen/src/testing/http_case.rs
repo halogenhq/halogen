@@ -67,7 +67,7 @@ impl fmt::Debug for HttpCases {
 
 impl HttpCases {
     /// Reads every case under `directory`, `conformance/http`, and checks each one against the
-    /// format's `case.schema.json` there, with the `contract-checks` feature.
+    /// format's `case.schema.json` there.
     ///
     /// # Panics
     ///
@@ -78,7 +78,6 @@ impl HttpCases {
         let directory = directory.as_ref();
         let mut files = Vec::new();
         collect(directory, &mut files);
-        #[cfg(feature = "contract-checks")]
         let format = {
             let path = directory.join("case.schema.json");
             let schema: Value = fs::read_to_string(&path)
@@ -100,7 +99,6 @@ impl HttpCases {
                     .unwrap_or_else(|error| panic!("the case {} can't be read: {error}", path.display()));
                 let json: Value =
                     serde_json::from_str(&text).unwrap_or_else(|error| panic!("the case {name} isn't JSON: {error}"));
-                #[cfg(feature = "contract-checks")]
                 if let Some(error) = format.iter_errors(&json).next() {
                     panic!(
                         "the case {name} isn't what case.schema.json describes, at {}: {error}",

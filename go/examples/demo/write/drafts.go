@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -31,6 +32,7 @@ func Drafts() *Resource[models.Post] {
 	return panels.NewResource[models.Post]().
 		Slug("drafts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		AI(func(*models.Post) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Post]{
 			Owner:   "PostPolicy",
 			ViewAny: policies.ViewAnyPosts,

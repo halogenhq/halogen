@@ -23,6 +23,35 @@ const (
 	suggestEdits     = "suggest-edits"
 )
 
+// openedContext is what of a message's context the assistant may read, which is all that it hears of: a page, a
+// selection or a form of a resource that isn't open to AI shares nothing.
+func (p *panel) openedContext(context []schema.SharedContext) []schema.SharedContext {
+	opens := func(slug string, kinds ...bind.OperationKind) bool {
+		index := slices.IndexFunc(p.resources, func(resource *resource) bool { return resource.labels.Slug == slug })
+
+		return index >= 0 && slices.ContainsFunc(kinds, func(kind bind.OperationKind) bool {
+			return p.resources[index].exposure(p, bind.InterfaceAI).Allows(bind.Operation{Kind: kind})
+		})
+	}
+
+	return slices.DeleteFunc(context, func(shared schema.SharedContext) bool {
+		switch {
+		case shared.Record != nil:
+			return !opens(shared.Record.Resource, bind.OperationRead)
+		case shared.List != nil:
+			return !opens(shared.List.Resource, bind.OperationList)
+		case shared.Selection != nil:
+			return !opens(shared.Selection.Resource, bind.OperationRead)
+		case shared.Form != nil && shared.Form.Key != nil:
+			return !opens(shared.Form.Resource, bind.OperationRead, bind.OperationUpdate)
+		case shared.Form != nil:
+			return !opens(shared.Form.Resource, bind.OperationRead, bind.OperationCreate)
+		}
+
+		return false
+	})
+}
+
 // ownTools are show-screen, and what the message shares makes the model
 // reach: the shared context, and suggestions for a shared form.
 func (x *run) ownTools() []assistant.ToolDefinition {

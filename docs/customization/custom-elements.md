@@ -109,7 +109,7 @@ customElements.define('app-stock-stepper', StockStepper);
 
 When the user changes the value, dispatch a `halogen-change` event with the value in `detail`, or `null` if the field is empty. Set `bubbles: true`, or the panel doesn't receive the event. The panel notices by itself when the user leaves the field.
 
-The `halogen-input` class gives a text input the look of the panel's own fields, with their focus, error and disabled styles.
+The `halogen-input` class gives a text input the look of the panel's own fields, with their focus, error and disabled styles. To hold several values in one field, [draw them as chips](#styling-the-element).
 
 Follow these rules when you write an element:
 
@@ -230,6 +230,20 @@ customElements.define('app-shelf-tag', ShelfTag);
 ## Styling the element
 
 The panel's stylesheet applies to your element. Give a text input, such as one for a name, a number or a time, the `halogen-input` class, and it looks like the panel's own on every screen size.
+
+For a field that holds several values, give the class to a group around the input. Each value before the input is a chip, with the `halogen-chip` class:
+
+```html {title="The markup of the element"}
+<div class="halogen-input" role="group">
+    <span class="halogen-chip">
+        <span>Fiction</span>
+        <button type="button" aria-label="Remove Fiction"><svg aria-hidden="true">...</svg></button>
+    </span>
+    <input id="genres" placeholder="Add a genre" />
+</div>
+```
+
+The group draws the border, the focus and the error of the field. The text of a chip goes in a `span`, which cuts a long one short. The button is optional.
 
 For everything else, you may use the [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
 

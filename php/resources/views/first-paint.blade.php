@@ -35,7 +35,7 @@
                 <div class="header"></div>
             @endunless
             <div class="content">
-                <div class="bar" style="width: 12rem; height: 2rem"></div>
+                <div class="bar title"></div>
                 <div class="bar" style="height: 2rem; max-width: 24rem"></div>
                 <div class="bar" style="height: 20rem"></div>
             </div>

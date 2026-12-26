@@ -48,7 +48,7 @@ func (e exposed) reads() bool {
 }
 
 func (e exposed) exposure() bind.Exposure {
-	return e.resource.resolved.exposures[e.at]
+	return e.resource.exposure(e.panel, e.at)
 }
 
 func (e exposed) pages() *resourcePages {

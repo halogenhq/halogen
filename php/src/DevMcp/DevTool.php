@@ -36,14 +36,25 @@ abstract class DevTool extends Tool
 
     public function handle(Request $request): Response|ResponseFactory
     {
+        $answer = $this->respond($request->all());
+
+        return is_string($answer) ? Response::error($answer) : Response::structured($answer);
+    }
+
+    /**
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>|string The answer, or what is wrong with the call.
+     */
+    public function respond(array $sent): array|string
+    {
         try {
-            return Response::structured($this->answer($this->arguments($request->all())));
+            return $this->answer($this->arguments($sent));
         } catch (Refusal|InvalidDeclarations $refusal) {
-            return Response::error($refusal->getMessage());
+            return $refusal->getMessage();
         } catch (Throwable $error) {
             report($error);
 
-            return Response::error("The tool failed. The application's log has the error.");
+            return "The tool failed. The application's log has the error.";
         }
     }
 

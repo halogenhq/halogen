@@ -3,7 +3,8 @@
 // Publishing and Search engines sections, which keep an aside's width, once the form's own region is 48 rem (768 px)
 // wide, as it is beside the docked sidebar on a 1440 px window. On a 1024 px window the region is narrower and the
 // sections stack, whatever the window's breakpoint. A staff member's form, without an aside, keeps 48 rem, while the
-// Posts and Reviews tabs under it take the page's width from the same left edge. It writes nothing.
+// Posts and Reviews tabs under it take the page's width from the same left edge, and so do the facts of the member's View
+// page. A comment's View and Edit pages have one width, with the title at one place. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, records, staff, test } from './support';
@@ -75,4 +76,29 @@ test("a form without an aside keeps 48 rem, over relation managers that take the
     const managers = await box(related);
     expect(managers.x, "the managers start at the form's left edge").toBe(form.x);
     expect(managers.width, 'and take the room that is left').toBeGreaterThan(form.width);
+});
+
+test('a View page of facts is as wide as Edit, and its facts fill a page of related records', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin/forge/comments/1/edit');
+    const title = page.getByRole('heading', { level: 1 });
+    const edit = await box(title);
+    const form = await box(page.locator('[data-halogen-form] > *').first());
+
+    await page.goto('/admin/forge/comments/1');
+    const activity = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByRole('heading', { name: 'Activity', exact: true }) });
+    await expect(activity).toBeVisible();
+    expect((await box(title)).x, 'the title keeps its place').toBe(edit.x);
+    for (const card of [page.locator('[data-halogen-form] > *').first(), activity]) {
+        const { x, width } = await box(card);
+        expect({ x, width }, 'each card keeps the form’s edges').toEqual({ x: form.x, width: form.width });
+    }
+
+    await page.goto('/admin/forge/staff/3');
+    const related = page.getByRole('region', { name: 'Related records' });
+    await related.scrollIntoViewIfNeeded();
+    const facts = await box(page.locator('[data-halogen-form] > *').first());
+    expect(facts.width, 'the facts’ card fills the row').toBe((await box(related)).width);
 });

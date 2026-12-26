@@ -17,7 +17,8 @@ const { items, states, running, choice } = defineProps<{
 }>();
 const emit = defineEmits<{ run: [action: Action, trigger: HTMLElement | null] }>();
 defineSlots<{ controls?: () => unknown }>();
-const place = usePageDock(() => !!headerSlots(items, (action) => !!states[action.name], choice).primary);
+const docked = computed(() => (choice === 'outlined' ? 'none' : choice));
+const place = usePageDock(() => !!headerSlots(items, (action) => !!states[action.name], docked.value).primary);
 const bar = computed(() => ({
     items,
     states,
@@ -29,7 +30,7 @@ const bar = computed(() => ({
 
 <template>
     <template v-if="place">
-        <DockedActions :place="place"><HeaderActionBar v-bind="bar" /></DockedActions>
+        <DockedActions :place="place"><HeaderActionBar v-bind="bar" :choice="docked" /></DockedActions>
         <slot name="controls" />
     </template>
     <HeaderActionBar v-else v-bind="bar">

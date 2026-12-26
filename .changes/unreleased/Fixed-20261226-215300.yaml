@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A list that refreshes by itself keeps no empty row above it when its toolbar has nothing to show.'
+time: 2026-12-26T21:53:00.000000+07:00

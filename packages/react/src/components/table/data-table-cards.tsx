@@ -3,9 +3,9 @@ import { imagesOf, openLabel } from '@halogenhq/core/files';
 import { gridColumns } from '@halogenhq/core/grid';
 import {
     WITHOUT_TEXT,
+    actsOnTitleLine,
     cardImage,
     cardPlaces,
-    cellDescription,
     firstColumn,
     hasSwatch,
     isControlColumn,
@@ -60,6 +60,14 @@ const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-
 
 // Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
 const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
+
+// The main action beside the menu, in a box as high as the menu's button, however high its own is. In the narrowest list
+// a label would leave the title no room for its words, so it ends the card on a line of its own.
+const BESIDE_MENU =
+    'flex h-7 items-center not-has-[:is(a,button)]:hidden has-[+:empty]:-me-1 @max-xs/list:-end-2.5 @max-xs/list:bottom-0 @max-xs/list:has-[:is(a,button):not([aria-label])]:absolute';
+// Under a finger the action's target and that of a control on the last line reach past their lines, and keep apart.
+const CONTENT =
+    'relative block min-w-0 @max-xs/list:has-[[data-beside-menu]_:is(a,button):not([aria-label])]:pb-8 @max-xs/list:has-[[data-beside-menu]_:is(a,button):not([aria-label])]:pointer-coarse:pb-10';
 
 type CardProps = {
     state: RowState;
@@ -173,6 +181,8 @@ export const RecordCard = memo(
         const byName = new Map(columns.map((column) => [column.name, column]));
         const laidOut = layout?.length ? layout : undefined;
         const image = laidOut ? undefined : cardImage(columns, linkColumn);
+        const places = cardPlaces(columns, linkColumn, rows.linkColumns, record);
+        const line = isBrief && places.title && places.badge;
         // On the middle of a control that starts the card, which is higher than a line of text.
         const first = laidOut ? undefined : firstColumn(columns, linkColumn, rows.linkColumns, record);
         const startsWithControl = !!first && isControlColumn(first) && !!rows.edit(state, first.name);
@@ -190,20 +200,26 @@ export const RecordCard = memo(
                     </ItemMedia>
                 )}
                 {image && (
-                    <ItemMedia>
+                    <ItemMedia className="self-start">
                         <CardImage column={image} value={record[image.name]} />
                     </ItemMedia>
                 )}
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
-                    actions too. A finger's targets reach past the buttons, so there the second line stays beside them. */}
-                <ItemContent className="block min-w-0">
+                    actions too. A finger's targets reach past the buttons, so there a control on the second line stays beside them. */}
+                <ItemContent className={CONTENT}>
                     <div
                         className={cn(
-                            'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
+                            'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center gap-1 empty:hidden *:empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
                             startsWithControl && 'mt-0 pointer-coarse:mt-2',
+                            actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
                         )}
                     >
                         {rows.expands && rows.expandToggle(state, true)}
+                        {rows.hasPrimaryAction && !laidOut && !line && actsOnTitleLine(places) && (
+                            <div data-beside-menu="" className={BESIDE_MENU}>
+                                {rows.actions(state, 'primary')}
+                            </div>
+                        )}
                         {rows.actions(state, laidOut ? 'inline' : 'menu')}
                     </div>
                     {laidOut ? (
@@ -213,7 +229,7 @@ export const RecordCard = memo(
                             </div>
                         ))
                     ) : (
-                        <Placed columns={columns} linkColumn={linkColumn} state={state} isBrief={isBrief} />
+                        <Placed places={places} state={state} isBrief={isBrief} />
                     )}
                     {rows.expansion(state)}
                 </ItemContent>
@@ -279,19 +295,17 @@ export function CardImage({ column, value }: { column: ImageColumn; value: unkno
 }
 
 function Placed({
-    columns,
-    linkColumn,
+    places,
     state,
     isBrief,
 }: {
-    columns: Column[];
-    linkColumn: string | undefined;
+    places: ReturnType<typeof cardPlaces>;
     state: RowState;
     isBrief?: boolean;
 }) {
     const rows = use(RowsContext)!;
     const { record } = state;
-    const { title, badge, description, meta } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
+    const { title, badge, description, meta, under } = places;
     if (isBrief && title && badge) {
         return (
             <div className="flex min-w-0 items-center gap-3">
@@ -305,11 +319,11 @@ function Placed({
             </div>
         );
     }
-    const under = title && cellDescription(title, record);
     // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line
     // it stays with the facts.
     const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
     const facts = meta.filter((column) => column !== lead);
+    const hasAction = rows.hasPrimaryAction && !actsOnTitleLine(places);
     return (
         <>
             {title && (
@@ -342,7 +356,7 @@ function Placed({
                             {cardCell(lead, record, { truncate: true })}
                         </div>
                     )}
-                    {under && (
+                    {title && under && (
                         <span data-column={title.name} data-cell-description="" className="truncate">
                             {under}
                         </span>
@@ -355,17 +369,15 @@ function Placed({
                     <DescriptionCell column={description} record={record} />
                 </div>
             )}
-            {/* The facts flow as text around the action's float, so that only their first line makes room for it. Right under
-                the title, its target starts where the menu's ends. */}
+            {/* The facts flow as text around the action's float, so that only their first line makes room for it. */}
             <div
                 className={cn(
-                    'flow-root min-w-0 text-sm empty:hidden',
+                    'min-w-0 text-sm empty:hidden',
                     (title || description) && 'mt-1 pt-1',
-                    rows.hasPrimaryAction &&
-                        (under || description ? 'pointer-coarse:pt-2' : 'clear-end pointer-coarse:pt-5'),
+                    hasAction && 'flow-root pointer-coarse:pt-2',
                 )}
             >
-                {rows.hasPrimaryAction && (
+                {hasAction && (
                     // As high as the line whose middle it stands on, however high its button is.
                     <div className="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                         {rows.actions(state, 'primary')}
@@ -374,7 +386,7 @@ function Placed({
                 {(badge || facts.length > 0) && (
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
-                    <dl className="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
+                    <dl className="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6">
                         {/* First, so that the badges of a list's cards line up. */}
                         {badge && (
                             <div className={FACT}>
@@ -389,7 +401,7 @@ function Placed({
                                 key={column.name}
                                 className={cn(
                                     FACT,
-                                    !badge && index === 0 && rows.hasPrimaryAction && BESIDE_ACTION,
+                                    !badge && index === 0 && hasAction && BESIDE_ACTION,
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >

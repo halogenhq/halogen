@@ -14636,6 +14636,11 @@ export interface Resource {
      */
     navigationLabel: string;
     /**
+     * Whether the assistant may read the resource's records, so that its pages offer themselves to a
+     * message.
+     */
+    openToAi?: boolean;
+    /**
      * What the records are called, such as "blog posts".
      */
     pluralModelLabel: string;
@@ -16360,6 +16365,10 @@ export interface NavigationItem {
      * The icon before the link's text.
      */
     icon?: Icon;
+    /**
+     * Whether the link is a cluster's, which opens the first of its members that the user may open.
+     */
+    isCluster?: boolean;
     /**
      * The link's text.
      */

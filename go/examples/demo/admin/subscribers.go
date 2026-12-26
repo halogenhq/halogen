@@ -14,7 +14,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/export/xlsx"
@@ -71,9 +70,6 @@ func Subscribers() *Resource[models.Subscriber] {
 			Delete:  policies.ManageSubscriber,
 			Export:  policies.ExportSubscribers,
 		}).
-		// Readers' personal data stays out of AI clients, whoever connects
-		// them.
-		AI(func(*models.Subscriber) *ai.Access { return ai.NewAccess() }).
 		CreatePageRedirectFunc(func(*models.Subscriber) halogen.RedirectPage { return halogen.RedirectPageIndex }).
 		AfterCreate(sendConfirmation).
 		FormWithExtra(func(s *models.Subscriber, in *SubscriberInput) *form.Form {

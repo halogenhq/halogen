@@ -47,6 +47,7 @@ func (p probe) field(name string) string { return "&" + string(p) + "." + name }
 
 var (
 	length    = regexp.MustCompile(`(?i)char[a-z ]*\((\d+)\)`)
+	truthy    = regexp.MustCompile(`(?i)^'?(1|t|true)\b`)
 	timeOfDay = regexp.MustCompile(`(?i)^time(\(\d\))?( without time zone)?$`)
 	// The columns whose JSON document is a rich editor's, rather than a map's location or another shape.
 	prose = []string{"body", "content", "description", "intro", "summary", "bio"}
@@ -125,6 +126,7 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 			if title, ok := models[relation.goType].titleField(); ok {
 				related := p.field(relation.name)
 				input = fmt.Sprintf("form.NewSelect(%s).Relationship(%s, %s.%s).Searchable()", ptr, related, related, title.name)
+				column = fmt.Sprintf("table.NewTextColumn(%s.%s).Label(%q)", related, title.name, str.UpperFirst(strings.Join(names.Words(relation.name), " ")))
 				filter = fmt.Sprintf("table.NewRelationshipSelectFilter(%s, %s.%s).Searchable()", related, related, title.name)
 			} else {
 				input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
@@ -153,7 +155,10 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 		case field.goType == "bool":
 			required = false
 			input = fmt.Sprintf("form.NewCheckbox(%s)", ptr)
-			if !given {
+			switch {
+			case info.Default != nil && truthy.MatchString(*info.Default):
+				input += ".Default(true)"
+			case !given:
 				input += ".Default(false)"
 			}
 			column = fmt.Sprintf("table.NewIconColumn(%s).Boolean().Sortable()", ptr)

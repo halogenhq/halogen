@@ -4,9 +4,13 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
@@ -108,6 +112,9 @@ func (p *panel) apiIndex(r *web.Request, place apiPlace) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	if unknown := unknownParameters(r.URL.Query()); len(unknown) > 0 {
+		return httpapi.Respond(httpapi.InvalidQuery(&web.InputError{Fields: unknown}), nil)
+	}
 	page, err := call.page(r)
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		return httpapi.Respond(httpapi.InvalidQuery(invalid), nil)
@@ -117,6 +124,24 @@ func (p *panel) apiIndex(r *web.Request, place apiPlace) *web.Response {
 	}
 
 	return web.JSON(page).WithHeader("Cache-Control", apiCacheControl)
+}
+
+// A list that dropped a parameter would answer with more records than the program asked for.
+func unknownParameters(asked url.Values) validation.Errors {
+	var invalid validation.Errors
+	for _, name := range slices.Sorted(maps.Keys(asked)) {
+		switch name {
+		case "cursor", "group", "lens", "locale", "page", "per_page", "search", "sort", "summaries", "tab":
+		case "filter":
+			invalid.Add("filters", "The filters are an object of values by name.")
+		default:
+			if !strings.HasPrefix(name, "filter[") {
+				invalid.Add(name, fmt.Sprintf("These records' list has no parameter `%s`.", name))
+			}
+		}
+	}
+
+	return invalid
 }
 
 // An If-None-Match that names the record's version is a 304 (RFC 9110, section 13.1.2).

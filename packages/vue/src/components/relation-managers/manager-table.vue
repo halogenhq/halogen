@@ -134,6 +134,7 @@ const embedded = computed(() => ({
     url: url.value,
     runner,
     isCard: true,
+    actionsAbove: header.value.some((item) => !('group' in item) && builtinName(item) === 'create'),
 }));
 const actions = computed(() => ({
     items: header.value,

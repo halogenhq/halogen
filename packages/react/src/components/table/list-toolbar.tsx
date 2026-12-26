@@ -197,7 +197,7 @@ export function ListToolbar({
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     const controls =
         resource.table.searchable ||
-        !!live ||
+        (!!live && !live.auto && !!panel.broadcasting) ||
         (!!polling && !!resource.table.pollingToggle) ||
         !!reorder ||
         !!viewsMenu ||
@@ -233,13 +233,15 @@ export function ListToolbar({
 
     return (
         <>
-            {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
+            {embedded?.actionsAbove && embedded.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             <div
                 ref={toolbar}
                 className={cn(
                     'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
                     // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-                    !hasControls && !filters && (embedded?.actions ? 'hidden @xl/list:grid' : 'hidden'),
+                    !hasControls &&
+                        !filters &&
+                        (!embedded?.actions ? 'hidden' : embedded.actionsAbove && 'hidden @xl/list:grid'),
                     until && HIDDEN_FROM[until],
                 )}
                 data-hidden-from={until ?? undefined}
@@ -286,9 +288,18 @@ export function ListToolbar({
                             />
                         </Suspense>
                     )}
-                    {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
+                    {/* On a wide row it grows from what it shows, so that its toolbar measures the row's room rather than its own width. On a narrow one it gives up its room before the search does. */}
                     {embedded?.actions && (
-                        <div className="hidden min-w-0 flex-auto @xl/list:block">{embedded.actions}</div>
+                        <div
+                            className={cn(
+                                'min-w-0 @xl/list:block @xl/list:flex-auto',
+                                embedded.actionsAbove
+                                    ? 'hidden'
+                                    : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                            )}
+                        >
+                            {embedded.actions}
+                        </div>
                     )}
                 </div>
                 {chips && (

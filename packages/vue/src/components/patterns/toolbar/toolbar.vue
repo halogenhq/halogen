@@ -39,6 +39,8 @@ const slots = defineSlots<{
     control?: (scope: { item: Item }) => unknown;
     // The "More" menu's item that does what the control does, once the row has no room for the control.
     menuItem?: (scope: { item: Item }) => unknown;
+    // Stands before the "More" button and never leaves the row, as a page's own Discussion button.
+    controls?: () => unknown;
     // Ends the row after the "More" button and never leaves it, as a page's primary action.
     primary?: () => unknown;
     // The "More" menu always ends with these, apart from the rest, as a page's destructive actions.
@@ -56,19 +58,23 @@ function observe() {
     observer?.disconnect();
     const element = row.value!;
     const cell = element.parentElement?.matches('[data-slot="page-actions"]') ? element.parentElement : null;
+    const hasControls = !!slots.controls;
     const hasPrimary = !!slots.primary;
     const alwaysMore = !!slots.menuEnd;
     const measure = () => {
         const width = (selector: string) =>
             element.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().width ?? 0;
-        const controls = [...element.querySelectorAll<HTMLElement>(':scope > [data-toolbar-item]')];
         const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 0;
-        const widths = controls.map((control) => control.getBoundingClientRect().width);
+        const widths = [...element.querySelectorAll<HTMLElement>(':scope > [data-toolbar-item]')].map(
+            (item) => item.getBoundingClientRect().width,
+        );
         const more = width('[data-toolbar-more]');
-        const main = hasPrimary ? width('[data-toolbar-primary]') + gap : 0;
-        const fixed = main + (alwaysMore ? more + gap : 0);
+        const kept =
+            (hasControls ? width('[data-toolbar-controls]') + gap : 0) +
+            (hasPrimary ? width('[data-toolbar-primary]') + gap : 0);
+        const fixed = kept + (alwaysMore ? more + gap : 0);
         fitting.value = fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more);
-        if (cell) fitActions(cell, element, (room) => takenWidth(widths, room - main, gap, more, alwaysMore) + main);
+        if (cell) fitActions(cell, element, (room) => takenWidth(widths, room - kept, gap, more, alwaysMore) + kept);
     };
     observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -81,9 +87,18 @@ function observe() {
 // that changes its width.
 onMounted(() => {
     observe();
-    watch([() => items.map((item) => item.key).join('\n'), () => !!slots.primary, () => !!slots.menuEnd], observe, {
-        flush: 'post',
-    });
+    watch(
+        [
+            () => items.map((item) => item.key).join('\n'),
+            () => !!slots.controls,
+            () => !!slots.primary,
+            () => !!slots.menuEnd,
+        ],
+        observe,
+        {
+            flush: 'post',
+        },
+    );
 });
 onUnmounted(() => observer?.disconnect());
 
@@ -102,6 +117,9 @@ defineExpose({ more: () => row.value?.querySelector<HTMLButtonElement>(':scope >
             class="flex shrink-0 data-overflow:pointer-events-none data-overflow:invisible data-overflow:absolute"
         >
             <slot name="control" :item="item" />
+        </div>
+        <div v-if="$slots.controls" data-toolbar-controls="" class="flex flex-none items-center gap-2">
+            <slot name="controls" />
         </div>
         <div
             data-toolbar-more=""

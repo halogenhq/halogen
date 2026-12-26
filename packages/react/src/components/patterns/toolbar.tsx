@@ -21,6 +21,8 @@ export interface ToolbarItem {
 
 type Props = {
     items: ToolbarItem[];
+    // Stands before the "More" button and never leaves the row, as a page's own Discussion button.
+    controls?: ReactNode;
     // Ends the row after the "More" button and never leaves it, as a page's primary action.
     primary?: ReactNode;
     // The "More" menu always ends with these, apart from the rest, as a page's destructive actions.
@@ -38,6 +40,7 @@ type Props = {
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
 export function Toolbar({
     items,
+    controls,
     primary,
     menuEnd,
     label,
@@ -52,6 +55,7 @@ export function Toolbar({
     const alwaysMore = !!menuEnd;
     const shown = isFolded && (items.length > 1 || alwaysMore) ? 0 : fitting;
     const hasPrimary = !!primary;
+    const hasControls = !!controls;
     // Callers build the items as they render. Another set of controls is measured at once, and the observer sees a
     // control that changes its width.
     const keys = items.map((item) => item.key).join('\n');
@@ -63,15 +67,18 @@ export function Toolbar({
         const measure = () => {
             const width = (selector: string) =>
                 element.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().width ?? 0;
-            const controls = [...element.querySelectorAll<HTMLElement>(':scope > [data-toolbar-item]')];
             const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 0;
-            const widths = controls.map((control) => control.getBoundingClientRect().width);
+            const widths = [...element.querySelectorAll<HTMLElement>(':scope > [data-toolbar-item]')].map(
+                (item) => item.getBoundingClientRect().width,
+            );
             const more = width('[data-toolbar-more]');
-            const main = hasPrimary ? width('[data-toolbar-primary]') + gap : 0;
-            const fixed = main + (alwaysMore ? more + gap : 0);
+            const kept =
+                (hasControls ? width('[data-toolbar-controls]') + gap : 0) +
+                (hasPrimary ? width('[data-toolbar-primary]') + gap : 0);
+            const fixed = kept + (alwaysMore ? more + gap : 0);
             setFitting(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
             if (cell)
-                fitActions(cell, element, (room) => takenWidth(widths, room - main, gap, more, alwaysMore) + main);
+                fitActions(cell, element, (room) => takenWidth(widths, room - kept, gap, more, alwaysMore) + kept);
         };
         const observer = new ResizeObserver(measure);
         observer.observe(element);
@@ -79,7 +86,7 @@ export function Toolbar({
         if (cell) observer.observe(cell.parentElement!);
         measure();
         return () => observer.disconnect();
-    }, [keys, hasPrimary, alwaysMore]);
+    }, [keys, hasControls, hasPrimary, alwaysMore]);
 
     const overflow = items.slice(shown);
     const hasMenu = overflow.length > 0 || alwaysMore;
@@ -101,6 +108,11 @@ export function Toolbar({
                     {item.control}
                 </div>
             ))}
+            {controls && (
+                <div data-toolbar-controls="" className="flex flex-none items-center gap-2">
+                    {controls}
+                </div>
+            )}
             <div
                 data-toolbar-more=""
                 data-overflow={hasMenu ? undefined : ''}

@@ -399,6 +399,35 @@ php artisan serve
 
 Open the address that the command printed and sign in. Your panel has no pages of its own yet, and the [quickstart](quickstart.md) adds the first one.
 
+### Seeing your changes
+
+:::rust
+`laravel dev` builds your application again after each change. With `APP_DEBUG=true`, an open page of the panel reloads when the new build is running.
+:::
+
+:::go
+`laravel dev` builds your application again after each change. With `APP_DEBUG=true`, an open page of the panel reloads when the new build is running.
+:::
+
+:::php
+Start your application with `composer run dev` instead, which runs Vite too. With `APP_DEBUG=true`, Vite reloads an open page of the panel when one of your files changes. Laravel's plugin watches your views, routes and translations. Add `app`, which holds your panel:
+
+```js {title="vite.config.js"}
+import laravel, { refreshPaths } from 'laravel-vite-plugin';
+
+export default defineConfig({
+    plugins: [
+        laravel({
+            input: ['resources/css/app.css', 'resources/js/app.js'],
+            refresh: [...refreshPaths, 'app/**'],
+        }),
+    ],
+});
+```
+:::
+
+If you have typed into a form, the browser asks before it reloads the page.
+
 ## Setting up your editor
 
 Your editor can show a mistake as you type, such as a column that your model doesn't have.

@@ -74,6 +74,7 @@ const embedded = computed((): EmbeddedTable => ({
     source,
     // An answer's parts sit under its screen's title, as the other parts' headings do.
     headingLevel: inAnswer ? 'h5' : 'h2',
+    actionsAbove: true,
 }));
 </script>
 

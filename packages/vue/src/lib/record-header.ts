@@ -39,7 +39,7 @@ export function recordHeader({
                 record,
                 actions: headerActions,
                 states: actionStates,
-                choice: page === 'view' ? 'edit' : 'none',
+                choice: page === 'view' ? 'edit' : 'outlined',
             },
             discussion ? { controls: () => discussionControl(discussion) } : {},
         ),

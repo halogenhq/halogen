@@ -8,7 +8,7 @@
         type WithOnceProps,
     } from '@halogenhq/core';
     import { withHeading } from '@halogenhq/core/heading';
-    import { formPageWidth } from '@halogenhq/core/page-cards';
+    import { viewPageWidth } from '@halogenhq/core/page-cards';
     import RecordActions from '@/components/record/record-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
@@ -25,15 +25,7 @@
                 {
                     title: name,
                     maxContentWidth: resource.maxContentWidth,
-                    formWidth: formPageWidth(resource.form, 'view', [
-                        resource.infolist,
-                        props.relationManagers,
-                        props.headerWidgets,
-                        props.footerWidgets,
-                        props.subNavigation,
-                        props.hasActivity,
-                        props.aiAccess,
-                    ]),
+                    formWidth: viewPageWidth(props),
                     breadcrumbs: [
                         ...breadcrumbItems(resource.breadcrumbs),
                         { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
@@ -112,7 +104,7 @@
 <SubNavigation items={subNavigation}>
     <!-- One column, the record's and its managers', whose edges they share: the content width, or a read-only form's
     own. -->
-    <div class={cn('flex flex-col gap-3 sm:gap-5', !resource.infolist && formWidth(resource.form))}>
+    <div class={cn('flex flex-col gap-3 sm:gap-5 [--form-width:none]', !resource.infolist && formWidth(resource.form))}>
         <RenderHook hook="pageHeaderWidgetsBefore" />
         <Widgets widgets={headerWidgets} />
         <RenderHook hook="pageHeaderWidgetsAfter" />

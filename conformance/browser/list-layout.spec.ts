@@ -193,6 +193,42 @@ test.describe('on a phone', () => {
         expect(Math.max(...offsets), 'the action is beside each first fact').toBeLessThanOrEqual(6);
     });
 
+    test('a card without a second line keeps its action on the title’s line, and its picture level with the title', async ({
+        page,
+    }) => {
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto('/admin/forge/topics');
+            const card = page.getByRole('list', { name: 'Topics' }).getByRole('listitem').first();
+            const menu = (await card.getByRole('button', { name: 'Open actions' }).boundingBox())!;
+            const action = (await card.getByRole('button', { name: 'Rename' }).boundingBox())!;
+            const middle = (box: typeof menu) => box.y + box.height / 2;
+            expect(Math.abs(middle(action) - middle(menu)), `one line at ${width}`).toBeLessThanOrEqual(1);
+            // A finger's target is 44 px, whatever the button's size.
+            expect(menu.x + menu.width / 2 - action.x - action.width / 2).toBeGreaterThanOrEqual(44);
+            const fact = (await card.getByRole('definition').first().boundingBox())!;
+            const title = (await card.locator('[data-column="name"]').boundingBox())!;
+            expect(fact.y - title.y - title.height, 'no empty line under the title').toBeLessThan(16);
+        }
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/admin/forge/staff');
+        const member = page.getByRole('list', { name: 'Staff' }).getByRole('listitem').first();
+        const [picture, name] = ['avatar', 'name'].map((column) => member.locator(`[data-column="${column}"]`));
+        expect(Math.abs((await picture.boundingBox())!.y - (await name.boundingBox())!.y)).toBeLessThanOrEqual(4);
+    });
+
+    test('a related list’s Export folds into its toolbar', async ({ page }) => {
+        await page.goto('/admin/forge/staff/3');
+        const search = page.getByRole('textbox', { name: 'Search', exact: true });
+        await search.scrollIntoViewIfNeeded();
+        const more = page.getByRole('group', { name: 'Actions', exact: true }).getByRole('button', { name: 'More' });
+        const [field, menu] = [(await search.boundingBox())!, (await more.boundingBox())!];
+        expect(Math.abs(field.y + field.height / 2 - menu.y - menu.height / 2), 'on the search’s row').toBeLessThan(2);
+        await more.click();
+        await expect(page.getByRole('menuitem', { name: 'Export' })).toBeVisible();
+    });
+
     test('the filters’ sheet keeps Close and Apply in reach', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 664 });
         await page.goto('/admin/forge/posts');

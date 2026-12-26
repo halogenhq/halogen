@@ -50,6 +50,9 @@ func feed(t *testing.T, resources ...halogen.PanelResource[models.User]) *larave
 			AccessTokens(admin.AccessTokens).
 			ActivityLog(admin.Activity).
 			Resources(resources...).
+			ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+				return additions.OpenToAI()
+			}).
 			API(api.New()).
 			MCP(mcp.New()))
 	}))

@@ -1,3 +1,4 @@
+use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::form::{Rule, Rules};
 use laravel::model::Fill;
@@ -76,5 +77,9 @@ impl halogen::ResourceHooks for DeliveryResource {
             .create()
             .update()
             .description("How each issue of the newsletter reached its readers, as its provider reports it.")
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

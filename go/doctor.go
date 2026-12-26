@@ -148,6 +148,9 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	if p.ai.providerProblem != nil {
 		findings = append(findings, doctor.Advice(p.ai.providerProblem.Error()+"."))
 	}
+	if p.isClosedToAI() {
+		findings = append(findings, doctor.Advice("Every resource of the panel is closed to AI, so the assistant and MCP clients read no record: return `ai.NewReadAccess()` from the `AI` of each resource that they may read, or open all of them with `additions.OpenToAI()` in the panel's `ResourcesFunc`."))
+	}
 	if p.ai.conversations != nil {
 		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in")...)
 	}
@@ -160,6 +163,15 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	}
 
 	return findings, nil
+}
+
+// Whether the panel has an assistant or an MCP server that opens no action, and resources that all stay closed to it.
+func (p *panel) isClosedToAI() bool {
+	reachesNothing := p.ai.assistant != nil && len(p.ai.assistant.Actions) == 0 || p.ai.mcp != nil && len(p.ai.mcp.Actions) == 0
+
+	return reachesNothing && len(p.resources) > 0 && !slices.ContainsFunc(p.resources, func(resource *resource) bool {
+		return resource.exposure(p, bind.InterfaceAI).IsOpen()
+	})
 }
 
 func (p *panel) bellFinding() doctor.Finding {

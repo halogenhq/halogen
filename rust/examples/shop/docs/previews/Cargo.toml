@@ -18,7 +18,7 @@ workspace = true
 app = { package = "halogen-shop", path = "../.." }
 # The features that the docs crates' tests build halogen and laravel-rust with, so that their
 # build serves these targets too.
-halogen = { path = "../../../../halogen", features = ["contract-checks"] }
+halogen = { path = "../../../../halogen" }
 # The renderer of the panel that a resource page's scene requests.
 halogen-react = { path = "../../../../halogen-react" }
 halogen-shop-docs-actions = { path = "../actions" }

@@ -17,7 +17,7 @@ api:
 
 ## Introduction
 
-By default, the [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) may read every resource. They can't change anything. To open more, or less, add the :rust[`ai`]:go[`AI`]:php[`ai`] method to the resource:
+The [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) reach only the resources you open to them. To open one, add the :rust[`ai`]:go[`AI`]:php[`ai`] method to the resource and choose what AI may do there:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -25,7 +25,9 @@ By default, the [assistant](assistant.md) and the AI apps that connect to your [
 
 ::include[../../php/examples/shop/docs/app/Integrations/Opened/OrderResource.php#integrations/resource-access/orders]{meta='title="app/Admin/OrderResource.php"'}
 
-A user may then ask the assistant to ship an order or delete one. The order's notes stay hidden from AI, even if the user can read them on the page.
+A user may then ask the assistant about the orders, and ask it to ship one or delete one. The order's notes stay hidden from AI, even if the user can read them on the page.
+
+A resource without this method is closed. The assistant can't read its records, and a message can't share its list, its form or a page of a record. If a user asks about it, the assistant says that it isn't open.
 
 This method covers the assistant and the MCP server together. The [HTTP API](http-api.md) has a method of its own. You may use both on a resource with [data from another source](../resources/custom-data-sources.md) too.
 
@@ -33,9 +35,11 @@ The user's own permissions still apply. Opening an operation here never lets a u
 
 ## Opening a resource
 
+:rust[`AiAccess::read`]:go[`ai.NewReadAccess`]:php[`AiAccess::read`] opens the lists, the records and the search, and nothing that changes a record.
+
 ### Letting AI write records
 
-:rust[`AiAccess::read`]:go[`ai.NewReadAccess`]:php[`AiAccess::read`] opens the lists, the records and the search. To let AI write as well, add the :rust[`create`]:go[`Create`]:php[`create`], :rust[`update`]:go[`Update`]:php[`update`] and :rust[`delete`]:go[`Delete`]:php[`delete`] methods you need. Here, AI may add and edit categories, but not delete them:
+To let AI write as well, add the :rust[`create`]:go[`Create`]:php[`create`], :rust[`update`]:go[`Update`]:php[`update`] and :rust[`delete`]:go[`Delete`]:php[`delete`] methods you need. Here, AI may add and edit categories, but not delete them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/writes]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -47,9 +51,21 @@ AI writes through the resource's form, so your validation rules check every valu
 
 Before you open `delete`, the resource needs a delete button on its rows or in the header of a record's page. The default menu of a row has one.
 
+### Opening the whole panel
+
+If AI may read most of your panel, you may open every resource at once. Call :rust[`open_to_ai`]:go[`OpenToAI`]:php[`openToAi`] in the panel's :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`] method:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/open-panel]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/panel.go#integrations/resource-access/open-panel]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/resource-access/open-panel]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+AI may then read every resource without an :rust[`ai`]:go[`AI`]:php[`ai`] method, including those you add later. A resource with the method keeps what the method says.
+
 ### Closing a resource
 
-If AI has no business with a resource, start from :rust[`AiAccess::none`]:go[`ai.NewAccess`]:php[`AiAccess::none`] and add nothing:
+In a panel that you opened as a whole, some resources may be none of AI's business. Start those from :rust[`AiAccess::none`]:go[`ai.NewAccess`]:php[`AiAccess::none`] and add nothing:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/closed]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -62,6 +78,18 @@ You may also add single operations to it. For example, AI could run an action on
 :::warning
 Turning off a resource's View page doesn't hide its records from AI. To hide some records, use the policy's :rust[`view`]:go[`View`]:php[`view`] method. To hide all of them, close the resource.
 :::
+
+### Opening the resource of a plugin
+
+A [plugin](../plugins/index.md) can't open its own resources, so you decide which ones AI may use. This panel opens the suppliers of a plugin and nothing else:
+
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/open-plugin]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/integrations/resource-access/admin/panel.go#integrations/resource-access/open-plugin]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/resource-access/open-plugin]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+If the plugin gave the resource an :rust[`ai`]:go[`AI`]:php[`ai`] method, you open all that the method names, which may include writes and actions. The plugin's README should list them. Without the method, you open reading.
 
 ### Describing a resource
 
@@ -173,7 +201,8 @@ Each action must be in one place, either one page or the :rust[panel. If you add
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Resource access | `ResourceHooks::ai`, `StoreHooks::ai` | `Resource.AI`, `StoreResource.AI` | `Resource::ai` | Sets what the assistant and the MCP server may do. |
-| Starting point | `AiAccess::read`, `AiAccess::none` | `ai.NewReadAccess`, `ai.NewAccess` | `AiAccess::read`, `AiAccess::none` | Opens reading, which is the default, or nothing. |
+| Starting point | `AiAccess::read`, `AiAccess::none` | `ai.NewReadAccess`, `ai.NewAccess` | `AiAccess::read`, `AiAccess::none` | Opens reading, or nothing. |
+| Many resources | `ResourceAdditions::open_to_ai` | `ResourceAdditions.OpenToAI` | `ResourceAdditions::openToAi` | Opens the resources of the panel or of a plugin. |
 | Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | `create`, `update`, `delete` | Opens each operation separately. |
 | Description | `description` | `Description` | `description` | Tells the model what the resource holds. |
 | Hidden fields | `without_fields` | `WithoutFields` | `withoutFields` | Keeps columns out of everything AI reads and writes. |

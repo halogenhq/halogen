@@ -103,10 +103,10 @@ it('finds a nested record where the user may view its parent, and leads there un
     }
     $gone->delete();
 
-    expect(leads('Why'))->toBe(["http://localhost/academy/forge/courses/{$open->id}/lessons/why"]);
+    expect(leads('Why'))->toBe(["http://localhost/academy/forge/courses/{$open->id}/lessons/why/edit"]);
     get("/academy/forge/courses/{$open->id}/lessons/why")->assertOk();
     become('chief');
-    expect(leads('Why'))->toEqualCanonicalizing(["http://localhost/academy/forge/courses/{$open->id}/lessons/why", "http://localhost/academy/forge/courses/{$secret->id}/lessons/why-not"])
+    expect(leads('Why'))->toEqualCanonicalizing(["http://localhost/academy/forge/courses/{$open->id}/lessons/why/edit", "http://localhost/academy/forge/courses/{$secret->id}/lessons/why-not/edit"])
         // No lens finds its resource's records again.
         ->and(leads('Rust'))->toHaveCount(1);
 });

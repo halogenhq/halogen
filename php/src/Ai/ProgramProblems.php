@@ -61,6 +61,10 @@ final class ProgramProblems
                 }
             }
         }
+        $openers = array_unique(array_merge([], ...array_map(fn (Resource $resource): array => $resource->openers(), array_values($resources))));
+        foreach (array_filter($openers) as $plugin) {
+            $problems[] = "plugins(): [{$plugin}] calls openToAi() in its resourcesUsing(), which only the application may, since it opens the panel's records to AI. Ask for it in the plugin's documentation.";
+        }
         foreach ($resources as $resource) {
             if (! $resource instanceof PageResource && $resource->lens() === null) {
                 foreach ($servers as $server) {

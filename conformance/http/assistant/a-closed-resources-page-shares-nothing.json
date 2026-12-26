@@ -1,0 +1,112 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The subscribers aren't open to AI, so their list, a selection of them and a form over them share nothing: the editor's message keeps the posts' list alone.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Is the coffee machine fixed?",
+                    "context": [
+                        {
+                            "type": "list",
+                            "resource": "subscribers",
+                            "query": "search=lan%40example.com&sort=-created_at"
+                        },
+                        {
+                            "type": "selection",
+                            "resource": "subscribers",
+                            "selection": {
+                                "keys": [
+                                    "1",
+                                    "2"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "record",
+                            "resource": "subscribers",
+                            "key": 1
+                        },
+                        {
+                            "type": "form",
+                            "resource": "subscribers",
+                            "key": 1,
+                            "values": {
+                                "email": "lan@example.com"
+                            }
+                        },
+                        {
+                            "type": "list",
+                            "resource": "posts",
+                            "query": "filter%5Bstage%5D%5B0%5D=in_review"
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": [
+                        {
+                            "id": {
+                                "$capture": "conversation"
+                            },
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": "$any",
+                    "messages": [
+                        {
+                            "id": "$any",
+                            "role": "user",
+                            "metadata": {
+                                "conversationId": "$any",
+                                "createdAt": "$any",
+                                "shared": [
+                                    {
+                                        "label": "bài viết",
+                                        "url": "$any"
+                                    }
+                                ]
+                            },
+                            "parts": "$any"
+                        },
+                        "$any"
+                    ]
+                }
+            }
+        }
+    ]
+}

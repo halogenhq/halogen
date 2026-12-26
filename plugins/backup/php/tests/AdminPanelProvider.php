@@ -10,6 +10,8 @@ use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Resource;
+use Halogen\ResourceAdditions;
 use Illuminate\Support\Facades\Gate;
 
 final class AdminPanelProvider extends PanelProvider
@@ -36,6 +38,7 @@ final class AdminPanelProvider extends PanelProvider
             ->accessTokens()
             ->api(Api::make())
             ->mcp(Mcp::make())
-            ->plugins([Backup::make()->navigationGroup('Administration')]);
+            ->plugins([Backup::make()->navigationGroup('Administration')])
+            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi());
     }
 }

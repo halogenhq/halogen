@@ -9,8 +9,9 @@ use crate::resource::engine::managers::ManagesRelation;
 use crate::resource::{ActionInput, ActionToolSpec, Exposure, ModelResource};
 
 /// What a resource opens to AI, such as the clients of the panel's MCP server, which its `fn ai`
-/// returns: its reads by default, as when it declares none (D49), each write and action as it opens
-/// them, and never the fields it keeps out.
+/// returns: nothing by default (D49), its reads, each write and action as it opens them, and never the
+/// fields it keeps out. A resource that declares none opens its reads when the panel opens it with
+/// [`ResourceAdditions::open_to_ai`](crate::ResourceAdditions::open_to_ai).
 ///
 /// ```ignore
 /// fn ai() -> AiAccess<Self> {
@@ -38,14 +39,17 @@ impl<R: ModelResource> AiAccess<R> {
         }
     }
 
-    /// The records' reads: listing, reading and searching them, which a resource opens when it
-    /// declares nothing.
+    pub(crate) fn undeclared() -> Self {
+        Self::of(Exposure::undeclared())
+    }
+
+    /// The records' reads: listing, reading and searching them.
     pub fn read() -> Self {
         Self::of(Exposure::read())
     }
 
     /// Nothing at all: the resource stays out of what the tools describe, and its records out of every
-    /// answer.
+    /// answer, whatever the panel opens.
     pub fn none() -> Self {
         Self::of(Exposure::none())
     }

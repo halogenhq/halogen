@@ -12,7 +12,7 @@ import {
 } from '@halogenhq/core';
 import { linkedOnNone } from '@halogenhq/core/action-items';
 import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
-import { offerContext } from '@halogenhq/core/assistant-context';
+import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
 import {
     bulkActionUrl,
     bulkExport,
@@ -98,16 +98,17 @@ const count = computed(() => selectionCount(shown.value, total.value));
 // when the message goes. Its words stay as the selection changes, so that the chip stays as the user set it.
 const isShared = computed(() => count.value > 0 && tableProp === undefined);
 watchPostEffect((onCleanup) => {
-    if (!isShared.value) return;
-    const { slug, pluralModelLabel } = resource;
+    const place = sharedPlace(resource);
+    if (!isShared.value || !place) return;
+    const { pluralModelLabel } = resource;
     onCleanup(
         offerContext({
             type: 'selection',
-            resource: slug,
+            resource: place.resource,
             label: t('assistant.context.selection', { label: pluralModelLabel }),
             read: () => ({
                 type: 'selection',
-                resource: slug,
+                ...place,
                 selection: bulkSelection(selection.getSnapshot()),
                 query: window.location.search.slice(1),
             }),

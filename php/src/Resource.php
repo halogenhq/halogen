@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
@@ -84,8 +83,10 @@ abstract class Resource
 
     private ?Lens $lens = null;
 
-    /** @var list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed> */
+    /** @var list<ResourcesUsing> */
     private array $additions = [];
+
+    private bool $isOfPlugin = false;
 
     /** @var list<string> */
     private array $withheld = [];
@@ -618,20 +619,34 @@ abstract class Resource
     }
 
     /**
-     * What the resource opens to AI clients, through the panel's MCP server. They read it unless it says otherwise, and
-     * `AiAccess::none()` closes it. A call runs as the user of its token, under the policy, the tenant and the form's rules.
+     * What the resource opens to AI, the panel's assistant and the clients of its MCP server, which is nothing unless it says
+     * so. A call runs as its user, under the policy, the tenant and the form's rules. A plugin's resource opens nothing until
+     * the application opens it with `ResourceAdditions::openToAi()`, which opens the reads of a resource that says nothing.
      *
      * @param  Columns<TModel>  $columns
      */
     public function ai(Columns $columns): AiAccess
     {
-        return AiAccess::read();
+        return AiAccess::undeclared();
     }
 
     /** @internal */
     final public function resolveAi(): AiAccess
     {
-        return $this->ai(new Columns($this->model()));
+        if ($this instanceof ManagedResource) {
+            return $this->related->resolveAi();
+        }
+        $declared = $this->ai(new Columns($this->model()));
+        if (! $declared->isUndeclared && ! $this->isOfPlugin) {
+            return $declared;
+        }
+        $isOpened = in_array(null, $this->openers(), true);
+
+        return match (true) {
+            ! $isOpened => AiAccess::none(),
+            $declared->isUndeclared => AiAccess::read(),
+            default => $declared,
+        };
     }
 
     /**
@@ -1022,8 +1037,8 @@ abstract class Resource
     private function additions(): ResourceAdditions
     {
         $additions = new ResourceAdditions;
-        foreach ($this->additions as $add) {
-            $add($this, $additions);
+        foreach ($this->additions as $using) {
+            ($using->add)($this, $additions);
         }
 
         return $additions;
@@ -1032,11 +1047,29 @@ abstract class Resource
     /**
      * @internal
      *
-     * @param  list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed>  $additions
+     * @param  list<ResourcesUsing>  $additions
      */
-    final public function addUsing(array $additions): void
+    final public function addUsing(array $additions, bool $isOfPlugin): void
     {
-        $this->additions = $additions;
+        [$this->additions, $this->isOfPlugin] = [$additions, $isOfPlugin];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string|null> The plugins that open it to AI, and null for the application.
+     */
+    final public function openers(): array
+    {
+        return once(fn (): array => array_values(array_unique(array_map(
+            fn (ResourcesUsing $using): ?string => $using->plugin,
+            array_filter($this->additions, function (ResourcesUsing $using): bool {
+                $additions = new ResourceAdditions;
+                ($using->add)($this, $additions);
+
+                return $additions->opensToAi;
+            }),
+        ))));
     }
 
     /** @internal */

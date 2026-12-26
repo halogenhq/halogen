@@ -8,7 +8,7 @@ use crate::IntoModelColumns;
 use crate::schema::{ActionModal, OptionForm, SelectOption, SelectTable};
 
 /// Reads the JSON that a panel's endpoints answer outside its pages, each checked against its
-/// definition in Halogen's contract with the `contract-checks` feature, as a page's props are: a
+/// definition in Halogen's contract, as a page's props are: a
 /// relationship select's options, option form and table, what an action's modal shows, an upload's
 /// token, and the errors of a request that sends JSON, such as a column's update.
 ///

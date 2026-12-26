@@ -8,14 +8,14 @@ use Docs\Nested;
 use Halogen\HasNavigationBadge;
 use Halogen\Schema\NavigationBadge;
 
-// #region resources/nested-resources/badge
 final class OrderItemResource extends Nested\OrderItemResource implements HasNavigationBadge
 {
+    // #region resources/nested-resources/badge
     public function navigationBadge(): ?NavigationBadge
     {
         $lines = $this->scopedQuery()->count();
 
         return $lines === 0 ? null : new NavigationBadge((string) $lines);
     }
+    // #endregion resources/nested-resources/badge
 }
-// #endregion resources/nested-resources/badge

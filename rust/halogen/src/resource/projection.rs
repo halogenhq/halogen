@@ -185,6 +185,7 @@ mod tests {
             without_record_navigation: false,
             autosave: None,
             breadcrumbs: Vec::new(),
+            open_to_ai: false,
             icon_nodes: schema::IconNodes::new(),
         }
     }
