@@ -260,6 +260,13 @@ export function runDates({ mount }: DatesOptions): void {
                         const { readOnly, disabled } = await labelled(label);
                         expect('readOnly' in state ? readOnly : disabled, label).toBe(true);
                     }
+                    const ends = within(await get('group', 'When'));
+                    const parts = [...ends.getAllByRole('button'), ...ends.getAllByRole('combobox')];
+                    expect(parts, 'a calendar button and a time for each end').toHaveLength(4);
+                    if ('disabled' in state) {
+                        for (const part of parts)
+                            expect(part, part.getAttribute('aria-label')!).toHaveProperty('disabled', true);
+                    }
                     await form.clear();
                 }
             });
