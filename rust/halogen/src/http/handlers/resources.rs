@@ -654,7 +654,7 @@ fn record_modal_prop<U: PanelUser>(
     }
     let opens = opens || key.is_some();
     let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
-    let modal = async move || {
+    let modal = async move || -> laravel::Result<_> {
         let Some(key) = key else {
             authorize_create(&*resource, &user).await?;
             let access = resource.schema().create_form_access(&user, Map::new()).await?;

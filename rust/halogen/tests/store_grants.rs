@@ -242,7 +242,7 @@ async fn a_simple_resources_modals_name_the_policy_as_its_pages_would(app: Appli
         ("create=1", "NotePolicy::create"),
         ("edit=welcome", "NotePolicy::update"),
     ] {
-        let page = app.get(&format!("/admin/quick-notes?{query}")).acting_as(&READER).await;
+        let page = app.get(format!("/admin/quick-notes?{query}")).acting_as(&READER).await;
         page.assert_forbidden();
         page.assert_halogen().equals("denial.policyMethod", method);
     }
