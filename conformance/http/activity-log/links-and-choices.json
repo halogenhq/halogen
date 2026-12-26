@@ -1,0 +1,185 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor gives a post other tags and another reviewer. Its timeline names each by its title, for whom the related resource lists it: a moderator, who has no staff list, reads the reviewer as a key. A tag that was deleted since keeps the title that the log holds.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/1",
+                "inertia": true,
+                "from": "/admin/forge/posts/1/edit",
+                "json": {
+                    "title": "Rust 1.92 in practice",
+                    "excerpt": "What changes when Rust 1.92 meets a real codebase, and what doesn't.",
+                    "tags": ["2", "7"],
+                    "reviewer_id": 1
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/1/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": {
+                                        "$contains": [
+                                            {
+                                                "field": "tags",
+                                                "old": ["1"],
+                                                "new": ["2", "7"],
+                                                "optionLabels": {
+                                                    "tags": [
+                                                        { "value": "1", "label": "Rust" },
+                                                        { "value": "2", "label": "Laravel" },
+                                                        { "value": "7", "label": "Security" }
+                                                    ]
+                                                },
+                                                "itemKeys": "$absent",
+                                                "restorable": "$absent",
+                                                "$etc": true
+                                            },
+                                            {
+                                                "field": "reviewer_id",
+                                                "old": 2,
+                                                "new": 1,
+                                                "optionLabels": {
+                                                    "reviewer_id": [
+                                                        { "value": "2", "label": "Minh Nguyen (editor@example.com)" },
+                                                        { "value": "1", "label": "Linh Tran (test@example.com)" }
+                                                    ]
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1", "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": {
+                                        "$contains": [
+                                            {
+                                                "field": "tags",
+                                                "old": ["1"],
+                                                "new": ["2", "7"],
+                                                "optionLabels": {
+                                                    "tags": [
+                                                        { "value": "1", "label": "Rust" },
+                                                        { "value": "2", "label": "Laravel" },
+                                                        { "value": "7", "label": "Security" }
+                                                    ]
+                                                },
+                                                "itemKeys": "$absent",
+                                                "restorable": "$absent",
+                                                "$etc": true
+                                            },
+                                            { "field": "reviewer_id", "old": 2, "new": 1, "optionLabels": "$absent", "$etc": true }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags/bulk-actions/delete",
+                "from": "/admin/forge/tags",
+                "json": { "keys": ["7"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": {
+                                        "$contains": [
+                                            {
+                                                "field": "tags",
+                                                "old": ["1"],
+                                                "new": ["2", "7"],
+                                                "optionLabels": {
+                                                    "tags": [
+                                                        { "value": "1", "label": "Rust" },
+                                                        { "value": "2", "label": "Laravel" },
+                                                        { "value": "7", "label": "Security" }
+                                                    ]
+                                                },
+                                                "itemKeys": "$absent",
+                                                "restorable": "$absent",
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -153,16 +153,34 @@ final class ActivityListing
                     continue;
                 }
                 $url = $record instanceof Model ? $this->urlOf($entry, $record) : null;
-                $rows[] = $this->row($entry, $title, $record, $url, $users, $sizes);
+                $rows[] = [$entry, $title, $record, $url, $users, $sizes];
                 if (count($rows) > $perPage) {
-                    return [$rows, $links];
+                    return [$this->read($rows), $links];
                 }
                 $links[$entry->id] = $url;
             }
             $before = $chunk === [] ? null : $chunk[count($chunk) - 1]->id;
         } while (count($chunk) === self::CHUNK);
 
-        return [$rows, $links];
+        return [$this->read($rows), $links];
+    }
+
+    /**
+     * @param  list<array{ActivityLogEntry, ?string, Model|false|null, ?string, array<string, Authenticatable>, array<string, int>}>  $rows  What `row()` takes.
+     * @return list<ResourceRecord>
+     */
+    private function read(array $rows): array
+    {
+        $entries = [];
+        foreach ($rows as [$entry]) {
+            $entries[$entry->resource ?? ''][] = $entry;
+        }
+        $named = [];
+        foreach (array_intersect_key($entries, $this->places) as $path => $ofPlace) {
+            $named[$path] = $this->reader->named($this->places[$path], $ofPlace);
+        }
+
+        return array_map(fn (array $row): ResourceRecord => $this->row($named[$row[0]->resource ?? ''] ?? NamedRecords::none(), ...$row), $rows);
     }
 
     /**
@@ -259,13 +277,13 @@ final class ActivityListing
      * @param  array<string, Authenticatable>  $users
      * @param  array<string, int>  $sizes
      */
-    private function row(ActivityLogEntry $entry, ?string $title, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
+    private function row(NamedRecords $named, ActivityLogEntry $entry, ?string $title, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
     {
         $resource = $this->places[$entry->resource ?? ''] ?? null;
         $isOwn = $resource === null || ! $resource instanceof PageResource || $this->panel->accounts->profile !== $resource->page::class || $entry->user_id === ActivityReader::text(Auth::id());
         $projection = $resource === null ? null : $this->reader->projection($resource, $record ?: null);
         // The profile shows its user their own account alone.
-        $read = $this->reader->entry($entry, $projection, $users, $sizes, $isOwn ? $projection?->changes($entry->changes) ?? [] : [], $url);
+        $read = $this->reader->entry($entry, $projection, $users, $sizes, $isOwn ? $projection?->changes($entry->changes, $named, $entry->tenant) ?? [] : [], $url);
         $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
         $read = $label === $read->label ? $read : self::labelled($read, $label);
 

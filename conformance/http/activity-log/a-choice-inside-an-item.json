@@ -1,0 +1,125 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor puts another post in a story of an issue. The issue's timeline holds the blocks before and after, and names both posts by their titles, under the place of the select inside the block.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit",
+                "json": {
+                    "subject": "The year in review",
+                    "sections": [
+                        { "type": "heading", "data": { "content": "The year in review" } },
+                        {
+                            "type": "story",
+                            "data": {
+                                "post_id": 1,
+                                "title": "The year in review: the full story",
+                                "summary": "The week's lead story, from the magazine.",
+                                "url": "https://example.com/posts"
+                            }
+                        }
+                    ],
+                    "status": "draft",
+                    "track_opens": true
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit",
+                "json": {
+                    "subject": "The year in review",
+                    "sections": [
+                        { "type": "heading", "data": { "content": "The year in review" } },
+                        {
+                            "type": "story",
+                            "data": {
+                                "post_id": 3,
+                                "title": "The year in review: the full story",
+                                "summary": "The week's lead story, from the magazine.",
+                                "url": "https://example.com/posts"
+                            }
+                        }
+                    ],
+                    "status": "draft",
+                    "track_opens": true
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/6",
+                "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": [
+                                        {
+                                            "field": "sections",
+                                            "old": [
+                                                { "type": "heading", "data": { "content": "The year in review" } },
+                                                {
+                                                    "type": "story",
+                                                    "data": {
+                                                        "post_id": 1,
+                                                        "title": "The year in review: the full story",
+                                                        "summary": "The week's lead story, from the magazine.",
+                                                        "url": "https://example.com/posts"
+                                                    }
+                                                }
+                                            ],
+                                            "new": [
+                                                { "type": "heading", "data": { "content": "The year in review" } },
+                                                {
+                                                    "type": "story",
+                                                    "data": {
+                                                        "post_id": 3,
+                                                        "title": "The year in review: the full story",
+                                                        "summary": "The week's lead story, from the magazine.",
+                                                        "url": "https://example.com/posts"
+                                                    }
+                                                }
+                                            ],
+                                            "itemKeys": "$absent",
+                                            "optionLabels": {
+                                                "sections.story.post_id": [
+                                                    { "value": "1", "label": "Rust 1.92 in practice" },
+                                                    { "value": "3", "label": "React 19 in practice" }
+                                                ]
+                                            },
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

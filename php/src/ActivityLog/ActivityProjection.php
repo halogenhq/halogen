@@ -6,13 +6,20 @@ namespace Halogen\ActivityLog;
 
 use Halogen\Action\BoundAction;
 use Halogen\Form\Field;
+use Halogen\Form\ItemForm;
+use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Form\ShownForm;
 use Halogen\Http\RecordValues;
 use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
+use Halogen\Schema\Component;
 use Halogen\Schema\ContentLocale;
+use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Support\JsonOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -46,36 +53,40 @@ final readonly class ActivityProjection
 
     /**
      * @param  list<Change>  $changes
+     * @param  string|null  $tenant  The tenant of the entry.
      * @return list<ActivityChange> Those of the fields, then what an action reported, each under the label that it gave.
      */
-    public function changes(array $changes): array
+    public function changes(array $changes, NamedRecords $named, ?string $tenant): array
     {
         $reported = array_filter($changes, fn (array $change): bool => isset($change['label']));
         $written = array_diff_key($changes, $reported);
         $kept = array_combine(array_column($written, 'field'), $written);
         $shown = [];
         foreach ($this->fields as $name => $field) {
+            if ($field instanceof RelatedRecord) {
+                array_push($shown, ...$this->ofLayout($field, $kept, $named, $tenant));
+
+                continue;
+            }
             $change = $kept[$name] ?? null;
             if ($change === null) {
                 continue;
             }
             // One that the model came to hide or to encrypt since stays as secret as it is today.
             $isMasked = isset($change['masked']) || $field->isWriteOnly() || ActivityRecorder::isSecret($this->holder, $name);
-            [$new, $old] = $isMasked ? [null, null] : [$this->shown($field, $change['new']), $this->shown($field, $change['old'])];
+            [$new, $old] = $isMasked ? [null, null] : array_map(fn (mixed $value): mixed => $this->shown($field, $this->reached($field, $value, $name, $named, $tenant)), [$change['new'], $change['old']]);
+            if (! $isMasked && self::isKept($field, $old, $new)) {
+                continue;
+            }
             $locales = $field->isTranslatable() && ! $isMasked ? Translations::current()->toSchema()->available ?? [] : [];
             if ($locales !== []) {
                 array_push($shown, ...$this->byLocale($field, (array) $new, (array) $old, $locales));
 
                 continue;
             }
-            $shown[] = new ActivityChange(
-                field: $name,
-                label: $field->resolvedLabel(),
-                new: $new,
-                old: $old,
-                component: $isMasked ? Absent::Property : $this->form->draw([$field])[0] ?? Absent::Property,
-                masked: $isMasked ? true : Absent::Property,
-            );
+            $shown[] = $isMasked
+                ? new ActivityChange($name, $field->resolvedLabel(), null, null, masked: true)
+                : self::change($field, [...$change, 'old' => $old, 'new' => $new], $this->form->draw([$field])[0] ?? Absent::Property, $named, $tenant);
         }
 
         foreach ($reported as $change) {
@@ -113,6 +124,115 @@ final readonly class ActivityProjection
         ), $locales);
 
         return array_values(array_filter($changes, fn (ActivityChange $change): bool => $change->new !== $change->old));
+    }
+
+    /**
+     * What a write changed of the related record that a layout edits, by its fields.
+     *
+     * @param  array<string, Change>  $kept
+     * @return list<ActivityChange>
+     */
+    private function ofLayout(RelatedRecord $layout, array $kept, NamedRecords $named, ?string $tenant): array
+    {
+        [$name, $form, $shown] = [$layout->name(), $layout->itemForms()[0], []];
+        $change = $kept[$name] ?? ['field' => $name, 'old' => null, 'new' => null];
+        [$old, $new] = array_map(fn (mixed $value): array => (array) $this->reached($layout, $value, $name, $named, $tenant), [$change['old'], $change['new']]);
+        foreach ($form->fields as $field) {
+            $own = $field->name();
+            $label = "{$layout->resolvedLabel()}: {$field->resolvedLabel()}";
+            $isIn = array_key_exists($own, $old) || array_key_exists($own, $new);
+            if (isset($kept["{$name}.{$own}"]) || $isIn && ($field->isWriteOnly() || self::isSecretOf($form, $own))) {
+                $shown[] = new ActivityChange("{$name}.{$own}", $label, null, null, masked: true);
+
+                continue;
+            }
+            $sides = array_map(fn (array $side): mixed => isset($side[$own]) ? $this->values->encode([$field], [$own => $side[$own]])[$own] : null, ['old' => $old, 'new' => $new]);
+            if (! JsonOrder::same($sides['old'], $sides['new']) && ! self::isKept($field, ...array_values($sides))) {
+                $shown[] = self::change($field, [...$change, ...$sides, 'field' => $own], $field->withActions($this->form)->toSchema(), $named, $tenant, "{$name}.", $label);
+            }
+        }
+
+        return $shown;
+    }
+
+    /**
+     * The value with the related items that the user reaches, each with its key and the fields that they see.
+     */
+    private function reached(Field $field, mixed $value, string $place, NamedRecords $named, ?string $tenant): mixed
+    {
+        if (! $field instanceof ListField || $field->isJson() || ! is_array($value)) {
+            return $value;
+        }
+        $items = [];
+        foreach ($field->itemsIn($value) as $item) {
+            $form = is_array($item) ? $field->itemForm($item) : null;
+            // Every row of a join table shows.
+            $isShown = $form === null ? null : ($form->key === null ? true : $named->showsItem($place, $item[$form->key] ?? null, $tenant));
+            if ($form === null || $isShown === null) {
+                continue;
+            }
+            $holder = new ($form->class);
+            assert($holder instanceof Model);
+            [$held, $seen] = [$form->values($item), []];
+            foreach ($isShown ? $form->fields : [] as $one) {
+                $name = $one->name();
+                if (array_key_exists($name, $held) && ! $one->isWriteOnly() && ! self::isSecretOf($form, $name)) {
+                    $read = $this->reached($one, $held[$name], $form->schemaPath($place).$name, $named, $tenant);
+                    $seen[$name] = $read === null ? null : $this->values->hydrate($holder, [$one], [$name => $read])[$name] ?? null;
+                }
+            }
+            $items[] = $form->with($item, $seen);
+        }
+
+        return $field->withItems($items);
+    }
+
+    /** Whether the reader sees nothing of what a write changed of a list. */
+    private static function isKept(Field $field, mixed $old, mixed $new): bool
+    {
+        return $field instanceof ListField && ($field->isJson() ? JsonOrder::same($old, $new) : JsonOrder::same($old ?? [], $new ?? []));
+    }
+
+    /** Whether the model of the items came to hide or to encrypt the attribute. */
+    private static function isSecretOf(ItemForm $form, string $name): bool
+    {
+        $model = new ($form->class);
+
+        return $model instanceof Model && ActivityRecorder::isSecret($model, $name);
+    }
+
+    /** @param Change $change With the values that the user sees. */
+    private static function change(Field $field, array $change, Component|Absent $component, NamedRecords $named, ?string $tenant, string $prefix = '', ?string $label = null): ActivityChange
+    {
+        $keys = iterator_to_array(self::itemKeys($field, $prefix.$field->name()));
+        $titles = $named->titles($field, $change, $tenant, $prefix);
+
+        return new ActivityChange(
+            field: $prefix.$field->name(),
+            label: $label ?? $field->resolvedLabel(),
+            new: $change['new'],
+            old: $change['old'],
+            component: $component,
+            itemKeys: $keys === [] ? Absent::Property : new Map($keys),
+            optionLabels: $titles === [] ? Absent::Property : new Map($titles),
+        );
+    }
+
+    /** @return iterable<string, string> What the items of the field's lists of related records hold their keys under, by the list's place. */
+    private static function itemKeys(Field $field, string $place): iterable
+    {
+        if (! $field instanceof ListField || $field->isJson()) {
+            return;
+        }
+        $key = $field instanceof Repeater ? $field->keyName() : null;
+        if ($key !== null) {
+            yield $place => $key;
+        }
+        foreach ($field->itemForms() as $form) {
+            foreach ($form->fields as $one) {
+                yield from self::itemKeys($one, $form->schemaPath($place).$one->name());
+            }
+        }
     }
 
     /** As the form of the record holds it. */

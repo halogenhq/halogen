@@ -202,7 +202,7 @@ final readonly class WriteCards
             ...$this->recorder->changes($resource, $save->before, $save->after),
             ...ActivityRecorder::ofRelated($this->related->changed($save->before, $projection->fields, $save->values, $this->values)),
         ];
-        foreach ($projection->changes($changes) as $change) {
+        foreach ($this->activity->changes($resource, $projection, $changes) as $change) {
             $shown[$change->field][] = $change->masked === true
                 ? new ActivityChange($change->field, $change->label, $save->values[$change->field] ?? null, null, masked: true)
                 : $change;

@@ -49,6 +49,8 @@ use Inertia\ScrollMetadata;
  * Reads the log for the user of the request.
  *
  * @internal
+ *
+ * @phpstan-import-type Change from ActivityRecorder
  */
 final readonly class ActivityReader
 {
@@ -67,6 +69,7 @@ final readonly class ActivityReader
         private SharedPanel $shared,
         private CurrentTenant $tenant,
         private Answers $answers,
+        private RecordTitles $titles,
     ) {}
 
     /** @return Builder<ActivityLogEntry> */
@@ -131,13 +134,15 @@ final readonly class ActivityReader
             $users = $this->users($entries);
             $sizes = $this->batchSizes($entries);
 
-            $shown = array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
-                $changes = $projection->changes($entry->changes);
+            $named = $this->named($resource, $entries);
+
+            $shown = array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes, $named): ActivityEntry {
+                $changes = $projection->changes($entry->changes, $named, $entry->tenant);
                 $restorable = array_map(fn (ActivityChange $change): bool => $change->component !== Absent::Property && $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
 
                 return $this->entry($entry, $projection, $users, $sizes, array_map(
                     fn (ActivityChange $change, bool $isRestorable): ActivityChange => $isRestorable
-                        ? new ActivityChange($change->field, $change->label, $change->new, $change->old, $change->component, $change->masked, true)
+                        ? new ActivityChange($change->field, $change->label, $change->new, $change->old, $change->component, $change->itemKeys, $change->masked, $change->optionLabels, true)
                         : $change,
                     $changes,
                     $restorable,
@@ -214,6 +219,29 @@ final readonly class ActivityReader
             $this->actionsOf($resource),
             $this->values,
         );
+    }
+
+    /**
+     * The related records that the entries of one resource name.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<ActivityLogEntry>  $entries
+     */
+    public function named(Resource $resource, array $entries): NamedRecords
+    {
+        return $this->titles->named(ActivityRecorder::fields($resource), array_map(fn (ActivityLogEntry $entry): array => $entry->changes, $entries));
+    }
+
+    /**
+     * What the user reads of the changes that a write of theirs would make.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Change>  $changes
+     * @return list<ActivityChange>
+     */
+    public function changes(Resource $resource, ActivityProjection $projection, array $changes): array
+    {
+        return $projection->changes($changes, $this->titles->named(ActivityRecorder::fields($resource), [$changes]), NamedRecords::keyOf($this->tenant->get()));
     }
 
     /**

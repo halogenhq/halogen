@@ -899,6 +899,23 @@ abstract class Resource
     }
 
     /**
+     * Whether something beside the tenant keeps records from the resource: its own `query()`, a scope of its model, a lens or
+     * the record that holds them.
+     *
+     * @internal
+     *
+     * @param  class-string<Model>|null  $holder  The model of a record that the user reaches, which narrows nothing as their parent.
+     */
+    final public function narrowsQuery(?string $holder = null): bool
+    {
+        $parent = $this->parentLink()?->getRelated();
+        $scopes = array_diff_key((new ($this->model()))->getGlobalScopes(), [SoftDeletingScope::class => true]);
+
+        return $scopes !== [] || $this->lens !== null || ($parent !== null && $parent::class !== $holder) || $this->recordStore() !== null
+            || (new ReflectionMethod($this, 'query'))->getDeclaringClass()->getName() !== self::class;
+    }
+
+    /**
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
