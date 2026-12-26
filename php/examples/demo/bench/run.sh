@@ -13,6 +13,8 @@ export BENCH_FPM="http://127.0.0.1:$FPM_PORT" BENCH_OCTANE="http://127.0.0.1:$OC
 export APP_ENV=production APP_DEBUG=false APP_NAME='The Forge' APP_URL="http://localhost:$FPM_PORT"
 export APP_KEY=base64:ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=
 export CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=database MAIL_MAILER=array BROADCAST_CONNECTION=log
+# A backup may run for half an hour, and the boot refuses a queue that would take its job for lost before that.
+export DB_QUEUE_RETRY_AFTER=1860
 
 case "$DB_DATABASE" in *bench*) ;; *) echo 'The bench empties DB_DATABASE, whose name must hold "bench".' >&2; exit 1 ;; esac
 php artisan migrate:fresh --seed --force >/dev/null
