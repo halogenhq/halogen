@@ -56,5 +56,6 @@ export const CSS_HOOKS = {
     [CHART_LABELS_HOOK]: {},
     'data-halogen-empty-state': {},
     'data-halogen-auth-card': {},
+    'data-halogen-auth-page': {},
     'data-halogen-toast': { values: Object.keys(STATUSES) },
 } as const satisfies Record<`data-halogen-${string}`, CssHook>;

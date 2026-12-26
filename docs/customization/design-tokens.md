@@ -235,6 +235,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | `data-halogen-user-menu` | The button that opens the user menu | | `open`, `closed` |
 | `data-halogen-breadcrumbs` | The breadcrumbs | | |
 | `data-halogen-page-header` | The heading of a page and its buttons | | |
+| `data-halogen-auth-page` | The whole page around that card, for a [picture behind it](themes.md#adding-a-picture-to-the-login-page) | | |
 | `data-halogen-auth-card` | The card of the login page and other pages for guests | | |
 
 ### Content
