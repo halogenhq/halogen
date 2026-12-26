@@ -44,6 +44,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
 import { endSession } from './session-ended';
@@ -106,6 +107,8 @@ export type FormSessionOptions = {
     draftKey?: string;
     // Saves the edit page `delay` milliseconds after the last change, but one to the fields `except`.
     autosave?: { delay: number; except?: ReadonlySet<string> };
+    // The action that the form's save runs, which may ask the user to confirm it's them first.
+    runs?: ConfirmedAction;
     // The content locales of a form with translatable fields, the form's `locales`, and the page's address, whose
     // `?locale=` names the one that the form opens in. The page's, so that the server draws the locale that the browser
     // takes over.
@@ -128,6 +131,8 @@ type Submission = {
     only?: string[];
     // Whether what the user changes while the save runs stays, unsaved, over the record as saved.
     keep?: boolean;
+    // Whether `runs` has asked the user to confirm it's them.
+    confirmed?: boolean;
 };
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
@@ -476,6 +481,17 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
+        confirmFirst(
+            action,
+            () => sendAction(action, actions),
+            (waiting) => {
+                runningAction = waiting ? action.name : null;
+                emit();
+            },
+        );
+    };
+
+    const sendAction = (action: FormAction, actions: ActionsEndpoint) => {
         const sent = edits.count;
         runningAction = action.name;
         emit();
@@ -545,6 +561,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         return true;
     };
 
+    const wait = (waiting: boolean) => {
+        processing = waiting;
+        emit();
+    };
+
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
@@ -552,6 +573,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
         if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
+            return;
+        }
+        if (options.runs && !submission.confirmed) {
+            confirmFirst(options.runs, () => send({ ...submission, confirmed: true }), wait);
             return;
         }
         last = submission;

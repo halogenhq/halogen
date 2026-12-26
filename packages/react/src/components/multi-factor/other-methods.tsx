@@ -12,9 +12,15 @@ const ICONS = new Map<string, LucideIcon>([
     ['passkey', FingerprintIcon],
 ]);
 
-type Props = { url: string; providers: { id: string; label: string }[]; onChoose: () => void };
+type Props = {
+    url: string;
+    providers: { id: string; label: string }[];
+    onLeave: () => void;
+    // Shows the factor where the challenge is, in place of a visit to `url`.
+    onChoose?: (provider: string) => void;
+};
 
-export function OtherMethods({ url, providers, onChoose }: Props) {
+export function OtherMethods({ url, providers, onLeave, onChoose }: Props) {
     const t = useTranslator();
     if (providers.length === 0) return null;
     return (
@@ -28,8 +34,13 @@ export function OtherMethods({ url, providers, onChoose }: Props) {
                             key={id}
                             variant="outline"
                             className={WRAPS}
-                            render={<Link href={`${url}?${new URLSearchParams({ provider: id })}`} replace />}
-                            onClick={onChoose}
+                            {...(!onChoose && {
+                                render: <Link href={`${url}?${new URLSearchParams({ provider: id })}`} replace />,
+                            })}
+                            onClick={() => {
+                                onLeave();
+                                onChoose?.(id);
+                            }}
                         >
                             {ProviderIcon && <ProviderIcon aria-hidden="true" />}
                             {label}

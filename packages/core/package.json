@@ -288,6 +288,11 @@
             "types": "./dist/multi-factor-authentication.d.ts",
             "import": "./dist/multi-factor-authentication.js"
         },
+        "./password-confirmation": {
+            "@halogenhq/source": "./src/password-confirmation.ts",
+            "types": "./dist/password-confirmation.d.ts",
+            "import": "./dist/password-confirmation.js"
+        },
         "./ai-access": {
             "@halogenhq/source": "./src/ai-access.ts",
             "types": "./dist/ai-access.d.ts",

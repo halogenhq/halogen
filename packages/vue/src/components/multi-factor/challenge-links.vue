@@ -1,21 +1,17 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
 import { AUTH_LINKS, AuthLinkButton } from '@/components/auth-link';
 import { useTranslator } from '@/lib/i18n';
 
 // Another code, and a recovery code in place of the factor's.
-const { resendUrl } = defineProps<{ resendUrl?: string | null; hasRecovery: boolean }>();
+const { isCodeSent, hasRecovery } = defineProps<{ isCodeSent: boolean; hasRecovery: boolean }>();
 const recovery = defineModel<boolean>('recovery', { required: true });
+const emit = defineEmits<{ resend: [] }>();
 const t = useTranslator();
-
-function resend() {
-    if (resendUrl) router.post(resendUrl, {}, { preserveScroll: true, preserveState: true });
-}
 </script>
 
 <template>
-    <div v-if="(!recovery && resendUrl) || hasRecovery" :class="AUTH_LINKS">
-        <AuthLinkButton v-if="!recovery && resendUrl" @click="resend">
+    <div v-if="(!recovery && isCodeSent) || hasRecovery" :class="AUTH_LINKS">
+        <AuthLinkButton v-if="!recovery && isCodeSent" @click="emit('resend')">
             {{ t('auth.multi_factor.challenge.resend') }}
         </AuthLinkButton>
         <AuthLinkButton v-if="hasRecovery" @click="recovery = !recovery">

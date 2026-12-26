@@ -22,8 +22,15 @@
     let {
         url,
         providers,
+        onLeave,
         onChoose,
-    }: { url: string; providers: { id: string; label: string }[]; onChoose?: () => void } = $props();
+    }: {
+        url: string;
+        providers: { id: string; label: string }[];
+        onLeave: () => void;
+        // Shows the factor where the challenge is, in place of a visit to `url`.
+        onChoose?: (provider: string) => void;
+    } = $props();
     const t = useTranslator();
 </script>
 
@@ -33,14 +40,30 @@
         <div class="flex flex-col gap-2">
             {#each providers as { id, label } (id)}
                 {@const MethodIcon = ICONS.get(id)}
-                <Button variant="outline" class={WRAPS} onclick={() => onChoose?.()}>
-                    {#snippet render({ props })}
-                        <Link {...props} href={`${url}?${new URLSearchParams({ provider: id })}`} replace>
-                            {#if MethodIcon}<MethodIcon aria-hidden="true" />{/if}
-                            {label}
-                        </Link>
-                    {/snippet}
-                </Button>
+                {#snippet method()}
+                    {#if MethodIcon}<MethodIcon aria-hidden="true" />{/if}
+                    {label}
+                {/snippet}
+                {#if onChoose}
+                    <Button
+                        variant="outline"
+                        class={WRAPS}
+                        onclick={() => {
+                            onLeave();
+                            onChoose(id);
+                        }}
+                    >
+                        {@render method()}
+                    </Button>
+                {:else}
+                    <Button variant="outline" class={WRAPS} onclick={onLeave}>
+                        {#snippet render({ props })}
+                            <Link {...props} href={`${url}?${new URLSearchParams({ provider: id })}`} replace>
+                                {@render method()}
+                            </Link>
+                        {/snippet}
+                    </Button>
+                {/if}
             {/each}
         </div>
     </nav>

@@ -8,6 +8,7 @@ import {
     type CreatedAccessToken,
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
+import { confirmFirst } from '@halogenhq/core/password-confirmation';
 import { grantText, scopeText } from '@halogenhq/core/ai-access';
 import { router, usePage } from '@inertiajs/react';
 import { CopyIcon } from 'lucide-react';
@@ -134,8 +135,8 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
     );
 }
 
-// The answer alone holds the token, which the modal shows once. A user who hasn't confirmed it's them recently goes to
-// the confirm page, which returns here with the modal open again.
+// The answer alone holds the token, which the modal shows once. The confirm page returns here with the modal open
+// again.
 function NewToken({ url, options, onDone }: { url: string; options: NewAccessTokenOptions; onDone: () => void }) {
     const t = useTranslator();
     const id = useId();
@@ -151,7 +152,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
 
     if (created) return <CreatedToken created={created} onDone={onDone} />;
 
-    const submit = async () => {
+    const submit = () => {
         if (resources?.length === 0 || tenants?.length === 0) {
             setErrors({
                 ...(resources?.length === 0 && { resources: t('ai.tokens.resources_required') }),
@@ -159,8 +160,12 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             });
             return;
         }
-        setPending(true);
         setErrors({});
+        confirmFirst({ requiresPasswordConfirmation: true }, () => void create(), setPending);
+    };
+
+    const create = async () => {
+        setPending(true);
         await afterVisits();
         try {
             setCreated(

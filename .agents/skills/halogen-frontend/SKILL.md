@@ -86,6 +86,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes, with a calendar's events, options and keys |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
+| `./password-confirmation` | The question before an action that requires a confirmation: when to ask, and what the renderer's dialog shows |
 | `./action-items` | The actions that a header and a row show, their words, and a record's runs |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
@@ -266,6 +267,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
 | `visitConfirmation(url, data)` | A JSON write that the server refused until the user confirms who they are: asks for it again as a visit, which leads to the confirm page. A form with changes asks before it leaves |
+| `confirmFirst(action, run)`, of `./password-confirmation` | Before the run of an action that requires a confirmation. It asks the server, opens the renderer's dialog if the user has to answer, and runs once. `postRun` and the form session call it |
 | `requestStream(method, url)`, of `./assistant` | A request whose answer is a stream, with the panel's session and CSRF token, which the conversation reads |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |

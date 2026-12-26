@@ -12,10 +12,9 @@ export function alignmentOf(action: Action) {
 
 // The page shows the outcome at once, so the modal closes as the run starts.
 export function optimistically(
-    { url, slug, options }: Pick<ActionModalProps, 'url' | 'slug' | 'options'>,
+    { action, url, slug, options }: Pick<ActionModalProps, 'action' | 'url' | 'slug' | 'options'>,
     close: () => void,
     t: Translator,
 ) {
-    close();
-    postRun(url, { slug, t, notify: toast }, options);
+    postRun(action, url, { slug, t, notify: toast }, options, { onSend: close });
 }

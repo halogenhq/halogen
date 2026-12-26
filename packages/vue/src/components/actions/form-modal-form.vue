@@ -99,6 +99,7 @@ const store = useFormStore(() => ({
         }),
     },
     live: { url: `${url}/form-state` },
+    runs: action,
 }));
 provideHostForm(store);
 const processing = useFormSelector(store, (form) => form.processing);
@@ -121,7 +122,7 @@ const succeeded = () => {
 
 function send() {
     if (loaded.loading) return;
-    if (options.optimistic) return optimistically({ url, slug, options }, () => emit('update:open', false), t);
+    if (options.optimistic) return optimistically({ action, url, slug, options }, () => emit('update:open', false), t);
     store.submit(
         'post',
         runUrl(url, options.version),

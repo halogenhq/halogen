@@ -7,6 +7,7 @@ import {
     type CreatedAccessToken,
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
+import { confirmFirst } from '@halogenhq/core/password-confirmation';
 import { scopeText } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/vue3';
 import { ref, shallowRef, useId } from 'vue';
@@ -31,8 +32,8 @@ import { RadioGroup } from '@/components/ui/radio-group';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-// The answer alone holds the token, which the modal shows once. A user who hasn't confirmed it's them recently goes to
-// the confirm page, which returns here with the modal open again.
+// The answer alone holds the token, which the modal shows once. The confirm page returns here with the modal open
+// again.
 const { url, options } = defineProps<{ url: string; options: NewAccessTokenOptions }>();
 const emit = defineEmits<{ done: [] }>();
 const t = useTranslator();
@@ -47,12 +48,16 @@ const errors = ref<Record<string, string>>({});
 const pending = ref(false);
 const created = shallowRef<CreatedAccessToken>();
 
-async function submit() {
+function submit() {
     errors.value = {
         ...(resources.value?.length === 0 && { resources: t('ai.tokens.resources_required') }),
         ...(tenants.value?.length === 0 && { tenants: t('ai.tokens.tenants_required') }),
     };
     if (Object.keys(errors.value).length > 0) return;
+    confirmFirst({ requiresPasswordConfirmation: true }, create, (waiting) => (pending.value = waiting));
+}
+
+async function create() {
     pending.value = true;
     await afterVisits();
     try {

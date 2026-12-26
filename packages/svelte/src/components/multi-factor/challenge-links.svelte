@@ -1,24 +1,21 @@
 <script lang="ts">
-    import { router } from '@inertiajs/svelte';
     import { AUTH_LINKS, AuthLinkButton } from '@/components/auth-link';
     import { useTranslator } from '@/lib/i18n';
 
     // Asks for another code, and turns a challenge to a recovery code and back.
     let {
-        resendUrl,
+        onResend,
         hasRecovery,
         recovery = $bindable(),
-    }: { resendUrl?: string | null; hasRecovery?: boolean; recovery: boolean } = $props();
+    }: { onResend?: () => void; hasRecovery?: boolean; recovery: boolean } = $props();
     const t = useTranslator();
-    const resend = $derived(recovery ? undefined : resendUrl);
+    const resend = $derived(recovery ? undefined : onResend);
 </script>
 
 {#if resend || hasRecovery}
     <div class={AUTH_LINKS}>
         {#if resend}
-            <AuthLinkButton onclick={() => router.post(resend, {}, { preserveScroll: true, preserveState: true })}>
-                {t('auth.multi_factor.challenge.resend')}
-            </AuthLinkButton>
+            <AuthLinkButton onclick={resend}>{t('auth.multi_factor.challenge.resend')}</AuthLinkButton>
         {/if}
         {#if hasRecovery}
             <AuthLinkButton onclick={() => (recovery = !recovery)}>

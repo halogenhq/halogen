@@ -1,10 +1,10 @@
 // Changing a staff member's role asks the admin to confirm it's them: Linh Tran, the seeded admin, changes An Pham's
-// role from the Staff list, the run leads to the confirm page, which asks for her authenticator app's code since she
-// has one, and the list opens the Change role modal on An Pham again once she answers. Within the confirmation's time
-// her next change runs at once, which puts An Pham back as an author, as the seed has her.
+// role from the Staff list, a dialog over the modal asks for her authenticator app's code since she has one, and the
+// change goes through with the role she had chosen. Within the confirmation's time her next change runs at once, which
+// puts An Pham back as an author, as the seed has her.
 import { appCode, expect, logInThroughForm, records, SECRETS, test, toast } from './support';
 
-test('a role change waits for the admin to confirm it is them, then resumes', async ({ browser }) => {
+test('a role change waits for the admin to confirm it is them, where they are', async ({ browser }) => {
     // A login of its own, with one of her recovery codes: the run's shared session confirmed it's her in the setup.
     const page = await (await browser.newContext()).newPage();
     const staff = records(page.getByRole('table', { name: 'Staff', exact: true }));
@@ -25,17 +25,18 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     await page.getByRole('option', { name: 'Editor', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
 
-    // No recent confirmation: the run changes nothing and leads to the confirm page, which asks for the second factor.
-    await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await expect(page.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
-    await page.getByLabel('Code', { exact: true }).fill(appCode(SECRETS['test@example.com']));
+    // Escape closes the question alone, and the modal keeps what she chose.
+    const question = page.getByRole('dialog', { name: "Confirm it's you" });
+    const code = question.getByLabel('Code', { exact: true });
+    await expect(code).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toBeHidden();
+    await expect(role).toHaveText('Editor');
+    await expect(modal.getByRole('button', { name: 'Change role' })).toBeFocused();
+    await expect(row, 'nothing ran').toContainText('Author');
 
-    // The confirmation resumes on the list, with the modal open again on An Pham.
-    await page.waitForURL((url) => url.pathname === '/admin/forge/staff');
-    await expect(role, 'the modal opens again on her role, which the first run left as it was').toHaveText('Author');
-    await role.click();
-    await page.getByRole('option', { name: 'Editor', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
+    await code.fill(appCode(SECRETS['test@example.com']));
     await toast(page, 'Role changed').waitFor();
     await expect(row).toContainText('Editor');
 

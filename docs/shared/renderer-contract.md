@@ -142,6 +142,29 @@ Core has functions that keep the session and the order of requests right. You ne
 
 Give Inertia `visitOptions` as its default options. This function only adds a header, `X-Halogen-Save-Session`. It goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
 
+### Confirming the user
+
+An action with `requiresPasswordConfirmation` runs only for a user who confirmed recently who they are. The actions and forms of core ask before they send the run, at `passwordConfirmationUrl` of the [`panel` prop](page-props.md). Your renderer draws the question. Read it with `getConfirmation` and `subscribeToConfirmation`, and draw the dialog beside the page, above whatever is open:
+
+```ts
+import {
+    acceptConfirmation,
+    chooseConfirmation,
+    dismissConfirmation,
+    getConfirmation,
+    refuseConfirmation,
+    resendConfirmationCode,
+    subscribeToConfirmation,
+} from '@halogenhq/core/password-confirmation'
+```
+
+- `confirmation` holds the props of the [`ConfirmPassword` page](page-props.md#account-pages), so both may use one component.
+- Post the answer to `confirmation.url` as JSON, with Inertia's `useHttp`. Call `acceptConfirmation` after a `201`, which sends the run. Show the errors of a `422` beside the field. Give any other failure to `refuseConfirmation`.
+- `chooseConfirmation` shows another of the user's factors, and `resendConfirmationCode` sends another code.
+- `dismissConfirmation` closes the dialog, and nothing runs.
+
+If you send the run of an action yourself, wrap it in `confirmFirst(action, run)`. Without a `passwordConfirmationUrl`, it sends the run at once, and the server leads the user to the page.
+
 ### Writing and reloading
 
 A reload that starts before a save may bring back old values. Call `trackVisits` once when your renderer starts. It counts the visits and writes that are on their way, and the other functions read this count. This function changes a record and later loads its row again:

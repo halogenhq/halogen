@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { h, type FunctionalComponent } from 'vue';
 import SceneView from '../../preview/scene-view.vue';
+import PasswordConfirmationPrompt from '@/components/password-confirmation-prompt.vue';
 import { toaster } from '@/components/toaster.vue';
 import Toasts from '@/components/toasts.vue';
 import { cleanup, render, showPage } from '@/test/draw';
@@ -42,7 +43,8 @@ export async function mount(scene: Scene, container: HTMLElement) {
     const { url, props } = scenePage(scene);
     showPage(url, props);
     const hasToaster = isScene(scene, 'notification');
-    await render(() => [h(SceneView, { scene }), hasToaster ? null : h(Toasts)], container);
+    const parts = () => [h(SceneView, { scene }), hasToaster ? null : h(Toasts), h(PasswordConfirmationPrompt)];
+    await render(parts, container);
     return () => {
         toaster.dismiss();
         cleanup();

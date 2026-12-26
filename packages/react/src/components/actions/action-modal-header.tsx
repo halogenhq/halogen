@@ -35,7 +35,6 @@ export function DescriptionSkeleton() {
 }
 
 // The page shows the outcome at once, so the modal closes as the run starts.
-export function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
-    onOpenChange(false);
-    postRun(url, { slug, t, notify: toast }, options);
+export function optimistically({ action, url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
+    postRun(action, url, { slug, t, notify: toast }, options, { onSend: () => onOpenChange(false) });
 }

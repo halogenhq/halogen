@@ -39,10 +39,11 @@ export function ConfirmationModal(props: ModalProps) {
         options.optimistic
             ? optimistically(props, t)
             : postRun(
+                  action,
                   url,
                   { slug, t, notify: toast },
                   { ...options, onSuccess: () => succeeded(props) },
-                  setProcessing,
+                  { onProcessing: setProcessing },
               );
     return (
         <AlertDialog
