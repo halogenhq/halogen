@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"math"
 	"slices"
@@ -596,18 +595,23 @@ func inputError(invalid validation.Errors) error {
 // files that Spatie wrote before the row that names them.
 func removeFiles(m spatie.Media) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		files := [][2]string{{m.Disk, m.OriginalPath}}
+		paths := map[string][]string{m.Disk: {m.OriginalPath}}
 		for _, path := range m.GeneratedConversions {
-			files = append(files, [2]string{m.ConversionsDisk, path})
+			paths[m.ConversionsDisk] = append(paths[m.ConversionsDisk], path)
 		}
 		for _, images := range m.ResponsiveImages {
 			for _, image := range images {
-				files = append(files, [2]string{m.ConversionsDisk, image.Path})
+				paths[m.ConversionsDisk] = append(paths[m.ConversionsDisk], image.Path)
 			}
 		}
-		for _, file := range files {
-			if err := storage.Use(file[0]).Delete(ctx, file[1]); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				laravel.Report(ctx, fmt.Errorf("medialibrary: a rolled-back media's file %s stays on the %s disk: %w", file[1], file[0], err))
+		for disk, paths := range paths {
+			err := storage.Use(disk).DeleteMany(ctx, paths)
+			if failed, ok := errors.AsType[*storage.DeleteError](err); ok {
+				for _, failure := range failed.Failures {
+					laravel.Report(ctx, fmt.Errorf("medialibrary: a rolled-back media's file %s stays on the %s disk: %w", failure.Path, disk, failure.Err))
+				}
+			} else if err != nil {
+				laravel.Report(ctx, fmt.Errorf("medialibrary: a rolled-back media's files stay on the %s disk: %w", disk, err))
 			}
 		}
 	}
