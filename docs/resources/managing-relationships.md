@@ -107,6 +107,8 @@ The form may take [files](../forms/file-upload.md). The manager keeps and delete
 
 ::include[../../php/examples/shop/docs/app/Relations/Files/SupplierProducts.php#resources/managing-relationships/files]{meta='title="app/Admin/RelationManagers/SupplierProducts.php"'}
 
+Put the file field in the related resource's form too, so its files are deleted when someone deletes the record on that resource's own page.
+
 The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
