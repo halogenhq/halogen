@@ -233,7 +233,7 @@ jobs:
           composer config repositories.halogen "$(jq --arg version "$version" --arg zip "$RUNNER_TEMP/halogen.zip" \
             '{type: "package", package: (. + {version: $version, dist: {type: "zip", url: $zip}})}' "$GITHUB_WORKSPACE/php/composer.json")"
           composer require --no-interaction --no-progress "halogen/halogen:$version"
-          php artisan halogen:install --no-interaction --renderer='Halogen\React\React'
+          php artisan halogen:install --no-interaction --renderer=react
           php artisan test
       - name: Open its login page and the page's first script
         working-directory: ${{ runner.temp }}/application
