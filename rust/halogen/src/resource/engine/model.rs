@@ -26,6 +26,7 @@ use crate::model_database::{connection_of, text_matches, translation_matches, un
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::schema::Interval;
+use crate::table::search::Place;
 use crate::table::{MAX_RELATED_MATCHES, SearchMode};
 use crate::widgets::{Aggregate, Aggregates, GroupRow, TrendRow, Within, grouped};
 
@@ -764,8 +765,9 @@ impl ModelFacts {
         term: &str,
         folded: bool,
         mode: SearchMode,
+        place: Place,
     ) -> laravel::Result<Condition> {
-        text_matches(&self.connection()?, column, term, folded, mode)
+        text_matches(&self.connection()?, column, term, folded, mode, place)
     }
 
     // The condition that the translatable column `name` holds text that contains `term` in one of `locales`.
@@ -806,7 +808,7 @@ impl ModelFacts {
             }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let mut matches = self.text_matches(column.name(), term, folded, mode)?;
+            let mut matches = self.text_matches(column.name(), term, folded, mode, Place::Within)?;
             if self.foreign_key(relation.name()).is_none()
                 && let Some(untrashed) = trash.of(relation.name())
             {
@@ -818,7 +820,7 @@ impl ModelFacts {
             return Ok(None);
         };
         Ok(match column.search {
-            Searched::Text => Some(self.text_matches(&self.qualified(name), term, folded, mode)?),
+            Searched::Text => Some(self.text_matches(&self.qualified(name), term, folded, mode, Place::Within)?),
             Searched::Value(decode) => decode(term).map(|value| self.column(name).eq(value)),
             Searched::Nothing => None,
         })

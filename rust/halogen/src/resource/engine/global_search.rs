@@ -1,4 +1,4 @@
-use laravel::db;
+use laravel::db::{self, Condition, Direction, raw};
 
 use super::full_text::{found, full_text_match, ranked, relevance};
 use super::model::ModelFacts;
@@ -7,11 +7,12 @@ use super::query::ModelQuery;
 use super::search::{found_by_engine, trashed_scope};
 use crate::global_search::{GlobalSearch, GlobalSearchColumn};
 use crate::resource::BoxFuture;
+use crate::table::search::Place;
 use crate::table::{SearchMode, TableSpec};
 
 /// Those of `records` outside the trash that match each term of `search` in one of `columns`, the
 /// columns of `global` that the user may search, in the search mode of `table`: a full-text table's
-/// index, ordered by relevance, when `columns` hold the text columns that it covers, and the engine's
+/// index when `columns` hold the text columns that it covers, and the engine's
 /// records for a table that searches its model's search engine, when every field that the engine
 /// matches is one of `columns`.
 pub fn global_searched<'a>(
@@ -24,17 +25,9 @@ pub fn global_searched<'a>(
 ) -> BoxFuture<'a, ModelQuery> {
     Box::pin(async move {
         let records = trashed_scope(model, records, None);
-        let mode = table.matching_search_mode();
         let (related, own): (Vec<&GlobalSearchColumn>, Vec<&GlobalSearchColumn>) =
             columns.iter().partition(|column| column.relation().is_some());
-        // The engine matches a term in every text field of the model's index, so the search asks it only when each of
-        // those is a column that the user may search, and otherwise searches the columns.
-        let engine_fields = table.engine_text_fields();
-        let engine_covers = !engine_fields.is_empty()
-            && engine_fields
-                .iter()
-                .all(|field| own.iter().any(|column| column.name() == *field));
-        if matches!(mode, SearchMode::Engine) && engine_covers {
+        if asks_engine(table, columns) {
             return Ok(found_by_engine(model, records, table, search).await?.0);
         }
         let index = global.full_text_columns(table, |name| model.is_text_column(name));
@@ -44,10 +37,7 @@ pub fn global_searched<'a>(
             .map(GlobalSearchColumn::name)
             .filter(|name| index.as_ref().is_none_or(|index| !index.contains(name)))
             .collect();
-        let term_mode = match mode {
-            SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
-            mode => mode,
-        };
+        let term_mode = term_mode(table);
         let mut elsewhere = Vec::with_capacity(terms.len());
         for term in &terms {
             let mut conditions = Vec::new();
@@ -65,7 +55,7 @@ pub fn global_searched<'a>(
                     && model.is_related_text(name, column.name())
                 {
                     let folded = table.is_search_folded(&column.table_name());
-                    let matches = model.text_matches(column.name(), term, folded, term_mode)?;
+                    let matches = model.text_matches(column.name(), term, folded, term_mode, Place::Within)?;
                     conditions.push(relation.relates(matches));
                 }
             }
@@ -77,10 +67,89 @@ pub fn global_searched<'a>(
                 .fold(records, |records, conditions| records.filter(db::any(conditions))));
         };
         let indexed = full_text_match(model, table, &index, &terms)?;
-        let records = records.filter(found(model, indexed, elsewhere).await?);
-        Ok(match relevance(model, table, &index, search)? {
-            Some(relevance) => ranked(model, records, &relevance, relevance.direction),
-            None => records,
-        })
+        Ok(records.filter(found(model, indexed, elsewhere).await?))
     })
+}
+
+/// `records`, which [`global_searched`] found and the resource's hook may have ordered, then those that
+/// hold the whole `search` in one of `columns`, then those with a column that starts with it, then the
+/// most relevant to a full-text search, then those of the highest keys.
+///
+/// # Errors
+///
+/// Fails when the model's connection isn't configured.
+pub fn closest_first(
+    model: &ModelFacts,
+    records: ModelQuery,
+    table: &TableSpec,
+    global: &GlobalSearch,
+    columns: &[GlobalSearchColumn],
+    search: &str,
+) -> laravel::Result<ModelQuery> {
+    let mut records = records;
+    let phrase = search.replace('"', "");
+    let phrase = phrase.trim();
+    if !phrase.is_empty() {
+        let whole = held(model, table, columns, phrase, Place::Entirely)?;
+        let start = held(model, table, columns, phrase, Place::AtStart)?;
+        let place = raw!("case when {whole} then 0 when {start} then 1 else 2 end");
+        records = records.order_by(db::expr(place).order(Direction::Asc));
+    }
+    if !asks_engine(table, columns)
+        && let Some(index) = global.full_text_columns(table, |name| model.is_text_column(name))
+        && let Some(relevance) = relevance(model, table, &index, search)?
+    {
+        records = ranked(model, records, &relevance, relevance.direction);
+    }
+    Ok(records.order_by(model.key_column().order(Direction::Desc)))
+}
+
+// The condition that one of `columns` holds `phrase` at `place`.
+fn held(
+    model: &ModelFacts,
+    table: &TableSpec,
+    columns: &[GlobalSearchColumn],
+    phrase: &str,
+    place: Place,
+) -> laravel::Result<Condition> {
+    let mode = term_mode(table);
+    let mut conditions = Vec::with_capacity(columns.len());
+    for column in columns {
+        let name = column.name();
+        let folded = table.is_search_folded(&column.table_name());
+        match column.relation() {
+            Some(relation) => {
+                if let Some(fact) = model.relation(relation)
+                    && model.is_related_text(relation, name)
+                {
+                    conditions.push(fact.relates(model.text_matches(name, phrase, folded, mode, place)?));
+                }
+            }
+            None if model.is_text_column(name) => {
+                conditions.push(model.text_matches(&model.qualified(name), phrase, folded, mode, place)?);
+            }
+            None => {}
+        }
+    }
+    Ok(db::any(conditions))
+}
+
+// The engine matches a term in every text field of the model's index, so the search asks it only when each of those is
+// a column that the user may search, and otherwise searches the columns.
+fn asks_engine(table: &TableSpec, columns: &[GlobalSearchColumn]) -> bool {
+    let fields = table.engine_text_fields();
+    matches!(table.matching_search_mode(), SearchMode::Engine)
+        && !fields.is_empty()
+        && fields.iter().all(|field| {
+            columns
+                .iter()
+                .any(|column| column.relation().is_none() && column.name() == *field)
+        })
+}
+
+fn term_mode(table: &TableSpec) -> SearchMode {
+    match table.matching_search_mode() {
+        SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
+        mode => mode,
+    }
 }

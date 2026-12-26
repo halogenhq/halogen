@@ -102,7 +102,6 @@ pub(super) fn global_search(
             builder
         }),
     );
-    let key = quote!(<ResourceModel as ::laravel::model::Model>::META.key);
     let title = call(
         "global_search_result_title",
         quote!(record),
@@ -199,7 +198,16 @@ pub(super) fn global_search(
             search,
         );
         let builder = records.await?.downcast::<ResourceModel>();
-        let builder = #modify.order_by(#key.desc()).limit(global.limit());
+        let records = ::halogen::ModelQuery::new(#modify);
+        let records = ::halogen::macro_support::closest_first(
+            model_facts(),
+            records,
+            &table,
+            &global,
+            &columns,
+            search,
+        )?;
+        let builder = records.downcast::<ResourceModel>().limit(global.limit());
     };
     let body = quote! {
         ::std::boxed::Box::pin(async move {

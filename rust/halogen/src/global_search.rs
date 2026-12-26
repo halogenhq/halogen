@@ -28,8 +28,9 @@
 //! reads it when its text columns are those, and otherwise matches each term as
 //! [`SearchMode::Contains`](crate::table::SearchMode::Contains) does. A column that the table shows
 //! only to some users is searched only for them, so that which records match never tells a value that
-//! the user may not see. The most relevant records to a full-text search come first, then those that
-//! `modify_global_search_query` orders first, then those of the highest keys.
+//! the user may not see. The records that `modify_global_search_query` orders first come first, then those
+//! that hold the whole search in one of the columns, then those with a column that starts with it, then the
+//! most relevant to a full-text search, then those of the highest keys.
 //!
 //! Each record found is a result only when the policy lets the user `view` or `update` it, and it
 //! carries its title, the details the resource returns, its URL and its URL actions, never the record
@@ -41,7 +42,7 @@
 //!
 //! | Hook | Default |
 //! |---|---|
-//! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms, which the highest key orders last |
+//! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms, whose closest records come first |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
 //! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label |
 //! | `fn global_search_result_url(record: &Post) -> Option<String>` | The Edit page when the policy's `update` allows it, else the View page |
