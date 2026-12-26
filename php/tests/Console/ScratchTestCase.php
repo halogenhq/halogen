@@ -84,8 +84,8 @@ abstract class ScratchTestCase extends TestCase
         foreach (['bootstrap/cache', 'storage/app/public', 'storage/app/private', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/testing', 'storage/framework/views', 'storage/logs'] as $directory) {
             $files->ensureDirectoryExists(self::$scratch.'/'.$directory);
         }
-        foreach (glob($skeleton.'/bootstrap/*.php') ?: [] as $file) {
-            $files->copy($file, self::$scratch.'/bootstrap/'.basename($file));
+        foreach ($files->files($skeleton.'/bootstrap', hidden: true) as $file) {
+            $files->copy($file->getPathname(), self::$scratch.'/bootstrap/'.$file->getFilename());
         }
         $files->copy($skeleton.'/composer.json', self::$scratch.'/composer.json');
         (new Composer($files, self::$scratch))->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
