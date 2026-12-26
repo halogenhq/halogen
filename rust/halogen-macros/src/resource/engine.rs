@@ -177,6 +177,10 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
         created_notification,
         saved_notification,
     } = after_save;
+    let reported_title = match declaration.manager {
+        Some(_) => quote!(related_title(self.scope, record)),
+        None => quote!(reported_title(record)),
+    };
     let check_input = super::pageless::check_input(declaration);
     let take_input = match &declaration.args.input {
         Some(input) => quote_spanned!(input.span()=> let input: #input = form.take_input()?;),
@@ -222,6 +226,13 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
                 ::core::result::Result::Ok(own_title(record.downcast_ref()?))
+            }
+
+            fn reported_title(
+                &self,
+                record: &::halogen::ErasedRecord<'_>,
+            ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+                #reported_title
             }
 
             fn viewer(&self) -> &dyn ::halogen::macro_support::Viewer {

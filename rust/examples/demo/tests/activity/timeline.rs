@@ -69,7 +69,7 @@ async fn a_writers_fee_is_in_the_admins_timeline_and_never_in_a_viewers_props(ap
     view.equals("hasActivity", true).missing("activity").equals(
         "activityUrl",
         format!(
-            "http://localhost/admin/forge/activity?filter[resource][]=posts&search={}",
+            "http://localhost/admin/forge/activity?filter[resource][]=posts&filter[record_key]={}",
             post.id
         ),
     );
@@ -175,6 +175,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
         panel: "/admin".to_owned(),
         resource: Some("posts".to_owned()),
         record_key: Some(post.id.to_string()),
+        record_title: Some(post.title.clone()),
         event: "updated".to_owned(),
         batch: None,
         tenant: Some(forge.id.to_string()),

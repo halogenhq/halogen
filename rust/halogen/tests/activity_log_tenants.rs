@@ -247,6 +247,7 @@ impl Log {
             origin: entry.origin.clone(),
             resource: entry.resource.clone(),
             record_key: entry.record_key.clone(),
+            record_title: entry.record_title.clone(),
             event: entry.event.clone(),
             batch: entry.batch.clone(),
             batch_size: None,

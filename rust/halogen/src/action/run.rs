@@ -375,7 +375,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
     user: &U,
     resource: &str,
     action: &str,
-    key: Value,
+    (key, title): (Value, Option<String>),
     is_bulk: bool,
 ) -> laravel::Result<()> {
     let (panel, actor, origin) = written_by(user)?;
@@ -385,6 +385,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
             panel,
             resource,
             key,
+            title,
             actor,
             origin,
             action,
@@ -397,6 +398,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
         panel,
         resource,
         key,
+        title,
         actor,
         origin,
         action,

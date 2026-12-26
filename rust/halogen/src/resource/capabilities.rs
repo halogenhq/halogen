@@ -215,6 +215,11 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         )))
     }
 
+    /// Whether the resource's `record_title` hook titles its records, which may read any of their attributes.
+    fn has_own_title(&self) -> bool {
+        false
+    }
+
     /// The key of `record`, a record of the resource's model, as the write events carry it, such as
     /// `42`. A record of another model is a `500`.
     fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
@@ -1048,6 +1053,13 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
     fn changes(&self, before: &ErasedRecord<'_>, after: &ErasedRecord<'_>) -> laravel::Result<Vec<FieldChange>> {
         let _ = (before, after);
         Ok(Vec::new())
+    }
+
+    /// The title of `record`, a record of the resource's model, as its write events carry it, for a relation manager's
+    /// run on the related records. None for a resource that reports none. A record of another model is a `500`.
+    fn title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        let _ = record;
+        Ok(None)
     }
 
     /// The route keys among `keys` of the records in the trash that the policy's `restore` lets

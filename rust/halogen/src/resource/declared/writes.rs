@@ -120,6 +120,10 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
         self.edit_form().changes(Some(before), Some(after))
     }
 
+    fn title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        self.reported_title(record)
+    }
+
     fn restorable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
         if !self.has_soft_deletes() {
             return Box::pin(async { Ok(Vec::new()) });
