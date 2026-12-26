@@ -31,7 +31,7 @@ Your team sees the customers' names, and the key of the chosen one is saved in `
 
 The options load when someone opens the list. As they type, Halogen searches the records on the server. The list loads 50 records at a time, and more as someone scrolls to its end.
 
-By default, a search reads every related record. If there are many, choose [trigram search](../tables/searching.md#trigram) for the table of the related resource, and create a trigram index on the column that the select searches. The select then uses the same index, on PostgreSQL.
+By default, a search reads every related record. If there are many and your database is PostgreSQL, let the table of the related resource search the same column by [trigrams](../tables/searching.md#trigram), and create the trigram index of that column. The select then reads the same index.
 
 For options that aren't records, use a plain [select](select.md). Both have the same methods for the [placeholder and messages](select.md#customizing-the-empty-state), the [search delay](select.md#changing-the-search-delay) and the [icons and text beside the field](select.md#adding-text-or-an-icon-beside-the-field).
 
