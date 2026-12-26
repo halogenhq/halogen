@@ -577,7 +577,7 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	sent, err := sentWrite(r, writeForm)
+	sent, err := writes.sentForm(r, writeForm)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -684,7 +684,7 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	sent, err := sentWrite(r, writeForm)
+	sent, err := writes.sentForm(r, writeForm)
 	if err != nil {
 		return web.Fail(err)
 	}

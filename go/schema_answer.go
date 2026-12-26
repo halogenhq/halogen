@@ -91,6 +91,7 @@ type declaration struct {
 	unshownSearch                 []string
 	adjustments                   []bind.Adjustment
 	inputs                        []bind.Input
+	saveButtons                   []bind.SaveButton
 	export                        *bind.Exporter
 	imports                       *bind.Importer
 	// What shows in the request's content locale, or names its content locales: the table's translatable columns,
@@ -504,6 +505,8 @@ type formAnswer struct {
 	Grants bind.Adjusted `json:"grants,omitzero"`
 	// The panel's content locales as the request labels them, for a form with a translatable field.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
+	// The save buttons that the user's abilities allow, before Access.
+	SaveButtons []schema.SaveButton `json:"saveButtons,omitempty"`
 }
 
 func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
@@ -517,6 +520,9 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 		return formAnswer{}, err
 	}
 	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
+		return formAnswer{}, err
+	}
+	if answer.SaveButtons, err = bind.ResolveSaveButtons(ctx, d.saveButtons); err != nil {
 		return formAnswer{}, err
 	}
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(bind.Translatable(d.inputs)) > 0 {
@@ -552,13 +558,13 @@ func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
 		return schema.Form{}, err
 	}
 	form = bind.Fill(a.Access.Form(form), a.Defaults)
-	form.Locales = a.Locales
+	form.Locales, form.SaveButtons = a.Locales, a.Access.SaveButtons(a.SaveButtons)
 
 	return form, nil
 }
 
 func (a formAnswer) locked(inputs []bind.Input) formAnswer {
-	a.Access, a.Grants = a.Access.LockAll(inputs), bind.Adjusted{}
+	a.Access, a.Grants, a.SaveButtons = a.Access.LockAll(inputs), bind.Adjusted{}, nil
 
 	return a
 }
@@ -671,7 +677,7 @@ func (r *resource) declaration() declaration {
 	return declaration{
 		schema: &r.resolved.declared, labels: r.labels,
 		recordActions: r.resolved.actions.bound[placeRecord], toolbarActions: r.resolved.actions.bound[placeToolbar],
-		tableAdjustments: r.resolved.list.Adjustments, unshownSearch: r.resolved.list.UnshownSearch, adjustments: r.resolved.adjustments, inputs: r.resolved.inputs,
+		tableAdjustments: r.resolved.list.Adjustments, unshownSearch: r.resolved.list.UnshownSearch, adjustments: r.resolved.adjustments, inputs: r.resolved.inputs, saveButtons: r.resolved.saveButtons,
 		export: r.resolved.export, imports: r.resolved.imports,
 		translatedColumns: r.resolved.list.Translatable, localeFilters: r.resolved.list.LocaleFilters(),
 		translatedInfolist: r.resolved.entries.infolist != nil && len(r.resolved.entries.infolist.Translatable()) > 0,

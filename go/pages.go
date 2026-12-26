@@ -636,7 +636,7 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	sent, err := sentWrite(r, writeForm)
+	sent, err := writes.sentForm(r, writeForm)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -907,7 +907,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if section {
 		kind = writeSection
 	}
-	sent, err := sentWrite(r, kind)
+	sent, err := writes.sentForm(r, kind)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -935,9 +935,25 @@ type Form struct {
 	Locked *bool `json:"locked,omitzero"`
 	// MaxWidth is how wide the form is at most. Without it, the form fills the page's content width.
 	MaxWidth Width `json:"maxWidth,omitzero"`
+	// SaveButtons is the buttons beside the form's own save that the user may press, in order, each of
+	// which saves the form with some of its fields set.
+	SaveButtons []SaveButton `json:"saveButtons,omitzero"`
 	// TableOfContents is whether the form lists the headings of its sections that show above them, as
 	// links that jump to each one.
 	TableOfContents *bool `json:"tableOfContents,omitzero"`
+}
+
+// SaveButton is a button that saves a form with some of its fields set, such as Publish. The save is the
+// form's own with `_button={name}` in the query.
+type SaveButton struct {
+	Visibility
+
+	// Label is what the button says.
+	Label string `json:"label"`
+	// Name is what the save's query calls the button.
+	Name string `json:"name"`
+	// Values is what the button sets, by field, as the fields submit it.
+	Values map[string]jsontext.Value `json:"values"`
 }
 
 // FormAction is an action that a form shows beside a field or among its components. Without a
