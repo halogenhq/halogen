@@ -218,6 +218,37 @@ it('searches by words that an index finds', function (SearchMode $mode) {
         ->and(titlesFound('search=kettle&sort=-title'))->toBe(['The old kettle', 'A kettle lamp']);
 })->with([SearchMode::Trigram, SearchMode::FullText]);
 
+it('looks in each table of a search on its own', function (SearchMode $mode) {
+    if (! in_array(DB::getDriverName(), $mode === SearchMode::Trigram ? ['pgsql'] : ['pgsql', 'mysql', 'mariadb'], true)) {
+        $this->markTestSkipped('The database has no index for the mode.');
+    }
+    if (DB::getDriverName() === 'pgsql') {
+        DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
+    }
+    if ($mode === SearchMode::FullText) {
+        MigratedTables::$paths = [];
+        Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
+    }
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable(), TextColumn::relationship($repair->mechanic->name)->searchable()])
+        ->searchable([$repair->id])->searchMode($mode)->defaultSort($repair->id));
+    $ada = mechanic('Ada')->id;
+    repair(['title' => 'Kettle', 'mechanic_id' => $ada]);
+    repair(['title' => 'Ada lamp']);
+    repair(['title' => 'Radio', 'mechanic_id' => $ada]);
+    $found = [];
+    $statements = implode(' ', statements(function () use (&$found): void {
+        $found = titlesFound('search=ada');
+    }));
+
+    expect($found)->toHaveCount(3)
+        ->and(titlesFound('search=ada+kettle'))->toBe(['Kettle'])
+        ->and(titlesFound('search=ada+3'))->toBe(['Radio'])
+        ->and(titlesFound('search=3'))->toBe(['Radio'])
+        ->and($statements)->toContain('union')->not->toContain('or exists')
+        // No key holds a letter.
+        ->not->toContain('id" as text')->not->toContain('id` using');
+})->with([SearchMode::Trigram, SearchMode::FullText]);
+
 it('puts what a full-text search finds best first, until the user sorts', function () {
     if (DB::getDriverName() === 'sqlite') {
         repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->searchMode(SearchMode::FullText)->defaultSort($repair->title));
