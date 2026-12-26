@@ -7,12 +7,10 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::accounts::{
-    NewAccount, REGISTRATION_PATH, Registration, confirmation, login_key, registration_form, validate,
-};
+use crate::accounts::{NewAccount, REGISTRATION_PATH, Registration, login_key, registration_form, validate};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::Wording;
-use crate::http::handlers::auth::throttled;
+use crate::http::handlers::auth::{log_in, throttled};
 use crate::http::handlers::{dashboard, verification};
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
@@ -109,14 +107,13 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     };
     let user = P::register(account, &request).await?;
     dispatch_reported(laravel_events::Registered { user: user.clone() }).await;
-    auth.login(&user).await?;
-    confirmation::record_login(request.session()?, &user)?;
     dispatch_security(Registered {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
         ip: request.ip().to_string(),
     })
     .await;
+    log_in::<P::User, I>(&auth, request.session()?, &user, false).await?;
     let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;
     if panel.auth.verification.is_some() {
         let session = request.session()?;

@@ -57,5 +57,5 @@ mod unreleased;
 mod up;
 
 pub(crate) use doctor::PanelDoctor;
-pub(crate) use prune::{PanelFiles, Prune};
+pub(crate) use prune::PanelFiles;
 pub(crate) use ssr::PanelSsr;

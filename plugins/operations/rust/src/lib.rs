@@ -42,7 +42,7 @@ pub use spatie_schedule_monitor;
 use spatie_schedule_monitor::ScheduleMonitor;
 
 pub use self::batches::{Batch, BatchResource, BatchState, Batches, CancelBatch};
-pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs};
+pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs, RetryJob, RetryJobs};
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
 pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};

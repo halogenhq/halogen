@@ -72,10 +72,8 @@ func (a *Accounts) standsFor(r *web.Request, state accountsession.Impersonation)
 	if can, ok := actor.(accounts.HasImpersonation); !ok || !can.CanImpersonate() {
 		return false, nil
 	}
-	if state.Fingerprint != "" {
-		if same, err := state.IsStillBy(r, actor); err != nil || !same {
-			return false, err
-		}
+	if same, err := state.IsStillBy(r, actor); err != nil || !same {
+		return false, err
 	}
 
 	return a.services.Impersonates(a.users.With(r, actor), state.Panel)
@@ -198,14 +196,6 @@ func (a *Accounts) stop(r *web.Request) *web.Response {
 	state, ok := impersonation(r)
 	if !ok || state.Panel != panel {
 		return web.Abort(404)
-	}
-	// Halogen 0.5.0 started it, which signed no password to compare.
-	if state.Fingerprint == "" {
-		if err := a.endSession(r, state); err != nil {
-			return web.Fail(err)
-		}
-
-		return web.Redirect(urls.To(r, panel))
 	}
 	actor, err := a.users.Find(r, state.Actor)
 	if err != nil {

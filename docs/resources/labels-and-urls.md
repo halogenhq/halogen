@@ -330,7 +330,7 @@ You may set the panel's [language](../panels/languages.md) with :rust[`locale`]:
 
 ### Keeping links stable
 
-Halogen makes a slug from the model's name. For example, `OrderItem` gives `order-items` and `HTTPLog` gives `http-logs`. If you rename the model, the address changes with it.
+Halogen makes a slug from the model's name, with the plural that Laravel's string helpers give. For example, `OrderItem` gives `order-items` and `HTTPLog` gives `http-logs`. If you rename the model, the address changes with it.
 
 To keep an address, set the slug yourself. Use lowercase ASCII letters and digits joined by single hyphens. Halogen refuses a slug that another resource uses, or one it needs itself, such as :rust[`uploads` and `global-search`]:go[`uploads` and `global-search`]:php[`login` and `lang`]. To check the slug of a tenant, use :rust[`tenancy::is_reserved_slug`]:go[`tenancy.IsReservedSlug`]:php[the `ReservedSlug` rule].
 

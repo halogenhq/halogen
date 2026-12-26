@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use laravel::cache::{self, Lock, LockTimeout};
-use laravel::db::{DatabaseError, ErrorKind};
 use laravel::task;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -38,12 +37,7 @@ impl Held {
         let deadline = Instant::now() + wait;
         loop {
             match Self::attempt(lock.clone()).await {
-                // MySQL can refuse the lock's insert with a deadlock while another request releases it: the lock isn't
-                // taken yet, so the wait goes on (U67).
-                Err(error)
-                    if (error.is::<LockTimeout>() || deadlocked(&error))
-                        && Instant::now() + between_attempts <= deadline =>
-                {
+                Err(error) if error.is::<LockTimeout>() && Instant::now() + between_attempts <= deadline => {
                     task::sleep(between_attempts).await;
                 }
                 taken => return taken,
@@ -75,13 +69,6 @@ impl Held {
         drop(self.done);
         self.holder.await?
     }
-}
-
-fn deadlocked(error: &laravel::Error) -> bool {
-    error
-        .downcast_ref::<DatabaseError>()
-        .and_then(DatabaseError::as_server_error)
-        .is_some_and(|server| server.kind == ErrorKind::Deadlock)
 }
 
 #[cfg(test)]

@@ -419,7 +419,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
-          ref: v0.5.0
+          ref: v0.6.0
           path: skeleton
           sparse-checkout: /rustfmt.toml
           sparse-checkout-cone-mode: false

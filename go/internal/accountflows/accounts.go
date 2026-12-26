@@ -17,9 +17,11 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/event"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/str"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 	"golang.org/x/text/unicode/norm"
 
@@ -162,6 +164,30 @@ func (a *Accounts) rateError(r *web.Request, field string, err error) *web.Respo
 	}
 
 	return web.Fail(err)
+}
+
+// LogIn logs in a user who proved who they are with a password, a social
+// account or a sign-up, and returns nil. One with Laravel's own second factor
+// gets the answer that leads to the application's challenge page instead,
+// which leads back to the panel.
+func (a *Accounts) LogIn(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
+	err := a.users.LoginWithTwoFactor(r, user, remember)
+	if err == nil {
+		return nil
+	}
+	page, missing := urls.Route(r, "two-factor.challenge")
+	if !errors.Is(err, auth.ErrTwoFactorRequired) || missing != nil {
+		return web.Fail(err)
+	}
+	intended, _ := r.Session().Pull[string](a.services.Intended)
+	// The key that auth.RedirectIntended reads on the application's page.
+	r.Session().Put("url.intended", cmp.Or(intended, urls.To(r, a.services.Path)))
+	if r.ExpectsJSON() {
+		return web.Fail(err)
+	}
+
+	// The page is none of the panel's, so the browser leaves the panel for it.
+	return inertia.Location(page)
 }
 
 type bucket struct {
