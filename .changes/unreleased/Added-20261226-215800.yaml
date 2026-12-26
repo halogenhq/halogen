@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Rust and Go, the resource generator lists the name of a related record, as PHP''s does. A checkbox whose column is true by default starts checked.'
+time: 2026-12-26T21:58:00.000000+07:00
