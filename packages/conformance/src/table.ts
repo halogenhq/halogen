@@ -196,7 +196,10 @@ export function runTable({ mount }: TableOptions): void {
                 answers(() => ({
                     resource: {
                         ...posts,
-                        infolist: { components: [{ component: 'TextEntry', name: 'body', label: 'Article' }] },
+                        infolist: {
+                            columns: { default: 1 },
+                            components: [{ component: 'TextEntry', name: 'body', label: 'Article' }],
+                        },
                     },
                     record: { id: 2, title: 'Async traits', body: 'The whole draft' },
                     entryUrls: {},
