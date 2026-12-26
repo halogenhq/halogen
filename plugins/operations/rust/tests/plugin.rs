@@ -11,7 +11,7 @@ use halogen::{AbilitySubject, Cluster, Panel, Plugin, Status, any_user};
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
     BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
-    OperationsUser, QueueSizesWidget, RetryRun, WorkflowRunResource, WorkflowRuns,
+    OperationsUser, QueueSizesWidget, RetryJob, RetryJobs, RetryRun, WorkflowRunResource, WorkflowRuns,
 };
 use halogen_react::React;
 use laravel::Application;
@@ -199,8 +199,8 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(Operations::default());
 }
 
-/// The abilities that a roles plugin grants, with the Go module's names and answers. Go lists its retries of a failed
-/// job, a selection of them and a batch's beside them.
+/// The abilities that a roles plugin grants, with the Go module's names and answers. Go lists its retry of a batch
+/// beside them.
 #[laravel::test(app = create)]
 async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_languages(
     _app: Application,
@@ -233,6 +233,8 @@ async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_languages
             "failed-jobs · OperationsPolicy::update: depends on the record",
             "failed-jobs · OperationsPolicy::view: depends on the record",
             "failed-jobs · OperationsPolicy::view_any: allowed",
+            "failed-jobs · RetryJob::authorize: depends on the record",
+            "failed-jobs · RetryJobs::authorize: depends on the record",
             "queues · OperationsPolicy::view_any: allowed",
             "schedule · OperationsPolicy::view_any: allowed",
             "workflow-runs · CancelRun::authorize: depends on the record",
@@ -318,8 +320,7 @@ async fn the_failed_jobs_are_listed_newest_first_without_their_payload(app: Appl
         .await;
     view.assert_ok().assert_dont_see("s3cret");
     view.assert_halogen()
-        .equals("record.error", "The mail server refused the message.")
-        .equals("record.retry", "queue:retry job-2");
+        .equals("record.error", "The mail server refused the message.");
     Ok(())
 }
 
@@ -351,6 +352,86 @@ async fn only_a_user_who_manages_the_work_forgets_a_selection_of_failed_jobs(app
     assert_eq!(db::table("failed_jobs").count().await?, 3);
     forget().acting_as(&ada()).await.assert_redirect();
     assert_eq!(db::table("failed_jobs").count().await?, 1);
+    Ok(())
+}
+
+/// A reminder that used up its tries on `connection`, as a worker leaves it.
+async fn fail_a_reminder(connection: &str) -> laravel::Result<String> {
+    let id = SendReminder.dispatch().await?.expect("the job is queued").to_string();
+    let payload: String = db::table("jobs").value("payload").await?.expect("a payload");
+    db::table("jobs").delete().await?;
+    db::table("failed_jobs")
+        .insert(values! {
+            job_id: id.as_str(),
+            connection: connection,
+            queue: "default",
+            payload: payload,
+            error: "The mail server refused the message.",
+            failed_at: laravel::now().timestamp(),
+        })
+        .await?;
+    Ok(id)
+}
+
+#[laravel::test(app = create_on_the_database_queue)]
+async fn only_a_user_who_manages_the_work_queues_a_failed_job_again(app: Application) -> laravel::Result<()> {
+    let id = fail_a_reminder("database").await?;
+    let retry = || {
+        app.halogen::<Member>()
+            .call_action::<FailedJobResource<Member>, RetryJob<Member>>(&id, ())
+            .from("/admin/failed-jobs")
+            .follow_redirects()
+    };
+    retry().acting_as(&bao()).await.assert_forbidden();
+    assert_eq!(db::table("jobs").count().await?, 0);
+    retry()
+        .acting_as(&ada())
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "The job is queued again.");
+    assert_eq!(db::table("jobs").count().await?, 1);
+    assert_eq!(db::table("failed_jobs").count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test(app = create_on_the_database_queue)]
+async fn a_job_that_cant_be_queued_again_stays(app: Application) -> laravel::Result<()> {
+    let id = fail_a_reminder("gone").await?;
+    app.halogen::<Member>()
+        .call_action::<FailedJobResource<Member>, RetryJob<Member>>(&id, ())
+        .acting_as(&ada())
+        .from("/admin/failed-jobs")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(
+            Status::Danger,
+            "The job wasn't queued again. Another dispatch may hold its unique lock, and the log has the error.",
+        );
+    assert_eq!(db::table("failed_jobs").count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test(app = create_on_the_database_queue)]
+async fn a_selection_of_failed_jobs_is_queued_again_but_for_the_one_that_cant_be(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut ids = Vec::new();
+    for connection in ["database", "gone", "database"] {
+        ids.push(fail_a_reminder(connection).await?);
+    }
+    let retry = || {
+        app.halogen::<Member>()
+            .call_bulk_action::<FailedJobResource<Member>, RetryJobs<Member>>(&ids, ())
+    };
+    retry().acting_as(&bao()).await.assert_redirect();
+    assert_eq!(db::table("failed_jobs").count().await?, 3);
+    retry().acting_as(&ada()).await.assert_redirect();
+    assert_eq!(db::table("jobs").count().await?, 2);
+    assert_eq!(
+        db::table("failed_jobs").pluck::<String>("job_id").await?,
+        [ids[1].as_str()]
+    );
     Ok(())
 }
 

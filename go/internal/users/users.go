@@ -99,7 +99,10 @@ type Users interface {
 	// lasts as long as that of the application's own guard in stack.
 	Session(username string, stack web.Stack) web.Middleware
 	Validate(r *web.Request, login, password string) (auth.Authenticatable, error)
+	// Login asks for nothing more. LoginWithTwoFactor returns
+	// auth.ErrTwoFactorRequired for a user with Laravel's own second factor.
 	Login(r *web.Request, user auth.Authenticatable, remember bool) error
+	LoginWithTwoFactor(r *web.Request, user auth.Authenticatable, remember bool) error
 	// LoginFailed, Registered and EmailVerified return Laravel's events,
 	// which hold a *U, a U and a U.
 	LoginFailed(user auth.Authenticatable, login string) any
@@ -188,6 +191,10 @@ func (of[U]) Validate(r *web.Request, login, password string) (auth.Authenticata
 
 func (of[U]) Login(r *web.Request, user auth.Authenticatable, remember bool) error {
 	return auth.Login(r, As[U](user), remember)
+}
+
+func (of[U]) LoginWithTwoFactor(r *web.Request, user auth.Authenticatable, remember bool) error {
+	return auth.LoginWithTwoFactor(r, As[U](user), remember)
 }
 
 func (of[U]) LoginFailed(user auth.Authenticatable, login string) any {

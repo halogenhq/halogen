@@ -104,7 +104,7 @@ func TestAHookThatNamesNoFieldOfTheFormFails(t *testing.T) {
 }
 
 func TestAHookReadsTheItemsOfARelationship(t *testing.T) {
-	var read []stage
+	var read []*stage
 	probe, j := journeys()
 	bound, err := form.New(
 		form.NewHasManyRepeater(&j.Stages).
@@ -131,7 +131,7 @@ func TestAHookReadsTheItemsOfARelationship(t *testing.T) {
 		if _, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationEdit, state); err != nil {
 			t.Fatal(err)
 		}
-		var stages []stage
+		var stages []*stage
 		if err := json.Unmarshal([]byte(want), &stages); err != nil {
 			t.Fatal(err)
 		}
