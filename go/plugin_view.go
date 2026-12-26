@@ -65,6 +65,9 @@ func (p *Panel[U]) Info() PanelInfo {
 	return p.engine.Info()
 }
 
+// URL returns the panel's address, as make:halogen-user prints it.
+func (p *panel) URL(ctx context.Context) string { return p.canonicalURL(ctx) }
+
 func (p *panel) Info() PanelInfo {
 	info := PanelInfo{
 		ID:        p.id,

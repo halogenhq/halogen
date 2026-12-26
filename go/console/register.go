@@ -154,7 +154,7 @@ func listPanel(c *console.Console, base, module, pkg string) error {
 		return err
 	}
 	if listed {
-		c.Successf("Listed it in Packages in `%s`.", bootstrapFile)
+		c.Successf("Listed it in `%s`.", bootstrapFile)
 	} else {
 		c.Infof("List it with `%s.Panel()` in Packages in `%s`.", pkg, bootstrapFile)
 	}

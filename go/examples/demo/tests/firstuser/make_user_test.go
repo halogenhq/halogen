@@ -52,7 +52,8 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 		t.Error("a user whom no panel lets in was kept")
 	}
 	client.Command("make:halogen-user --name='Linh Tran' --email=linh@theforge.example --password='a long secret' --role=admin --verified").
-		AssertSuccessful()
+		AssertSuccessful().
+		AssertErrorOutputContains("User linh@theforge.example created. Log in at http://localhost/office")
 	linh, err := model.Query[models.User]().WhereEq("email", "linh@theforge.example").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +62,8 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 		t.Errorf("the administrator is %+v", linh)
 	}
 	client.Command("make:halogen-user --name=Minh --email=minh@theforge.example --password='a long secret' --role=viewer --force").
-		AssertSuccessful()
+		AssertSuccessful().
+		AssertErrorOutputMissing("Log in at")
 	if !made("minh@theforge.example") {
 		t.Error("--force made no user")
 	}
@@ -78,4 +80,16 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 	if made("an@theforge.example") || made("An <an@theforge.example>") {
 		t.Error("a user whom the rules refuse was made")
 	}
+}
+
+func TestTheFirstAdministratorWaitsForTheMigrations(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:  bootstrap.Options().Drivers,
+		Packages: []laravel.Package{console.New[models.User]()},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}))
+
+	client.Command("make:halogen-user").
+		AssertExitCode(1).
+		AssertErrorOutputContains("The database has no users table. Run laravel migrate first.").
+		AssertErrorOutputMissing("What is the user's name?")
 }

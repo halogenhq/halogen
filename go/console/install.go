@@ -12,16 +12,18 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/date"
+	"go.laravel.com/schema"
 )
 
 // installCommand is halogen:install, which writes the application's admin panel
-// for its models.User, drawn by the renderer package that --renderer names,
-// and the test that it boots, each once, and with the storage flags each
+// for its models.User, drawn by the renderer that --renderer names or that
+// the user picks, and the test that it boots, each once, and with the storage flags each
 // store of the panel's that keeps its rows in the application's database,
 // with its table's migration: the users' notifications (--notifications),
 // their saved views of the lists (--saved-views), the activity log
@@ -54,11 +56,11 @@ func (*installCommand) Name() string { return "halogen:install" }
 // Description returns the command's summary.
 func (*installCommand) Description() string { return "Create the admin panel" }
 
-// Flags declares --dir, the panel's package directory, --renderer, the
-// import path of the renderer's package, and a flag of each store.
+// Flags declares --dir, the panel's package directory, --renderer, which
+// names the renderer, and a flag of each store.
 func (i *installCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&i.dir, "dir", panelDir, "The panel's package directory, which is also its path")
-	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New a new panel draws with")
+	flags.StringVar(&i.renderer, "renderer", "", rendererUsage)
 	i.stores = map[string]*bool{}
 	for _, store := range stores {
 		if i.stores[store.flag] == nil {
@@ -170,12 +172,10 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	display := filepath.ToSlash(filepath.Join(i.dir, "panel.go"))
 	_, err := os.Stat(filepath.Join(base, i.dir, "panel.go"))
 	hasPanel := err == nil
-	name := path.Base(i.renderer)
-	switch {
-	case i.renderer == "" && !hasPanel:
-		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with: there's no `%s` yet", display)
-	case i.renderer != "" && (!token.IsIdentifier(name) || token.IsKeyword(name)):
-		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with")
+	if i.renderer != "" || !hasPanel {
+		if i.renderer, err = rendererPackage(ctx, c, i.renderer); err != nil {
+			return err
+		}
 	}
 	module, err := modulePath(base)
 	if err != nil {
@@ -201,7 +201,7 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 		"Module":       module,
 		"Imports":      imports,
 		"Renderer":     i.renderer,
-		"RendererName": name,
+		"RendererName": path.Base(i.renderer),
 		"Setters":      setters,
 	}
 	// A flag for a panel that exists writes what the flag adds alone.
@@ -235,7 +235,7 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	}
 	test := filepath.Join(i.dir, "panel_test.go")
 	if err := write(base, test, "panel_test.go.stub", data); err == nil {
-		c.Successf("Created `%s`, whose TestThePanelBoots fails on what would stop the panel from booting.", filepath.ToSlash(test))
+		c.Successf("Test created at `%s`.", filepath.ToSlash(test))
 	} else if !exists(err) {
 		return err
 	}
@@ -254,9 +254,28 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	if err := listPanel(c, base, module, i.dir); err != nil {
 		return err
 	}
-	c.Info("Run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.")
+	steps := []string{"go mod tidy", "laravel migrate", "laravel make:halogen-user", "laravel dev"}
+	if !i.migrates() && hasUsers(ctx) {
+		steps = slices.Delete(steps, 1, 2)
+	}
+	for at, step := range steps {
+		steps[at] = fmt.Sprintf("  %d. %s", at+1, step)
+	}
+	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s/%s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart",
+		strings.Join(steps, "\n"), strings.TrimSuffix(config.From(ctx).App.URL, "/"), i.dir)
 
 	return nil
+}
+
+func (i *installCommand) migrates() bool {
+	return slices.ContainsFunc(stores, i.on)
+}
+
+// Without a database yet, the migrations come first too.
+func hasUsers(ctx context.Context) bool {
+	has, err := schema.HasTable(ctx, "users")
+
+	return err == nil && has
 }
 
 func (i *installCommand) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {

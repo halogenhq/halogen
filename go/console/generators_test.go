@@ -64,8 +64,9 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 	client, base := application(t)
 
 	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
-		AssertErrorOutputContains("Created `admin/panel_test.go`, whose TestThePanelBoots fails on what would stop the panel from booting.").
-		AssertErrorOutputContains("Run `go mod tidy`")
+		AssertErrorOutputContains("Test created at `admin/panel_test.go`.").
+		AssertErrorOutputContains("Your panel is ready. Next:\n\n  1. go mod tidy\n  2. laravel migrate\n  3. laravel make:halogen-user\n  4. laravel dev\n\n" +
+			"Then open http://localhost/admin\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart\n")
 	assertHolds(t, read(t, base, "admin/panel_test.go"),
 		"package admin_test",
 		`"app/admin"`,
@@ -81,6 +82,20 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 	if test := read(t, base, "admin/panel_test.go"); test != "package admin_test\n" {
 		t.Errorf("the panel's test was written again:\n%s", test)
 	}
+}
+
+func TestInstallAsksForTheRendererByItsName(t *testing.T) {
+	for id, name := range map[string]string{"react": "React", "vue": "Vue", "svelte": "Svelte"} {
+		client, base := application(t)
+		client.Command("halogen:install", laraveltest.Answer("Which renderer draws the panel?", name)).AssertSuccessful()
+		client.Command("halogen:install --dir desk --renderer " + id).AssertSuccessful()
+		for _, panel := range []string{"admin/panel.go", "desk/panel.go"} {
+			assertHolds(t, read(t, base, panel), `"halogenhq.dev/halogen/`+id+`"`, "Renderer("+id+".New())")
+		}
+	}
+
+	client, _ := application(t)
+	client.Command("halogen:install --renderer not-a-package").AssertFailed().AssertErrorOutputContains("pass react, vue or svelte, or the import path")
 }
 
 func TestStubsCopiesTheTemplatesThatTheGeneratorsPrefer(t *testing.T) {
@@ -187,7 +202,7 @@ func TestInstallAddsToAPanelThatExistsWithoutItsRenderer(t *testing.T) {
 	client, base := application(t)
 
 	client.Command("halogen:install --imports").AssertFailed().
-		AssertErrorOutputContains("--renderer names the import path of the renderer's package, whose New the panel draws with: there's no `admin/panel.go` yet")
+		AssertErrorOutputContains("name the renderer that draws the panel with --renderer: react, vue or svelte")
 
 	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
 	panel := read(t, base, "admin/panel.go")
@@ -420,7 +435,9 @@ func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {
 	client.Command("make:halogen-panel ContributorPortal --renderer example.com/renderer --force").AssertSuccessful()
 	client.Command("make:halogen-panel Admin --renderer example.com/renderer").AssertFailed().
 		AssertErrorOutputContains("halogen:install writes the admin panel")
-	client.Command("make:halogen-panel Write").AssertFailed().AssertErrorOutputContains("--renderer names the import path")
+	client.Command("make:halogen-panel Write").AssertFailed().AssertErrorOutputContains("with --renderer: react, vue or svelte")
+	client.Command("make:halogen-panel Write --renderer svelte").AssertSuccessful()
+	assertHolds(t, read(t, base, "write/panel.go"), `"halogenhq.dev/halogen/svelte"`, "Renderer(svelte.New())")
 }
 
 func TestLangAddsHalogensMessagesAndKeepsTheTranslations(t *testing.T) {

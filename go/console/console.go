@@ -107,6 +107,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 type panel interface {
 	registry.Panel
 	Info() halogen.PanelInfo
+	URL(ctx context.Context) string
 	Admits(ctx context.Context, user auth.Authenticatable) (bool, error)
 	Checkup(ctx context.Context) (doctor.Report, error)
 	ServerRendering(ctx context.Context) (ssr.Rendering, bool)

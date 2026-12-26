@@ -57,7 +57,7 @@ func TestInstallListsThePanelAndItsMigrationsOnce(t *testing.T) {
 
 	const install = "halogen:install --renderer example.com/renderer --imports"
 	client.Command(install).AssertSuccessful().
-		AssertErrorOutputContains("Listed it in Packages in `bootstrap/app.go`.").
+		AssertErrorOutputContains("Listed it in `bootstrap/app.go`.").
 		AssertErrorOutputMissing("List it with").AssertErrorOutputMissing("to `All`")
 	app, migrations := read(t, base, "bootstrap/app.go"), read(t, base, "database/migrations/migrations.go")
 	want := strings.NewReplacer(
