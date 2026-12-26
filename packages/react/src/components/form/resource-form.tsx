@@ -213,6 +213,22 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sent = processing && autosave !== 'saving' ? sender : null;
     const size = wizard || oneCard ? 'default' : 'lg';
+    const saveButtons = (
+        <SaveButtons
+            store={store}
+            size={size}
+            sent={typeof sent === 'object' ? sent?.name : undefined}
+            disabled={busy}
+            onPress={(button, element) => {
+                setSender(button);
+                store.saveWith(button, {
+                    ...options,
+                    // The form then holds what the button sets, so the button goes.
+                    onSuccess: () => document.activeElement === element && save.current?.focus(),
+                });
+            }}
+        />
+    );
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
@@ -237,20 +253,7 @@ function DraftedForm({
                         {t('resources.form.create_another')}
                     </SubmitButton>
                 )}
-                <SaveButtons
-                    store={store}
-                    size={size}
-                    sent={typeof sent === 'object' ? sent?.name : undefined}
-                    disabled={busy}
-                    onPress={(button, element) => {
-                        setSender(button);
-                        store.saveWith(button, {
-                            ...options,
-                            // The form then holds what the button sets, so the button goes.
-                            onSuccess: () => document.activeElement === element && save.current?.focus(),
-                        });
-                    }}
-                />
+                {saveButtons}
             </>
         );
     const cancel = (
