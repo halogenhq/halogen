@@ -54,6 +54,21 @@ final class ResourceAdditions
      */
     public private(set) array $bulkActions = [];
 
+    /** @internal */
+    public private(set) bool $opensToAi = false;
+
+    /**
+     * Opens the resource to AI, the panel's assistant and the clients of its MCP server: what its own `ai()` declares, a
+     * plugin's offer of writes among it, or its reads when it declares none. `AiAccess::none()` stays closed. Only the
+     * application opens a resource: the panel refuses to serve when a plugin does.
+     */
+    public function openToAi(): self
+    {
+        $this->opensToAi = true;
+
+        return $this;
+    }
+
     /** @param list<Column> $columns To the resource's list and its lenses'. */
     public function addColumns(array $columns): self
     {

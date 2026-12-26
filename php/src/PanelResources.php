@@ -97,7 +97,7 @@ final class PanelResources
             self::nest($resource, $class, $resources);
         }
         foreach ($panel->resources as $class) {
-            $resources[$class]->addUsing($panel->extensions->additions);
+            $resources[$class]->addUsing($panel->extensions->additions, isOfPlugin: isset($panel->plugins->resources[$class]));
         }
         foreach ($resources as $class => $resource) {
             foreach ($resource->resolveLenses() as $lens) {

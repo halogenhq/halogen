@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
+use Halogen\Ai\ProgramOperation;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
@@ -153,6 +154,7 @@ final readonly class ResourceSchema
             infolist: $infolist,
             lens: $resource->lens()->name ?? Absent::Property,
             maxContentWidth: $resource->maxContentWidth() ?? Absent::Property,
+            openToAi: $resource->resolveAi()->opens(ProgramOperation::View) ?: Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
             withoutRecordNavigation: $resource->hasRecordNavigation() && $resource->recordStore() === null ? Absent::Property : true,
         );

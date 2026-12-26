@@ -29,6 +29,7 @@ use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess as OpenedToAi;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
@@ -997,6 +998,35 @@ final class Declarations
             public function hasRecordNavigation(): bool
             {
                 return false;
+            }
+        };
+    }
+
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function open(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+
+            public function ai(Columns $columns): OpenedToAi
+            {
+                return OpenedToAi::read();
             }
         };
     }
