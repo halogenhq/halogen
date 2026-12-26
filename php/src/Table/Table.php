@@ -970,7 +970,7 @@ final class Table
     /** Leaves the rows without a link. Their actions still lead to the record's pages. */
     public function withoutRecordUrl(): self
     {
-        $this->recordUrl = fn (): null => null;
+        $this->recordUrl = static fn (): null => null;
 
         return $this;
     }

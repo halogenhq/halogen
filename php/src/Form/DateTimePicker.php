@@ -41,10 +41,11 @@ final class DateTimePicker extends Field
     /** @var list<string> */
     private array $disabledDates = [];
 
-    // The other end of a range.
-    private ?self $start = null;
+    /** @var Column<Model|Input, DateTimeInterface>|null The other end of a range. */
+    private ?Column $start = null;
 
-    private ?self $end = null;
+    /** @var Column<Model|Input, DateTimeInterface>|null */
+    private ?Column $end = null;
 
     private ?string $timezone = null;
 
@@ -141,25 +142,25 @@ final class DateTimePicker extends Field
      */
     public function after(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::After, fn (int $order): bool => $order > 0);
+        return $this->comparedWith($column, RuleKind::After, static fn (int $order): bool => $order > 0);
     }
 
     /** @param Column<Model|Input, DateTimeInterface> $column */
     public function afterOrEqual(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::AfterOrEqual, fn (int $order): bool => $order >= 0);
+        return $this->comparedWith($column, RuleKind::AfterOrEqual, static fn (int $order): bool => $order >= 0);
     }
 
     /** @param Column<Model|Input, DateTimeInterface> $column */
     public function before(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::Before, fn (int $order): bool => $order < 0);
+        return $this->comparedWith($column, RuleKind::Before, static fn (int $order): bool => $order < 0);
     }
 
     /** @param Column<Model|Input, DateTimeInterface> $column */
     public function beforeOrEqual(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::BeforeOrEqual, fn (int $order): bool => $order <= 0);
+        return $this->comparedWith($column, RuleKind::BeforeOrEqual, static fn (int $order): bool => $order <= 0);
     }
 
     public function prefixIcon(Icon|CustomIcon $icon): self
@@ -240,8 +241,8 @@ final class DateTimePicker extends Field
 
         return [
             ...$rules,
-            ...(blank($value) ? [] : [new RequiredWith($other->attribute())]),
-            ...(is_string($value) && $value !== '' && $compares ? [$this->startsBefore($other, $value)] : []),
+            ...(blank($value) ? [] : [new RequiredWith($form->label($other->name()))]),
+            ...(is_string($value) && $value !== '' && $compares ? [$this->startsBefore($form->label($other->name()), $value)] : []),
         ];
     }
 
@@ -265,11 +266,19 @@ final class DateTimePicker extends Field
         return $this->hasTimezone ? Date::parse($value, 'UTC')->setTimezone($timezone) : Date::parse($value, $timezone);
     }
 
-    /** @internal */
-    public function to(self $end): void
+    /**
+     * @internal
+     *
+     * @param  Column<Model|Input, DateTimeInterface>  $start
+     * @param  Column<Model|Input, DateTimeInterface>  $end
+     * @return array{self, self}
+     */
+    public static function range(Column $start, Column $end): array
     {
-        $this->end = $end;
-        $end->start = $this;
+        [$from, $to] = [new self($start), new self($end)];
+        [$from->end, $to->start] = [$end, $start];
+
+        return [$from, $to];
     }
 
     public function problems(): array
@@ -280,7 +289,7 @@ final class DateTimePicker extends Field
             'picks a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && ! $this->picksTime(),
             'picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.' => $this->timezone !== null && $this->picksTime() && ! $this->hasTimezone,
             'picks a date alone, which has no minutes and no time zone: drop `minutesStep()` and `withoutTimezone()`.' => ! $this->picksTime() && ($this->minutesStep !== null || ! $this->hasTimezone),
-            'ends a range that starts with another kind of moment: give both columns one cast.' => $this->start !== null && $this->start->isDay() !== $this->isDay(),
+            'ends a range that starts with another kind of moment: give both columns one cast.' => $this->start !== null && $this->isDayOf($this->start) !== $this->isDay(),
             ...array_fill_keys($this->stepProblems(), true),
         ]));
     }
@@ -321,6 +330,12 @@ final class DateTimePicker extends Field
         return ModelCast::isDay($this->cast()) || ! $this->hasTime && $this->isInput();
     }
 
+    /** @param Column<Model|Input, DateTimeInterface> $column */
+    private function isDayOf(Column $column): bool
+    {
+        return ModelCast::isDay($column->cast()) || ! $this->hasTime && ($column->isInput || $column->isOfAction());
+    }
+
     private function onWire(CarbonInterface $moment): string
     {
         return match (true) {
@@ -344,7 +359,7 @@ final class DateTimePicker extends Field
      */
     private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self
     {
-        return $this->beside($column, $kind, fn (mixed $own, mixed $other): bool => is_string($own) && is_string($other)
+        return $this->beside($column, $kind, static fn (mixed $own, mixed $other): bool => is_string($own) && is_string($other)
             && strtotime($own) !== false && strtotime($other) !== false
             && ! $holds(Date::parse($own, 'UTC') <=> Date::parse($other, 'UTC')));
     }
@@ -352,15 +367,13 @@ final class DateTimePicker extends Field
     /** @param RuleKind::After|RuleKind::Before $kind */
     private function relativeTo(RelativeDate $date, RuleKind $kind): self
     {
-        $this->addRule(function (string $attribute, mixed $value, Closure $fail) use ($date, $kind): void {
+        return $this->ruleOf(static fn (SubmittedForm $submitted, self $field): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($field, $date, $kind): void {
             assert(is_string($value));
-            $order = $this->order($value, $date);
+            $order = $field->order($value, $date);
             if ($kind === RuleKind::After ? $order <= 0 : $order >= 0) {
-                $fail($this->refusal($kind, ['date' => Catalog::current()->message("validation.relative.{$date->value}")]));
+                $fail($field->refusal($kind, ['date' => Catalog::current()->message("validation.relative.{$date->value}")]));
             }
         });
-
-        return $this;
     }
 
     private function order(string $value, RelativeDate $date): int
@@ -378,7 +391,7 @@ final class DateTimePicker extends Field
     }
 
     /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */
-    private function startsBefore(self $other, string $value): Closure
+    private function startsBefore(string $other, string $value): Closure
     {
         return function (string $attribute, mixed $own, Closure $fail) use ($other, $value): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
@@ -388,7 +401,7 @@ final class DateTimePicker extends Field
             }
             [$start, $end] = $this->start === null ? [$own, $value] : [$value, $own];
             if (Date::parse($end, 'UTC')->lessThan(Date::parse($start, 'UTC'))) {
-                $fail($this->start === null ? 'validation.before_or_equal' : 'validation.after_or_equal')->translate(['date' => $other->attribute()]);
+                $fail($this->start === null ? 'validation.before_or_equal' : 'validation.after_or_equal')->translate(['date' => $other]);
             }
         };
     }
