@@ -427,7 +427,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: 'Archive' });
-        expect(trigger.querySelector('span')?.className).toBe('hidden @md:inline');
+        expect(trigger.querySelector('span')?.className).toContain('hidden @md:inline');
     });
 
     it('shows the label of an action without an icon at every width, with no tooltip to stand for it', () => {

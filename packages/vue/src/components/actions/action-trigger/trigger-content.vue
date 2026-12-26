@@ -16,7 +16,7 @@ defineSlots<{
     <slot v-if="look.iconPosition !== 'after'" name="icon" />
     <span
         v-if="view !== 'iconButton'"
-        :class="cn(look.labeledFrom && $slots.icon ? LABELED_FROM[look.labeledFrom] : undefined)"
+        :class="cn(view === 'button' && 'truncate', look.labeledFrom && $slots.icon && LABELED_FROM[look.labeledFrom])"
         >{{ label }}</span
     >
     <slot v-if="look.iconPosition === 'after'" name="icon" />
