@@ -8,7 +8,7 @@ Build the copies when the frontend changed, build the Forge, or install its pack
 
 | Variable | What it sets |
 |---|---|
-| `HALOGEN_LANGUAGE` | `rust`, the default, `go` or `php`. `forge.ts` gives each its directory, its console, how it's served, its catalogs and the scenarios that it doesn't serve |
+| `HALOGEN_LANGUAGE` | `rust`, the default, `go` or `php`. `forge.ts` gives each its directory, its console, how it's served, its catalogs, and the scenarios and pages that it doesn't have |
 | `FORGE_RENDERER` | `react`, the default, `vue` or `svelte`: what draws the run's Forge, which every Forge reads too. A run has one renderer |
 | `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
 | `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are. It leaves out the Forge of the next section |
@@ -95,7 +95,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 ## Layout and accessibility
 
-- **`reflow.spec.ts`** has a test for each page that the admin reaches, and for each that the editor reaches in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels, and at 320 again after 768. It checks overflow, overlap and clipped labels. `PAGES` names the pages, and a test for each role fails when the panel has a page that it lacks.
+- **`reflow.spec.ts`** has a test for each page that the admin reaches, and for each that the editor reaches in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels, and at 320 again after 768. It checks overflow, overlap and clipped labels. `PAGES` names the pages, and a test for each role fails when the panel has a page that it lacks, or lacks one that `missingPages` of `forge.ts` doesn't list.
 - **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes, with the contrast of boundaries and focus rings that axe has no rule for. A call leaves out a rule only where another check measures it.
 - **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
 - **`csp.spec.ts`** holds the enforced policy.

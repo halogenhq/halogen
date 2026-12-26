@@ -30,7 +30,7 @@ describe('the registry', () => {
         registerHalogenIcon('forge-anvil', anvil);
 
         expect(await registeredComponent('MapPicker')?.()).toEqual({ default: 'component' });
-        expect(registeredPage('Calendar')).toBe(load);
+        expect(await registeredPage('Calendar')?.()).toEqual({ default: 'component' });
         expect(registeredIcon('forge-anvil')).toBe(anvil);
         expect(registeredComponent('Calendar')).toBeUndefined();
         expect(registeredPage('MapPicker')).toBeUndefined();
@@ -199,6 +199,35 @@ describe('a part that failed to load', () => {
         error.mockClear();
         await retryHostPart('Chart', modules);
         expect(error).toHaveBeenCalledOnce();
+        error.mockRestore();
+    });
+
+    it('says nothing on a page that the user leaves, whose imports the browser cancels', async () => {
+        vi.useFakeTimers();
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
+        const cancelled = () => Promise.reject(new TypeError('Importing a module script failed.'));
+        registerHalogenComponent('NextMeetup', cancelled);
+        registerHalogenPage('Timetable', cancelled);
+        registerHalogenEditorExtensions('footnotes', cancelled);
+        registerHalogenElement('Seats', 'forge-seats', cancelled);
+        window.dispatchEvent(new Event('beforeunload'));
+        const failed = vi.fn();
+        const loads = [registeredComponent('NextMeetup'), registeredPage('Timetable')];
+        for (const load of [...loads, registeredEditorExtensions('footnotes')]) void load?.().catch(failed);
+        void defineHalogenElement('Seats');
+        const modules = [{ url: 'data:text/javascript,throw new Error("cancelled")', components: ['Venue'] }];
+        void loadAssetModules(modules);
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(failed).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(hasFailedModule('Venue', modules)).toBe(false);
+
+        // A download leaves the page where it is.
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(failed).toHaveBeenCalledTimes(3);
+        expect(error).toHaveBeenCalledTimes(2);
+        window.dispatchEvent(new Event('pageshow'));
+        vi.useRealTimers();
         error.mockRestore();
     });
 });
