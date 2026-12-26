@@ -26,7 +26,7 @@ export function ChoiceCard({ id, option, description, icon, unavailable, classNa
                         className="mt-0.5 size-4 shrink-0 text-muted-foreground group-data-[disabled=true]/field:opacity-50"
                     />
                 )}
-                <FieldContent>
+                <FieldContent className="wrap-anywhere">
                     <FieldTitle id={titleId(id)}>{option.label}</FieldTitle>
                     {description && <FieldDescription id={descriptionId(id)}>{description}</FieldDescription>}
                 </FieldContent>
