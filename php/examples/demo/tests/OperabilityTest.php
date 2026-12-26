@@ -238,6 +238,8 @@ it('checks what the code declares under debug, whatever its user may see', funct
 });
 
 it('holds the panel of a logged-in editor during a deploy', function () {
+    // The file driver would take down the other parallel workers too.
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
     actAs(Role::Editor);
     artisan('down');
     try {
