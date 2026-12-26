@@ -546,7 +546,7 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 }
 
 func (tableRecords) reach(ctx context.Context, r *resource, keys []string) (map[string]reachedRecord, error) {
-	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.resolved.keyColumn, keys).Get(ctx)
+	found, err := r.underParents(ctx, r.includingTrash(ctx)).WhereIn(r.resolved.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

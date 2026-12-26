@@ -257,7 +257,8 @@ Your team signs in every day, and these entries would hide the others. By defaul
 Someone who opens the page doesn't see every entry:
 
 - For a record, they must be able to list the resource, view that record and [read its history](#deciding-who-can-read-a-records-history).
-- For a deleted record, permission to list the resource is enough.
+- For a record in the trash, the same rules hold.
+- For a record that is deleted for good, permission to list the resource is enough.
 - For a page with a form, they need access to that page.
 
 A login or a [change to an account](#changes-to-an-account) belongs to no record, so everyone who opens the page can read those. Only give the page's ability to people who may.
