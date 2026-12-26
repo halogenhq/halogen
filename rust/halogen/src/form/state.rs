@@ -466,9 +466,7 @@ impl FieldAccess {
             }
             return;
         }
-        let mut change = Map::from_iter([(path.to_owned(), value.take())]);
-        self.unseen().leave_out_of(&mut change);
-        *value = change.remove(path).unwrap_or_default();
+        *value = self.unseen().left_out_of_field(path, value.take());
     }
 }
 
@@ -702,6 +700,18 @@ mod tests {
             object(input),
             &Editor,
         ))
+    }
+
+    #[test]
+    fn a_list_that_a_hook_sets_whole_keeps_out_what_the_user_may_not_see() {
+        let mut access = FieldAccess::hiding_item_fields(&["items"], &[]);
+        let nested = FieldAccess::hiding_item_fields(&["parts"], &["cost"]);
+        access.items.insert("items".to_owned(), nested);
+        let mut value = json!([{ "name": "Lens", "cost": 5 }]);
+
+        access.leave_out_of_change("items.0.parts", &mut value);
+
+        assert_eq!(value, json!([{ "name": "Lens" }]));
     }
 
     #[test]

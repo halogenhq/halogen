@@ -162,6 +162,7 @@ func TestAHookAnswersNoFieldOfAnItemThatTheUserMayNotSee(t *testing.T) {
 	inputs := []bind.Input{
 		{Field: bind.Field{Column: "title"}, StateUpdated: set(map[string]jsontext.Value{
 			"items": jsontext.Value(`[{"price":10,"cost":5}]`), "cost": jsontext.Value(`5`),
+			"items.0.parts": jsontext.Value(`[{"name":"Lens","cost":5}]`),
 		})},
 		{Field: bind.Field{Column: "cost"}, VisibleFor: deny, ReadOnlyOn: []schema.Operation{schema.OperationCreate}},
 		{Field: bind.Field{Column: "items"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
@@ -170,11 +171,15 @@ func TestAHookAnswersNoFieldOfAnItemThatTheUserMayNotSee(t *testing.T) {
 			})},
 			{Field: bind.Field{Column: "price"}},
 			{Field: bind.Field{Column: "cost"}, VisibleFor: deny},
+			{Field: bind.Field{Column: "parts"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+				{Field: bind.Field{Column: "name"}},
+				{Field: bind.Field{Column: "cost"}, VisibleFor: deny},
+			}}}}},
 		}}}}},
 	}
 	state := map[string]jsontext.Value{"items": jsontext.Value(`[{"product":1}]`)}
 	for field, want := range map[string]string{
-		"title":           `{"state":{"items":[{"price":10}]}}`,
+		"title":           `{"state":{"items":[{"price":10}],"items.0.parts":[{"name":"Lens"}]}}`,
 		"items.0.product": `{"state":{"items.0.price":10}}`,
 	} {
 		patch, err := updateState(t.Context(), inputs, schema.OperationCreate, field, state)
