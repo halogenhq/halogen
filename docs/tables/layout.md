@@ -257,7 +257,7 @@ You may explain what belongs in the list using :rust[`empty_state_heading`, `emp
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/empty-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
-When a search or a filter finds nothing, Halogen shows a different message and a button to clear them.
+When a search or a filter finds nothing, Halogen shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values) shows the empty table's own words until someone searches or changes a filter.
 
 ### Offering an action
 

@@ -13,6 +13,7 @@ use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SharedPanel;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -105,12 +106,14 @@ final class ActivityListing
         [$rows, $links] = $this->rows($query, $asked->search, $page, $perPage);
         $kept = $request->query->all();
         unset($kept['page']);
+        $icons = IconDrawings::in(array_map(fn (ResourceRecord $row): mixed => $row->attributes['entry'], $rows));
         $records = (new Paginator($rows, $perPage, $page, ['path' => $request->url()]))->appends($kept);
 
         return [
             'resource' => $this->schema->of($resource, $this->access->form($resource, [], null), $table),
             'records' => $records,
             'recordUrls' => new Map($links),
+            ...($icons === null ? [] : ['recordIconNodes' => $icons]),
             'query' => $asked->toSchema(),
             'can' => new Map,
         ];

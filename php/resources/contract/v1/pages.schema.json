@@ -203,6 +203,10 @@
                             "$ref": "./query.schema.json#/$defs/TableQuery",
                             "description": "The table's search, sort, filters and page."
                         },
+                        "recordIconNodes": {
+                            "$ref": "./icons.schema.json#/$defs/IconNodes",
+                            "description": "The drawings of the icons that the fields of the entries' changes name."
+                        },
                         "recordUrls": {
                             "$ref": "./records.schema.json#/$defs/RecordUrls",
                             "description": "Where each entry's row leads: its record's View page, or nowhere."

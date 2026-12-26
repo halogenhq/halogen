@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Filter, Table, TableQuery } from './contract.gen';
 import {
+    isNarrowed,
     listParams,
     listsTableOrder,
     namespaced,
@@ -90,6 +91,38 @@ describe('table query', () => {
         expect(withoutNamespace('https://example.com/admin/users/1/edit?posts[page]=2', 'posts')).toBe(
             '/admin/users/1/edit',
         );
+    });
+});
+
+describe('isNarrowed', () => {
+    const filtered = {
+        ...table,
+        filters: [
+            { name: 'logins', default: '0' },
+            { name: 'status', default: ['pending', 'processing'] },
+            { name: 'event' },
+        ] as unknown as Filter[],
+    };
+    const opened = { logins: '0', status: ['pending', 'processing'] };
+
+    it('is no list as it opens, with its filters at their defaults, nor one whose filters the user cleared', () => {
+        expect(isNarrowed(query, table)).toBe(false);
+        expect(isNarrowed({ ...query, search: ' ', filters: opened }, filtered)).toBe(false);
+        expect(isNarrowed({ ...query, filters: { logins: '0' } }, filtered)).toBe(false);
+        expect(isNarrowed(query, filtered)).toBe(false);
+    });
+
+    it('is one that the user searched, or filtered by another value', () => {
+        const changes: Partial<TableQuery>[] = [
+            { search: 'rust' },
+            { searchColumns: { name: 'rust' } },
+            { filters: { ...opened, logins: '1' } },
+            { filters: { ...opened, status: ['pending'] } },
+            { filters: { ...opened, event: 'updated' } },
+        ];
+        for (const changed of changes) {
+            expect(isNarrowed({ ...query, filters: opened, ...changed }, filtered), JSON.stringify(changed)).toBe(true);
+        }
     });
 });
 

@@ -509,6 +509,9 @@ pub struct ActivityIndexProps {
     /// Where each entry's row leads: its record's View page, or nowhere.
     #[serde(default)]
     pub record_urls: RecordUrls,
+    /// The drawings of the icons that the fields of the entries' changes name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
     /// The table's search, sort, filters and page.
     #[serde(default)]
     pub query: TableQuery,

@@ -20,6 +20,7 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isNarrowed,
     isSelecting,
     listsTableOrder,
     opensDefaultView,
@@ -287,13 +288,7 @@ function clearSelection(fromBar: boolean) {
 }
 useClearOnEscape(list, showsBar, () => clearSelection(!!place.value?.contains(document.activeElement)));
 
-const narrowed = computed(
-    () =>
-        toolbar.value &&
-        (!!props.query.search ||
-            Object.keys(props.query.searchColumns).length > 0 ||
-            Object.keys(props.query.filters).length > 0),
-);
+const narrowed = computed(() => toolbar.value && isNarrowed(props.query, schema.value));
 const shown = computed(() => shownTab(schema.value, props.query));
 const emptyTab = computed(() =>
     shown.value === shownTab(schema.value, { ...props.query, tab: null })
