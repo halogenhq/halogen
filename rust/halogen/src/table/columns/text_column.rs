@@ -23,6 +23,7 @@ use crate::schema::{
     SummaryKind, TextSize, ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
+use laravel::model::Ordered;
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -36,9 +37,10 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 /// - [`Related`]: a column of the record that a relation relates, as in
 ///   [`relationship`](TextColumn::relationship);
 /// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
-/// - [`Aggregated`]: whether a relation relates any record, or the sum or average of a column of
-///   those it relates, as in [`exists`](TextColumn::exists), [`sum`](TextColumn::sum) and
-///   [`avg`](TextColumn::avg), which the table can neither sort nor search;
+/// - [`Aggregated`]: whether a relation relates any record, or the sum, average, largest or smallest
+///   value of a column of those it relates, as in [`exists`](TextColumn::exists),
+///   [`sum`](TextColumn::sum), [`avg`](TextColumn::avg), [`max`](TextColumn::max) and
+///   [`min`](TextColumn::min), which the table can neither sort nor search;
 /// - [`Joined`]: a column of the join row that links each record to a relation manager's owner, as
 ///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
@@ -51,6 +53,7 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 /// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
 /// TextColumn::count(Post::comments).sortable()
 /// TextColumn::sum(Post::comments, Comment::votes)
+/// TextColumn::max(Post::comments, Comment::created_at).date()
 /// TextColumn::join_row(Beat::since).date()
 /// ```
 ///
@@ -116,7 +119,7 @@ pub enum Related {}
 pub enum Counted {}
 
 /// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of whether there are related
-/// records, or a [`TextColumn`] of the sum or average of their column.
+/// records, or a [`TextColumn`] of the sum, average, largest or smallest value of their column.
 #[derive(Debug)]
 pub enum Aggregated {}
 
@@ -529,6 +532,34 @@ impl<M> TextColumn<M, Option<f64>, Aggregated> {
         C::Value: Numeric,
     {
         Self::of_relation::<R>(RelationValue::Avg(column.name()))
+    }
+}
+
+impl<M, V> TextColumn<M, Option<V>, Aggregated> {
+    /// Shows the largest value of `column` over the records that `relation` relates to each
+    /// record, as in `TextColumn::max(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn max<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Max(column.name()))
+    }
+
+    /// Shows the smallest value of `column` over the records that `relation` relates to each
+    /// record, as in `TextColumn::min(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn min<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Min(column.name()))
     }
 }
 
@@ -1657,13 +1688,15 @@ mod tests {
         assert_eq!(TextColumn::new(Post::TITLE).spec.state(&record(&Post)), None);
     }
 
-    fn relation_keys() -> [RelationKey; 5] {
+    fn relation_keys() -> [RelationKey; 7] {
         [
             RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),
             RelationKey::new(Post::comments, RelationValue::Count, "comments_count"),
             RelationKey::new(Post::comments, RelationValue::Exists, "comments_exists"),
             RelationKey::new(Post::comments, RelationValue::Sum("votes"), "comments_sum_votes"),
             RelationKey::new(Post::comments, RelationValue::Avg("rating"), "comments_avg_rating"),
+            RelationKey::new(Post::comments, RelationValue::Max("rating"), "comments_max_rating"),
+            RelationKey::new(Post::comments, RelationValue::Min("votes"), "comments_min_votes"),
         ]
     }
 
@@ -1679,6 +1712,8 @@ mod tests {
             TextColumn::exists(Post::comments),
             TextColumn::sum(Post::comments, Comment::VOTES).numeric(0),
             TextColumn::avg(Post::comments, Comment::RATING),
+            TextColumn::max(Post::comments, Comment::RATING).numeric(1),
+            TextColumn::min(Post::comments, Comment::VOTES),
         ));
         let schema = serde_json::to_value(table.to_schema()).unwrap();
         let names: Vec<_> = schema["columns"]
@@ -1696,6 +1731,8 @@ mod tests {
                 (json!("comments_exists"), json!("Comments exists")),
                 (json!("comments_sum_votes"), json!("Comments sum votes")),
                 (json!("comments_avg_rating"), json!("Comments avg rating")),
+                (json!("comments_max_rating"), json!("Comments max rating")),
+                (json!("comments_min_votes"), json!("Comments min votes")),
             ]
         );
         assert_eq!(table.spec.searchable_columns(), ["title", "user__name"]);
@@ -1703,7 +1740,7 @@ mod tests {
         let aligned: Vec<_> = (0..names.len())
             .filter(|&at| schema["columns"][at]["alignment"] == json!("end"))
             .collect();
-        assert_eq!(aligned, [2, 4, 5]);
+        assert_eq!(aligned, [2, 4, 5, 6]);
     }
 
     #[test]

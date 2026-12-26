@@ -80,6 +80,6 @@
         {:else}
             <CardPlaces {columns} {linkColumn} state={row} {isBrief} />
         {/if}
+        <RowExpansionPanel />
     </ItemContent>
-    <RowExpansionPanel />
 </CardBox>

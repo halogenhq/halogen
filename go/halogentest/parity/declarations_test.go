@@ -86,6 +86,8 @@ type post struct {
 	AuthorCount  *int64 `json:"author_count,omitzero" model:"count"`
 	AuthorSumID  *int64 `json:"author_sum_id,omitzero" model:"sum=author.id"`
 	AuthorExists *bool  `json:"author_exists,omitzero" model:"exists=author"`
+	// The last comment's date, which a column of a maximum shows.
+	CommentsMaxCreatedAt *time.Time `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
 }
 
 type comment struct {

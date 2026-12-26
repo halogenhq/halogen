@@ -542,6 +542,11 @@
                                                             "$etc": true
                                                         },
                                                         {
+                                                            "name": "comments_max_created_at",
+                                                            "component": "TextEntry",
+                                                            "$etc": true
+                                                        },
+                                                        {
                                                             "name": "created_at",
                                                             "component": "TextEntry",
                                                             "$etc": true

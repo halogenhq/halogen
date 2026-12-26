@@ -718,6 +718,7 @@ var scenes = map[string]func() resource{
 	"tables/relationship-columns/4":                             productTable(relationshipcolumns.EverSoldTable),
 	"tables/relationship-columns/5":                             customerTable(relationshipcolumns.SpentTable),
 	"tables/relationship-columns/6":                             customerTable(relationshipcolumns.AverageOrderTable),
+	"tables/relationship-columns/max":                           customerTable(relationshipcolumns.OrderDatesTable),
 	"tables/text-column/1":                                      func() resource { return textcolumn.Orders() },
 	"tables/text-column/5":                                      customerTable(textcolumn.FindNames),
 	"tables/text-column/avatar":                                 customerTable(textcolumn.People),

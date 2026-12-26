@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"time"
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -88,6 +89,9 @@ func postInfolist(p *models.Post) *entries.Infolist {
 					ColumnSpanFull(),
 				entries.NewTextEntry(&p.ReadingTime).Numeric(0).Suffix(" min").Placeholder("Not timed"),
 				entries.NewComputedTextEntry("word_count", words).Label("Words").Tooltip("Counted from the content"),
+				// Whether readers still talk about it, which the Comments section doesn't single out.
+				entries.NewMaxTextEntry(&p.Comments, func(c *models.Comment) *time.Time { return &c.CreatedAt }).
+					Label("Last comment").Since().Placeholder("No comments yet"),
 				entries.NewTextEntry(&p.CreatedAt).Label("Created").Since(),
 				entries.NewTextEntry(&p.UpdatedAt).Label("Updated").DateTime(),
 			),

@@ -360,11 +360,23 @@ final readonly class RecordValues
     {
         return match (true) {
             $source instanceof RelatedColumn => $this->ofRelated($record, $source),
-            $source instanceof Aggregate => $source->read($record),
+            $source instanceof Aggregate => $this->ofAggregate($record, $source),
             // What `RelatedTrends` loaded.
             $source instanceof RelatedTrend => $record->getAttribute($source->name()),
             default => $this->computed(($source->state)($record)),
         };
+    }
+
+    // The related model's casts read the value that the database picked of its column.
+    private function ofAggregate(Model $record, Aggregate $aggregate): mixed
+    {
+        $column = $aggregate->picked();
+        if ($column === null) {
+            return $aggregate->read($record);
+        }
+        $related = $column->holder()->newInstance()->setRawAttributes([$column->name() => $aggregate->read($record)]);
+
+        return $this->attributes($related, [$column->name()])[$column->name()] ?? null;
     }
 
     /** @param RelatedColumn<*, mixed> $column */

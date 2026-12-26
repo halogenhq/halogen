@@ -97,6 +97,8 @@ impl Column {
             RelationValue::Column(name)
             | RelationValue::Sum(name)
             | RelationValue::Avg(name)
+            | RelationValue::Max(name)
+            | RelationValue::Min(name)
             | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",

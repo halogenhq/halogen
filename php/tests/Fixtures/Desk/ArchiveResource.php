@@ -58,6 +58,8 @@ final class ArchiveResource extends Resource
             TextColumn::count($post->comments)->sortable(),
             TextColumn::sum($post->comments->id),
             TextColumn::avg($post->comments->id),
+            TextColumn::max($post->comments->created_at)->dateTime(),
+            TextColumn::min($post->comments->id),
             IconColumn::exists($post->comments),
             ImageColumn::relationship($post->author->email)->decorative(),
         ])

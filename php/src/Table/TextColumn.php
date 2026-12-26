@@ -143,6 +143,18 @@ final class TextColumn extends Column
         return new self(new Aggregate(AggregateFunction::Avg, $column));
     }
 
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function max(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Max, $column));
+    }
+
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function min(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Min, $column));
+    }
+
     public function wrap(): self
     {
         $this->wraps = true;
@@ -282,7 +294,7 @@ final class TextColumn extends Column
         if ($this->isTranslatable) {
             return [ValueKind::Json];
         }
-        if ($this->column instanceof Aggregate) {
+        if ($this->column instanceof Aggregate && $this->column->picked() === null) {
             return [ValueKind::Number];
         }
         if ($this->rendersHtml()) {
@@ -318,7 +330,8 @@ final class TextColumn extends Column
     public function toSchema(CardRole|Absent $card): Schema
     {
         // Digits line up at the end.
-        $this->alignment ??= $this->numeric === null && ! $this->column instanceof Aggregate ? null : Alignment::End;
+        $isNumber = $this->numeric !== null || $this->column instanceof Aggregate && $this->column->picked() === null;
+        $this->alignment ??= $isNumber ? Alignment::End : null;
 
         return new Schema(
             $this->base($card),

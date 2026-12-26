@@ -673,6 +673,7 @@ final class Declarations
                     TextColumn::relationship($post->author->name)->avatar()->sortable()->searchable(),
                     TextColumn::count($post->author)->label('Authors'),
                     TextColumn::sum($post->author->id)->label('Author ids'),
+                    TextColumn::max($post->comments->created_at)->label('Last comment')->date(),
                 ]),
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title)->toggleable()->width('40%'),
