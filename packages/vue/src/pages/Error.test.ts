@@ -21,7 +21,12 @@ const drafts: NavigationGroup[] = [
     { items: [{ label: 'My drafts', url: '/write/forge/drafts', activePattern: '/write/forge/drafts*' }] },
 ];
 
-async function renderError(panel: Record<string, unknown>, user: object | null, error = { status: 404, message: '' }) {
+async function renderError(
+    panel: Record<string, unknown>,
+    user: object | null,
+    error = { status: 404, message: '' },
+    denial?: object,
+) {
     const props = {
         panel: {
             path: '/admin',
@@ -34,7 +39,10 @@ async function renderError(panel: Record<string, unknown>, user: object | null, 
         auth: { user },
     };
     showPage('/admin/missing', props);
-    return { ...(await render(() => h(ErrorPage, { error }))), layout: errorLayout({ ...props, error } as never) };
+    return {
+        ...(await render(() => h(ErrorPage, { error, denial }))),
+        layout: errorLayout({ ...props, error, denial } as never),
+    };
 }
 
 describe('the error page', () => {
@@ -66,6 +74,7 @@ describe('the error page', () => {
     });
 
     it('leads to the root of a host that the panel serves whole', async () => {
+        window.history.replaceState(null, '', '/missing');
         await renderError({ path: '' }, { id: 1, name: 'Ada' });
         expect(screen.getByRole('link', { name: 'Go to Dashboard' }).getAttribute('href')).toBe('/');
     });
@@ -83,6 +92,23 @@ describe('the error page', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
         expect(screen.getByText('The link expired.').tagName).toBe('P');
         expect(container.querySelector('main')?.classList).toContain('text-center');
+    });
+
+    it('sets the policy that refused as code in the header, which the server names in debug', async () => {
+        const error = { status: 403, message: 'This action is unauthorized.' };
+        const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };
+        const { layout } = await renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error, denial);
+        const { container } = await render(() => h('p', [layout.description]));
+        expect(container.textContent).toBe('Products is hidden from you. ProductPolicy::view_any refuses it.');
+        expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it('fills the button that leads to a page that works, and outlines the other', async () => {
+        await renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, { status: 500, message: '' });
+        const ways = [screen.getByRole('link', { name: 'Go to Dashboard' }), screen.getByRole('button')];
+        expect(ways[1].textContent?.trim()).toBe('Try again');
+        expect(ways[0].compareDocumentPosition(ways[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(ways[0].className).not.toBe(ways[1].className);
     });
 
     it('offers a guest the login', async () => {

@@ -557,10 +557,23 @@ type EmailAuthenticationState struct {
 	IsEnabled bool `json:"isEnabled"`
 }
 
+// ErrorDenial is the check that refused a resource's page.
+type ErrorDenial struct {
+	// Label is what the policy hides, such as `Products`. Absent unless it refuses the resource's list, and so
+	// all of it.
+	Label *string `json:"label,omitzero"`
+	// PolicyMethod is the policy's method that refused, as the language writes it, such as
+	// `ProductPolicy::view_any`. Absent when no policy answers for the resource's model, which lets nobody in.
+	PolicyMethod *string `json:"policyMethod,omitzero"`
+}
+
 // ErrorProps is the props of the page of a visit that failed, `Halogen/Error`.
 type ErrorProps struct {
 	SharedProps
 
+	// Denial is what refused a resource's page, for the developer: only on a `403`, and only while the
+	// application runs in its framework's debug mode. Absent everywhere else.
+	Denial *ErrorDenial `json:"denial,omitzero"`
 	// Error is the failure.
 	Error PageError `json:"error"`
 }

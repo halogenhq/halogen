@@ -6,6 +6,7 @@ use std::fmt;
 
 use laravel::auth::{Ability, Access};
 
+use crate::errors::note_refusal;
 use crate::http::user_decisions::{decided_by, decided_once};
 use crate::macro_support::hooked;
 use crate::resource::decisions::decided_at;
@@ -127,6 +128,16 @@ impl<U> fmt::Debug for Policy<U> {
     }
 }
 
+fn noted(ability: PolicyAbility, check: BoxFuture<'_, Access>) -> BoxFuture<'_, Access> {
+    Box::pin(async move {
+        let access = check.await?;
+        if !access.allowed() {
+            note_refusal(ability);
+        }
+        Ok(access)
+    })
+}
+
 impl<U: PanelUser> Policy<U> {
     /// What the policy says of `user` in `method`, which the resource requires.
     fn required<'a>(&self, method: UserMethod, user: Option<&'a U>) -> BoxFuture<'a, Access> {
@@ -144,7 +155,7 @@ impl<U: PanelUser> Policy<U> {
         check: BoxFuture<'a, Access>,
     ) -> BoxFuture<'a, Access> {
         let ability = self.ability(method);
-        let check = hooked(Some(ability), user, check);
+        let check = hooked(Some(ability), user, noted(ability, check));
         if method == UserMethod::Import {
             return Box::pin(decided_once(self.resource, method.name(), user, check));
         }
@@ -235,7 +246,8 @@ impl<U: PanelUser> Policy<U> {
                 RecordAbility::ForceDelete => RecordMethod::ForceDelete,
             };
             let check = (self.ask_of)(method, user, record)?.unwrap_or_else(|| answer(Access::from(false)));
-            hooked(Some(self.ability_of(method)), user, check).await
+            let ability = self.ability_of(method);
+            hooked(Some(ability), user, noted(ability, check)).await
         };
         decided_at(self.resource, user, record, ability, ask).await
     }

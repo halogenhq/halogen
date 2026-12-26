@@ -1,32 +1,18 @@
 <script module lang="ts">
-    import {
-        describeError,
-        errorDescription,
-        translator,
-        type ErrorProps,
-        type SharedProps,
-        type Translator,
-    } from '@halogenhq/core';
-    import { parentItem } from '@/lib/error-place';
+    import { translator, type ErrorProps, type SharedProps } from '@halogenhq/core';
+    import { errorParts, errorTitle, parentItem, type FailedPage } from '@halogenhq/core/error-page';
     import type { LayoutProps } from '@/types';
 
-    type Props = Omit<ErrorProps, keyof SharedProps> & {
-        // What the page says in place of its status's message, as for a host's page that doesn't render.
-        description?: string;
-        // A page whose code failed to load says so in place of its status, and offers to load it again.
-        loadFailed?: boolean;
-    };
-
-    const titleOf = (t: Translator, { error, loadFailed }: Props) =>
-        loadFailed ? t('errors.load_failed') : describeError(t, error.status).title;
+    type Props = Omit<ErrorProps, keyof SharedProps> & FailedPage;
 
     export const layout = (props: Props & SharedProps): LayoutProps => {
         const t = translator(props);
-        const title = titleOf(t, props);
-        const item = parentItem(props.panel);
+        const title = errorTitle(t, props);
+        const item = parentItem(props);
+        const parts = errorParts(t, props);
         return {
             title,
-            description: props.description ?? errorDescription(t, props.error),
+            description: parts.length === 1 ? parts[0].text : refusal,
             breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }],
         };
     };
@@ -34,24 +20,30 @@
 
 <script lang="ts">
     import { isMember } from '@halogenhq/core';
+    import { waysOn } from '@halogenhq/core/error-page';
     import { usePage } from '@inertiajs/svelte';
     import ErrorActions from '@/components/error-actions.svelte';
+    import ErrorText from '@/components/error-text.svelte';
     import { useTranslator } from '@/lib/i18n';
 
     // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
-    let { error, description, loadFailed }: Props = $props();
+    let { error, denial, description, loadFailed }: Props = $props();
     const page = usePage<Partial<SharedProps>>();
     const t = useTranslator();
-    const title = $derived(titleOf(t, { error, loadFailed }));
+    const failed = $derived({ error, denial, description, loadFailed });
+    const title = $derived(errorTitle(t, failed));
     const member = $derived(isMember(page.props));
+    const ways = $derived(waysOn(page.props, t, failed));
 </script>
+
+{#snippet refusal()}<ErrorText />{/snippet}
 
 <svelte:head>
     {#if !member}<title>{title}</title>{/if}
 </svelte:head>
 
 {#if member}
-    <ErrorActions isMember {loadFailed} />
+    <ErrorActions {ways} />
 {:else}
     <main
         data-halogen-density={page.props.panel?.density}
@@ -60,8 +52,8 @@
         <div class="flex max-w-md flex-col items-center gap-1">
             {#if !loadFailed}<p class="text-sm font-medium text-muted-foreground">{error.status}</p>{/if}
             <h1 class="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p class="mt-1 text-sm text-pretty text-muted-foreground">{description ?? errorDescription(t, error)}</p>
+            <p class="mt-1 text-sm text-pretty text-muted-foreground"><ErrorText {failed} /></p>
         </div>
-        <ErrorActions isMember={false} {loadFailed} />
+        <ErrorActions {ways} class="justify-center" />
     </main>
 {/if}

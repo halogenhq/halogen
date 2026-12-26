@@ -12,7 +12,7 @@ use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
-use crate::errors::debug_detail;
+use crate::errors::{debug_detail, is_refused_by_policy};
 use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
@@ -260,9 +260,31 @@ async fn authorize_list<U: PanelUser>(
     row: Option<&str>,
 ) -> laravel::Result<()> {
     if !resource.authorization().can_view_any(Some(user)).await? {
-        records(resource, Some(user), query, row).await?;
+        records(resource, Some(user), query, row)
+            .await
+            .map_err(|denial| naming_refusal(&**resource, "view_any", denial))?;
     }
     Ok(())
+}
+
+// The error page names the policy's `method` where that refused, which debug alone notes.
+fn naming_refusal<U: PanelUser>(resource: &dyn Resource<U>, method: &str, denial: laravel::Error) -> laravel::Error {
+    let refused = resource
+        .authorization()
+        .abilities()
+        .into_iter()
+        .find(|ability| ability.method() == method && is_refused_by_policy(*ability));
+    let Some(ability) = refused.filter(|_| denial.status() == StatusCode::FORBIDDEN) else {
+        return denial;
+    };
+    let named = schema::props::ErrorDenial {
+        label: (method == "view_any").then(|| resource.navigation().navigation_label()),
+        policy_method: Some(ability.name()),
+    };
+    match inertia::share("denial", named) {
+        Ok(()) => denial,
+        Err(error) => error,
+    }
 }
 
 async fn guest_list<U: PanelUser>(
@@ -672,7 +694,7 @@ async fn create_page<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     if !resource.authorization().can_create(&user).await? {
-        return Err(laravel::abort(403));
+        return Err(naming_refusal(&*resource, "create", laravel::abort(403)));
     }
     render_hook::enter_resource(PageComponent::ResourcesCreate, &*resource, None);
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
@@ -797,7 +819,16 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let record = resource
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
-        .await?;
+        .await
+        .map_err(|denial| {
+            // `update` stands for a `view` that the policy lacks.
+            let has_view = resource
+                .authorization()
+                .abilities()
+                .iter()
+                .any(|ability| ability.method() == "view");
+            naming_refusal(&**resource, if has_view { "view" } else { "update" }, denial)
+        })?;
     let page = boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::View)).await?;
     Ok(page.into_response())
 }
@@ -930,7 +961,11 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     if !resource.authorization().has_edit_page() {
         return Err(laravel::abort(404));
     }
-    let record = resource.reads().edit_record(&user, &key).await?;
+    let record = resource
+        .reads()
+        .edit_record(&user, &key)
+        .await
+        .map_err(|denial| naming_refusal(&**resource, "update", denial))?;
     boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::Edit)).await
 }
 

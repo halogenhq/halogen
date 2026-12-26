@@ -2,6 +2,7 @@
 import type { NavigationGroup } from '@halogenhq/core';
 import { cleanup, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import ContentPart from '@/components/content.svelte';
 import ErrorPage, { layout } from '@/pages/Error.svelte';
 import { english } from '@/test/catalog';
 import { page } from '@/test/page.svelte';
@@ -11,7 +12,7 @@ const drafts: NavigationGroup[] = [
     { items: [{ label: 'My drafts', url: '/write/forge/drafts', activePattern: '/write/forge/drafts*' }] },
 ];
 
-function renderError(panel: object, user: object | null, error = { status: 404, message: '' }) {
+function renderError(panel: object, user: object | null, error = { status: 404, message: '' }, denial?: object) {
     Object.assign(page.props, {
         panel: {
             path: '/admin',
@@ -22,8 +23,10 @@ function renderError(panel: object, user: object | null, error = { status: 404, 
             ...panel,
         },
         auth: { user },
+        error,
+        denial,
     });
-    return { ...render(ErrorPage, { error }), layout: layout({ ...page.props, error } as never) };
+    return { ...render(ErrorPage, { error, denial }), layout: layout({ ...page.props } as never) };
 }
 
 const linkTo = (name: string) => new URL(screen.getByRole<HTMLAnchorElement>('link', { name }).href).pathname;
@@ -54,6 +57,7 @@ describe('the error page', () => {
     });
 
     it('leads to the root of a host that the panel serves whole', () => {
+        window.history.replaceState(null, '', '/missing');
         renderError({ path: '' }, { id: 1, name: 'Ada' });
         expect(linkTo('Go to Dashboard')).toBe('/');
     });
@@ -63,6 +67,23 @@ describe('the error page', () => {
         const { container, layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error);
         expect(layout).toMatchObject({ title: 'No access', description: 'Only editors publish posts.' });
         expect(container.textContent.trim()).toBe('Go to Dashboard');
+    });
+
+    it('sets the policy that refused as code in the header, which the server names in debug', () => {
+        const error = { status: 403, message: 'This action is unauthorized.' };
+        const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };
+        const { layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error, denial);
+        const { container } = render(ContentPart, { of: layout.description });
+        expect(container.textContent.trim()).toBe('Products is hidden from you. ProductPolicy::view_any refuses it.');
+        expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it('fills the button that leads to a page that works, and outlines the other', () => {
+        renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, { status: 500, message: '' });
+        const ways = [screen.getByRole('link', { name: 'Go to Dashboard' }), screen.getByRole('button')];
+        expect(ways[1].textContent?.trim()).toBe('Try again');
+        expect(ways[0].compareDocumentPosition(ways[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(ways[0].className).not.toBe(ways[1].className);
     });
 
     it("says a guest's message on a page of its own, and offers the login", () => {

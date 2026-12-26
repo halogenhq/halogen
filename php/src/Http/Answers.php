@@ -38,10 +38,14 @@ final class Answers
     /** @var array<string, bool> By tenant. */
     private array $areSubscribed = [];
 
+    /** @var WeakMap<Response, array{string, class-string<Model>}> The ability and the model of what the gate refused. */
+    private WeakMap $refusals;
+
     /** @param bool $isHooked Whether the panel's `authorizeUsing()` answers before the gate. */
     public function __construct(private readonly Gate $gate, private readonly CurrentTenant $tenant, private readonly AbilityNames $names, private readonly bool $isHooked = true)
     {
         $this->ofRecords = new WeakMap;
+        $this->refusals = new WeakMap;
     }
 
     public function begin(bool $isRead): void
@@ -116,7 +120,7 @@ final class Answers
             return match ($granted) {
                 true => Response::allow(),
                 false => Response::deny(),
-                null => ($user === null ? $this->gate : $this->gate->forUser($user))->inspect($ability, $subject),
+                null => $this->ofGate(($user === null ? $this->gate : $this->gate->forUser($user))->inspect($ability, $subject), $ability, $subject),
             };
         };
         if ($this->kept === null) {
@@ -131,6 +135,27 @@ final class Answers
         $this->ofRecords[$subject] = $answers;
 
         return $answers[$key];
+    }
+
+    /** @param Model|class-string|array{} $subject */
+    private function ofGate(Response $answer, string $ability, Model|string|array $subject): Response
+    {
+        $model = $subject instanceof Model ? $subject::class : $subject;
+        if ($answer->denied() && is_string($model) && is_a($model, Model::class, true)) {
+            $this->refusals[$answer] = [$ability, $model];
+        }
+
+        return $answer;
+    }
+
+    /**
+     * What the gate refused with that answer, null for one that the panel's `authorizeUsing()` or the panel itself gave.
+     *
+     * @return array{string, class-string<Model>}|null
+     */
+    public function refusal(Response $answer): ?array
+    {
+        return $this->refusals[$answer] ?? null;
     }
 
     private function keyOf(string $ability, ?Authenticatable $user): string

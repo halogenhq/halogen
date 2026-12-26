@@ -133,3 +133,23 @@ it('refuses two checks of one name', function () {
 
     expect($problems)->toBe([PostPolicy::class.'::viewAny() and '.RivalPolicy::class.'::viewAny() are two checks of the panel with one name, [PostPolicy::view_any]. Rename one, so that a role can hold it alone.']);
 });
+
+describe('the error page of a refusal', function () {
+    $denialAt = fn (string $path): ?array => ($denial = data_get(pageOf(get($path)->assertForbidden()), 'props.denial')) === null ? null : (array) $denial;
+
+    it('names the policy that refused in debug, and nothing of it otherwise', function (bool $isDebug) use ($denialAt) {
+        config(['app.debug' => $isDebug]);
+        $id = article()->id;
+        actingAs($user = user('guest-writer'));
+        expect($denialAt('/studio/stories'))->toBe($isDebug ? ['label' => 'Posts', 'policyMethod' => 'PostPolicy::viewAny()'] : null);
+
+        $user->update(['role' => 'proofreader']);
+        expect($denialAt("/studio/stories/{$id}/edit"))->toBe($isDebug ? ['policyMethod' => 'PostPolicy::update()'] : null);
+    })->with(['in debug' => true, 'in production' => false]);
+
+    it("blames no policy for the panel's own answer", function () use ($denialAt) {
+        hooked(fn (User $user, PolicyAbility $ability): ?bool => $ability->name === 'PostPolicy::view_any' ? false : null);
+        actingAs(user('editor'));
+        expect($denialAt('/studio/stories'))->toBeNull();
+    });
+});

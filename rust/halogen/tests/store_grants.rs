@@ -26,6 +26,8 @@ use support::renderer::Fixture;
 const DENIED: User = User::new(7, "Ada");
 /// A user whom the hook leaves to the policy.
 const DECIDED_BY_POLICY: User = User::new(8, "Bob");
+/// A user whom the policy refuses.
+const REFUSED: User = User::new(9, "Cy");
 
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
 pub struct Note {
@@ -105,24 +107,24 @@ impl RecordStore<User> for Shelf {
     }
 }
 
-/// It lets everyone do everything, so a refusal is the hook's.
+/// It lets everyone but `REFUSED` do everything, so any other refusal is the hook's.
 pub struct NotePolicy;
 
 impl NotePolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    pub fn view_any(user: &User) -> bool {
+        user.id != REFUSED.id
     }
 
     pub fn view(_user: &User, _note: &Note) -> bool {
         true
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    pub fn create(user: &User) -> bool {
+        user.id != REFUSED.id
     }
 
-    pub fn update(_user: &User, _note: &Note) -> bool {
-        true
+    pub fn update(user: &User, _note: &Note) -> bool {
+        user.id != REFUSED.id
     }
 
     pub fn delete(_user: &User, _note: &Note) -> bool {
@@ -154,7 +156,7 @@ async fn denies_the_notes(user: &User, ability: PolicyAbility) -> laravel::Resul
     Ok((user.id == DENIED.id && ability.owner() == "NotePolicy").then_some(false))
 }
 
-fn create() -> Application {
+fn application(debug: &str) -> Application {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<NoteResource>()
@@ -163,10 +165,45 @@ fn create() -> Application {
         .mcp(Mcp::new())
         .authorize_with(denies_the_notes);
     support::configure(panel)
+        .with_env("APP_DEBUG", debug)
         .with_services(|app| {
             app.instance(Shelf(Mutex::new(vec![welcome()])));
         })
         .create()
+}
+
+fn create() -> Application {
+    application("false")
+}
+
+fn create_in_debug() -> Application {
+    application("true")
+}
+
+#[laravel::test(app = create_in_debug)]
+async fn in_debug_a_refusals_page_names_the_policy_that_refused(app: Application) {
+    for (path, method) in [
+        ("/admin/notes", "NotePolicy::view_any"),
+        ("/admin/notes/create", "NotePolicy::create"),
+        ("/admin/notes/welcome/edit", "NotePolicy::update"),
+    ] {
+        let page = app.get(path).acting_as(&REFUSED).await;
+        page.assert_forbidden();
+        page.assert_halogen().equals("denial.policyMethod", method);
+        // The hook refused before the policy was asked.
+        let page = app.get(path).acting_as(&DENIED).await;
+        page.assert_forbidden();
+        page.assert_halogen().missing("denial");
+    }
+    let page = app.get("/admin/notes").acting_as(&REFUSED).await;
+    page.assert_halogen().equals("denial.label", "Notes");
+}
+
+#[laravel::test(app = create)]
+async fn without_debug_a_refusals_page_names_no_policy(app: Application) {
+    let page = app.get("/admin/notes").acting_as(&REFUSED).await;
+    page.assert_forbidden();
+    page.assert_halogen().missing("denial");
 }
 
 #[laravel::test(app = create)]

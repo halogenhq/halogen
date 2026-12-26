@@ -1336,6 +1336,21 @@
             ],
             "type": "object"
         },
+        "ErrorDenial": {
+            "additionalProperties": false,
+            "description": "The check that refused a resource's page.",
+            "properties": {
+                "label": {
+                    "description": "What the policy hides, such as `Products`. Absent unless it refuses the resource's list, and so all of it.",
+                    "type": "string"
+                },
+                "policyMethod": {
+                    "description": "The policy's method that refused, as the language writes it, such as `ProductPolicy::view_any`. Absent when no policy\nanswers for the resource's model, which lets nobody in.",
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
         "ErrorProps": {
             "description": "The props of the page of a visit that failed, `Halogen/Error`.",
             "type": "object",
@@ -1346,6 +1361,10 @@
                 {
                     "type": "object",
                     "properties": {
+                        "denial": {
+                            "$ref": "#/$defs/ErrorDenial",
+                            "description": "What refused a resource's page, for the developer: only on a `403`, and only while the application runs in its\nframework's debug mode. Absent everywhere else."
+                        },
                         "error": {
                             "$ref": "#/$defs/PageError",
                             "description": "The failure."
