@@ -10,7 +10,7 @@ import (
 
 // {{.Function}} is the panel's {{if .Home}}home{{else}}{{.Title}} dashboard, at /{{.Slug}}{{end}}.
 func {{.Function}}() *halogen.Dashboard[models.User, struct{}] {
-	return panels.NewDashboard[struct{}]("{{.Slug}}"){{if .Title}}.
+	return panels.NewDashboard[struct{}]("{{.Slug}}"){{if not .Home}}.
 		Title("{{.Title}}"){{end}}{{if .Stats}}.
 		Widgets(halogenwidgets.New(widgets.{{.Stats}}{})){{end}}
 }

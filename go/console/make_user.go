@@ -114,19 +114,15 @@ func (m *makeUserCommand[U]) Run(ctx context.Context, c *console.Console) error 
 	if err != nil {
 		return err
 	}
-	// The panel's access ability may read the user from the database, so it
-	// answers before the commit.
 	var opens panel
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Create(ctx, user); err != nil {
+		if err := model.Create(ctx, user); err != nil || m.force {
 			return err
 		}
+		// The panel's access ability may read the user from the database, so it
+		// answers before the commit.
 		var err error
-		opens, err = admitting(ctx, any(user).(auth.Authenticatable))
-		if opens != nil || m.force {
-			return nil
-		}
-		if err != nil {
+		if opens, err = admitting(ctx, any(user).(auth.Authenticatable)); err != nil || opens != nil {
 			return err
 		}
 
@@ -134,6 +130,10 @@ func (m *makeUserCommand[U]) Run(ctx context.Context, c *console.Console) error 
 	})
 	if err != nil {
 		return err
+	}
+	if m.force {
+		// The user is created whatever an ability fails on.
+		opens, _ = admitting(ctx, any(user).(auth.Authenticatable))
 	}
 	message := fmt.Sprintf("User %s created.", values["email"])
 	if opens != nil {

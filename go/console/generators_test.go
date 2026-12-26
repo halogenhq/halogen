@@ -439,8 +439,8 @@ func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
 	client.Command("make:halogen-dashboard Home --home").AssertSuccessful().
 		AssertErrorOutputContains("Widget created at `admin/widgets/home_stats.go`.")
 	assertHolds(t, read(t, base, "admin/home_dashboard.go"),
-		`panels.NewDashboard[struct{}]("").`,
-		"Widgets(halogenwidgets.New(widgets.HomeStats{}))",
+		"HomeDashboard is the panel's home.",
+		"panels.NewDashboard[struct{}](\"\").\n\t\tWidgets(halogenwidgets.New(widgets.HomeStats{}))\n}",
 	)
 	assertHolds(t, read(t, base, "admin/widgets/home_stats.go"), "return widgets.NewStatsOverview(userCount), nil")
 
