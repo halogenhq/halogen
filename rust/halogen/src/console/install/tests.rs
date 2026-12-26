@@ -288,6 +288,16 @@ fn the_user_command_fills_what_the_user_model_has() {
     assert!(!bare.contains("{{"), "{bare}");
     assert!(command("id: i64, username: String, password: PasswordHash").is_err());
 
+    let mut staff = user("id: i64, email: String, password: PasswordHash");
+    staff.connection = Some("staff".into());
+    let elsewhere = user_command(&project.project(), &staff, &krate).unwrap();
+    assert_eq!(elsewhere.matches("db::").count(), 1, "{elsewhere}");
+    assert!(
+        elsewhere.contains("let connection = db::connection(\"staff\")?;"),
+        "{elsewhere}"
+    );
+    assert!(elsewhere.contains("connection.transaction(async |_| {"), "{elsewhere}");
+
     let staff = user(
         "id: i64, name: String, email: String, password: PasswordHash, role: Role, \
                           bio: Option<String>, #[default] locale: String, created_at: Timestamp",

@@ -14,7 +14,8 @@ pub async fn make_halogen_user(
     force: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    if !{{ connection }}.schema().has_table("{{ table }}").await? {
+    let connection = {{ connection }};
+    if !connection.schema().has_table("{{ table }}").await? {
         console.error("The database has no {{ table }} table. Run laravel migrate first.");
         return Ok(1);
     }
@@ -49,7 +50,7 @@ pub async fn make_halogen_user(
 
 {{ column_prompts }}
     // The panel's access rule may read the user from the database, so it answers before the commit.
-    let (user, url) = db::transaction(async |_| {
+    let (user, url) = connection.transaction(async |_| {
         let user = create!(User {
 {{ name_value }}            email: &email,
             password: &password,
