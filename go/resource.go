@@ -203,6 +203,7 @@ type resolution struct {
 	ownerField   *bind.Field
 	ownedBy      *tenantOwner
 	parentKeys   func(key any) *db.Query
+	ownerParent  *resource
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      boundActions

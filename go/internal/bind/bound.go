@@ -759,6 +759,18 @@ func (t *Table) Searched() Searched {
 	return searched
 }
 
+// Trigrams returns the columns that the table's search finds through a trigram
+// index of each, which a search of the same records from elsewhere may read.
+func (t *Table) Trigrams() []string {
+	if t.SearchMode != schema.SearchModeTrigram {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(t.Searchable), func(column string) bool {
+		return slices.Contains(t.Exact, column) || slices.Contains(t.Translatable, column)
+	})
+}
+
 // OrdersByRelevance reports whether the list orders the records that query
 // finds by their relevance to its search, as a full-text search does while
 // the list asks for no sort.

@@ -11,6 +11,7 @@ use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
+#[Scoped]
 final readonly class Documents
 {
     public function __construct(private PanelDefinition $panel) {}

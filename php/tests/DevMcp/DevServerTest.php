@@ -14,6 +14,7 @@ use Halogen\PanelDefinition;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\NewsroomTestCase;
@@ -146,7 +147,7 @@ it("leaves the application as it was, and an error's words in its log", function
     expect(Auth::hasUser())->toBeFalse()
         ->and(app()->bound(PanelDefinition::class))->toBeFalse()
         ->and(app(CurrentTenant::class)->get())->toBeNull()
-        ->and(app()->isShared(ResourceAccess::class))->toBeFalse();
+        ->and(app(ResourceAccess::class)->allows(new IssueResource, 'create'))->toBeFalse();
 
     Schema::drop('publication_user');
     MigratedTables::$paths = [];

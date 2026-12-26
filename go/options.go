@@ -397,10 +397,15 @@ func itemsHolding(inputs []bind.Input, record schema.ResourceRecord, path string
 func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record, Limit: query.Limit}
 	if query.Related != nil {
-		bound.Base = query.Related.scoped(ctx)
+		bound.Base, bound.Trigrams = query.Related.scoped(ctx), query.Related.resolved.list.Trigrams()
 	}
 
 	return bound
+}
+
+// offered returns what a list's cell or board asks of r's records as its options.
+func (r *resource) offered(ctx context.Context, search string) bind.OptionsQuery {
+	return bind.OptionsQuery{Search: search, Base: r.scoped(ctx), Trigrams: r.resolved.list.Trigrams()}
 }
 
 // A locked select is a 403: the page's option labels already show its choice, and nothing is searched.

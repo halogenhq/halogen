@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, a full-text or trigram search that also looks in a related record reads the index of each table.'
+time: 2026-12-26T15:30:00.000000+07:00

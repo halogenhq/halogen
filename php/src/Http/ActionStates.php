@@ -18,6 +18,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\RecordActionState;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpFoundation\Response as Status;
 
@@ -26,6 +27,7 @@ use Symfony\Component\HttpFoundation\Response as Status;
  *
  * @internal
  */
+#[Scoped]
 final readonly class ActionStates
 {
     public function __construct(private ResourceAccess $access, private PanelResources $resources) {}

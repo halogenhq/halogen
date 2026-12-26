@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Dialect;
 use Halogen\Entries\Entry;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
@@ -278,23 +279,53 @@ final readonly class ActivityReader
      */
     public function usersOf(array $keys): array
     {
-        $provider = Auth::createUserProvider(config()->string("auth.guards.{$this->panel->guard}.provider"));
-        $class = config('auth.providers.'.config()->string("auth.guards.{$this->panel->guard}.provider").'.model');
-        $users = [];
-        if (is_string($class) && is_a($class, Model::class, true)) {
-            $model = new $class;
+        $model = $this->userModel();
+        if ($model !== null) {
             $keys = array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key));
             $found = $keys === [] ? [] : $model->newQueryWithoutScopes()->whereIn($model->getQualifiedKeyName(), $keys)->get()->all();
         } else {
+            $provider = Auth::createUserProvider(config()->string("auth.guards.{$this->panel->guard}.provider"));
             $found = array_map(fn (string $key): ?Authenticatable => $provider?->retrieveById($key), $keys);
         }
-        foreach ($found as $user) {
+
+        return self::byKey($found);
+    }
+
+    /** @return array<string, Authenticatable> Those who have an entry in the panel's log, by their keys. */
+    public function actors(): array
+    {
+        $entries = $this->query();
+        $model = $this->userModel();
+        // A log or an account of another database can't join the other.
+        if ($model === null || $model->getConnection()->getName() !== $entries->getModel()->getConnection()->getName()) {
+            return $this->usersOf(array_values($entries->whereNotNull('user_id')->distinct()->toBase()->pluck('user_id')->map(self::text(...))->all()));
+        }
+        $users = $model->newQueryWithoutScopes();
+
+        return self::byKey($users->whereExists($entries->where('user_id', '=', Dialect::text($users, $model->getKeyName())))->get()->all());
+    }
+
+    private function userModel(): ?Model
+    {
+        $class = config('auth.providers.'.config()->string("auth.guards.{$this->panel->guard}.provider").'.model');
+
+        return is_string($class) && is_a($class, Model::class, true) ? new $class : null;
+    }
+
+    /**
+     * @param  array<Authenticatable|Model|null>  $users
+     * @return array<string, Authenticatable>
+     */
+    private static function byKey(array $users): array
+    {
+        $found = [];
+        foreach ($users as $user) {
             if ($user instanceof Authenticatable) {
-                $users[self::text($user->getAuthIdentifier())] = $user;
+                $found[self::text($user->getAuthIdentifier())] = $user;
             }
         }
 
-        return $users;
+        return $found;
     }
 
     /**

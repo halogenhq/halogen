@@ -24,7 +24,7 @@ final class CarriedPanel
     {
         if ($this->isGiven) {
             $this->app->forgetInstance(PanelDefinition::class);
-            $this->app->forgetInstance(PanelResources::class);
+            PanelServices::forget($this->app);
             $this->isGiven = false;
         }
         $id = $event->context->getHidden(CurrentPanel::CONTEXT);
@@ -32,6 +32,7 @@ final class CarriedPanel
         // The `sync` connection runs a job within the request, which has its own.
         if ($panel !== null && ! $this->app->bound(PanelDefinition::class)) {
             $this->app->instance(PanelDefinition::class, $panel);
+            PanelServices::forget($this->app);
             $this->isGiven = true;
         }
     }

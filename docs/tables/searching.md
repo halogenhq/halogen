@@ -169,7 +169,9 @@ Then, create the index in a migration. The `immutable_unaccent` function lets th
 
 ::include[../../php/examples/shop/docs/database/samples/2026_12_24_000003_index_customers_email_trigram.php#tables/search/9]{meta='title="database/migrations/2026_12_24_000003_index_customers_email_trigram.php"'}
 
-Create an index like this for each column you search. On other databases, this mode works like the default one.
+Create an index like this for each column you search. `ANALYZE` tells PostgreSQL what the index holds, and until it runs, the database may not use the index. On other databases, this mode works like the default one.
+
+The command palette and a [relationship select](../forms/relationship-select.md) use the same indexes when they search these columns.
 
 ### Full-text search [#fulltext]
 

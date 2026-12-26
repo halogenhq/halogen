@@ -533,7 +533,15 @@ final class RecordList
 
             return $this->linked($page);
         }
-        $page = (new NumberedPage($query, $this->ordered(...), $perPage, $this->asked->total, $this->table->declared->countLimit))->read(min($asked, self::MAX_PAGE));
+        $page = (new NumberedPage(
+            $query,
+            $this->ordered(...),
+            fn (Builder $query): ?Builder => ListRecords::sortedKeys($this->resource, $query, $this->table, $this->asked),
+            fn (Builder $query): Builder => ListRecords::loaded($this->resource, $query, $this->table, $this->asked),
+            $perPage,
+            $this->asked->total,
+            $this->table->declared->countLimit,
+        ))->read(min($asked, self::MAX_PAGE));
         $page->setPageName($this->pageName());
 
         return $this->linked($page);

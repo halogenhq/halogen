@@ -84,6 +84,14 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     (true, false) => return ::core::result::Result::Ok(::std::vec::Vec::new()),
                 };
                 let mut entries = #ident::query().filter(#ident::panel.eq(query.panel.as_str())).filter(kept);
+                if let ::core::option::Option::Some(tenant) = &query.tenant {
+                    let own = #ident::tenant.eq(tenant.as_str()) | #ident::tenant.is_null();
+                    entries = entries.filter(if query.shared_resources.is_empty() {
+                        own
+                    } else {
+                        own | #ident::resource.is_in(query.shared_resources.iter().map(::std::string::String::as_str))
+                    });
+                }
                 if !query.actors.is_empty() {
                     let actors: ::std::vec::Vec<#user_key> = query
                         .actors

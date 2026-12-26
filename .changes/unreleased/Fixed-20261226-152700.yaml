@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, the Activity page finds the people of its filter without reading the whole log.'
+time: 2026-12-26T15:27:00.000000+07:00

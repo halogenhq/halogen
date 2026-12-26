@@ -32,6 +32,7 @@ use Halogen\Table\ImageColumn;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -43,6 +44,7 @@ use Illuminate\Support\Facades\Date;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordValues
 {
     public function __construct(private RecordFiles $files, private RelatedItems $items, private RelatedFields $related) {}

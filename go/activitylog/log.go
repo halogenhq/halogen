@@ -93,6 +93,12 @@ func (l *Log[U]) List(ctx context.Context, query halogen.ActivityQuery) ([]halog
 	default:
 		q = q.WhereIn("resource", query.Resources)
 	}
+	if query.Tenant != "" {
+		q = q.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereEq("tenant", query.Tenant).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("tenant") }).
+				OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("resource", query.SharedResources) })
+		})
+	}
 	if len(query.Actors) > 0 {
 		q = q.WhereIn("user_id", query.Actors)
 	}

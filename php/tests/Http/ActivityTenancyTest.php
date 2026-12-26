@@ -7,6 +7,12 @@ use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
+use Halogen\Tests\Fixtures\Newsroom\DeskPolicy;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\get;
 
@@ -39,6 +45,51 @@ it('keeps a tenant\'s entries, and those of its users alone, in its Activity pag
     switchTo($stranger);
     expect(heardIn('anvil'))->toBe(['counted', 'logged_in']);
     get('/depot/forge/activity')->assertNotFound();
+});
+
+it('reads the tenant\'s entries only', function () {
+    Gate::policy(Editor::class, DeskPolicy::class);
+    [$forge, $editor] = depot();
+    [$anvil] = depot(slug: 'anvil');
+    $editor->publications()->attach($anvil);
+    $log = fn (string $event, array $of): bool => ActivityLogEntry::query()->insert(['id' => strtolower((string) Str::ulid()), 'panel' => 'depot', 'event' => $event, 'user_id' => $editor->id, 'changes' => '[]', 'created_at' => now(), ...$of]);
+    $theirs = order($anvil, 'A-1');
+    $log('of-a-packer', ['tenant' => $anvil->id, 'resource' => 'editors', 'record_key' => $editor->id]);
+    $log('of-the-tenant', ['tenant' => $forge->id, 'resource' => 'orders', 'record_key' => order($forge, 'F-1')->id]);
+    $log('of-no-tenant', ['resource' => 'orders', 'record_key' => order($forge, 'F-2')->id]);
+    $log('of-no-resource', []);
+    foreach (range(1, 250) as $ignored) {
+        $log('theirs', ['tenant' => $anvil->id, 'resource' => 'orders', 'record_key' => $theirs->id]);
+    }
+    switchTo($editor);
+
+    $reads = 0;
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        $reads += (int) (str_contains($query->sql, 'halogen_activity_log') && str_contains($query->sql, 'order by'));
+    });
+    // A packer works for both titles, so the entries that the other wrote about them show too.
+    expect(heardIn('forge'))->toBe(['of-no-resource', 'of-no-tenant', 'of-the-tenant', 'of-a-packer'])->and($reads)->toBe(1);
+});
+
+it('offers the people who have an entry and may open the tenant, in one query', function () {
+    [, $editor] = depot();
+    [, $stranger] = depot(slug: 'anvil');
+    depot();
+    foreach ([$editor, $editor, $stranger] as $user) {
+        ActivityLogEntry::query()->forceCreate(['user_id' => $user->id, 'panel' => 'depot', 'event' => 'logged_in', 'changes' => []]);
+    }
+    ActivityLogEntry::query()->forceCreate(['user_id' => 'gone', 'panel' => 'depot', 'event' => 'logged_in', 'changes' => []]);
+    switchTo($editor);
+    $reads = [];
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        $sql = str_replace(['"', '`'], '', $query->sql);
+        if (str_contains($sql, 'distinct') || str_contains($sql, 'exists (select * from halogen_activity_log')) {
+            $reads[] = $sql;
+        }
+    });
+
+    expect(data_get(activity(panel: 'depot/forge'), 'resource.table.filters.0.options'))->toBe([$editor->id => $editor->name])
+        ->and($reads)->toHaveCount(1)->and($reads[0])->not->toContain('distinct');
 });
 
 it('logs an export and an import with what they took', function () {

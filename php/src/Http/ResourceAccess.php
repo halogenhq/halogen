@@ -48,6 +48,7 @@ use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class ResourceAccess
 {
     /** @param bool $isOpen Whether what the policy decides for each record shows without one. */

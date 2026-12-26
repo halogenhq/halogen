@@ -23,6 +23,7 @@ use Halogen\Schema\FileDetails;
 use Halogen\Schema\FileViewer;
 use Halogen\Schema\Map;
 use Halogen\Table\ImageColumn;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
@@ -32,6 +33,7 @@ use Illuminate\Support\Arr;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordFiles
 {
     public function __construct(private FileLinks $links, private ResourceAccess $access, private RelatedItems $items) {}

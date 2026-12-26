@@ -49,6 +49,10 @@ A function of your own is different, since Halogen can't see what it reads. If i
 To find what you missed, call Laravel's `Model::shouldBeStrict` while you develop. It reports each related record that loads by itself. Halogen's own pages work with it.
 :::
 
+### Keeping the database near the server
+
+Run your application and its database in the same region, and in the same zone if you can. A page of the panel sends ten or more queries, most of them one after another, so it waits for the network that many times. In our demo application in Go, a list sends 17 queries and takes 10 ms. With a delay of 1 ms added to each query it takes 34 ms, and with 5 ms it takes 109 ms. An edit page goes from 7 to 77 ms, and a dashboard from 8 to 65 ms.
+
 ## Speeding up large tables [#large-tables]
 
 ### Adding indexes
@@ -63,7 +67,7 @@ An index lets the database find rows without reading the whole table. Add one fo
 
 The index on `placed_at` serves the whole list. The one on `status` and then `placed_at` serves a tab such as **Pending**.
 
-Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`.
+Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`. If a column of the order may be empty, take the index from [this table](../reference/databases.md#adding-an-index-for-a-column-that-may-be-empty), or the database can't use it.
 
 The [health checks](health-checks.md#indexes) tell you when a column your list sorts by has no index.
 

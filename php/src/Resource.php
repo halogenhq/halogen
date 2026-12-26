@@ -944,27 +944,47 @@ abstract class Resource
 
     final public function resolveInfolist(): ?Infolist
     {
-        return $this->infolist(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Infolist => $reader->reads(fn (): ?Infolist => $this->infolist(new Columns($this->model()))));
     }
 
+    /** The form that the request shares, which nothing changes. */
     final public function resolveForm(): Form
+    {
+        $reader = Reader::current();
+
+        return once(fn (): Form => $reader->reads($this->newForm(...)));
+    }
+
+    /** @internal A form of the caller's own, whose fields a policy may lock. */
+    final public function newForm(): Form
     {
         return $this->form(new Columns($this->model()));
     }
 
     final public function resolveTable(): Table
     {
-        if ($this->lens === null) {
+        $lens = $this->lens;
+        if ($lens === null) {
             return $this->ownTable();
         }
+        $reader = Reader::current();
 
-        return $this->added($this->lens->resolveTable()->defaultingTo($this->hasEditPage(), $this->deletes()));
+        return once(fn (): Table => $reader->reads(fn (): Table => $this->completed($lens->resolveTable())));
     }
 
     /** @internal */
     final public function ownTable(): Table
     {
-        return $this->added($this->table(new Columns($this->model()))->defaultingTo($this->hasEditPage(), $this->deletes()));
+        $reader = Reader::current();
+
+        return once(fn (): Table => $reader->reads(fn (): Table => $this->completed($this->table(new Columns($this->model())))));
+    }
+
+    private function completed(Table $table): Table
+    {
+        return $this->added($table->defaultingTo($this->hasEditPage(), $this->deletes()));
     }
 
     private function added(Table $table): Table
@@ -972,7 +992,6 @@ abstract class Resource
         return $this->additions === [] ? $table : $table->adding($this->additions());
     }
 
-    // Built each time, as `table()` is, since its labels are in the user's language.
     private function additions(): ResourceAdditions
     {
         $additions = new ResourceAdditions;
@@ -1002,13 +1021,17 @@ abstract class Resource
     /** @internal */
     final public function resolveExporter(): ?Exporter
     {
-        return $this->export(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Exporter => $reader->reads(fn (): ?Exporter => $this->export(new Columns($this->model()))));
     }
 
     /** @internal */
     final public function resolveImporter(): ?Importer
     {
-        return $this->import(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Importer => $reader->reads(fn (): ?Importer => $this->import(new Columns($this->model()))));
     }
 
     /**

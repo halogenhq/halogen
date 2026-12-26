@@ -35,6 +35,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ use SensitiveParameter;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordForm
 {
     public function __construct(
@@ -67,7 +69,7 @@ final readonly class RecordForm
      */
     public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->newForm()->fields);
         $own = $this->access->seen($resource, $fields, $record);
         if ($record !== null && $this->isDisabled($resource, $record)) {
             array_map(fn (Field $field): Field => $field->lock(), $own);

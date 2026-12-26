@@ -166,6 +166,36 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	}
 }
 
+func TestATitlesActivityPageReadsItsOwnEntriesOnly(t *testing.T) {
+	var reads atomic.Int32
+	c := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
+			if strings.Contains(query.SQL, "activity_log") && strings.Contains(query.SQL, "order by") {
+				reads.Add(1)
+			}
+		}
+	}))
+	record := func(tenant, resource string) {
+		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Resource: resource, RecordKey: "1", RecordTitle: "Counted", Event: "indexed", Tenant: tenant}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A venue is every title's, and a tag one's.
+	record("1", "venues")
+	for range 250 {
+		record("1", "tags")
+	}
+	chief := tests.As(t, c, models.RoleAdmin)
+
+	page := chief.Get("/admin/anvil/activity?search=counted").AssertOK()
+	if rows := page.Prop[[]map[string]any]("records.data"); len(rows) != 1 || rows[0]["resource"] != "venues" {
+		t.Errorf("The Anvil shows %+v", rows)
+	}
+	if count := reads.Load(); count != 1 {
+		t.Errorf("The Anvil reads the log %d times", count)
+	}
+}
+
 func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 	var asked atomic.Int32
 	c := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {

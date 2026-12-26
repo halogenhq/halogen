@@ -12,6 +12,7 @@ use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Routing\UrlGenerator;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
  *
  * @internal
  */
+#[Scoped]
 final readonly class Impersonation
 {
     private const string KEY = 'halogen.impersonation';

@@ -18,6 +18,7 @@ func indexCustomersEmailTrigram(ctx context.Context) error {
 			AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$`,
 		`CREATE INDEX customers_email_trigram ON customers
 			USING gin (immutable_unaccent(email) gin_trgm_ops)`,
+		"ANALYZE customers",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err

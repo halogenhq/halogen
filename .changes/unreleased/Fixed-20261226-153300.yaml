@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A relationship select, and a filter over a relationship, search through the trigram indexes of the related table when it is in trigram mode.'
+time: 2026-12-26T15:33:00.000000+07:00

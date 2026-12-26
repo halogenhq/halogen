@@ -38,6 +38,7 @@ use crate::schema::Icon;
 
 pub use self::billing::BillingProvider;
 pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, show as show_billing};
+pub(crate) use self::ownership::shared_resources;
 pub use self::ownership::{Ownership, TenantOwnership};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:

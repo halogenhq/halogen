@@ -122,6 +122,12 @@ pub struct ActivityQuery {
     pub resources: Vec<String>,
     /// Whether the query keeps the entries that concern no resource and no page, such as a login's.
     pub without_record: bool,
+    /// The key of the tenant whose entries the query keeps, as text, with those that no tenant wrote and those of
+    /// `shared_resources`: any tenant's when `None`.
+    pub tenant: Option<String>,
+    /// The resources whose records more than one tenant may reach, by slug: the query keeps their entries whatever
+    /// `tenant` is.
+    pub shared_resources: Vec<String>,
     /// The keys of the actors whose entries the query keeps, as the query string has them: any actor's
     /// when empty.
     pub actors: Vec<String>,
