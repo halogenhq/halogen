@@ -46,6 +46,14 @@ return [
         ]),
         // #endregion forms/checkbox-list/radio-7
     ]),
+    'forms/checkbox-list/radio-cards' => Form::make([
+        // #region forms/checkbox-list/radio-cards
+        Radio::enum($order->shipping_method)
+            ->descriptions(ShippingMethod::descriptions())
+            ->cards()
+            ->icons(ShippingMethod::icons()),
+        // #endregion forms/checkbox-list/radio-cards
+    ]),
     'forms/checkbox-list/radio-8' => Form::make([
         // #region forms/checkbox-list/radio-8
         Radio::enum($order->shipping_method)->disabledOptions(ShippingMethod::Pickup),

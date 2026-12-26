@@ -348,7 +348,7 @@ func TestACountColumnShowsItsRelationshipsCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"component":"TextColumn","name":"stories_count","label":"Stories count","sortable":true,"searchable":false,"toggleable":false,"card":"meta"}`
+	want := `{"component":"TextColumn","name":"stories_count","label":"Stories count","sortable":true,"searchable":false,"toggleable":false,"alignment":"end","card":"meta"}`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the count column is\n%s\nnot\n%s", got, want)
 	}

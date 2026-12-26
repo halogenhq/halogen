@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"time"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -49,16 +50,67 @@ func (s *State) Get[V any](field *V) (V, bool) {
 	if !ok {
 		return value, false
 	}
-	if json.Unmarshal(raw, &value) == nil {
-		return value, true
+	if !decode(raw, &value) {
+		var zero V
+		return zero, false
+	}
+
+	return value, true
+}
+
+func decode(raw jsontext.Value, into any) bool {
+	if json.Unmarshal(raw, into) == nil {
+		return true
 	}
 	var text string
-	if json.Unmarshal(raw, &text) == nil && json.Unmarshal([]byte(text), &value) == nil {
-		return value, true
-	}
-	var zero V
 
-	return zero, false
+	return json.Unmarshal(raw, &text) == nil && json.Unmarshal([]byte(text), into) == nil
+}
+
+// Items returns the items of the NewHasManyRepeater over relation, in their
+// order and after what their own hooks set, each a record that holds what
+// its fields do, as in a repeater's hook that sums them:
+//
+//	form.NewHasManyRepeater(&o.Items).Schema(orderItem).AfterStateUpdated(func(_ context.Context, state *form.State) error {
+//		var total int64
+//		for _, item := range state.Items(&o.Items) {
+//			total += item.Price
+//		}
+//		state.Set(&o.Total, total)
+//		return nil
+//	})
+//
+// A field that is blank, or that holds what its column doesn't take, is
+// zero. The items are read only: an item's own hook sets its fields. There
+// are none where the user may not see the repeater.
+func (s *State) Items[R any](relation *[]R) []R {
+	found, err := s.probe.Relation(relation)
+	if err == nil && found.Kind != "has_many" {
+		err = fmt.Errorf("the %s relationship is a %s: Items reads the items of a NewHasManyRepeater", found.Name, found.Kind)
+	}
+	if err != nil {
+		s.problems = append(s.problems, fmt.Errorf("the items of the form's state: %w", err))
+		return nil
+	}
+	var listed []map[string]jsontext.Value
+	if raw := s.values[found.Name]; len(raw) == 0 || json.Unmarshal(raw, &listed) != nil {
+		return nil
+	}
+	items := make([]R, len(listed))
+	for i, values := range listed {
+		probe, record := bind.ProbeOf(&items[i]), reflect.ValueOf(&items[i]).Elem()
+		for name, raw := range values {
+			column, ok := probe.Column(name)
+			if !ok {
+				continue
+			}
+			if value := reflect.New(column.Type); decode(raw, value.Interface()) {
+				record.FieldByIndex(column.Index).Set(value.Elem())
+			}
+		}
+	}
+
+	return items
 }
 
 // Set sets the value of field's field, which the page shows as if the user
@@ -186,7 +238,11 @@ func (f *field[Self]) LiveDebounced(delay time.Duration) Self {
 // LiveOnBlur or LiveDebounced says otherwise. The request is authorized as a
 // save of the page is: the policy's Create, or its Update of the record, and
 // the fields' VisibleFor and EditableFor. hook reads only the fields that
-// the user may see, and sets only those that they may change.
+// the user may see, and sets only those that they may change and those that
+// are ReadOnly, which a save leaves out all the same.
+//
+// The hook of a repeater runs after each change of its items, and after their
+// own hooks, and reads them with [State.Items].
 func (f *field[Self]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) Self {
 	f.afterStateUpdated = hook
 

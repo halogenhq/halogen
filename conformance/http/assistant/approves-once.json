@@ -183,7 +183,7 @@
         },
         {
             "request": { "method": "GET", "path": "{page}" },
-            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "$etc": true } }
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
         },
         {
             "request": {

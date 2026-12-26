@@ -41,6 +41,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.record.record
     }
 
+    fn morph_name(&self) -> Option<&'static str> {
+        self.parts.record.morph
+    }
+
     fn record_route_key_name(&self) -> &'static str {
         self.parts.record.route_key
     }
@@ -70,6 +74,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
 
     fn has_own_title(&self) -> bool {
         self.typed.has_own_title()
+    }
+
+    fn narrows_query(&self) -> bool {
+        self.typed.narrows_query()
     }
 
     fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {

@@ -424,6 +424,7 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
             label: None,
             old: item(15),
             new: item(30),
+            ..FieldChange::default()
         })
     });
     Ok(())

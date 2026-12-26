@@ -16,23 +16,19 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The page of record that the user on ctx may open: its View page, or else its edit page, or "" for none.
+// The page of record that the row of its resource's list opens for the user on ctx: its edit page, or else its View page,
+// or "" for none.
 func (r *resource) openURL(ctx context.Context, record any) (string, error) {
-	verb := "edit"
-	if r.policy.view != nil && !r.simple {
-		allowed, err := isAllowed(r.authorizeViewPage(ctx, record))
-		if err != nil {
+	verb, allowed := "edit", false
+	var err error
+	if !r.pages.withoutEdit {
+		if allowed, err = isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); err != nil {
 			return "", err
 		}
-		if allowed {
-			verb = "show"
-		}
 	}
-	if verb == "edit" {
-		if r.pages.withoutEdit {
-			return "", nil
-		}
-		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
+	if !allowed {
+		verb = "show"
+		if allowed, err = isAllowed(r.authorizeViewPage(ctx, record)); !allowed {
 			return "", err
 		}
 	}

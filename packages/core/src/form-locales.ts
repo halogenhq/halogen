@@ -67,6 +67,7 @@ export function requiredLocales(
     operation: Operation,
     { available }: FormLocales,
 ): string[] {
+    if (operation === 'view') return [];
     const needed = new Set(
         fields.flatMap((field) => {
             const state = states.get(field.name);

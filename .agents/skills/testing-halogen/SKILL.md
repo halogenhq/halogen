@@ -271,7 +271,7 @@ app.halogen()
 - **Precognition.** `precognitive()` and `precognitive_only(columns)` validate without a write. Read them with `assert_successful_precognition()` and `assert_precognition_invalid([Post::title])`.
 - **Uploads.** `upload`, `edit_upload`, `action_upload`, `page_upload` and `record_page_upload` send a fake image to faked storage. `assert_upload_token()` gives the token, which belongs to that session's cookies.
 - **Refusals.** Test the role that may and the role that may not. `assert_halogen_invalid([..])` reads a `422`, and an Inertia submission takes `submitted_from(page)`.
-- **Contract checks.** The Forge and Shop enable `contract-checks` in their dev-dependencies, so every page, flash and JSON response is validated. Go's kit always validates.
+- **Contract checks.** The kit validates every page, flash and JSON response that a test reads against the contract.
 
 Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Update` send a form and whose `SubmittedFrom` carries a page's version, and at the readers: `ReadFormPage`, `ReadList`, `ReadRelationManager`, `ReadInfolist` and `ReadPage[P]`. `ReadList` and `ReadRelationManager` share their assertions on records, cells and row actions.
 

@@ -748,5 +748,6 @@
     },
     "filtersFormWidth": "sm"
   },
-  "formActionsAreSticky": true
+  "formActionsAreSticky": true,
+  "openToAi": true
 }

@@ -55,6 +55,11 @@ export function errorsAfterChange(
     return kept.length === Object.keys(errors).length ? errors : Object.fromEntries(kept);
 }
 
+// The ID of the title that names an option's control on its card.
+export function titleId(id: string) {
+    return `${id}-title`;
+}
+
 export function descriptionId(id: string) {
     return `${id}-description`;
 }

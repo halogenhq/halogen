@@ -29,6 +29,7 @@ import SubmitButton from '@/components/submit-button.vue';
 import PartSuspense from '@/components/suspense.vue';
 import { FieldGroup } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import type { ManagerFormProps } from './props';
@@ -64,6 +65,7 @@ const emit = defineEmits<{
 
 const t = useTranslator();
 const page = usePage();
+const panel = usePanel();
 const endpoint = computed((): FormEndpoint =>
     record ? { method: 'patch', url: recordUrl(managerUrl, resource, record) } : { method: 'post', url: managerUrl },
 );
@@ -93,15 +95,15 @@ const changed = useFormSelector(store, (form) => form.isDirty);
 useUnsavedChanges(computed(() => changed.value && !readOnly));
 defineExpose({ store });
 
-const files = computed(
-    () =>
-        fileUrls && {
-            target: { resource: resource.slug, record: record && recordKey(resource, record) },
-            urls: fileUrls,
-            downloadUrls,
-            details: fileDetails,
-        },
-);
+const files = computed(() => ({
+    target: {
+        resource: managerUrl.slice(panel.value.path.length + 1),
+        record: record && recordKey(resource, record),
+    },
+    urls: fileUrls ?? {},
+    downloadUrls,
+    details: fileDetails,
+}));
 
 function send(event: Event) {
     if (readOnly || loading.value) return;

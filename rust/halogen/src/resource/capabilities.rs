@@ -21,6 +21,7 @@ use super::{
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
+use crate::RecordLink;
 use crate::ResourcePage;
 use crate::action::run::RunInput;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
@@ -195,6 +196,11 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
+    /// What a polymorphic relation's type column holds for the model, such as `post`. None for the rows of a store.
+    fn morph_name(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The attribute that holds a record's route key, which the URLs of its pages carry.
     fn record_route_key_name(&self) -> &'static str;
 
@@ -218,6 +224,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// Whether the resource's `record_title` hook titles its records, which may read any of their attributes.
     fn has_own_title(&self) -> bool {
         false
+    }
+
+    /// Whether a user may reach fewer records than the resource's tenant holds: those that its `query` hook keeps, or
+    /// those of a nested resource's parent.
+    fn narrows_query(&self) -> bool {
+        true
     }
 
     /// The key of `record`, a record of the resource's model, as the write events carry it, such as
@@ -893,6 +905,13 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// Those of `keys`, JSON values of the model's key, that no record has, whoever may reach it, as text: none by
+    /// default.
+    fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+        let _ = keys;
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
     /// that isn't one of the model's is none.
@@ -900,10 +919,18 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
     /// For each of `keys`, JSON values of the model's key, the URL of the page of its record that
     /// `user` may open, as a [`url_to_related`](crate::table::TextColumn::url_to_related) cell links
-    /// it: its View page when the policy's `view` allows the record, or else its edit page when
-    /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
+    /// it: its edit page when the policy's `update` allows the record, or else its View page when
+    /// `view` does, which one `in (..)` query reads. None for a record outside the user's scope,
     /// and by default.
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![None; keys.len()]) })
+    }
+
+    /// For each of `keys`, JSON values of the model's key, what names its record to `user` with the
+    /// URL of the page that they may open, as [`record_links`](crate::record_links) gives it. None
+    /// for a record that [`viewable_records`](Self::viewable_records) doesn't give, and by default.
+    fn viewable_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<RecordLink>>> {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
@@ -1553,7 +1580,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
     /// search first and then those of the highest keys, and keeps each record that the policy
-    /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
+    /// lets `user` `view` or `update`, linked to its Edit page, or else its View page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).
     fn search<'a>(

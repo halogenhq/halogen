@@ -51,9 +51,13 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 	if p.activity.log == nil {
 		return
 	}
-	unlogged := map[string]bool{}
+	unlogged, logged := map[string]bool{}, map[string]*resource{}
 	for _, resource := range p.resources {
-		unlogged[resource.Labels().Slug] = !resource.hasActivityLog()
+		if slug := resource.Labels().Slug; resource.hasActivityLog() {
+			logged[slug] = resource
+		} else {
+			unlogged[slug] = true
+		}
 	}
 	for _, page := range p.pages {
 		unlogged[page.path()] = page.unlogged
@@ -71,6 +75,12 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		return p.activity.log.Record(ctx, activity)
 	}
 	write := func(ctx context.Context, panel, slug, actor, event string, key any, title, batch string, changes []FieldChange) error {
+		if resource, ok := logged[slug]; ok && panel == p.path && ctx.Value(panelKey{}) == p {
+			var err error
+			if changes, err = resource.logged(ctx, changes); err != nil {
+				return err
+			}
+		}
 		activity := Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), RecordTitle: strings.TrimSpace(title), Event: event, Batch: batch, Changes: changes}
 		if key != nil {
 			activity.RecordKey = fmt.Sprint(key)

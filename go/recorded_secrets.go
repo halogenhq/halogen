@@ -127,8 +127,9 @@ func holdsSecret(t reflect.Type, seen []reflect.Type) bool {
 	return false
 }
 
-// relatedPasswords are the passwords of the related records that a field edits, which their items leave out, each by its
-// path: the record's key and the field's name in a list, and the name alone in a layout. One that a record lacks is nil.
+// relatedPasswords are the passwords of the related records that a field edits, and their columns that no JSON holds,
+// which their items leave out, each by its path: the record's key and the field's name in a list, and the name alone in a
+// layout. One that a record lacks is nil.
 type relatedPasswords map[string]any
 
 func passwordsOf(children *bind.Children, record any) relatedPasswords {
@@ -158,7 +159,7 @@ func (p relatedPasswords) addRecord(path string, children *bind.Children, record
 		switch {
 		case input.Children != nil:
 			p.add(name+"/", input.Children, record)
-		case input.Password:
+		case isLeftOut(record.Type(), input):
 			p[name] = nil
 			value := reflect.Indirect(record.FieldByIndex(input.Field.Index))
 			if value.IsValid() && !value.IsZero() {
@@ -197,12 +198,25 @@ func (p relatedPasswords) tell(input bind.Input, before relatedPasswords, old, c
 			case field.Children != nil && p.changed(before, name+"/"):
 				redact(was, name, filledValue(was[name], false))
 				redact(is, name, filledValue(is[name], false))
-			case field.Password && !reflect.DeepEqual(before[name], p[name]):
+			case !reflect.DeepEqual(before[name], p[name]):
 				redact(was, name, before.held(name))
 				redact(is, name, p.held(name))
 			}
 		}
 	})
+}
+
+// isLeftOut reports whether the item of a record of the type of leaves out input's value: a password's, or that of a
+// column that the record's JSON never holds.
+func isLeftOut(of reflect.Type, input bind.Input) bool {
+	if input.Password {
+		return true
+	}
+	if input.Field.Extra || len(input.Field.Index) == 0 {
+		return false
+	}
+
+	return of.FieldByIndex(input.Field.Index).Tag.Get("json") == "-"
 }
 
 func (p relatedPasswords) held(name string) jsontext.Value {

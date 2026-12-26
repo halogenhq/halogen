@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"go.laravel.com/web"
@@ -21,24 +22,16 @@ func pagePath(ctx context.Context, fallback string) string {
 
 func (p *panel) recordUpload(r *web.Request, path, field string) (bind.Input, files.Target, error) {
 	denied := web.Errorf(http.StatusNotFound, "Not Found")
-	parts := strings.Split(path, "/")
-	n := len(parts)
-	if n < 3 {
+	owner, key, slug, ok := cutRecordPath(path)
+	if !ok {
 		return bind.Input{}, "", denied
 	}
-	resource := p.resourceBySlug(strings.Join(parts[:n-2], "/"))
-	if resource == nil && n >= 5 {
-		parent := p.resourceBySlug(strings.Join(parts[:n-4], "/"))
-		if parent != nil {
-			resource = p.nestedChild(parent, parts[n-3])
-			r.SetPathValue("parent", parts[n-4])
-		}
+	resource, err := p.resourceAt(r, owner)
+	if err != nil {
+		return bind.Input{}, "", err
 	}
-	if resource == nil || resource.isNested() && r.PathValue("parent") == "" {
-		return bind.Input{}, "", denied
-	}
-	pg := resourcePages{panel: p, resource: resource}
-	page, req, err := pg.formOnRecord(r, parts[n-2], parts[n-1])
+	pg := &resourcePages{panel: p, resource: resource}
+	page, req, err := pg.formOnRecord(r, key, slug)
 	if err != nil {
 		return bind.Input{}, "", err
 	}
@@ -46,29 +39,91 @@ func (p *panel) recordUpload(r *web.Request, path, field string) (bind.Input, fi
 	return input, files.PageTarget(path), err
 }
 
-func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (*recordPage, *web.Request, error) {
-	bound, err := pg.resolve(r)
-	if err != nil {
-		return nil, nil, err
+// managerUpload checks what the Create or the Edit of the manager's row would, whose save looks for the token under the
+// related resource's slug.
+func (p *panel) managerUpload(r *web.Request, owner, relation string, sent uploadRequest) (bind.Input, files.Target, error) {
+	denied := web.Errorf(http.StatusNotFound, "Not Found")
+	path, key, _, ok := cutRecordPath(owner)
+	// The actions of a manager take no file.
+	if !ok || sent.Action != "" {
+		return bind.Input{}, "", denied
 	}
-	page := bound.recordPageAt(slug)
+	resource, err := p.resourceAt(r, path)
+	if err != nil {
+		return bind.Input{}, "", err
+	}
+	pg := &resourcePages{panel: p, resource: resource}
+	r.SetPathValue("record", key)
+	r.SetPathValue("relation", relation)
+	mp, err := pg.bindForms(r)
+	if err != nil {
+		return bind.Input{}, "", err
+	}
+	if sent.Record == "" {
+		_, err = mp.offersHeader(r, string(bind.BuiltinCreate))
+	} else {
+		var action *bind.Action
+		if action, err = mp.offersRow(bind.BuiltinEdit); err == nil {
+			_, err = mp.findShowing(r, action, sent.Record)
+		}
+	}
+	if err != nil {
+		return bind.Input{}, "", err
+	}
+	input, err := formUploadField(r, mp.resource, sent)
+
+	return input, files.ResourceTarget(mp.resource.Labels().Slug), err
+}
+
+// cutRecordPath cuts posts/12/seo-preview into the resource's path, the record's key and what is under the record.
+func cutRecordPath(path string) (resource, key, under string, ok bool) {
+	at := strings.LastIndex(path, "/")
+	if at < 0 {
+		return "", "", "", false
+	}
+	rest, under := path[:at], path[at+1:]
+	if at = strings.LastIndex(rest, "/"); at < 0 {
+		return "", "", "", false
+	}
+	key, err := url.PathUnescape(rest[at+1:])
+
+	return rest[:at], key, under, err == nil && at > 0 && key != "" && under != ""
+}
+
+// cutManagerPath cuts customers/12/relations/documents into customers/12/relations and the relation's name.
+func cutManagerPath(path string) (owner, relation string, ok bool) {
+	at := strings.LastIndex(path, "/")
+	if at < 0 || !strings.HasSuffix(path[:at], "/relations") {
+		return "", "", false
+	}
+	relation, err := url.PathUnescape(path[at+1:])
+
+	return path[:at], relation, err == nil
+}
+
+func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (*recordPage, *web.Request, error) {
+	page := pg.recordPageAt(slug)
 	if page == nil {
 		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	record, err := bound.resource.find(r, key)
+	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := bound.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := pg.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
 		return nil, nil, err
 	}
-	frame := recordFrame{resource: bound.resource}
+	frame := recordFrame{resource: pg.resource}
 	r = r.WithContext(context.WithValue(r.Context(), recordFrameKey{}, frame))
 	return page, onRecord(r, record), nil
 }
 
 func (pg *resourcePages) recordOptions(r *web.Request) *web.Response {
-	page, r, err := pg.formOnRecord(r, r.PathValue("record"), r.PathValue("page"))
+	bound, err := pg.resolve(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, r, err := bound.formOnRecord(r, r.PathValue("record"), r.PathValue("page"))
 	if err != nil {
 		return web.Fail(err)
 	}

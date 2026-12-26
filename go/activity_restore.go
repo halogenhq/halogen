@@ -357,6 +357,9 @@ func (pg *resourcePages) previewRestore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	preview.Changes = restore.projection.changes(changes, restore.opens)
+	if err := restore.projection.name(r, shownChanges(Activity{Changes: changes}, preview.Changes)); err != nil {
+		return web.Fail(err)
+	}
 	if preview.Changes == nil {
 		preview.Changes = []schema.ActivityChange{}
 	}

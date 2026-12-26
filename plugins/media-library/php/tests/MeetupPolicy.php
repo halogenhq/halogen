@@ -13,7 +13,7 @@ final class MeetupPolicy
 
     public function view(Member $user, Meetup $meetup): bool
     {
-        return true;
+        return $user->name !== 'Chi' || ! str_starts_with($meetup->title, 'Secret');
     }
 
     public function create(Member $user): bool

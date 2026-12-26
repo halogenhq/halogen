@@ -68,16 +68,9 @@ The samples take their records from Shop's seeder. You may create yours with fac
 ### Adding the helpers
 
 :::rust
-Turn on the `contract-checks` feature in your development dependencies:
+The helpers are in `halogen::testing`. They check that each answer has the shape that the browser expects: the pages, their messages and errors, and the JSON of the HTTP API.
 
-```toml
-[dev-dependencies]
-halogen = { version = "0.7", features = ["contract-checks"] }
-```
-
-With this feature, the helpers check that each answer has the shape that the browser expects. They check the pages, their messages and errors, and the JSON of the HTTP API. Your tests run without the feature too, but they skip these checks.
-
-Two fakes need the `testing` feature as well: the [passkey](actions-and-accounts.md#logging-in-with-a-passkey) and the [company login](plugins-and-apis.md#replacing-a-service) of an AI client. The passkey also needs `passkeys`, which is on by default.
+Two fakes need the `testing` feature of `halogen` in your development dependencies: the [passkey](actions-and-accounts.md#logging-in-with-a-passkey) and the [company login](plugins-and-apis.md#replacing-a-service) of an AI client. The passkey also needs `passkeys`, which is on by default.
 
 Import two preludes in each test file. Laravel's prelude has the application and its requests. Halogen's prelude adds `halogen()`, `assert_halogen()` and `FormData`:
 :::

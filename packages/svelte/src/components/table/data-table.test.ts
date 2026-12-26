@@ -459,7 +459,7 @@ describe('cards', () => {
                 recordActions: [{ type: 'action', name: 'publish', label: 'Publish' }],
             } as unknown as Partial<Resource['table']>,
             {
-                recordActions: { 1: { publish: {} } },
+                recordActions: { 1: { publish: {} }, 2: { publish: {} } },
                 records: {
                     ...records,
                     data: [
@@ -491,7 +491,9 @@ describe('cards', () => {
         expect(action.classList).toContain('float-end');
         expect(textOf(action)).toBe('Publish');
         expect(action.nextElementSibling!.classList).not.toContain('flex');
-        // Without a line under its title, the swatch is a fact as any other.
+        // Without a line under its title, the action stands on the title's line and the swatch is a fact as any other.
+        const beside = within(second).getByRole('button', { name: 'Publish' });
+        expect(beside.closest('.float-end')!.nextElementSibling!.contains(within(second).getByRole('link'))).toBe(true);
         expect(terms(second)).toEqual(['Author', 'Section']);
     });
 
@@ -763,6 +765,21 @@ describe('the toolbar', () => {
         expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
     });
 
+    it('takes no room for the live updates that show no button', async () => {
+        const isHidden = async (live: Resource['table']['live'], broadcasting?: object) => {
+            showPage('/admin/posts', { panel: { path: '/admin', navigation: [], broadcasting } });
+            await renderTable(undefined, { live });
+            await vi.dynamicImportSettled();
+            await tick();
+            const hidden = document.querySelector('.group\\/toolbar')!.classList.contains('hidden');
+            cleanup();
+            return hidden;
+        };
+        expect(await isHidden({ auto: true }, { key: 'forge' })).toBe(true);
+        expect(await isHidden({ auto: false })).toBe(true);
+        expect(await isHidden({ auto: false }, { key: 'forge' })).toBe(false);
+    });
+
     it('keeps the search and a Display button on one row, which holds the sort, the group and the columns', async () => {
         await renderTable(undefined, {
             searchable: true,
@@ -911,12 +928,13 @@ describe('what a list lines up', () => {
         }
     });
 
-    it("shows an embedded list's actions above a narrow list, over no empty toolbar", async () => {
+    it("shows an embedded list's New above a narrow list, over no empty toolbar", async () => {
         const embedded = {
             namespace: 'posts',
             prop: 'posts',
             url: '/admin/staff/1/posts',
             recordUrl: () => '/admin/staff/1/posts/1',
+            actionsAbove: true,
             runnerFor: () => ({ run: () => {}, running: null }),
         } as unknown as DataTableProps['embedded'];
         await renderTable(undefined, {}, { embedded }, { actions: () => part('button', { type: 'button' }, 'Attach') });
@@ -1129,7 +1147,7 @@ describe('the selection bar', () => {
         await tick();
         await fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
         await screen.findByRole('region', { name: 'Selected posts' });
-        expect(screen.getByRole('textbox', { name: 'Search Status' })).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Search by Status' })).not.toBeNull();
     });
 });
 
@@ -1520,7 +1538,7 @@ describe('the empty state', () => {
         expect(screen.queryByRole('link')).toBeNull();
     });
 
-    it('moves its one New button between the empty state and the header, and keeps a paused refresh, as records come and go', async () => {
+    it('moves its one New button between the empty state and the header, and keeps the focus and a paused refresh, as records come and go', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
         const table = { searchable: true, pollingInterval: 60_000, pollingToggle: true };
         const page = { resource: resource(undefined, table), canCreate: true };
@@ -1548,7 +1566,9 @@ describe('the empty state', () => {
         expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
         await fireEvent.click(await screen.findByRole('button', { name: 'Pause live updates' }));
 
+        screen.getByRole('link', { name: 'New post' }).focus();
         await show(records, query);
+        expect(document.activeElement?.tagName, 'on the first record').toBe('CAPTION');
         expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
         expect(inHeader()).toEqual([true]);
         expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
@@ -1558,10 +1578,48 @@ describe('the empty state', () => {
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
         expect(inHeader()).toEqual([true]);
 
+        screen.getByRole('textbox', { name: 'Search' }).focus();
         await show(none, query);
+        expect(document.activeElement?.tagName, 'as the search goes').toBe('CAPTION');
         await screen.findByText('No posts yet');
         expect(inHeader()).toEqual([false]);
         expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+    });
+
+    it('keeps the way to another tab, the trash or a saved view, and no other tool', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const trashed = { component: 'TrashedFilter', name: 'trashed', label: 'Deleted records' };
+        const table = {
+            searchable: true,
+            columns: [{ ...column('title', 'Title'), sortable: true }],
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+            filters: [trashed],
+        } as unknown as Partial<Resource['table']>;
+        const view = {
+            id: 'mine',
+            name: 'Mine',
+            shared: false,
+            isOwn: true,
+            isDefault: false,
+            state: { query: 'search=rust', layout: null },
+        };
+        const views = (saved: object[]) => ({ savedViews: { canShare: false, views: saved } }) as object;
+        await renderTable(undefined, table, { records: none, canCreate: true, ...views([view]) });
+        expect(await screen.findByRole('tab', { name: 'Drafts' })).toBeTruthy();
+        expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy();
+        expect(await screen.findByRole('button', { name: 'Views' })).toBeTruthy();
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Display' })).toBeNull();
+        cleanup();
+        await renderTable(undefined, { ...table, filters: [] }, { records: none, ...views([]) });
+        expect(await screen.findByRole('tab', { name: 'Drafts' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Views' })).toBeNull();
+        cleanup();
+        await renderTable(undefined, table, { records: none, query: { ...query, tab: 'drafts' } });
+        expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
     });
 
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
@@ -1740,7 +1798,7 @@ describe('the list’s quiet chrome', () => {
             searchable: true,
             columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
         } as Partial<Resource['table']>);
-        for (const name of [t('table.search'), 'Search Status']) {
+        for (const name of [t('table.search'), 'Search by Status']) {
             expect(classes(screen.getByRole('textbox', { name }))).toContain('text-ellipsis');
         }
     });

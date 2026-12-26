@@ -37,17 +37,24 @@ function slot(Festival $festival, array $attributes = []): Slot
     return Slot::query()->create(['festival_id' => $festival->id, 'title' => 'Doors', ...$attributes])->refresh();
 }
 
-it("shows no item's value in the log that the form keeps from the reader", function () {
+it('compares the items of a change by the fields that the reader sees', function () {
     $festival = festival(['contracts' => [['party' => 'Ada', 'fee' => 900]]]);
     $changes = fn (): mixed => get("/festival/festivals/{$festival->id}", [
         'X-Inertia' => 'true', 'X-Inertia-Version' => version('festival'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
-    ])->assertOk()->json('props.activity.data.0.changes.0.new');
+    ])->assertOk()->json('props.activity.data.0.changes');
 
     switchTo(user('admin', 'chief@example.com'));
     patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
-    expect($changes())->toBe([['party' => 'Ada', 'fee' => 950]]);
+    expect($changes())->toHaveCount(1)
+        ->and(data_get($changes(), '0.old'))->toBe([['party' => 'Ada', 'fee' => 900]])
+        ->and(data_get($changes(), '0.new'))->toBe([['party' => 'Ada', 'fee' => 950]]);
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Grace', 'fee' => 990]]])->assertRedirect();
     switchTo(user('editor', 'grace@example.com'));
-    expect($changes())->toBe([['party' => 'Ada']]);
+    expect(data_get($changes(), '0.new'))->toBe([['party' => 'Grace']]);
+    switchTo(user('admin', 'alan@example.com'));
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Grace', 'fee' => 995]]])->assertRedirect();
+    switchTo(user('editor', 'edsger@example.com'));
+    expect($changes())->toBe([]);
 });
 
 describe('items in a column', function () {
@@ -172,6 +179,18 @@ describe('a live field of an item', function () {
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.2.name', 'state' => $state])->assertNotFound();
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.name', 'state' => $state])->assertNotFound();
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.1.topic', 'state' => $state])->assertNotFound();
+    });
+
+    it('comes before the hook of its list, which reads the items and sets a read-only total', function () {
+        $state = ['title' => 'Midsummer', 'minutes' => 999, 'slots' => [['title' => 'Doors', 'minutes' => '45'], ['title' => 'Late', 'minutes' => 'soon'], ['title' => 'Encore', 'minutes' => null]]];
+        $change = fn (string $field) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => $state])->assertOk();
+
+        $change('slots')->assertExactJson(['state' => ['minutes' => 45]]);
+        $change('slots.2.title')->assertExactJson(['state' => ['slots.2.minutes' => 6, 'minutes' => 51]]);
+        postJson('/festival/festivals', $state)->assertJsonValidationErrors('slots.1.minutes');
+        $state['slots'] = [['title' => 'Doors', 'minutes' => 45]];
+        postJson('/festival/festivals', $state)->assertRedirect();
+        expect(Festival::query()->sole()->minutes)->toBeNull();
     });
 
     it('works in the modal of an action', function () {

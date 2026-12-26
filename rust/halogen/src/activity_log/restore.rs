@@ -6,6 +6,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::items;
 use super::store::{StoredActivity, key_text};
 use super::timeline::{self, Narrowing};
 use crate::events::{FieldChange, MASKED};
@@ -214,7 +215,7 @@ pub(crate) struct Restore<'a, U> {
     record: Seen<PageReader>,
     stored: StoredActivity<U>,
     shown: schema::ActivityEntry,
-    narrowing: Narrowing,
+    narrowing: Narrowing<'a>,
     restorer: Restorer,
 }
 
@@ -253,6 +254,12 @@ impl<'a, U: PanelUser> Restore<'a, U> {
         let restorer = Restorer::of(resource, &record);
         let mut shown = timeline::entry(panel, stored.clone(), Some(&narrowing), &[], None)?;
         restorer.mark(&mut shown, &stored.changes, String::new);
+        let entry = items::Shown {
+            stored: &stored.changes,
+            tenant: stored.tenant.as_deref(),
+            changes: &mut shown.changes,
+        };
+        narrowing.name(panel, user, &mut [entry]).await?;
         Ok(Self {
             panel,
             user,
@@ -281,7 +288,7 @@ impl<'a, U: PanelUser> Restore<'a, U> {
         let values = self.values(fields)?;
         let version = self.resource.reads().record_version(self.record.record()).await?;
         let changes = self.records().preview_update(self.key, version.clone(), values).await?;
-        let changes = self.narrowing.changes(&changes, &[]);
+        let changes = self.narrowing.named_changes(self.panel, self.user, &changes).await?;
         Ok(schema::ActivityRestorePreview {
             icon_nodes: icon_nodes::of(&changes),
             changes,
@@ -400,6 +407,7 @@ mod tests {
             field: field.into(),
             old,
             new,
+            ..FieldChange::default()
         }
     }
 

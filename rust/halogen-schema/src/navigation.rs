@@ -48,6 +48,9 @@ pub struct NavigationItem {
     /// Whether the link opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
     pub open_url_in_new_tab: bool,
+    /// Whether the link is a cluster's, which opens the first of its members that the user may open.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_cluster: bool,
     /// Refreshes the badge as records change.
     pub live: Option<Live>,
     /// The items under this one, in order, which the navigation nests below it. A child has none.
@@ -310,12 +313,14 @@ mod tests {
                 sort: Some(2),
                 live: Some(Live { auto: true }),
                 open_url_in_new_tab: true,
+                is_cluster: true,
                 ..NavigationItem::default()
             }],
             ..NavigationGroup::default()
         });
         assert_eq!(group["collapsed"], json!(true));
         assert_eq!(group["items"][0]["openUrlInNewTab"], json!(true));
+        assert_eq!(group["items"][0]["isCluster"], json!(true));
         assert_eq!(group["icon"], json!("shopping-cart"));
         assert_eq!(group["collapsible"], json!(true));
         assert_eq!(group["items"][0]["sort"], json!(2));

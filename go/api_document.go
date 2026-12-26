@@ -268,6 +268,7 @@ func (d describedResource) list() map[string]any {
 		{"summaries", "`true` for the summaries of the columns that the list sums up.", map[string]any{"type": "boolean"}},
 		{"tab", "One of the list's tabs, by name.", map[string]any{"type": "string"}},
 		{"lens", "One of the resource's lenses, by name, in place of a tab.", map[string]any{"type": "string"}},
+		{"locale", "The content locale that translatable columns show, as in `vi`.", map[string]any{"type": "string"}},
 	} {
 		d.withParameters(operation, queryParameter(parameter.name, parameter.description, parameter.schema, "form"))
 	}

@@ -112,6 +112,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
                     label: None,
                     old: json!(false),
                     new: json!(true),
+                    ..FieldChange::default()
                 })
     });
     assert_eq!(

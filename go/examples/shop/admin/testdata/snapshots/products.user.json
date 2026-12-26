@@ -565,6 +565,7 @@
   },
   "modelLabel": "product",
   "navigationLabel": "Products",
+  "openToAi": true,
   "pluralModelLabel": "products",
   "recordRouteKeyName": "slug",
   "recordTitleAttribute": "name",

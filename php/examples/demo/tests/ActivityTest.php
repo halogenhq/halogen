@@ -9,6 +9,7 @@ use App\Jobs\ReindexPost;
 use App\Models\Issue;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -165,4 +166,22 @@ it('tells of a block whose text or place changed, whatever order the engine keep
 
     from("{$path}/edit")->patch($path, formOf($path, ['sections' => array_reverse($issue->sections)]))->assertSessionHasNoErrors();
     expect(data_get(historyOf($path)[0], 'changes.*.field'))->toBe(['sections']);
+});
+
+it('names a deleted colleague to nobody, whom the staff list keeps from some', function () {
+    actingAs(persona(Role::Admin));
+    [$one, $two] = array_map(fn (string $name): User => User::query()->forceCreate(['name' => $name, 'email' => Str::slug($name).'@example.com', 'password' => 'password', 'role' => Role::Editor, 'email_verified_at' => now()]), ['Grace Hopper', 'Alan Turing']);
+    foreach ([$one, $two] as $reviewer) {
+        $reviewer->publications()->attach(1);
+        from('/admin/forge/posts/1/edit')->patch('/admin/forge/posts/1', formOf('/admin/forge/posts/1', ['reviewer_id' => $reviewer->id]))->assertSessionHasNoErrors();
+    }
+    $titles = fn (): array => array_column((array) data_get(collect(historyOf('/admin/forge/posts/1'))->firstWhere('event', 'updated'), 'changes.0.optionLabels.reviewer_id'), 'label');
+    expect($titles())->toBe(["Grace Hopper ({$one->email})", "Alan Turing ({$two->email})"]);
+    // A writer lists nobody else.
+    actingAs(persona(Role::Author));
+    expect($titles())->toBe([]);
+    actingAs(persona(Role::Admin));
+
+    $one->delete();
+    expect($titles())->toBe(["Alan Turing ({$two->email})"]);
 });

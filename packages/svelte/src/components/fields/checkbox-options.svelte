@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { descriptionId, type CheckboxList, type SelectOption } from '@halogenhq/core';
+    import { descriptionId, titleId, type CheckboxList, type SelectOption } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
     import { ChoiceGrid } from '@/components/fields/grid';
     import { Checkbox } from '@/components/ui/checkbox';
     import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
+    import ChoiceCard from './choice-card.svelte';
 
     let {
         component,
@@ -42,23 +43,38 @@
         {@const isChecked = checked.includes(option.value)}
         {@const description = component.descriptions?.[option.value] ?? option.description}
         {@const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked)}
-        <Field
-            orientation="horizontal"
-            class={description ? undefined : 'choice-row'}
-            data-disabled={unavailable || undefined}
-        >
+        {#snippet control()}
             <Checkbox
                 {id}
                 bind:checked={() => isChecked, (on) => onCheck(option.value, on === true)}
                 disabled={unavailable}
                 aria-invalid={invalid}
+                aria-labelledby={component.cards ? titleId(id) : undefined}
                 aria-describedby={description ? descriptionId(id) : undefined}
                 onblur={onBlur}
             />
-            <FieldContent>
-                <FieldLabel for={id} class="font-normal">{option.label}</FieldLabel>
-                {#if description}<FieldDescription id={descriptionId(id)}>{description}</FieldDescription>{/if}
-            </FieldContent>
-        </Field>
+        {/snippet}
+        {#if component.cards}
+            <ChoiceCard
+                {id}
+                {option}
+                {description}
+                icon={component.icons?.[option.value] ?? option.icon}
+                {unavailable}
+                children={control}
+            />
+        {:else}
+            <Field
+                orientation="horizontal"
+                class={description ? undefined : 'choice-row'}
+                data-disabled={unavailable || undefined}
+            >
+                {@render control()}
+                <FieldContent>
+                    <FieldLabel for={id} class="font-normal">{option.label}</FieldLabel>
+                    {#if description}<FieldDescription id={descriptionId(id)}>{description}</FieldDescription>{/if}
+                </FieldContent>
+            </Field>
+        {/if}
     {/each}
 </ChoiceGrid>

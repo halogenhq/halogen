@@ -290,7 +290,9 @@ type File struct {
 type Stored struct {
 	uploads  []File
 	stored   []File
-	replaced []File
+	replaced []RecordFile
+	// Those of the replaced files that no record holds, or nil to take them all.
+	unheld func(context.Context, []RecordFile) ([]RecordFile, error)
 	// A write may have named the copies in the database, in transaction, or outside one when that is nil.
 	held        bool
 	transaction *db.TransactionObserver
@@ -304,6 +306,14 @@ func (s *Stored) Hold(ctx context.Context) {
 	if s != nil {
 		s.held = true
 		s.transaction, _ = db.ObserveTransaction(ctx)
+	}
+}
+
+// KeepHeld keeps the replaced files that unheld leaves out, which another
+// record holds, once the write commits.
+func (s *Stored) KeepHeld(unheld func(context.Context, []RecordFile) ([]RecordFile, error)) {
+	if s != nil {
+		s.unheld = unheld
 	}
 }
 
@@ -335,9 +345,25 @@ func (s *Stored) Settle(ctx context.Context, err error) {
 func (s *Stored) end(ctx context.Context, outcome db.TransactionOutcome) {
 	switch outcome {
 	case db.TransactionCommitted:
-		DeleteAll(ctx, slices.Concat(s.uploads, s.replaced))
+		DeleteAll(ctx, s.uploads)
+		s.deleteReplaced(ctx)
 	case db.TransactionRolledBack:
 		DeleteAll(ctx, s.stored)
+	}
+}
+
+func (s *Stored) deleteReplaced(ctx context.Context) {
+	replaced := s.replaced
+	if s.unheld != nil && len(replaced) > 0 {
+		var err error
+		// Without an answer from the database, another record may hold them.
+		if replaced, err = s.unheld(ctx, replaced); err != nil {
+			laravel.Report(ctx, err)
+			return
+		}
+	}
+	for _, file := range replaced {
+		DeleteAll(ctx, []File{file.File})
 	}
 }
 
@@ -571,7 +597,7 @@ type settling struct {
 	now      int64
 	invalid  validation.Errors
 	pending  []pendingCopy
-	replaced []File
+	replaced []RecordFile
 	attached *Attached
 }
 
@@ -732,7 +758,11 @@ func rejected(ctx context.Context, attribute string) string {
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
 	for _, path := range held {
 		if !kept[path] {
-			s.replaced = append(s.replaced, File{Storage: upload.Storage, Path: path})
+			name, ok := upload.StoredName(path)
+			if !ok {
+				name = path
+			}
+			s.replaced = append(s.replaced, RecordFile{File: File{Storage: upload.Storage, Path: path}, Directory: upload.Directory, Name: name})
 		}
 	}
 }

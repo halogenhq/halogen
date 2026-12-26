@@ -15,7 +15,9 @@ use laravel::queue::{Queueable, job};
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use spatie_medialibrary::{Error, Media, MediaLibrary, MediaRecord, ModelKey};
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use crate::links::Links;
@@ -96,6 +98,12 @@ pub struct MediaFile {
     /// The morph name of the record that owns it, such as `meetup`.
     pub owner_type: String,
     pub owner_id: String,
+    /// The owner's title for a user who may view it, or else its morph name.
+    pub owner: String,
+    /// What kind of record the owner is, or its key for a user who may not view it.
+    pub owner_detail: String,
+    /// The owner's page, for a user who may open it.
+    pub owner_url: Option<String>,
     pub collection: String,
     pub mime_type: String,
     pub kind: MediaKind,
@@ -110,18 +118,23 @@ pub struct MediaFile {
 
 impl MediaFile {
     async fn of(media: Media, links: &Links<'_>, preview: Option<&str>) -> laravel::Result<Self> {
+        let preview = links.preview(&media, preview).await?;
+        let owner_id = match media.owner.id {
+            ModelKey::Integer(id) => id.to_string(),
+            ModelKey::String(id) => id,
+        };
         Ok(Self {
-            preview: links.preview(&media, preview).await?,
+            preview,
             id: media.id,
             kind: MediaKind::of(&media.mime_type),
             size: i64::try_from(media.size)?,
             conversions: Json(media.generated_conversions.keys().cloned().collect()),
             created_at: Timestamp::from_second(i64::try_from(media.created_at)?)?,
+            owner: media.owner.kind.clone(),
+            owner_detail: owner_id.clone(),
+            owner_url: None,
             owner_type: media.owner.kind,
-            owner_id: match media.owner.id {
-                ModelKey::Integer(id) => id.to_string(),
-                ModelKey::String(id) => id,
-            },
+            owner_id,
             collection: media.collection_name,
             mime_type: media.mime_type,
             file_name: media.file_name,
@@ -135,13 +148,32 @@ impl MediaFile {
 pub struct MediaFiles;
 
 impl MediaFiles {
-    async fn rows(records: Vec<MediaRecord>) -> laravel::Result<Vec<MediaFile>> {
+    async fn rows<U: MediaUser>(media: Vec<Media>, user: &U) -> laravel::Result<Vec<MediaFile>> {
         let library = laravel::resolve::<MediaLibrary>().await?;
         let plugin = halogen::plugin::<MediaLibraryPlugin>().await?;
         let links = Links::new(&library, None);
-        let mut rows = Vec::with_capacity(records.len());
-        for record in records {
-            rows.push(MediaFile::of(record.data, &links, plugin.page_preview()).await?);
+        let mut rows = Vec::with_capacity(media.len());
+        let mut owners: BTreeMap<String, Vec<(usize, Value)>> = BTreeMap::new();
+        for (at, one) in media.into_iter().enumerate() {
+            let key = match &one.owner.id {
+                ModelKey::Integer(id) => Value::from(*id),
+                ModelKey::String(id) => Value::from(id.as_str()),
+            };
+            owners.entry(one.owner.kind.clone()).or_default().push((at, key));
+            rows.push(MediaFile::of(one, &links, plugin.page_preview()).await?);
+        }
+        for (kind, owned) in owners {
+            let (rows_of, keys): (Vec<usize>, Vec<Value>) = owned.into_iter().unzip();
+            for (at, link) in rows_of
+                .into_iter()
+                .zip(halogen::record_links(user, &kind, &keys).await?)
+            {
+                if let Some(link) = link {
+                    rows[at].owner = link.title;
+                    rows[at].owner_detail = link.model_label;
+                    rows[at].owner_url = link.url;
+                }
+            }
         }
         Ok(rows)
     }
@@ -166,7 +198,7 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
     const SEARCHABLE: bool = true;
     const FILTERABLE: &'static [&'static str] = &["owner_type", "collection", "kind"];
 
-    async fn records(&self, query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<MediaFile>> {
+    async fn records(&self, query: &SourceQuery, user: &U) -> laravel::Result<SourcePage<MediaFile>> {
         let mut records = MediaRecord::query();
         if let Some(search) = &query.search {
             records = records.filter(db::any([
@@ -196,7 +228,7 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
         let page = records.paginate(query.per_page).page(query.page).await?;
         let total = page.total();
         Ok(SourcePage {
-            rows: Self::rows(page.into_items()).await?,
+            rows: Self::rows(page.into_items().into_iter().map(|record| record.data).collect(), user).await?,
             total: Some(total),
         })
     }
@@ -205,14 +237,9 @@ impl<U: MediaUser> TableSource<U> for MediaFiles {
 impl<U: MediaUser> RecordStore<U> for MediaFiles {
     const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete, Capability::Exists];
 
-    async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<MediaFile>> {
-        let Some(media) = Self::find(key).await? else {
-            return Ok(None);
-        };
-        let library = laravel::resolve::<MediaLibrary>().await?;
-        let plugin = halogen::plugin::<MediaLibraryPlugin>().await?;
-        let links = Links::new(&library, None);
-        Ok(Some(MediaFile::of(media, &links, plugin.page_preview()).await?))
+    async fn find(&self, key: &str, user: &U) -> laravel::Result<Option<MediaFile>> {
+        let media = Self::find(key).await?;
+        Ok(Self::rows(media.into_iter().collect(), user).await?.pop())
     }
 
     // Whoever may list the media finds every one, so one that `find` doesn't give is deleted.
@@ -260,9 +287,10 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
                     .description(MediaFile::file_name)
                     .searchable()
                     .sortable(),
-                TextColumn::new(MediaFile::owner_type)
+                TextColumn::new(MediaFile::owner)
                     .label("Owner")
-                    .description(MediaFile::owner_id),
+                    .description_with(|file: &MediaFile| file.owner_detail.clone())
+                    .url_with(|file: &MediaFile| file.owner_url.clone()),
                 TextColumn::new(MediaFile::collection).label("Collection").badge(),
                 TextColumn::new(MediaFile::kind)
                     .label("Type")
@@ -271,13 +299,14 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
                     .colors(MediaKind::colors()),
                 TextColumn::new(MediaFile::size)
                     .label("Size")
-                    .divide_by(1024)
-                    .numeric(0)
-                    .suffix(" KB"),
+                    .divide_by(1000)
+                    .numeric(1)
+                    .suffix(" kB"),
                 TextColumn::new(MediaFile::conversions)
                     .label("Conversions")
                     .badge()
-                    .placeholder("None"),
+                    .placeholder("None")
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(MediaFile::created_at).label("Added").since(),
             ))
             .filters((

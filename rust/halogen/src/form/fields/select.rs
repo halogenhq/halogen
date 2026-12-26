@@ -1416,6 +1416,11 @@ pub(super) fn options_problem<'a>(
     unmatched_option(field, values, details)
 }
 
+// A plain radio button or checkbox has no place for its option's icon.
+pub(super) fn cards_problem(field: &Field, cards: bool, icons: &BTreeMap<String, Icon>) -> Option<SchemaError> {
+    (!cards && !icons.is_empty()).then(|| SchemaError::IconsWithoutCards { field: [field.name()] })
+}
+
 // The first value among `details`, such as ("a description", the values that `descriptions` named), that
 // no option holds, for the form's check at boot.
 pub(super) fn unmatched_option<'a>(

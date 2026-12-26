@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::ResourceEngine;
+use super::actions::title_of;
 use crate::form::input::to_wire;
 use crate::form::options::operation_of;
 use crate::form::{Field, field_of_page};
@@ -14,7 +15,7 @@ use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceFacts, parse_key};
 use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
-use crate::{PanelUser, ResourcePage};
+use crate::{PanelUser, RecordLink, ResourcePage};
 
 // The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that no record
 // of the viewer's scope has is a `404`.
@@ -50,38 +51,88 @@ pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) 
     })
 }
 
-/// For each of `keys`, JSON values of the model's key, the URL of the page of its record that the viewer
-/// may open: its View page when `declares_view` and the policy's `view` allows the record, or else its edit
-/// page when `update` does. None for a record outside the viewer's scope, which one `in (..)` query reads.
+/// For each of `keys`, JSON values of the model's key, the URL of the page that the row of its record opens for the
+/// viewer in the resource's list: its edit page when the policy's `update` allows the record, or else its View page when
+/// `view` does. None for a record outside the viewer's scope, which one `in (..)` query reads.
 pub fn record_links<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
-    declares_view: bool,
     facts: &'a ResourceFacts,
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
-        let query = engine.query()?;
-        let (model, resource, facts) = (query.model(), facts, query.model().record());
+        let (query, slug) = (engine.query()?, engine.slug());
+        let (model, records) = (query.model(), query.model().record());
         let mut wanted = HashSet::new();
         let wanted: Vec<Expr> = keys
             .iter()
-            .filter(|key| facts.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter(|key| records.key_text(key).is_some_and(|key| wanted.insert(key)))
             .filter_map(|key| model.decode_key(key))
             .collect();
         let mut links = HashMap::new();
         if !wanted.is_empty() {
-            let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
-            for record in records.iter(engine.slug()) {
-                let route_key = facts.route_key_of(&record)?;
-                let page = page_of::<U>(&*engine, declares_view, resource, &record, &route_key).await?;
-                if let (Some(page), Some(key)) = (page, facts.key_text(&facts.key_of(&record)?)) {
-                    links.insert(key, page);
+            let reached = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+            for record in reached.iter(slug) {
+                let Some(url) = link_of::<U>(&*engine, facts, &record).await? else {
+                    continue;
+                };
+                if let Some(key) = records.key_text(&records.key_of(&record)?) {
+                    links.insert(key, url);
                 }
             }
         }
         Ok(keys
             .iter()
-            .map(|key| links.get(&facts.key_text(key)?).cloned())
+            .map(|key| links.get(&records.key_text(key)?).cloned())
+            .collect())
+    })
+}
+
+async fn link_of<U: PanelUser>(
+    engine: &dyn ResourceEngine,
+    facts: &ResourceFacts,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<Option<String>> {
+    let pages = facts.record_pages;
+    let route_key = engine.source().record().route_key_of(record)?;
+    let page = if pages.edit && engine.allows(record, RecordAbility::Update).await?.allowed() {
+        ResourcePage::Edit(route_key.as_str())
+    } else if pages.view && engine.allows(record, RecordAbility::View).await?.allowed() {
+        ResourcePage::View(route_key.as_str())
+    } else {
+        return Ok(None);
+    };
+    crate::resource_url::current_url::<U, str>(page, engine.slug(), facts.is_simple).map(Some)
+}
+
+/// For each of `keys`, what names its record to the viewer, whom [`viewable_records`] gives it, with the URL of the page
+/// that they may open.
+pub fn viewable_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    declares_view: bool,
+    facts: &'a ResourceFacts,
+    model_label: String,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<Option<RecordLink>>> {
+    Box::pin(async move {
+        let records = engine.source().record();
+        let mut links = HashMap::new();
+        for record in viewable(&*engine, declares_view, keys).await?.into_iter().flatten() {
+            let title = match title_of(&*engine, &record)?.filter(|title| !title.is_empty()) {
+                Some(title) => title,
+                None => records.route_key_of(&record)?,
+            };
+            let link = RecordLink {
+                title,
+                model_label: model_label.clone(),
+                url: link_of::<U>(&*engine, facts, &record).await?,
+            };
+            if let Some(key) = records.key_text(&records.key_of(&record)?) {
+                links.insert(key, link);
+            }
+        }
+        Ok(keys
+            .iter()
+            .map(|key| links.get(&records.key_text(key)?).cloned())
             .collect())
     })
 }
@@ -89,41 +140,20 @@ pub fn record_links<'a, U: PanelUser>(
 /// [`record_links`] of the records whose route keys are `keys`.
 pub fn page_links<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
-    declares_view: bool,
     facts: &'a ResourceFacts,
     keys: &'a [String],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
         let source = engine.source();
         let mut links = HashMap::new();
-        let records = source.find_all(keys).await?;
-        for record in records.iter(engine.slug()) {
-            let key = source.record().route_key_of(&record)?;
-            if let Some(page) = page_of::<U>(&*engine, declares_view, facts, &record, &key).await? {
-                links.insert(key, page);
+        let reached = source.find_all(keys).await?;
+        for record in reached.iter(engine.slug()) {
+            if let Some(url) = link_of::<U>(&*engine, facts, &record).await? {
+                links.insert(source.record().route_key_of(&record)?, url);
             }
         }
         Ok(keys.iter().map(|key| links.get(key).cloned()).collect())
     })
-}
-
-async fn page_of<U: PanelUser>(
-    engine: &dyn ResourceEngine,
-    declares_view: bool,
-    facts: &ResourceFacts,
-    record: &ErasedRecord<'_>,
-    route_key: &str,
-) -> laravel::Result<Option<String>> {
-    let pages = facts.record_pages;
-    let opens_view = pages.view && declares_view && engine.allows(record, RecordAbility::View).await?.allowed();
-    let page = if opens_view {
-        ResourcePage::View(route_key)
-    } else if pages.edit && engine.allows(record, RecordAbility::Update).await?.allowed() {
-        ResourcePage::Edit(route_key)
-    } else {
-        return Ok(None);
-    };
-    crate::resource_url::current_url::<U, str>(page, engine.slug(), facts.is_simple).map(Some)
 }
 
 /// For each of `keys`, the URL that answers a peek at its record, when [`viewable_records`] gives it.
@@ -158,34 +188,40 @@ pub fn viewable_records<'a>(
     declares_view: bool,
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
-    Box::pin(async move {
-        let (query, slug) = (engine.query()?, engine.slug());
-        let (model, facts) = (query.model(), query.model().record());
-        let mut wanted = HashSet::new();
-        let wanted: Vec<Expr> = keys
-            .iter()
-            .filter(|key| facts.key_text(key).is_some_and(|key| wanted.insert(key)))
-            .filter_map(|key| model.decode_key(key))
-            .collect();
-        let mut viewable = HashMap::new();
-        if !wanted.is_empty() {
-            let ability = if declares_view {
-                RecordAbility::View
-            } else {
-                RecordAbility::Update
-            };
-            let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
-            for record in records.iter(slug) {
-                if !engine.allows(&record, ability).await?.allowed() {
-                    continue;
-                }
-                if let Some(key) = facts.key_text(&facts.key_of(&record)?) {
-                    viewable.insert(key, facts.copy(&record)?);
-                }
+    Box::pin(async move { viewable(&*engine, declares_view, keys).await })
+}
+
+async fn viewable(
+    engine: &dyn ResourceEngine,
+    declares_view: bool,
+    keys: &[Value],
+) -> laravel::Result<Vec<Option<ErasedRecord<'static>>>> {
+    let (query, slug) = (engine.query()?, engine.slug());
+    let (model, facts) = (query.model(), query.model().record());
+    let mut wanted = HashSet::new();
+    let wanted: Vec<Expr> = keys
+        .iter()
+        .filter(|key| facts.key_text(key).is_some_and(|key| wanted.insert(key)))
+        .filter_map(|key| model.decode_key(key))
+        .collect();
+    let mut viewable = HashMap::new();
+    if !wanted.is_empty() {
+        let ability = if declares_view {
+            RecordAbility::View
+        } else {
+            RecordAbility::Update
+        };
+        let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+        for record in records.iter(slug) {
+            if !engine.allows(&record, ability).await?.allowed() {
+                continue;
+            }
+            if let Some(key) = facts.key_text(&facts.key_of(&record)?) {
+                viewable.insert(key, facts.copy(&record)?);
             }
         }
-        Ok(keys.iter().map(|key| viewable.remove(&facts.key_text(key)?)).collect())
-    })
+    }
+    Ok(keys.iter().map(|key| viewable.remove(&facts.key_text(key)?)).collect())
 }
 
 /// The options that the related value of the field `field` offers the viewer for the record of the viewer's scope

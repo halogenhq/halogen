@@ -77,6 +77,14 @@ return [
         ]),
         // #endregion forms/checkbox-list/6
     ]),
+    'forms/checkbox-list/cards' => Form::make([
+        // #region forms/checkbox-list/cards
+        CheckboxList::enum($customer->newsletters)
+            ->descriptions(Newsletter::descriptions())
+            ->cards()
+            ->icons(Newsletter::icons()),
+        // #endregion forms/checkbox-list/cards
+    ]),
     'forms/checkbox-list/columns' => Form::make([
         // #region forms/checkbox-list/columns
         CheckboxList::enum($customer->newsletters)->columns(2),

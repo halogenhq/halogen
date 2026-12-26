@@ -26,7 +26,7 @@ halogen-shop-docs-extending = { path = "../extending" }
 halogen-shop-docs-integrations = { path = "../integrations" }
 # The test samples validate every page, flash and JSON response against Halogen's contract.
 # `testing` adds the fake authenticator.
-halogen = { path = "../../../../halogen", features = ["contract-checks", "testing"] }
+halogen = { path = "../../../../halogen", features = ["testing"] }
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }

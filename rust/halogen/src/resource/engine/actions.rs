@@ -16,6 +16,7 @@ use crate::action::queued::{self, TimeBudget};
 use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
+use crate::activity_log::runs::Written;
 use crate::events::{ActionRan, BulkActionRan, Origin};
 use crate::form::{FieldAccess, StoredFiles, UploadTarget, detach_files};
 use crate::http::precognition::Precognition;
@@ -459,18 +460,20 @@ async fn ran(
     let (panel, actor, origin) = run.writer().written_by()?;
     let key = engine.source().record().key_of(record)?;
     keep_version(engine.slug(), &key, || engine.reported_version(record)).await?;
-    dispatch_write(ActionRan {
-        panel,
-        resource: engine.slug().to_owned(),
-        key,
-        title: engine.reported_title(record)?,
-        actor,
-        origin,
-        action: run.name().into(),
-        changes: engine.reported_changes(before, record)?,
-        action_changes: changes::reported(),
-    })
-    .await
+    let written = run.writer().written().of(engine.source().record().json(record)?);
+    written
+        .during(dispatch_write(ActionRan {
+            panel,
+            resource: engine.slug().to_owned(),
+            key,
+            title: engine.reported_title(record)?,
+            actor,
+            origin,
+            action: run.name().into(),
+            changes: engine.reported_changes(before, record)?,
+            action_changes: changes::reported(),
+        }))
+        .await
 }
 
 // A `BulkRun` as the engine reads it, whatever its user.
@@ -488,6 +491,8 @@ trait BulkRuns: Send + Sync {
     fn time_budget(&self) -> BoxFuture<'_, TimeBudget>;
 
     fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+
+    fn written(&self) -> Written;
 
     // Takes `record`, whose route key is `key`, once the action allows it: it waits for the run that takes the allowed
     // records together when `together` holds, and otherwise runs as `run_on` runs it, in a transaction of its own, while
@@ -531,6 +536,7 @@ struct Running<'a> {
     engine: &'a dyn ResourceEngine,
     trace: Trace<'a>,
     written_by: &'a (String, Value, Origin),
+    written: &'a Written,
 }
 
 impl Running<'_> {
@@ -541,18 +547,20 @@ impl Running<'_> {
         let (slug, key) = (engine.slug(), engine.source().record().key_of(record)?);
         let (panel, actor, origin) = written_by.clone();
         keep_version(slug, &key, || engine.reported_version(record)).await?;
-        dispatch_write(BulkActionRan {
-            panel,
-            resource: slug.to_owned(),
-            key,
-            title: engine.reported_title(record)?,
-            actor,
-            origin,
-            action: action.to_owned(),
-            changes: engine.reported_changes(before, record)?,
-            action_changes: changes::reported(),
-        })
-        .await
+        let written = self.written.clone().of(engine.source().record().json(record)?);
+        written
+            .during(dispatch_write(BulkActionRan {
+                panel,
+                resource: slug.to_owned(),
+                key,
+                title: engine.reported_title(record)?,
+                actor,
+                origin,
+                action: action.to_owned(),
+                changes: engine.reported_changes(before, record)?,
+                action_changes: changes::reported(),
+            }))
+            .await
     }
 }
 
@@ -660,6 +668,10 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
 
     fn written_by(&self) -> laravel::Result<(String, Value, Origin)> {
         written_by(self.user)
+    }
+
+    fn written(&self) -> Written {
+        Written::by(self.user)
     }
 
     fn attempt<'a>(
@@ -827,6 +839,7 @@ fn run_on_keys<'a>(
             engine,
             trace,
             written_by,
+            written: &run.written(),
         };
         for (index, chunk) in keys.chunks(BULK_CHUNK).enumerate() {
             if !together && budget.is_spent() {

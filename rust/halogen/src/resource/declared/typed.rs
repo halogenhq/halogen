@@ -52,6 +52,12 @@ pub trait TypedResource<U>: Send + Sync {
     /// Whether the resource gives its records a title of its own.
     fn has_own_title(&self) -> bool;
 
+    /// Whether the resource's `query` hook, or its parent, narrows the records that a user reaches. A store's are the
+    /// ones that it answers with.
+    fn narrows_query(&self) -> bool {
+        true
+    }
+
     /// The View page of the record of `key`.
     fn view_record<'a>(
         &'a self,

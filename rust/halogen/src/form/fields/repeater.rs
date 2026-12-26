@@ -115,6 +115,7 @@ pub(super) struct RepeaterSpec {
 // The select that heads each item of a repeater over join rows, which `schema` puts before the join row's fields.
 pub(super) struct LinkedKey {
     pub(super) select: fn(&'static str, Option<Label>) -> Box<dyn crate::form::FormComponentSpec>,
+    pub(super) key: &'static str,
     pub(super) title: &'static str,
     pub(super) label: Option<Label>,
     // Whether the host's `schema` laid the items out, after which their select keeps its label.
@@ -447,6 +448,7 @@ impl RepeaterSpec {
             form: Arc::new(ItemsOf(self.form.clone())),
             max_items_for_processing: Some(self.max_items_for_processing),
             has_many,
+            links: self.links.as_ref().map(|links| links.key),
         });
     }
 
@@ -706,6 +708,8 @@ pub(crate) struct Items {
     form: Arc<dyn ItemForm>,
     max_items_for_processing: Option<usize>,
     has_many: Option<HasMany>,
+    // What an item over a join row holds its record's key under.
+    links: Option<&'static str>,
 }
 
 pub(crate) struct ItemKind<'a> {
@@ -726,6 +730,7 @@ impl Items {
             form,
             max_items_for_processing: Some(max_items_for_processing),
             has_many: None,
+            links: None,
         }
     }
 
@@ -738,11 +743,29 @@ impl Items {
             }),
             form: Arc::new(ItemsOf(form)),
             max_items_for_processing: None,
+            links: None,
         }
     }
 
     pub(crate) fn has_many(&self) -> Option<&HasMany> {
         self.has_many.as_ref()
+    }
+
+    /// What each item of a list of related records holds its record's key under: `None` for a list that a column holds
+    /// and for the one record of a layout.
+    pub(crate) fn key(&self) -> Option<&'static str> {
+        match &self.has_many {
+            Some(has_many) => (!has_many.is_one()).then_some(has_many.key()),
+            None => self.links,
+        }
+    }
+
+    /// The item of `values`, of the type `block` in a builder's.
+    pub(crate) fn item_of(&self, block: Option<&str>, values: Map<String, Value>) -> Value {
+        match (self.form.values_key(), block) {
+            (Some(key), Some(block)) => json!({ "type": block, key: values }),
+            _ => Value::Object(values),
+        }
     }
 
     // Whether the value is the one record of a related record's layout, rather than a list of items.

@@ -26,6 +26,7 @@ use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field, fields_of_page};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
+use crate::resource::engine::record_files::FileHolders;
 use crate::schema::props::{FileDetailsByPath, FileUrls};
 use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 
@@ -1014,7 +1015,9 @@ fn now() -> i64 {
 pub struct StoredFiles {
     uploads: Vec<WaitingUpload>,
     stored: Vec<(FileStorage, String)>,
-    replaced: Vec<(FileStorage, String)>,
+    replaced: Vec<RecordFile>,
+    // Where another record may hold a replaced file, which then stays.
+    holders: Option<FileHolders>,
     attached: Vec<Attached>,
     // What a related value wrote outside the save's transaction, such as a media's file, undoes once it rolls back.
     rollbacks: Vec<Rollback>,
@@ -1118,6 +1121,11 @@ impl StoredFiles {
         }
     }
 
+    /// Keeps the files that the save replaced and that a row of `holders` still holds.
+    pub(crate) fn keep_held(&mut self, holders: FileHolders) {
+        self.holders = Some(holders);
+    }
+
     /// Deletes the files that the save stored, as it wrote nothing. The uploads stay, so that the user
     /// can save again.
     pub(crate) async fn discard(self) {
@@ -1133,7 +1141,7 @@ impl StoredFiles {
         match outcome {
             TransactionOutcome::Committed => {
                 delete_uploads(self.uploads).await;
-                delete_all(self.replaced).await;
+                delete_replaced(&self.replaced, self.holders).await;
             }
             TransactionOutcome::RolledBack => {
                 delete_all(self.stored).await;
@@ -1184,6 +1192,24 @@ async fn delete_all(files: Vec<(FileStorage, String)>) {
     }
 }
 
+async fn delete_replaced(replaced: &[RecordFile], holders: Option<FileHolders>) {
+    let unheld = match holders {
+        Some(holders) => holders.unheld(replaced).await,
+        None => Ok(replaced.iter().collect()),
+    };
+    match unheld {
+        Ok(unheld) => {
+            for file in unheld {
+                if let Err(error) = file.delete().await {
+                    laravel::report(error);
+                }
+            }
+        }
+        // Without an answer from the database, another record may hold them.
+        Err(error) => laravel::report(error),
+    }
+}
+
 struct Pending {
     storage: FileStorage,
     token: Token,
@@ -1196,7 +1222,7 @@ struct Settling<'a> {
     document: Option<String>,
     errors: InvalidInput,
     pending: Vec<Pending>,
-    replaced: Vec<(FileStorage, String)>,
+    replaced: Vec<RecordFile>,
     attached: Vec<Attached>,
 }
 
@@ -1378,8 +1404,11 @@ pub(crate) async fn store_files(
         };
         if let Some(column) = upload.names {
             // The names come from what the record held and from the uploads, never from the input.
-            let held = record.map_or(Value::Null, |record| record[column].clone());
-            values.insert(column.to_owned(), held);
+            values.remove(column);
+            if values.contains_key(field.name()) {
+                let held = record.map_or(Value::Null, |record| record[column].clone());
+                values.insert(column.to_owned(), held);
+            }
         }
         if values.contains_key(field.name()) {
             let base = upload.base().await?;
@@ -1390,7 +1419,7 @@ pub(crate) async fn store_files(
             settling
                 .field(field, field.name(), field.name(), values, &stored, &mut kept)
                 .await?;
-            replace(&mut settling, upload, stored, &kept);
+            replace(&mut settling, upload, field.name(), stored, &kept);
         }
     }
     let lists: Vec<&Field> = fields
@@ -1408,7 +1437,7 @@ pub(crate) async fn store_files(
     settle_items(&mut settling, lists, values, "", "", &held, &mut kept).await?;
     for (path, held) in held {
         let kept = kept.remove(&path).unwrap_or_default();
-        replace(&mut settling, held.upload, held.paths, &kept);
+        replace(&mut settling, held.upload, &path, held.paths, &kept);
     }
     if !settling.errors.is_empty() {
         return Err(settling.errors.into());
@@ -1442,13 +1471,19 @@ pub(crate) async fn store_files(
     Ok(files)
 }
 
-fn replace(settling: &mut Settling<'_>, upload: &Upload, stored: BTreeSet<String>, kept: &BTreeSet<String>) {
-    settling.replaced.extend(
-        stored
-            .into_iter()
-            .filter(|path| !kept.contains(path))
-            .map(|path| (upload.storage.clone(), path)),
-    );
+fn replace(
+    settling: &mut Settling<'_>,
+    upload: &Upload,
+    field: &str,
+    stored: BTreeSet<String>,
+    kept: &BTreeSet<String>,
+) {
+    let replaced = stored.into_iter().filter(|path| !kept.contains(path)).map(|path| {
+        // The path of a file that no save stored names it.
+        let name = upload.stored_name(&path).unwrap_or(&path).to_owned();
+        record_file(upload, field, path, name)
+    });
+    settling.replaced.extend(replaced);
 }
 
 struct HeldFiles<'a> {
@@ -1666,22 +1701,24 @@ impl RecordFile {
 pub(crate) async fn record_files(form: &FormSpec, record: &Value) -> laravel::Result<Vec<RecordFile>> {
     let mut files = Vec::new();
     for (field, HeldFiles { upload, paths, .. }) in held_files(form.fields(), record, true).await? {
-        let field = field.split('.').next().unwrap_or(&field);
         for path in paths {
-            let Some(name) = upload.stored_name(&path).map(str::to_owned) else {
-                continue;
-            };
-            files.push(RecordFile {
-                storage: upload.storage.clone(),
-                directory: upload.directory.clone(),
-                path,
-                name,
-                field: field.to_owned(),
-                stays: upload.without_deleting_with_record,
-            });
+            if let Some(name) = upload.stored_name(&path).map(str::to_owned) {
+                files.push(record_file(upload, &field, path, name));
+            }
         }
     }
     Ok(files)
+}
+
+fn record_file(upload: &Upload, field: &str, path: String, name: String) -> RecordFile {
+    RecordFile {
+        storage: upload.storage.clone(),
+        directory: upload.directory.clone(),
+        path,
+        name,
+        field: field.split('.').next().unwrap_or(field).to_owned(),
+        stays: upload.without_deleting_with_record,
+    }
 }
 
 pub(crate) fn has_uploads(form: &FormSpec) -> bool {

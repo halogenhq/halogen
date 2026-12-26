@@ -50,6 +50,8 @@ A form often isn't the best way to read a record. You may give View its own layo
 
 Create and Edit keep using the form.
 
+View is as wide as the [form](../forms/layout.md#limiting-the-width-of-the-form), so the page doesn't move when someone opens Edit. It takes the whole page when its sections sit side by side, or when it also shows [related records](managing-relationships.md), widgets or [tabs](record-pages.md).
+
 ## Adding actions above the record
 
 By default, the header offers **Edit**, unless the record's [tabs](record-pages.md) already lead to the Edit page. You may replace the header's actions using the :rust[`view_header_actions`]:go[`ViewHeaderActions`]:php[`viewHeaderActions`] method. This example adds a link to the packing slip and keeps the Edit action beside it:

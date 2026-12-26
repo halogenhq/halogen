@@ -22,9 +22,19 @@ function png(): string
 }
 
 /** @return TestResponse<Response> */
-function upload(UploadedFile $file, string $field = 'cover', string $panel = 'archive', string $query = ''): TestResponse
+function upload(UploadedFile $file, string $field = 'cover', string $panel = 'archive', string $query = '', string $resource = 'papers'): TestResponse
 {
-    return post("/{$panel}/uploads?resource=papers&field={$field}{$query}", ['file' => $file], ['Accept' => 'application/json']);
+    return post("/{$panel}/uploads?resource={$resource}&field={$field}{$query}", ['file' => $file], ['Accept' => 'application/json']);
+}
+
+/**
+ * A file for the form of the relation manager that lists the binder's papers.
+ *
+ * @return TestResponse<Response>
+ */
+function uploadToPapersOf(Binder $binder, string $query = '', string $field = 'cover', ?string $contents = null): TestResponse
+{
+    return upload(sent($contents ?? png()), $field, query: $query, resource: "binders/{$binder->id}/relations/papers");
 }
 
 /** A file as a browser sends it, whose name and type say what the sender wants. */

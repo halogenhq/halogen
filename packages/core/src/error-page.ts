@@ -1,6 +1,6 @@
 // `@halogenhq/core/error-page`: what the page of a failed visit says, and where it leads on.
 
-import type { ErrorDenial, NavigationItem, PageError, Panel, SharedProps } from './contract.gen';
+import type { ErrorDenial, NavigationItem, PageError, SharedProps } from './contract.gen';
 import { describeError, errorDescription, UNEXPLAINED_DENIAL } from './errors';
 import type { Translator } from './i18n';
 import { isMember } from './member';
@@ -54,18 +54,12 @@ type Props = Partial<SharedProps>;
 
 const pathname = (url: string) => resolveUrl(url).pathname.replace(/\/+$/, '');
 
-// A cluster's item leads to the first of its members, one segment below its own, and nothing on the wire tells it from a
-// resource's. These segments are a resource's own pages.
-const RECORD = /^(create|\d+|[\da-z]{26}|[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12})$/i;
-
-function mayLeadBack({ url, activePattern }: NavigationItem, { creatableResources = [] }: Panel): boolean {
+// A cluster opens the first of its members, one segment below its own.
+function mayLeadBack({ url, isCluster }: NavigationItem): boolean {
     const failed = pathname(window.location.pathname);
     const target = pathname(url);
     if (target === failed) return true;
-    if (!failed.startsWith(`${target}/`) || !matches(activePattern, failed)) return false;
-    if (creatableResources.some((created) => pathname(created.url).replace(/\/create$/, '') === target)) return false;
-    const below = failed.slice(target.length + 1);
-    return !below.includes('/') && !RECORD.test(below);
+    return !!isCluster && failed.startsWith(`${target}/`) && !failed.slice(target.length + 1).includes('/');
 }
 
 // The menu holds what the user may open. A link of the host's own may leave the panel.
@@ -73,7 +67,7 @@ function openItems(props: Props): NavigationItem[] {
     const { panel } = props;
     if (!panel || !isMember(props)) return [];
     return navigationItems(panel.navigation).filter(
-        (item) => !item.openUrlInNewTab && isPanelUrl(item.url, panel.path) && !mayLeadBack(item, panel),
+        (item) => !item.openUrlInNewTab && isPanelUrl(item.url, panel.path) && !mayLeadBack(item),
     );
 }
 

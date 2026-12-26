@@ -175,6 +175,17 @@ it('filters by an object of values, and refuses one that the filter reads in par
         ->assertJsonMissingPath('result.structuredContent.resources.0.filters.properties.builder');
 });
 
+it('refuses a parameter that no list has, and names it', function () {
+    $desk = new Desk;
+    shelf();
+    $token = WireTestCase::token($desk->ada);
+    shelfOf($token, ['per_page' => 10, 'page' => 1, 'locale' => 'vi', 'summaries' => 'true'])->assertOk();
+    foreach ([['read' => 'news'], ['read' => ''], ['sort' => ['title']], ['per-page' => 5]] as $asked) {
+        $name = array_key_first($asked).(is_array(current($asked)) ? '[]' : '');
+        shelfOf($token, $asked)->assertUnprocessable()->assertJsonPath('errors', [['detail' => "`{$name}`: These records' list has no parameter `{$name}`."]]);
+    }
+});
+
 it('groups and sums up what a program asks it to', function () {
     $desk = new Desk;
     shelved($desk, 'Opera', 'culture');
@@ -275,7 +286,10 @@ it('tells nothing of a withheld field by a group, a sum, a filter, a board or a 
     foreach ($all as $asked) {
         shelfOf($token, $asked)->assertUnprocessable();
     }
-    $page = shelfOf($token, ['summaries' => 'true', 'layout' => 'board', 'calendar' => 'month', 'date' => '2026-06-01'])->assertOk();
+    foreach (['layout' => 'board', 'calendar' => 'month', 'date' => '2026-06-01'] as $name => $value) {
+        shelfOf($token, [$name => $value])->assertUnprocessable();
+    }
+    $page = shelfOf($token, ['summaries' => 'true'])->assertOk();
     $page->assertJsonPath('data.*.title', ['Borrowing', 'Opera'])->assertJsonMissingPath('summaries.all.section');
     expect($page->json('data.1'))->toBe(['id' => $opera->id, 'title' => 'Opera']);
     $described = tool($token, 'describe-resources', ['resource' => 'articles'])->assertJsonPath('result.structuredContent.resources.0.groups', []);

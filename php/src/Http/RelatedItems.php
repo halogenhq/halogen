@@ -14,6 +14,7 @@ use Halogen\Form\Repeater;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\Scoped;
@@ -92,14 +93,13 @@ final readonly class RelatedItems
         }
         if ($list instanceof Repeater && $list->isJoinTable) {
             $relation = $this->joinTable($record, $list);
-            $related = $relation->orderBy($relation->getQualifiedRelatedKeyName())->get();
+            // The rows that `sync()` writes, one whose related record a scope hides too.
+            $rows = $relation->newPivotQuery()->orderBy($relation->getQualifiedRelatedPivotKeyName())->get();
 
-            return array_values($related->map(function (Model $one) use ($relation): Model {
-                $row = $one->getRelation($relation->getPivotAccessor());
-                assert($row instanceof Model);
-
+            return array_values($rows->map(function (object $held) use ($relation): Model {
+                $row = $relation->newExistingPivot((array) $held);
                 // The item names its related record by the record's own key.
-                $row->setAttribute($relation->getRelatedKeyName(), $one->getAttribute($relation->getRelatedKeyName()));
+                $row->setAttribute($relation->getRelatedKeyName(), self::relatedKey($relation, $row->getAttribute($relation->getRelatedPivotKeyName())));
 
                 return $row->syncOriginal();
             })->all());
@@ -157,31 +157,55 @@ final readonly class RelatedItems
      * comes before the record, and any other in the transaction of the record's own write, once it is saved.
      *
      * @param  array<string, mixed>  $item
-     * @return array<string, mixed>|null What the record's key of a new related record is, or null where nothing changed.
+     * @return array{array<string, mixed>, ?SavedItem} The record's key of a new related record, and what changed.
      *
      * @throws AuthorizationException
      */
-    public function saveOne(Model $record, RelatedRecord $field, array $item): ?array
+    public function saveOne(Model $record, RelatedRecord $field, array $item): array
     {
         $form = $field->itemForms()[0];
         [$columns, $lists] = $this->split($form, $item);
         $row = $this->one($record, $field, isLocked: true);
         if ($field->manager !== null) {
             // The owner's policy and the related record's decide on the row, which has none.
-            return $row !== null && $row->forceFill($columns)->isDirty() && $row->save() ? [] : null;
-        }
-        $isNew = $row === null;
-        $resource = $this->resourceOf($field);
-        $row ??= $this->create($resource, $field, $record, $columns);
-        $hasChanged = $isNew || $this->update($resource, $field, $row, $columns);
-        foreach ($lists as $name => $nested) {
-            $list = self::of($form->form->fields)[$name];
-            $hasChanged = $list instanceof Repeater && $this->save($row, $list, $nested) || $hasChanged;
-        }
-        $record->unsetRelation((string) $field->relation?->relation());
-        $relation = $isNew ? self::relation($record, $field) : null;
+            $was = $row === null ? null : clone $row;
 
-        return $relation instanceof BelongsTo ? [$relation->getForeignKeyName() => $row->getAttribute($relation->getOwnerKeyName())] : ($hasChanged ? [] : null);
+            return [[], $row !== null && $row->forceFill($columns)->isDirty() && $row->save() ? new SavedItem('', $was, $row) : null];
+        }
+        $saved = $this->saveRow($this->resourceOf($field), $field, $record, $row, $columns, $lists);
+        $record->unsetRelation((string) $field->relation?->relation());
+        $relation = $row === null ? self::relation($record, $field) : null;
+
+        return [
+            $relation instanceof BelongsTo ? [$relation->getForeignKeyName() => $saved->after?->getAttribute($relation->getOwnerKeyName())] : [],
+            $saved->hasChanged() ? $saved : null,
+        ];
+    }
+
+    /**
+     * Creates the record of an item, or changes its row, with the items of its own lists.
+     *
+     * @param  resource<Model>  $resource
+     * @param  Repeater<*>|RelatedRecord  $list
+     * @param  array<string, mixed>  $columns
+     * @param  array<string, list<array<string, mixed>>>  $lists
+     */
+    private function saveRow(Resource $resource, Repeater|RelatedRecord $list, Model $record, ?Model $row, array $columns, array $lists): SavedItem
+    {
+        $was = $row === null ? null : clone $row;
+        $row ??= $this->create($resource, $list, $record, $columns);
+        $isWritten = $was === null || $this->update($resource, $list, $row, $columns);
+        $changed = [];
+        foreach ($lists as $name => $items) {
+            $under = self::of($list->itemForms()[0]->form->fields)[$name];
+            $saved = $under instanceof Repeater ? $this->save($row, $under, $items) : null;
+            if ($saved !== null) {
+                $changed[$name] = $saved;
+            }
+        }
+        $key = RecordKey::of($row->getKey());
+
+        return $isWritten || $changed !== [] ? new SavedItem($key, $was, $row, $changed) : SavedItem::kept($key, $row);
     }
 
     /**
@@ -189,11 +213,11 @@ final readonly class RelatedItems
      *
      * @param  Repeater<*>  $list
      * @param  list<array<string, mixed>>  $items
-     * @return bool Whether it changed any.
+     * @return SavedItems|null Null where it changed none.
      *
      * @throws AuthorizationException
      */
-    public function save(Model $record, Repeater $list, array $items): bool
+    public function save(Model $record, Repeater $list, array $items): ?SavedItems
     {
         return $list->isJoinTable ? $this->sync($record, $list, $items) : $this->write($record, $list, $items);
     }
@@ -249,12 +273,12 @@ final readonly class RelatedItems
      * @param  Repeater<*>  $list
      * @param  list<array<string, mixed>>  $items
      */
-    private function write(Model $record, Repeater $list, array $items): bool
+    private function write(Model $record, Repeater $list, array $items): ?SavedItems
     {
         [$resource, $form, $order] = [$this->resourceOf($list), $list->itemForms()[0], $list->order()];
         $rows = $this->rows($record, $list, isLocked: true);
         $left = array_combine(array_map(fn (Model $row): string => self::text($row->getKey()), $rows), $rows);
-        $hasChanged = false;
+        $old = $new = [];
         foreach ($items as $index => $item) {
             $key = self::text($item[(string) $form->key] ?? null);
             // A key that isn't one of the record's own names no record at all.
@@ -264,24 +288,26 @@ final readonly class RelatedItems
             if ($order !== null) {
                 $columns[$order] = $index + 1;
             }
-            if ($row === null) {
-                $row = $this->create($resource, $list, $record, $columns);
-                $hasChanged = true;
-            } else {
-                $hasChanged = $this->update($resource, $list, $row, $columns) || $hasChanged;
-            }
-            foreach ($lists as $name => $nested) {
-                $under = self::of($form->form->fields)[$name];
-                $hasChanged = $under instanceof Repeater && $this->save($row, $under, $nested) || $hasChanged;
+            $new[] = $saved = $this->saveRow($resource, $list, $record, $row, $columns, $lists);
+            if ($row !== null) {
+                $old[$key] = $saved;
             }
         }
-        foreach ($list->keepsDeleted() ? [] : $left as $row) {
-            $this->delete($resource, $list, $row);
-            $hasChanged = true;
+        foreach ($left as $key => $row) {
+            $old[$key] = $list->keepsDeleted() ? SavedItem::kept(RecordKey::of($row->getKey()), $row) : $this->delete($resource, $list, $row);
         }
         $record->unsetRelation((string) $list->relation?->relation());
+        // The rows came in the form's order, which a list without an order column reads by key.
+        $old = array_values(array_filter(array_map(fn (Model $row): ?SavedItem => $old[self::text($row->getKey())] ?? null, $rows)));
+        if ($order === null || $left !== [] && $list->keepsDeleted()) {
+            $new = [...array_filter($old, fn (SavedItem $item): bool => $item->after !== null), ...array_filter($new, fn (SavedItem $item): bool => $item->before === null)];
+        }
+        if ($order !== null) {
+            $placeOf = fn (SavedItem $item): array => [$item->after?->getAttribute($order), $item->after?->getKey()];
+            usort($new, fn (SavedItem $one, SavedItem $other): int => $placeOf($one) <=> $placeOf($other));
+        }
 
-        return $hasChanged;
+        return array_any([...$old, ...$new], fn (SavedItem $item): bool => $item->hasChanged()) ? new SavedItems($old, $new) : null;
     }
 
     /**
@@ -329,15 +355,20 @@ final readonly class RelatedItems
      * @param  resource<Model>  $resource
      * @param  Repeater<*>  $list
      */
-    private function delete(Resource $resource, Repeater $list, Model $row): void
+    private function delete(Resource $resource, Repeater $list, Model $row): SavedItem
     {
         $this->access->authorize($resource, 'delete', $row);
-        foreach (self::of($list->itemForms()[0]->form->fields) as $nested) {
+        $lists = [];
+        foreach (self::of($list->itemForms()[0]->form->fields) as $name => $nested) {
             if (! $nested instanceof Repeater || $nested->isJoinTable) {
                 continue;
             }
-            foreach ($this->rows($row, $nested, isLocked: true) as $under) {
-                $nested->keepsDeleted() ? throw new AuthorizationException : $this->delete($this->resourceOf($nested), $nested, $under);
+            $under = array_map(
+                fn (Model $one): SavedItem => $nested->keepsDeleted() ? throw new AuthorizationException : $this->delete($this->resourceOf($nested), $nested, $one),
+                $this->rows($row, $nested, isLocked: true),
+            );
+            if ($under !== []) {
+                $lists[$name] = new SavedItems($under, []);
             }
         }
         $this->run($list, 'beforeDelete', $row);
@@ -345,6 +376,8 @@ final readonly class RelatedItems
             throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
         }
         $this->run($list, 'afterDelete', $row);
+
+        return new SavedItem(RecordKey::of($row->getKey()), $row, null, $lists);
     }
 
     /**
@@ -353,7 +386,7 @@ final readonly class RelatedItems
      * @param  Repeater<*>  $list
      * @param  list<array<string, mixed>>  $items
      */
-    private function sync(Model $record, Repeater $list, array $items): bool
+    private function sync(Model $record, Repeater $list, array $items): ?SavedItems
     {
         $relation = $this->joinTable($record, $list);
         $name = $relation->getRelatedKeyName();
@@ -361,10 +394,24 @@ final readonly class RelatedItems
         foreach ($items as $item) {
             $rows[self::text($item[$name] ?? null)] = array_diff_key($item, [$name => true]);
         }
-        $changes = $relation->sync($rows);
+        $old = $new = [];
+        foreach ($this->rows($record, $list) as $row) {
+            $held = RecordKey::of($row->getAttribute($name));
+            $key = (string) $held;
+            $after = isset($rows[$key]) ? (clone $row)->forceFill($rows[$key]) : null;
+            $old[$key] = $after?->isDirty() === false ? SavedItem::kept($held, $row) : new SavedItem($held, $row, $after);
+        }
+        foreach (array_diff_key($rows, $old) as $key => $columns) {
+            $key = self::relatedKey($relation, $key);
+            $new[] = new SavedItem($key, null, $relation->newPivot([...$columns, $name => $key]));
+        }
+        if ($new === [] && ! array_any($old, fn (SavedItem $item): bool => $item->hasChanged())) {
+            return null;
+        }
+        $relation->sync($rows);
         $record->unsetRelation((string) $list->relation?->relation());
 
-        return array_filter($changes) !== [];
+        return new SavedItems(array_values($old), [...array_values(array_filter($old, fn (SavedItem $item): bool => $item->after !== null)), ...$new]);
     }
 
     /**
@@ -425,10 +472,23 @@ final readonly class RelatedItems
         $relation = $record->{(string) $list->relation?->relation()}();
         assert($relation instanceof BelongsToMany);
 
-        // The relation may name none of the columns that the items show.
-        $names = array_map(fn (Field $field): string => $field->name(), $list->itemForms()[0]->form->fields);
+        return $relation;
+    }
 
-        return $relation->withPivot(array_values(array_diff($names, [$relation->getRelatedKeyName()])));
+    /**
+     * A key of the join table as the wire holds the related record's own. PHP makes an integer of a numeric text that is
+     * an array's key.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     */
+    private static function relatedKey(BelongsToMany $relation, mixed $key): int|string
+    {
+        $related = $relation->getRelated();
+        if ($relation->getRelatedKeyName() !== $related->getKeyName()) {
+            return RecordKey::of($key);
+        }
+
+        return in_array($related->getKeyType(), ['int', 'integer'], true) ? RecordKey::of((int) self::text($key)) : self::text($key);
     }
 
     /**

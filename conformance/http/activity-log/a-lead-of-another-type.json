@@ -1,0 +1,111 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "An issue leads with a post, then with a meetup. Its timeline names each lead as a record of the type that it had, whatever the entries beside it hold.",
+  "persona": "editor",
+  "steps": [
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/admin/forge/issues/6",
+        "inertia": true,
+        "from": "/admin/forge/issues/6/edit",
+        "json": {
+          "subject": "The year in review",
+          "status": "draft",
+          "track_opens": true,
+          "lead_type": "post",
+          "lead_id": "1"
+        }
+      },
+      "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/admin/forge/issues/6",
+        "inertia": true,
+        "from": "/admin/forge/issues/6/edit",
+        "json": {
+          "subject": "The year in review",
+          "status": "draft",
+          "track_opens": true,
+          "lead_type": "meetup",
+          "lead_id": "6"
+        }
+      },
+      "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+    },
+    {
+      "request": { "method": "GET", "path": "/admin/forge/issues/6" },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": { "hasActivity": true, "$etc": true }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/issues/6",
+        "partial": { "component": "Halogen/Resources/View", "only": ["activity"] }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/View",
+        "props": {
+          "activity": {
+            "data": {
+              "$contains": [
+                {
+                  "event": "updated",
+                  "changes": {
+                    "$contains": [
+                      {
+                        "field": "lead_id",
+                        "old": null,
+                        "new": "$any",
+                        "optionLabels": {
+                          "lead_id": [
+                            { "value": "1", "label": "Rust 1.92 in practice", "parent": "post" }
+                          ]
+                        },
+                        "$etc": true
+                      }
+                    ]
+                  },
+                  "$etc": true
+                },
+                {
+                  "event": "updated",
+                  "changes": {
+                    "$contains": [
+                      {
+                        "field": "lead_id",
+                        "old": 1,
+                        "new": "$any",
+                        "optionLabels": {
+                          "lead_id": [
+                            { "value": "1", "label": "Rust 1.92 in practice", "parent": "post" },
+                            {
+                              "value": "6",
+                              "label": "WebAssembly beyond the browser",
+                              "parent": "meetup"
+                            }
+                          ]
+                        },
+                        "$etc": true
+                      }
+                    ]
+                  },
+                  "$etc": true
+                }
+              ]
+            },
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

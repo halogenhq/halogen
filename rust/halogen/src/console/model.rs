@@ -95,6 +95,8 @@ pub(super) struct Table {
     /// Each column's type as the database names it, such as `character varying(255)` on PostgreSQL
     /// and `varchar(255)` on MySQL, by column.
     pub types: BTreeMap<String, String>,
+    /// The columns whose default is true.
+    pub checked: BTreeSet<String>,
     /// The columns that a unique index other than the primary key holds alone.
     pub unique: BTreeSet<String>,
 }
@@ -113,6 +115,11 @@ impl Table {
         }
         let indexes = connection.schema().indexes(model.table.as_str()).await?;
         Ok(Some(Self {
+            checked: columns
+                .iter()
+                .filter(|column| column.default.as_deref().is_some_and(is_true))
+                .map(|column| column.name.clone())
+                .collect(),
             types: columns
                 .into_iter()
                 .map(|column| (column.name, column.type_name))
@@ -149,6 +156,11 @@ impl Table {
                 "text" | "mediumtext" | "longtext"
             )
         })
+    }
+
+    /// Whether the column's default is true.
+    pub(super) fn is_checked(&self, column: &str) -> bool {
+        self.checked.contains(column)
     }
 
     /// Whether a unique index holds the column alone.
@@ -730,6 +742,17 @@ fn is_text_map(ty: &Type) -> bool {
 /// The table that `#[model]` gives the struct `name`: an underscore before each capital but the
 /// first, as the macro writes it rather than as `Str::snake` groups an acronym, and the last word in
 /// the plural.
+/// Whether `default`, as the database reports it, is true: `true` on PostgreSQL, `1` on MySQL and `'1'` on MariaDB
+/// or SQLite.
+fn is_true(default: &str) -> bool {
+    let value = default.trim_start_matches('\'');
+    let word = value
+        .split(|letter: char| !letter.is_ascii_alphanumeric())
+        .next()
+        .unwrap_or_default();
+    ["1", "t", "true"].iter().any(|truth| word.eq_ignore_ascii_case(truth))
+}
+
 fn default_table(name: &str) -> String {
     let mut snake = String::with_capacity(name.len() + 4);
     for (index, character) in name.chars().enumerate() {
@@ -983,6 +1006,16 @@ mod tests {
     }
 
     #[test]
+    fn each_engines_default_of_true_is_read() {
+        for default in ["true", "TRUE", "1", "'1'", "'t'::boolean"] {
+            assert!(is_true(default), "{default}");
+        }
+        for default in ["false", "0", "'0'", "10", "NULL", ""] {
+            assert!(!is_true(default), "{default}");
+        }
+    }
+
+    #[test]
     fn each_engines_type_names_give_the_length_and_long_text() {
         let table = Table {
             types: BTreeMap::from([
@@ -997,6 +1030,7 @@ mod tests {
                 ("views".to_owned(), "integer".to_owned()),
             ]),
             unique: ["slug".to_owned()].into(),
+            ..Table::default()
         };
         let lengths: Vec<_> = ["postgres", "mysql", "code", "sqlite", "views", "missing"]
             .map(|column| table.max_length(column))

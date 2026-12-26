@@ -105,6 +105,7 @@ impl RelatedValue for JoinRowValue {
                 label: None,
                 old,
                 new,
+                ..FieldChange::default()
             }))
         })
     }

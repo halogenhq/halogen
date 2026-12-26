@@ -5,7 +5,7 @@
 
 use halogen::action::{PageAction, PageActions};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::form::{Form, FormState, TextInput};
+use halogen::form::{Form, FormState, Select, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::AssertableHalogenPage;
@@ -464,12 +464,46 @@ impl PageAction<Greetings> for SendGreeting {
     }
 }
 
+/// Where a call takes place.
+#[derive(Input, Serialize, Deserialize)]
+struct Call {
+    timezone: String,
+}
+
+/// A page that mounts nothing, whose select starts on a zone that only its own function names.
+struct Calls;
+
+impl PanelPage for Calls {
+    type User = User;
+    const SLUG: &'static str = "calls";
+
+    fn title() -> halogen::i18n::Label {
+        "Calls".into()
+    }
+}
+
+impl Page for Calls {
+    type Data = Call;
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<Call>) -> Form<Call> {
+        form.components((Select::new(Call::timezone)
+            .search_results_with(|_search| async { Ok([("Asia/Ho_Chi_Minh", "Ho Chi Minh City")]) })
+            .option_label_with(|_zone: String| async { Ok(Some("Ho Chi Minh City")) })
+            .default("Asia/Ho_Chi_Minh"),))
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .page::<Usage>()
         .page::<Greetings>()
         .page::<Messages>()
+        .page::<Calls>()
         .resource::<SubscriberResource>()
         .page::<Newsletter>()
 }
@@ -579,6 +613,17 @@ async fn a_page_has_its_users_heading_its_widgets_and_its_table(app: Application
         .equals("table.records.total", 3)
         .equals("table.records.data.0.url", "/a")
         .equals("table.records.data.1.url", "/b");
+}
+
+#[laravel::test(app = create)]
+async fn a_page_that_mounts_nothing_labels_its_defaults(app: Application) {
+    app.halogen()
+        .page::<Calls>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("optionLabels.timezone", "Ho Chi Minh City");
 }
 
 #[laravel::test(app = create)]

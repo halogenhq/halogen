@@ -61,7 +61,7 @@ type Props = {
     // None to create one.
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
-    // A simple resource's form uploads files.
+    // Of the record's files. A create has none.
     fileUrls?: FileUrls;
     downloadUrls?: FileUrls;
     fileDetails?: FileDetailsByPath;
@@ -270,6 +270,7 @@ function ManagerForm({
 }: FormProps) {
     const t = useTranslator();
     const { url } = usePage();
+    const panel = usePanel();
     const endpoint: FormEndpoint = record
         ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
         : { method: 'post', url: managerUrl };
@@ -359,17 +360,15 @@ function ManagerForm({
                                 optionLabels={optionLabels}
                                 columns={form.columns}
                                 recordKey={record ? recordKey(resource, record) : undefined}
-                                files={
-                                    fileUrls && {
-                                        target: {
-                                            resource: resource.slug,
-                                            record: record && recordKey(resource, record),
-                                        },
-                                        urls: fileUrls,
-                                        downloadUrls,
-                                        details: fileDetails,
-                                    }
-                                }
+                                files={{
+                                    target: {
+                                        resource: managerUrl.slice(panel.path.length + 1),
+                                        record: record && recordKey(resource, record),
+                                    },
+                                    urls: fileUrls ?? {},
+                                    downloadUrls,
+                                    details: fileDetails,
+                                }}
                             />
                         </FileProps>
                     </WizardActions>

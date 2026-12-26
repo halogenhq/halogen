@@ -281,18 +281,7 @@ func (r *resource) shownRelation(columns []schema.Column, name string) (bind.Rel
 func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error) {
 	titles := make([]*string, len(keys))
 	res := e.resource
-	var keyType reflect.Type
-	for _, field := range db.Fields(res.modelType()) {
-		if field.Column == res.resolved.keyColumn {
-			keyType = res.modelType().FieldByIndex(field.Index).Type
-		}
-	}
-	var typed []any
-	for _, key := range keys {
-		if value, err := bind.ParseKey(key, keyType); keyType != nil && err == nil {
-			typed = append(typed, value)
-		}
-	}
+	typed := res.typedKeys(keys)
 	if len(typed) == 0 {
 		return titles, nil
 	}

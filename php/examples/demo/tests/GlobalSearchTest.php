@@ -25,7 +25,7 @@ it('finds each title\'s own posts', function () {
 it('shows an editor whose post it is, in their language', function () {
     $post = paletteOf(Role::Editor, 'Laravel practice')['posts'];
 
-    expect(data_get($post, 'url'))->toBe('http://localhost/admin/forge/posts/2')
+    expect(data_get($post, 'url'))->toBe('http://localhost/admin/forge/posts/2/edit')
         ->and(data_get($post, 'details.*.label'))->toBe(['Tác giả', 'Chuyên mục'])->and(data_get($post, 'details.0.value'))->toBe('Bao Le')
         ->and(data_get(paletteOf(Role::Contributor, 'Laravel practice'), 'posts.url'))->toBe('http://localhost/admin/forge/posts/2/edit')
         ->and(paletteOf(Role::Author, 'Laravel practice'))->not->toHaveKey('posts');

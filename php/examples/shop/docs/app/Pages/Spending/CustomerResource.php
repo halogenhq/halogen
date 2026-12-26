@@ -11,7 +11,6 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
-use Halogen\Schema\Alignment;
 use Halogen\Schema\ContainerSize;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -37,7 +36,7 @@ final class CustomerResource extends Resource
             TextColumn::make($customer->name)->sortable()->searchable(),
             TextColumn::make($customer->phone)->toggleableHiddenByDefault(),
             TextColumn::make($customer->country)->sortable()->visibleFrom(ContainerSize::Md),
-            TextColumn::count($customer->orders)->label('Orders')->alignment(Alignment::End)->sortable(),
+            TextColumn::count($customer->orders)->label('Orders')->sortable(),
             TextColumn::sum($customer->orders->total)
                 ->label('Spent')
                 ->money('USD')

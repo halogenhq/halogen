@@ -162,7 +162,7 @@ final class TextColumn extends Column
         return $this;
     }
 
-    /** Links each cell to its related record's page in the panel, where the user may open it. */
+    /** Links each cell to the page of its related record that the row of that record's own list opens for the user, if any. */
     public function urlToRelated(): self
     {
         $this->linksToRelated = true;
@@ -330,7 +330,8 @@ final class TextColumn extends Column
     public function toSchema(CardRole|Absent $card): Schema
     {
         // Digits line up at the end.
-        $this->alignment ??= $this->numeric === null ? null : Alignment::End;
+        $isNumber = $this->numeric !== null || $this->column instanceof Aggregate && $this->column->picked() === null;
+        $this->alignment ??= $isNumber ? Alignment::End : null;
 
         return new Schema(
             $this->base($card),

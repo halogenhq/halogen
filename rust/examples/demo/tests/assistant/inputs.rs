@@ -131,7 +131,7 @@ async fn an_approved_attach_and_detach_change_the_section_that_the_card_names(ap
         let proposal = &proposals(&asked)[0];
         assert_eq!(proposal.summary, summary);
         let url = proposal.records[0].url.as_deref().unwrap_or_default();
-        assert!(url.contains("/compilers"), "{url}");
+        assert!(url.ends_with("/categories?edit=compilers"), "{url}");
         assistant.approve(&asked).await;
         let held = correspondent.categories().query().get().await?;
         assert_eq!(held.iter().map(|category| category.id).collect::<Vec<_>>(), linked);

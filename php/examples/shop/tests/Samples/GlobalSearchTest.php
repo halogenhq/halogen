@@ -20,8 +20,8 @@ it('finds an order by its customer', function () {
 
     [$customers, $orders] = $this->panel()->globalSearch($olivia->name);
 
-    expect(array_column($customers->results, 'url'))->toContain(url("/admin/customers/{$olivia->id}"))
-        ->and(array_column($orders->results, 'url'))->toContain(url("/admin/orders/{$order->number}"));
+    expect(array_column($customers->results, 'url'))->toContain(url("/admin/customers/{$olivia->id}/edit"))
+        ->and(array_column($orders->results, 'url'))->toContain(url("/admin/orders/{$order->number}/edit"));
 });
 // #endregion resources/global-search/13
 

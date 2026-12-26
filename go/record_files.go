@@ -28,8 +28,8 @@ type recordFiles struct {
 	// The values that hold them, by field.
 	values schema.ResourceRecord
 	// The record's own row, which a soft delete keeps.
-	row    *db.Query
-	tables []fileTable
+	row     *db.Query
+	holders fileHolders
 }
 
 func (r *resource) recordFiles(ctx context.Context, record any) (*recordFiles, error) {
@@ -39,12 +39,7 @@ func (r *resource) recordFiles(ctx context.Context, record any) (*recordFiles, e
 		return nil, nil
 	}
 	disks := diskNames(config.From(ctx).Filesystems.Default)
-	var forms []*resource
-	for _, form := range append(slices.Clip(panel.resources), r) {
-		if form.records.inDatabase() && slices.ContainsFunc(form.resolved.inputs, upload.TakesUploads) {
-			forms = append(forms, form)
-		}
-	}
+	forms := panel.fileForms(r)
 	files, values := map[upload.File]upload.RecordFile{}, schema.ResourceRecord{}
 	for _, form := range forms {
 		if form.modelType() != r.modelType() {
@@ -74,17 +69,27 @@ func (r *resource) recordFiles(ctx context.Context, record any) (*recordFiles, e
 	if !ok {
 		return nil, fmt.Errorf("halogen: the key %s is no column of %s", r.resolved.keyColumn, r.modelType().Name())
 	}
-	tables := fileTables{disks: disks, byName: map[string]fileTable{}}
-	for _, form := range forms {
-		tables.add(form.modelType(), form.resolved.inputs)
-	}
 
 	return &recordFiles{
-		files:  slices.SortedFunc(maps.Values(files), func(a, b upload.RecordFile) int { return strings.Compare(a.Path, b.Path) }),
-		values: values,
-		row:    db.Table(bind.TableOf(r.modelType())).Where(key.Column, "=", reflect.ValueOf(record).Elem().FieldByIndex(key.Index).Interface()),
-		tables: slices.Collect(maps.Values(tables.byName)),
+		files:   slices.SortedFunc(maps.Values(files), func(a, b upload.RecordFile) int { return strings.Compare(a.Path, b.Path) }),
+		values:  values,
+		row:     db.Table(bind.TableOf(r.modelType())).Where(key.Column, "=", reflect.ValueOf(record).Elem().FieldByIndex(key.Index).Interface()),
+		holders: holdersOf(disks, forms),
 	}, nil
+}
+
+// fileForms is the forms that take files into the database: the resources', and own, such as a relation manager's.
+func (p *panel) fileForms(own ...*resource) []*resource {
+	return slices.DeleteFunc(slices.Concat(p.resources, own), func(form *resource) bool {
+		return !form.records.inDatabase() || !slices.ContainsFunc(form.resolved.inputs, upload.TakesUploads)
+	})
+}
+
+// keepHeld has the files that a save replaced stay while a row of the panel's resources, or of own, still holds them.
+func (p *panel) keepHeld(settled *upload.Stored, own ...*resource) {
+	settled.KeepHeld(func(ctx context.Context, files []upload.RecordFile) ([]upload.RecordFile, error) {
+		return holdersOf(diskNames(config.From(ctx).Filesystems.Default), p.fileForms(own...)).unheld(ctx, files)
+	})
 }
 
 // The record's attributes, with the related records of the repeaters and layouts that take files. It loads them into
@@ -142,8 +147,24 @@ func (f *recordFiles) unheld(ctx context.Context) ([]upload.RecordFile, error) {
 	if kept, err := f.row.Exists(ctx); err != nil || kept {
 		return nil, err
 	}
-	files := f.files
-	for _, table := range f.tables {
+
+	return f.holders.unheld(ctx, f.files)
+}
+
+// fileHolders is the tables whose rows may hold a file.
+type fileHolders []fileTable
+
+func holdersOf(disks diskNames, forms []*resource) fileHolders {
+	tables := fileTables{disks: disks, byName: map[string]fileTable{}}
+	for _, form := range forms {
+		tables.add(form.modelType(), form.resolved.inputs)
+	}
+
+	return slices.Collect(maps.Values(tables.byName))
+}
+
+func (h fileHolders) unheld(ctx context.Context, files []upload.RecordFile) ([]upload.RecordFile, error) {
+	for _, table := range h {
 		held, err := table.holdsAny(ctx, files)
 		if err != nil {
 			return nil, err

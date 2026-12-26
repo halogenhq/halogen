@@ -45,6 +45,8 @@ final readonly class ListQuery
 
     private const int MAX_OF_PROGRAM = 50;
 
+    private const array OF_PROGRAM = ['cursor', 'group', 'lens', 'locale', 'page', 'per_page', 'search', 'sort', 'summaries', 'tab'];
+
     // As deep as five levels of a query builder's rules nest.
     private const int MAX_DEPTH = 16;
 
@@ -232,6 +234,28 @@ final readonly class ListQuery
             ! $shown instanceof SelectFilter || $shown->options instanceof Absent || $filter->column instanceof RelatedColumn => [],
             default => [...array_map(strval(...), array_keys($shown->options->entries)), ...($shown->emptyOption === true ? ['__empty'] : [])],
         };
+    }
+
+    /**
+     * A list that dropped a parameter would answer with more records than the program asked for.
+     *
+     * @param  array<array-key, mixed>  $asked  A program's query string.
+     *
+     * @throws ValidationException Under the name of each parameter that no list has.
+     */
+    public static function refuseUnknown(array $asked): void
+    {
+        $refused = [];
+        foreach ($asked as $name => $value) {
+            if ($name !== 'filter' && (is_array($value) || ! in_array($name, self::OF_PROGRAM, true))) {
+                $name = is_array($value) ? "{$name}[]" : (string) $name;
+                $refused[$name] = "These records' list has no parameter `{$name}`.";
+            }
+        }
+        if ($refused !== []) {
+            ksort($refused);
+            throw ValidationException::withMessages($refused);
+        }
     }
 
     /** A filter's value in JSON, as a URL would have it. */

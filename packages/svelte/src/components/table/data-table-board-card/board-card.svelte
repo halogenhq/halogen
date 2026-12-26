@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Column } from '@halogenhq/core';
-    import { cardImage, cardPlaces, cellDescription, factKind, hasSwatch } from '@halogenhq/core/table';
+    import { cardImage, cardPlaces, factKind, hasSwatch } from '@halogenhq/core/table';
     import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.svelte';
     import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
     import BoardHandle from '@/components/table/data-table-board/board-handle.svelte';
@@ -53,9 +53,8 @@
     const record = $derived(row.record);
     const places = $derived(cardPlaces(columns, linkColumn, rows.linkColumns, record));
     // As on the cards of a phone, a swatch leads the line under the title.
-    const under = $derived(places.title && cellDescription(places.title, record));
     const lead = $derived(
-        under || places.description ? places.meta.find((column) => hasSwatch(column, record)) : undefined,
+        places.under || places.description ? places.meta.find((column) => hasSwatch(column, record)) : undefined,
     );
     const image = $derived(cardImage(columns, linkColumn));
     const facts = $derived.by(() => {
@@ -104,7 +103,7 @@
         </div>
     </div>
     <div class="contents" id={factsId}>
-        {#if under || places.description}
+        {#if places.under || places.description}
             <div class="flex min-w-0 items-center gap-2 text-[0.8125rem]/5 text-muted-foreground">
                 <!-- Its control's target reaches past the line, which stays as high as its text. -->
                 {#if lead}
@@ -116,14 +115,16 @@
                         <CardCell column={lead} {record} truncate />
                     </div>
                 {/if}
-                {#if under}
-                    <span class="truncate" data-column={places.title!.name} data-cell-description="">{under}</span>
+                {#if places.under}
+                    <span class="truncate" data-column={places.title!.name} data-cell-description="">
+                        {places.under}
+                    </span>
                 {:else if places.description}
                     <DescriptionCell column={places.description} {record} />
                 {/if}
             </div>
         {/if}
-        {#if places.description && under}
+        {#if places.description && places.under}
             <div class="flex min-w-0 text-muted-foreground">
                 <DescriptionCell column={places.description} {record} />
             </div>

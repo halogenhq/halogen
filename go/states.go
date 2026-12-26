@@ -31,13 +31,18 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 		return schema.FormStatePatch{}, err
 	}
 	reach := reach{inputs: inputs, access: access, operation: operation}
+	values := maps.Clone(state)
+	if values == nil {
+		values = map[string]jsontext.Value{}
+	}
+	access.Hide(values)
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if list, path, nested := strings.Cut(field, "."); nested {
 		at := slices.IndexFunc(inputs, func(input bind.Input) bool { return input.Field.Column == list && input.Items != nil })
 		if at < 0 || !reach.isShown(list) {
 			return schema.FormStatePatch{}, notFound
 		}
-		item, name, ok := itemAt(inputs[at].Items, list, state[list], path)
+		item, name, ok := itemAt(inputs[at].Items, list, values[list], path)
 		if !ok {
 			return schema.FormStatePatch{}, notFound
 		}
@@ -45,7 +50,19 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 		if err != nil {
 			return schema.FormStatePatch{}, err
 		}
-		return within(item.path, patch), nil
+		patch = within(item.path, patch)
+		if inputs[at].StateUpdated == nil {
+			return patch, nil
+		}
+		// The change of an item is one of its list too.
+		for path, value := range patch.State {
+			setAt(values, path, value)
+		}
+		ofList, err := reach.run(ctx, inputs[at], values)
+		if err != nil {
+			return schema.FormStatePatch{}, err
+		}
+		return merged(patch, ofList), nil
 	}
 	hooked := slices.IndexFunc(inputs, func(input bind.Input) bool {
 		return input.Field.Column == field && input.StateUpdated != nil
@@ -56,22 +73,67 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 	if locked || !reach.isWritable(field) {
 		return schema.FormStatePatch{}, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	values := maps.Clone(state)
-	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
-	if values == nil {
-		values = map[string]jsontext.Value{}
-	}
-	patch, err := inputs[hooked].StateUpdated(ctx, operation, values)
+
+	return reach.run(ctx, inputs[hooked], values)
+}
+
+func (r reach) run(ctx context.Context, hooked bind.Input, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !r.isShown(name) })
+	patch, err := hooked.StateUpdated(ctx, r.operation, values)
 	if err != nil {
 		return schema.FormStatePatch{}, err
 	}
 
-	return reach.patch(patch), nil
+	return r.patch(patch), nil
+}
+
+// Sets the value at path, a field's name or an item's field's path, as sections.1.data.title.
+func setAt(values map[string]jsontext.Value, path string, value jsontext.Value) {
+	name, rest, nested := strings.Cut(path, ".")
+	if !nested {
+		values[name] = value
+		return
+	}
+	var held any
+	if raw := values[name]; raw.Kind() == '{' {
+		var related map[string]jsontext.Value
+		if json.Unmarshal(raw, &related) != nil {
+			return
+		}
+		setAt(related, rest, value)
+		held = related
+	} else {
+		var listed []map[string]jsontext.Value
+		index, field, _ := strings.Cut(rest, ".")
+		at, err := strconv.Atoi(index)
+		if err != nil || json.Unmarshal(raw, &listed) != nil || at < 0 || at >= len(listed) || listed[at] == nil {
+			return
+		}
+		setAt(listed[at], field, value)
+		held = listed
+	}
+	if encoded, err := json.Marshal(held, json.Deterministic(true)); err == nil {
+		values[name] = encoded
+	}
+}
+
+func merged(patch, over schema.FormStatePatch) schema.FormStatePatch {
+	if patch.State == nil {
+		patch.State = over.State
+	}
+	maps.Copy(patch.State, over.State)
+	if patch.Fields == nil {
+		patch.Fields = over.Fields
+	}
+	maps.Copy(patch.Fields, over.Fields)
+	patch.IconNodes = icons.Of(patch.Fields)
+
+	return patch
 }
 
 // Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
 func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
-	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !r.isWritable(name) })
+	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !r.isSettable(name) })
 	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !r.isShown(name) })
 	patch.IconNodes = icons.Of(patch.Fields)
 
@@ -164,6 +226,13 @@ func (r reach) isShown(column string) bool {
 func (r reach) isWritable(column string) bool {
 	return !r.access.IsLocked(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
 		return input.Field.Column == column && input.Writes(r.operation)
+	})
+}
+
+// A read-only field shows what a hook sets, though no save writes it.
+func (r reach) isSettable(column string) bool {
+	return r.isWritable(column) || r.isShown(column) && !r.access.IsLocked(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
+		return input.Field.Column == column && slices.Contains(input.ReadOnlyOn, r.operation)
 	})
 }
 

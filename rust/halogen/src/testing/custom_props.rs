@@ -8,8 +8,7 @@ use crate::{Panel, PanelId, PanelUser};
 /// once serialize them, are what `schema` describes: the component's `<name>.schema.json`, which its
 /// renderer's types are generated from. A prop renamed in Rust while its schema stays fails, and so
 /// does a component that the panel doesn't render. Plugins register as
-/// [`assert_panel_boots`](super::assert_panel_boots) registers them. It needs the `contract-checks`
-/// feature.
+/// [`assert_panel_boots`](super::assert_panel_boots) registers them.
 ///
 /// ```ignore
 /// #[laravel::test]

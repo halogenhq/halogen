@@ -523,6 +523,37 @@ describe("a session's live fields", () => {
         expect(form().values).toMatchObject({ capacity: 30, notes: 'Bring a badge' });
     });
 
+    it("keeps a field's change that still waits when another field changes", async () => {
+        vi.useFakeTimers();
+        const { session, form } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue', 500);
+        session.updateState('capacity');
+        expect(asked.map(({ config }) => config.data)).toMatchObject([
+            { field: 'capacity', state: { venue: 'Toong' } },
+        ]);
+        await asked[0].answer({});
+        vi.advanceTimersByTime(500);
+        expect(asked[1].config.data).toMatchObject({ field: 'venue' });
+        await asked[1].answer({ state: { capacity: 120 } });
+        expect(form().values).toMatchObject({ capacity: 120 });
+    });
+
+    it("sends a field's change once another field's is answered, with what that answer set", async () => {
+        const { session, form } = open({ components: meetup, live });
+        session.updateState('venue');
+        session.updateState('capacity');
+        session.updateState('notes');
+        expect(asked).toHaveLength(1);
+        await asked[0].answer({ state: { capacity: 120 } });
+        expect(asked).toHaveLength(2);
+        expect(asked[1].config.data).toMatchObject({ field: 'capacity', state: { capacity: 120 } });
+        await asked[1].refuse(500, 'Failed');
+        expect(asked[2].config.data).toMatchObject({ field: 'notes' });
+        await asked[2].answer({ state: { notes: 'Bring a badge' } });
+        expect(form().values).toMatchObject({ capacity: 120, notes: 'Bring a badge' });
+    });
+
     it('waits for a write before it sends a change', () => {
         const { session } = open({ components: meetup, live });
         inFlight.writing = true;

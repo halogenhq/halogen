@@ -3,9 +3,11 @@ import { actionsOf, linkedAction } from './action-run';
 import { builtinName } from './builtin-actions';
 import type { Action, ActionGroup, ActionItem, BuiltinActionName, RecordActionState } from './contract.gen';
 
-// Which action is filled: none, as on a form's page, whose Save is; the built-in action of that name when the page
-// shows it and the schema fills no action with a colour; or with `auto`, the first that the schema fills.
-export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
+// Which action ends the header, filled: with `auto`, the first that the schema fills with a colour; the built-in action
+// of that name when the page shows it and the schema fills none; or none, beside a primary control of the page's own.
+// `outlined` picks as `auto` does and leaves the fill to a form's Save, so that the action has one place on every page of
+// its record.
+export type PrimaryChoice = 'none' | 'auto' | 'outlined' | BuiltinActionName;
 
 export type HeaderSlots = { primary?: Action; rest: ActionItem[]; folded: ActionGroup[]; destructive: Action[] };
 

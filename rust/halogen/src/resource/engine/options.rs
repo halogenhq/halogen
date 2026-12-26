@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Direction};
 use laravel::pagination::Paginator;
@@ -69,6 +69,36 @@ pub fn record_options_for<'a>(
             }
         }
         Ok(asked.iter().map(|key| found.get(key.as_deref()?).cloned()).collect())
+    })
+}
+
+/// Those of `keys`, as text, that no record of the model has, whatever the resource's query scope.
+pub fn missing_keys<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(async move {
+        let model = engine.query()?.model();
+        let facts = model.record();
+        let wanted: Vec<_> = keys
+            .iter()
+            .filter_map(|key| Some((facts.key_text(key)?, model.decode_key(key)?)))
+            .collect();
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let column = model.key_column();
+        let records = model
+            .query()
+            .filter(column.is_in(wanted.iter().map(|(_, key)| key.clone())))
+            .get()
+            .await?;
+        let mut held = HashSet::new();
+        for record in records.iter(engine.slug()) {
+            held.extend(facts.key_text(&facts.json(&record)?[facts.key]));
+        }
+        Ok(wanted
+            .into_iter()
+            .map(|(key, _)| key)
+            .filter(|key| !held.contains(key))
+            .collect())
     })
 }
 

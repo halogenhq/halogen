@@ -66,6 +66,7 @@ fn change(field: &str, old: impl Into<Value>, new: impl Into<Value>) -> FieldCha
         label: None,
         old: old.into(),
         new: new.into(),
+        ..FieldChange::default()
     }
 }
 
