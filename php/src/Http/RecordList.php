@@ -78,6 +78,9 @@ final class RecordList
     /** @var Map<Map<RecordActionState>>|null */
     private ?Map $actions = null;
 
+    /** @var Map<list<string>>|null */
+    private ?Map $bulk = null;
+
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>|null  $records  Fewer of the resource's records, already in the user's reach.
@@ -382,11 +385,11 @@ final class RecordList
      */
     public function bulkActions(): Map
     {
-        return new Map(array_filter($this->each(fn (Model $record): array => $this->states->bulk($this->resource, $this->toolbarActions, $record))->entries));
+        return $this->bulk ??= new Map(array_filter($this->each(fn (Model $record): array => $this->states->bulk($this->resource, $this->toolbarActions, $record))->entries));
     }
 
     /**
-     * What each record's version is, for a bulk action that refuses one that changed since.
+     * What each record's version is, where its cells write or it allows a bulk action that refuses one that changed since.
      *
      * @return Map<int|string>|null
      */
@@ -396,10 +399,13 @@ final class RecordList
             return null;
         }
 
-        return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
-            || ! $this->table->declared->isReadOnly && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
-            ? $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record))
-            : null;
+        $versions = fn (): Map => $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record));
+        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
+            return $versions();
+        }
+        $versioned = array_map(fn (BoundAction $action): string => $action->name, array_filter($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned()));
+
+        return $versioned === [] ? null : new Map(array_filter($versions()->entries, fn (string|int $key): bool => array_intersect($this->bulkActions()->entries[$key] ?? [], $versioned) !== [], ARRAY_FILTER_USE_KEY));
     }
 
     /**

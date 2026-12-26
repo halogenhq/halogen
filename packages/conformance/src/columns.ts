@@ -101,6 +101,14 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(await shows({ labels: [{ value: true, label: 'Has an agenda' }] }, true)).toBe('Has an agenda');
             });
 
+            it("shows an amount in its record's own currency, with that currency's decimals", async () => {
+                const money = { numeric: { currency: 'EUR' } };
+                const inCurrency = (currency: string) => ({ $cells: { value: { currency } } }) as object;
+                expect(await shows(money, 1500, inCurrency('JPY'))).toBe('¥1,500');
+                expect(await shows(money, 1500, inCurrency('USD'))).toBe('$1,500.00');
+                expect(await shows(money, 1500)).toBe('€1,500.00');
+            });
+
             it('shows the default, or else the placeholder, without a value', async () => {
                 const labels = [{ value: 'draft', label: 'Draft' }];
                 expect(await shows({ default: 'draft', labels }, null)).toBe('Draft');

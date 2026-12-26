@@ -292,9 +292,9 @@ func (r *resource) authorizeTransfer(ctx context.Context, builtin bind.Builtin) 
 }
 
 func (p *panel) transferRoutes(route *routing.Router, pages *resourcePages) {
-	handle := pages.transferHandler(false)
-	p.recordPageRoutes(route, pages, handle((*resource).downloadExport))
+	p.recordPageRoutes(route, pages, pages.transferHandler(false, bind.BuiltinExport)((*resource).downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
+		handle := pages.transferHandler(false, bind.BuiltinImport)
 		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
 		p.importRoute(route.Post("/imports", handle((*resource).storeImport)).Name("store"), pages.resource)
 		route.Get("/imports/{import}/failures", handle((*resource).importFailures)).Name("failures")
@@ -399,8 +399,8 @@ func (p *panel) managerTransfers(at origin) (*resource, bool) {
 	return resource, resource != nil
 }
 
-func (pg *resourcePages) managedTransfers(r *web.Request, relation string) (*resource, error) {
-	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
+func (pg *resourcePages) managedTransfers(r *web.Request, relation string, transfer bind.Builtin) (*resource, error) {
+	mp, err := pg.bindOffering(r, relation, offersTransfer(transfer))
 	if err != nil {
 		return nil, err
 	}
@@ -416,14 +416,15 @@ func (r *resource) placeTransfers(at origin) {
 }
 
 func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePages) {
-	handle := pages.transferHandler(true)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
+		handle := pages.transferHandler(true, bind.BuiltinExport)
 		route.Post("/exports", handle((*resource).storeExport)).Name("store")
 		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
 		route.Get("/{exports}/{file}", handle((*resource).downloadExport)).Name("show").Where("exports", routing.In("exports"))
 		optionRoutes(route, exportsRoute, handle((*resource).storeExport))
 	})
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
+		handle := pages.transferHandler(true, bind.BuiltinImport)
 		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
 		store := route.Post("/imports", handle((*resource).storeImport)).Name("store")
 		var largest int64

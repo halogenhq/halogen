@@ -219,7 +219,7 @@ func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}

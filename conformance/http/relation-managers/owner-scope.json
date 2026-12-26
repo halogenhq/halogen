@@ -28,7 +28,7 @@
             "response": { "status": 403 }
         },
         {
-            "request": { "method": "POST", "path": "/admin/forge/staff/3/relations/posts/exports", "persona": "viewer", "json": {} },
+            "request": { "method": "POST", "path": "/admin/forge/staff/3/relations/posts", "persona": "viewer", "json": { "title": "Filed for them" } },
             "response": { "status": 403 }
         }
     ]

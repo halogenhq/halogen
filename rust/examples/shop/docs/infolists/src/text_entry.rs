@@ -343,6 +343,24 @@ pub mod money {
     }
 }
 
+pub mod money_with {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components([
+            //#region infolists/text-entry/money-with
+            TextEntry::new(Order::total).money_with(|order: &Order| {
+                match order.shipping_country.as_str() {
+                    "United Kingdom" => "GBP".to_owned(),
+                    "France" => "EUR".to_owned(),
+                    _ => "USD".to_owned(),
+                }
+            }),
+            //#endregion infolists/text-entry/money-with
+        ])
+    }
+}
+
 pub mod whole_money {
     use crate::models::*;
     use halogen::entries::*;

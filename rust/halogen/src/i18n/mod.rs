@@ -50,7 +50,7 @@ mod timezone;
 
 pub(crate) use files::written;
 pub use format::formatting_locale;
-pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
+pub(crate) use format::{currency_of, is_currency, set_formatting_locale, tag_problem};
 pub use label::Label;
 pub(crate) use label::{KeyLabels, untranslated};
 pub use timezone::timezone;

@@ -63,7 +63,7 @@ final readonly class PanelSession
                 $resource = $this->app->make(NestedResources::class)->under($resource, $at->parent);
             }
             if ($at->relation !== null && $at->owner !== null) {
-                $resource = $this->app->make(ManagerAccess::class)->open($resources->bind($resource), $at->owner, $at->relation);
+                $resource = $this->app->make(ManagerAccess::class)->offering($resources->bind($resource), $at->owner, $at->relation, fn (): bool => true);
             }
 
             return $run($resource, $user);

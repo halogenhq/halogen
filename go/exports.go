@@ -852,7 +852,7 @@ func (p *panel) notifyQueued(ctx context.Context, notification *Notification) er
 }
 
 func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) error {
-	p, resource, ctx, err := resume(ctx, e.Origin, user)
+	p, resource, ctx, err := resume(ctx, e.Origin, user, bind.BuiltinExport)
 	if err != nil {
 		return jobError(err)
 	}
@@ -870,7 +870,7 @@ func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) erro
 }
 
 func (e *queuedExport) writeRange(ctx context.Context, user auth.Authenticatable, index int) error {
-	p, resource, ctx, err := resume(ctx, e.Origin, user)
+	p, resource, ctx, err := resume(ctx, e.Origin, user, bind.BuiltinExport)
 	if err != nil {
 		return jobError(err)
 	}
@@ -879,7 +879,7 @@ func (e *queuedExport) writeRange(ctx context.Context, user auth.Authenticatable
 }
 
 func (e *queuedExport) finish(ctx context.Context, user auth.Authenticatable) error {
-	p, resource, ctx, err := resume(ctx, e.Origin, user)
+	p, resource, ctx, err := resume(ctx, e.Origin, user, bind.BuiltinExport)
 	if err != nil {
 		return jobError(err)
 	}

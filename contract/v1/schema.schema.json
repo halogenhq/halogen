@@ -2462,6 +2462,10 @@
                     "$ref": "#/$defs/Color",
                     "description": "The color of the cell's value."
                 },
+                "currency": {
+                    "description": "The ISO 4217 code of the currency of the record's own amount, as in `\"JPY\"`, which wins over\nthe column's.",
+                    "type": "string"
+                },
                 "description": {
                     "description": "The text shown, smaller, below the value.",
                     "type": "string"
@@ -4211,7 +4215,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's\n`$locales`, `$maxValues` and `$peeks`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, under `$currencies` the currency of each amount that has the record's own,\nand under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,\n`$currencies` and `$peeks`.",
                     "type": "object"
                 }
             },
@@ -6851,7 +6855,7 @@
                     "type": "boolean"
                 },
                 "currency": {
-                    "description": "The ISO 4217 code of the currency of an amount of money, as in `\"EUR\"`.",
+                    "description": "The ISO 4217 code of the currency of an amount of money, as in `\"EUR\"`. A currency of the record's\nown arrives in its cell's state, or for an entry in the record's `$currencies`, and wins.",
                     "type": "string"
                 },
                 "decimalPlaces": {

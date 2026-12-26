@@ -649,6 +649,9 @@ type Table struct {
 	// Cells are the columns whose functions give each record's cell its
 	// state, which the row carries under schema.CellStates.
 	Cells []Cell
+	// Currencies give the currency of each record's amount, by column, which an
+	// export writes after it.
+	Currencies map[string]func(record any) string
 	// Maximums are what fills the bars of the progress columns whose maximum
 	// is each record's own, which the row carries under schema.MaxValues.
 	Maximums []*Maximum

@@ -20,6 +20,9 @@ type CellState struct {
 	Label *string `json:"label,omitzero"`
 	// Color is the color of the cell's value.
 	Color Color `json:"color,omitzero"`
+	// Currency is the ISO 4217 code of the currency of the record's own amount, which wins over
+	// the column's.
+	Currency string `json:"currency,omitzero"`
 	// Description is the text shown, smaller, below the value.
 	Description *string `json:"description,omitzero"`
 	// Disabled is whether an editable column's control is disabled in this record's cell, whose

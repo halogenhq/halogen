@@ -23,14 +23,14 @@ final readonly class CellText
 {
     public function __construct(private string $timezone, private Input $options) {}
 
-    public function of(SheetColumn $column, mixed $value): Cell
+    public function of(SheetColumn $column, mixed $value, ?string $currency = null): Cell
     {
         $own = $column->own;
         $separator = $own->separator ?? ', ';
         $value ??= $column->text?->default instanceof Absent ? null : $column->text?->default;
         $text = match (true) {
-            is_array($value) && array_is_list($value) => implode($separator, array_map(fn (mixed $item): string => $this->item($column, $item, $separator), $value)),
-            default => $this->item($column, $value, $separator),
+            is_array($value) && array_is_list($value) => implode($separator, array_map(fn (mixed $item): string => $this->item($column, $item, $separator, $currency), $value)),
+            default => $this->item($column, $value, $separator, $currency),
         };
         $isAmount = is_int($value) || is_float($value) || $column->isNumeric() && is_string($value) && preg_match('/^-?\d+(\.\d+)?$/D', $value) === 1;
         $isNumber = $isAmount && is_numeric($text);
@@ -41,7 +41,7 @@ final readonly class CellText
         return new Cell($text, $isNumber && is_numeric($text), $column->isProtected());
     }
 
-    private function item(SheetColumn $column, mixed $value, string $separator): string
+    private function item(SheetColumn $column, mixed $value, string $separator, ?string $currency): string
     {
         if ($column->own?->format !== null && $value !== null) {
             return self::plain(($column->own->format)($value, $this->options), $separator);
@@ -54,7 +54,7 @@ final readonly class CellText
         $label = array_find($labels, fn (ValueLabel $label): bool => $label->value === $value);
         $text = match (true) {
             $label !== null => $label->label,
-            $format->numeric instanceof NumberFormat && is_numeric($value) => self::amount($value, $format->numeric),
+            $format->numeric instanceof NumberFormat && is_numeric($value) => self::amount($value, $format->numeric).($currency === null ? '' : " {$currency}"),
             $format->format instanceof DateFormat && is_string($value) => $this->moment($value, $format->timezone instanceof Absent ? $this->timezone : $format->timezone),
             default => self::plain($value, $separator),
         };

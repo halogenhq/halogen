@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A relation manager shows your own actions and its export on the owner''s View page, each under its own permission. The built-in actions that write stay on the Edit page. [Check your actions](https://halogenhq.dev/docs/prologue/upgrade/0-8#checking-the-actions-on-a-view-page) before you upgrade.'
+time: 2026-12-26T15:03:47.000000+07:00

@@ -521,13 +521,13 @@ A call to a payment provider or carrier can take seconds. Inside a transaction, 
 :::
 
 :::rust
-The record isn't locked while the handler runs. If several writes belong together, wrap those in `laravel::db::transaction`.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `laravel::db::transaction`.
 
 You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 :::
 
 :::go
-The record isn't locked while the handler runs. If several writes belong together, wrap those in `db.Transaction`.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `db.Transaction`.
 
 You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 :::

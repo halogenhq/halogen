@@ -32,27 +32,27 @@ func (p *panel) transferResource(at origin) *resource {
 	return p.nestedChild(parent, at.Resource[i+1:])
 }
 
-func (pg *resourcePages) resolveTransfer(r *web.Request, relation string) (*resource, error) {
+func (pg *resourcePages) resolveTransfer(r *web.Request, relation string, transfer bind.Builtin) (*resource, error) {
 	bound, err := pg.resolve(r)
 	if err != nil {
 		return nil, err
 	}
 	if relation != "" {
-		return bound.managedTransfers(r, relation)
+		return bound.managedTransfers(r, relation, transfer)
 	}
 	return bound.resource, nil
 }
 
 type transferAction func(*resource, *panel, *web.Request) *web.Response
 
-func (pg *resourcePages) transferHandler(manager bool) func(transferAction) web.Handler {
+func (pg *resourcePages) transferHandler(manager bool, transfer bind.Builtin) func(transferAction) web.Handler {
 	return func(handler transferAction) web.Handler {
 		return func(r *web.Request) *web.Response {
 			var relation string
 			if manager {
 				relation = r.PathValue("relation")
 			}
-			resource, err := pg.resolveTransfer(r, relation)
+			resource, err := pg.resolveTransfer(r, relation, transfer)
 			if err != nil {
 				return web.Fail(err)
 			}

@@ -63,10 +63,10 @@ final readonly class RelationManagerController
     }
 
     /** The record as the form starts with it, or as the View action shows it. */
-    public function edit(string $record): JsonResponse
+    public function edit(Request $request, string $record): JsonResponse
     {
         $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
-        $isViewing = $this->resource->isReadOnly;
+        $isViewing = $request->query('operation') === 'view';
         $this->access->authorize($this->resource, $isViewing ? 'view' : 'update', $found);
         abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
         $fields = $this->form->fields($this->resource, $found);

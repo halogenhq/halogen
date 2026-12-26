@@ -609,7 +609,7 @@ async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRu
             running: None,
         });
     }
-    let resource = reach(panel, user, &run.resource, run.manager.as_ref()).await?;
+    let resource = reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?;
     let resource: &dyn Resource<U> = &*resource;
     run_on_resource(panel, user, resource, run, &run.kind).await
 }
