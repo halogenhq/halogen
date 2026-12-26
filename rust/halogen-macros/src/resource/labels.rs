@@ -124,7 +124,7 @@ mod tests {
         assert!(error(Some("settings/redirects"), "Post").starts_with("a resource's slug is one path segment"));
         assert_eq!(
             error(None, "Café"),
-            "`Café` gives the slug `café`, which isn't in kebab case: declare one with `slug = \"..\"`"
+            "`Café` gives a slug that isn't in kebab case: declare one with `slug = \"..\"`"
         );
         let checked = |slug: Option<&str>, model: &str| {
             check_slug(
