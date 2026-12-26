@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\Actions;
+namespace App\Jobs;
 
 use App\Models\Order;
 use Illuminate\Contracts\Queue\ShouldQueue;
