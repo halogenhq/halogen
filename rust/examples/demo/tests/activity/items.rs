@@ -210,7 +210,8 @@ async fn a_deleted_colleague_is_named_to_nobody_since_the_staff_list_keeps_them_
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let reviewer = staff(Role::Editor).await?;
-    let post = create!(Post::factory() { user: &admin, title: "In review", stage: Stage::InReview }).await?;
+    let post =
+        create!(Post::factory().recycle(&forge) { user: &admin, title: "In review", stage: Stage::InReview }).await?;
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))

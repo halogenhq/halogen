@@ -129,7 +129,11 @@ it('names a deleted record in the history of its own tenant alone', function () 
     ]]]]])->save();
     expect($titles())->toBe([$one->id => 'Grace Hopper']);
     $entry->forceFill(['tenant' => 'another'])->save();
-    expect($titles())->toBe([]);
+    /** @var list<array<string, mixed>> $changes */
+    $changes = get("/depot/forge/orders/{$order->id}", [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => version('depot'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+    ])->assertOk()->json('props.activity.data.0.changes');
+    expect($changes)->toHaveCount(1)->and($changes[0]['new'])->toBe($stranger->id)->and($changes[0])->not->toHaveKey('optionLabels');
 
     $entry->forceFill(['tenant' => (string) $forge->id])->save();
     Gate::policy(Editor::class, new class
