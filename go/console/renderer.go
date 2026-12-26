@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"go/token"
 	"io/fs"
 	"os"
 	"path"
@@ -465,4 +466,38 @@ func encodeObject(members []objectMember, indent string) (jsontext.Value, error)
 	}
 
 	return jsontext.Value(bytes.TrimRight(out.Bytes(), "\n")), nil
+}
+
+// The renderers that Halogen ships, by the name that --renderer takes.
+var renderers = []console.Item[string]{
+	{Value: "react", Label: "React"},
+	{Value: "vue", Label: "Vue"},
+	{Value: "svelte", Label: "Svelte"},
+}
+
+const rendererUsage = "The renderer that draws the panel: react, vue, svelte or the import path of another's package"
+
+// rendererPackage returns the import path of the renderer's package, whose New a new panel draws with, and asks for the
+// renderer when --renderer doesn't name it.
+func rendererPackage(ctx context.Context, c *console.Console, given string) (string, error) {
+	if given == "" && c.Input == nil {
+		return "", console.Usagef("name the renderer that draws the panel with --renderer: react, vue or svelte")
+	}
+	if given == "" {
+		var err error
+		given, err = c.Select(ctx, "Which renderer draws the panel?", renderers, console.Hint("They look the same. Your own components use the one you pick."))
+		if err != nil {
+			return "", err
+		}
+	}
+	for _, renderer := range renderers {
+		if given == renderer.Value {
+			return "halogenhq.dev/halogen/" + given, nil
+		}
+	}
+	if name := path.Base(given); !token.IsIdentifier(name) || token.IsKeyword(name) {
+		return "", console.Usagef("--renderer %q is no renderer: pass react, vue or svelte, or the import path of a package whose New returns one", given)
+	}
+
+	return given, nil
 }

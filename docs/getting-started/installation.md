@@ -126,14 +126,31 @@ Add the module:
 go get halogenhq.dev/halogen@v0.7.0
 ```
 
-Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:
 
 ```sh
 go mod tidy
-laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
+laravel halogen:install --renderer {renderer}
 ```
 
-The installer writes `admin/panel.go` and a test, `admin/panel_test.go`, and lists `admin.Panel()` in `Packages`. It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add.
+The installer writes the panel and a test, and lists the panel in `Packages`. It then prints the steps that are left. This page explains each of them:
+
+```text
+Panel created at `admin/panel.go`.
+Test created at `admin/panel_test.go`.
+Listed it in `bootstrap/app.go`.
+Your panel is ready. Next:
+
+  1. go mod tidy
+  2. laravel migrate
+  3. laravel make:halogen-user
+  4. laravel dev
+
+Then open http://localhost:8000/admin
+Docs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart
+```
+
+It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add. You don't see the `laravel migrate` step if your users table exists.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it with `--dir`, as in `--dir office`. The name becomes the package, the panel's ID and its address, so it has to be a valid package name. Pass the same `--dir` each time you run the installer.
 
@@ -147,13 +164,28 @@ Add Halogen with Composer:
 composer require halogen/halogen
 ```
 
-Then run the installer. Its `--renderer` option names the class of your renderer:
+Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install --renderer={renderer}
 ```
 
 The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`. It doesn't overwrite files that already exist.
+
+At the end, it prints the steps that are left. This page explains each of them:
+
+```text
+Your panel is ready. Next:
+
+  1. php artisan migrate
+  2. php artisan make:halogen-user
+  3. php artisan serve
+
+  Then open http://localhost:8000/admin
+  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart
+```
+
+You don't see the `php artisan migrate` step if your users table exists.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
 
@@ -171,9 +203,22 @@ Then run the installer:
 laravel halogen:install
 ```
 
-The installer writes the panel, an empty dashboard, a policy, a test and a command that creates users. It also registers the panel in `src/app.rs` and declares the new modules. It doesn't overwrite a panel, policy or test that you already have.
+The installer writes the panel, a policy, a test and a command that creates users. It also registers the panel in `src/app.rs` and declares the new modules. It doesn't overwrite a panel, policy or test that you already have.
 
-Read what the command prints. If it couldn't add a line to one of your files, it shows the line for you to add. After that, you may remove the provider you added above, because the panel brings the same commands.
+At the end, it prints the steps that are left. This page explains each of them:
+
+```text
+Your panel is ready. Next:
+
+  1. laravel migrate
+  2. laravel make:halogen-user --verified
+  3. laravel dev
+
+Then open http://localhost:8000/admin
+Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart
+```
+
+If the installer couldn't add a line to one of your files, it shows the line for you to add. After that, you may remove the provider you added above, because the panel brings the same commands.
 :::
 
 :::go
@@ -206,7 +251,7 @@ laravel halogen:install --notifications --saved-views
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}' --notifications --saved-views
+php artisan halogen:install --renderer={renderer} --notifications --saved-views
 ```
 
 Then run `php artisan migrate`. If you already have the panel, leave out `--renderer`. The installer doesn't change your provider. It prints the line to add to it.
@@ -304,6 +349,32 @@ php artisan make:halogen-user --name="Olivia Martin" --email=admin@example.com -
 ```
 :::
 
+The command answers with the address where the user signs in:
+
+:::rust
+```text
+User admin@example.com created. Log in at http://localhost:8000/admin
+```
+:::
+
+:::go
+```text
+User admin@example.com created. Log in at http://localhost:8000/admin
+```
+:::
+
+:::php
+```text
+User [admin@example.com] created.
+
+Log in at http://localhost:8000/admin
+```
+:::
+
+The address comes from `APP_URL` in your `.env`.
+
+If you see "The database has no users table", run the migrations first.
+
 Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column]:php[`--verified` if your users table has no `email_verified_at` column].
 
 Start your application:
@@ -326,7 +397,7 @@ php artisan serve
 ```
 :::
 
-Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+Open the address that the command printed and sign in. Your panel has no pages of its own yet, and the [quickstart](quickstart.md) adds the first one.
 
 ## Setting up your editor
 

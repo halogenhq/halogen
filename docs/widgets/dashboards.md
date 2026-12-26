@@ -27,11 +27,31 @@ A dashboard is a page of [widgets](index.md). Most panels have one as their home
 
 :rust[The dashboard is a type that implements `PanelPage` and `Dashboard`. Its `widgets` method adds each widget, and they appear in that order.]:go[You create a dashboard by passing its slug to `NewDashboard`. The `Widgets` method takes the widgets, and they appear in that order.]:php[A dashboard is a class that extends `Dashboard`. Its `widgets` method returns the widgets, and they appear in that order.] An empty slug makes the dashboard the home page.
 
+You may write a home page with a command. It also writes a widget that counts the records of your panel's first resources, so that the page isn't empty:
+
+:::rust
+```sh
+laravel make:halogen-dashboard Shop --home
+```
+:::
+
+:::go
+```sh
+laravel make:halogen-dashboard Shop --home
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-dashboard Shop --home
+```
+:::
+
 The page is headed "Dashboard", unless you set another :rust[`title`]:go[`Title`]:php[`title`]. Its item is always the first one in the menu:rust[, and every user sees it]:go[, and every user sees it]. The item has the same name as the page. To give it a shorter one, use :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`].
 
 ## Adding another dashboard
 
-A panel may have as many dashboards as you need. :rust[Give each of the others a slug, which becomes its address, and a title.]:go[Give each of the others a slug, which becomes its address, and a title.]:php[Each of the others has a slug, which becomes its address, and a title. Halogen takes both from the name of the class.] In this example, the reports are at `/admin/reports`, and only admins may open them:
+A panel may have as many dashboards as you need. :rust[Give each of the others a slug, which becomes its address, and a title.]:go[Give each of the others a slug, which becomes its address, and a title.]:php[Each of the others has a slug, which becomes its address, and a title. Halogen takes both from the name of the class.] The same command writes one if you leave out `--home`. In this example, the reports are at `/admin/reports`, and only admins may open them:
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/3]{meta='title="src/admin/reports.rs"'}
 
@@ -39,7 +59,7 @@ A panel may have as many dashboards as you need. :rust[Give each of the others a
 
 ::include[../../php/examples/shop/docs/app/Widgets/Dashboards/ReportsDashboard.php#widgets/dashboards/3]{meta='title="app/Admin/Dashboards/ReportsDashboard.php"'}
 
-Then, register each dashboard on the panel:
+:rust[The command registers the dashboard on your panel. If you wrote the file yourself, add it:]:go[The command registers the dashboard on your panel. If you wrote the file yourself, add it:]:php[Your panel finds the dashboards in `app/Admin/Dashboards`. If yours is somewhere else, register it on the panel:]
 
 ::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/register]{meta='title="src/admin/mod.rs"'}
 
@@ -416,6 +436,16 @@ To keep the size of the page and only remove the pager, use the :rust[`without_p
 
 ::include[../../php/examples/shop/docs/app/Widgets/Tables/FirstOrders.php#widgets/dashboards/without-pagination]{meta='title="app/Admin/Widgets/FirstOrders.php"'}
 
+### Leaving out the search
+
+A short list rarely needs a search. To remove the search box and the searches of the columns, use the :rust[`without_search`]:go[`WithoutSearch`]:php[`withoutSearch`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/without-search]{meta='title="src/admin/widgets/last_orders.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/widgets/tables.go#widgets/dashboards/without-search]{meta='title="admin/widgets/tables.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Tables/LastOrders.php#widgets/dashboards/without-search]{meta='title="app/Admin/Widgets/LastOrders.php"'}
+
 ### Several tables on one page
 
 Each table has its own search, sort, filters and page in the address, such as `orders-to-pack[page]=2`. Two tables on one dashboard don't change each other, and a shared link opens both as they were.
@@ -484,4 +514,5 @@ These methods choose what a table widget shows.
 | Sort | `default_sort` | `DefaultSort` | `defaultSort` | Sets the sort to start with. |
 | Page size | `per_page` | `PerPage` | `perPage` | Sets the rows on each page. |
 | Limit | `limit` | `Limit` | `limit` | Shows the first rows, without a pager. |
+| No search | `without_search` | `WithoutSearch` | `withoutSearch` | Removes the search box and the searches of the columns. |
 | No pager | `without_pagination` | `WithoutPagination` | `withoutPagination` | Shows the first page, without a pager. |

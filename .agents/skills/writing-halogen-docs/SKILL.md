@@ -115,7 +115,7 @@ A page's address names its language and never the renderer. Where the frontend c
 
 - Write "your component", "the panel's renderer" and "the renderer's package" in the text. Name a renderer only where it is the subject.
 - [Include frontend code](#frontend-samples) that uses a renderer.
-- In a command or a stylesheet, write `{renderer}` for the name in lowercase and `{Renderer}` for the capitalized one, as in `cargo add halogen-{renderer}`.
+- In a command or a stylesheet, write `{renderer}` for its name, as in `cargo add halogen-{renderer}`.
 - Never say that a language or a renderer is planned, in progress or unreleased. A page or a section that a language lacks is left out through `known-missing.json`.
 
 Read every rendering with `read(source(page, language), language)` from `scripts/docs-pages.mjs`. Each must read as if it were written for that language alone.

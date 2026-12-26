@@ -10,12 +10,12 @@ Describe a form and a table for a model. Halogen gives you the pages, and your p
 
 ```sh
 composer require halogen/halogen
-php artisan halogen:install --renderer='Halogen\React\React'
+php artisan halogen:install --renderer=react
 php artisan migrate
 php artisan make:halogen-user
 ```
 
-Open `/admin` and sign in. The [installation guide](https://halogenhq.dev/php/docs/0.x/getting-started/installation) covers Vue and Svelte, and how to choose who gets in before you deploy.
+Then run `php artisan serve` and sign in at the address that the last command printed. The [installation guide](https://halogenhq.dev/php/docs/0.x/getting-started/installation) covers the `vue` and `svelte` renderers, and how to choose who gets in before you deploy.
 
 ## A resource
 

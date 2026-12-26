@@ -111,7 +111,7 @@ func (m *makeComponentCommand) Run(ctx context.Context, c *console.Console) erro
 		"Props":   name + "Props",
 		"Kind":    kind,
 	}
-	file := filepath.Join(m.dir, str.Snake(name)+".go")
+	file := filepath.Join(m.dir, fileStem(name, "component")+".go")
 	schema := filepath.Join("resources", "js", "halogen", kebab+".schema.json")
 	component := target.file("components", kebab)
 	if err := missing(base, file, schema, component); err != nil {
@@ -130,7 +130,7 @@ func (m *makeComponentCommand) Run(ctx context.Context, c *console.Console) erro
 	}
 	c.Successf("Its props' schema created at `%s`.", filepath.ToSlash(schema))
 	tag := "app-" + kebab
-	values := map[string]string{"name": name, "kebab": kebab, "tag": tag, "props": name + "Props", "types": "../../../resources/js/halogen/" + kebab + ".schema"}
+	values := map[string]string{"name": name, "title": str.Headline(name), "kebab": kebab, "tag": tag, "props": name + "Props", "types": "../../../resources/js/halogen/" + kebab + ".schema"}
 	var source string
 	if renderer != nil {
 		stub, err := rendererStub(base, renderer, "component."+kind)

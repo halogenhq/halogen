@@ -30,6 +30,8 @@ done <<'COMMANDS'
 halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai
 make:halogen-exporter User
 make:halogen-importer User
+make:halogen-dashboard Sales
+make:halogen-dashboard Home --home
 make:halogen-widget SalesOverview
 make:halogen-widget SalesChart --chart
 make:halogen-widget UsersOverview --model User

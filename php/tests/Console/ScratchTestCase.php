@@ -98,6 +98,7 @@ abstract class ScratchTestCase extends TestCase
     {
         config([
             'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
+            'app.url' => 'http://localhost:8000',
             'auth.providers.users.model' => 'App\Models\User',
         ]);
     }

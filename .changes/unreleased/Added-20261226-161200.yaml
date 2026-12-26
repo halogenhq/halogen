@@ -1,0 +1,3 @@
+kind: Added
+body: '`make:halogen-user` prints the address where the user signs in. Without a users table, it asks you to run the migrations before any other question.'
+time: 2026-12-26T16:12:00.000000+07:00

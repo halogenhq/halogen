@@ -152,7 +152,7 @@ function StatCell({
         <div
             data-halogen-stat=""
             className={cn(
-                'flex h-full flex-col gap-1.5 px-3 pt-2.5 pb-3 @2xl:px-4 @2xl:pt-3 @2xl:pb-4',
+                'flex h-full flex-col gap-1.5 ps-4 pe-2 pt-3 pb-4 @md:pe-4',
                 stat.url && 'relative has-[a:hover]:bg-muted/50',
             )}
         >
@@ -175,7 +175,7 @@ function StatCell({
                             stat.label
                         )}
                     </div>
-                    {picker && <div className="relative z-1 ms-auto -me-2.5 shrink-0">{picker}</div>}
+                    {picker && <div className="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">{picker}</div>}
                 </div>
                 {/* A sparkline beside its figure takes the room that the figure leaves. */}
                 <div

@@ -118,7 +118,7 @@ final class ResourceMakeCommand extends GeneratorCommand
         array_map($this->components->warn(...), $body->skipped);
 
         $imports = [Columns::class, Form::class, Resource::class, Table::class, ...($body->title === null ? [] : [Column::class]), ...($body->isTitleSearchable ? [GlobalSearch::class] : []), ...$body->imports()];
-        [$type, $uses] = $this->importing($model, $imports);
+        [$type, $uses] = $this->importing($name, $model, $imports);
         $lines = fn (string ...$calls): string => $calls === [] ? '            //' : implode("\n", array_map(fn (string $call): string => "            {$call},", $calls));
 
         return strtr(parent::buildClass($name), [

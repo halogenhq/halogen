@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A generated chart or overview without a model starts with "No data yet" in place of invented figures, and a generated table lists five records under a heading, the latest if it can sort by their creation.'
+time: 2026-12-26T16:12:00.000000+07:00

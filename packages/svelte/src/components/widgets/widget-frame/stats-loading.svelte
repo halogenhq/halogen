@@ -12,6 +12,6 @@
 
 <div class="@container" role="status" aria-label={trim(t('widgets.loading', { heading: heading ?? '' }))}>
     <StatsCard {heading} {...header}>
-        <Skeleton class="mx-3 mt-2.5 mb-3 h-20 @2xl:mx-4 @2xl:mt-3 @2xl:mb-4 @2xl:h-21" />
+        <Skeleton class="mx-4 mt-3 mb-4 h-20 @2xl:h-21" />
     </StatsCard>
 </div>

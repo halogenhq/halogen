@@ -4,7 +4,7 @@
     import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
     import { cn } from '@/lib/cn';
 
-    // A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
+    // A widget's card. Every widget's title is on one line and of one size, so that the cards of a row start level.
     let {
         headingAs = 'h2',
         heading,
@@ -16,7 +16,7 @@
         headingAs?: 'h2' | 'h5';
         description?: string | null;
         children?: Snippet;
-        // On a chart's title's line, which is one step smaller, as the chart's card is a part of a row.
+        // On a chart's title's line.
         tools?: Snippet;
     } = $props();
 </script>
@@ -36,11 +36,11 @@
         </div>
     {:else if heading}
         <CardHeader>
-            <CardTitle><svelte:element this={headingAs}>{heading}</svelte:element></CardTitle>
+            <CardTitle class="text-sm"><svelte:element this={headingAs}>{heading}</svelte:element></CardTitle>
             {#if description}
                 <CardDescription>{description}</CardDescription>
             {/if}
         </CardHeader>
     {/if}
-    <SectionBody>{@render children?.()}</SectionBody>
+    <SectionBody fills>{@render children?.()}</SectionBody>
 </Card>

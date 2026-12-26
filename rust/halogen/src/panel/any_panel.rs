@@ -407,6 +407,11 @@ impl<U: PanelUser> AnyPanel<U> {
         format!("{origin}{}{path}", self.url_prefix())
     }
 
+    // Where a person opens the panel, which a command prints.
+    pub(crate) fn address(&self) -> String {
+        crate::url::app_address(self.domain.as_deref(), self.url_prefix())
+    }
+
     pub(crate) fn is_outside_tenant(&self) -> bool {
         self.tenancy.is_enabled() && self.tenant_path().is_none()
     }
