@@ -206,14 +206,15 @@ pub trait TypedResource<U>: Send + Sync {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    /// What `user` reaches of the records of `keys` in the activity log.
+    /// What `user` reaches of the records of `keys` in the activity log, under `parent` for a nested resource.
     fn activity_reach<'a>(
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
         keys: &'a [String],
+        parent: Option<&'a dyn crate::Resource<U>>,
     ) -> BoxFuture<'a, Vec<ActivityReach>> {
-        let _ = (resource, user);
+        let _ = (resource, user, parent);
         Box::pin(async move { Ok(vec![ActivityReach::Gone; keys.len()]) })
     }
 

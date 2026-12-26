@@ -986,12 +986,6 @@ impl TableSpec {
             .is_some_and(RecordOptions::modifies_query)
     }
 
-    // Whether that filter narrows them through a closure that takes the user, which a guest hasn't got.
-    pub(crate) fn narrows_relationship_by_user(&self, relation: &str) -> bool {
-        self.relationship_filter(relation)
-            .is_some_and(RecordOptions::narrows_by_user)
-    }
-
     // `query`, a query of the related model of the relation `relation`, as its relationship filter narrows it for `user`.
     pub(crate) fn relationship_query(
         &self,

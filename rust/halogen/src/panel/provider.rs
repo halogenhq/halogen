@@ -51,7 +51,7 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
                 .resources
                 .iter()
                 .filter(|resource| resource.activity_log().is_none())
-                .map(|resource| resource.identity().slug().to_owned())
+                .map(|resource| crate::activity_log::names::name_of(&panel, &**resource))
                 .chain(
                     panel
                         .pages

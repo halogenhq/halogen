@@ -955,7 +955,7 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	if err := picked.Search.Check(m.of.Type()); err != nil {
 		return bind.Records{}, callsite.Within("its SearchColumns", err)
 	}
-	if err := picked.Narrowed.CheckRelated("the action", "the manager's", m.of.Type()); err != nil {
+	if err := picked.Narrowed.CheckRelated("its", "the manager's", m.of.Type()); err != nil {
 		return bind.Records{}, err
 	}
 	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {

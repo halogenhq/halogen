@@ -453,7 +453,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	headers, protected := sheet.Headers()
-	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req)})
+	dispatch(r.logged(req), ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req)})
 
 	return web.StreamDownload(pending.Origin.fileName()+"."+format.Extension(), func(w io.Writer) error {
 		ctx, cancel := context.WithTimeout(req, r.resolved.export.Timeout)
@@ -487,7 +487,7 @@ func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
 	if !exists {
 		return web.Abort(http.StatusNotFound)
 	}
-	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req), File: name})
+	dispatch(r.logged(req), ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req), File: name})
 
 	return web.DiskDownload(disk, path, at.fileName()+"."+extension).WithHeader("Content-Type", r.resolved.export.Formats[format].ContentType())
 }

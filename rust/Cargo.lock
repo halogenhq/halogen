@@ -2774,9 +2774,12 @@ version = "0.8.0-dev.0"
 dependencies = [
  "halogen",
  "halogen-react",
+ "hex",
+ "hmac",
  "laravel-rust",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "spatie-laravel-backup",
  "spatie-laravel-package-tools",
  "tokio",

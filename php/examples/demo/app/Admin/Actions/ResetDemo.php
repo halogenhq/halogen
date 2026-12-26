@@ -23,7 +23,7 @@ final class ResetDemo extends PageAction
 {
     public function ability(): string
     {
-        return 'reset-demo';
+        return 'view-panel';
     }
 
     public function definition(Definition $action): Definition

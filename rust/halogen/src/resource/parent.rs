@@ -1,4 +1,4 @@
-use super::ErasedRecord;
+use super::{ErasedRecord, Resource};
 use crate::schema;
 
 /// A nested resource's parent record, which [`ResourceCapabilities::nest`](super::ResourceCapabilities::nest) binds the resource to.
@@ -20,6 +20,17 @@ impl std::fmt::Debug for ParentRecord {
             .field("path", &self.path)
             .finish_non_exhaustive()
     }
+}
+
+// What lives under a record, a nested resource and its record pages, is a `404` while the record is in the trash.
+pub(crate) fn outside_trash<U>(
+    resource: &dyn Resource<U>,
+    record: ErasedRecord<'static>,
+) -> laravel::Result<ErasedRecord<'static>> {
+    if resource.authorization().is_in_trash(&record)? {
+        return Err(laravel::abort(404));
+    }
+    Ok(record)
 }
 
 const NESTED_PARENT: &str = "halogen.nested_parent.";

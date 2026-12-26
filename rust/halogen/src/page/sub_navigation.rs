@@ -281,6 +281,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
         .access(user, record, RecordAbility::View)
         .await?
         .allowed();
+    let opens_under = can_view && !resource.authorization().is_in_trash(record)?;
     for page in resource.navigation().sub_navigation() {
         let (label, icon, url, allowed, is_active) = match &page.kind {
             SubPage::View => (
@@ -306,7 +307,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 page.label(),
                 page.icon(),
                 format!("{base}/{}", page.slug()),
-                can_view && page.allows(user, record).await?,
+                opens_under && page.allows(user, record).await?,
                 active == ActivePage::Slug(page.slug()),
             ),
             SubPage::Relation(manager) => {
@@ -335,7 +336,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                     nested.navigation().navigation_label(),
                     nested.navigation().navigation_icon(),
                     format!("{base}/{}", nested.identity().slug()),
-                    can_view && nested.authorization().can_view_any(Some(user)).await?,
+                    opens_under && nested.authorization().can_view_any(Some(user)).await?,
                     active == ActivePage::Slug(nested.identity().slug()),
                 )
             }
@@ -371,6 +372,10 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
         .filter(|nested| nested.navigation().navigation_badge(user).is_some())
         .collect();
     if nested.is_empty() {
+        return Ok(None);
+    }
+    let authorization = resource.authorization();
+    if authorization.is_in_trash(&authorization.record(user, key).await?)? {
         return Ok(None);
     }
     let mut listeners = Vec::new();

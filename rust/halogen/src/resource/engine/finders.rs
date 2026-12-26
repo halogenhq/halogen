@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use laravel::db::{self, Builder, Expr};
+use laravel::db::{self, Builder, Condition, Expr};
 use laravel::model::Model;
 use serde::Serialize;
 use serde_json::Value;
@@ -350,7 +350,12 @@ pub fn key_value<M: Model>(record: &M) -> db::Value<'_> {
 /// `builder` matching no record: what a guest reaches through a hook that takes `&User`, and a
 /// nested resource that no parent record binds.
 pub fn reaches_nothing<M: Model>(builder: Builder<M>) -> Builder<M> {
-    builder.filter(M::META.key.is_in(Vec::<M::Key>::new()))
+    builder.filter(no_record::<M>())
+}
+
+/// The condition that no record of `M` meets.
+pub fn no_record<M: Model>() -> Condition {
+    M::META.key.is_in(Vec::<M::Key>::new())
 }
 
 /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one `in (..)`

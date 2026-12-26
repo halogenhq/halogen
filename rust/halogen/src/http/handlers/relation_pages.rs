@@ -19,7 +19,7 @@ use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook;
 use crate::resource::decisions::reading_erased;
-use crate::resource::{Write, WriteKind};
+use crate::resource::{Write, WriteKind, outside_trash};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
@@ -39,6 +39,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
                 let (owner, sub_navigation) = owner(&panel, &user, &*resource, &key, &page).await?;
+                let owner = outside_trash(&*resource, owner)?;
                 enter_record_page(PageComponent::PagesShow, &*resource, &owner);
                 let version = resource.reads().record_version(&owner).await?;
                 let title = record_page.label();
@@ -114,6 +115,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
         return super::field_options::options(&panel, &user, &*nested, &field, &request).await;
     };
     let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
+    let owner = outside_trash(&*resource, owner)?;
     let query = OptionsQuery::of(&request);
     Ok(Json(record_page.options(&panel, &user, &owner, &field, query).await?))
 }

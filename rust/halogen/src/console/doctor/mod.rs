@@ -25,8 +25,7 @@ use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
 use crate::assistant::Assistant;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
-use crate::panel::AnyPanel;
-use crate::panel::Panels;
+use crate::panel::{AnyPanel, Panels, unnamed};
 use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
@@ -380,6 +379,10 @@ pub(crate) struct Report {
     themes: Vec<ThemeReport>,
     icon_sets: Vec<IconSetReport>,
     resources: Vec<ResourceReport>,
+    /// What runs its `authorize` without the panel's `authorize_with` hooks, for want of an `OWNER`. It may mean to, so
+    /// it counts as no problem.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unnamed: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     untranslated: Vec<LocaleReport>,
 }
@@ -457,6 +460,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> laravel::Re
         themes: themes(panel),
         icon_sets: icon_sets(panel),
         resources: Vec::new(),
+        unnamed: unnamed(panel),
         untranslated: Vec::new(),
     };
     for resource in &panel.resources {
@@ -982,6 +986,13 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
                 for advice in &resource.growth {
                     console.line(advice);
                 }
+            }
+        }
+        if !report.unnamed.is_empty() {
+            console.new_line();
+            console.info("Without an `OWNER`, so `authorize_with` doesn't answer their `authorize`");
+            for unnamed in &report.unnamed {
+                console.line(unnamed);
             }
         }
         for LocaleReport { locale, words } in &report.untranslated {

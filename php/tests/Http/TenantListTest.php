@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Support\Facades\DB;
@@ -131,7 +134,21 @@ it("answers a list's routes under the tenant's URL alone", function (string $slu
     expect(count($theirs))->toBe(($slug === 'tags' ? Tag::query()->whereNotNull('parent_id') : Article::query())->count());
 })->with([['articles', 'issue_id', 'issue'], ['tags', 'parent_id', 'parent']]);
 
-it("shows, counts and searches the open tenant's records alone in a list that the tenants share", function () {
+it("shows, counts and searches the open tenant's records alone in a list of records that several tenants reach", function (bool $isOwned) {
+    if ($isOwned) {
+        app()->bind(StaffResource::class, fn () => new class extends StaffResource
+        {
+            public function isScopedToTenant(): bool
+            {
+                return true;
+            }
+
+            public function tenantOwnershipRelationship(Columns $editor): Relation
+            {
+                return $editor->publications;
+            }
+        });
+    }
     [$forge, $anvil] = [publication('forge'), publication('anvil')];
     actingAs($editor = editor($forge, $anvil));
     written('articles', $forge, $editor);
@@ -143,4 +160,4 @@ it("shows, counts and searches the open tenant's records alone in a list that th
     }
     expect(listed('/newsroom/forge/staff?search=embargoed'))->toBe([])
         ->and(listed('/newsroom/anvil/staff?search=embargoed'))->toBe([$editor->id]);
-});
+})->with(['the staff that all share' => [false], 'the staff of a join table' => [true]]);

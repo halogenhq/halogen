@@ -60,6 +60,7 @@ func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
 // the widget's Context through its closure.
 func (t *TableWidget[M]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *TableWidget[M] {
 	t.defaults.Scope = bind.ScopeOf(scope)
+	t.problems = append(t.problems, bind.Narrowed{Scope: t.defaults.Scope}.Problem("its"))
 
 	return t
 }

@@ -4,7 +4,7 @@
 
 use std::sync::Mutex;
 
-use app::models::{Publication, Role, User, UserPolicy};
+use app::models::{Post, PostPolicy, Publication, Role, User, UserPolicy};
 use app::policies::AdminPolicy;
 use halogen::action::DeleteAction;
 use halogen::form::{Form, TextInput};
@@ -65,7 +65,28 @@ impl halogen::ResourceHooks for RosterResource {
     }
 
     fn table(table: Table<User>) -> Table<User> {
-        table.columns((TextColumn::new(User::name),))
+        table.columns((
+            TextColumn::new(User::name),
+            TextColumn::count(User::posts).sortable(),
+            TextColumn::sum(User::posts, Post::reading_time),
+        ))
+    }
+}
+
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    user = User,
+    tenant = Publication,
+    tenant_ownership_relationship = Post::publication_id
+)]
+impl halogen::ResourceHooks for CopyResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
     }
 }
 
@@ -81,7 +102,8 @@ fn with_press() -> Application {
                     .path("/press")
                     .renderer::<React>()
                     .tenant::<Publication>()
-                    .resource::<RosterResource>(),
+                    .resource::<RosterResource>()
+                    .resource::<CopyResource>(),
             );
         })
         .create()
@@ -127,6 +149,32 @@ async fn a_writer_on_the_anvil_alone_is_out_of_the_forges_reach(app: Application
         .assert_halogen()
         .assert_can_see_table_records([writer.id]);
     assert_tenant_isolation::<RosterResource, _>(&app, &admin, &forge, &writer).await
+}
+
+#[laravel::test(app = with_press)]
+async fn a_writer_of_two_titles_counts_the_posts_of_the_open_one(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let admin = staff(Role::Admin).await?;
+    let writer = User::factory().author().create().await?;
+    writer.publications().attach([forge.id, anvil.id]).await?;
+    for (title, reading_time) in [(&forge, 4), (&anvil, 5), (&anvil, 6)] {
+        create!(Post::factory() { publication: title, user: &writer, reading_time: reading_time }).await?;
+    }
+
+    for (title, count, minutes) in [(&forge, 1, 4), (&anvil, 2, 11)] {
+        app.halogen()
+            .panel::<Press>()
+            .tenant(title)
+            .query([("sort", "-posts_count")])
+            .index::<RosterResource>()
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .equals("records.data.0.id", writer.id)
+            .equals("records.data.0.posts_count", count)
+            .equals("records.data.0.posts_sum_reading_time", minutes);
+    }
+    Ok(())
 }
 
 #[laravel::test(app = with_press)]

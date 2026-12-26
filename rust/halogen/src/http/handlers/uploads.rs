@@ -16,7 +16,7 @@ use crate::http::middleware::request_user;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagerAction, bind_for};
-use crate::resource::RunsOn;
+use crate::resource::{RunsOn, outside_trash};
 use crate::schema::{BuiltinActionName, UploadToken};
 use crate::{Panel, collaboration};
 use crate::{PanelId, PanelUser};
@@ -215,6 +215,7 @@ async fn record_page_upload<U: PanelUser>(
         .authorization()
         .owner(user, crate::ResourcePage::View(&key))
         .await?;
+    let owner = outside_trash(&*resource, owner)?;
     let rules = record_page.upload_rules(user, &owner, field).await?;
     let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
     Ok((target, rules))

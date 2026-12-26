@@ -50,11 +50,12 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
             };
 
             #untrashed
+
+            async fn put_in_trash(mut record: ResourceModel) -> ::laravel::Result<()> {
+                record.update().#column(::laravel::now()).await
+            }
         },
-        delete: quote!(async move {
-            let mut record = record;
-            record.update().#column(::laravel::now()).await
-        }),
+        delete: quote!(put_in_trash(record)),
         model_resource: quote! {
             const SOFT_DELETES: bool = true;
 
@@ -84,6 +85,9 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
             ::halogen::action::Actions::<#resource>::new().add::<::halogen::action::RestoreAction>(),
         )),
         trash: quote!(::core::option::Option::Some(::halogen::macro_support::Trash::new::<ResourceModel>(
+            |record: ResourceModel| -> ::halogen::macro_support::BoxFuture<'static, ()> {
+                ::std::boxed::Box::pin(put_in_trash(record))
+            },
             |mut record: ResourceModel| -> ::halogen::macro_support::BoxFuture<'static, ResourceModel> {
                 ::std::boxed::Box::pin(async move {
                     record.update().#column(::core::option::Option::None::<::laravel::time::Timestamp>).await?;

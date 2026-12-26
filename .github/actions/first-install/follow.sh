@@ -131,6 +131,11 @@ after() {
       sample src/models/product.rs > src/models/product.rs
       printf 'mod product;\npub use product::{Product, ProductFactory};\n' >> src/models/mod.rs
       ;;
+    'rust quickstart: laravel make:halogen-resource '*)
+      # The page answers "Everyone who may open the panel" to the command, which nobody does here.
+      sed -i 's/^        false$/        true/' src/policies/product.rs
+      sed -i '/^#\[ignore = /d' tests/products_resource.rs
+      ;;
     'go installation: go get halogenhq.dev/halogen@'*)
       edit console.New \
         -e 's|^	"app/commands"$|	"halogenhq.dev/halogen/console"\
@@ -171,6 +176,9 @@ after() {
     'go quickstart: laravel make:halogen-resource '*)
       grep -qF 'Resources(Products())' admin/panel.go || edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
 		Resources(Products())|' admin/panel.go
+      # The page answers "Everyone who may open the panel" to the command, which nobody does here.
+      sed -i 's/return auth\.Deny("Nobody may .* yet\.")/return nil/' policies/product.go
+      sed -i '/^	t\.Skip(/d' admin/products_test.go
       ;;
     'php installation: php artisan halogen:install '*' --notifications --saved-views')
       edit savedViews "s/^            ->accessFor('open-admin')\$/&\\

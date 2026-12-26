@@ -171,6 +171,27 @@ func TestAUserWhoMayNotViewTheCustomerDoesntSeeThem(t *testing.T) {
 	browser.PostJSON("/admin/orders", map[string]any{"number": "40503"}).AssertForbidden()
 }
 
+func TestTheFieldsOfACustomerInTheTrashAreLeftOut(t *testing.T) {
+	policy := allowed[models.Customer]()
+	policy.Restore, policy.ForceDelete = policy.Update, policy.Update
+	customers := shop.Customers().Policy(policy).
+		SoftDeletes(func(c *models.Customer) **time.Time { return &c.DeletedAt })
+	open := openAnOrder(t, plainOrders(), customers)
+	input := open.page.Submitted()
+	before := open.customer()
+	if err := model.Update(open.Context(), &before, db.Values{"deleted_at": time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+
+	edit := open.browser.Get("/admin/orders/" + open.order.Number + "/edit").AssertOK().AssertPropMissing("record.customer")
+	halogentest.ReadFormPage(t, edit).AssertFormFieldExists("number").AssertFormFieldDoesNotExist("customer")
+	input["number"] = "40504"
+	input["customer"].(map[string]any)["email"] = "someone@example.com"
+	open.save(input).AssertValid()
+	open.AssertDatabaseMissing("customers", db.Values{"email": "someone@example.com"})
+	open.AssertDatabaseHas("orders", db.Values{"id": open.order.ID, "number": "40504", "customer_id": before.ID})
+}
+
 func TestASaveOverACustomerWhomTheOrderNoLongerHasWritesNeither(t *testing.T) {
 	// The page's version holds the customer, and the values name them where a save carries no version.
 	for name, versioned := range map[string]bool{"with the page's version": true, "without a version": false} {

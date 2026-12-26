@@ -331,6 +331,7 @@ mod tests {
         assert!(page.contains("impl PanelPage for SalesReportsPage {"), "{page}");
         assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
         assert!(page.contains(r#"const COMPONENT: &'static str = "SalesReports";"#));
+        assert!(page.contains(r#"const OWNER: &'static str = "SalesReportsPage";"#));
         assert!(page.contains(r#"const SLUG: &'static str = "sales-reports";"#));
         assert!(page.contains(r#""Sales Reports".into()"#), "{page}");
         assert!(

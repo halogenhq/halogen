@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/doctor"
-	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -60,8 +59,9 @@ type Activity struct {
 	Origin Origin
 	// Panel is the panel's path, such as /admin.
 	Panel string
-	// Resource is the slug of the record's resource or the path of the page
-	// whose form was saved, or "" for what concerns neither, such as a login.
+	// Resource is the slug of the record's resource, under its parent's for a
+	// nested one, as meetups/agenda-items, or the path of the page whose form
+	// was saved, or "" for what concerns neither, such as a login.
 	Resource string
 	// RecordKey is the record's primary key as text, or "" without a record.
 	RecordKey string
@@ -98,13 +98,16 @@ type StoredActivity[U any] struct {
 	BatchSize int64
 	// CreatedAt is when the entry was written.
 	CreatedAt time.Time
+	// Titled is whether the entry was written with a RecordTitle, even an
+	// empty one, which the entries of the releases before 0.8 lack.
+	Titled bool
 }
 
 // ActivityRecord is the record whose timeline a View page shows.
 type ActivityRecord struct {
 	// Panel is the panel's path.
 	Panel string
-	// Resource is the slug of the record's resource.
+	// Resource is the slug of the record's resource, as Activity names it.
 	Resource string
 	// Key is the record's primary key as text.
 	Key string
@@ -170,6 +173,7 @@ type storedActivity struct {
 	user      auth.Authenticatable
 	batchSize int64
 	createdAt time.Time
+	titled    bool
 }
 
 type activitiesOf[U auth.Authenticatable] struct{ ActivityLogStore[U] }
@@ -211,13 +215,15 @@ func (a activitiesOf[U]) actors(ctx context.Context, panel string) ([]auth.Authe
 }
 
 func heldActivity[U any](entry StoredActivity[U]) storedActivity {
-	return storedActivity{Activity: entry.Activity, id: entry.ID, user: users.Held(entry.User), batchSize: entry.BatchSize, createdAt: entry.CreatedAt}
+	return storedActivity{Activity: entry.Activity, id: entry.ID, user: users.Held(entry.User), batchSize: entry.BatchSize, createdAt: entry.CreatedAt, titled: entry.Titled}
 }
 
 type panelActivity struct {
 	log       activities
 	page      *users.Named
 	retention time.Duration
+	// The names that an entry of an earlier release may have of another list, which the boot finds.
+	lastParts map[string]bool
 }
 
 // ActivityLog records the panel's writes and shows their timelines on View pages.
@@ -348,7 +354,7 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 			if err != nil {
 				return web.Fail(err)
 			}
-			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(names.RegisteredSlug(res.Labels().Slug)) + "&filter[record_key]=" + url.QueryEscape(fmt.Sprint(key)))
+			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(res.logName()) + "&filter[record_key]=" + url.QueryEscape(fmt.Sprint(key)))
 		}
 	}
 	return pages.Render(page, keyed)

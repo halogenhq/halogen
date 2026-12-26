@@ -3,6 +3,7 @@ use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::{Ident, ImplItem, LitStr};
 
+use super::nesting::{UnderParents, under_parents};
 use crate::args::{Args, GlobalColumn};
 
 pub(super) struct GlobalSearchCode {
@@ -142,44 +143,20 @@ pub(super) fn global_search(
             }
         }
     };
-    // A nested resource's records are those under a parent record of the parent resource's query
-    // scope, which one query keeps, and a result is a record whose parent the parent's policy lets the
-    // user `view`, linked under that parent.
     let nested = args.parent.as_ref().zip(args.parent_relationship.as_ref());
-    let start = match nested {
-        Some((_, relation)) => quote! {
-            let parents: ::laravel::db::Builder<ParentModel> = parent
-                .authorization()
-                .scope(
-                    ::core::option::Option::Some(user),
-                    ::halogen::ModelQuery::new(<ParentModel>::query()),
-                )
-                .downcast();
-            let under_parents = ::laravel::model::Relation::exists_where(
-                ResourceModel::#relation,
-                <ParentModel as ::laravel::model::Model>::META
-                    .key
-                    .is_in(parents.select_column(<ParentModel as ::laravel::model::Model>::META.key)),
-            );
-            let builder = narrow(ResourceModel::query(), ::core::option::Option::Some(user)).filter(under_parents);
-        },
-        None => quote! {
-            let builder = scoped(user, scope);
-        },
+    let under_parents = nested.map(|(_, relation)| under_parents(relation));
+    let start = match &under_parents {
+        Some(UnderParents { records, .. }) => quote!(let builder = #records;),
+        None => quote!(let builder = scoped(user, scope);),
     };
-    let load_parents = nested.map(|(_, relation)| quote!(let builder = builder.with(ResourceModel::#relation);));
-    // `Into` reads the parent of a `BelongsTo<Parent>` and of a `BelongsTo<Option<Parent>>` alike.
-    let parent_check = nested.map(|(_, relation)| {
+    let load_parents = under_parents
+        .as_ref()
+        .map(|UnderParents { load, .. }| quote!(let builder = builder.#load;));
+    let parent_check = under_parents.as_ref().map(|UnderParents { check, .. }| {
         quote! {
-            let ::core::option::Option::Some(owner) = record
-                .#relation
-                .try_loaded()
-                .and_then(::core::convert::Into::<::core::option::Option<&ParentModel>>::into)
-            else {
-                continue;
-            };
-            let erased = ::halogen::ErasedRecord::new(parent.identity().slug(), owner);
-            if !parent.authorization().access(user, &erased, ::halogen::RecordAbility::View).await?.allowed() {
+            let model = record;
+            #check
+            if ::halogen::macro_support::ResourceAuthorization::<#user>::is_in_trash(parent.authorization(), &erased)? {
                 continue;
             }
         }

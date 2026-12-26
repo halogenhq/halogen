@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tags\Tests;
 
+use Halogen\Authorization\PolicyAbility;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -27,6 +28,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('open-admin')
+            ->authorizeUsing(fn (Member $user, PolicyAbility $ability): ?bool => $user->name === 'Cleo' && $ability->name === 'TagPolicy::create' ? false : null)
             ->localeUsing(fn (): string => app()->getLocale())
             ->activityLog()
             ->databaseNotifications()

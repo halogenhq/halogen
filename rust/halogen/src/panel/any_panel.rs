@@ -556,6 +556,7 @@ impl<U: PanelUser> AnyPanel<U> {
         nested: &Arc<dyn Resource<U>>,
         owner: crate::ErasedRecord<'static>,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let owner = crate::resource::outside_trash(parent, owner)?;
         let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
         crate::resource::bind_parent(
             nested.identity().slug(),

@@ -6,6 +6,7 @@ use App\Admin\Actions\PurgeCache;
 use App\Enums\IssueStatus;
 use App\Enums\Role;
 use App\Jobs\ReindexPost;
+use App\Models\AgendaItem;
 use App\Models\Issue;
 use App\Models\Post;
 use App\Models\Tag;
@@ -111,6 +112,18 @@ it('reindexes a post once its save is through', function () {
     Queue::assertNothingPushed();
     from('/admin/forge/posts/2/edit')->patch('/admin/forge/posts/2', ['title' => 'The compiler handbook'])->assertSessionHasNoErrors();
     Queue::assertPushed(fn (ReindexPost $job): bool => $job->post->id === 2 && $job->actor?->id === 2);
+});
+
+it("names a meetup's slots and a cluster's links by their whole path", function () {
+    actingAs(persona(Role::Admin));
+    $slot = AgendaItem::query()->firstOrFail();
+    $agenda = "/admin/forge/meetups/{$slot->meetup_id}/agenda-items";
+    from($agenda)->patch("{$agenda}/{$slot->id}", ['title' => 'Welcome', 'starts_at' => '18:30'])->assertSessionHasNoErrors();
+    post('/admin/forge/website/redirects', ['from_path' => '/read/forge/old', 'to_path' => '/read/forge/new', 'status' => 'found'])->assertSessionHasNoErrors();
+
+    foreach (['meetups/agenda-items' => 'updated', 'website/redirects' => 'created'] as $resource => $event) {
+        expect(data_get(activityOf('forge', ['filter' => ['resource' => [$resource]]]), 'records.data.*.entry.event'))->toBe([$event]);
+    }
 });
 
 it('gives readers fresh pages once an editor purges the cache', function () {

@@ -6,9 +6,9 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::items;
 use super::store::{StoredActivity, key_text};
 use super::timeline::{self, Narrowing};
+use super::{items, names};
 use crate::events::{FieldChange, MASKED};
 use crate::form::passwords::Passwords;
 use crate::form::{Field, FieldStates, Operation, fields_of_page, format_states};
@@ -242,13 +242,13 @@ impl<'a, U: PanelUser> Restore<'a, U> {
             .reading(Some(user), timeline.activity_subject(user, read.record()))
             .await?
             .ok_or_else(|| laravel::abort(403))?;
-        let slug = resource.identity().slug();
+        let name = names::name_of(panel, resource);
         let stored = log
             .store
             .find(panel.rows_place().key(), &[id.to_owned()])
             .await?
             .into_iter()
-            .find(|stored| stored.resource.as_deref() == Some(slug) && stored.record_key.as_deref() == Some(&subject))
+            .find(|stored| stored.resource.as_ref() == Some(&name) && stored.record_key.as_deref() == Some(&subject))
             .ok_or_else(|| laravel::abort(404))?;
         let narrowing = Narrowing::of(panel, resource, user).await?;
         let restorer = Restorer::of(resource, &record);

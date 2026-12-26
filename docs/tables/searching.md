@@ -255,9 +255,7 @@ If you need full control, use :rust[`search_with`]:go[`SearchFunc`]:php[`searchU
 
 Your function replaces the search over columns, so say in the placeholder what the box finds. :rust[Always narrow the query you receive and return it, so the resource's scope still applies. To accept either of two conditions, group them with `any`, as above.]:go[Always narrow the query you receive and return it, so the resource's scope still applies. To accept either of two conditions, use a method such as `OrWhereLike`, as above.]:php[To accept either of two conditions, use a method such as `orWhereLike`, as above. The resource's scope still applies.]
 
-:::rust
 If the panel has guests, their searches find nothing, since the function needs a user.
-:::
 
 :::php
 Pass the columns that your function reads to `searchable`. If a policy hides one of them from the user, the table searches the others in the default way instead.

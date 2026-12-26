@@ -264,6 +264,13 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn is_in_trash(&self, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        match (self.parts.model, self.related_resource()) {
+            (Some(model), None) => model.is_trashed(record),
+            _ => Ok(false),
+        }
+    }
+
     fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
         if self.related_resource().is_some() {
             return Box::pin(async { Err(laravel::abort(404)) });

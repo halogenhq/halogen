@@ -59,7 +59,7 @@ Check signatures against the installed module, for example with `go doc halogenh
 
 ## Declare over a model's fields
 
-Generate from the model's columns with `laravel make:halogen-resource Product --generate`. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. A resource, a panel and a migration are listed for you in `panel.go`, `bootstrap/app.go` and `migrations.go`. For the rest, or a file with another layout, the command prints the line to add.
+Generate from the model's columns with `laravel make:halogen-resource Product --generate`. Its policy refuses everyone until you write it. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. A resource, a panel and a migration are listed for you in `panel.go`, `bootstrap/app.go` and `migrations.go`. For the rest, or a file with another layout, the command prints the line to add.
 
 - **A column is a pointer to the model's field,** `form.NewTextInput(&p.Name)`, never a string, inside the function that the builder takes: `Form(func(p *models.Product) *form.Form { .. })`. A related record's column is a pointer through one relationship, `table.NewTextColumn(&p.Category.Name)`. A relationship to several records takes a function, `table.NewRelationshipTextColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })`. The panel resolves them when the application starts.
 - **Constructors are `NewX` in their area's package:** `form`, `table`, `entries`, `action`, `widgets`, `export` and `imports`. Setters return the same builder, so a chain changes the value that it starts from.

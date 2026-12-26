@@ -24,9 +24,11 @@ func apiAccess(u *models.User) form.Component {
 		Schema(
 			form.NewTextInput(&u.APIToken).
 				Label("API token").
+				Password().
+				Revealable().
 				MinLength(32).
 				MaxLength(255).
-				HelperText("A regenerated token takes effect once saved").
+				HelperText("Copy a regenerated token before you save: the form shows it once").
 				SuffixAction(action.NewFormAction(RegenerateAPIToken{})).
 				SuffixAction(action.NewCopyClientAction("Copy", &u.APIToken).Icon(schema.IconCopy)),
 		)

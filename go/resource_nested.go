@@ -140,6 +140,9 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	if err := parent.authorize(ctx, schema.RecordAbilityView, record); err != nil {
 		return nil, err
 	}
+	if err := parent.outsideTrash(record); err != nil {
+		return nil, err
+	}
 	title, err := r.nested.title(ctx, record)
 	if err != nil {
 		return nil, err

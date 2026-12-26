@@ -171,7 +171,7 @@ func (r *resource) place(ctx context.Context, trace trace, record any, position 
 		return err
 	}
 
-	return dispatchWrite(ctx, RecordUpdated{
+	return dispatchWrite(r.logged(ctx), RecordUpdated{
 		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx),
 		Changes: []FieldChange{{Field: order.Column, Old: old, New: placed}},
 	})

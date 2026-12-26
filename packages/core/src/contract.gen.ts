@@ -5279,7 +5279,7 @@ export interface ActivityEntry {
      */
     recordUrl?: string;
     /**
-     * The slug of the resource or of the page that the entry happened on, when it has one: a record's resource, a saved page, or the resource or page whose action ran on no record.
+     * The slug of the resource or of the page that the entry happened on, when it has one, a nested resource's under its parent's, as `meetups/agenda-items`: a record's resource, a saved page, or the resource or page whose action ran on no record.
      */
     resource?: string;
     /**

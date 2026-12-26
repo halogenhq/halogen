@@ -64,6 +64,9 @@ func (p *panel) factorProblems() []error {
 	if err := settings.Users.Check(p.users.Type()); err != nil {
 		return []error{fmt.Errorf("halogen: the %s panel's multi-factor authentication %w", p.id, err)}
 	}
+	if err := settings.Required.Problem("multi-factor authentication's RequiredFor"); err != nil {
+		return []error{fmt.Errorf("halogen: the %s panel: %w", p.id, err)}
+	}
 	p.factors = accountflows.NewMultiFactor(p.users, settings)
 	p.factors.ReaderLocale = readerLocale
 	var problems []error

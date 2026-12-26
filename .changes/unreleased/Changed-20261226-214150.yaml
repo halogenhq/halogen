@@ -1,0 +1,3 @@
+kind: Changed
+body: 'While a record is in the trash, its nested resources and its record pages answer `404`, also through the API and to AI apps. The record''s own page still opens, so that your team can restore it.'
+time: 2026-12-26T21:41:50.000000+07:00

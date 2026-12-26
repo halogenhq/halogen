@@ -1,7 +1,9 @@
 use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
+use syn::{DeriveInput, Fields, GenericArgument, Ident, ItemStruct, Path, PathArguments, Type};
+
+use crate::resource::nesting::{UnderParents, under_parents};
 
 const COLUMNS: [&str; 13] = [
     "id",
@@ -211,34 +213,54 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-pub(crate) fn activity_reach(user: &Path) -> TokenStream {
+pub(crate) fn activity_reach(user: &Path, parent_relationship: Option<&Ident>) -> TokenStream {
+    let (records, parent_check) = match parent_relationship.map(under_parents) {
+        Some(UnderParents { records, load, check }) => (
+            quote! {
+                let ::core::option::Option::Some(parent) = parent else {
+                    return ::core::result::Result::Ok(::std::vec![ActivityReach::Hidden; keys.len()]);
+                };
+                let records = #records.#load;
+            },
+            Some(check),
+        ),
+        None => (
+            quote! {
+                let _ = parent;
+                let records = scoped(user, self.current_scope());
+            },
+            None,
+        ),
+    };
     quote! {
         fn activity_reach<'a>(
             &'a self,
             resource: ::halogen::macro_support::Declared<'a, #user>,
             user: &'a #user,
             keys: &'a [::std::string::String],
+            parent: ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::ActivityReach>> {
             ::std::boxed::Box::pin(async move {
                 use ::halogen::macro_support::{ActivityReach, key_text};
-                let scope = self.current_scope();
+                #records
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let parsed: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> = keys
                     .iter()
                     .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
                     .collect();
                 let mut reach = ::std::collections::BTreeMap::new();
-                for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
-                    let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), &model);
+                for model in &records.filter(meta.key.is_in(parsed.clone())).get().await? {
+                    #parent_check
+                    let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), model);
                     let state = if resource.reads_activity(user, &record).await? {
                         ActivityReach::Viewable {
-                            route_key: resource.facts.record_pages.view.then(|| route_key_of(&model)).transpose()?,
+                            route_key: resource.facts.record_pages.view.then(|| route_key_of(model)).transpose()?,
                             pages: ::halogen::macro_support::opened_pages(resource, user, &record).await?,
                         }
                     } else {
                         ActivityReach::Hidden
                     };
-                    reach.insert(key_text(&key_value(&model)?), state);
+                    reach.insert(key_text(&key_value(model)?), state);
                 }
                 // A record outside the user's scope still exists: only a record that no row holds is gone.
                 for key in ResourceModel::query().filter(meta.key.is_in(parsed)).pluck(meta.key).await? {

@@ -1225,6 +1225,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         self.owner(user, ResourcePage::View(key))
     }
 
+    /// Whether `record` is in the resource's trash, where only the pages of the record itself open. False
+    /// for a resource without soft deletes, and for a relation manager.
+    fn is_in_trash(&self, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        let _ = record;
+        Ok(false)
+    }
+
     /// The record whose route key is `key`, within the user's query scope, of which the policy is
     /// asked nothing, for a caller that asks it the ability that it needs, as an action that
     /// [`Panel::resources_with`](crate::Panel::resources_with) adds asks the one it names. A key
@@ -1616,6 +1623,10 @@ pub trait ResourceTenancy: Send + Sync + Sealed {
     /// `without_tenant_scope`, declare it: the panel's boot checks it against the panel's tenants.
     fn tenant_ownership(&self) -> TenantOwnership;
 
+    /// The condition of the request's tenant's records, which a list of records that the tenants share counts of the
+    /// resource's. None for a resource that no tenant owns.
+    fn tenant_condition(&self) -> Option<laravel::db::Condition>;
+
     /// Whether the resource's pages and writes need the tenant's subscription, as
     /// `#[halogen::resource(.., requires_tenant_subscription = true)]` says, or `= false` as an
     /// exception under the panel's
@@ -1632,8 +1643,14 @@ pub trait ResourceActivityLog<U>: Send + Sync + Sealed {
 
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each whose entries the policy's `view` and
-    /// `view_activity` let them read.
-    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
+    /// `view_activity` let them read. A record of a nested resource is one under a record of `parent`,
+    /// the resource that it nests under, whose policy lets `user` `view` it.
+    fn activity_reach<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        parent: Option<&'a dyn Resource<U>>,
+    ) -> BoxFuture<'a, Vec<ActivityReach>>;
 
     /// Whether Restore puts back the old values that the records' timelines kept, as
     /// `#[halogen::resource(.., restorable)]` says.

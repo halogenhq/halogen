@@ -12,7 +12,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{Masthead, forge, staff};
+use crate::support::{Masthead, anvil, forge, staff};
 
 /// The names of the list's columns, as `user` receives them.
 fn columns(page: &AssertableHalogenPage) -> Vec<String> {
@@ -122,6 +122,10 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
         .await?;
     create!(Post::factory() { user: &writer, fee: 500_000, reading_time: 7 })
         .recycle(&forge)
+        .await?;
+    // The Anvil paid for this one.
+    create!(Post::factory() { user: &writer, fee: 900_000, reading_time: 30 })
+        .recycle(&anvil().await?)
         .await?;
 
     let page = app
@@ -377,12 +381,10 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
-    edit.equals("record.name", "Tess")
-        .equals("record.api_token", "tok_secret");
+    edit.equals("record.name", "Tess").missing("record.api_token");
     assert_eq!(
         attributes(edit.prop("record")),
         [
-            "api_token",
             "avatar",
             "bio",
             "categories",

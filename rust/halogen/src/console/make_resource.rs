@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use laravel::console::{Console, command};
+use laravel::console::{Choice, Console, command};
 use laravel::str::Str;
 
 use super::make_relation_manager::{self, LISTED};
@@ -47,6 +47,7 @@ pub(super) async fn make_resource(
         force: flags.force,
         path: flags.path.as_deref(),
         tables: None,
+        is_open: false,
         panel: panel.as_deref(),
     };
     if all {
@@ -68,6 +69,9 @@ pub(super) async fn make_resource(
         tables.extend(related);
         notes.extend(related_notes);
         options.tables = Some(&tables);
+        if models.iter().any(|model| lacks_policy(&base, model)) {
+            options.is_open = asks_who(console, "the records").await?;
+        }
         let made = make_all(&base, &options).map(|made| {
             notes.extend(made);
             notes
@@ -95,11 +99,38 @@ pub(super) async fn make_resource(
     tables.extend(related);
     notes.extend(related_notes);
     options.tables = Some(&tables);
+    if lacks_policy(&base, &model) {
+        let records = model.studly().plural().snake().replace('_', " ");
+        options.is_open = asks_who(console, &records).await?;
+    }
     let made = make(&base, &model, &options).map(|made| {
         notes.extend(made);
         notes
     });
     Ok(report(console, made))
+}
+
+/// Whether the command writes a policy for `model`, which the project at `base` has none of.
+fn lacks_policy(base: &Path, model: &str) -> bool {
+    let krate = Crate::read(base);
+    let model = model.studly();
+    krate.find(&format!("{model}Policy")).is_none() && !base.join(format!("src/policies/{}.rs", model.snake())).exists()
+}
+
+/// Whether the policy that the command writes lets every panel user manage `records`, rather than nobody, as it does
+/// without an answer.
+async fn asks_who(console: &mut Console, records: &str) -> laravel::Result<bool> {
+    let open = console
+        .choice(
+            format!("Who may view, create, update and delete {records}?"),
+            [
+                Choice::new(false, "Nobody, until you write the policy"),
+                Choice::new(true, "Everyone who may open the panel"),
+            ],
+        )
+        .default(false)
+        .await?;
+    Ok(open)
 }
 
 /// The models' tables that the generators read, by model.
@@ -183,6 +214,8 @@ pub(crate) struct Options<'a> {
     pub(crate) path: Option<&'a Path>,
     /// The models' tables that [`read_tables`] read, which size and check the generated fields.
     pub(crate) tables: Option<&'a Tables>,
+    /// Whether a policy that the command writes lets every panel user manage the records, rather than nobody.
+    pub(crate) is_open: bool,
     /// The panel's ID type, such as `Write`, or else the admin panel.
     pub(crate) panel: Option<&'a str>,
 }
@@ -212,6 +245,13 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
     Ok(notes)
 }
 
+/// The policy of a generated resource: the module that exports it, and whether it refuses everyone until the application
+/// has its rules.
+struct Policy {
+    module: String,
+    is_closed: bool,
+}
+
 /// Writes `resources/<plural>.rs` of the panel's module for `model` under the project at `base`, and registers
 /// it. It also writes a relation manager for each of the model's relations that list their records, and
 /// `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests, or for a panel beside the admin
@@ -224,6 +264,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         force,
         path,
         tables,
+        is_open,
         panel,
     } = *options;
     let panel = PanelModule::of(panel);
@@ -251,7 +292,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     let mut notes = Vec::new();
     let relations = project.relations(&krate, parsed, &mut notes)?;
     let managers = project.managed_relations(&krate, &panel, parsed, force, &mut notes);
-    let policy_module = project.policy(&krate, &found, view, &mut notes)?;
+    let policy = project.policy(&krate, &found, view, is_open, &mut notes)?;
 
     let manager_names: Vec<String> = managers
         .iter()
@@ -260,7 +301,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     let code = Resource {
         model: parsed,
         module: &found.module,
-        policy_module: &policy_module,
+        policy_module: &policy.module,
         table: tables.and_then(|tables| tables.get(&parsed.name)),
         relations: &relations,
         record_title_attribute,
@@ -294,7 +335,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
             base, &panel, &name, relation, &flags, tables,
         )?);
     }
-    project.test(&krate, &panel, &found, &test_file, &mut notes)?;
+    project.test(&krate, &panel, &found, &policy, &test_file, &mut notes)?;
     Ok(notes)
 }
 
@@ -379,12 +420,14 @@ impl Project<'_> {
 
     /// Writes `file`, the smoke and snapshot tests of the model's resource, as a user whom the factory
     /// of the crate's `User` makes, and says which factories it still needs. Those tests run in the admin
-    /// panel, so a resource of another panel gets one that lists a record instead.
+    /// panel, so a resource of another panel gets one that lists a record instead. They wait for a policy that
+    /// refuses everyone.
     fn test(
         &self,
         krate: &Crate,
         panel: &PanelModule,
         found: &Found,
+        policy: &Policy,
         file: &str,
         notes: &mut Vec<Note>,
     ) -> Result<(), String> {
@@ -405,9 +448,15 @@ impl Project<'_> {
             "resource.test.rs.stub"
         };
         uses.add("laravel::testing::prelude", "*");
+        let ignored = if policy.is_closed {
+            format!("\n#[ignore = \"`{model}Policy` refuses everyone\"]")
+        } else {
+            String::new()
+        };
         let code = self.render(
             stub,
             &[
+                ("ignored", &ignored),
                 ("uses", &uses.lines()),
                 ("resource", &resource),
                 ("model", model),
@@ -425,29 +474,45 @@ impl Project<'_> {
             }
             Some(_) => format!("Created {file}."),
         }));
+        if policy.is_closed {
+            notes.push(Note::Warn(format!(
+                "Its tests are ignored while `{model}Policy` refuses everyone: write the policy, then remove \
+                 `#[ignore]`."
+            )));
+        }
         self.check_factories(krate, file, BTreeSet::from(["User", model]), notes);
         Ok(())
     }
 
-    /// The module that exports the model's policy, and with `view`, says to add its `view` method when
-    /// it has none. Without a policy, writes one that lets every panel user manage the records, since
-    /// a resource can't exist without a policy, and warns that it does.
-    fn policy(&self, krate: &Crate, found: &Found, view: bool, notes: &mut Vec<Note>) -> Result<String, String> {
+    /// The model's policy, and with `view`, says to add its `view` method when it has none. Without a policy, writes
+    /// one, since a resource can't exist without it: one that lets every panel user manage the records when it
+    /// `is_open`, and one that refuses everyone otherwise.
+    fn policy(
+        &self,
+        krate: &Crate,
+        found: &Found,
+        view: bool,
+        is_open: bool,
+        notes: &mut Vec<Note>,
+    ) -> Result<Policy, String> {
         let model = &found.model.name;
         let name = format!("{model}Policy");
         if let Some(declared) = krate.find(&name) {
             if view && !self.read(&declared.file).unwrap_or_default().contains("fn view(") {
                 notes.push(Note::Snippet(
                     format!("Add `view` to `{name}`, which authorizes the View page"),
-                    view_method(self, model),
+                    view_method(self, model, false),
                 ));
             }
-            return Ok(declared.module.clone());
+            return Ok(Policy {
+                module: declared.module.clone(),
+                is_closed: false,
+            });
         }
 
         let snake = model.snake();
         let (file, policies) = (format!("src/policies/{snake}.rs"), "src/policies/mod.rs");
-        let code = policy(self, model, &found.module, krate.user_module(), view);
+        let code = policy(self, model, &found.module, krate.user_module(), view, is_open);
         if !self.exists(policies) {
             notes.push(Note::Snippet(
                 format!("Create {file} and export `{name}` from `crate::policies`"),
@@ -458,13 +523,23 @@ impl Project<'_> {
         } else {
             self.write(&file, &code)?;
             self.export(policies, &snake, &[&name], notes)?;
-            notes.push(Note::Warn(format!(
-                "Created {file}, which lets every panel user view, create, edit and delete every {}: narrow it to \
-                 your rules before you deploy.",
-                snake.replace('_', " ")
-            )));
+            let records = snake.plural().replace('_', " ");
+            notes.push(Note::Warn(if is_open {
+                format!(
+                    "Created {file}, which lets every panel user view, create, update and delete {records}: narrow it \
+                     to your rules before you deploy."
+                )
+            } else {
+                format!(
+                    "Created {file}, which refuses everyone until you say who may view, create, update and delete \
+                     {records}."
+                )
+            }));
         }
-        Ok("crate::policies".to_owned())
+        Ok(Policy {
+            module: "crate::policies".to_owned(),
+            is_closed: !is_open,
+        })
     }
 }
 
@@ -539,6 +614,7 @@ mod tests {
         force: true,
         path: None,
         tables: None,
+        is_open: false,
         panel: None,
     };
 
@@ -579,6 +655,10 @@ mod tests {
         );
         assert!(
             test.contains(".panel::<BackOffice>()\n        .index::<TagResource>()"),
+            "{test}"
+        );
+        assert!(
+            test.contains("#[laravel::test]\n#[ignore = \"`TagPolicy` refuses everyone\"]\n"),
             "{test}"
         );
     }
@@ -626,7 +706,9 @@ mod tests {
         assert!(resource.contains("Select::relationship(Tag::user_id, User::name)"));
         assert!(resource.contains("TextInput::new(Tag::name).required()"));
         assert_eq!(project.read("src/models/tag.rs"), TAG);
-        assert!(project.read("src/policies/tag.rs").contains("impl TagPolicy {"));
+        let policy = project.read("src/policies/tag.rs");
+        assert!(policy.contains("impl TagPolicy {"), "{policy}");
+        assert_eq!(policy.matches("-> bool {\n        false\n").count(), 4, "{policy}");
         assert_eq!(
             project.read("src/policies/mod.rs"),
             "mod admin;\nmod tag;\n\npub use admin::AdminPolicy;\npub use tag::TagPolicy;\n"
@@ -640,8 +722,8 @@ mod tests {
         ));
         assert!(
             notes.contains(&Note::Warn(
-                "Created src/policies/tag.rs, which lets every panel user view, create, edit and delete every tag: \
-             narrow it to your rules before you deploy."
+                "Created src/policies/tag.rs, which refuses everyone until you say who may view, create, update and \
+                 delete tags."
                     .to_owned()
             ))
         );
@@ -660,6 +742,12 @@ mod tests {
             ),
             "{test}"
         );
+        assert_eq!(
+            test.matches("#[laravel::test]\n#[ignore = \"`TagPolicy` refuses everyone\"]\n")
+                .count(),
+            2,
+            "{test}"
+        );
         assert!(
             test.contains("assert_schema_snapshot::<TagResource>(&user, \"user\").await"),
             "{test}"
@@ -670,6 +758,30 @@ mod tests {
                     .to_owned()
             ))
         );
+    }
+
+    #[test]
+    fn a_policy_opens_to_every_panel_user_when_asked_to() {
+        let project = blog();
+        project.write("src/models/tag.rs", TAG);
+        assert!(lacks_policy(&project.0, "Tag"));
+        let options = Options {
+            view: true,
+            is_open: true,
+            ..Options::default()
+        };
+
+        let notes = make(&project.0, "Tag", &options).unwrap();
+
+        assert!(!lacks_policy(&project.0, "Tag"));
+        let policy = project.read("src/policies/tag.rs");
+        assert_eq!(policy.matches("-> bool {\n        true\n").count(), 5, "{policy}");
+        assert!(!project.read("tests/tags_resource.rs").contains("#[ignore"));
+        assert!(notes.contains(&Note::Warn(
+            "Created src/policies/tag.rs, which lets every panel user view, create, update and delete tags: narrow it \
+             to your rules before you deploy."
+                .to_owned()
+        )));
     }
 
     #[test]

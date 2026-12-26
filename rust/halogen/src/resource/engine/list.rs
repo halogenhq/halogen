@@ -479,10 +479,11 @@ impl RowsOf<'_> {
             let Some(trend) = column.trend() else {
                 continue;
             };
-            let untrashed = engine.viewer().untrashed(trend.related()).await?;
+            let ownership = engine.query()?.model().tenant_ownership;
+            let counted = engine.viewer().counted(trend.related(), ownership).await?;
             let records: Vec<_> = records.iter(slug).collect();
             let values = trend
-                .values(&records, |query| query.filter_some(untrashed.clone()))
+                .values(&records, |query| query.filter_some(counted.clone()))
                 .await?;
             for (row, values) in page.rows.iter_mut().zip(values) {
                 if let Value::Object(row) = row {

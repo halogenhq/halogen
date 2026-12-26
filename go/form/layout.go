@@ -179,6 +179,9 @@ func (a *audience) audienceCheck() (*bind.Ability, func(record any) bool) {
 }
 
 func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (visibility, error) {
+	if err := a.visibleFor.Problem(what + "'s VisibleFor"); err != nil {
+		return shown, err
+	}
 	if a.visibleFor != nil {
 		shown.visibleFor = append(slices.Clone(shown.visibleFor), a.visibleFor)
 	}
