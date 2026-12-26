@@ -364,7 +364,7 @@ final class RecordList
 
         if ($url === null && ! $this->resource->hasEditPage()) {
             // The browser would lead a row that the user may update to its edit page.
-            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record) : null);
+            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true) : null);
         }
 
         return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
@@ -386,8 +386,8 @@ final class RecordList
             $this->table->declared->recordUrl !== null => $this->urls(),
             $this->resource->parentResource() !== null => $this->each(fn (): ?string => null),
             $this->resource->isSimple() => $this->each(fn (Model $record): ?string => match (true) {
-                $this->access->allows($this->resource, 'update', $record) => app(PanelResources::class)->url($this->resource, 'edit', $record),
-                $this->access->opens($this->resource, Page::View, $record) => app(PanelResources::class)->url($this->resource, 'show', $record),
+                $this->access->opens($this->resource, Page::Edit, $record) => app(PanelResources::class)->url($this->resource, 'edit', $record, isAbsolute: true),
+                $this->access->opens($this->resource, Page::View, $record) => app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true),
                 default => null,
             }),
             default => $this->urls(),

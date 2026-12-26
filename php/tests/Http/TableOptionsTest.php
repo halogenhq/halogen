@@ -20,9 +20,11 @@ use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Finish;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
+use Illuminate\Support\Facades\Gate;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -51,6 +53,16 @@ it('describes a cell, a row and where it leads from the record', function () {
         ->and($props['recordUrls'])->toBe([$paid->id => 'https://example.com/a', $plain->id => null])
         ->and($props['recordIconNodes'])->toHaveKey('check');
 });
+
+it('leads the row of a widget to the modal that a simple resource opens, or else to its page', function (bool $isEdited, string $to) {
+    MechanicResource::$isInModals = true;
+    MechanicResource::$isEdited = $isEdited;
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? true : null);
+    $key = mechanic('Ada')->id;
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('workshop'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'widget:mechanic-table'];
+
+    expect(data_get(get('/workshop/overview', $headers)->assertOk()->json('props'), "widget:mechanic-table.recordUrls.{$key}"))->toBe("http://localhost/workshop/mechanics{$to}{$key}");
+})->with([[true, '?edit='], [false, '/']]);
 
 it('sanitizes the HTML of a cell', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title), TextColumn::make($repair->notes)->html()]));

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\Http\Catalog;
+use Halogen\Http\FirstPaint;
 use Halogen\Tests\DashboardTestCase;
 use Halogen\Tests\Fixtures\Dashboards\ClearReports;
 use Halogen\Tests\Fixtures\Dashboards\PendingComments;
@@ -58,6 +60,12 @@ it('names the home as its dashboard is titled, to members alone', function () {
 
     expect(data_get(dashboard('/admin/desk'), 'panel.homeLabel'))->toBe('Newsroom');
 });
+
+it('paints any name of the home first', function (string $name, string $label) {
+    $paint = new FirstPaint('Halogen/Dashboard', ['panel' => ['homeLabel' => $name]], Catalog::current());
+
+    expect($paint->groups()[0]['items'][0]['label'])->toBe($label);
+})->with([['0', '0'], ['', 'Dashboard']]);
 
 it('reads the filters of the query string, each as its field takes it', function () {
     actingAs($ada = user('admin'));
