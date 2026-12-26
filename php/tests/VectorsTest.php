@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Halogen\ActivityLog\LoggedEvent;
+use Halogen\Appearance\BrandIcon;
 use Halogen\Files\FileType;
 use Halogen\Form\Condition;
 use Halogen\Form\FieldStates;
@@ -225,3 +226,8 @@ it('tells a file by its first bytes', function (array $case) {
 
     expect([$type?->mimeType, $type?->viewer->value])->toBe([$case['type'], $case['viewer']]);
 })->with(vectorCases('file-types', 'cases', 'name'));
+
+it("draws the brand's initials for a tab without an icon of its own", function (array $case) {
+    /** @var array{brandName: string, svg: string} $case */
+    expect(BrandIcon::url($case['brandName']))->toBe('data:image/svg+xml;base64,'.base64_encode($case['svg']));
+})->with(vectorCases('brand-icons', 'cases', 'brandName'));

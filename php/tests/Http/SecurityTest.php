@@ -83,7 +83,9 @@ describe('the policy of the pages', function () {
             ->contentSecurityPolicy(Directive::StyleSrc, ['https://maps.example.com'])
             ->contentSecurityPolicy(Directive::FrameSrc, ['https://player.example.com']));
 
-        $policy = explode('; ', (string) get('/vault/login')->headers->get('Content-Security-Policy'));
+        // The tab's icon of a panel that sets none is a `data:` image.
+        $page = get('/vault/login')->assertSee('<link rel="icon" href="data:image/svg+xml;base64,', false);
+        $policy = explode('; ', (string) $page->headers->get('Content-Security-Policy'));
 
         expect($policy)->toContain("img-src 'self' data: blob: https://a.example.com https://b.example.com")
             ->toContain("frame-src 'self' https://player.example.com")
