@@ -477,6 +477,21 @@ describe('the form of a relation manager', function () {
         expect(Storage::disk('local')->allFiles('covers'))->toBe([$paper->refresh()->cover])->and($paper->cover)->not->toBe($first);
     });
 
+    it('keeps a file of its own that another record holds, until none does', function () {
+        actingAs(user('editor'));
+        $binder = binder();
+        $receipt = kept('receipts', 'a', 'png');
+        Storage::disk('local')->put($receipt, png());
+        $papers = array_map(fn (string $title): Paper => $binder->papers()->create(['title' => $title, 'receipt' => $receipt]), ['Summer', 'Autumn']);
+
+        foreach ($papers as $paper) {
+            Storage::disk('local')->assertExists($receipt);
+            patchJson("/archive/binders/{$binder->id}/relations/papers/{$paper->id}", ['title' => $paper->title, 'receipt' => null])->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        Storage::disk('local')->assertMissing($receipt);
+    });
+
     it('checks a file by its own rules, at the upload and again at the save', function () {
         actingAs(user('editor'));
         $binder = binder();

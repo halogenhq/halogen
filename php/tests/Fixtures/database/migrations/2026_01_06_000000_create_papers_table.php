@@ -25,6 +25,7 @@ return new class extends Migration
             $table->json('scans')->nullable();
             $table->json('scan_names')->nullable();
             $table->string('poster')->nullable();
+            $table->string('receipt')->nullable();
             $table->boolean('secret')->default(false);
             $table->timestamps();
             $table->softDeletes();

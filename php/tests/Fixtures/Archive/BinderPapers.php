@@ -30,6 +30,8 @@ final class BinderPapers extends RelationManager
             TextInput::make($columns->title)->required(),
             // Smaller than the paper's own page takes.
             FileUpload::make($columns->cover)->disk('local')->directory('covers')->image()->maxSize(1)->downloadable(),
+            // The paper's own form leaves it out.
+            FileUpload::make($columns->receipt)->disk('local')->directory('receipts'),
         ]);
     }
 
