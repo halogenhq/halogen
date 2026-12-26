@@ -15,8 +15,8 @@ use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\PasswordBrokerFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Hashing\Hasher;
-use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Notification as Notifications;
 use Illuminate\Support\Str;
 use Illuminate\Support\Timebox;
 use LogicException;
@@ -30,7 +30,6 @@ final readonly class PasswordResets
         private PanelDefinition $panel,
         private PanelAccess $access,
         private PasswordBrokerFactory $brokers,
-        private Dispatcher $notifications,
         private Hasher $hasher,
         private Timebox $timebox,
         private Application $app,
@@ -45,7 +44,7 @@ final readonly class PasswordResets
                 if ($this->user($email) !== null) {
                     $this->broker()->sendResetLink(['email' => $email], function (CanResetPassword $user, #[SensitiveParameter] string $token): void {
                         $link = route("halogen.{$this->panel->id}.reset-password", ['token' => $token, 'email' => $user->getEmailForPasswordReset()]);
-                        $this->notifications->send($user, (new ResetPasswordLink($token, $link))->locale($this->app->getLocale()));
+                        Notifications::send($user, (new ResetPasswordLink($token, $link))->locale($this->app->getLocale()));
                         event(new PasswordResetLinkSent($user));
                     });
                 }
