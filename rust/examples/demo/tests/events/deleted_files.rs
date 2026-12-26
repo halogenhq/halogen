@@ -131,6 +131,43 @@ async fn a_deleted_venue_takes_the_photos_that_no_one_else_holds(app: Applicatio
     Ok(())
 }
 
+#[laravel::test]
+async fn a_replaced_photo_stays_while_another_venue_holds_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let public = storage::fake("public")?;
+    let admin = staff(Role::Admin).await?;
+    let (own, shared) = (stored(&public, "venues").await?, stored(&public, "venues").await?);
+    let (loft, hall) = (venue(&[&own, &shared]).await?, venue(&[&shared]).await?);
+    let empty = async |id: i64| -> laravel::Result<()> {
+        app.halogen()
+            .tenant(&forge)
+            .update_raw::<VenueResource>(
+                id,
+                json!({
+                    "name": "Hue Loft",
+                    "capacity": 80,
+                    "address": "12 Lý Thái Tổ",
+                    "city": "Huế",
+                    "country_code": "VN",
+                    "photos": [],
+                }),
+            )
+            .acting_as_past_challenge(&admin)
+            .await
+            .assert_redirect();
+        assert_eq!(Venue::find_or_fail(id).await?.photos.0, [""; 0]);
+        Ok(())
+    };
+
+    empty(loft.id).await?;
+    public.assert_missing(&own).await;
+    public.assert_exists(&shared).await;
+
+    empty(hall.id).await?;
+    public.assert_missing(&shared).await;
+    Ok(())
+}
+
 #[laravel::test(app = with_request_transactions)]
 async fn a_delete_that_rolls_back_leaves_the_photos(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
