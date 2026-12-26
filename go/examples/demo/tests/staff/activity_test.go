@@ -176,7 +176,7 @@ func TestATitlesActivityPageReadsItsOwnEntriesOnly(t *testing.T) {
 		}
 	}))
 	record := func(tenant, resource string) {
-		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Resource: resource, RecordKey: "1", Event: "indexed", Tenant: tenant}); err != nil {
+		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Resource: resource, RecordKey: "1", RecordTitle: "Counted", Event: "indexed", Tenant: tenant}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -187,7 +187,7 @@ func TestATitlesActivityPageReadsItsOwnEntriesOnly(t *testing.T) {
 	}
 	chief := tests.As(t, c, models.RoleAdmin)
 
-	page := chief.Get("/admin/anvil/activity?filter[event][]=indexed").AssertOK()
+	page := chief.Get("/admin/anvil/activity?search=counted").AssertOK()
 	if rows := page.Prop[[]map[string]any]("records.data"); len(rows) != 1 || rows[0]["resource"] != "venues" {
 		t.Errorf("The Anvil shows %+v", rows)
 	}

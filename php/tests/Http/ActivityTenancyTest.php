@@ -82,8 +82,9 @@ it('offers the people who have an entry and may open the tenant, in one query', 
     switchTo($editor);
     $reads = [];
     DB::listen(function (QueryExecuted $query) use (&$reads): void {
-        if (str_contains($query->sql, 'distinct') || str_contains($query->sql, 'exists (select * from "halogen_activity_log"')) {
-            $reads[] = $query->sql;
+        $sql = str_replace(['"', '`'], '', $query->sql);
+        if (str_contains($sql, 'distinct') || str_contains($sql, 'exists (select * from halogen_activity_log')) {
+            $reads[] = $sql;
         }
     });
 
