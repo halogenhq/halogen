@@ -147,14 +147,23 @@ abstract class Resource
         return Words::text($this->name()->modelLabel());
     }
 
+    /** Follows `modelLabel()`. */
     public function pluralModelLabel(): string
     {
-        return Words::text($this->name()->pluralModelLabel());
+        $label = $this->modelLabel();
+        $name = $this->name();
+
+        // The model's own words have a translation each, as "post", "posts" and "Posts" do.
+        return $label === Words::text($name->modelLabel()) ? Words::text($name->pluralModelLabel()) : Words::plural($label);
     }
 
+    /** Follows `pluralModelLabel()`. */
     public function navigationLabel(): string
     {
-        return Words::text($this->name()->navigationLabel());
+        $label = $this->pluralModelLabel();
+        $name = $this->name();
+
+        return $label === Words::text($name->pluralModelLabel()) ? Words::text($name->navigationLabel()) : Words::title($label);
     }
 
     /**

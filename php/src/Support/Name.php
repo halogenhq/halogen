@@ -32,7 +32,7 @@ final class Name
 
     public function title(): string
     {
-        return self::capitalize($this->modelLabel());
+        return self::capitalized($this->modelLabel());
     }
 
     /** A column's, as in `Published at`. */
@@ -43,7 +43,7 @@ final class Name
 
     public function slug(): string
     {
-        return implode('-', $this->plural());
+        return self::plural($this->id());
     }
 
     public function modelLabel(): string
@@ -53,26 +53,24 @@ final class Name
 
     public function pluralModelLabel(): string
     {
-        return implode(' ', $this->plural());
+        return self::plural($this->modelLabel());
     }
 
     public function navigationLabel(): string
     {
-        return self::capitalize($this->pluralModelLabel());
+        return self::capitalized($this->pluralModelLabel());
     }
 
-    /** @return list<string> */
-    private function plural(): array
+    /** An English text with its last word in the plural. A word ends at a space or a dash. */
+    public static function plural(string $text): string
     {
-        $words = $this->words;
-        $last = array_pop($words);
-
-        return $last === null ? [] : [...$words, self::inflector()->pluralize($last)];
+        return (string) preg_replace_callback('/[^ -]+$/D', fn (array $word): string => self::inflector()->pluralize($word[0]), $text);
     }
 
-    private static function capitalize(string $label): string
+    /** A text with a capital at the start of each word. */
+    public static function capitalized(string $text): string
     {
-        return implode(' ', array_map(mb_ucfirst(...), explode(' ', $label)));
+        return (string) preg_replace_callback("/(?<![\\p{L}\\p{N}'’])\\p{L}/u", fn (array $letter): string => mb_strtoupper($letter[0]), $text);
     }
 
     // English, whatever language a host gives `Pluralizer::useLanguage()`, since a slug is part of a URL.
