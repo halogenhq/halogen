@@ -38,8 +38,9 @@ test('the top bar opens the palette, which finds a post by its title, and Enter 
 });
 
 test('the first word typed after the shortcut reaches the palette whole', async ({ page }) => {
-    await page.goto('/admin/forge/posts');
-    await page.waitForLoadState('networkidle');
+    // As soon as the page shows. An idle network says nothing here: it comes while a slow device still draws the page.
+    await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
+    await page.getByRole('heading', { level: 1 }).waitFor();
     await page.keyboard.press('ControlOrMeta+k');
     await page.keyboard.type('rust', { delay: 60 });
     await expect(palette(page).getByRole('combobox')).toHaveValue('rust');

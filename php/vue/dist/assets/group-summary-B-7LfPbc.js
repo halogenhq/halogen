@@ -1,0 +1,1 @@
+import{Ut as e,it as t,q as n}from"./vue-CK_2_lpH.js";import{t as r}from"./summary-items-B6ckingl.js";var i=t({__name:`group-summary`,props:{columns:{},values:{}},setup(t){return(i,a)=>(e(),n(r,{columns:t.columns,values:t.values},null,8,[`columns`,`values`]))}});export{i as default};

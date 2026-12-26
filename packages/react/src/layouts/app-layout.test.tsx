@@ -2,7 +2,7 @@
 import type { BreadcrumbItem, NavigationGroup, Panel, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router, usePage } from '@inertiajs/react';
-import { checkPattern } from '@ui-sdk/core/testing';
+import { checkPattern, setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -579,6 +579,13 @@ describe('the topbar (U9)', () => {
             .querySelector('[data-slot="avatar"]');
         expect(avatar?.className).toContain('after:rounded-full');
         expect(avatar?.className).not.toContain('rounded-lg');
+    });
+
+    it("has the focus in the palette's field as soon as the shortcut has run, for the letter typed next", async () => {
+        setPlatform('other');
+        renderLayout('/admin/posts', { userMenu: {} }, member);
+        await act(async () => void fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true }));
+        expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('combobox'));
     });
 
     it('opens the command palette from its search field', async () => {

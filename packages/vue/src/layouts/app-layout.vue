@@ -2,7 +2,6 @@
 import { lazyPart } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
 
-const CommandPalette = lazyPart(chunks.commandPalette);
 const ShortcutSheet = lazyPart(chunks.shortcutSheet);
 
 // Field ids are column names, so the skip link's target is prefixed.
@@ -33,6 +32,7 @@ import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-pan
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { CommandPalette } from '@/components/shell/command-palette';
 import MobileSidebar from '@/components/shell/page/mobile-sidebar.vue';
 import PageActions from '@/components/shell/page/page-actions.vue';
 import PageSkeleton from '@/components/shell/page/page-skeleton.vue';
@@ -99,14 +99,10 @@ function setHeading(drawn: unknown) {
 const headingProps = { id: CONTENT_ID, ref: setHeading, tabindex: -1 };
 const isHeadingPast = useScrolledPast(heading);
 
-const palette = reactive({ open: false, loaded: false });
+const isPaletteOpen = ref(false);
 const sheet = reactive({ open: false, loaded: false });
-onMounted(() => {
-    // Built closed, so that opening it only draws its list before the field takes the next letter.
-    void chunks.commandPalette().then(() => (palette.loaded = true));
-    void chunks.shortcutSheet();
-});
-const openPalette = () => Object.assign(palette, { open: true, loaded: true });
+onMounted(() => void chunks.shortcutSheet());
+const openPalette = () => (isPaletteOpen.value = true);
 const openSheet = () => Object.assign(sheet, { open: true, loaded: true });
 useKeyBindings(() => [
     {
@@ -238,9 +234,8 @@ const widths = computed(() => {
             </SidebarInset>
             <EnvironmentLine />
             <AssistantOwner />
-            <PartSuspense v-if="palette.loaded">
-                <CommandPalette v-model:open="palette.open" @show-shortcuts="openSheet" />
-            </PartSuspense>
+            <!-- In the layout's own code: a letter typed after the shortcut has no field until the palette draws. -->
+            <CommandPalette v-model:open="isPaletteOpen" @show-shortcuts="openSheet" />
             <PartSuspense v-if="sheet.loaded">
                 <ShortcutSheet v-model:open="sheet.open" />
             </PartSuspense>
