@@ -241,7 +241,7 @@ func TestASelectionIsItsKeysOrWhatItMatches(t *testing.T) {
 		refused bool
 	}{
 		"keys":                      {selectionArgument{Keys: []recordKey{"1"}}, false},
-		"all of a tab":              {selectionArgument{All: true, Read: new("pending"), Except: []recordKey{"1"}}, false},
+		"all of a tab":              {selectionArgument{All: true, Tab: new("pending"), Except: []recordKey{"1"}}, false},
 		"nothing":                   {selectionArgument{}, true},
 		"keys and all":              {selectionArgument{Keys: []recordKey{"1"}, All: true}, true},
 		"keys narrowed by a search": {selectionArgument{Keys: []recordKey{"1"}, Search: new("spam")}, true},

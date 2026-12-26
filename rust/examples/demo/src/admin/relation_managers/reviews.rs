@@ -49,7 +49,7 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
         actions.add_with::<AssociateAction>(|associate| {
             associate
                 .pick_from_table()
-                .query_with(|query, _: &User| query.filter(Post::published.eq(false)))
+                .scope(|query| query.filter(Post::published.eq(false)))
         })
     }
 

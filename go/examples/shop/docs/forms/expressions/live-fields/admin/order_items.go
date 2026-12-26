@@ -20,7 +20,7 @@ func ItemsForm(o *models.Order) *form.Form {
 		form.NewHasManyRepeater(&o.Items).Schema(func(i *models.OrderItem) []form.Component {
 			return []form.Component{
 				form.NewSelect(&i.ProductID).
-					Relationship(&i.Product, "name").
+					Relationship(&i.Product, &i.Product.Name).
 					Required().
 					AfterStateUpdated(func(ctx context.Context, state *form.State) error {
 						return fillUnitPrice(ctx, state, i)

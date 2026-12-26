@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Newsroom;
 
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Tenancy\CurrentTenant;
@@ -25,7 +24,7 @@ final class ClosePublication extends PageAction
         return $action;
     }
 
-    public function handle(Input $input): null
+    public function handle(): null
     {
         $this->tenants->get()?->forceFill(['name' => 'Closed'])->save();
 

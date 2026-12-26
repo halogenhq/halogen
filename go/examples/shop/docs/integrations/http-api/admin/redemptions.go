@@ -1,6 +1,5 @@
 package admin
 
-//#region integrations/http-api/related-keys
 import (
 	"context"
 
@@ -11,6 +10,8 @@ import (
 
 	"shop/docs/users-and-access/tenancy/ownership/models"
 )
+
+//#region integrations/http-api/related-keys
 
 // OfTheStore takes a redemption only of a coupon of the current store.
 func OfTheStore(redemptions *Resource[models.Redemption]) *Resource[models.Redemption] {

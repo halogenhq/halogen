@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Enums\ContactChannel;
-use App\Enums\OrderStatus;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Infolists\IconEntry\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
@@ -21,14 +20,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'infolists/icon-entry/8' => Infolist::make([
-        // #region infolists/icon-entry/8
-        IconEntry::make($order->status)
-            ->icons(OrderStatus::icons())
-            ->colors(OrderStatus::colors())
-            ->labels(OrderStatus::labels()),
-        // #endregion infolists/icon-entry/8
-    ]),
+    'infolists/icon-entry/8' => (new OrderResource)->infolist($order),
     'infolists/icon-entry/4' => Infolist::make([
         // #region infolists/icon-entry/4
         IconEntry::boolean($product->featured),
@@ -74,9 +66,7 @@ return [
     ]),
     'infolists/icon-entry/11' => Infolist::make([
         // #region infolists/icon-entry/11
-        IconEntry::make($customer->contact_channels)
-            ->icons(ContactChannel::icons())
-            ->labels(ContactChannel::labels())
+        IconEntry::enum($customer->contact_channels)
             ->wrap(),
         // #endregion infolists/icon-entry/11
     ]),

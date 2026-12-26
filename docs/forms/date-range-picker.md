@@ -18,9 +18,9 @@ A date range picker fills in a start and an end from one calendar, and saves the
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-1]{meta='title="src/admin/resources/products.rs" preview="A calendar under the Sale starts at and Sale ends at inputs, with 27 to 30 November 2026 chosen."'}
 
-::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/products.go#forms/date-time-picker/date-range-picker-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/date-time-picker/date-range-picker/admin/resource.go#forms/date-time-picker/date-range-picker-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/DateRangePicker/ProductResource.php#forms/date-time-picker/date-range-picker-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Your team picks the start and then the end. They may also type each one in its own input.
 

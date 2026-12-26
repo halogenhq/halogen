@@ -9,6 +9,7 @@ use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Assistant\AssistantProblems;
+use Halogen\Attributes\AttributeProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
@@ -49,11 +50,12 @@ final readonly class PanelChecks
     /**
      * @param  array<class-string, \Halogen\Resource<Model>>  $resources
      * @param  bool  $withSchema  Whether to read the migrated database too.
+     * @param  string|null  $served  The key of the resource that the request serves, whose tables find a misspelt column.
      * @return Declarations What the check read.
      *
      * @throws InvalidDeclarations
      */
-    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): Declarations
+    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false, ?string $served = null): Declarations
     {
         $modules = new AssetModules($panel);
         // A request under debug checks the panel too, and its user may see fewer actions than the code places.
@@ -66,6 +68,7 @@ final readonly class PanelChecks
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
+            ...AttributeProblems::of($resources),
             ...$this->container->make(AbilityList::class, ['panel' => $panel, 'resources' => $resources])->problems(),
             ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),
@@ -78,8 +81,7 @@ final readonly class PanelChecks
             ...$this->container->make(TranslationProblems::class, ['panel' => $panel])->problems($resources),
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
-        $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
-        $check($checked, $panel->tenant, $problems, $panel->renderer === null ? null : $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+        $withSchema ? $this->declarations->checkWithSchema($checked, $panel, $problems) : $this->declarations->check($checked, $panel, $problems, $served);
 
         return $this->declarations;
     }

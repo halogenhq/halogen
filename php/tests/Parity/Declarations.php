@@ -905,6 +905,18 @@ final class Declarations
                     IconColumn::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->colors(['published' => Color::Success]),
                 ])->recordActions([])->toolbarActions([])),
             ],
+            'text-column-icons' => [
+                self::list(fn (Columns $post): Table => Table::make([
+                    TextColumn::make($post->title),
+                    TextColumn::make($post->status)
+                        ->badge()
+                        ->labels(['draft' => 'Draft', 'published' => 'Published'])
+                        ->colors(['draft' => Color::Gray, 'published' => Color::Success])
+                        ->icons(['draft' => Icon::Pencil, 'published' => Icon::Check]),
+                    TextColumn::make($post->tags)->badge()->icons(['rust' => Icon::Code]),
+                    TextColumn::make($post->reading_time)->icon(Icon::Clock)->icons([7 => Icon::Zap]),
+                ])->recordActions([])->toolbarActions([])),
+            ],
             'icon-column-labels' => [
                 self::list(fn (Columns $post): Table => Table::make([
                     TextColumn::make($post->title),

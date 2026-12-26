@@ -26,7 +26,7 @@ it('counts a boundary that shows its fallback as loading until its content shows
 });
 
 it("shows a notice in the place of a part whose code didn't load, which loads it again", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const load = vi.fn<() => Promise<{ default: typeof Name }>>();
     load.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ default: Name });

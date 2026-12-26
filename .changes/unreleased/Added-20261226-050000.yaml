@@ -1,0 +1,3 @@
+kind: Added
+body: 'Your own components can read and change the other fields of their form with `useFormContext`, and a custom element gets the form as its `form` property. `usePanel` and `useAuth` give them the panel and the user.'
+time: 2026-12-26T05:00:00.000000+07:00

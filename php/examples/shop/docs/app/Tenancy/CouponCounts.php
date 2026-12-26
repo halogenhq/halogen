@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docs\Tenancy;
 
 // #region users-and-access/tenancy/outside-a-request
+use App\Admin\CouponResource;
 use App\Models\Store;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Console\Command;

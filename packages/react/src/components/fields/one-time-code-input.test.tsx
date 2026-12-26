@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
-import { base, controlled } from '@/test/fields';
+import { OneTimeCodeInputField as BareOneTimeCodeInputField } from '@/components/fields/one-time-code-input';
+import { base, controlled, framed } from '@/test/fields';
+
+const OneTimeCodeInputField = framed(BareOneTimeCodeInputField);
 
 afterEach(cleanup);
 

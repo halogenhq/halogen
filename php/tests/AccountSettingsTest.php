@@ -93,11 +93,15 @@ it('refuses a login page and a registration without the login field', function (
 });
 
 it('refuses to act as the rows of another resource, or without impersonation()', function () {
-    $check = fn (?string $users) => app(Declarations::class)->check([new SailorResource], impersonated: $users);
-    $check(Sailor::class);
+    $check = function (Panel $panel, string $users): void {
+        config(['auth.providers.users.model' => $users]);
+        app(Declarations::class)->check([new SailorResource], $panel->definition());
+    };
+    $panel = fn (): Panel => Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk');
+    $check($panel()->impersonation(), Sailor::class);
 
-    foreach ([null, Patron::class] as $users) {
-        expect(fn () => $check($users))->toThrow(InvalidDeclarations::class, 'acts as the user of a row: place it on the resource of the panel\'s users, in a panel with `impersonation()`.');
+    foreach ([[$panel(), Sailor::class], [$panel()->impersonation(), Patron::class]] as [$other, $users]) {
+        expect(fn () => $check($other, $users))->toThrow(InvalidDeclarations::class, 'acts as the user of a row: place it on the resource of the panel\'s users, in a panel with `impersonation()`.');
     }
 });
 

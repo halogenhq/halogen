@@ -70,7 +70,7 @@ final class Catalogs
     public function all(PanelDefinition $panel): array
     {
         $files = [...self::files(), ...(glob($this->app->langPath('*.json')) ?: [])];
-        $locales = [...array_map(fn (string $file): string => basename($file, '.json'), $files), ...array_keys($panel->translations), ...$panel->languages->offered, $panel->locale ?? config()->string('app.locale')];
+        $locales = [...array_map(fn (string $file): string => basename($file, '.json'), $files), ...array_keys($panel->languages->translations), ...$panel->languages->offered, $panel->languages->locale ?? config()->string('app.locale')];
         $catalogs = [];
         foreach ($locales as $locale) {
             $catalog = $this->of($panel, $locale);
@@ -108,16 +108,16 @@ final class Catalogs
     {
         $problems = [];
         $known = self::decode(self::path('en'));
-        foreach (array_keys($panel->translations) as $locale) {
+        foreach (array_keys($panel->languages->translations) as $locale) {
             $unknown = array_filter(array_keys($this->own($panel, $locale)), fn (string $key): bool => ! isset($known[$key]) && preg_match(self::OPEN, $key) !== 1 && ! self::isForm($key, $known));
             if ($unknown !== []) {
                 $problems[] = "The [{$panel->id}] panel's translations in [{$locale}] name messages that Halogen doesn't have: ".implode(', ', $unknown).'.';
             }
         }
-        if ($panel->locale !== null && $this->find($panel, self::tag($panel->locale)) === null && $this->find($panel, self::language($panel->locale)) === null) {
-            $problems[] = "The [{$panel->id}] panel's locale [{$panel->locale}] has no messages: translate Halogen's in `lang/{$panel->locale}.json`, or give them with `translations()`.";
+        if ($panel->languages->locale !== null && $this->find($panel, self::tag($panel->languages->locale)) === null && $this->find($panel, self::language($panel->languages->locale)) === null) {
+            $problems[] = "The [{$panel->id}] panel's locale [{$panel->languages->locale}] has no messages: translate Halogen's in `lang/{$panel->languages->locale}.json`, or give them with `translations()`.";
         }
-        $own = self::tag($panel->locale ?? config()->string('app.locale'));
+        $own = self::tag($panel->languages->locale ?? config()->string('app.locale'));
         if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
             $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}].";
         }
@@ -178,7 +178,7 @@ final class Catalogs
     /** @return array<string, string> */
     private function own(?PanelDefinition $panel, string $tag): array
     {
-        $path = $panel->translations[$tag] ?? null;
+        $path = $panel->languages->translations[$tag] ?? null;
 
         return $path === null ? [] : self::decode($path);
     }

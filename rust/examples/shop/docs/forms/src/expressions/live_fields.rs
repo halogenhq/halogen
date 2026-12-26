@@ -31,7 +31,7 @@ pub mod run_hook_field_changes {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 
@@ -73,9 +73,9 @@ pub mod choose_field_sends_state {
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number)
+        form.components([TextInput::new(Order::number)
             .live_debounced(Duration::from_millis(500))
-            .after_state_updated(normalize_number),))
+            .after_state_updated(normalize_number)])
     }
     //#endregion forms/expressions/live-fields-2
 }
@@ -143,7 +143,7 @@ pub mod fill_items_fields {
         Ok(())
     }
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Repeater::has_many(Order::items).schema(
+        form.components([Repeater::has_many(Order::items).schema(
             |item: Form<OrderItem>| {
                 item.components((
                     Select::relationship(OrderItem::product_id, Product::name)
@@ -153,7 +153,7 @@ pub mod fill_items_fields {
                     TextInput::new(OrderItem::unit_price).prefix("$").required(),
                 ))
             },
-        ),))
+        )])
     }
     //#endregion forms/expressions/live-fields-3
 }
@@ -165,7 +165,6 @@ pub mod use_live_fields_in_a_modal {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
@@ -177,7 +176,9 @@ pub mod use_live_fields_in_a_modal {
         pub tracking_number: String,
     }
 
-    impl Action<OrderResource> for ShipWithCarrier {
+    impl Action for ShipWithCarrier {
+        type Model = Order;
+        type User = User;
         type Input = ShipInput;
 
         fn definition(

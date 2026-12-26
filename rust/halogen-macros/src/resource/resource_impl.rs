@@ -167,6 +167,14 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 ::core::result::Result::Ok(own_title(record.downcast_ref()?))
             }
 
+            fn reported_title(&self, record: &::halogen::ErasedRecord<'_>) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+                reported_title(record)
+            }
+
+            fn has_own_title(&self) -> bool {
+                HAS_OWN_TITLE
+            }
+
             fn view_record<'a>(
                 &'a self,
                 resource: ::halogen::macro_support::Declared<'a, #user>,

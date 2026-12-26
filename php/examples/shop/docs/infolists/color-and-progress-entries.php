@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Product;
+use Docs\Infolists\ColorAndProgressEntries\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ColorEntry;
 use Halogen\Entries\Infolist;
@@ -14,11 +15,7 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 
 return [
-    'infolists/icon-entry/color-entry-1' => Infolist::make([
-        // #region infolists/icon-entry/color-entry-1
-        ColorEntry::make($product->colors),
-        // #endregion infolists/icon-entry/color-entry-1
-    ]),
+    'infolists/icon-entry/color-entry-1' => (new ProductResource)->infolist($product),
     'infolists/color-and-progress-entries/copyable' => Infolist::make([
         // #region infolists/color-and-progress-entries/copyable
         ColorEntry::make($product->colors)->copyable()->wrap(),

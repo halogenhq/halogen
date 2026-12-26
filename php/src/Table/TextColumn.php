@@ -23,6 +23,7 @@ use Halogen\Schema\CardRole;
 use Halogen\Schema\TextColumn as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
+use Halogen\Support\ShowsEnum;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,7 +34,7 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, StatesCells;
+    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, ShowsEnum, StatesCells;
 
     private bool $wraps = false;
 
@@ -66,6 +67,16 @@ final class TextColumn extends Column
     public static function make(ModelColumn $column): self
     {
         return new self($column);
+    }
+
+    /**
+     * Shows the label, the color and the icon of the case that the column holds, of the enum that the model casts it to.
+     *
+     * @param  ModelColumn<Model, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     */
+    public static function enum(ModelColumn $column): self
+    {
+        return (new self($column))->ofEnum($column->cast());
     }
 
     /** @param RelatedColumn<*, string|int|float|bool|BackedEnum|DateTimeInterface> $column */
@@ -288,6 +299,7 @@ final class TextColumn extends Column
             ...parent::problems(),
             ...$this->formatProblems(),
             ...$this->peekProblems(),
+            ...$this->enumProblems(),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
@@ -312,6 +324,7 @@ final class TextColumn extends Column
             action: $this->actionName ?? Absent::Property,
             default: $this->default ?? Absent::Property,
             description: $this->description?->name() ?? Absent::Property,
+            icons: $this->shownIcons($this->column),
             lazy: $this->isLazy ?: Absent::Property,
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,

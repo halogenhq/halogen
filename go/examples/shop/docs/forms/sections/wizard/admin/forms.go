@@ -20,7 +20,7 @@ func OrderForm(o *models.Order) *form.Form {
 				Description("Who the order is for, and where it ships.").
 				Icon(schema.IconUser).
 				Schema(
-					form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required(),
+					form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).Label("Customer").Required(),
 					form.NewTextInput(&o.ShippingCountry).Required(),
 				)).
 			Step(form.NewStep("Review").Icon(schema.IconReceipt).Columns(2).Schema(
@@ -41,7 +41,7 @@ func ReviewFirstForm(o *models.Order) *form.Form {
 			SkippableOn(schema.OperationEdit).
 			StartOnStep(2).
 			CompletedIcon(schema.IconCircleCheck).
-			Step(form.NewStep("Customer").Schema(form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required())).
+			Step(form.NewStep("Customer").Schema(form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).Label("Customer").Required())).
 			Step(form.NewStep("Review").Schema(form.NewTextInput(&o.Total).Prefix("$").Required())),
 	)
 }

@@ -38,7 +38,7 @@
 </script>
 
 {#if isCustomEntry(component)}
-    <HostComponent name={component.component} props={{ component, value }} />
+    <HostComponent name={component.component} props={{ component, props: component.props, value }} />
 {:else if component.component === 'TextEntry'}
     <TextEntryContent {component} {value} {linked} />
 {:else if component.component === 'IconEntry'}

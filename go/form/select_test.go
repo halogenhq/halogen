@@ -60,8 +60,8 @@ func TestAMultipleSelectRefusesMoreItemsThanItProcesses(t *testing.T) {
 func TestARelationshipSelectOffersItsOptionFormsAndItsTable(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
-			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").CreateOptionForm().EditOptionForm(),
-			form.NewBelongsToManySelect(&s.Editors, "name").CreateOptionForm().TableSelect(),
+			form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).CreateOptionForm().EditOptionForm(),
+			form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).CreateOptionForm().TableSelect(),
 		)
 	})
 	if err != nil {
@@ -89,7 +89,7 @@ func TestARelationshipSelectOffersItsOptionFormsAndItsTable(t *testing.T) {
 			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).TableSelect())
 		},
 		"whose EditOptionForm can't tell which to edit": func(s *story) *form.Form {
-			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").EditOptionForm())
+			return form.New(form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).EditOptionForm())
 		},
 	} {
 		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
@@ -105,7 +105,7 @@ type storyEditor struct {
 
 func TestABelongsToManySelectWritesItsJoinRowsColumns(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewBelongsToManySelect(&s.Editors, "name").PivotData(storyEditor{Lead: true}))
+		return form.New(form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).PivotData(storyEditor{Lead: true}))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestABelongsToManySelectWritesItsJoinRowsColumns(t *testing.T) {
 		t.Errorf("the editors' select writes %v in each join row", got)
 	}
 	bound, err = bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewBelongsToManySelect(&s.Editors, "name"))
+		return form.New(form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestABelongsToManySelectWritesItsJoinRowsColumns(t *testing.T) {
 			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).PivotData(storyEditor{}))
 		},
 		"the editors select: its PivotData takes a bool: take a struct with a field for each column of the join table that it writes": func(s *story) *form.Form {
-			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").PivotData(true))
+			return form.New(form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).PivotData(true))
 		},
 	} {
 		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
@@ -139,7 +139,7 @@ func TestABelongsToManySelectWritesItsJoinRowsColumns(t *testing.T) {
 
 func TestACreateOptionFormWithBindsItsOwnFormOverTheRelatedModel(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).
 			CreateOptionFormWith(func(a *author) *form.Form { return form.New(form.NewTextInput(&a.Name).Required()) }))
 	})
 	if err != nil {
@@ -155,7 +155,7 @@ func TestACreateOptionFormWithBindsItsOwnFormOverTheRelatedModel(t *testing.T) {
 
 	for want, build := range map[string]func(s *story) *form.Form{
 		"the author_id select's CreateOptionFormWith builds a form of form_test.story, but the select chooses records of form_test.author: take a *author": func(s *story) *form.Form {
-			return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+			return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).
 				CreateOptionFormWith(func(other *story) *form.Form { return form.New(form.NewTextInput(&other.Title)) }))
 		},
 		"the status select has an option form, which creates or edits a related record: call Relationship": func(s *story) *form.Form {

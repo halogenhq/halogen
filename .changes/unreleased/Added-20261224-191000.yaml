@@ -1,3 +1,0 @@
-kind: Added
-body: 'Give each value of a text entry an icon with `icons` (`Icons` or `EnumIcons` in Go). Hide the label of a date range picker with `hidden_label` (`HiddenLabel` in Go, `hiddenLabel` in PHP).'
-time: 2026-12-24T19:10:00.000000+07:00

@@ -8,6 +8,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\RuleKind;
 use Halogen\Resource;
+use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\Pagination;
 use Halogen\Table\Sort;
@@ -35,8 +36,6 @@ final readonly class TableInspection
     /** The column of the tenant or the parent, which every query of the list filters by. */
     private ?string $owner;
 
-    private int $rows;
-
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  class-string<Model>|null  $tenants
@@ -48,7 +47,6 @@ final readonly class TableInspection
         $indexes = $this->model->getConnection()->getSchemaBuilder()->getIndexes($this->model->getTable());
         $this->indexes = $indexes;
         $this->owner = self::ownerKey($resource, $this->model, $tenants);
-        $this->rows = $this->model->getConnection()->table($this->model->getTable())->count();
     }
 
     /** @return list<Finding> */
@@ -58,8 +56,23 @@ final readonly class TableInspection
             ...$this->unique(),
             ...$this->relations(),
             ...$this->sorts(),
-            ...($this->rows >= self::LARGE ? $this->large() : []),
         ]);
+    }
+
+    /** @return list<string> What a table of many rows makes slow, which is advice, and no problem of the panel's. */
+    public function growth(): array
+    {
+        $advice = $this->large();
+
+        return $advice !== [] && $this->isLarge() ? $advice : [];
+    }
+
+    private function isLarge(): bool
+    {
+        $connection = $this->model->getConnection();
+        $rows = $connection->table($this->model->getTable())->select($this->model->getKeyName())->limit(self::LARGE);
+
+        return $connection->query()->fromSub($rows, 'halogen_rows')->count() === self::LARGE;
     }
 
     /** @return list<string> */
@@ -158,23 +171,26 @@ final readonly class TableInspection
     {
         $table = $this->resource->resolveTable();
         $name = $this->model->getTable();
-        $problems = [];
+        $rows = number_format(self::LARGE);
+        $advice = [];
         $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => ! $column->isSortable || $column->name() !== $level->name || $column->ordering()->isDefault()));
         $order = $isPlain ? $this->defaultOrder($table->defaultSort) : null;
         if ($order !== null && ! $this->leadsAnIndex(array_keys($order))) {
             $index = implode(', ', array_map(fn (string $column, string $direction): string => $column.$direction, array_keys($order), $order));
-            $problems[] = "[{$name}] holds {$this->rows} rows with no index in the list's default order, so each page sorts the rows it matches: index ({$index}).";
+            $advice[] = "[{$name}] holds {$rows} rows or more with no index in the list's default order, so each page sorts the rows it matches: index ({$index}).";
         }
-        foreach ([...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $table->columns)), ...$table->searchable] as $column) {
-            if ($column instanceof ModelColumn) {
-                $problems[] = "{$this->at($column->name())} is searched in {$this->rows} rows, each of which a search reads.";
+        if ($table->searchMode === SearchMode::Contains) {
+            foreach ([...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $table->columns)), ...$table->searchable] as $column) {
+                if ($column instanceof ModelColumn) {
+                    $advice[] = "{$this->at($column->name())} is searched in {$rows} rows or more, each of which a search reads: choose a searchMode() that reads an index.";
+                }
             }
         }
-        if ($table->pagination === Pagination::Numbered) {
-            $problems[] = "[{$name}] holds {$this->rows} rows, which each page of the list counts: simplePaginate() and cursorPaginate() skip the count.";
+        if ($table->pagination === Pagination::Numbered && $table->countLimit === null) {
+            $advice[] = "[{$name}] holds {$rows} rows or more, which each page of the list counts: countLimit() bounds the count, and simplePaginate() and cursorPaginate() skip it.";
         }
 
-        return $problems;
+        return $advice;
     }
 
     /**

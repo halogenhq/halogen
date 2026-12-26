@@ -50,6 +50,7 @@ class CustomerItems extends RelationManager
         return [CreateAction::make()];
     }
 
+    #[\Override]
     public function createRecord(Model $item): OrderItem
     {
         $item->saveOrFail();

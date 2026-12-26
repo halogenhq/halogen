@@ -15,13 +15,10 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Newsroom\Paywall;
 use Halogen\Tests\Fixtures\Radio\ParcelResource;
 use Halogen\Tests\RadioTestCase;
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Laravel\from;
@@ -30,14 +27,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 uses(RadioTestCase::class);
-
-const SOCKET = '1234.5678';
-
-/** @return TestResponse<Response> */
-function subscribe(string $channel, string $path = '/radio/forge', mixed $socket = SOCKET): TestResponse
-{
-    return postJson("{$path}/broadcasting/auth", ['channel_name' => $channel, 'socket_id' => $socket]);
-}
 
 function grant(string $channel, string $data = ''): string
 {
@@ -48,19 +37,6 @@ function grant(string $channel, string $data = ''): string
 function tune(string $method, string $path, array $sent = []): void
 {
     from('http://localhost/radio/forge/parcels')->call($method, "/radio/forge/parcels{$path}", $sent, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => version('radio'), 'HTTP_X_SOCKET_ID' => SOCKET])->assertSessionHasNoErrors()->assertRedirect();
-}
-
-/** @return list<RecordsChanged> */
-function changes(): array
-{
-    /** @var list<RecordsChanged> */
-    return Event::dispatched(RecordsChanged::class)->flatten()->all();
-}
-
-/** @return list<string> */
-function heardOn(RecordsChanged $event): array
-{
-    return array_map(fn (Channel $channel): string => $channel->name, $event->broadcastOn());
 }
 
 it('lets a page listen under the checks of what the channel is about', function () {

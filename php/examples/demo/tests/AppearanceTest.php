@@ -36,10 +36,10 @@ it('pins the panel to a phone under its own name', function () {
     get('/admin/manifest.webmanifest')->assertOk()->assertJson(['name' => 'The Forge', 'start_url' => '/admin', 'icons' => [['src' => '/apple-touch-icon.png', 'sizes' => '180x180']]]);
 });
 
-it('says that the public deployment is the demo', function () {
+it('shows no environment badge on the public deployment', function () {
     app()->detectEnvironment(fn (): string => 'production');
 
-    expect(get('/admin/login')->inertiaProps('panel.environment'))->toBe(['color' => 'info', 'label' => 'Demo']);
+    expect(get('/admin/login')->inertiaProps('panel'))->not->toHaveKey('environment');
 });
 
 it('leads home by the anvil', function () {
@@ -48,9 +48,9 @@ it('leads home by the anvil', function () {
     expect(get('/admin/forge')->inertiaProps('panel.icons'))->toBe(['dashboardNavigationItem' => 'anvil']);
 });
 
-it('gives the lists of posts and meetups the whole window', function () {
+it('keeps the lists at the width of the panel', function () {
     actingAs(persona(Role::Editor));
 
-    expect(get('/admin/forge/posts')->inertiaProps('resource.maxContentWidth'))->toBe('full')
-        ->and(get('/admin/forge/meetups')->inertiaProps('resource.maxContentWidth'))->toBe('full');
+    expect(get('/admin/forge/posts')->inertiaProps('resource'))->not->toHaveKey('maxContentWidth')
+        ->and(get('/admin/forge/meetups')->inertiaProps('resource'))->not->toHaveKey('maxContentWidth');
 });

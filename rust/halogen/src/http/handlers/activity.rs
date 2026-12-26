@@ -12,7 +12,7 @@ use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, SelectOption, Version};
-use crate::table::{Row, SourceQuery, TableSource};
+use crate::table::{FilterValue, Row, SourceQuery, TableSource};
 use crate::{Panel, PanelUser};
 
 async fn opened<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<&'a ActivityLog<U>> {
@@ -48,9 +48,11 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let log = opened(&panel, &user).await?;
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let members = TenantMembers::new(request);
-    let table = table(&panel, &user).await?;
+    let query = TableQuery::parse(&query_string);
+    let record_key = query.filters.get("record_key").and_then(FilterValue::as_str);
+    let table = table(&panel, &user, record_key).await?;
     let schema_table = table.to_schema();
-    let query = TableQuery::parse(&query_string).apply_defaults(&schema_table, &query_string);
+    let query = query.apply_defaults(&schema_table, &query_string);
     let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
     let source = ActivitySource {
         panel: panel.erased(),

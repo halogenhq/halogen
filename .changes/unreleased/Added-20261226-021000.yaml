@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Go, a panel refuses to start with a value that the enum doesn''t have, such as `HiddenOn("edti")`, and suggests the nearest one.'
+time: 2026-12-26T02:10:00.000000+07:00

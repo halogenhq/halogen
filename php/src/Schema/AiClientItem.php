@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class AiClientItem extends WireObject
 {
     /** @param  list<AiClientServer>  $servers */

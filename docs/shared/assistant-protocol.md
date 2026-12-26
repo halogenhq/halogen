@@ -92,6 +92,23 @@ const { toolName, input, result } = await toolCall(url, id, callId)
 
 `url` is the `conversationsUrl`. Pass `nextCursor` as the second argument of `listConversations` for the next page.
 
+To draw the list, use `createConversationList`, which keeps the pages that the user has loaded:
+
+```ts
+import { createConversationList } from '@halogenhq/core/assistant'
+
+const list = createConversationList({ conversationsUrl: panel.assistant.conversationsUrl, t, onFailure: showError })
+const unsubscribe = list.subscribe(() => draw(list.getSnapshot()))
+
+await list.load()
+await list.rename(id, 'Late orders')
+await list.remove(id)
+```
+
+The snapshot has the `conversations`, `hasMore` when `load` can fetch another page, `loading`, and `failed` when a page didn't load. `rename` and `remove` answer `false` if the server refused, and `onFailure` receives the message to show. A conversation that the user deleted in another tab leaves the list with either call.
+
+`createConversation` finds out about such a deletion with its next request. It then calls the `onGone` that you pass it.
+
 ## Sending a message
 
 A message is a text of up to 10,000 characters, and it can't be blank. The server drops the spaces at its start and end before it counts:

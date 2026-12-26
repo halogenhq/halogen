@@ -20,9 +20,9 @@ A chart draws your figures, so your team can see a change or a difference at a g
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
-::include[../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/2]{meta='title="admin/widgets/charts.go"'}
+::include[../../go/examples/shop/docs/widgets/charts/widgets/orders_per_day.go#widgets/charts/2]{meta='title="admin/widgets/orders_per_day.go"'}
 
-::include[../../php/examples/shop/docs/widgets/charts.php#widgets/charts/2]
+::include[../../php/examples/shop/docs/app/Widgets/Written/OrdersPerDay.php#widgets/charts/2]{meta='title="app/Admin/Widgets/OrdersPerDay.php"'}
 
 A dataset has a name and one value for each label. You create it with :rust[`Dataset::new`]:go[`widgets.NewDataset`]:php[`Dataset::make`].
 
@@ -377,7 +377,7 @@ These methods choose the kind of chart and how it looks.
 | Height | `max_height` | `MaxHeight` | `maxHeight` | Limits the height, in pixels. |
 | Hiding | `collapsible` | `Collapsible` | `collapsible` | Lets the user hide the chart. |
 | Empty state | `empty_state` | `EmptyState` | `emptyState` | Replaces the message of a chart without values. |
-| Schema | None | `Schema` | | Returns the chart as the browser receives it, for a test. |
+| Schema | | `Schema` | | Returns the chart as the browser receives it, for a test. |
 
 ### Data
 

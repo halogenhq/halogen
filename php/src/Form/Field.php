@@ -155,7 +155,7 @@ abstract class Field
      *
      * @return list<string|Closure>
      */
-    abstract public function rules(): array;
+    abstract public function validationRules(): array;
 
     /**
      * The rules of a choice whose options depend on the form's values.

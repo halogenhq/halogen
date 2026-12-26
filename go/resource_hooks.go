@@ -11,7 +11,9 @@ import (
 // A host's function over a model M, as the engine holds it: over an any that holds the record's *M, and nil without one.
 
 func resolvedOver[M, V any](resolve func(probe *bind.Probe, p *M) (V, error)) func(probe *bind.Probe) (V, error) {
-	return func(probe *bind.Probe) (V, error) { return resolve(probe, rows.As[M](probe.Value())) }
+	return func(probe *bind.Probe) (V, error) {
+		return bind.Declared(func() (V, error) { return resolve(probe, rows.As[M](probe.Value())) })
+	}
 }
 
 func hookOver[M any](hook func(ctx context.Context, record *M) error) func(ctx context.Context, record any) error {

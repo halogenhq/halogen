@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: AI & API
 description: Let your team ask an assistant about their records, and let AI apps and scripts work with the same data.
 type: explanation
 related:

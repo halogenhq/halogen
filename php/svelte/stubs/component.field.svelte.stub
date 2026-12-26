@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { CustomFieldProps } from '@halogenhq/core';
+    import { Input } from '@halogenhq/svelte';
     import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
 
     // The control of the `{{ name }}` field, which the panel shows inside the field's label and error.
@@ -14,13 +15,12 @@
     }: CustomFieldProps<{{ name }}Props, {{ name }}Value> = $props();
 </script>
 
-<input
+<Input
     {id}
     value={value ?? ''}
-    oninput={(event) => onChange(event.currentTarget.value)}
+    onValueChange={(next) => onChange(next)}
     onblur={() => onBlur?.()}
     aria-describedby={ariaDescribedBy}
     aria-invalid={!!error}
     {disabled}
-    class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
 />

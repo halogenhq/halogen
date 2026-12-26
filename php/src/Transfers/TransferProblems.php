@@ -40,7 +40,7 @@ final readonly class TransferProblems
             $storage = (new FileStorage)->onDisk($disk);
             if ($storage->problem() !== null) {
                 $problems[] = "The disk [{$disk}], which keeps the files of exports and imports, {$storage->problem()}";
-            } elseif ($storage->isPublic() && ! $panel->allowsPublicFilesDisk) {
+            } elseif ($storage->isPublic() && ! $panel->security->allowsPublicFilesDisk) {
                 $problems[] = "The files of exports and imports are on [{$disk}], a public disk, where anyone reads them. Name a private one with `fileDisk()`, or with the panel's `filesDisk()`.";
             }
         }

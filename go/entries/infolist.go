@@ -23,7 +23,7 @@ type Infolist struct {
 //	entries.New(entries.NewTextEntry(&p.Title), form.NewSection("Activity").Lazy().Schema(…))
 func New(components ...form.Component) *Infolist {
 	i := &Infolist{components: components, columns: grid.Columns(2)}
-	i.infolistBinding = i.bindInfolist
+	i.infolistBinding = bind.Placed(i.bindInfolist)
 
 	return i
 }

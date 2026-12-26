@@ -119,7 +119,7 @@ func TestAModalsContentLoadsWithTheRecordAlone(t *testing.T) {
 			return entries.New(entries.NewFileEntry(&c.Body).Disk("local"))
 		},
 		"but its writer__name entry reads the writer relationship": func(c *comment) *entries.Infolist {
-			return entries.New(entries.NewRelationshipTextEntry(&c.Writer, "name"))
+			return entries.New(entries.NewTextEntry(&c.Writer.Name))
 		},
 	} {
 		if _, err := action.NewRecordAction(approve{content}).BindAction(target); err == nil || !strings.Contains(err.Error(), want) {

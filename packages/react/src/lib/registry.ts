@@ -1,4 +1,4 @@
-import type { CustomPageProps, SharedProps } from '@halogenhq/core';
+import { reportFailure, type CustomPageProps, type SharedProps } from '@halogenhq/core';
 import { registeredComponent, type Loader } from '@halogenhq/core/registry';
 import { lazy, type ComponentType } from 'react';
 import type { LayoutProps } from '@/types';
@@ -27,8 +27,8 @@ function hostComponentEntry(name: string): HostComponentEntry | undefined {
     const started: HostComponentEntry = {
         loading: load().then(
             (module) => void (started.loaded = module.default),
-            (error: unknown) => {
-                console.error(`halogen: the code of the component ${name} failed to load:`, error);
+            (cause: unknown) => {
+                reportFailure(new Error(`halogen: the code of the component ${name} failed to load`, { cause }));
                 started.loaded = null;
             },
         ),

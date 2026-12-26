@@ -7,10 +7,10 @@ pub mod usage {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((FusedGroup::new("Region and country").columns(3).schema((
+        form.components([FusedGroup::new("Region and country").columns(3).schema((
             TextInput::new(Customer::region),
             TextInput::new(Customer::country).required().column_span(2),
-        )),))
+        ))])
     }
     //#endregion forms/layout/fused-group-1
 }

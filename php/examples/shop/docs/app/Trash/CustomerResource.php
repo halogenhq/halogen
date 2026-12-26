@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Trash;
 
 // #region resources/soft-deletes/3
-use Docs\Models\Customer;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
@@ -41,13 +40,13 @@ final class CustomerResource extends Resource
         ]);
     }
 
+    // #region resources/listing-records/restore
     public function table(Columns $customer): Table
     {
         return Table::make([
             TextColumn::make($customer->name)->description($customer->email)->searchable(),
         ])
             ->filters([TrashedFilter::make()->label('Deleted customers')])
-            // #region resources/listing-records/restore
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make(),
@@ -61,7 +60,7 @@ final class CustomerResource extends Resource
                 RestoreBulkAction::make(),
                 ForceDeleteBulkAction::make(),
             ]);
-        // #endregion resources/listing-records/restore
     }
+    // #endregion resources/listing-records/restore
 }
 // #endregion resources/soft-deletes/3

@@ -22,6 +22,7 @@ func init() {
 		"v1/text-column.json":        textColumn,
 		"v1/icon-column.json":        iconColumn,
 		"v1/icon-column-labels.json": iconColumnLabels,
+		"v1/text-column-icons.json":  textColumnIcons,
 		"v1/progress-column.json":    progressColumn,
 		"v1/sparkline-column.json":   sparklineColumn,
 		"v1/cell-links.json":         cellLinks,
@@ -40,6 +41,10 @@ func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shown, err := bind.AdjustTable(t.Context(), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return schema.Resource{
 		Slug:                 "posts",
@@ -49,7 +54,7 @@ func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 		RecordRouteKeyName:   "id",
 		RecordTitleAttribute: new("title"),
 		Form:                 schema.Form{Components: []schema.Component{}},
-		Table:                bound.Schema,
+		Table:                shown,
 	}
 }
 
@@ -79,9 +84,9 @@ func textColumn(t testing.TB) []conformance.Parts {
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
-				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Avatar().Sortable().Searchable(),
+				table.NewTextColumn(&p.Author.Name).Label("Author").Avatar().Sortable().Searchable(),
 				table.NewCountTextColumn(&p.Author).Label("Authors"),
-				table.NewSumTextColumn(&p.Author, "id").Label("Author ids"),
+				table.NewSumTextColumn(&p.Author, func(s *staff) *int64 { return &s.ID }).Label("Author ids"),
 			)
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
@@ -131,7 +136,7 @@ func filters(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Filters(
-					table.NewRelationshipSelectFilter(&p.Author, "name").
+					table.NewRelationshipSelectFilter(&p.Author, &p.Author.Name).
 						Label("Author").
 						Searchable().
 						Preload().
@@ -191,7 +196,7 @@ func sparklineColumn(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
-				table.NewSparklineColumn(&p.Comments, "created_at").Per(schema.IntervalWeek).Last(4).
+				table.NewSparklineColumn(&p.Comments, func(c *comment) *time.Time { return &c.CreatedAt }).Per(schema.IntervalWeek).Last(4).
 					Label("Comments per week").Color(schema.ColorInfo).Placeholder("No comments"),
 				table.NewLoadedSparklineColumn("views", func(p *post) int64 { return p.ID }, dailyViews),
 			)
@@ -200,6 +205,48 @@ func sparklineColumn(t testing.TB) []conformance.Parts {
 }
 
 func dailyViews(context.Context, []int64) (map[int64][]float64, error) { return nil, nil }
+
+// The labels, the colors and the icons that the enum setters read.
+type postStatus string
+
+func (s postStatus) Label() string {
+	if s == "draft" {
+		return "Draft"
+	}
+
+	return "Published"
+}
+
+func (s postStatus) Color() schema.Color {
+	if s == "draft" {
+		return schema.ColorGray
+	}
+
+	return schema.ColorSuccess
+}
+
+func (s postStatus) Icon() schema.Icon {
+	if s == "draft" {
+		return "pencil"
+	}
+
+	return "check"
+}
+
+func textColumnIcons(t testing.TB) []conformance.Parts {
+	statuses := []postStatus{"draft", "published"}
+
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewTextColumn(&p.Status).Badge().EnumLabels(statuses...).EnumColors(statuses...).EnumIcons(statuses...),
+				table.NewTextColumn(&p.Tags).Badge().Icons(table.ValueIcon("rust", "code")),
+				table.NewTextColumn(&p.ReadingTime).Icon("clock").Icons(table.ValueIcon(7, "zap")),
+			)
+		}))},
+	}
+}
 
 func iconColumnLabels(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
@@ -221,7 +268,7 @@ func cellLinks(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
-				table.NewTextColumn(&p.Status).URLFunc(func(*post) string { return "" }).OpenURLInNewTab(),
+				table.NewTextColumn(&p.Status).URLFunc(func(_ context.Context, _ *post) (string, error) { return "", nil }).OpenURLInNewTab(),
 			)
 		}))},
 	}
@@ -232,11 +279,11 @@ func recordPeek(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
-				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Peek(),
+				table.NewTextColumn(&p.Author.Name).Label("Author").Peek(),
 			)
 		}))},
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
-			return entries.New(entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author").Peek())
+			return entries.New(entries.NewTextEntry(&s.Author.Name).Label("Author").Peek())
 		}))},
 	}
 }

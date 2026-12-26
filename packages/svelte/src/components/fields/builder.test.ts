@@ -170,7 +170,7 @@ describe('BuilderField', () => {
 
     it('offers the types of block by group with their icons, and no more of a type than it takes', async () => {
         const blocks = [
-            { ...builder.blocks[0], icon: 'heading', group: 'Text' },
+            { ...builder.blocks[0], icon: 'heading-1', group: 'Text' },
             { ...builder.blocks[1], icon: 'space', maxItems: 1 },
         ];
         await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks });

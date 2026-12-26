@@ -6,6 +6,8 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
@@ -35,8 +37,13 @@ func reindex(ctx context.Context, id int64, actor string) error {
 	if !ok {
 		return errors.New("a post's reindex runs under the title of the work that asked for it")
 	}
+	title, err := model.Query[models.Post]().WhereEq("id", id).Value[string](ctx, "title")
+	if err != nil && !db.IsNotFound(err) {
+		return err
+	}
+
 	return Activity.Record(ctx, halogen.Activity{
-		Actor: actor, Panel: "/admin", Resource: "posts", RecordKey: strconv.FormatInt(id, 10),
+		Actor: actor, Panel: "/admin", Resource: "posts", RecordKey: strconv.FormatInt(id, 10), RecordTitle: title,
 		Event: "reindexed", Tenant: strconv.FormatInt(publication, 10),
 	})
 }

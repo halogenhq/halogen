@@ -1,0 +1,135 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Activity page leaves out the logins and the logouts until its Logins filter, or any other, asks for them.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/logout",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/login"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {}
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[logins]": "1"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "logged_out",
+                                "label": "Logged out",
+                                "record": null,
+                                "record_kind": null,
+                                "record_key": null,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[logins]": "0"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[logins]": "1",
+                    "filter[event][]": "updated"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[event][]": "logged_out"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "logged_out",
+                                "label": "Logged out",
+                                "record": null,
+                                "record_kind": null,
+                                "record_key": null,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

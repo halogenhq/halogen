@@ -30,23 +30,6 @@ function bulkDelete(array $selection, string $query = ''): TestResponse
     return from('/admin/posts?page=1')->json('POST', "/admin/posts/bulk-actions/delete{$query}", [...$selection, 'input' => []], ['Accept' => 'text/html', 'X-Inertia' => 'true']);
 }
 
-/** @return array<string, mixed> */
-function toasted(): array
-{
-    $toasts = Session::get('inertia.flash_data.toasts');
-    expect($toasts)->toBeArray()->toHaveCount(1);
-    Session::forget('inertia.flash_data');
-
-    /** @var array<string, mixed> */
-    return is_array($toasts) ? $toasts[0] : [];
-}
-
-/** @return list<string> */
-function keysOf(Post ...$posts): array
-{
-    return array_values(array_map(fn (Post $post): string => (string) $post->id, $posts));
-}
-
 it('offers the delete of the records that the policy lets go', function () {
     $post = article();
     actingAs(user('admin'));

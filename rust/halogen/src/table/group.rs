@@ -297,7 +297,9 @@ impl GroupSpec {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of groups for this model",
     label = "expected a tuple, array or `Vec` of groups bound to this table's model",
-    note = "write the groups as a tuple to mix column types: `(Group::new(Post::stage), Group::date(Post::created_at))`"
+    note = "write the groups as a tuple to mix column types: `(Group::new(Post::stage), \
+            Group::date(Post::created_at))`",
+    note = "for one group, write `[group]`"
 )]
 pub trait IntoGroups<M> {
     /// The groups, without the types of their columns.

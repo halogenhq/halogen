@@ -19,9 +19,9 @@ An icon picker lets your team choose an icon by looking at it. For example, each
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/icon-picker/1]{meta='title="src/admin/resources/categories.rs" preview="An open Icon picker with a search box above a grid of icons, where the headphones are chosen."'}
 
-::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/categories.go#forms/icon-picker/1]{meta='title="admin/categories.go"'}
+::include[../../go/examples/shop/docs/forms/slider/icon-picker/admin/resource.go#forms/icon-picker/1]{meta='title="admin/categories.go"'}
 
-::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/1]{meta='title="app/Admin/CategoryResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/IconPicker/CategoryResource.php#forms/icon-picker/1]{meta='title="app/Admin/CategoryResource.php"'}
 
 The picker offers every [Lucide](https://lucide.dev/icons/) icon. :rust[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:go[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:php[It doesn't offer the icons of an [icon set](../panels/appearance.md#icon-sets) that you added to the panel.] Your team may search by the words of an icon's name, such as "shopping bag".
 

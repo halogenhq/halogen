@@ -11,7 +11,6 @@ use Docs\Labels\OrderLinks;
 use Docs\Labels\WarehouseLinks;
 use Docs\Pages;
 use Docs\Policies\Reuse\ClearNotes;
-use Halogen\Action\NoInput;
 use Halogen\Panel;
 use Halogen\React\React;
 use Halogen\Schema\Status;
@@ -83,7 +82,7 @@ it('saves the price and the stock without the description', function () {
 it('empties the notes for whoever may edit the order', function () {
     $order = Order::query()->firstOrFail();
     $order->forceFill(['notes' => 'Ring twice.'])->save();
-    app(ClearNotes::class)->handle($order, new NoInput);
+    app(ClearNotes::class)->handle($order);
 
     expect($order->refresh()->notes)->toBeNull()->and((new ClearNotes)->ability())->toBe('update');
 });
@@ -110,7 +109,7 @@ it('links to the pages of an order', function () {
 });
 
 it('links to an order in the panel of the warehouse', function () {
-    ServesPanel::serve(Panel::make('warehouse')->path('warehouse')->renderer(React::class)->accessFor('view-panel')->resources([Pages\Reading\OrderResource::class]));
+    ServesPanel::serve(Panel::make('warehouse')->path('warehouse')->renderer(React::class)->accessFor('open-admin')->resources([Pages\Reading\OrderResource::class]));
     $order = Order::query()->firstOrFail();
 
     expect((new WarehouseLinks)->to($order))->toBe([

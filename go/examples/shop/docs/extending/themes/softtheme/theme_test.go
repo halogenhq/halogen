@@ -1,6 +1,5 @@
 package softtheme_test
 
-//#region extending/themes/9
 import (
 	"testing"
 
@@ -9,6 +8,8 @@ import (
 
 	"shop/docs/extending/themes/softtheme"
 )
+
+//#region extending/themes/9
 
 func TestTheThemeConforms(t *testing.T) {
 	halogentest.AssertThemeConforms(t, softtheme.New(), react.New())

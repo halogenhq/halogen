@@ -38,7 +38,7 @@
                         "toolName": "list-records",
                         "input": {
                             "resource": "comments",
-                            "read": "pending"
+                            "tab": "pending"
                         },
                         "dynamic": true,
                         "title": "Liệt kê bình luận"
@@ -49,7 +49,7 @@
                         "toolName": "list-records",
                         "input": {
                             "resource": "comments",
-                            "read": "spam"
+                            "tab": "spam"
                         },
                         "dynamic": true,
                         "title": "Liệt kê bình luận"
@@ -85,7 +85,7 @@
                             "action": "approve-selected",
                             "selection": {
                                 "all": true,
-                                "read": "pending"
+                                "tab": "pending"
                             }
                         },
                         "dynamic": true,
@@ -100,7 +100,7 @@
                             "action": "delete",
                             "selection": {
                                 "all": true,
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         },
                         "dynamic": true,
@@ -192,7 +192,7 @@
                         "toolName": "list-records",
                         "input": {
                             "resource": "comments",
-                            "read": "pending"
+                            "tab": "pending"
                         },
                         "dynamic": true,
                         "title": "Liệt kê bình luận"
@@ -203,7 +203,7 @@
                         "toolName": "list-records",
                         "input": {
                             "resource": "comments",
-                            "read": "spam"
+                            "tab": "spam"
                         },
                         "dynamic": true,
                         "title": "Liệt kê bình luận"
@@ -239,7 +239,7 @@
                             "action": "approve-selected",
                             "selection": {
                                 "all": true,
-                                "read": "pending"
+                                "tab": "pending"
                             }
                         },
                         "dynamic": true,
@@ -254,7 +254,7 @@
                             "action": "delete",
                             "selection": {
                                 "all": true,
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         },
                         "dynamic": true,

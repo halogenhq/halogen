@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
+use Docs\Forms\DateTimePicker\OrderResource;
 use Docs\Models\Pickup;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DatePicker;
@@ -22,11 +23,7 @@ $order = new Columns(Order::class);
 $pickup = new Columns(Pickup::class);
 
 return [
-    'forms/date-time-picker/1' => Form::make([
-        // #region forms/date-time-picker/1
-        DateTimePicker::make($order->shipped_at),
-        // #endregion forms/date-time-picker/1
-    ]),
+    'forms/date-time-picker/1' => (new OrderResource)->form($order),
     'forms/date-time-picker/3' => Form::make([
         // #region forms/date-time-picker/3
         DatePicker::make($customer->birthday)->helperText('The shop sends a coupon on the day.'),

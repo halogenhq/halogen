@@ -2,11 +2,11 @@
 
 namespace {{ namespace }};
 
-use Halogen\Dashboard;
+{{ imports }}
 
-class {{ class }} extends Dashboard
+{{ home }}class {{ class }} extends Dashboard
 {
-{{ slug }}    public function ability(): string
+    public function ability(): string
     {
         return '{{ ability }}';
     }

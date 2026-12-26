@@ -127,7 +127,7 @@ final class AbilityList
             ...($resource->resolveImporter() === null ? [] : ['import']),
             ...($this->panel->activityLog !== null && $resource->hasActivityLog() ? ['viewActivity'] : []),
             ...($this->panel->programs->keepAccess() && MemberRecord::isOf($resource, $this->panel) ? [MemberRecord::ABILITY] : []),
-            ...($this->panel->discussions !== null && $resource->hasDiscussions() ? ['discuss', 'moderateDiscussion'] : []),
+            ...($this->panel->collaboration->discussions !== null && $resource->hasDiscussions() ? ['discuss', 'moderateDiscussion'] : []),
         ] as $ability) {
             $this->addOptional($ability, $model);
         }

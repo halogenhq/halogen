@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'No CDN or browser keeps the answer for a script that a server doesn''t have, such as one of another release.'
+time: 2026-12-26T02:04:00.000000+07:00

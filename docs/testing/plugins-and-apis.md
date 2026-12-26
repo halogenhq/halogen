@@ -46,7 +46,7 @@ A plugin may need a panel with certain settings or tenants. Build that panel in 
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/suppliers_test.go#test-and-deploy/test-extensions/2]{meta='title="tests/suppliers_test.go"'}
 
-::include[../../php/examples/shop/docs/app/Testing/SuppliersPanelProvider.php#test-and-deploy/test-extensions/2]{meta='title="tests/SuppliersPanelProvider.php"'}
+::include[../../php/examples/shop/tests/SuppliersPanelProvider.php#test-and-deploy/test-extensions/2]{meta='title="tests/SuppliersPanelProvider.php"'}
 
 ::include[../../php/examples/shop/tests/Samples/SuppliersPanelTest.php#test-and-deploy/test-extensions/2]{meta='title="tests/Feature/SuppliersPanelTest.php"'}
 

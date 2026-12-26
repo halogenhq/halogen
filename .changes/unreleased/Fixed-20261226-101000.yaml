@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The PHP docs name the gate that `halogen:install` writes, `open-admin`.'
+time: 2026-12-26T10:10:00.000000+07:00

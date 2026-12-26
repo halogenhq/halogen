@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ConversationMessageMetadata extends WireObject
 {
     /** @param  list<SharedContextLabel>|Absent  $shared */

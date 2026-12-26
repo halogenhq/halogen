@@ -41,13 +41,13 @@ type summary struct {
 	value     reflect.Type
 }
 
-type summarizer[S any] struct {
-	self S
+type summarizer[Self any] struct {
+	self Self
 	s    summary
 }
 
 // Label heads the summary's value with label, rather than its kind's word.
-func (s *summarizer[S]) Label[T i18n.Words](label T) S {
+func (s *summarizer[Self]) Label[T i18n.Words](label T) Self {
 	s.s.label, s.s.labelKey = messages.WordsOf(label)
 
 	return s.self
@@ -56,7 +56,7 @@ func (s *summarizer[S]) Label[T i18n.Words](label T) S {
 // Locale writes the summary's value in the BCP 47 locale locale, such as
 // vi-VN, rather than in the column's or the panel's. The panel fails to
 // boot when locale isn't a BCP 47 language tag.
-func (s *summarizer[S]) Locale(locale string) S {
+func (s *summarizer[Self]) Locale(locale string) Self {
 	if err := localize.CheckTag(locale); err != nil {
 		s.s.problem = fmt.Errorf("the locale of the %s summary: %w", s.s.kind, err)
 	}
@@ -65,7 +65,7 @@ func (s *summarizer[S]) Locale(locale string) S {
 	return s.self
 }
 
-func (s *summarizer[S]) summary() summary {
+func (s *summarizer[Self]) summary() summary {
 	return s.s
 }
 

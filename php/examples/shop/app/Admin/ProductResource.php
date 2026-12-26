@@ -38,8 +38,6 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     // The letters and numbers of any alphabet, as the slug that follows the name writes them.
     private const string SLUG = '^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$';
 
@@ -58,12 +56,10 @@ final class ProductResource extends Resource
                 ->maxLength(255)
                 ->regex(self::SLUG)
                 ->unique(),
-            // #region forms/translatable-fields/field
             TextInput::make($product->summary)
                 ->translatable()
                 ->maxLength(160)
                 ->columnSpanFull(),
-            // #endregion forms/translatable-fields/field
             ToggleButtons::enum($product->status)
                 ->colors(ProductStatus::colors())
                 ->icons(ProductStatus::icons())
@@ -77,7 +73,7 @@ final class ProductResource extends Resource
             CustomField::related($product->input('reorder_below'), new ReorderPoints, 'StockAlertsReorderPoint')
                 ->label('Reorder below')
                 ->helperText("Units. Empty for the shop's threshold.")
-                ->rule('min:1')
+                ->rules(['min:1'])
                 ->visibleFor('create')
                 ->disabledWhen(field($product->status)->eq(ProductStatus::Archived)),
             // #endregion extending/build-a-plugin/reorder-point-field
@@ -109,7 +105,7 @@ final class ProductResource extends Resource
                 ->placeholder('No summary')
                 ->columnSpanFull(),
             // #endregion forms/translatable-fields/entry
-            TextEntry::make($product->status)->badge()->labels(ProductStatus::labels())->colors(ProductStatus::colors()),
+            TextEntry::enum($product->status)->badge()->colors(ProductStatus::colors()),
             TextEntry::relationship($product->category->name)->label('Category'),
             TextEntry::make($product->sku)->label('SKU')->copyable(),
             TextEntry::make($product->price)->money('USD'),
@@ -142,9 +138,8 @@ final class ProductResource extends Resource
                 ->label('Reorder below')
                 ->placeholder('Default')
                 ->visibleFor('create'),
-            TextColumn::make($product->status)
+            TextColumn::enum($product->status)
                 ->badge()
-                ->labels(ProductStatus::labels())
                 ->colors(ProductStatus::colors())
                 ->sortable(),
             IconColumn::boolean($product->featured),

@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -48,7 +49,7 @@ type MorphToSelect struct {
 // neither, and any other requires a record.
 func NewMorphToSelect[I any](relation *I, types ...*MorphToSelectType) *MorphToSelect {
 	m := &MorphToSelect{relation: relation, types: types, kind: &Select{}, record: &Select{searchable: true}}
-	m.self = m
+	m.self, m.site = m, callsite.Here()
 	m.kind.field, m.record.field = newField(m.kind, nil), newField(m.record, nil)
 	m.record.ColumnSpan(2)
 
@@ -177,7 +178,7 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 
 	what := fmt.Sprintf("the %s relationship's select", relation.Name)
 	shown, err := m.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, []Component{m.kind, m.record})
+	children, inputs, childErr := bindChildren(probe, shown, []Component{m.kind, m.record})
 	if err := errors.Join(err, childErr); err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -247,10 +248,20 @@ type MorphToSelectType struct {
 }
 
 // NewMorphToSelectType returns the type of the records of R, each shown by
-// its titleColumn, which the search looks in. Its label is R's morph name,
-// as in "Blog post" for blog_post, unless Label sets another.
-func NewMorphToSelectType[R any](titleColumn string) *MorphToSelectType {
-	return &MorphToSelectType{name: model.MorphName[R](), titleColumn: titleColumn, related: rows.ModelOf[R]()}
+// its column that title returns, which the search looks in:
+//
+//	form.NewMorphToSelectType(func(p *models.Post) *string { return &p.Title })
+//
+// Its label is R's morph name, as in "Blog post" for blog_post, unless Label
+// sets another.
+func NewMorphToSelectType[R, V any](title func(record *R) *V) *MorphToSelectType {
+	column, err := bind.ColumnBy(title)
+	t := &MorphToSelectType{name: model.MorphName[R](), titleColumn: column, related: rows.ModelOf[R]()}
+	if err != nil {
+		t.options.problems = append(t.options.problems, err)
+	}
+
+	return t
 }
 
 // Label sets the label that the user picks the type by.
@@ -260,18 +271,27 @@ func (t *MorphToSelectType) Label[T i18n.Words](label T) *MorphToSelectType {
 	return t
 }
 
-// QueryFunc narrows the records that the type offers, and that a write may
-// choose, as [Select.QueryFunc] does.
-func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *MorphToSelectType {
+// Scope keeps the records that the type offers, and that a write may choose,
+// to those that scope keeps, as [Select.Scope] does.
+func (t *MorphToSelectType) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) *MorphToSelectType {
+	t.options.Scope(scope)
+
+	return t
+}
+
+// QueryFunc narrows the records as Scope does, for the request on ctx and
+// its user, as [Select.QueryFunc] does.
+func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *MorphToSelectType {
 	t.options.QueryFunc(narrow)
 
 	return t
 }
 
-// SearchableColumns searches the model's columns as the user types, in
-// place of the title column.
-func (t *MorphToSelectType) SearchableColumns(columns ...string) *MorphToSelectType {
-	t.options.SearchableColumns(columns...)
+// SearchableColumns searches the model's columns that columns returns
+// pointers to as the user types, in place of the title column, as
+// [Select.SearchableColumns] does.
+func (t *MorphToSelectType) SearchableColumns[R any](columns func(record *R) []any) *MorphToSelectType {
+	t.options.SearchableColumns(columns)
 
 	return t
 }
@@ -357,10 +377,6 @@ func (t *MorphToSelectType) bind(probe *bind.Probe, relation bind.Relation, key 
 	if err != nil {
 		return bind.MorphType{}, err
 	}
-	bound := bind.MorphType{Name: t.name, Related: of, Records: records, Modals: t.modals}
-	if t.options.narrow != nil {
-		bound.NarrowsFor = t.options.narrow.user
-	}
 
-	return bound, nil
+	return bind.MorphType{Name: t.name, Related: of, Records: records, NarrowsFor: t.options.narrowed.User(), Modals: t.modals}, nil
 }

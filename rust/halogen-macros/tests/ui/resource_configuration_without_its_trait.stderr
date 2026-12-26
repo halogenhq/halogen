@@ -1,0 +1,112 @@
+error[E0277]: `Placement` isn't the configuration of a resource
+  --> tests/ui/resource_configuration_without_its_trait.rs:16:72
+   |
+16 | #[halogen::resource(model = Post, policy = PostPolicy, configuration = Placement)]
+   |                                                                        ^^^^^^^^^ no `impl halogen::ResourceConfiguration` for this type
+   |
+help: the trait `ResourceConfiguration` is not implemented for `Placement`
+  --> tests/ui/resource_configuration_without_its_trait.rs:13:1
+   |
+13 | pub struct Placement;
+   | ^^^^^^^^^^^^^^^^^^^^
+   = note: derive `Default` for `Placement` and add an empty `impl halogen::ResourceConfiguration` block, whose methods are optional
+help: the following other types implement trait `ResourceConfiguration`
+  --> $WORKSPACE/halogen/src/resource/configuration.rs
+   |
+   | impl ResourceConfiguration for () {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+   |
+  ::: $WORKSPACE/halogen/src/placement.rs
+   |
+   | impl ResourceConfiguration for Placement {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `halogen::Placement`
+note: required by a bound in `halogen::ResourceHooks::Configuration`
+  --> $WORKSPACE/halogen/src/hooks.rs
+   |
+   | pub trait ResourceHooks: ModelResource + Sized {
+...
+   |     type Configuration: ResourceConfiguration;
+   |                         ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ResourceHooks::Configuration`
+
+error[E0277]: `Placement` isn't the configuration of a resource
+  --> tests/ui/resource_configuration_without_its_trait.rs:16:1
+   |
+16 | #[halogen::resource(model = Post, policy = PostPolicy, configuration = Placement)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no `impl halogen::ResourceConfiguration` for this type
+   |
+help: the trait `ResourceConfiguration` is not implemented for `Placement`
+  --> tests/ui/resource_configuration_without_its_trait.rs:13:1
+   |
+13 | pub struct Placement;
+   | ^^^^^^^^^^^^^^^^^^^^
+   = note: derive `Default` for `Placement` and add an empty `impl halogen::ResourceConfiguration` block, whose methods are optional
+help: the following other types implement trait `ResourceConfiguration`
+  --> $WORKSPACE/halogen/src/resource/configuration.rs
+   |
+   | impl ResourceConfiguration for () {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+   |
+  ::: $WORKSPACE/halogen/src/placement.rs
+   |
+   | impl ResourceConfiguration for Placement {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `halogen::Placement`
+note: required by a bound in `halogen::macro_support::configured_labels`
+  --> $WORKSPACE/halogen/src/resource/configuration.rs
+   |
+   | pub fn configured_labels(
+   |     labels: Labels,
+   |     configuration: &impl ResourceConfiguration,
+   |                          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `configured_labels`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Placement` isn't the configuration of a resource
+  --> tests/ui/resource_configuration_without_its_trait.rs:16:72
+   |
+16 | #[halogen::resource(model = Post, policy = PostPolicy, configuration = Placement)]
+   |                                                                        ^^^^^^^^^ no `impl halogen::ResourceConfiguration` for this type
+   |
+help: the trait `ResourceConfiguration` is not implemented for `Placement`
+  --> tests/ui/resource_configuration_without_its_trait.rs:13:1
+   |
+13 | pub struct Placement;
+   | ^^^^^^^^^^^^^^^^^^^^
+   = note: derive `Default` for `Placement` and add an empty `impl halogen::ResourceConfiguration` block, whose methods are optional
+help: the following other types implement trait `ResourceConfiguration`
+  --> $WORKSPACE/halogen/src/resource/configuration.rs
+   |
+   | impl ResourceConfiguration for () {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+   |
+  ::: $WORKSPACE/halogen/src/placement.rs
+   |
+   | impl ResourceConfiguration for Placement {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `halogen::Placement`
+note: required by a bound in `is_configuration`
+  --> tests/ui/resource_configuration_without_its_trait.rs:16:72
+   |
+16 | #[halogen::resource(model = Post, policy = PostPolicy, configuration = Placement)]
+   |                                                                        ^^^^^^^^^ required by this bound in `is_configuration`
+
+error[E0277]: `Placement` isn't the configuration of a resource
+  --> tests/ui/resource_configuration_without_its_trait.rs:16:1
+   |
+16 | #[halogen::resource(model = Post, policy = PostPolicy, configuration = Placement)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no `impl halogen::ResourceConfiguration` for this type
+   |
+help: the trait `ResourceConfiguration` is not implemented for `Placement`
+  --> tests/ui/resource_configuration_without_its_trait.rs:13:1
+   |
+13 | pub struct Placement;
+   | ^^^^^^^^^^^^^^^^^^^^
+   = note: derive `Default` for `Placement` and add an empty `impl halogen::ResourceConfiguration` block, whose methods are optional
+help: the following other types implement trait `ResourceConfiguration`
+  --> $WORKSPACE/halogen/src/resource/configuration.rs
+   |
+   | impl ResourceConfiguration for () {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+   |
+  ::: $WORKSPACE/halogen/src/placement.rs
+   |
+   | impl ResourceConfiguration for Placement {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `halogen::Placement`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)

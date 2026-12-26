@@ -16,7 +16,9 @@ use Docs\Integrations\Assistant\Snippets;
 use Halogen\Assistant\Assistant;
 use Halogen\Panel;
 use Halogen\Schema\MessageStatus;
+use Halogen\Screens\StoredScreen;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Ai;
 use Tests\ServesPanel;
@@ -88,6 +90,21 @@ it('lets the admins share a screen', function () {
 
     ServesPanel::signIn(Role::Staff);
     expect(get('/admin/screens')->assertOk()->inertiaProps('panel.assistant.canShareScreens'))->not->toBeTrue();
+});
+
+it('opens a screen saved in 0.7 with its tab after the migration', function () {
+    ServesPanel::serve(Snippets::screens(serving()));
+    $owner = member(Role::Staff);
+    $screen = StoredScreen::query()->create(['panel' => 'admin', 'user_id' => $owner->id, 'title' => 'Today', 'shared' => false, 'pinned' => false, 'screen' => ['title' => 'Today', 'parts' => [
+        ['type' => 'table', 'resource' => 'orders', 'read' => 'pending'],
+        ['type' => 'stats', 'stats' => [['label' => 'To restock', 'resource' => 'products', 'read' => 'low-stock', 'aggregate' => 'count']]],
+    ]]]);
+
+    Artisan::call('migrate', ['--path' => dirname(__DIR__).'/docs/database/samples/2026_12_26_090000_name_tabs_and_lenses_apart.php', '--realpath' => true]);
+
+    ServesPanel::signIn(Role::Staff);
+    expect($screen->refresh()->screen)->toHaveKey('parts.0.tab', 'pending')->toHaveKey('parts.1.stats.0.lens', 'low-stock')
+        ->and(get("/admin/screens/{$screen->id}")->assertOk()->inertiaProps('view.parts.0.listUrl'))->toEndWith('/admin/orders?tab=pending');
 });
 
 it('asks the gateway for a model', function () {

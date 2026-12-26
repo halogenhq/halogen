@@ -1,8 +1,9 @@
 import type { FieldBase, FieldProps } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { act, render } from '@testing-library/react';
-import { useState, type ReactElement } from 'react';
+import { useState, type ComponentType, type ReactElement } from 'react';
 import { vi } from 'vitest';
+import { FieldFrame } from '@/components/fields/field-frame';
 
 export const base: FieldBase = { name: 'title', label: 'Title', required: false };
 
@@ -15,6 +16,21 @@ export const options = [
 ];
 
 export type Contract = Omit<FieldProps<unknown>, 'component'>;
+
+// A control as a form draws it, within its field's frame.
+export function framed<Props extends FieldProps<FieldBase>>(
+    Control: ComponentType<Props>,
+    frame: { group?: boolean; labelInside?: boolean } = {},
+) {
+    return function Framed(props: Props) {
+        const { component, id, value, error, disabled } = props;
+        return (
+            <FieldFrame {...frame} component={component} id={id} value={value} error={error} disabled={disabled}>
+                <Control {...props} />
+            </FieldFrame>
+        );
+    };
+}
 
 // Holds the value in state, as the form store does. `onChange` records what the field writes, and `set` writes a value
 // from elsewhere, as a reset does.

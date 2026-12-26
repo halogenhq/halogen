@@ -1,0 +1,279 @@
+error[E0277]: `support::Category` can't be the user of a panel
+  --> tests/ui/panel_part_without_its_trait.rs:11:13
+   |
+11 |     let _ = Panel::new(any_user::<Category>);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a panel's user implements `laravel::auth::Authenticatable` and `serde::Serialize`
+   |
+help: the trait `halogen::PanelUser` is not implemented for `support::Category`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Category {
+   | ^^^^^^^^^^^^^^^^^^^
+   = note: write `support::Category` with `#[model]` and `#[derive(laravel::auth::Authenticatable)]`, or implement both traits
+note: required by a bound in `halogen::Panel::<U>::new`
+  --> $WORKSPACE/halogen/src/panel/mod.rs
+   |
+   | impl<U: PanelUser> Panel<U> {
+   |         ^^^^^^^^^ required by this bound in `Panel::<U>::new`
+...
+   |     pub fn new<F, M>(access: F) -> Self
+   |
+
+error[E0277]: `Write` isn't the ID of a panel
+  --> tests/ui/panel_part_without_its_trait.rs:12:26
+   |
+12 |     let _ = panel().id::<Write>();
+   |                     --   ^^^^^ no `impl halogen::PanelId` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `PanelId` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::PanelId` for `Write` with its `ID`, such as `const ID: &'static str = "portal"`
+help: the trait `PanelId` is implemented for `Admin`
+  --> $WORKSPACE/halogen/src/panel_id.rs
+   |
+   | impl PanelId for Admin {
+   | ^^^^^^^^^^^^^^^^^^^^^^
+   = note: there's an inherent method on `AnyPanel<support::User>` of the same name, which can be auto-dereferenced from `&AnyPanel<U>`
+note: required by a bound in `halogen::panel::identity::<impl halogen::Panel<U, I>>::id`
+  --> $WORKSPACE/halogen/src/panel/identity.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn id<W: PanelId>(self) -> Panel<U, W> {
+   |                  ^^^^^^^ required by this bound in `halogen::panel::identity::<impl Panel<U, I>>::id`
+help: to access the inherent method on `AnyPanel<support::User>`, use the fully-qualified path
+   |
+12 -     let _ = panel().id::<Write>();
+12 +     let _ = AnyPanel::id(&panel());
+   |
+
+error[E0277]: `Write` isn't a login page
+  --> tests/ui/panel_part_without_its_trait.rs:13:29
+   |
+13 |     let _ = panel().login::<Write>();
+   |                     -----   ^^^^^ no `impl halogen::accounts::Login` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `Login` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::accounts::Login` for `Write` with the panel's `User` and the form's `Input`
+help: the trait `Login` is implemented for `PanelLogin<U>`
+  --> $WORKSPACE/halogen/src/accounts/pages.rs
+   |
+   | impl<U: PanelUser> Login for PanelLogin<U> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::panel::auth::<impl halogen::Panel<U, I>>::login`
+  --> $WORKSPACE/halogen/src/panel/auth.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn login<P: Login<User = U>>(mut self) -> Self {
+   |                     ^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::auth::<impl Panel<U, I>>::login`
+
+error[E0277]: `Write` isn't a theme
+  --> tests/ui/panel_part_without_its_trait.rs:14:36
+   |
+14 |     let _ = panel().theme_preset::<Write>();
+   |                     ------------   ^^^^^ no `impl halogen::Theme` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `Theme` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::Theme` for `Write` with its `ID`, `CONTRACT` and `ASSETS`
+note: required by a bound in `halogen::panel::branding::<impl halogen::Panel<U, I>>::theme_preset`
+  --> $WORKSPACE/halogen/src/panel/branding/mod.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn theme_preset<T: crate::Theme>(mut self) -> Self {
+   |                            ^^^^^^^^^^^^ required by this bound in `halogen::panel::branding::<impl Panel<U, I>>::theme_preset`
+
+error[E0277]: `Write` isn't an icon set
+  --> tests/ui/panel_part_without_its_trait.rs:15:32
+   |
+15 |     let _ = panel().icon_set::<Write>();
+   |                     --------   ^^^^^ no `impl halogen::IconSet` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `IconSet` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::IconSet` for `Write` with its `ID` and `DRAWINGS`
+note: required by a bound in `halogen::panel::branding::<impl halogen::Panel<U, I>>::icon_set`
+  --> $WORKSPACE/halogen/src/panel/branding/mod.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn icon_set<S: crate::IconSet>(mut self) -> Self {
+   |                        ^^^^^^^^^^^^^^ required by this bound in `halogen::panel::branding::<impl Panel<U, I>>::icon_set`
+
+error[E0277]: `Post` can't be the tenant of a panel
+  --> tests/ui/panel_part_without_its_trait.rs:16:30
+   |
+16 |     let _ = panel().tenant::<Post>();
+   |                     ------   ^^^^ no `impl halogen::Tenant` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `Tenant` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: implement `halogen::Tenant` for `Post`, a `#[model]`, with the `name` that the tenant menu shows
+note: required by a bound in `halogen::panel::tenants::<impl halogen::Panel<U, I>>::tenant`
+  --> $WORKSPACE/halogen/src/panel/tenants.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn tenant<T: Tenant>(mut self) -> Self
+   |                      ^^^^^^ required by this bound in `halogen::panel::tenants::<impl Panel<U, I>>::tenant`
+
+error[E0277]: `support::User` doesn't tell which `Post` tenants it belongs to
+  --> tests/ui/panel_part_without_its_trait.rs:16:21
+   |
+16 |     let _ = panel().tenant::<Post>();
+   |                     ^^^^^^ no `impl halogen::HasTenants<Post>` for this type
+   |
+help: the trait `HasTenants<Post>` is not implemented for `support::User`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+   = note: implement `halogen::HasTenants<Post>` for `support::User` with `tenants` and `can_access_tenant`
+note: required by a bound in `halogen::panel::tenants::<impl halogen::Panel<U, I>>::tenant`
+  --> $WORKSPACE/halogen/src/panel/tenants.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn tenant<T: Tenant>(mut self) -> Self
+   |     where
+   |         U: HasTenants<T>,
+   |            ^^^^^^^^^^^^^ required by this bound in `halogen::panel::tenants::<impl Panel<U, I>>::tenant`
+
+error[E0277]: `Post` can't be the tenant of a panel
+  --> tests/ui/panel_part_without_its_trait.rs:17:47
+   |
+17 |     let _ = panel().tenant_billing_provider::<Post, _>(Write);
+   |                     -----------------------   ^^^^ no `impl halogen::Tenant` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `Tenant` is not implemented for `Post`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+   = note: implement `halogen::Tenant` for `Post`, a `#[model]`, with the `name` that the tenant menu shows
+note: required by a bound in `halogen::panel::tenants::<impl halogen::Panel<U, I>>::tenant_billing_provider`
+  --> $WORKSPACE/halogen/src/panel/tenants.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn tenant_billing_provider<T: Tenant, B: tenancy::BillingProvider<T>>(mut self, provider: B) -> Self {
+   |                                       ^^^^^^ required by this bound in `halogen::panel::tenants::<impl Panel<U, I>>::tenant_billing_provider`
+
+error[E0277]: `Write` doesn't bill the tenants of `Post`
+  --> tests/ui/panel_part_without_its_trait.rs:17:53
+   |
+17 |     let _ = panel().tenant_billing_provider::<Post, _>(Write);
+   |                     -----------------------         ^ no `impl halogen::BillingProvider<Post>` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `BillingProvider<Post>` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::BillingProvider<Post>` for `Write` with `billing` and `is_subscribed`
+note: required by a bound in `halogen::panel::tenants::<impl halogen::Panel<U, I>>::tenant_billing_provider`
+  --> $WORKSPACE/halogen/src/panel/tenants.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn tenant_billing_provider<T: Tenant, B: tenancy::BillingProvider<T>>(mut self, provider: B) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::tenants::<impl Panel<U, I>>::tenant_billing_provider`
+
+error[E0277]: `Write` isn't a translation driver
+  --> tests/ui/panel_part_without_its_trait.rs:18:40
+   |
+18 |     let _ = panel().translation_driver(Write);
+   |                     ------------------ ^^^^^ no `impl halogen::form::TranslationDriver` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `TranslationDriver` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::form::TranslationDriver` for `Write`, or pass the driver of a translations plugin
+help: the trait `TranslationDriver` is implemented for `FakeTranslations`
+  --> $WORKSPACE/halogen/src/testing/translations.rs
+   |
+   | impl TranslationDriver for FakeTranslations {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::panel::locale::<impl halogen::Panel<U, I>>::translation_driver`
+  --> $WORKSPACE/halogen/src/panel/locale.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn translation_driver(mut self, driver: impl TranslationDriver) -> Self {
+   |                                                      ^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::locale::<impl Panel<U, I>>::translation_driver`
+
+error[E0277]: `Write` isn't a provider of the global search for a `support::User`
+  --> tests/ui/panel_part_without_its_trait.rs:19:44
+   |
+19 |     let _ = panel().global_search_provider(Write);
+   |                     ---------------------- ^^^^^ no `impl halogen::global_search::GlobalSearchProvider<support::User>` for this type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `GlobalSearchProvider<support::User>` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::global_search::GlobalSearchProvider<support::User>` for `Write` with `id`, `label` and `results`
+help: the trait `GlobalSearchProvider<U>` is implemented for `FakeGlobalSearchProvider`
+  --> $WORKSPACE/halogen/src/testing/global_search.rs
+   |
+   | impl<U: Send + Sync + 'static> GlobalSearchProvider<U> for FakeGlobalSearchProvider {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::panel::features::<impl halogen::Panel<U, I>>::global_search_provider`
+  --> $WORKSPACE/halogen/src/panel/features.rs
+   |
+   | impl<U: PanelUser, I: PanelId> Panel<U, I> {
+...
+   |     pub fn global_search_provider(mut self, provider: impl GlobalSearchProvider<U>) -> Self {
+   |                                                            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `halogen::panel::features::<impl Panel<U, I>>::global_search_provider`
+
+error[E0277]: `Write` isn't the component of a render hook
+  --> tests/ui/panel_part_without_its_trait.rs:20:21
+   |
+20 |     let _ = panel().render_hook::<Write>(RenderHook::PageHeaderHeadingAfter, ());
+   |                     ^^^^^^^^^^^ no `impl halogen::HookComponent` for this type
+   |
+help: the trait `HookComponent` is not implemented for `Write`
+  --> tests/ui/panel_part_without_its_trait.rs:6:1
+   |
+ 6 | pub struct Write;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::HookComponent` for `Write` with the `COMPONENT` that your asset module registers and its `Props`

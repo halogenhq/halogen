@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\ShippingRatesPage;
 use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Category;
@@ -12,7 +13,6 @@ use Docs\Tables\Calendar;
 use Docs\Tables\ClientSide;
 use Docs\Tables\Editable;
 use Docs\Tables\EmptyList;
-use Docs\Tables\Rates;
 use Docs\Tables\Reordering;
 use Docs\Tables\Tabs;
 use Docs\Tables\Views;
@@ -98,7 +98,7 @@ it("sorts and pages the carrier's rates", function () {
         ['service' => 'Ground', 'price' => '9', 'days' => 5],
         ['service' => 'Economy', 'price' => '9', 'days' => 8],
     ])]);
-    ServesPanel::serve(ServesPanel::panel()->pages([Rates\ShippingRatesPage::class]));
+    ServesPanel::serve(ServesPanel::panel()->pages([ShippingRatesPage::class]));
     ServesPanel::signIn(Role::Staff);
     $rates = fn (string $query): mixed => data_get(decoded(get("/admin/shipping-rates?{$query}")->assertOk()->inertiaProps('table')), 'records');
 

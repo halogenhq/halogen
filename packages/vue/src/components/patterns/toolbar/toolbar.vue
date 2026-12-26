@@ -31,7 +31,7 @@ const {
     label?: string;
     // The "More" button's: a small ghost one where the row's controls are, as in the selection bar, and a page's own.
     size?: 'sm' | 'default' | 'lg';
-    // Keeps every item in the "More" menu, whatever the row's room.
+    // Keeps several items in the "More" menu, whatever the row's room. A lone one stands by itself while it fits.
     isFolded?: boolean;
     class?: HTMLAttributes['class'];
 }>();
@@ -47,7 +47,7 @@ const slots = defineSlots<{
 const t = useTranslator();
 const row = useTemplateRef('row');
 const fitting = ref(items.length);
-const shown = computed(() => (isFolded ? 0 : fitting.value));
+const shown = computed(() => (isFolded && (items.length > 1 || !!slots.menuEnd) ? 0 : fitting.value));
 const overflow = computed(() => items.slice(shown.value));
 
 let observer: ResizeObserver | undefined;

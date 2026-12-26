@@ -34,7 +34,7 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 			return form.New(
 				days(f),
 				form.NewSelect(&f.CategoryID).
-					Relationship(&f.Category, "name").
+					Relationship(&f.Category, &f.Category.Name).
 					Label("Section").
 					Placeholder("Every section").
 					VisibleFor(policies.ViewAnyCategories),

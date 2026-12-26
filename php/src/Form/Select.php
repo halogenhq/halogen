@@ -31,7 +31,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 {
     /** @use OffersRecords<TRelated> */
     use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral {
-        TakesOptions::rules as private optionRules;
+        TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOption;
     }
 
@@ -472,7 +472,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return match (true) {
             $this->isLink => $this->listRules(),
@@ -526,7 +526,11 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
         return match (true) {
             $this->isRelationship() => $problems,
-            $this->findsOptions() => [...$problems, ...$this->finderProblems()],
+            $this->findsOptions() => [
+                ...$problems,
+                ...($this->icons === [] || $this->options !== null ? [] : ['finds its options on each request, and `icons()` draws those of fixed ones: drop it.']),
+                ...$this->finderProblems(),
+            ],
             default => [...$problems, ...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...($this->codes?->problems() ?? [])],
         };
     }

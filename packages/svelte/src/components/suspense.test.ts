@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { followVersion } from '@halogenhq/core';
 import { screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -34,7 +35,7 @@ it('draws a part whose code has loaded at once', async () => {
 });
 
 it("shows a notice in the place of a part whose code didn't load, which loads it again", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
     const load = vi.fn<() => Promise<{ default: typeof Name }>>();
     load.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ default: Name });
     const { container } = render(Lazy, { Part: lazyPart(load, 'Name') });
@@ -43,4 +44,19 @@ it("shows a notice in the place of a part whose code didn't load, which loads it
     retry.click();
     await vi.waitFor(() => expect(text(container)).toBe('Name'));
     expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('offers to reload once the server has updated the panel', async () => {
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
+    const stop = followVersion(vi.fn());
+    render(Lazy, { Part: lazyPart(() => Promise.reject<{ default: typeof Name }>(new Error('404')), 'Name') });
+    await screen.findByRole('button', { name: 'Try again' });
+    // As Inertia tells of a server that runs another version of the panel.
+    const detail = { url: new URL(window.location.href), versionChange: true };
+    document.dispatchEvent(new CustomEvent('inertia:location', { detail, cancelable: true }));
+    await tick();
+    expect(screen.getByRole('alert').textContent).toMatch(/The panel was updated\s*Reload the page to go on\./);
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    stop();
 });

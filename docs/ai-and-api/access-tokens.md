@@ -22,7 +22,7 @@ An access token lets a script or an AI app work as one of your users, without th
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
 
-::include[../../go/examples/shop/docs/integrations/access/admin/panel.go#integrations/access/1]{meta='title="admin/panel.go"'}
+::include[../../go/examples/shop/docs/integrations/access/admin/access_tokens.go#integrations/access/1]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
@@ -63,7 +63,7 @@ You get the models and their migrations. Run `laravel migrate`, then pass the to
 :::
 
 :::go
-You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
+You get the migrations. Run `laravel migrate`, then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
 :::
 
 ::include[../../rust/examples/shop/src/models/access_token.rs#integrations/access/2]{meta='title="src/models/access_token.rs"'}

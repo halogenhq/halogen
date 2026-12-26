@@ -18,7 +18,7 @@
 >
     {#each tabs as tab (tab.name)}
         <TabsTrigger
-            class="h-18 w-full flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75 after:bg-ring"
+            class="h-18 w-full flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75"
             value={tab.name}
             data-halogen-tab={tab.name}
         >

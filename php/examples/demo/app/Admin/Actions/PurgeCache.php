@@ -6,7 +6,6 @@ namespace App\Admin\Actions;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Icon;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +32,7 @@ final class PurgeCache extends PageAction
             ->authorizationTooltip();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         Cache::add(self::GENERATION, 0, now()->addYear());
         Cache::increment(self::GENERATION);

@@ -6,12 +6,12 @@
     import type { Location, MapPickerProps } from '../../../schemas/map-picker.schema';
 
     let {
-        component,
+        props,
         value,
         onChange,
         onBlur,
-        id,
-        ariaDescribedBy,
+        controlId,
+        describedBy,
         error,
         disabled,
     }: CustomFieldProps<MapPickerProps, Location> = $props();
@@ -37,8 +37,8 @@
     let text = $state.raw(untrack(() => coordinates(value)));
     const isEmpty = $derived(text.lat.trim() === '' && text.lng.trim() === '');
     const inputs = $derived([
-        { key: 'lat', short: component.props.lat, label: component.props.latitude, id },
-        { key: 'lng', short: component.props.lng, label: component.props.longitude, id: `${id}-lng` },
+        { key: 'lat', short: props.lat, label: props.latitude, id: controlId },
+        { key: 'lng', short: props.lng, label: props.longitude, id: `${controlId}-lng` },
     ] as const);
 
     function write(key: keyof Location, entered: string) {
@@ -66,7 +66,7 @@
     let view = $state.raw<{ map: LeafletMap; marker: CircleMarker }>();
 
     onMount(() => {
-        const { center, zoom } = component.props;
+        const { center, zoom } = props;
         const map = leafletMap(container, { center: placed ?? center, zoom, zoomControl: false });
         tileLayer(TILES, { attribution: CREDIT, maxZoom: 19 }).addTo(map);
         const marker = circleMarker(placed ?? center, {
@@ -105,7 +105,7 @@
     });
 
     function useCenter() {
-        const { center, zoom } = component.props;
+        const { center, zoom } = props;
         onChange({ lat: center[0], lng: center[1] });
         view?.map.setView(center, zoom);
     }
@@ -116,7 +116,7 @@
     <div
         bind:this={container}
         role="region"
-        aria-label={component.props.map}
+        aria-label={props.map}
         class="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
     ></div>
     <div class="grid gap-3 @md:grid-cols-2">
@@ -130,7 +130,7 @@
                     type="number"
                     step="any"
                     aria-label={input.label}
-                    aria-describedby={ariaDescribedBy}
+                    aria-describedby={describedBy}
                     aria-invalid={!!error || (!isEmpty && degrees(text[input.key]) === null)}
                     bind:value={() => text[input.key], (entered) => write(input.key, entered ?? '')}
                     {disabled}
@@ -145,7 +145,7 @@
             {disabled}
             onclick={useCenter}
         >
-            {component.props.useCenter}
+            {props.useCenter}
         </Button>
     </div>
 </div>

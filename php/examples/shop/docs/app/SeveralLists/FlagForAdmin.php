@@ -10,7 +10,6 @@ use App\Models\User;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Notification;
 use Halogen\Schema\Icon;
 use Illuminate\Database\Eloquent\Model;
@@ -23,8 +22,6 @@ use Illuminate\Support\Facades\Auth;
  */
 final class FlagForAdmin extends Action
 {
-    protected string $model = Model::class;
-
     public function ability(): string
     {
         return 'view';
@@ -35,7 +32,7 @@ final class FlagForAdmin extends Action
         return $action->label('Flag for an admin')->icon(Icon::Flag);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Model $record): ActionResult
     {
         self::flag($record);
 

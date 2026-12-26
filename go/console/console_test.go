@@ -65,8 +65,8 @@ func TestTheModelsAreReadAsLaravelForGoMapsThem(t *testing.T) {
 	if author.relation != "belongs_to" || author.foreignKey != "author_id" || author.goType != "Author" || editor.foreignKey != "editor_ref" {
 		t.Errorf("the relationships are %+v and %+v", author, editor)
 	}
-	if titleColumn(read["Author"]) != "name" {
-		t.Errorf("the author's title is %q", titleColumn(read["Author"]))
+	if title, _ := read["Author"].titleField(); title.name != "Name" {
+		t.Errorf("the author's title is %q", title.name)
 	}
 }
 
@@ -114,6 +114,7 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 		"Module":   "app",
 		"Model":    "Post",
 		"Function": "Posts",
+		"Var":      "post",
 		"Label":    "post",
 		"Fields":   []string{"form.NewTextInput(&p.Title).Required()"},
 		"Columns":  []string{"table.NewTextColumn(&p.Title).Searchable().Sortable()"},
@@ -122,7 +123,7 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A resource boots only with every ability its pages need.
-	for _, want := range []string{"func Posts() *Resource[models.Post] {", "return panels.NewResource[models.Post]().", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
+	for _, want := range []string{"func Posts() *Resource[models.Post] {", "return panels.NewResource[models.Post]().", "Form(postForm).\n\t\tTable(postTable)\n}", "func postForm(p *models.Post) *form.Form {", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
 		}
@@ -306,7 +307,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	out := generate(read, read["Ship"], tableOf(read["Ship"], map[string]string{"sails_at": "time(0) without time zone"}), "p", "")
 
 	if want := []string{
-		`form.NewSelect(&p.PortID).Relationship(&p.Port, "name").Searchable().Required()`,
+		`form.NewSelect(&p.PortID).Relationship(&p.Port, &p.Port.Name).Searchable().Required()`,
 		"form.NewSelect(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit).Required()",
 		`form.NewSelect(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
 		"form.NewCheckboxList(&p.Statuses).EnumOptions(models.StatusDraft, models.StatusInTransit)",
@@ -339,7 +340,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 		t.Errorf("the table's columns are\n%s", strings.Join(out.columns, "\n"))
 	}
 	if want := []string{
-		`table.NewRelationshipSelectFilter(&p.Port, "name").Searchable()`,
+		`table.NewRelationshipSelectFilter(&p.Port, &p.Port.Name).Searchable()`,
 		"table.NewSelectFilter(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit)",
 		`table.NewSelectFilter(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
 		"table.NewTernaryFilter(&p.Docked)",

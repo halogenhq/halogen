@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -207,7 +208,7 @@ func (p *panel) bindAdditions(booted map[*resource]bool) []error {
 			}
 		}
 		if err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's ResourcesFunc on its %s resource: %w", p.id, resource.Labels().Slug, err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's ResourcesFunc on its %s resource", p.id, resource.Labels().Slug), err))
 		}
 	}
 

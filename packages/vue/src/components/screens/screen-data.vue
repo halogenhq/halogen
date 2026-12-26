@@ -39,7 +39,7 @@ const widgetOf = () => ({ name: `part-${index}`, component: part.component ?? ''
     <HostComponent
         v-else-if="data.type === 'widget'"
         :name="part.component ?? ''"
-        :props="{ widget: widgetOf(), data: data.data }"
+        :props="{ widget: widgetOf(), props: data.data }"
     >
         <template #fallback><slot name="fallback" /></template>
     </HostComponent>

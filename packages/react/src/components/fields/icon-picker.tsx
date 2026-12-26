@@ -1,22 +1,13 @@
-import {
-    errorId,
-    type FieldProps,
-    type Icon as IconName,
-    iconLabel,
-    type IconOptions,
-    type IconPicker,
-} from '@halogenhq/core';
+import { type FieldProps, type Icon as IconName, iconLabel, type IconOptions, type IconPicker } from '@halogenhq/core';
 import { iconGrid } from '@halogenhq/core/icon-grid';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { ChevronDownIcon, SearchIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ClearButton } from '@/components/fields/select-parts';
 import { Icon } from '@/components/icon';
 import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { SelectButton } from '@/components/patterns/select';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
@@ -52,8 +43,7 @@ export function IconPickerField({
     const clearable = nullable && !required && chosen !== null && !disabled;
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <div className="relative">
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger
@@ -104,9 +94,7 @@ export function IconPickerField({
                     />
                 )}
             </div>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

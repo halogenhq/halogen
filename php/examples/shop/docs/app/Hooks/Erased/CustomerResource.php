@@ -18,8 +18,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Customer> */
 final class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function recordTitle(Columns $customer): Column
     {
         return $customer->name;
@@ -39,6 +37,7 @@ final class CustomerResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function deleteRecord(Model $customer): bool
     {
         return $customer->forceFill([

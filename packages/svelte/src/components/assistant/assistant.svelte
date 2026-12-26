@@ -6,7 +6,7 @@
     // what the user sends or answers brings it back there. A run and its finished answer are announced once, never each
     // word, and the state line under the last message says that a proposal waits, so the thread's own log says nothing.
     // While the run works, a line at the answer's place says so, until the answer shows its own progress. New conversation
-    // sits in the side panel's header, in `tools`. A button that sends, or that clears the conversation, leaves the page as
+    // and the user's earlier ones sit in the side panel's header, in `tools`. A button that sends, or that clears the conversation, leaves the page as
     // it acts, so the composer takes the focus.
     let {
         tools,

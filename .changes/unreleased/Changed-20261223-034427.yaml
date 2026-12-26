@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A resource that you generate has a checkbox for a boolean column instead of a switch. Your existing resources don''t change.'
-time: 2026-12-23T03:44:27.577976+07:00

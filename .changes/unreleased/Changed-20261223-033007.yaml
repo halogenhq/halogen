@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The toast after a delete, a restore or an undone change names the record, such as "Comment deleted" above the comment''s title. If you reworded `resources.deleted`, `resources.restored` or `resources.force_deleted`, use the same names under `resources.notifications`.'
-time: 2026-12-23T03:30:04.592263+07:00

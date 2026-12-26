@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A field shows its label, its help and its error at once, and stays in place while the code of its control loads. The calendar keeps the height of its weeks, and the filters of a dashboard load with the page.'
+time: 2026-12-26T02:05:00.000000+07:00

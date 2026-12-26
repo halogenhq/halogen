@@ -1,0 +1,115 @@
+/*
+ * The Tags plugin's stylesheet, which the page links after the panel's own, so that its rules read the panel's design
+ * tokens.
+ */
+/* The field's frame takes its presses, as the panel's own chips do. */
+.halogen-tags {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: calc(var(--spacing, 0.25rem) * 8);
+    padding: 0.125rem 0.25rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    background: var(--background);
+}
+
+.halogen-tags:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.halogen-tags-chips {
+    display: contents;
+    list-style: none;
+}
+
+.halogen-tags-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius);
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    font-size: 0.875rem;
+}
+
+.halogen-tags-chip button {
+    position: relative;
+    color: inherit;
+}
+
+/* The remove button's target reaches 24 px around its middle, as the panel's own chips' do, so the chip keeps its size. */
+.halogen-tags-chip button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 1.5rem) / 2));
+}
+
+/* Both are 44 px on a touch screen, as the panel's. */
+@media (pointer: coarse) {
+    .halogen-tags {
+        min-height: 2.75rem;
+    }
+
+    .halogen-tags-chip button::after {
+        inset: min(0px, calc((100% - 2.75rem) / 2));
+    }
+}
+
+.halogen-tags > input {
+    flex: 1 1 4rem;
+    min-width: 4rem;
+    height: 1.5rem;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 1rem;
+}
+
+/* The panel's inputs keep 16 px on a touch screen and below this width, since iOS zooms into a smaller one. */
+@media (width >= 48rem) and (not (pointer: coarse)) {
+    .halogen-tags > input {
+        font-size: 0.875rem;
+    }
+}
+
+.halogen-tags-popup {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    z-index: 10;
+    margin-top: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-size: 0.875rem;
+}
+
+.halogen-tags-empty {
+    padding: 0.25rem 0.5rem;
+    color: var(--muted-foreground);
+}
+
+.halogen-tags-suggestions {
+    list-style: none;
+}
+
+.halogen-tags-suggestions [role='option'] {
+    display: flex;
+    align-items: center;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.halogen-tags-suggestions [aria-selected='true'] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}

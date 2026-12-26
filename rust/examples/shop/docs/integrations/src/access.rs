@@ -1,13 +1,13 @@
 //! The samples of docs/ai-and-api/access-tokens.md.
 
 pub mod register_token_store {
+    //#region integrations/access/1
     use halogen::Panel;
     use halogen::ai::Mcp;
     use laravel::time::ToSpan;
 
     use crate::models::{AccessToken, User};
 
-    //#region integrations/access/1
     pub fn panel(panel: Panel<User>) -> Panel<User> {
         panel.access_tokens::<AccessToken>().mcp(
             Mcp::new()

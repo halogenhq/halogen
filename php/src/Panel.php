@@ -22,6 +22,7 @@ use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Assistant\Assistant;
 use Halogen\Authorization\PolicyAbility;
+use Halogen\Collaboration\CollaborationSettings;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -51,8 +52,8 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
-use Halogen\Security\ContentSecurityPolicy;
 use Halogen\Security\Directive;
+use Halogen\Security\SecuritySettings;
 use Halogen\Security\SessionLock;
 use Halogen\Tenancy\SetsTenants;
 use Halogen\Tenancy\TenantSettings;
@@ -92,6 +93,9 @@ final class Panel
     /** @var list<class-string<PanelPage>> */
     private array $pages = [];
 
+    /** @var list<string> */
+    private array $discovers = [];
+
     /** @var list<NavigationGroup> */
     private array $navigationGroups = [];
 
@@ -110,7 +114,7 @@ final class Panel
     /** @var list<AssetModule> */
     private array $assetModules = [];
 
-    /** @var array<string, bool|string|Density|SubNavigationPosition|ThemeMode|Width> */
+    /** @var array<string, bool|string|Density|SubNavigationPosition|Width> */
     private array $shell = [];
 
     private readonly PanelExtensions $extensions;
@@ -118,19 +122,6 @@ final class Panel
     private ?string $filesDisk = null;
 
     private int $exportsRetention = 7;
-
-    private ?string $locale = null;
-
-    /** @var (Closure(Request): ?string)|null */
-    private ?Closure $localeUsing = null;
-
-    /** @var array<string, string> */
-    private array $translations = [];
-
-    private ?string $timezone = null;
-
-    /** @var (Closure(Request): ?string)|null */
-    private ?Closure $timezoneUsing = null;
 
     private ?FormDefaults $formDefaults = null;
 
@@ -143,6 +134,10 @@ final class Panel
     private bool $needsHome = false;
 
     private readonly NotificationSettings $notifications;
+
+    private readonly CollaborationSettings $collaboration;
+
+    private readonly SecuritySettings $security;
 
     private bool $savesViews = false;
 
@@ -176,29 +171,12 @@ final class Panel
 
     private RedirectPage $editPageRedirect = RedirectPage::Edit;
 
-    private bool $keepsDrafts = false;
-
-    private int $draftRetention = 30;
-
-    private ?DiscussionSettings $discussions = null;
-
-    /** @var list<DiscussionReason> */
-    private array $discussionMail = [];
-
     /** @var class-string<ActivityLogEntry>|null */
     private ?string $activityLog = null;
 
     private ?string $activityLogAbility = null;
 
     private ?int $activityLogRetention = null;
-
-    private ContentSecurityPolicy $contentSecurityPolicy;
-
-    private ?SessionLock $sessionLock;
-
-    private bool $encryptsHistory = true;
-
-    private bool $allowsPublicFilesDisk = false;
 
     private ?int $maxPendingUploadBytes = null;
 
@@ -215,8 +193,8 @@ final class Panel
         $this->serving = new Serving;
         $this->tenancy = new TenantSettings;
         $this->languages = new LanguageSettings;
-        $this->contentSecurityPolicy = new ContentSecurityPolicy;
-        $this->sessionLock = new SessionLock;
+        $this->collaboration = new CollaborationSettings;
+        $this->security = new SecuritySettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -338,9 +316,10 @@ final class Panel
     /** The theme of a user who chose none. The system's, unless set. */
     public function defaultThemeMode(ThemeMode $mode): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->look->mode = $mode;
 
-        return $this->show(__FUNCTION__, $mode);
+        return $this;
     }
 
     /** Takes the choice of a theme out of the user menu, and shows the default to everyone. */
@@ -409,7 +388,7 @@ final class Panel
         return $this->show(__FUNCTION__, $width);
     }
 
-    private function show(string $setting, bool|string|Density|ThemeMode|Width $value): self
+    private function show(string $setting, bool|string|Density|Width $value): self
     {
         $this->plugins->sets($setting);
         $this->shell[$setting] = $value;
@@ -742,6 +721,22 @@ final class Panel
     }
 
     /**
+     * Adds every resource and page of the directories, after those of `resources()` and `pages()`, by the names of their
+     * files:
+     *
+     *     ->discover(app_path('Admin'))
+     *
+     * A page that the panel names elsewhere, such as its `profile()`, stays there alone.
+     */
+    public function discover(string ...$directories): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->discovers = array_values(array_unique([...$this->discovers, ...$directories]));
+
+        return $this;
+    }
+
+    /**
      * Widgets that the home dashboard shows after its own, such as a plugin's. A panel without a home shows none of a plugin's.
      *
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
@@ -995,7 +990,7 @@ final class Panel
     public function allowPublicFilesDisk(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->allowsPublicFilesDisk = true;
+        $this->security->allowsPublicFilesDisk = true;
 
         return $this;
     }
@@ -1025,7 +1020,7 @@ final class Panel
     public function locale(string $locale): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->locale = $locale;
+        $this->languages->locale = $locale;
 
         return $this;
     }
@@ -1042,7 +1037,7 @@ final class Panel
     public function localeUsing(Closure $locale): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->localeUsing = $locale;
+        $this->languages->localeUsing = $locale;
 
         return $this;
     }
@@ -1055,7 +1050,7 @@ final class Panel
     public function translations(string $locale, string $path): self
     {
         $this->plugins->sets("translations({$locale})");
-        $this->translations[Catalogs::tag($locale)] = $path;
+        $this->languages->translations[Catalogs::tag($locale)] = $path;
 
         return $this;
     }
@@ -1067,7 +1062,7 @@ final class Panel
         if (! Timezone::isKnown($timezone)) {
             throw new InvalidArgumentException("The panel's time zone [{$timezone}] isn't in the IANA database.");
         }
-        $this->timezone = $timezone;
+        $this->languages->timezone = $timezone;
 
         return $this;
     }
@@ -1081,7 +1076,7 @@ final class Panel
     public function timezoneUsing(Closure $timezone): self
     {
         $this->plugins->sets(__FUNCTION__);
-        $this->timezoneUsing = $timezone;
+        $this->languages->timezoneUsing = $timezone;
 
         return $this;
     }
@@ -1313,7 +1308,7 @@ final class Panel
      */
     public function collaborationDrafts(): self
     {
-        $this->keepsDrafts = true;
+        $this->collaboration->keepsDrafts = true;
 
         return $this;
     }
@@ -1321,7 +1316,7 @@ final class Panel
     /** How long a draft stays that nobody edits. `halogen:prune` deletes it after 30 days, unless set. */
     public function collaborationDraftRetention(int $days): self
     {
-        $this->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
+        $this->collaboration->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
 
         return $this;
     }
@@ -1335,7 +1330,7 @@ final class Panel
      */
     public function discussions(string ...$search): self
     {
-        $this->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
+        $this->collaboration->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
 
         return $this;
     }
@@ -1343,7 +1338,7 @@ final class Panel
     /** Emails those whom a message tells for one of the reasons too, once the queue delivered it. */
     public function discussionMail(DiscussionReason ...$reasons): self
     {
-        $this->discussionMail = array_values($reasons);
+        $this->collaboration->discussionMail = array_values($reasons);
 
         return $this;
     }
@@ -1445,7 +1440,7 @@ final class Panel
         if ($directive === Directive::FrameAncestors) {
             $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
         }
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->allow($directive, $sources);
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->allow($directive, $sources);
 
         return $this;
     }
@@ -1454,7 +1449,7 @@ final class Panel
     public function contentSecurityPolicyReportToPanel(): self
     {
         $this->plugins->sets('contentSecurityPolicyReportTo');
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportToPanel();
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportToPanel();
 
         return $this;
     }
@@ -1463,7 +1458,7 @@ final class Panel
     public function contentSecurityPolicyReportTo(string $url): self
     {
         $this->plugins->sets('contentSecurityPolicyReportTo');
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportTo($url);
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportTo($url);
 
         return $this;
     }
@@ -1472,7 +1467,7 @@ final class Panel
     public function contentSecurityPolicyReportOnly(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportOnly();
+        $this->security->contentSecurityPolicy = $this->security->contentSecurityPolicy->reportOnly();
 
         return $this;
     }
@@ -1484,7 +1479,7 @@ final class Panel
     public function sessionLock(int $seconds): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = new SessionLock($seconds, ($this->sessionLock ?? new SessionLock)->wait);
+        $this->security->sessionLock = new SessionLock($seconds, ($this->security->sessionLock ?? new SessionLock)->wait);
 
         return $this;
     }
@@ -1493,7 +1488,7 @@ final class Panel
     public function sessionLockWait(int $seconds): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = new SessionLock(($this->sessionLock ?? new SessionLock)->seconds, $seconds);
+        $this->security->sessionLock = new SessionLock(($this->security->sessionLock ?? new SessionLock)->seconds, $seconds);
 
         return $this;
     }
@@ -1502,7 +1497,7 @@ final class Panel
     public function withoutSessionLock(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->sessionLock = null;
+        $this->security->sessionLock = null;
 
         return $this;
     }
@@ -1523,7 +1518,7 @@ final class Panel
     public function withoutHistoryEncryption(): self
     {
         $this->plugins->hostSets(__FUNCTION__);
-        $this->encryptsHistory = false;
+        $this->security->encryptsHistory = false;
 
         return $this;
     }
@@ -1532,7 +1527,8 @@ final class Panel
     public function definition(): PanelDefinition
     {
         $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth, $this->mcp);
-        $this->refuseUiOfPrograms($programs);
+        [$resources, $pages] = $this->declared();
+        $this->refuseUiOfPrograms($programs, $pages);
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
             throw new InvalidDeclarations($problems);
@@ -1554,8 +1550,8 @@ final class Panel
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
             loginRateLimit: $this->loginRateLimit,
             tenant: $this->tenant,
-            resources: $this->resources,
-            pages: $this->pages,
+            resources: $resources,
+            pages: $pages,
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
@@ -1563,11 +1559,6 @@ final class Panel
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             exportsRetention: $this->exportsRetention,
-            locale: $this->locale,
-            localeUsing: $this->localeUsing,
-            translations: $this->translations,
-            timezone: $this->timezone,
-            timezoneUsing: $this->timezoneUsing,
             formDefaults: $this->formDefaults,
             accounts: $this->accounts(),
             notifications: $this->notifications,
@@ -1582,26 +1573,42 @@ final class Panel
             serving: $this->serving,
             tenancy: $this->tenancy,
             languages: $this->languages,
+            collaboration: $this->collaboration,
+            security: $this->security,
             programs: $programs,
             assistant: $this->assistant,
             keepsScreens: $this->keepsScreens,
             hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
-            collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
-            discussions: $this->discussions,
-            discussionMail: $this->discussionMail,
-            contentSecurityPolicy: $this->contentSecurityPolicy,
-            sessionLock: $this->sessionLock,
-            encryptsHistory: $this->encryptsHistory,
-            allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
             maxPendingUploadBytes: $this->maxPendingUploadBytes,
             rendersOnServer: $this->rendersOnServer,
+            discovers: $this->discovers,
         );
     }
 
-    /** A setting of a page that the panel doesn't have would do nothing. */
-    private function refuseUiOfPrograms(ProgramSettings $programs): void
+    /** @return array{list<class-string<Resource<*>>>, list<class-string<PanelPage>>} With those that `discover()` finds. */
+    private function declared(): array
+    {
+        [$resources, $pages] = [$this->resources, $this->pages];
+        $placed = [$this->accounts['profile'] ?? null, $this->tenancy->registration, $this->tenancy->profile];
+        foreach (app(Discovery::class)->in($this->discovers) as $class) {
+            if (is_subclass_of($class, Resource::class)) {
+                $resources[] = $class;
+            } elseif (is_subclass_of($class, PanelPage::class) && ! in_array($class, $placed, true)) {
+                $pages[] = $class;
+            }
+        }
+
+        return [array_values(array_unique($resources)), array_values(array_unique($pages))];
+    }
+
+    /**
+     * A setting of a page that the panel doesn't have would do nothing.
+     *
+     * @param  list<class-string<PanelPage>>  $pages
+     */
+    private function refuseUiOfPrograms(ProgramSettings $programs, array $pages): void
     {
         if ($this->hasUi) {
             return;
@@ -1611,7 +1618,7 @@ final class Panel
         }
         $shown = array_keys(array_filter([
             'renderer()' => $this->renderer !== null,
-            'pages()' => $this->pages !== [],
+            'pages()' => $pages !== [],
             'widgets()' => $this->widgets !== [],
             'navigationItems()' => $this->navigationItems !== [],
             'userMenuItems()' => $this->userMenu !== [],

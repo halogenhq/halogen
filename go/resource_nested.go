@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -94,7 +95,7 @@ func (r *resource) nestedProblems(probe *bind.Probe) []error {
 	}
 	relation, err := r.nested.relationship(probe)
 	if err != nil {
-		return []error{fmt.Errorf("its ParentResource: %w", err)}
+		return []error{callsite.Within("its ParentResource", err)}
 	}
 	if relation.Kind != "belongs_to" {
 		return []error{fmt.Errorf("its ParentResource's relationship %s is %s: point it at the belongs-to relationship to the parent's model", relation.FieldName, relation.Kind)}

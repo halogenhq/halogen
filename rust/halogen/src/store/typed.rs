@@ -194,6 +194,14 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
             .transpose()
     }
 
+    fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        super::declaration::title_of::<R>(record)
+    }
+
+    fn has_own_title(&self) -> bool {
+        R::hooks().record_title.is_some()
+    }
+
     fn view_record<'a>(
         &'a self,
         resource: Declared<'a, R::User>,

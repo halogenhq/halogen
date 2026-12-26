@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
+	orders "shop/docs/integrations/resource-access/orders/admin"
 	navigation "shop/docs/panels/navigation/user-menu/admin"
 	"shop/models"
 	"shop/policies"
@@ -36,7 +37,7 @@ func Panel() *halogen.Panel[models.User] {
 		AccessTokens(admin.AccessTokens).
 		Conversations(admin.Conversations).
 		DatabaseNotifications(admin.Notifications)).
-		Resources(admin.Orders(), customers(), admin.OrderItems(), restockable(), categories(), admin.Tags())
+		Resources(orders.Orders(), customers(), admin.OrderItems(), restockable(), categories(), admin.Tags())
 }
 
 // TagsPanel serves the products with their tags, for the test that boots them.
@@ -46,5 +47,5 @@ func TagsPanel() *halogen.Panel[models.User] {
 		AccessTokens(admin.AccessTokens).
 		MCP(mcp.New()).
 		DatabaseNotifications(admin.Notifications).
-		Resources(admin.Orders(), admin.Customers(), admin.OrderItems(), taggable(), admin.Categories(), admin.Tags())
+		Resources(orders.Orders(), admin.Customers(), admin.OrderItems(), taggable(), admin.Categories(), admin.Tags())
 }

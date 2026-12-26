@@ -45,7 +45,9 @@ impl CorrectionPolicy {
 #[derive(Action)]
 pub struct Retract;
 
-impl Action<CorrectionResource> for Retract {
+impl Action for Retract {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {

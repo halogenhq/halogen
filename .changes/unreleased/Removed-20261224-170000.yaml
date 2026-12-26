@@ -1,3 +1,0 @@
-kind: Removed
-body: 'The panel uses the token names of shadcn/ui, and Halogen''s own names are gone. In your CSS, write `--destructive` for `--danger`, `--muted` for `--inset` and `--row-hover`, `--control` for `--border-strong`, `--header-height` for `--topbar-height`, and `--spacing` for heights, gaps and paddings. Remove the names that end in `-hover` or `-subtle`. A theme in a package must set its contract version to 3. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#replacing-the-tokens) lists every token.'
-time: 2026-12-24T17:00:00.000000+07:00

@@ -37,7 +37,7 @@ final readonly class DiscussionUsers
     /** @return list<Model&Authenticatable> */
     public function search(string $term, int $limit): array
     {
-        $columns = $this->panel->discussions->search ?? [];
+        $columns = $this->panel->collaboration->discussions->search ?? [];
         $query = $this->query()->limit($limit);
         if ($term !== '') {
             $query->where(function (Builder $query) use ($columns, $term): void {

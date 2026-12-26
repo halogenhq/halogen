@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** The component of a custom field receives `controlId` and `describedBy` in place of `id` and `ariaDescribedBy`, the names that a custom element has for them.'
+time: 2026-12-26T15:34:00.000000+07:00

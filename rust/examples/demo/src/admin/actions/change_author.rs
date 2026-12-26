@@ -19,7 +19,9 @@ pub struct ChangeAuthorInput {
     pub user_id: i64,
 }
 
-impl Action<PostResource> for ChangeAuthor {
+impl Action for ChangeAuthor {
+    type Model = Post;
+    type User = User;
     type Input = ChangeAuthorInput;
 
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
@@ -27,9 +29,9 @@ impl Action<PostResource> for ChangeAuthor {
             .label("Change author")
             .past_label("Changed the author")
             .icon(Icon::UserPen)
-            .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
+            .schema([Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")
-                .required(),))
+                .required()])
             .fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
             .modal_heading("Change author")
             .modal_description("The new author can edit, publish and delete it")

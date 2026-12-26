@@ -14,7 +14,7 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('view-panel', fn (User $user): bool => in_array($user->role, [Role::Admin, Role::Staff], true));
+        Gate::define('open-admin', fn (User $user): bool => in_array($user->role, [Role::Admin, Role::Staff], true));
     }
 }
 // #endregion users-and-access/index/panel-access-1

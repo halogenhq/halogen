@@ -25,6 +25,12 @@ final class PostResource extends Resource
 {
     protected string $model = Post::class;
 
+    /** The fee, which not everyone sees, sorts the stories of one title apart. */
+    public function recordTitleUsing(Model $record): string
+    {
+        return $record->fee === null ? $record->title : "{$record->title} ({$record->fee})";
+    }
+
     public function isRestorable(): bool
     {
         return true;

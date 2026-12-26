@@ -15,7 +15,7 @@ import (
 )
 
 func TestARunOnEveryMatchNamesWhatTheTableDoesntRead(t *testing.T) {
-	everyStory := func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	everyStory := func(query *model.Builder[story]) *model.Builder[story] { return query }
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(
 			table.NewTextColumn(&s.Title).SearchableIndividually(),
@@ -24,10 +24,10 @@ func TestARunOnEveryMatchNamesWhatTheTableDoesntRead(t *testing.T) {
 			table.NewTernaryFilter(&s.Featured),
 			table.NewSelectFilter(&s.Status).Options(form.Option("draft", "Draft"), form.Option("ready", "Ready")).Multiple(),
 			table.NewDateFilter(&s.EmbargoOn),
-			table.NewQueryFilter("mine").QueryFunc(everyStory),
+			table.NewQueryFilter("mine").Scope(everyStory),
 			table.NewTrashedFilter(),
-			table.NewCustomFilter[near]("near", "VenueRadius").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *near) *model.Builder[story] {
-				return query
+			table.NewCustomFilter[near]("near", "VenueRadius").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *near) (*model.Builder[story], error) {
+				return query, nil
 			}),
 			table.NewQuerySelectFilter("zone").
 				SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return nil, nil }).
@@ -37,8 +37,8 @@ func TestARunOnEveryMatchNamesWhatTheTableDoesntRead(t *testing.T) {
 					}
 					return nil, nil
 				}).
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ []string) *model.Builder[story] {
-					return query
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ []string) (*model.Builder[story], error) {
+					return query, nil
 				}),
 		).Tabs(table.NewTab("all"), table.NewTab("drafts").Filter(&s.Status, "draft"))
 	})

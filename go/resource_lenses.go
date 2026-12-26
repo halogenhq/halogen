@@ -14,9 +14,9 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -46,12 +46,13 @@ type Lens[M any, U auth.Authenticatable] struct {
 }
 
 type lens struct {
+	site     callsite.Site
 	name     string
 	label    string
 	labelKey *i18n.Label
 	icon     schema.Icon
 	table    func(probe *bind.Probe, title string) (bind.Table, error)
-	query    func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed bind.Narrowed
 }
 
 // NewLens returns the lens at {resource}/lenses/{name} of a resource of the
@@ -60,7 +61,7 @@ type lens struct {
 func (Typed[U]) NewLens[M any](name string) *Lens[M, U] {
 	label := bind.Field{Column: strings.ReplaceAll(name, "-", "_")}.Label()
 
-	return &Lens[M, U]{&lens{name: name, label: label}}
+	return &Lens[M, U]{&lens{site: callsite.Here(), name: name, label: label}}
 }
 
 // Label sets the lens's name in the sub-navigation and over its table.
@@ -87,12 +88,26 @@ func (l *Lens[M, U]) Table[T TableSchema](build func(p *M) T) *Lens[M, U] {
 	return l
 }
 
-// QueryFunc keeps the records that narrow keeps of those that the panel's
-// user reaches through the resource. Everything that the list reads starts
-// from it: its rows, tabs, summaries, selections and exports. Give the order
-// to the table's DefaultSort or DefaultSortBy.
-func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Lens[M, U] {
-	l.engine.query = bind.NarrowedFor(narrow)
+// Scope keeps the lens to the records that scope keeps of those that the
+// panel's user reaches through the resource:
+//
+//	panels.NewLens[models.Product]("low-stock").Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
+//		return query.WhereLt("stock", 10)
+//	})
+//
+// Everything that the list reads starts from them: its rows, tabs,
+// summaries, selections and exports. Give the order to the table's
+// DefaultSort or DefaultSortBy.
+func (l *Lens[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *Lens[M, U] {
+	l.engine.narrowed.Scope = bind.ScopeOf(scope)
+
+	return l
+}
+
+// QueryFunc narrows the lens as Scope does, for the request on ctx and its
+// user. With both, the lens keeps the records that both keep.
+func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Lens[M, U] {
+	l.engine.narrowed.Query = bind.QueryOf(narrow)
 
 	return l
 }
@@ -180,7 +195,9 @@ func (r *resource) bootLenses(declared resource) []error {
 	}
 	var problems []error
 	for i, lens := range r.lenses {
-		refuse := func(problem error) { problems = append(problems, fmt.Errorf("its %s lens: %w", lens.name, problem)) }
+		refuse := func(problem error) {
+			problems = append(problems, lens.site.At(callsite.Within("its "+lens.name+" lens", problem)))
+		}
 		named := r.lensNameProblem(i)
 		if named != nil {
 			refuse(named)
@@ -189,7 +206,7 @@ func (r *resource) bootLenses(declared resource) []error {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
 		list := declared
-		list.lens, list.resolved.lensOf, list.table = lens, r, lens.table
+		list.site, list.lens, list.resolved.lensOf, list.table = lens.site, lens, r, lens.table
 		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}
 		list.search, list.lifecycle.reorderHooks = globalSearch{}, reorderHooks{}
 		if err := list.boot(); err != nil {
@@ -239,7 +256,7 @@ func (p *panel) lensProblems(resource *resource, owner string) []error {
 		problems = append(problems, p.liveChannelProblems(list, owner)...)
 		if p.tenancy != nil {
 			for _, problem := range list.ownershipFieldProblems(p.tenancy.model()) {
-				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
+				problems = append(problems, callsite.Within("halogen: "+owner, problem))
 			}
 		}
 		for _, child := range children {

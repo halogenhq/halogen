@@ -142,8 +142,11 @@ func (u *UserRecords) request(ctx context.Context) (*web.Request, error) {
 // ListQuery is what [UserRecords.List] reads: what the resource's list offers,
 // as [UserRecords.Schema] describes it. Anything else is an invalid query.
 type ListQuery struct {
-	// Read is a tab of the list, or one of its lenses, by name.
-	Read string
+	// Tab is a tab of the list, by name.
+	Tab string
+	// Lens is a lens of the resource, by name, whose list takes the place of
+	// the resource's, so that it goes without a Tab.
+	Lens string
 	// Search is the words that each record matches.
 	Search string
 	// Filters are the filters' values, by name.
@@ -168,7 +171,7 @@ func (q ListQuery) values() (url.Values, error) {
 	if err != nil {
 		return nil, err
 	}
-	asked := listArguments{Read: given(q.Read), Search: given(q.Search), Filters: filters, Sort: given(q.Sort), Group: given(q.Group)}
+	asked := listArguments{Tab: given(q.Tab), Lens: given(q.Lens), Search: given(q.Search), Filters: filters, Sort: given(q.Sort), Group: given(q.Group)}
 	if q.PerPage != 0 {
 		asked.PerPage = &q.PerPage
 	}
@@ -541,8 +544,11 @@ type RecordSelection struct {
 	Versions map[string]schema.RecordVersion
 	// All selects the records that the list matches.
 	All bool
-	// Read is a tab of the list, or one of its lenses, by name.
-	Read string
+	// Tab is a tab of the list, by name.
+	Tab string
+	// Lens is a lens of the resource, by name, whose list takes the place of
+	// the resource's, so that it goes without a Tab.
+	Lens string
 	// Search is the words that each record matches.
 	Search string
 	// Filters are the filters' values, by name.
@@ -655,9 +661,9 @@ func (t RunTarget) run() (programRun, error) {
 	case t.Key != "":
 		return programRun{}, errors.New("halogen: a run is on a Key or on a Selection, not on both")
 	}
-	narrows := selected.Read != "" || selected.Search != "" || len(selected.Filters) > 0 || len(selected.Except) > 0
+	narrows := selected.Tab != "" || selected.Lens != "" || selected.Search != "" || len(selected.Filters) > 0 || len(selected.Except) > 0
 	if selected.All && len(selected.Keys) > 0 || !selected.All && narrows {
-		return programRun{}, errors.New("halogen: a selection is its Keys, or All as Read, Search, Filters and Except narrow it")
+		return programRun{}, errors.New("halogen: a selection is its Keys, or All as Tab or Lens, Search, Filters and Except narrow it")
 	}
 	filters, err := jsonMembers(selected.Filters)
 	if err != nil {
@@ -668,7 +674,7 @@ func (t RunTarget) run() (programRun, error) {
 		target: runsOnRecords,
 		selection: programSelection{
 			keys: selected.Keys, all: selected.All, filters: filters, except: selected.Except,
-			search: given(selected.Search), read: given(selected.Read),
+			search: given(selected.Search), tab: given(selected.Tab), lens: given(selected.Lens),
 		},
 		versions: sentVersions{sent: len(selected.Versions) > 0, of: func(key string) (string, bool) {
 			version, ok := selected.Versions[key]

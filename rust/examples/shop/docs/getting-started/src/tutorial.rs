@@ -470,12 +470,12 @@ pub mod models_carry_catalog_types_2 {
 
 pub mod products_have_typed_form {
     //#region getting-started/tutorial/products-9
+    use halogen::Icon;
     use halogen::form::{
         ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, RichEditor,
         RichEditorTool, Section, Select, TextInput, Toggle, ToggleButtons,
     };
     use halogen::table::{SelectFilter, Table, TextColumn};
-    use halogen::{HasColor, HasIcon, HasOptions, Icon};
 
     use crate::admin::Department;
     use crate::models::{Category, Product, ProductPolicy, ProductStatus};
@@ -499,7 +499,7 @@ pub mod products_have_typed_form {
         fn form(form: Form<Product>) -> Form<Product> {
             use RichEditorTool::*;
 
-            form.components((Flex::new().from(ContainerSize::Xl3).schema((
+            form.components([Flex::new().from(ContainerSize::Xl3).schema((
                 Group::new().schema((
                     Section::new("Details").columns(2).schema((
                         TextInput::new(Product::name).required().max_length(255),
@@ -538,35 +538,35 @@ pub mod products_have_typed_form {
                             .suffix("units")
                             .helper_text("Reordered below 10 units."),
                     )),
-                    Section::new("Media").schema((FileUpload::new(Product::images)
+                    Section::new("Media").schema([FileUpload::new(Product::images)
                         .hidden_label()
                         .image()
                         .disk("public")
                         .directory("products")
                         .reorderable()
-                        .max_files(8),)),
+                        .max_files(8)]),
                 )),
                 Group::new().without_grow().schema((
                     Section::new("Status").schema((
                         ToggleButtons::new(Product::status)
-                            .options(ProductStatus::options())
-                            .colors(ProductStatus::colors())
-                            .icons(ProductStatus::icons())
+                            .enum_options()
+                            .enum_colors()
+                            .enum_icons()
                             .default(ProductStatus::Draft)
                             .grouped()
                             .hidden_label(),
                         Toggle::new(Product::featured)
                             .helper_text("Shown on the store's home page."),
                     )),
-                    Section::new("Organization").schema((Select::tree(
+                    Section::new("Organization").schema([Select::tree(
                         Product::category_id,
                         Category::name,
                         Category::parent_id,
                     )
                     .label("Category")
-                    .required(),)),
+                    .required()]),
                 )),
-            )),))
+            ))])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -582,12 +582,12 @@ pub mod products_have_typed_form {
                     TextColumn::new(Product::stock).numeric(0).sortable(),
                     TextColumn::new(Product::status)
                         .badge()
-                        .labels(ProductStatus::options())
-                        .colors(ProductStatus::colors())
+                        .enum_labels()
+                        .enum_colors()
                         .sortable(),
                 ))
                 .filters((
-                    SelectFilter::new(Product::status).options(ProductStatus::options()),
+                    SelectFilter::new(Product::status).enum_options(),
                     SelectFilter::relationship(Product::category, Category::name)
                         .label("Category"),
                 ))

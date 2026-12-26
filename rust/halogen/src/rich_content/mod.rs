@@ -16,7 +16,7 @@
 //!     }
 //!
 //!     async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
-//!         Ok(form.components((Select::new(MeetupCard::meetup_id).options(upcoming().await?).required(),)))
+//!         Ok(form.components([Select::new(MeetupCard::meetup_id).options(upcoming().await?).required()]))
 //!     }
 //!
 //!     async fn render(&self) -> laravel::Result<Html> {
@@ -62,6 +62,11 @@ use crate::schema::{self, Icon, Operation};
 /// columns, and a config that doesn't decode into it is dropped from the content. The form takes a
 /// form's own fields, without a file upload, a relationship or `unique`, and is built for each
 /// request, so its options can come from the database.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a custom block of a rich editor",
+    label = "no `impl halogen::rich_content::CustomBlock` for this type",
+    note = "implement `halogen::rich_content::CustomBlock` for `{Self}` with its `ID`, `label` and form"
+)]
 pub trait CustomBlock: Input + Sync {
     /// What the content stores as the block's type, unique among an editor's blocks.
     const ID: &'static str;
@@ -249,9 +254,20 @@ impl<R> Mentions<R> {
 }
 
 impl<R: HasQuery> Mentions<R> {
-    /// Narrows the records with `modify`, which takes the query of `R`'s records, in its resource's
-    /// query scope, and the panel's user, as in
-    /// `modify_query(|query, _: &User| query.filter(User::role.ne(Role::Viewer)))`.
+    /// Narrows the records with `scope`, which takes the query of `R`'s records, in its resource's query
+    /// scope, as in `scope(|query| query.filter(User::role.ne(Role::Viewer)))`.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
+    {
+        self.options.set_scope(scope);
+        self
+    }
+
+    /// Narrows the records for the panel's user, as [`scope`](Self::scope) does for everyone, as in
+    /// `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

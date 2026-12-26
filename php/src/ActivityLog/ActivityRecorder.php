@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Casts\AsEncryptedCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use ReflectionMethod;
 
 /**
  * Logs the panel's writes. Call it in a write's transaction, so that one which rolls back leaves no entry.
@@ -71,7 +72,7 @@ final readonly class ActivityRecorder
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...self::ofReported($reported)], $batch, $restoredFrom);
+        $this->add($event, self::own($resource)->declaredPath(), $record, $this->titleOf($resource, $record), [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...self::ofReported($reported)], $batch, $restoredFrom);
     }
 
     /**
@@ -133,6 +134,33 @@ final readonly class ActivityRecorder
         $cast = strtolower(ModelCast::of($record, $name) ?? '');
 
         return in_array($name, $record->getHidden(), true) || Str::startsWith($cast, ['encrypted', 'hashed', strtolower(AsEncryptedCollection::class), strtolower(AsEncryptedArrayObject::class)]);
+    }
+
+    /**
+     * The record's title, or null for one that the log keeps no value of. What the resource withholds from the program that
+     * writes is no secret of the log's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function titleOf(Resource $resource, Model $record): ?string
+    {
+        $own = self::own($resource)->withholding([]);
+        $name = $own->resolveRecordTitle()?->name();
+        if (! self::wordsTitles($own) && ($name === null || self::isSecret($record, $name))) {
+            return null;
+        }
+
+        return $this->app->make(RecordValues::class)->title($own, $record);
+    }
+
+    /**
+     * Whether the resource has a `recordTitleUsing()` of its own, which may read any column.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function wordsTitles(Resource $resource): bool
+    {
+        return (new ReflectionMethod($resource, 'recordTitleUsing'))->getDeclaringClass()->getName() !== Resource::class;
     }
 
     /** The resource whose timeline a write of the record is on: the record's own, whichever relation manager wrote it.
@@ -268,25 +296,26 @@ final readonly class ActivityRecorder
     }
 
     /** @param list<Change> $changes */
-    private function add(string $event, ?string $path, ?Model $record = null, array $changes = [], ?string $batch = null, ?string $restoredFrom = null): void
+    private function add(string $event, ?string $path, ?Model $record = null, ?string $title = null, array $changes = [], ?string $batch = null, ?string $restoredFrom = null): void
     {
         $panel = $this->app->make(PanelDefinition::class);
         $settings = $this->settings();
         $actor = Auth::id();
         $key = $record?->getKey();
         if ($settings !== null && ($actor !== null || $record !== null)) {
-            $this->insert($panel, $settings, $event, $actor === null ? null : (string) $actor, $path, is_scalar($key) ? (string) $key : null, $changes, $batch, $restoredFrom, $this->tenantKey());
+            $this->insert($panel, $settings, $event, $actor === null ? null : (string) $actor, $path, is_scalar($key) ? (string) $key : null, $changes, $batch, $restoredFrom, $this->tenantKey(), $title);
         }
     }
 
     /** @param list<Change> $changes */
-    private function insert(PanelDefinition $panel, ActivityLogSettings $settings, string $event, ?string $actor, ?string $path, ?string $key, array $changes, ?string $batch = null, ?string $restoredFrom = null, ?string $tenant = null): void
+    private function insert(PanelDefinition $panel, ActivityLogSettings $settings, string $event, ?string $actor, ?string $path, ?string $key, array $changes, ?string $batch = null, ?string $restoredFrom = null, ?string $tenant = null, ?string $title = null): void
     {
         $settings->model::query()->forceCreate([
             'user_id' => $actor,
             'panel' => $panel->id,
             'resource' => $path === '' ? null : $path,
             'record_key' => $key,
+            'record_title' => $title,
             'event' => $event,
             'batch' => $batch,
             'tenant' => $tenant,

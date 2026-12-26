@@ -8,7 +8,7 @@ use halogen::{Icon, Notification, Status};
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::models::{ActivityEntry, Publication, User};
+use crate::models::{ActivityEntry, Post, Publication, User};
 
 /// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
 /// saved it. `PostResource::after_save` dispatches it, so it runs once the save commits, for the staff member who
@@ -36,6 +36,7 @@ pub async fn reindex(post_id: i64) -> laravel::Result<()> {
         panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
         resource: Some("posts".to_owned()),
         record_key: Some(post_id.to_string()),
+        record_title: Post::find(post_id).await?.map(|post| post.title),
         event: "reindexed".to_owned(),
         batch: None,
         tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),

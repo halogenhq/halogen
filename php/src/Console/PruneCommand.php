@@ -40,12 +40,12 @@ final class PruneCommand extends Command
             }
         }
         foreach ($panels->all() as $panel) {
-            if ($panel->discussions !== null) {
+            if ($panel->collaboration->discussions !== null) {
                 $resources = array_filter(PanelResources::build($panel, $container), fn (Resource $resource): bool => $resource->hasDiscussions() && ! $resource instanceof PageResource && $resource->lens() === null);
                 $this->components->info(sprintf('Deleted %d messages about records of the [%s] panel that are gone.', $messages->prune($panel, $resources), $panel->id));
             }
-            if ($panel->collaborationDrafts !== null) {
-                $this->components->info(sprintf('Deleted %d drafts of the [%s] panel that nobody edited for %d days.', $drafts->prune("/{$panel->path}", $panel->collaborationDrafts), $panel->id, $panel->collaborationDrafts));
+            if ($panel->collaboration->keepsDrafts) {
+                $this->components->info(sprintf('Deleted %d drafts of the [%s] panel that nobody edited for %d days.', $drafts->prune("/{$panel->path}", $panel->collaboration->draftRetention), $panel->id, $panel->collaboration->draftRetention));
             }
             $log = $panel->activityLog;
             if ($log?->retention !== null) {

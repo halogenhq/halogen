@@ -50,7 +50,7 @@ import { LabelsInside } from '@/components/fields/field-label';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { ZoneContext } from '@/components/fields/zone-context';
-import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
+import { chunks, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
     HostField,
@@ -75,6 +75,7 @@ import { InCard, SectionBody, SectionCard } from '@/components/patterns/section'
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { HostFormProvider } from '@/hooks/use-form-context';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
@@ -118,7 +119,7 @@ const formColumns: ResponsiveCount = { default: 1, md: 2 };
 const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
-const EntryView = lazyExport(entryChunk, 'EntryView');
+const EntryView = lazyExport(chunks.entry, 'EntryView');
 // The assistant's suggestion for a field, which only a form that got one loads.
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.
@@ -192,18 +193,20 @@ export function FormRenderer({
     );
     return (
         <FormActionsProvider value={store}>
-            <LabelsInside value={row}>
-                {tableOfContents ? (
-                    <div className="@container/form">
-                        <div className="flex flex-col gap-3 sm:gap-5">
-                            <Contents store={store} />
-                            {form}
+            <HostFormProvider value={store}>
+                <LabelsInside value={row}>
+                    {tableOfContents ? (
+                        <div className="@container/form">
+                            <div className="flex flex-col gap-3 sm:gap-5">
+                                <Contents store={store} />
+                                {form}
+                            </div>
                         </div>
-                    </div>
-                ) : (
-                    form
-                )}
-            </LabelsInside>
+                    ) : (
+                        form
+                    )}
+                </LabelsInside>
+            </HostFormProvider>
         </FormActionsProvider>
     );
 }
@@ -224,9 +227,11 @@ function Contents({ store }: { store: FormStore }) {
 // In a grid of their own columns, one column each.
 function renderItems(components: Component[], columns: PerSize<number>, context: FormContext) {
     return (
-        <GridLayout columns={columns}>
-            <Items components={components} columns={columns} fallback={1} context={context} />
-        </GridLayout>
+        <HostFormProvider value={context.store}>
+            <GridLayout columns={columns}>
+                <Items components={components} columns={columns} fallback={1} context={context} />
+            </GridLayout>
+        </HostFormProvider>
     );
 }
 

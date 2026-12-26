@@ -34,14 +34,14 @@ function title(): Publication
 
 it('opens on the figures that each role may read', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     $this->panel(tenant: title())->get()
         ->assertWidgetVisible(AudienceOverview::class)->assertWidgetVisible(WriterFees::class)->assertWidgetVisible(NewSubscribers::class);
     Post::query()->update(['published' => false]);
     Post::query()->whereBelongsTo(title())->oldest('id')->firstOrFail()->forceFill(['published' => true, 'published_at' => now(), 'fee' => 1_500_000])->save();
     expect(array_column((array) $this->panel(tenant: title())->widgetData(WriterFees::class)['stats'], 'value'))->toBe([1_500_000, 1_500_000]);
 
-    actingAs(member(Role::Contributor));
+    actingAs(persona(Role::Contributor));
     $home = $this->panel(tenant: title());
     $home->get()->assertWidgetHidden(WriterFees::class)->assertWidgetHidden(NewSubscribers::class)->assertWidgetVisible(PendingComments::class);
     expect($home->widgetData(AudienceOverview::class)['stats'])->toHaveCount(2)
@@ -50,7 +50,7 @@ it('opens on the figures that each role may read', function () {
 
 it('counts the posts by section, and by the subsections of one', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $home = $this->panel(tenant: title());
     $section = Category::query()->whereBelongsTo(title())->whereNull('parent_id')->oldest('id')->firstOrFail();
     $published = Post::query()->whereBelongsTo(title())->where('published', true);
@@ -62,7 +62,7 @@ it('counts the posts by section, and by the subsections of one', function () {
 
 it('shows the next meetup on its venue\'s map', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $home = $this->panel(tenant: title());
     $last = Meetup::query()->latest('starts_at')->firstOrFail();
     travelTo($last->starts_at->subHour());
@@ -76,11 +76,11 @@ it('keeps the audience\'s page to those who may read it, and removes the bounced
     /** @var TestCase $this */
     Subscriber::query()->update(['status' => SubscriberStatus::Bounced]);
     $others = Subscriber::query()->whereNot('publication_id', title()->id)->count();
-    actingAs(member(Role::Author));
+    actingAs(persona(Role::Author));
     get('/admin/forge/audience')->assertForbidden();
     from('/admin/forge')->post('/admin/forge/audience/actions/remove-bounced-readers')->assertForbidden();
 
-    actingAs(member(Role::Moderator));
+    actingAs(persona(Role::Moderator));
     $this->panel(tenant: title())->get('audience')->assertWidgetVisible(NewSubscribers::class)->assertProp('dashboard.filtersInModal', true);
     from('/admin/forge/audience')->post('/admin/forge/audience/actions/remove-bounced-readers')->assertRedirect();
     expect(Subscriber::query()->count())->toBe($others)->and($others)->toBeGreaterThan(0);
@@ -88,7 +88,7 @@ it('keeps the audience\'s page to those who may read it, and removes the bounced
 
 it('draws charts above the posts and the subscribers', function () {
     /** @var TestCase $this */
-    actingAs($editor = member(Role::Editor));
+    actingAs($editor = persona(Role::Editor));
     $panel = $this->panel(tenant: title());
     $total = fn (string $path): int|float => array_sum(Arr::flatten((array) data_get($panel->widgetData(PostsPerWeek::class, $path), 'datasets.*.data')));
     $mine = Post::query()->whereBelongsTo($editor)->whereBelongsTo(title())->where('published', true)->where('published_at', '>', now()->startOfWeek()->subWeeks(7))->count();
@@ -101,13 +101,13 @@ it('draws charts above the posts and the subscribers', function () {
 
 it('sums up what a venue has hosted, or offers to plan its first meetup', function () {
     /** @var TestCase $this */
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $panel = $this->panel(tenant: title());
     $venue = Meetup::query()->where('starts_at', '<', now())->whereNotNull('venue_id')->firstOrFail()->venue_id;
     expect($panel->widgetData(VenueActivity::class, "venues/{$venue}")['stats'])->toHaveCount(2);
 
     Meetup::query()->where('venue_id', $venue)->update(['venue_id' => null]);
     expect($panel->widgetData(VenueActivity::class, "venues/{$venue}"))->toHaveKey('emptyState.action.url')->toHaveKey('stats', []);
-    actingAs(member(Role::Viewer));
+    actingAs(persona(Role::Viewer));
     expect($this->panel(tenant: title())->widgetData(VenueActivity::class, "venues/{$venue}"))->not()->toHaveKey('emptyState.action');
 });

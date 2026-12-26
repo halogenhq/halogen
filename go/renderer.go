@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -161,7 +162,8 @@ func (b RendererBundle) Serve(app *laravel.Registrar) {
 			} else {
 				var err error
 				if contents, err = fs.ReadFile(b.Assets, name); err != nil {
-					return web.Abort(http.StatusNotFound)
+					// Another server may have the file while a release goes out, or this one once it's up to date.
+					return web.Abort(http.StatusNotFound).WithHeader("Cache-Control", "no-store")
 				}
 			}
 			versioned, _ := url.Parse(view.VendorAsset(req, namespace, name))
@@ -188,28 +190,6 @@ func typeName(value any) string {
 	return kind.Name()
 }
 
-func (p *panel) rendererProblems() []error {
-	err := p.rendererBundle.Check()
-	if err == nil {
-		return nil
-	}
-	var problems []error
-	for _, problem := range unjoin(err) {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
-	}
-
-	return problems
-}
-
-func unjoin(err error) []error {
-	if joined, ok := err.(joinedError); ok {
-		return joined.Unwrap()
-	}
-
-	return []error{err}
-}
-
-// What errors.Join returns implements it.
-type joinedError interface {
-	Unwrap() []error
+func (p *panel) rendererProblems() error {
+	return callsite.Within("halogen: the "+p.id+" panel", p.rendererBundle.Check())
 }

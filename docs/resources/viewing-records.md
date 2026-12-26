@@ -33,7 +33,7 @@ For example, everyone on the team may read a shipped order, but only an admin ma
 ::include[../../php/examples/shop/docs/app/Pages/Reading/OrderPolicy.php#resources/pages/view-page-2]{meta='title="app/Policies/OrderPolicy.php"'}
 
 :::go
-Then set `View` to `policies.ViewOrder` in the resource's `Policy`, as in the first example.
+Then set `View` to `policies.ViewOrder` in the resource's `Policy`.
 :::
 
 The **Edit** button only appears for someone who may edit that order.

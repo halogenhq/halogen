@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The command palette and the list of shortcuts load right after the page, so the first letters that you type after the shortcut reach the search.'
+time: 2026-12-26T02:04:00.000000+07:00

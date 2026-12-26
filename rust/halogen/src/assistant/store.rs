@@ -18,6 +18,12 @@ use crate::resource::BoxFuture;
 /// one place: another's is `None`, which the routes answer with a `404`.
 /// A message is read and written by its conversation's ID once its conversation was found that way.
 /// Times are RFC 3339.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the assistant's conversations of a `{U}`",
+    label = "derive `halogen::ConversationStore` for this `#[model]`",
+    note = "add `#[derive(halogen::ConversationStore)]` and `#[conversation(user = {U})]` to `{Self}`, or run \
+            `halogen:install --assistant`, which writes the model and its migration"
+)]
 pub trait ConversationStore<U>: Send + Sync + 'static {
     /// A page of the user's conversations in `panel`, the last one used first, after `after` when it
     /// is given.

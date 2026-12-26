@@ -12,21 +12,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/select/3
-
-// StatusStepsForm names each open status by what happens to the order next.
-func StatusStepsForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewSelect(&o.Status).Options(
-			form.Option(string(models.OrderStatusPending), "Waiting for payment"),
-			form.Option(string(models.OrderStatusProcessing), "Being packed"),
-			form.Option(string(models.OrderStatusShipped), "With the carrier"),
-		),
-	)
-}
-
-//#endregion forms/select/3
-
 //#region forms/select/4
 
 // StatusForm offers every status, by its label.
@@ -63,7 +48,7 @@ func StatusForUserForm(o *models.Order) *form.Form {
 func CustomerLookupForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			SearchDebounce(500 * time.Millisecond),
 	)
 }
@@ -87,7 +72,7 @@ func CarrierDeliversForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.Status).
 			EnumOptions(models.OrderStatuses...).
-			DisabledOptionsFunc(func(value string) bool {
+			DisabledOptionsFunc(func(_ context.Context, value string) bool {
 				return value == string(models.OrderStatusDelivered)
 			}),
 	)
@@ -102,7 +87,7 @@ func CarrierDeliversForm(o *models.Order) *form.Form {
 func CustomerNotFoundForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			EmptyMessage("No customer by that name. Add them from Customers first."),
 	)
 }

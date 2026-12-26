@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function autosave(): int
     {
         return 5;

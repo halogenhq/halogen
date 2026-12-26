@@ -41,7 +41,7 @@ final readonly class Deliveries
                 ->actions([NotificationAction::make(Catalog::current()->message('discussions.notifications.open'))->url($context->link)])
                 ->sendToDatabase($user);
         });
-        if (in_array($delivery->reason, $this->panels->get($delivery->panel)->discussionMail, true)) {
+        if (in_array($delivery->reason, $this->panels->get($delivery->panel)->collaboration->discussionMail, true)) {
             SendDiscussionEmail::dispatch($delivery);
         }
     }
@@ -67,7 +67,7 @@ final readonly class Deliveries
                     throw new LogicException('A discussion tells users that are Eloquent models.');
                 }
                 $locale = $user instanceof HasLocalePreference ? $user->preferredLocale() : null;
-                $this->withLocale($locale ?? $this->container->make(PanelDefinition::class)->locale, function () use ($delivery, $user, $context, $deliver): void {
+                $this->withLocale($locale ?? $this->container->make(PanelDefinition::class)->languages->locale, function () use ($delivery, $user, $context, $deliver): void {
                     $key = $delivery->reason === DiscussionReason::Mention ? 'discussions.notifications.mentioned' : 'discussions.notifications.replied';
                     $deliver($user, Catalog::current()->message($key, ['name' => $delivery->author, 'title' => $context->title]), $context);
                 });

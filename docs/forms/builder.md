@@ -19,9 +19,9 @@ A builder lets your team compose a list of blocks of different kinds. In this ex
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-1]{meta='title="src/admin/resources/categories.rs" preview="A Page field holding a banner block and a product block, each with its own fields."'}
 
-::include[../../go/examples/shop/docs/forms/repeater/builder/admin/categories.go#forms/repeater/builder-1]{meta='title="admin/categories.go"'}
+::include[../../go/examples/shop/docs/forms/repeater/builder/admin/resource.go#forms/repeater/builder-1]{meta='title="admin/categories.go"'}
 
-::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-1]{meta='title="app/Admin/CategoryResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Builder/CategoryResource.php#forms/repeater/builder-1]{meta='title="app/Admin/CategoryResource.php"'}
 
 The button under the list opens a menu of the blocks, in the order of your code. If there is only one kind, the button adds it at once. The other examples on this page reuse these fields.
 
@@ -45,11 +45,11 @@ The column holds the blocks as JSON, so cast it to `array` in your model. The cl
 
 ::include[../../go/examples/shop/models/catalog.go#forms/repeater/builder-2]{meta='title="models/category.go"'}
 
-::include[../../php/examples/shop/docs/app/Items/ProductBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/ProductBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/ProductBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/ProductBlock.php"'}
 
-::include[../../php/examples/shop/docs/app/Items/TextBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/TextBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/TextBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/TextBlock.php"'}
 
-::include[../../php/examples/shop/docs/app/Items/BannerBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/BannerBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/BannerBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/BannerBlock.php"'}
 
 :::rust
 The derive gives you a constant for each variant, named in snake case, such as `PageBlock::banner`. Pass it to `block`, with the function that returns its form.

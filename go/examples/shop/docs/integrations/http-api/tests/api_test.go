@@ -1,7 +1,6 @@
 // Package tests checks the samples of "HTTP API".
 package tests
 
-//#region integrations/http-api/9
 import (
 	"testing"
 
@@ -16,6 +15,8 @@ import (
 	httpapi "shop/docs/integrations/http-api/admin"
 	"shop/tests"
 )
+
+//#region integrations/http-api/9
 
 // Omit withAPI if the application's own panel serves the API.
 func withAPI(_ testing.TB, options *laravel.Options) {

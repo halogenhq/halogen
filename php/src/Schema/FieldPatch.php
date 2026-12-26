@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class FieldPatch extends WireObject
 {
     /** @param  list<SelectOption>|Absent  $options */

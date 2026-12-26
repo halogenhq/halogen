@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -77,6 +78,7 @@ type (
 )
 
 func newItem(bound bind.NavigationItem) *Item {
+	bound.Site = callsite.Here()
 	item := &Item{bound: bound}
 	item.itemBinding = bind.NavigationItemOf(&item.bound)
 
@@ -295,6 +297,7 @@ type PanelAction interface {
 }
 
 func newMenuItem(bound bind.MenuItem) *MenuItem {
+	bound.Site = callsite.Here()
 	item := &MenuItem{bound: bound}
 	item.menuItemBinding = bind.MenuItemOf(&item.bound)
 

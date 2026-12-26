@@ -10,13 +10,13 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
@@ -30,18 +30,17 @@ type QueryFilter struct {
 	filter
 
 	shown    schema.QueryFilter
-	query    *bind.Callback
-	scope    func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed bind.Narrowed
 	problems []error
 }
 
 // NewQueryFilter returns a filter named name, its key in ?filter[name]=,
 // labelled from the name unless Label sets another, which keeps the records
-// of the query that QueryFunc returns while it is on:
+// that Scope or QueryFunc keeps while it is on:
 //
-//	table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine)
+//	table.NewQueryFilter("published").Toggle().Scope(models.Published)
 func NewQueryFilter(name string) *QueryFilter {
-	f := &QueryFilter{filter: filter{name: name}}
+	f := &QueryFilter{filter: newFilter(name)}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a query filter has no name, its key in ?filter[name]="))
 	}
@@ -87,19 +86,30 @@ func (f *QueryFilter) Default() *QueryFilter {
 	return f
 }
 
-// QueryFunc sets the filter's query: what narrow returns from the list's
-// query for the user while the filter is on:
+// Scope keeps the list to the records that scope keeps while the filter is
+// on:
 //
-//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.WhereEq("user_id", user.ID)
+//	f.Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
+//		return query.WhereLt("stock", 10)
+//	})
+//
+// The resource checks M against its own model when the panel registers.
+func (f *QueryFilter) Scope[M any](scope func(query *model.Builder[M]) *model.Builder[M]) *QueryFilter {
+	f.narrowed.Scope = bind.ScopeOf(scope)
+
+	return f
+}
+
+// QueryFunc sets the filter's query: what narrow returns from the list's
+// query for the request on ctx and its user while the filter is on:
+//
+//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("user_id", user.ID), nil
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *QueryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *QueryFilter {
-	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
-		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx)))
-	}
+func (f *QueryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *QueryFilter {
+	f.narrowed.Query = bind.QueryOf(narrow)
 
 	return f
 }
@@ -110,17 +120,17 @@ func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	shown.FilterBase = f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))
 	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryFilter: &shown})
 	problems = append(problems, err)
-	scope := f.scope
+	narrowed := f.narrowed
 	result := bind.Filter{
 		Name:         f.name,
 		Default:      defaultOf(shown.Default),
-		Query:        f.query,
-		WithoutQuery: scope == nil,
+		Callbacks:    narrowed.Callbacks(),
+		WithoutQuery: !narrowed.IsSet(),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			if on, ok := choice(value); !ok || !on || value.Values != nil || value.Fields != nil {
 				return nil, nil
 			}
-			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: scope}}, nil
+			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: narrowed.Apply}}, nil
 		},
 	}
 
@@ -138,8 +148,7 @@ type FormQueryFilter[I any] struct {
 	// What the form's components change for each request, once the filter is bound.
 	formAdjustments []bind.Adjustment
 	fields          []bind.Input
-	query           *bind.Callback
-	scope           func(ctx context.Context, query rows.Rows, input *I) rows.Rows
+	query           *bind.ValuedNarrowing[*I]
 	indicators      func(ctx context.Context, input *I) []*Indicator
 	problems        []error
 }
@@ -154,7 +163,7 @@ type FormQueryFilter[I any] struct {
 //		return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1))
 //	}).QueryFunc(readingTime)
 func NewFormQueryFilter[I any](name string, build func(i *I) *form.Form) *FormQueryFilter[I] {
-	f := &FormQueryFilter[I]{filter: filter{name: name}, build: build}
+	f := &FormQueryFilter[I]{filter: newFilter(name), build: build}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a query filter has no name, its key in ?filter[name]="))
 	}
@@ -188,19 +197,16 @@ func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 // QueryFunc sets the filter's query: what narrow returns from the list's
 // query for the user and the input that the form's rules validated:
 //
-//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User, input *ReadingTime) *model.Builder[models.Post] {
+//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User, input *ReadingTime) (*model.Builder[models.Post], error) {
 //		if input.Min != nil {
 //			query = query.WhereGe("reading_time", *input.Min)
 //		}
-//		return query
+//		return query, nil
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) *model.Builder[M]) *FormQueryFilter[I] {
-	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
-		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), input))
-	}
+func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) (*model.Builder[M], error)) *FormQueryFilter[I] {
+	f.query = bind.ValuedQueryOf(narrow)
 
 	return f
 }
@@ -231,12 +237,12 @@ func (f *FormQueryFilter[I]) adjustment() bind.TableAdjustment {
 func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	problems := slices.Clone(f.problems)
 	probe, i := bind.NewProbe[I]()
-	bound, err := f.build(i).BindForm(probe)
+	bound, err := bind.Declared(func() (bind.Form, error) { return f.build(i).BindForm(probe) })
 	if err == nil {
 		err = bind.FormActionsProblem(bound.Actions, "it")
 	}
 	if err != nil {
-		problems = append(problems, fmt.Errorf("the %s filter's form: %w", f.name, err))
+		problems = append(problems, callsite.Within("the "+f.name+" filter's form", err))
 	}
 	f.formAdjustments, f.fields = bound.Adjustments, bound.Inputs
 	shown := schema.QueryFilter{
@@ -249,7 +255,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 		read, values, err := decodeInput[I](ctx, bound.Inputs, value)
 		return read, values != nil, err
 	}
-	scope, indicators := f.scope, f.indicators
+	narrow, indicators := f.query, f.indicators
 	result := bind.Filter{
 		Name:   f.name,
 		Inputs: bound.Inputs,
@@ -257,15 +263,15 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 			_, values, err := decodeInput[I](ctx, bound.Inputs, value)
 			return values, err
 		},
-		Query:        f.query,
-		WithoutQuery: scope == nil,
+		Callbacks:    narrow.Callbacks(),
+		WithoutQuery: narrow == nil,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			read, ok, err := input(ctx, value)
 			if err != nil || !ok {
 				return nil, err
 			}
 			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
-				return scope(ctx, query, read)
+				return narrow.Apply(ctx, query, read)
 			}}}, nil
 		},
 	}
@@ -431,7 +437,7 @@ type Indicator struct {
 	field     any
 }
 
-// NewIndicator returns a chip that says label,, and which the user can't
+// NewIndicator returns a chip that says label, and which the user can't
 // remove on its own.
 func NewIndicator[T i18n.Words](label T) *Indicator {
 	return &Indicator{label: i18n.LabelOf(label)}

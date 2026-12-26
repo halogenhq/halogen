@@ -1,7 +1,6 @@
 use halogen::{Action, ActionDefinition, BulkAction};
 use laravel::auth::Access;
 
-use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// Stops sending the newsletter to the selected readers, such as those who asked support to, or every
@@ -10,7 +9,9 @@ use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
 #[derive(Action)]
 pub struct UnsubscribeSelected;
 
-impl BulkAction<SubscriberResource> for UnsubscribeSelected {
+impl BulkAction for UnsubscribeSelected {
+    type Model = Subscriber;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Subscriber>) -> ActionDefinition<Subscriber> {

@@ -115,7 +115,7 @@ func TestASchemaPagesSelectOffersTheCategoriesToWhomMaySubmit(t *testing.T) {
 	var chosen int64
 	restocks := halogen.NewPage[restock]("Restock", policies.ViewPanel).
 		Form(func(r *restock) *form.Form {
-			return form.New(form.NewSelect(&r.CategoryID).Relationship(&r.Category, "name").Required())
+			return form.New(form.NewSelect(&r.CategoryID).Relationship(&r.Category, &r.Category.Name).Required())
 		}).
 		MountFunc(func(context.Context, *models.User) (*restock, error) { return &restock{CategoryID: chosen}, nil }).
 		SubmitFor(policies.UpdateSettings).

@@ -1,4 +1,4 @@
-import { afterWrites, type Action, type TenantItem } from '@halogenhq/core';
+import { afterWrites, hasLoadedProp, type Action, type TenantItem } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, toValue, watchPostEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -22,8 +22,7 @@ export function useTenantMenu() {
 // memberships. It is `undefined` until it loads.
 export function useTenants(isWanted: MaybeRefOrGetter<boolean>): ComputedRef<readonly TenantItem[] | undefined> {
     const page = usePage();
-    // The server leaves `rescuedProps` out when it rescued none.
-    const isLoaded = computed(() => page.props.tenants !== undefined || !!page.rescuedProps?.includes('tenants'));
+    const isLoaded = computed(() => hasLoadedProp(page, 'tenants'));
     let fetching = false;
     watchPostEffect(() => {
         if (!toValue(isWanted) || isLoaded.value || fetching) return;

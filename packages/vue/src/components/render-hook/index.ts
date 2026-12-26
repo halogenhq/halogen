@@ -1,2 +1,2 @@
-export { needsHeadingProps, renderHooksOn, useRenderHook } from './hooks';
+export { renderHooksOn, useRenderHook } from './hooks';
 export { default as RenderHook } from './render-hook.vue';

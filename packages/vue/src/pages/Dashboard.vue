@@ -3,8 +3,6 @@ import { lazyPart } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
 
 const PageHeaderActions = lazyPart(chunks.headerActions);
-const DashboardFilters = lazyPart(chunks.dashboardFilters);
-const DashboardFilterTrigger = lazyPart(chunks.dashboardFilterTrigger);
 </script>
 
 <script setup lang="ts">
@@ -12,7 +10,8 @@ import { breadcrumbItems, translator, type DashboardProps, type FormValues, type
 import { h } from 'vue';
 import NavigationCards from '@/components/navigation-cards.vue';
 import SubNavigation from '@/components/sub-navigation.vue';
-import { DashboardFiltersLoading, DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
+import DashboardFilterTrigger from '@/components/widgets/dashboard-filters/dashboard-filter-trigger.vue';
+import DashboardFilters from '@/components/widgets/dashboard-filters/dashboard-filters.vue';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
 import { suspended } from '@/lib/suspended';
@@ -34,12 +33,7 @@ defineOptions({
         };
         const trigger =
             filters && dashboard.filtersInModal
-                ? () =>
-                      suspended(
-                          () => h(DashboardFilterTrigger, filters),
-                          () => h(DashboardFilterTriggerLoading, { values: filters.values }),
-                          dashboard.url,
-                      )
+                ? () => h(DashboardFilterTrigger, { key: dashboard.url, ...filters })
                 : undefined;
         // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and
         // measures the room the header gives it.
@@ -60,11 +54,7 @@ defineOptions({
                     : trigger?.(),
                 headerFilters:
                     filters && !dashboard.filtersInModal
-                        ? suspended(
-                              () => h(DashboardFilters, filters),
-                              () => h(DashboardFiltersLoading, { filters: form, values: filters.values }),
-                              dashboard.url,
-                          )
+                        ? h(DashboardFilters, { key: dashboard.url, ...filters })
                         : undefined,
             },
         ];

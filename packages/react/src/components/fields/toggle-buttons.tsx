@@ -1,10 +1,8 @@
-import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+import { colorClass, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
 import { toKey } from '@halogenhq/core/choices';
 import { balancedColumns, choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
-import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { body } from '@/lib/body';
@@ -46,10 +44,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     };
 
     return (
-        // A fieldset is at least as wide as its content, so without `min-w-0` the joined row would widen the field
-        // past its column rather than part.
-        <FieldSet data-invalid={!!error} className="min-w-0">
-            <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
+        <>
             <ToggleGroup
                 ref={group}
                 id={id}
@@ -122,9 +117,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     );
                 })}
             </ToggleGroup>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </FieldSet>
+        </>
     );
 }
 

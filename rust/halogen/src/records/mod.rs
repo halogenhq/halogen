@@ -230,8 +230,10 @@ pub enum RecordSelection {
     Keys(Vec<String>),
     /// Every record that the list matches, as a [`ListQuery`] narrows it.
     All {
-        /// A tab of the list, or one of its lenses, by name.
-        read: Option<String>,
+        /// A tab of the list, by name.
+        tab: Option<String>,
+        /// A lens of the resource, by name, in place of a tab.
+        lens: Option<String>,
         /// Words that each record matches.
         search: Option<String>,
         /// The filters' values, by name.
@@ -345,10 +347,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(described)
     }
 
-    // Takes the name of a lens out of `read`, since none of the resource's tabs are the lens's.
-    fn lens(&self, read: &mut Option<String>) -> Option<Arc<dyn Resource<U>>> {
-        let lens = read.as_deref().and_then(|name| self.resource().lens(name))?;
-        *read = None;
+    // The lens that `request` names, taken out of it. One that the resource lacks, or that comes with a tab, stays for
+    // `table_query` to refuse.
+    fn lens(&self, request: &mut ListQuery) -> Option<Arc<dyn Resource<U>>> {
+        let named = request.lens.as_deref().filter(|_| request.tab.is_none());
+        let lens = named.and_then(|name| self.resource().lens(name))?;
+        request.lens = None;
         Some(lens)
     }
 
@@ -369,14 +373,15 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
 
     async fn listed(&self, mut request: ListQuery) -> laravel::Result<RecordList> {
         let Some(cursor) = request.cursor.take() else {
-            let lens = self.lens(&mut request.read);
+            let lens = self.lens(&mut request);
             let list = self.over(lens.as_ref());
             let (schema, summaries) = (list.described().await?, request.summaries);
             let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
             return list.read_page(schema, query, summaries).await;
         };
         let asks = request.search.is_some()
-            || request.read.is_some()
+            || request.tab.is_some()
+            || request.lens.is_some()
             || !request.filters.is_empty()
             || request.sort.is_some()
             || request.group.is_some()
@@ -386,8 +391,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .with("cursor", "A cursor reads on the list it came from: send it alone.")
                 .into());
         }
-        let mut cursor = self.read_cursor(&cursor)?;
-        let lens = self.lens(&mut cursor.lens);
+        let cursor = self.read_cursor(&cursor)?;
+        let lens = cursor.lens.as_deref().and_then(|name| self.resource().lens(name));
         let list = self.over(lens.as_ref());
         list.read_page(list.described().await?, cursor.query, request.summaries)
             .await
@@ -465,13 +470,13 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         })
     }
 
-    // What the list that `request` reads offers the user, with its lens when `read` names one. A query that the list
+    // What the list that `request` reads offers the user, or its lens. A query that the list
     // doesn't offer is invalid, as in `list`.
     pub(crate) async fn checked(
         &self,
         mut request: ListQuery,
     ) -> Result<(Option<Arc<dyn Resource<U>>>, ExposedSchema), ResourceError> {
-        let lens = self.lens(&mut request.read);
+        let lens = self.lens(&mut request);
         let list = self.over(lens.as_ref());
         let schema = list.described().await?;
         table_query(&schema, &list.resource().schema().declared().table, request)?;
@@ -486,7 +491,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         mut request: ListQuery,
         aggregation: Aggregation,
     ) -> Result<Aggregated, ResourceError> {
-        let lens = self.lens(&mut request.read);
+        let lens = self.lens(&mut request);
         let list = self.over(lens.as_ref());
         let schema = list.described().await?;
         let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
@@ -503,7 +508,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         mut request: ListQuery,
         page: Option<u64>,
     ) -> Result<PaginatedRecords, ResourceError> {
-        let lens = self.lens(&mut request.read);
+        let lens = self.lens(&mut request);
         let list = self.over(lens.as_ref());
         let schema = list.described().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
@@ -1286,19 +1291,20 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     .into());
             }
             RecordSelection::All {
-                read,
+                tab,
+                lens: named,
                 search,
                 filters,
                 except,
             } => {
-                let mut read = read.clone();
-                lens = self.lens(&mut read);
-                let request = ListQuery {
-                    read,
+                let mut request = ListQuery {
+                    tab: tab.clone(),
+                    lens: named.clone(),
                     search: search.clone(),
                     filters: filters.clone(),
                     ..ListQuery::default()
                 };
+                lens = self.lens(&mut request);
                 let list = self.over(lens.as_ref());
                 let query = table_query(
                     &list.described().await?,

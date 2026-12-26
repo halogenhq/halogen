@@ -14,7 +14,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/themes/4
             ->theme('/build/halogen/theme.css');
         // #endregion extending/themes/4

@@ -89,7 +89,7 @@
                             "tool": "list-records",
                             "input": {
                                 "resource": "comments",
-                                "read": "pending"
+                                "tab": "pending"
                             }
                         }
                     ]
@@ -104,7 +104,7 @@
                                 "action": "approve-selected",
                                 "selection": {
                                     "all": true,
-                                    "read": "pending"
+                                    "tab": "pending"
                                 }
                             }
                         }
@@ -210,7 +210,7 @@
                             "tool": "list-records",
                             "input": {
                                 "resource": "comments",
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         }
                     ]
@@ -225,7 +225,7 @@
                                 "action": "delete",
                                 "selection": {
                                     "all": true,
-                                    "read": "spam"
+                                    "tab": "spam"
                                 }
                             }
                         }
@@ -248,14 +248,14 @@
                             "tool": "list-records",
                             "input": {
                                 "resource": "comments",
-                                "read": "pending"
+                                "tab": "pending"
                             }
                         },
                         {
                             "tool": "list-records",
                             "input": {
                                 "resource": "comments",
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         }
                     ]
@@ -268,7 +268,7 @@
                             "input": {
                                 "resource": "comments",
                                 "action": "approve-selected",
-                                "selection": { "all": true, "read": "pending" }
+                                "selection": { "all": true, "tab": "pending" }
                             }
                         },
                         {
@@ -277,7 +277,7 @@
                             "input": {
                                 "resource": "comments",
                                 "action": "delete",
-                                "selection": { "all": true, "read": "spam" }
+                                "selection": { "all": true, "tab": "spam" }
                             }
                         }
                     ],

@@ -35,7 +35,7 @@ type fileUnder struct{}
 
 func (fileUnder) Definition(d *action.Definition[models.Post, fileUnderInput]) *action.Definition[models.Post, fileUnderInput] {
 	return d.Schema(func(in *fileUnderInput) []form.Component {
-		return []form.Component{form.NewSelect(&in.CategoryID).Relationship(&in.Category, "name").Label("Category").Required()}
+		return []form.Component{form.NewSelect(&in.CategoryID).Relationship(&in.Category, &in.Category.Name).Label("Category").Required()}
 	})
 }
 

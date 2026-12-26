@@ -2,6 +2,7 @@ package form
 
 import (
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,7 +21,7 @@ type AIAccess struct {
 //	form.New(form.NewSection("Account").Schema(form.NewTextInput(&p.Name)), form.NewAIAccess())
 func NewAIAccess() *AIAccess {
 	a := &AIAccess{}
-	a.self = a
+	a.self, a.site = a, callsite.Here()
 
 	return a
 }

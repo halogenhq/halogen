@@ -7,9 +7,11 @@ import { fireEvent } from '@/test/events';
 import { cleanup, showPage } from '@/test/draw.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import { SelectField } from '@/components/fields/select';
+import { SelectField as BareSelectField } from '@/components/fields/select';
 import { english } from '@/test/catalog';
-import { controlled } from '@/test/fields';
+import { controlled, framed } from '@/test/fields';
+
+const SelectField = framed(BareSelectField);
 
 const url = '/admin/comments';
 const post: Select = {

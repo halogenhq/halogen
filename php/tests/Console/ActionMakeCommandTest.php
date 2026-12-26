@@ -20,14 +20,10 @@ it('writes an action of a record', function () {
         use Halogen\Action\Action;
         use Halogen\Action\ActionResult;
         use Halogen\Action\Definition;
-        use Halogen\Action\Input;
-        use Illuminate\Database\Eloquent\Model;
 
         /** @extends Action<Article> */
         class Publish extends Action
         {
-            protected string $model = Article::class;
-
             public function ability(): string
             {
                 return 'update';
@@ -38,7 +34,7 @@ it('writes an action of a record', function () {
                 return $action->requiresConfirmation();
             }
 
-            public function handle(Model $record, Input $input): ActionResult
+            public function handle(Article $article): ActionResult
             {
                 return ActionResult::success('Done');
             }
@@ -52,7 +48,7 @@ it('writes an action of the selection, with what its modal asks for', function (
         ->expectsOutputToContain('to the toolbarActions()')->assertSuccessful();
 
     expect(File::get(app_path('BackOffice/Actions/Archive.php')))
-        ->toContain('/** @extends BulkAction<Article, ArchiveInput> */', 'return $action->schema(ArchiveInput::class, fn (Columns $input): array => [', "            Textarea::make(\$input->note),\n        ]);", 'Input $input): void')
+        ->toContain('/** @extends BulkAction<Article, ArchiveInput> */', 'return $action->schema(ArchiveInput::class, fn (Columns $input): array => [', "            Textarea::make(\$input->note),\n        ]);", 'public function handle(Article $article, ArchiveInput $input): void')
         ->and(File::get(app_path('BackOffice/Actions/ArchiveInput.php')))->toContain('namespace App\BackOffice\Actions;', 'final readonly class ArchiveInput implements Input', 'public ?string $note,');
 });
 
@@ -68,7 +64,6 @@ it("writes an action of a page's header", function () {
 
         use Halogen\Action\ActionResult;
         use Halogen\Action\Definition;
-        use Halogen\Action\Input;
         use Halogen\Action\PageAction;
 
         class PurgeCache extends PageAction
@@ -83,13 +78,13 @@ it("writes an action of a page's header", function () {
                 return $action->requiresConfirmation();
             }
 
-            public function handle(Input $input): ActionResult
+            public function handle(): ActionResult
             {
                 return ActionResult::success('Done');
             }
         }
 
-        PHP)->and(File::get(app_path('Admin/Actions/Invite.php')))->toContain("use Halogen\Form\Textarea;\n\n/** @extends PageAction<InviteInput> */\nclass Invite", 'return $action->schema(InviteInput::class');
+        PHP)->and(File::get(app_path('Admin/Actions/Invite.php')))->toContain("use Halogen\Form\Textarea;\n\n/** @extends PageAction<InviteInput> */\nclass Invite", 'return $action->schema(InviteInput::class', 'public function handle(InviteInput $input): ActionResult');
 });
 
 it('writes a test beside the action', function () {

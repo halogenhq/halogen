@@ -35,7 +35,7 @@ describe('a custom element', () => {
     });
 
     it('renders as unknown when its module defines no such tag', async () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
         await act(async () => {
             render(<HostComponent name="Undefined" props={{}} />);
         });

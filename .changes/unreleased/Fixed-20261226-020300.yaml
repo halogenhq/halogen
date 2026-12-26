@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'PHP: planning a queued export of many records takes little memory, since it queues the parts while it reads the keys. A plan that runs again adds no part twice.'
+time: 2026-12-26T02:03:00.000000+07:00

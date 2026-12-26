@@ -13,6 +13,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Component;
 use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
+use Halogen\Schema\Operation;
 use Halogen\Schema\SectionAction;
 use Halogen\Schema\SectionHeaderAction;
 
@@ -38,13 +39,19 @@ readonly class ShownForm
         if ($isLocked) {
             array_map(fn (Field $field): Field => $field->lock(), $fields);
         }
-        $this->fields = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
+        $this->fields = array_combine(array_map(self::key(...), $fields), $fields);
     }
 
     /** The field with what the policy leaves the user, or null for one that they don't see. */
     public function field(Field $field): ?Field
     {
-        return $this->fields[$field->name()] ?? null;
+        return $this->fields[self::key($field)] ?? null;
+    }
+
+    /** Two fields may write one column, each on pages of its own. */
+    private static function key(Field $field): string
+    {
+        return implode(' ', [$field->name(), ...array_map(fn (Operation $operation): string => $operation->value, array_filter(Operation::cases(), $field->showsOn(...)))]);
     }
 
     /** @return list<Field> */

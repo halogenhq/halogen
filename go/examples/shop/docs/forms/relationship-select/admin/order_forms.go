@@ -13,28 +13,15 @@ import (
 	"shop/models"
 )
 
-//#region forms/relationship-select/1
-
-// CustomerForm chooses the order's customer by name.
-func CustomerForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
-			Label("Customer").
-			Required(),
-	)
-}
-
-//#endregion forms/relationship-select/1
-
 //#region forms/relationship-select/6
 
 // PhoneOrderForm offers Canadian customers alone, since the phone line
 // serves Canada.
 func PhoneOrderForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Required().
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Customer], _ *models.User) *model.Builder[models.Customer] {
+			Scope(func(query *model.Builder[models.Customer]) *model.Builder[models.Customer] {
 				return query.WhereEq("country", "Canada")
 			}),
 	)
@@ -47,9 +34,9 @@ func PhoneOrderForm(o *models.Order) *form.Form {
 // CustomerByEmailForm finds a customer by name or email.
 func CustomerByEmailForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Required().
-			SearchableColumns("name", "email"),
+			SearchableColumns(func(c *models.Customer) []any { return []any{&c.Name, &c.Email} }),
 	)
 }
 
@@ -60,7 +47,7 @@ func CustomerByEmailForm(o *models.Order) *form.Form {
 // PreloadedCustomerForm loads the first customers with the page.
 func PreloadedCustomerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Required().
 			Preload(),
 	)
@@ -73,7 +60,7 @@ func PreloadedCustomerForm(o *models.Order) *form.Form {
 // ShortCustomerForm loads twenty customers at a time.
 func ShortCustomerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Required().
 			OptionsLimit(20),
 	)
@@ -86,7 +73,7 @@ func ShortCustomerForm(o *models.Order) *form.Form {
 // LabelledCustomerForm tells two customers of one name apart.
 func LabelledCustomerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required().
 			OptionLabelFunc(func(_ context.Context, c *models.Customer) string {
@@ -102,7 +89,7 @@ func LabelledCustomerForm(o *models.Order) *form.Form {
 // DescribedCustomerForm shows each customer's email under their name.
 func DescribedCustomerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required().
 			OptionDescriptionFunc(func(_ context.Context, c *models.Customer) string { return c.Email }),
@@ -117,7 +104,7 @@ func DescribedCustomerForm(o *models.Order) *form.Form {
 // and a country, and the phone later.
 func NewCallerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Required().
 			CreateOptionFormWith(func(c *models.Customer) *form.Form {
 				return form.New(
@@ -136,7 +123,7 @@ func NewCallerForm(o *models.Order) *form.Form {
 // EditedCustomerForm creates a customer, and edits the chosen one.
 func EditedCustomerForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required().
 			CreateOptionForm().
@@ -151,7 +138,7 @@ func EditedCustomerForm(o *models.Order) *form.Form {
 // CustomerTableForm chooses the customer from the customers' table too.
 func CustomerTableForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required().
 			TableSelect(),

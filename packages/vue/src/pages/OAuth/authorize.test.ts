@@ -53,6 +53,17 @@ describe('the consent page', () => {
         expect(screen.getByText('It asks for access to the HTTP API of The Forge')).toBeTruthy();
     });
 
+    it("links to the client's site at the host that it names, and to no other", async () => {
+        const at = (clientUri: string) => props({ client: { name: 'Claude', host: 'claude.ai', clientUri } });
+        await render(() => h(Authorize, at('https://claude.ai')));
+        expect(screen.getByRole('link', { name: 'claude.ai' }).getAttribute('href')).toBe('https://claude.ai/');
+        cleanup();
+
+        await render(() => h(Authorize, at('https://example.com')));
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(screen.getByText('claude.ai')).toBeTruthy();
+    });
+
     it('lets a client work wherever the user does unless they pick tenants', async () => {
         await render(() => h(Authorize, props()));
         await fireEvent.click(allow());

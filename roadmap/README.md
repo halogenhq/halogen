@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP and the Vue and Svelte renderers are written and unreleased. What is left is releasing them, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,39 +14,29 @@ Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official pl
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [The first release of Halogen for Laravel PHP](#1-the-first-release-of-halogen-for-laravel-php) | in progress |
-| 2 | [Vue and Svelte](#2-vue-and-svelte) | written, in the next release from `main` |
-| 3 | [Halogen 0.7.0](#3-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
-| 4 | [Halogen 1.0](#4-halogen-10) | after a release candidate that others have used |
+| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25 |
+| 2 | [Halogen 0.8.0](#2-halogen-080-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
+| 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
-Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 3 interrupts the first two, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
+Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 2 interrupts the first, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
 
-### 1. The first release of Halogen for Laravel PHP
+### 1. Halogen 0.7.0
 
-[P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. The package, its docs, The Forge and Shop are on `main`. The release has no date.
+The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-- T78.53: the split repository's tag and Packagist, in the release workflow.
-- T78.54: the texts, such as the install page and the support policy.
-- T78.45: the PHP half of each official plugin.
+It came out on 2026-12-25, and the eight official plugins' 0.3.0 on the day after, with the PHP half of each. Left: a green night of the browser suite under each renderer, against the three Forges.
 
-### 2. Vue and Svelte
-
-[P71](phases/p71-vue-and-svelte-renderers.md): `@halogenhq/vue` and `@halogenhq/svelte` draw the whole panel in Rust, Go and PHP, on shadcn's components and UI SDK as React's renderer does ([D96](decisions.md#d96-the-panel-is-drawn-with-the-shadcn-registrys-components)). Both are on `main`.
-
-- T71.14: the first release with them. The maintainer publishes each npm package once by hand, and gives the four packages on npm and crates.io their trusted publisher.
-- A green night of the browser suite under each renderer, against the three Forges.
-
-### 3. Halogen 0.7.0, on Laravel 1.0
+### 2. Halogen 0.8.0, on Laravel 1.0
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. The port is written against Laravel's `0.x` and waits for the tag ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10).
 
 1. The eight `spatie-laravel-*` crates, which Halogen's Rust plugins build on.
-2. Halogen, in Rust and Go.
-3. Halogen's eight plugins.
+2. Halogen, in every language, with its eight plugins.
+3. The breaking changes of the review of 2026-12-26 ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), which are on `main`.
 
 What Laravel has released by then, such as API resources, MCP or password confirmation, replaces Halogen's own where it covers it (T82.9).
 
-### 4. Halogen 1.0
+### 3. Halogen 1.0
 
 1.0 is a promise not to break your panel, so it follows use and not a date ([D91](decisions.md#d91-halogen-07-on-laravel-10-and-10-after-outside-use)).
 
@@ -87,10 +77,11 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.6.1 | 0.5 | Security fixes, with six advisories | 2026-12-24 |
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
-| 0.7.0 | 1.0 | Step 3 | |
-| 1.0.0 | 1.x | Step 4 | |
+| 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-25 |
+| 0.8.0 | 1.0 | Step 2 | |
+| 1.0.0 | 1.x | Step 3 | |
 
-The crates, the npm packages and the Go module share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)).
+The crates, the npm packages, the Go module, the Composer package and the official plugins share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
 
 ### Releasing
 
@@ -98,10 +89,14 @@ The [release workflow](../.github/workflows/release.yml) has two stages, `prepar
 
 1. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release.
 2. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
-3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml` and the release's own `copies`, `pack` and `module` jobs.
-4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack` or `module` check hasn't passed.
+3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
+4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
 
-`publish` verifies the crates and publishes each one that crates.io lacks. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+`publish` first checks that npm has each package and that Halogen Bot may push to the split repositories: `halogenhq/halogen-php` and one for each official plugin, such as `halogenhq/halogen-tags`. It verifies the crates, the plugins' among them, and publishes each one that crates.io lacks, in the order of their dependencies. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+
+The `split` job follows. It commits the files of `php/` at `vX.Y.Z` to `halogenhq/halogen-php`, and those of each `plugins/<name>` to `halogenhq/halogen-<name>`, on that repository's `main`, with the tag `vX.Y.Z`, which Packagist reads, and for a plugin `go/vX.Y.Z`, which Go's proxy reads (D99). A line's patch goes on the release that it follows and leaves `main` alone. The lines 0.5 and 0.6 have no split, and 0.7 has PHP's alone.
+
+The commit that starts a minor on `main` sets `extra.branch-alias` in `php/composer.json` to its line, such as `0.8.x-dev`, and what each `plugins/*/composer.json` requires of `halogen/halogen`, such as `^0.8`. It runs `composer update --lock` in `php/` and `composer update 'halogen/*'` in `plugins/`. The `composer` job refuses a release of another line. Craft writes no version into a `composer.json`, but does write what each plugin's `go.mod` requires.
 
 npm and crates.io take the job's OIDC token through trusted publishing, which each package names `release.yml` and its `release` environment for.
 
@@ -112,6 +107,7 @@ Dispatch it again as long as no npm package is out. The crates' step skips what 
 - **npm:** publish each missing package with `npm publish --access public <tarball>` and your own login. The tarballs are in the `npm-packages` artifact of the release branch's run: `gh run download <run> -n npm-packages`.
 - **The GitHub release `vX.Y.Z`:** on `release/X.Y.Z`, run `craft publish X.Y.Z --target 'github[product]'` with a `GITHUB_TOKEN` that may write the repository's contents.
 - **The tag `go/vX.Y.Z`:** `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`. Never move a `v` or `go/v` tag. A bad version of the module takes a `retract` in the next release's `go.mod`.
+- **The PHP package and the plugins' Go modules and PHP packages:** when `split` alone failed, run it again: `gh run rerun <run> --failed`. It leaves out each repository that has the tag. When `publish` failed after `vX.Y.Z`, `split` didn't start, so run the script of its step "Push each split" from a full clone at `vX.Y.Z`, with `VERSION`, `BASE` and `SPLITS`, the names of the repositories. Never force a push.
 - **The release's title:** `gh release edit vX.Y.Z --title X.Y.Z`.
 - **The branch:** merge `release/X.Y.Z` into the base with `git merge --no-ff`, push the base and delete the release branch.
 

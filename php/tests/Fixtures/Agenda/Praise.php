@@ -14,8 +14,6 @@ use Illuminate\Cache\RateLimiting\Limit;
 /** @extends FormAction<Talk> */
 final class Praise extends FormAction
 {
-    protected string $model = Talk::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->requiresConfirmation()->rateLimit(Limit::perMinute(2));

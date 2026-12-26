@@ -5,10 +5,12 @@ import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
 import { Fragment, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { FormActionsBar } from '@/components/form/form-actions-bar';
 import { Icon } from '@/components/icon';
 import { WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { cn } from '@/lib/cn';
@@ -64,6 +66,7 @@ export function WizardLayout(props: Props) {
 function SteppedWizard({ component, operation, steps, renderStep, validate, validating, processing }: Props) {
     const t = useTranslator();
     const actions = use(WizardActions);
+    const phone = useIsBelow('sm');
     const keys = steps.map(({ step }) => step.key);
     const start = component.startStep && keys.includes(component.startStep) ? component.startStep : keys[0];
     const queried = useQueryKey('step', keys, { fallback: start });
@@ -202,11 +205,12 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
                 {renderStep(steps[index].step)}
             </div>
             {actions?.footer === undefined ? (
-                <div className="flex flex-wrap gap-2">
-                    {back}
+                // On a desk the bar would be a card in the form's own.
+                <FormActionsBar sticky={phone}>
                     {forward}
+                    {back}
                     {actions?.cancel}
-                </div>
+                </FormActionsBar>
             ) : (
                 actions.footer &&
                 // The footer is in the same form, so Enter in a field still presses the wizard's button.

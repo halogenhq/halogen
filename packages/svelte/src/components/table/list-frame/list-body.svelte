@@ -5,6 +5,7 @@
 
     // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in a
     // narrower one.
+    // The list's parts draw a line above them. A pixel up, the first line falls on the card's edge or on the tabs' line.
     let {
         isCard,
         side,
@@ -15,7 +16,7 @@
     const t = useTranslator();
 </script>
 
-<div class={cn('flex min-w-0 flex-col', !isCard && 'gap-4', side && '@4xl/list:flex-row')}>
+<div class={cn('flex min-w-0 flex-col', isCard ? '-mt-px' : 'gap-4', side && '@4xl/list:flex-row')}>
     {#if side}
         <aside
             class={cn(

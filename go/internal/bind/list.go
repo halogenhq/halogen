@@ -14,6 +14,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/fulltext"
 	"halogenhq.dev/halogen/internal/rows"
@@ -22,6 +23,8 @@ import (
 
 // Filter is a table's filter, which ?filter[name]= sets.
 type Filter struct {
+	// Site is where the host declares it.
+	Site callsite.Site
 	// WithoutColumns narrows a query builder and its schema together for this request.
 	WithoutColumns func(filter *Filter, withheld []string) error
 	Constraints    jsontext.Value
@@ -45,10 +48,10 @@ type Filter struct {
 	// Indicators, when set, returns the chips above the list that say what
 	// value keeps, which the filter's own function gives.
 	Indicators func(ctx context.Context, value schema.FilterValue) ([]schema.FilterIndicator, error)
-	// Query is the type of the function that narrows the list's query when
-	// the filter applies, which the resource checks against its model and
-	// user when it boots, or nil for a filter of a column.
-	Query *Callback
+	// Callbacks are the types of the functions that narrow the list's query
+	// when the filter applies, which the resource checks against its model
+	// and user when it boots. A filter of a column has none.
+	Callbacks []Callback
 	// WithoutQuery is true for a filter that applies a query of its own
 	// but was given none, which the resource refuses when it boots.
 	WithoutQuery bool
@@ -86,31 +89,16 @@ type Filter struct {
 // Tab is a table's tab, which ?tab= chooses, and which keeps the list to
 // its constraints.
 type Tab struct {
+	// Site is where the host declares it.
+	Site        callsite.Site
 	Name        string
 	Constraints []Constraint
 	// BadgeCount is whether the list counts the records that the tab keeps,
 	// which its badge shows.
 	BadgeCount bool
-	// Query is the type of the function that narrows the tab's records, as
-	// [Filter.Query] is.
-	Query *Callback
-}
-
-// Callback is the type of a builder's function over the list's query: the
-// model whose query it narrows, and the user it reads.
-type Callback struct {
-	Model, User reflect.Type
-}
-
-// Check returns the problem of a callback of owner, such as "the mine
-// filter", over another model or user than the resource's.
-func (c Callback) Check(owner string, model, user reflect.Type) error {
-	if c.Model != model || c.User != user {
-		return fmt.Errorf("%s's function narrows a *model.Builder[%s] for the user type *%s, but the resource lists %s for *%s: write it over *model.Builder[%s] and *%s",
-			owner, c.Model.Name(), c.User.Name(), model.Name(), user.Name(), model.Name(), user.Name())
-	}
-
-	return nil
+	// Callbacks are the types of the functions that narrow the tab's
+	// records, as [Filter.Callbacks] are.
+	Callbacks []Callback
 }
 
 // Constraint keeps a list to the records whose column passes it.
@@ -350,8 +338,6 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 		related.JoinMorph = relation.MorphType(p.Type())
 	case "has_one_through", "has_many_through":
 		return p.throughColumn(relation, related)
-	case "morph_to":
-		return RelatedColumn{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: search a relationship to one", relation.Name)
 	default:
 		return RelatedColumn{}, fmt.Errorf("the %s relationship is a %s, which a list's search can't look through", relation.Name, relation.Kind)
 	}

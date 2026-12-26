@@ -1,13 +1,13 @@
 //! The samples of docs/ai-and-api/assistant-screens.md.
 
 pub mod assistant {
+    //#region integrations/screens/assistant
     use halogen::Panel;
     use halogen::assistant::Assistant;
 
     use crate::admin::widgets::RevenuePerWeek;
     use crate::models::{Conversation, Screen, User};
 
-    //#region integrations/screens/assistant
     /// The admins share the screens that they save with the rest of the team.
     fn share_screens(user: &User) -> bool {
         user.is_admin()

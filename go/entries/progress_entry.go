@@ -36,7 +36,7 @@ func NewProgressEntry[V any](field *V) *ProgressEntry {
 // [NewCountTextEntry] counts them. An infolist alone holds it.
 func NewCountProgressEntry[R any](relation *R) *ProgressEntry {
 	e := &ProgressEntry{}
-	e.ofAggregate(e, e.bindEntry, relation, "count", "")
+	e.ofAggregate(e, e.bindEntry, relation, "count")
 
 	return e
 }
@@ -44,9 +44,10 @@ func NewCountProgressEntry[R any](relation *R) *ProgressEntry {
 // NewSumProgressEntry returns an entry of the sum of column over the records
 // that relation relates to the record, as [NewSumTextEntry] adds them up. An
 // infolist alone holds it.
-func NewSumProgressEntry[R any](relation *R, column string) *ProgressEntry {
+func NewSumProgressEntry[T, R, V any](relation *T, column func(record *R) *V) *ProgressEntry {
 	e := &ProgressEntry{}
-	e.ofAggregate(e, e.bindEntry, relation, "sum", column)
+	e.ofAggregate(e, e.bindEntry, relation, "sum")
+	e.relates(bind.RelatedBy(column))
 
 	return e
 }

@@ -5,9 +5,11 @@ import { fireEvent } from '@/test/events';
 import { act, cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import TagsInputField from '@/components/fields/tags-input.svelte';
-import { base, classes, controlled, field } from '@/test/fields';
+import BareTagsInputField from '@/components/fields/tags-input.svelte';
+import { base, classes, controlled, field, framed } from '@/test/fields';
 import { announced, checkCombobox, vietnamese } from '@/test/combobox';
+
+const TagsInputField = framed(BareTagsInputField);
 
 afterEach(cleanup);
 

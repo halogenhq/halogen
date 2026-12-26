@@ -1,7 +1,6 @@
 // Package module holds the examples for docs/testing/plugins-and-apis.md.
 package module
 
-//#region test-and-deploy/test-extensions/3
 import (
 	"cmp"
 	"context"
@@ -22,6 +21,8 @@ import (
 
 	maintenancebanner "shop/docs/extending/build-a-plugin/banner"
 )
+
+//#region test-and-deploy/test-extensions/3
 
 // user is the tests' user, whom the panel lets in.
 type user struct {

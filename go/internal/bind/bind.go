@@ -138,11 +138,12 @@ func (p *Probe) TakeStepHooks() []StepHook {
 }
 
 // NewProbe returns a probe of the model M and the pointer to it that a
-// resource hands its form and table functions.
+// resource hands its form and table functions. Each relationship to one
+// record holds a zero record, whose fields' addresses name its columns.
 func NewProbe[M any]() (*Probe, *M) {
 	model := new(M)
 
-	return ProbeOf(model), model
+	return ProbeOfNew(model), model
 }
 
 // ProbeOf returns a probe whose fields are those of record, a pointer to a
@@ -268,6 +269,16 @@ func (p *Probe) resolve(ptr any, writeOnly bool) (Field, error) {
 		return Field{}, err
 	}
 	if !found {
+		if relation, column, err := p.Related(ptr); relation != nil {
+			if err != nil {
+				return Field{}, err
+			}
+			named, err := p.Relation(relation)
+			if err != nil {
+				return Field{}, err
+			}
+			return Field{}, fmt.Errorf("it takes a column of %s itself, not the %s column of its %s relationship's record", p.Model(), column, named.Name)
+		}
 		return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
 	}
 

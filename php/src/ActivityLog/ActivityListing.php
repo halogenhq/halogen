@@ -6,6 +6,7 @@ namespace Halogen\ActivityLog;
 
 use Halogen\Action\BoundAction;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Dialect;
 use Halogen\Http\Catalog;
 use Halogen\Http\ListQuery;
 use Halogen\Http\PageResource;
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 /**
  * The Activity page: every entry of the log that its user may read.
@@ -81,7 +83,9 @@ final class ActivityListing
     /** @return array<string, mixed> */
     public function props(Request $request): array
     {
-        $resource = new ActivityResource($this->people(), array_map(self::placeLabel(...), $this->places), $this->events());
+        $filters = $request->query->all()['filter'] ?? null;
+        $key = is_array($filters) ? $filters['record_key'] ?? null : null;
+        $resource = new ActivityResource($this->people(), array_map(self::placeLabel(...), $this->places), $this->events(), is_string($key) && $key !== '' ? $key : null);
         $table = $resource->listed();
         $asked = ListQuery::read($request, $table);
         $query = $this->reader->query()->where(fn (Builder $query) => $query->whereNull('resource')->orWhereIn('resource', array_map(strval(...), array_keys($this->places))));
@@ -91,11 +95,14 @@ final class ActivityListing
             }
         }
         if ($asked->search !== null) {
-            $query->where('record_key', $asked->search);
+            $query->where(function (Builder $query) use ($asked): void {
+                $query->where('record_key', $asked->search);
+                Dialect::whereContains($query, 'record_title', $asked->search, 'or');
+            });
         }
         $perPage = $asked->perPage ?? $table->declared->defaultPageSize();
         $page = $asked->page ?? 1;
-        [$rows, $links] = $this->rows($query, $page, $perPage);
+        [$rows, $links] = $this->rows($query, $asked->search, $page, $perPage);
         $kept = $request->query->all();
         unset($kept['page']);
         $records = (new Paginator($rows, $perPage, $page, ['path' => $request->url()]))->appends($kept);
@@ -116,7 +123,7 @@ final class ActivityListing
      * @param  Builder<ActivityLogEntry>  $query
      * @return array{list<ResourceRecord>, array<string, string|null>}
      */
-    private function rows(Builder $query, int $page, int $perPage): array
+    private function rows(Builder $query, ?string $search, int $page, int $perPage): array
     {
         $skipped = ($page - 1) * $perPage;
         $rows = $links = [];
@@ -131,14 +138,19 @@ final class ActivityListing
                 if (! $this->isSeen($entry, $reached, $users)) {
                     continue;
                 }
+                $record = $reached[$entry->resource ?? ''][$entry->record_key ?? ''] ?? null;
+                $title = $this->titleOf($entry, $record ?: null);
+                // The query finds a title that the user may not see, which a match would tell them.
+                if ($search !== null && $title === null && $entry->record_key !== $search) {
+                    continue;
+                }
                 if ($skipped > 0) {
                     $skipped--;
 
                     continue;
                 }
-                $record = $reached[$entry->resource ?? ''][$entry->record_key ?? ''] ?? null;
                 $url = $record instanceof Model ? $this->urlOf($entry, $record) : null;
-                $rows[] = $this->row($entry, $record, $url, $users, $sizes);
+                $rows[] = $this->row($entry, $title, $record, $url, $users, $sizes);
                 if (count($rows) > $perPage) {
                     return [$rows, $links];
                 }
@@ -226,6 +238,13 @@ final class ActivityListing
         return $reached;
     }
 
+    private function titleOf(ActivityLogEntry $entry, ?Model $record): ?string
+    {
+        $resource = $this->places[$entry->resource ?? ''] ?? null;
+
+        return $entry->record_title !== null && $resource !== null && $this->reader->showsTitle($resource, $record) ? $entry->record_title : null;
+    }
+
     private function urlOf(ActivityLogEntry $entry, Model $record): ?string
     {
         $resource = $this->places[$entry->resource ?? ''];
@@ -237,7 +256,7 @@ final class ActivityListing
      * @param  array<string, Authenticatable>  $users
      * @param  array<string, int>  $sizes
      */
-    private function row(ActivityLogEntry $entry, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
+    private function row(ActivityLogEntry $entry, ?string $title, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
     {
         $resource = $this->places[$entry->resource ?? ''] ?? null;
         $isOwn = $resource === null || ! $resource instanceof PageResource || $this->panel->accounts->profile !== $resource->page::class || $entry->user_id === ActivityReader::text(Auth::id());
@@ -247,13 +266,18 @@ final class ActivityListing
         $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
         $read = $label === $read->label ? $read : self::labelled($read, $label);
 
+        $kind = $read->resourceLabel === Absent::Property ? null : Str::ucfirst($read->resourceLabel);
+        $named = $title ?? $entry->record_key;
+
         return new ResourceRecord([
             'id' => $entry->id,
             'created_at' => $read->createdAt,
             'actor' => self::actor($read),
             'user_id' => $entry->user_id === null ? null : RecordKey::of($entry->user_id),
             'resource' => $entry->resource,
-            'resource_label' => $read->resourceLabel === Absent::Property ? null : $read->resourceLabel,
+            // Without a record, the entry is about the resource or the page itself.
+            'record' => $named ?? $kind,
+            'record_kind' => $named === null ? null : $kind,
             'record_key' => $entry->record_key,
             'event' => $entry->event,
             'label' => $read->batchSize === Absent::Property ? $label : Catalog::fill(Catalog::current()->choice('activity.batch', $read->batchSize), ['label' => $label]),

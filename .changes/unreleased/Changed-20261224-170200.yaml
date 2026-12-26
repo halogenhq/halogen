@@ -1,3 +1,0 @@
-kind: Changed
-body: 'In `@halogenhq/react`, write `size="default"` for `size="md"` on `Toolbar`. `loginLabel`, `watchSlowVisits` and `AutosaveStatus` changed too: see [updating your components](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#updating-your-components).'
-time: 2026-12-24T17:02:00.000000+07:00

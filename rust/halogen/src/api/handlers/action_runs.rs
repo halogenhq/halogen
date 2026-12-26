@@ -141,7 +141,8 @@ struct Selected {
     except: Vec<String>,
     filters: Map<String, Value>,
     search: Option<String>,
-    read: Option<String>,
+    tab: Option<String>,
+    lens: Option<String>,
 }
 
 impl Selected {
@@ -171,8 +172,9 @@ impl Selected {
                 ("all", Value::Bool(all)) => selected.all = *all,
                 ("filters", Value::Object(filters)) => selected.filters = filters.clone(),
                 ("search", Value::String(search)) => selected.search = Some(search.clone()),
-                ("read", Value::String(read)) => selected.read = Some(read.clone()),
-                ("all" | "filters" | "search" | "read", _) => {
+                ("tab", Value::String(tab)) => selected.tab = Some(tab.clone()),
+                ("lens", Value::String(lens)) => selected.lens = Some(lens.clone()),
+                ("all" | "filters" | "search" | "tab" | "lens", _) => {
                     invalid.add(format!("selection.{name}"), "It isn't of the type that it takes.");
                 }
                 _ => {
@@ -201,13 +203,15 @@ fn run_on(is_bulk: bool, selected: Option<Selected>) -> laravel::Result<RunTarge
                 )
                 .into());
         };
-        let narrows = selected.read.is_some()
+        let narrows = selected.tab.is_some()
+            || selected.lens.is_some()
             || selected.search.is_some()
             || !selected.filters.is_empty()
             || !selected.except.is_empty();
         let selection = match (selected.all, selected.keys.is_empty()) {
             (true, true) => RecordSelection::All {
-                read: selected.read,
+                tab: selected.tab,
+                lens: selected.lens,
                 search: selected.search,
                 filters: selected.filters,
                 except: selected.except,
@@ -217,7 +221,7 @@ fn run_on(is_bulk: bool, selected: Option<Selected>) -> laravel::Result<RunTarge
                 return Err(InvalidInput::new()
                     .with(
                         "selection",
-                        "A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.",
+                        "A selection is `keys`, or `all` with an optional `tab` or `lens`, `search`, `filters` and `except`.",
                     )
                     .into());
             }
@@ -310,18 +314,18 @@ mod tests {
 
     #[test]
     fn a_selection_is_keys_or_every_record_but_some() {
-        let body = json!({ "selection": { "all": true, "read": "pending", "except": ["7", 8], "search": "spam" } });
+        let body = json!({ "selection": { "all": true, "tab": "pending", "except": ["7", 8], "search": "spam" } });
         let selected = Selected::of(body.as_object().unwrap()).unwrap().unwrap();
         assert!(selected.all);
         assert_eq!(selected.except, ["7", "8"]);
         let RunTarget::Records {
-            selection: RecordSelection::All { read, search, .. },
+            selection: RecordSelection::All { tab, search, .. },
             ..
         } = run_on(true, Some(selected)).unwrap()
         else {
             panic!("a bulk run on every record");
         };
-        assert_eq!((read.as_deref(), search.as_deref()), (Some("pending"), Some("spam")));
+        assert_eq!((tab.as_deref(), search.as_deref()), (Some("pending"), Some("spam")));
 
         let body = json!({ "selection": { "keys": "7", "everything": true } });
         let error = Selected::of(body.as_object().unwrap()).unwrap_err();
@@ -332,7 +336,7 @@ mod tests {
         for selection in [
             json!({ "keys": ["7"], "all": true }),
             json!({ "keys": ["7"], "except": ["8"] }),
-            json!({ "keys": ["7"], "read": "pending" }),
+            json!({ "keys": ["7"], "tab": "pending" }),
         ] {
             let body = json!({ "selection": selection });
             let selected = Selected::of(body.as_object().unwrap()).unwrap();

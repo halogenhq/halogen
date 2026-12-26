@@ -19,8 +19,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Redemption> */
 final class RedemptionResource extends Resource
 {
-    protected string $model = Redemption::class;
-
     public function recordTitle(Columns $redemption): Column
     {
         return $redemption->customer_email;

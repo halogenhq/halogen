@@ -15,6 +15,7 @@ import { preload } from '@/components/form/form-chunks';
 import type { FormContext, FormFiles } from '@/components/form/form-field';
 import FormBody from '@/components/form/form-items/form-body.vue';
 import FormContents from '@/components/form/form-items/form-contents.vue';
+import { provideHostForm } from '@/lib/use-form-context';
 import { useFormSelector } from '@/lib/use-form-store';
 import { useKept } from '@/lib/use-kept';
 
@@ -83,6 +84,7 @@ const context = computed<FormContext>(() => ({
 watchPostEffect(() => void preload(components.value, operation.value));
 
 provide(FORM_STORE, store);
+provideHostForm(store);
 provide(LABELS_INSIDE, row);
 </script>
 

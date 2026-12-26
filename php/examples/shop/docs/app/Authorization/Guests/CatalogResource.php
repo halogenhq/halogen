@@ -8,6 +8,7 @@ namespace Docs\Authorization\Guests;
 use App\Enums\ProductStatus;
 use App\Models\Product;
 use App\Models\User;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -21,14 +22,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends \Halogen\Resource<Product> */
+#[Slug('catalog')]
 final class CatalogResource extends Resource
 {
     protected string $model = Product::class;
-
-    public function slug(): string
-    {
-        return 'catalog';
-    }
 
     public function recordTitle(Columns $product): Column
     {

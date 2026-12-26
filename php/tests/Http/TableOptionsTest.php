@@ -2,11 +2,9 @@
 
 declare(strict_types=1);
 
-use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
-use Halogen\InvalidDeclarations;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\Collation;
@@ -22,9 +20,7 @@ use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Finish;
-use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
-use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 
@@ -36,56 +32,6 @@ use function Pest\Laravel\post;
 uses(WorkshopTestCase::class);
 
 beforeEach(fn () => actingAs(user('editor')));
-
-/** @param array<string, mixed> $attributes */
-function repair(array $attributes = []): Repair
-{
-    return Repair::query()->create(['title' => 'Kettle', ...$attributes])->refresh();
-}
-
-/**
- * What a start refuses of the resources.
- *
- * @param  list<\Halogen\Resource<*>>  $resources
- * @return list<string>
- */
-function startProblems(array $resources): array
-{
-    try {
-        app(Declarations::class)->checkWithSchema($resources);
-    } catch (InvalidDeclarations $invalid) {
-        return $invalid->problems;
-    }
-
-    return [];
-}
-
-/**
- * What a start refuses of the table.
- *
- * @param  Closure(Columns<Repair>): Table  $table
- * @return list<string>
- */
-function tableProblems(Closure $table): array
-{
-    repairs($table);
-    $of = RepairResource::class.'::table(): ';
-    $problems = startProblems([new RepairResource, new MechanicResource]);
-
-    return array_values(array_map(fn (string $problem): string => str_replace($of, '', $problem), array_filter($problems, fn (string $problem): bool => str_starts_with($problem, $of))));
-}
-
-/** @param Closure(Columns<Repair>): Table $table */
-function repairs(Closure $table): void
-{
-    RepairResource::$table = $table;
-}
-
-/** @return array<string, mixed> */
-function bench(string $query = ''): array
-{
-    return wire(propsOf(get("/workshop/repairs?{$query}"), 'ResourcesIndexProps'));
-}
 
 it('describes a cell, a row and where it leads from the record', function () {
     repairs(fn (Columns $repair): Table => Table::make([

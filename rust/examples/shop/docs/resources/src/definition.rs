@@ -36,7 +36,7 @@ pub mod usage {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).sortable().searchable(),))
+            table.columns([TextColumn::new(Order::number).sortable().searchable()])
         }
     }
     //#endregion resources/definition/1
@@ -59,11 +59,11 @@ pub mod clients {
     #[halogen::resource(model = Order, policy = OrderPolicy)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number),))
+            form.components([TextInput::new(Order::number)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
 
         //#region resources/definition/3
@@ -87,6 +87,8 @@ pub mod clients {
 
 pub mod model_resource {
     //#region resources/definition/model-resource
+    use std::marker::PhantomData;
+
     use halogen::{
         Action, ActionDefinition, ActionResult, ModelResource, RecordAbility,
         ResourcePage,
@@ -94,9 +96,11 @@ pub mod model_resource {
     use laravel::auth::Access;
 
     #[derive(Action)]
-    pub struct Discard;
+    pub struct Discard<R>(PhantomData<fn() -> R>);
 
-    impl<R: ModelResource> Action<R> for Discard {
+    impl<R: ModelResource> Action for Discard<R> {
+        type Model = R::Model;
+        type User = R::User;
         type Input = ();
 
         fn definition(

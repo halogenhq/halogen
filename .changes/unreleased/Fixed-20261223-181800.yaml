@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'When you undo what the assistant did, the conversation says so and the assistant knows about it. **Undo** goes away once you''ve used it, or after ten minutes.'
-time: 2026-12-23T18:00:00.000000+07:00

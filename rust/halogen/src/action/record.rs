@@ -20,7 +20,7 @@ use super::run::{
     throttle, validated, validated_with_files,
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
-use super::{Action, Definition, Footer};
+use super::{ActionOf, Footer};
 use crate::accounts::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
@@ -29,7 +29,7 @@ use crate::icon_nodes;
 use crate::panel::{AbilityList, Decider};
 use crate::records::StaleRecord;
 use crate::resource::engine::managers::needs_update;
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
@@ -93,7 +93,6 @@ struct Declared<U> {
     name: &'static str,
     source: &'static str,
     action: TypeId,
-    resource: TypeId,
     runner: Box<dyn Runner<U>>,
 }
 
@@ -135,16 +134,19 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         }
     }
 
-    pub(super) fn new<A, R>(configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
+    // `R` is the resource that a built-in checks and writes through. An `Action` runs the same with any, so a footer's is
+    // `()`.
+    pub(super) fn new<A, R>(
+        configure: impl FnOnce(ActionDefinition<A::Model, A::Input>) -> ActionDefinition<A::Model, A::Input>,
+    ) -> Self
     where
-        A: Action<R>,
-        R: ModelResource<User = U>,
+        A: ActionOf<R, User = U>,
+        R: 'static,
     {
         let declared = Declared {
             name: A::NAME,
             source: type_name::<A>(),
             action: TypeId::of::<A>(),
-            resource: TypeId::of::<R>(),
             runner: Box::new(Typed::<A, R>(PhantomData)),
         };
         Self::defined(declared, configure(A::definition(ActionDefinition::new())).spec)
@@ -185,14 +187,13 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         let footers: Vec<Footer<U>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
-                let footer = (entry.resource == declared.resource).then(|| entry.footer.downcast());
-                match footer {
-                    Some(Ok(footer)) => *footer,
-                    _ => panic!(
-                        "the footer action `{}` of `{name}` is an action of another resource",
+                entry.footer.take::<U, _>(|user, panel_user| {
+                    format!(
+                        "the footer action `{}` of `{name}` runs for a `{user}`, but its resource's user is a \
+                         `{panel_user}`",
                         entry.name
-                    ),
-                }
+                    )
+                })
             })
             .collect();
         // `to_schema` refuses what reads a record, which these do.

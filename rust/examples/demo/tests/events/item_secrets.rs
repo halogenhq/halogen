@@ -81,7 +81,9 @@ impl halogen::ResourceHooks for KeyedMeetupResource {
 #[derive(Action)]
 struct Rekey;
 
-impl Action<KeyedMeetupResource> for Rekey {
+impl Action for Rekey {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {

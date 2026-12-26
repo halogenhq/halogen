@@ -89,7 +89,7 @@ final readonly class ExportController
         // Its user finds a file that the queue wrote under the bell alone.
         $isQueueable = $this->panel->notifications->isStored;
         $isWaitedFor = ! $isQueueable || ! $exporter->isQueued && $format->isStreamed();
-        if ($isWaitedFor && count($this->exports->keys($this->resource, $asked, $exporter->maxRows + 1)) <= $exporter->maxRows) {
+        if ($isWaitedFor && $this->exports->keys($this->resource, $asked, $exporter->maxRows + 1)->count() <= $exporter->maxRows) {
             return Inertia::location($this->pend($origin, $asked));
         }
         if (! $isQueueable) {
@@ -114,7 +114,7 @@ final readonly class ExportController
         $asked = $this->claim($origin, $token);
         $format = Exports::format($exporter, $asked);
         $sheet = $this->sheets->of($this->resource, $exporter)->choose($asked->columns);
-        $keys = $this->exports->keys($this->resource, $asked, $exporter->maxRows);
+        $keys = array_values($this->exports->keys($this->resource, $asked, $exporter->maxRows)->all());
         $name = "{$this->fileName()}.{$format->extension()}";
         $this->downloaded($name);
 

@@ -8,15 +8,6 @@ import (
 	"shop/models"
 )
 
-// ManualInfolist lists the product's manual.
-func ManualInfolist(p *models.Product) *entries.Infolist {
-	return entries.New(
-		//#region infolists/file-entry/manual
-		entries.NewFileEntry(&p.Manual).Disk("public"),
-		//#endregion infolists/file-entry/manual
-	)
-}
-
 // PhotosInfolist lists the product's photos as files.
 func PhotosInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(

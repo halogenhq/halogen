@@ -118,7 +118,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if len(value) == 0 {
 		value = jsontext.Value("null")
 	}
-	if column.Choice && !isChoice(column, value) {
+	if column.Choice && !isChoice(r, column, value) {
 		var invalid validation.Errors
 		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 		return web.Fail(&web.InputError{Fields: invalid})
@@ -182,7 +182,11 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	return columnRedirect(r, column)
 }
 
-func isChoice(column bind.Editable, encoded jsontext.Value) bool {
+func isChoice(ctx context.Context, column bind.Editable, encoded jsontext.Value) bool {
+	offers := func(value string) bool {
+		return column.Relationship != nil || slices.Contains(column.Options, value) &&
+			(column.DisabledOptions == nil || !slices.Contains(column.DisabledOptions(ctx), value))
+	}
 	var value any
 	if json.Unmarshal(encoded, &value) != nil {
 		return false
@@ -191,9 +195,9 @@ func isChoice(column bind.Editable, encoded jsontext.Value) bool {
 	case nil:
 		return column.Clears
 	case string:
-		return column.Relationship != nil || slices.Contains(column.Options, value)
+		return offers(value)
 	case float64:
-		return column.Relationship != nil || slices.Contains(column.Options, strconv.FormatFloat(value, 'f', -1, 64))
+		return offers(strconv.FormatFloat(value, 'f', -1, 64))
 	}
 
 	return false

@@ -10,10 +10,12 @@ import { component, part } from '@/test/parts';
 import { RichEditorField as LoadedField } from '@/components/fields/rich-editor';
 import type { RichEditorProps } from '@/components/fields/rich-editor/props';
 import Suspense from '@/components/suspense.svelte';
-import { base, controlled } from '@/test/fields';
+import { base, controlled, framed } from '@/test/fields';
 
 // Under the boundary that a form gives it, which waits for the host's extensions.
-const RichEditorField = component((props: RichEditorProps) => () => part(Suspense, {}, () => part(LoadedField, props)));
+const RichEditorField = framed(
+    component((props: RichEditorProps) => () => part(Suspense, {}, () => part(LoadedField, props))),
+);
 
 afterEach(cleanup);
 
@@ -75,7 +77,7 @@ describe('RichEditorField', () => {
         expect([readOnly.framed, disabled.framed]).toEqual([true, true]);
         // A locked editor is as tall as its text, with no room kept for writing.
         expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
-        expect((await look(body)).minHeight).toBe('10rem');
+        expect((await look(body)).minHeight).toBe('var(--editor-min-height)');
     });
 
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {

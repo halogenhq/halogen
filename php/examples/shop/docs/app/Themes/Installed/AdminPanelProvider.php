@@ -16,7 +16,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/themes/2
             ->themePreset(SoftTheme::make())
             ->colors(Colors::make()->primary('#1447e6'));

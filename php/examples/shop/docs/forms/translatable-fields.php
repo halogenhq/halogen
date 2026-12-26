@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Product;
+use Docs\Forms\TranslatableFields\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -13,6 +14,7 @@ use function Halogen\Form\field;
 $product = new Columns(Product::class);
 
 return [
+    'forms/translatable-fields/field' => (new ProductResource)->form($product),
     'forms/translatable-fields/required-locales' => Form::make([
         // #region forms/translatable-fields/required-locales
         TextInput::make($product->summary)->translatable()->requiredLocales('en', 'vi'),

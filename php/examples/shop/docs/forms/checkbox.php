@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Order;
+use Docs\Forms\Checkbox\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Checkbox;
 use Halogen\Form\Form;
@@ -12,11 +13,7 @@ use Illuminate\Support\Facades\Auth;
 $order = new Columns(Order::class);
 
 return [
-    'forms/toggle/checkbox-1' => Form::make([
-        // #region forms/toggle/checkbox-1
-        Checkbox::make($order->gift_wrap)->helperText('Ships without its prices on the packing slip.'),
-        // #endregion forms/toggle/checkbox-1
-    ]),
+    'forms/toggle/checkbox-1' => (new OrderResource)->form($order),
     'forms/toggle/checkbox-3' => Form::make([
         // #region forms/toggle/checkbox-3
         Checkbox::make($order->gift_wrap)->default(true),

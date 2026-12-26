@@ -5,7 +5,6 @@ use laravel::lang;
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, SubscriberPolicy, User};
 
 /// Writes to the selected readers in one email, such as those a support thread is about: the editor
@@ -21,7 +20,9 @@ pub struct EmailSubscribersInput {
     pub message: String,
 }
 
-impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
+impl BulkCollectionAction for EmailSelectedSubscribers {
+    type Model = Subscriber;
+    type User = User;
     type Input = EmailSubscribersInput;
 
     fn definition(

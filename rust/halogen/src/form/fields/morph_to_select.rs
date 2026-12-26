@@ -348,8 +348,18 @@ impl<R: Model> MorphToSelectType<R> {
         self
     }
 
-    /// Narrows the records that the type offers, and that a write may choose, with `modify`, as
-    /// [`Select::query_with`] does.
+    /// Narrows the records that the type offers, and that a write may choose, as [`Select::scope`] does.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(Builder<R>) -> Builder<R> + Send + Sync + 'static,
+    {
+        self.options.set_scope(scope);
+        self
+    }
+
+    /// Narrows the records for the panel's user, as [`Select::query_with`] does.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

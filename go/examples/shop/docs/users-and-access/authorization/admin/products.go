@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/authorization/named-ability
 import (
 	"context"
 
@@ -14,6 +13,8 @@ import (
 	"shop/docs/users-and-access/authorization/policies"
 	"shop/models"
 )
+
+//#region users-and-access/authorization/named-ability
 
 // ViewCost lets an admin see what the shop pays for a product.
 var ViewCost = ability.New("ProductPolicy", "view_cost", func(_ context.Context, user *models.User) error {

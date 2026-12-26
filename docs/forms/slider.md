@@ -18,9 +18,9 @@ A slider lets your team set a number by dragging a handle. It suits a number tha
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 100, with the number at the right of its label."'}
 
-::include[../../go/examples/shop/docs/forms/slider/admin/customers.go#forms/slider/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/slider/admin/resource.go#forms/slider/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/slider.php#forms/slider/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Slider/CustomerResource.php#forms/slider/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The :rust[column]:go[field]:php[column] may hold whole numbers, floating-point numbers or decimals. The current number appears beside the label.
 

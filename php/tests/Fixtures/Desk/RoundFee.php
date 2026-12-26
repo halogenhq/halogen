@@ -14,8 +14,6 @@ use Halogen\Tests\Fixtures\Models\Post;
 /** @extends FormAction<Post> */
 final class RoundFee extends FormAction
 {
-    protected string $model = Post::class;
-
     public static bool $asksForPassword = false;
 
     public function definition(Definition $action): Definition

@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\MediaLibrary\Tests;
+
+use Halogen\MediaLibrary\MediaResource;
+use Halogen\Schema\Status;
+use Halogen\Testing\ResourceTester;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Spatie\MediaLibrary\Conversions\Jobs\PerformConversionsJob;
+
+final class MediaPageTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(Member::named('Ada'));
+    }
+
+    private function media(): ResourceTester
+    {
+        return $this->panel('admin')->resource(MediaResource::class);
+    }
+
+    public function test_the_page_lists_every_collection_for_whom_the_policy_lets(): void
+    {
+        $meetup = Meetup::query()->create(['title' => 'Harbour night']);
+        $photo = $this->photo($meetup, 'Boat');
+        $paper = $this->photo($meetup, 'Contract', 'papers');
+        $this->media()->index()->assertCanSeeTableRecords($photo, $paper)
+            ->assertTableColumnState('collection_name', 'papers', $paper)->assertTableColumnState('conversions', ['thumb'], $photo);
+
+        $this->flushSession();
+        $this->actingAs(Member::named('Bao'));
+        $this->get('/admin/media-library')->assertForbidden();
+        $this->media()->callAction('delete', $photo)->assertForbidden();
+        $this->get("/admin/media-library/{$photo->id}/actions/download-media")->assertNotFound();
+        $this->flushSession();
+        $this->actingAs(Member::named('Chi'));
+        $this->media()->index()->assertCanSeeTableRecords($photo, $paper);
+        foreach (['rename-media' => ['name' => 'Mine'], 'regenerate-conversions' => [], 'delete' => []] as $action => $input) {
+            $this->media()->callAction($action, $photo, $input)->assertForbidden();
+        }
+        $this->assertSame(['Boat'], $this->names($meetup));
+    }
+
+    public function test_the_filters_offer_what_the_media_have(): void
+    {
+        $meetup = Meetup::query()->create(['title' => 'Harbour night']);
+        $photo = $this->photo($meetup, 'Boat');
+        $paper = $meetup->addMedia(UploadedFile::fake()->createWithContent('notes.txt', 'Bring rope.'))->toMediaCollection('papers');
+        $other = $meetup->addMedia(UploadedFile::fake()->createWithContent('raw.bin', random_bytes(64)))->toMediaCollection('papers');
+        $list = fn (string $query) => $this->panel('admin')->list("media-library?{$query}");
+
+        $list('filter[collection_name]=papers')->assertCanSeeTableRecords($paper, $other)->assertCountTableRecords(2);
+        $list('filter[model_type]='.urlencode(Meetup::class))->assertCountTableRecords(3);
+        $list('filter[kind]=image')->assertCanSeeTableRecords($photo)->assertCountTableRecords(1);
+        $list('filter[kind]=document')->assertCanSeeTableRecords($paper)->assertCountTableRecords(1);
+        $list('filter[kind]=other')->assertCanSeeTableRecords($other)->assertCountTableRecords(1);
+        $list('search=notes')->assertCanSeeTableRecords($paper)->assertCountTableRecords(1);
+    }
+
+    public function test_a_media_is_renamed_and_deleted_with_its_files(): void
+    {
+        $photo = $this->photo(Meetup::query()->create(['title' => 'Harbour night']), 'Boat');
+        $this->media()->callAction('rename-media', $photo, ['name' => ''])->assertInvalid('name');
+        $this->media()->callAction('rename-media', $photo, ['name' => 'The boat'])->assertNotified(Status::Success, 'The media is renamed.');
+        $this->assertSame(['The boat', 'Boat.png'], [$photo->refresh()->name, $photo->file_name]);
+
+        $this->media()->callAction('delete', $photo)->assertValid();
+        $this->assertModelMissing($photo);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_an_original_downloads_and_its_conversions_regenerate_on_the_queue(): void
+    {
+        $photo = $this->photo(Meetup::query()->create(['title' => 'Harbour night']), 'Boat');
+        $url = (string) $this->media()->callAction('download-media', $photo)->assertStatus(409)->headers->get('X-Inertia-Location');
+        $this->panel('admin')->download($url)->assertOk()->assertDownload('Boat.png');
+
+        Queue::fake();
+        foreach ([1, 2, 3] as $ignored) {
+            $this->media()->callAction('regenerate-conversions', $photo)->assertNotified(Status::Success, 'The conversions are on their way.');
+        }
+        Queue::assertPushed(PerformConversionsJob::class, 3);
+        $this->media()->callAction('regenerate-conversions', $photo);
+        Queue::assertPushed(PerformConversionsJob::class, 3);
+    }
+}

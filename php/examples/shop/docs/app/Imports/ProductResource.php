@@ -19,8 +19,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Product> */
 class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;

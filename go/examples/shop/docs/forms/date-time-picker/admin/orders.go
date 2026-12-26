@@ -13,17 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/date-time-picker/1
-
-// ShippedAtForm picks when the order left the warehouse.
-func ShippedAtForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&o.ShippedAt),
-	)
-}
-
-//#endregion forms/date-time-picker/1
-
 //#region forms/date-time-picker/3
 
 // BirthdayForm picks a birthday.

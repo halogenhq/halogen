@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class FormTransformSet extends WireObject implements FormTransform
 {
     protected const array TAGS = ['type' => 'set'];

@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Entries\Entry;
 use Halogen\Entries\IconEntry;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\ShownForm;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Icon;
+use Halogen\Table\IconColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Festival\Festival;
+use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\TestCase;
 
 uses(TestCase::class);
@@ -28,3 +34,40 @@ it('shows an icon for each item of a list', function () {
     expect(IconEntry::make($festival->speakers)->accepts())->toContain(ValueKind::Json)
         ->and(IconEntry::boolean($festival->speakers)->accepts())->toBe([ValueKind::Boolean]); // @phpstan-ignore argument.type
 });
+
+it('takes the labels, the colors and the icons of an enum', function (TextColumn|TextEntry|IconColumn|IconEntry $shown) {
+    $schema = $shown instanceof Entry ? $shown->toSchema(new ShownForm([], fn (): bool => true)) : $shown->toSchema(Absent::Property);
+
+    expect($shown->problems())->toBe([])
+        ->and(json_decode((string) json_encode($schema), associative: true))->toMatchArray([
+            'labels' => [['value' => 'in-person', 'label' => 'At a venue'], ['value' => 'online', 'label' => 'By video']],
+            'colors' => [['value' => 'in-person', 'color' => 'success'], ['value' => 'online', 'color' => 'info']],
+            'icons' => [['value' => 'in-person', 'icon' => 'map-pin'], ['value' => 'online', 'icon' => 'video']],
+        ]);
+})->with([
+    'text column' => fn () => TextColumn::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
+    'text entry' => fn () => TextEntry::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
+    'icon column' => fn () => IconColumn::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
+    'icon entry' => fn () => IconEntry::enum((new Columns(Meetup::class))->format)->labels(['online' => 'By video']),
+]);
+
+it('takes the labels of the enum that a list holds, by its cases\' names', function () {
+    $levels = (new Columns(Meetup::class))->levels;
+
+    $column = (array) json_decode((string) json_encode(TextColumn::enum($levels)->badge()->toSchema(Absent::Property)), associative: true);
+
+    expect($column['labels'] ?? null)->toBe([['label' => 'First timer', 'value' => 1], ['label' => 'Regular', 'value' => 2]])
+        ->and(array_intersect_key($column, ['colors' => true, 'icons' => true]))->toBe([])
+        ->and(IconColumn::enum($levels)->problems())->toBe(['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'])
+        ->and(IconEntry::enum($levels)->problems())->toBe(['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'])
+        ->and(IconEntry::enum($levels)->icons([1 => Icon::Sprout])->problems())->toBe([]);
+});
+
+it('refuses the enum of a column that the model casts to none', function (TextColumn|TextEntry|IconColumn|IconEntry $shown) {
+    expect($shown->problems())->toContain('needs a column that the model casts to a backed enum.');
+})->with([
+    'text column' => fn () => TextColumn::enum((new Columns(Meetup::class))->seats), // @phpstan-ignore argument.type
+    'text entry' => fn () => TextEntry::enum((new Columns(Meetup::class))->seats), // @phpstan-ignore argument.type
+    'icon column' => fn () => IconColumn::enum((new Columns(Meetup::class))->seats), // @phpstan-ignore argument.type
+    'icon entry' => fn () => IconEntry::enum((new Columns(Meetup::class))->seats), // @phpstan-ignore argument.type
+]);

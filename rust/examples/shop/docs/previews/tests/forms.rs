@@ -5,6 +5,7 @@ mod common;
 use std::process::ExitCode;
 
 use common::{Scene, form_scene, resource_page_scene_beside, run, seen_form_scene};
+use halogen::ResourceHooks;
 use halogen::form::Form;
 
 fn main() -> ExitCode {
@@ -15,7 +16,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "forms/repeater/1",
-            form_scene(forms_rich_fields::repeater::usage::form(Form::new())),
+            form_scene(forms_rich_fields::repeater::usage::CustomerResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/repeater/columns",
@@ -211,7 +214,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/rich-editor/1",
-            form_scene(forms_rich_fields::rich_editor::options::usage(Form::new())),
+            form_scene(forms_rich_fields::rich_editor::usage::ProductResource::form(Form::new())),
         ),
         (
             "forms/rich-editor/3",
@@ -265,7 +268,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/rich-editor/code-editor-1",
-            form_scene(forms_rich_fields::rich_editor::code_editor::usage(
+            form_scene(forms_rich_fields::rich_editor::code_editor::usage::ProductResource::form(
                 Form::new(),
             )),
         ),
@@ -283,7 +286,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/rich-editor/markdown-editor-1",
-            form_scene(forms_rich_fields::rich_editor::markdown_editor::usage(
+            form_scene(forms_rich_fields::rich_editor::markdown_editor::usage::OrderResource::form(
                 Form::new(),
             )),
         ),
@@ -323,7 +326,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/date-time-picker/1",
-            form_scene(forms_fields::date_time_picker::usage::form(Form::new())),
+            form_scene(forms_fields::date_time_picker::usage::OrderResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/date-time-picker/3",
@@ -418,7 +423,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/date-time-picker/date-range-picker-1",
             form_scene(
-                forms_fields::date_time_picker::date_range_picker::usage::form(
+                forms_fields::date_time_picker::date_range_picker::usage::ProductResource::form(
                     Form::new(),
                 ),
             ),
@@ -513,7 +518,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/icon-picker/1",
-            form_scene(forms_fields::slider::icon_picker::usage::form(Form::new())),
+            form_scene(forms_fields::slider::icon_picker::usage::CategoryResource::form(Form::new())),
         ),
         (
             "forms/icon-picker/only",
@@ -525,7 +530,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/phone-input/1",
-            form_scene(forms_fields::slider::phone_input::usage::form(Form::new())),
+            form_scene(forms_fields::slider::phone_input::usage::CustomerResource::form(Form::new())),
         ),
         (
             "forms/phone-input/only",
@@ -539,7 +544,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/slider/1",
-            form_scene(forms_fields::slider::usage::form(Form::new())),
+            form_scene(forms_fields::slider::usage::CustomerResource::form(Form::new())),
         ),
         (
             "forms/slider/3",
@@ -551,7 +556,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/slider/color-picker-1",
-            form_scene(forms_fields::slider::color_picker::usage::form(Form::new())),
+            form_scene(forms_fields::slider::color_picker::usage::CategoryResource::form(Form::new())),
         ),
         (
             "forms/slider/color-picker-3",
@@ -575,7 +580,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/tags-input/1",
-            form_scene(forms_rich_fields::tags_input::usage::form(Form::new())),
+            form_scene(forms_rich_fields::tags_input::usage::CustomerResource::form(Form::new())),
         ),
         (
             "forms/tags-input/3",
@@ -615,7 +620,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/tags-input/key-value-1",
-            form_scene(forms_rich_fields::tags_input::key_value::usage::form(
+            form_scene(forms_rich_fields::tags_input::key_value::usage::ProductResource::form(
                 Form::new(),
             )),
         ),
@@ -645,7 +650,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/file-upload/1",
-            form_scene(forms_rich_fields::file_upload::usage::form(Form::new())),
+            form_scene(
+                forms_rich_fields::file_upload::usage::ProductResource::form(Form::new()),
+            ),
         ),
         (
             "forms/file-upload/list",
@@ -703,7 +710,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/toggle/checkbox-1",
-            form_scene(forms_fields::toggle::checkbox::usage::form(Form::new())),
+            form_scene(forms_fields::toggle::checkbox::usage::OrderResource::form(Form::new())),
         ),
         (
             "forms/toggle/checkbox-3",
@@ -711,7 +718,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/3",
-            form_scene(forms_fields::checkbox_list::options_1::form(Form::new())),
+            form_scene(forms_fields::checkbox_list::options_1::CustomerResource::form(Form::new())),
         ),
         (
             "forms/checkbox-list/4",
@@ -845,7 +852,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/field-basics/1",
-            form_scene(forms::field_basics::usage::form(Form::new())),
+            form_scene(forms::field_basics::usage::ProductResource::form(Form::new())),
         ),
         (
             "forms/field-basics/2",
@@ -939,7 +946,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/field-basics/form-actions-5",
-            form_scene(forms::field_basics::form_actions::clientactioncopy::form(
+            form_scene(forms::field_basics::form_actions::clientactioncopy::ProductResource::form(
                 Form::new(),
             )),
         ),
@@ -973,7 +980,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/radio-3",
-            form_scene(forms_fields::checkbox_list::radio::options_1::form(
+            form_scene(forms_fields::checkbox_list::radio::options_1::OrderResource::form(
                 Form::new(),
             )),
         ),
@@ -1025,7 +1032,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/relationship-select/1",
-            form_scene(forms_fields::relationship_select::usage::form(Form::new())),
+            form_scene(forms_fields::relationship_select::usage::OrderResource::form(Form::new())),
         ),
         (
             "forms/relationship-select/default",
@@ -1101,7 +1108,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/select/3",
-            form_scene(forms_fields::select::options_1::form(Form::new())),
+            form_scene(forms_fields::select::options_1::OrderResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/select/4",
@@ -1231,7 +1240,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/text-input/1",
-            form_scene(forms_fields::text_input::usage::form(Form::new())),
+            form_scene(forms_fields::text_input::usage::CustomerResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/text-input/7",
@@ -1265,7 +1276,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/text-input/textarea-1",
-            form_scene(forms_fields::text_input::textarea::usage::form(Form::new())),
+            form_scene(forms_fields::text_input::textarea::usage::OrderResource::form(Form::new())),
         ),
         (
             "forms/text-input/textarea-3",
@@ -1277,7 +1288,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/toggle/1",
-            form_scene(forms_fields::toggle::usage::form(Form::new())),
+            form_scene(forms_fields::toggle::usage::ProductResource::form(Form::new())),
         ),
         (
             "forms/toggle/3",
@@ -1298,7 +1309,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/checkbox-list/toggle-buttons-3",
             form_scene(
-                forms_fields::checkbox_list::toggle_buttons::options_1::form(Form::new()),
+                forms_fields::checkbox_list::toggle_buttons::options_1::OrderResource::form(Form::new()),
             ),
         ),
         (

@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The activity log says what someone did: "Restored" for a built-in action and "Ran Approve" for one of yours. Give yours words of its own with `past_label` (`PastLabel` in Go, `pastLabel` in PHP).'
-time: 2026-12-23T03:30:05.826946+07:00

@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Infolists\TextEntry\CustomerResource;
 use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -28,11 +29,7 @@ $product = new Columns(Product::class);
 $user = new Columns(User::class);
 
 return [
-    'infolists/text-entry/1' => Infolist::make([
-        // #region infolists/text-entry/1
-        TextEntry::make($customer->name),
-        // #endregion infolists/text-entry/1
-    ]),
+    'infolists/text-entry/1' => (new CustomerResource)->infolist($customer),
     'infolists/text-entry/4' => Infolist::make([
         // #region infolists/text-entry/4
         TextEntry::make($order->number)->prefix('#'),
@@ -45,17 +42,15 @@ return [
     ]),
     'infolists/text-entry/14' => Infolist::make([
         // #region infolists/text-entry/14
-        TextEntry::make($order->status)
+        TextEntry::enum($order->status)
             ->badge()
-            ->labels(OrderStatus::labels())
             ->colors(OrderStatus::colors()),
         // #endregion infolists/text-entry/14
     ]),
     'infolists/text-entry/badge-icon' => Infolist::make([
         // #region infolists/text-entry/badge-icon
-        TextEntry::make($order->status)
+        TextEntry::enum($order->status)
             ->badge()
-            ->labels(OrderStatus::labels())
             ->colors(OrderStatus::colors())
             ->icons(OrderStatus::icons()),
         // #endregion infolists/text-entry/badge-icon

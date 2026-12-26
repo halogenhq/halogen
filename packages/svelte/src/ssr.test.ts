@@ -2,7 +2,7 @@
 // The server renders without an address, so the browser's is another than the one that it stands for (`pageAddress`).
 // @vitest-environment-options { "url": "http://panel.test/" }
 import { isScene, type CorpusCase, type ResourcePageScene, type Scene } from '@halogenhq/conformance';
-import { keepPageIconNodes, type Resource, managerProp } from '@halogenhq/core';
+import { iconNode, keepPageIconNodes, type Resource, managerProp } from '@halogenhq/core';
 import messages from '@halogenhq/core/lang/en.json';
 import { http, type InertiaAppSSRResponse, type Page } from '@inertiajs/core';
 import { createInertiaApp } from '@inertiajs/svelte';
@@ -85,13 +85,20 @@ function page(component: string, scene: Scene, more: object = {}): Page {
         userMenu: { position: 'topbar', groups: [[{ label: 'Profile', url: '/admin/profile' }]] },
     };
     const auth = { user: { id: 1, name: 'Ada Lovelace', email: 'ada@example.com' } };
+    const shown = { ...props, panel, auth, errors: {}, ...more };
     return {
         component,
         url,
         version: VERSION,
-        props: { ...props, panel, auth, errors: {}, ...more },
+        props: { ...shown, iconNodes: drawingsIn(shown) },
         flash: {},
     } as unknown as Page;
+}
+
+// The drawings that a server sends for the icons that the props name, some of them in a record's values.
+function drawingsIn(props: object) {
+    const words = new Set(JSON.stringify(props).match(/(?<=")[a-z0-9-]+(?=")/g));
+    return Object.fromEntries([...words].map((word) => [word, iconNode(word)]).filter(([, node]) => node));
 }
 
 // The page that shows what a case of the corpus holds.

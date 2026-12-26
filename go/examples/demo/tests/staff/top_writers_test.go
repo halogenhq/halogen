@@ -154,20 +154,20 @@ func TestAnAIClientReadsALensByItsName(t *testing.T) {
 
 	described := mcp.Tool("describe-resources", map[string]any{"resource": "staff"}).AssertOK().Structured[struct {
 		Resources []struct {
-			Reads []struct {
+			Lenses []struct {
 				Name   string `json:"name"`
 				Label  string `json:"label"`
 				Search struct {
 					Columns []string `json:"columns"`
 				} `json:"search"`
-			} `json:"reads"`
+			} `json:"lenses"`
 		} `json:"resources"`
 	}]()
-	if len(described.Resources) != 1 || len(described.Resources[0].Reads) != 1 {
+	if len(described.Resources) != 1 || len(described.Resources[0].Lenses) != 1 {
 		t.Fatalf("the staff are described as %+v", described)
 	}
-	if read := described.Resources[0].Reads[0]; read.Name != "top-writers" || read.Label != "Cây bút hàng đầu" || !slices.Equal(read.Search.Columns, []string{"name"}) {
-		t.Errorf("the lens is described as %+v", read)
+	if lens := described.Resources[0].Lenses[0]; lens.Name != "top-writers" || lens.Label != "Cây bút hàng đầu" || !slices.Equal(lens.Search.Columns, []string{"name"}) {
+		t.Errorf("the lens is described as %+v", lens)
 	}
 
 	type page struct {
@@ -178,7 +178,7 @@ func TestAnAIClientReadsALensByItsName(t *testing.T) {
 			Attributes map[string]any `json:"attributes"`
 		} `json:"records"`
 	}
-	listed := mcp.Tool("list-records", map[string]any{"resource": "staff", "read": "top-writers"}).AssertOK().Structured[page]()
+	listed := mcp.Tool("list-records", map[string]any{"resource": "staff", "lens": "top-writers"}).AssertOK().Structured[page]()
 	if listed.Count != 2 || len(listed.Records) != 2 || listed.Records[0].Key != fmt.Sprint(author.ID) || listed.Records[0].Title != author.Name || listed.Records[1].Key != fmt.Sprint(contributor.ID) {
 		t.Fatalf("the lens lists %+v", listed)
 	}
@@ -187,5 +187,5 @@ func TestAnAIClientReadsALensByItsName(t *testing.T) {
 			t.Errorf("an editor's client reads %v", listed.Records[0].Attributes)
 		}
 	}
-	mcp.Tool("list-records", map[string]any{"resource": "staff", "read": "worst-writers"}).AssertToolError("invalid")
+	mcp.Tool("list-records", map[string]any{"resource": "staff", "lens": "worst-writers"}).AssertToolError("invalid")
 }

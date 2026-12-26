@@ -37,11 +37,11 @@ pub mod refuse_validated_write {
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Customer::name).sortable().searchable()])
         }
     }
     //#endregion resources/lifecycle-hooks/1
@@ -70,11 +70,11 @@ pub mod run_follow_up_work {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Product::name).sortable().searchable()])
         }
     }
     //#endregion resources/lifecycle-hooks/2
@@ -82,7 +82,6 @@ pub mod run_follow_up_work {
 
 pub mod change_forms_values_theyre {
     //#region resources/lifecycle-hooks/3
-    use halogen::HasOptions;
     use halogen::form::{
         DateTimePicker, Form, FormData, Select, TextInput, ToggleButtons,
     };
@@ -127,13 +126,13 @@ pub mod change_forms_values_theyre {
                     .required()
                     .max_length(100),
                 DateTimePicker::new(Order::placed_at).required(),
-                ToggleButtons::new(Order::status).options(OrderStatus::options()),
+                ToggleButtons::new(Order::status).enum_options(),
                 DateTimePicker::new(Order::shipped_at),
             ))
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 
@@ -182,7 +181,7 @@ pub mod change_form_shows {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/lifecycle-hooks/4
@@ -234,7 +233,7 @@ pub mod replace_creation {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 
@@ -279,11 +278,11 @@ pub mod replace_saving_deletion {
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Customer::name).sortable().searchable()])
         }
     }
     //#endregion resources/lifecycle-hooks/replacing-writes-2
@@ -319,11 +318,11 @@ pub mod replace_one_actions_write {
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+            table.columns([TextColumn::new(Customer::name).sortable().searchable()])
         }
     }
 
@@ -377,7 +376,7 @@ pub mod add_save_counter_2 {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/lifecycle-hooks/stale-saves-2
@@ -392,12 +391,12 @@ pub mod menu {
     #[halogen::resource(model = Category, policy = CategoryPolicy)]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
             table
-                .columns((TextColumn::new(Category::name),))
+                .columns([TextColumn::new(Category::name)])
                 .without_pagination()
                 .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
@@ -491,10 +490,10 @@ pub mod tags {
     #[halogen::resource(model = Tag, policy = TagPolicy)]
     impl halogen::ResourceHooks for TagResource {
         fn form(form: Form<Tag>) -> Form<Tag> {
-            form.components((TextInput::new(Tag::name).required(),))
+            form.components([TextInput::new(Tag::name).required()])
         }
         fn table(table: Table<Tag>) -> Table<Tag> {
-            table.columns((TextColumn::new(Tag::name),))
+            table.columns([TextColumn::new(Tag::name)])
         }
 
         //#region resources/lifecycle-hooks/save
@@ -515,10 +514,10 @@ pub mod tags {
     #[halogen::relation_manager(relationship = Product::tags, record_title_attribute = Tag::name)]
     impl halogen::RelationManagerHooks for TagsRelationManager {
         fn form(form: Form<Tag>) -> Form<Tag> {
-            form.components((TextInput::new(Tag::name).required(),))
+            form.components([TextInput::new(Tag::name).required()])
         }
         fn table(table: Table<Tag>) -> Table<Tag> {
-            table.columns((TextColumn::new(Tag::name),))
+            table.columns([TextColumn::new(Tag::name)])
         }
 
         fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
@@ -565,10 +564,10 @@ pub mod opt_out {
     //#endregion resources/lifecycle-hooks/transactions
     impl halogen::ResourceHooks for TagResource {
         fn form(form: Form<Tag>) -> Form<Tag> {
-            form.components((TextInput::new(Tag::name).required(),))
+            form.components([TextInput::new(Tag::name).required()])
         }
         fn table(table: Table<Tag>) -> Table<Tag> {
-            table.columns((TextColumn::new(Tag::name),))
+            table.columns([TextColumn::new(Tag::name)])
         }
     }
 }

@@ -7,7 +7,7 @@ const FADE = [
 </script>
 
 <script setup lang="ts">
-import type { NavigationBadge, SubNavigationItem } from '@halogenhq/core';
+import { watchScrollEdges, type NavigationBadge, type SubNavigationItem } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { computed, useTemplateRef, watchPostEffect } from 'vue';
 import Icon from '@/components/icon.vue';
@@ -21,7 +21,6 @@ import { usePanel } from '@/lib/panel-context';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useKeptList } from '@/lib/use-kept-list';
 import { useSelectedTabInView } from '@/lib/use-selected-tab-in-view';
-import { watchScrollEdges } from '@/lib/use-table-scrolling';
 
 // UI SDK's route tabs: each item is a link, the open page selects its own, and the visit that a link starts updates the
 // selection, so the tabs have no change handler. Manual activation keeps the arrow keys from starting a visit on each

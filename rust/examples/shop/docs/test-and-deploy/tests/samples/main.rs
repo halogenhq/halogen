@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+mod deployment;
 mod doctor;
 mod index;
 mod performance;

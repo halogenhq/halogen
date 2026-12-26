@@ -57,7 +57,7 @@ final readonly class Uploads
     /** @param Document|null $document The one that the file goes in, whose editors may each save it. */
     public function keep(UploadedFile $file, string $target, ?Document $document = null): UploadToken
     {
-        if ($this->storage->isPublic() && ! $this->panel->allowsPublicFilesDisk) {
+        if ($this->storage->isPublic() && ! $this->panel->security->allowsPublicFilesDisk) {
             throw new LogicException("The uploads of the [{$this->panel->id}] panel wait on [{$this->storage->name()}], a public disk, where anyone with their URL reads them. Name a private one with `filesDisk()`.");
         }
         $max = $this->panel->maxPendingUploadBytes;

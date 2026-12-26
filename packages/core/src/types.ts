@@ -28,6 +28,8 @@ export type LayoutProps<Node = unknown> = {
     docksActions?: boolean;
     headerFilters?: Node;
     maxContentWidth?: Width | null;
+    // The width of the form that the page is, which its header shares.
+    formWidth?: Width;
 };
 
 // Inertia keeps a once prop, such as a resource page's `resource`, from the visit that sent it, so the page has it

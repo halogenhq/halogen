@@ -50,12 +50,13 @@ Check a fact in each backend before writing it. Describe a difference between th
 | Guide | What you will build, what you need, then each step with its code and how to check it. Put a failure beside the step that causes it. |
 | Tutorial chapter | Start from the last chapter's Shop. Name each step for what appears on screen. Show the complete change, its result and the next chapter. |
 | Reference | One searchable heading or row for each item, with an example of its use. |
-| Upgrade guide | One page for each minor and every released language. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
+| Upgrade guide | One page for each minor, for the languages that had a release before it. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
 
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
 - A page answers one subject. If it grows past about 2,500 words, look for a second subject in it.
-- In `## Available methods`, use `Option | Rust | Go | PHP | Does`. Keep a method's variants and its opt-out on one row. Leave a cell empty where a language has no such method. A page that PHP waits for has no PHP column.
+- In `## Available methods`, write `Option | Rust | Go | PHP | Does`. A reader gets `Option | Method | Does` with their language's names, and no row whose cell is empty for them. Keep a method's variants and its opt-out on one row. Leave the cell empty where a language has no such method.
+- Any table may have a column for each language, headed `Rust`, `Go` and `PHP`. In the other columns, put a name that differs between the languages in [spans](#language-blocks-and-spans).
 
 ## Demos
 
@@ -69,13 +70,13 @@ See [live previews](shop.md#live-previews) for how to make one.
 
 ## Files and navigation
 
-`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension.
+`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension. A section's first page, `index.md`, has the section's title, which search and the browser's tab show, and `index` in the folder's `meta.json` is the word that the menu shows for it, such as "Introduction".
 
 Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
 
 If an entire page differs between the languages, use `<page>.rust.md`, `<page>.go.md` and `<page>.php.md` with the same title and type.
 
-`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language without a release has no upgrade guides, and they need no entry.
+`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language has no guide to its first release or to one before it, and those need no entry: `guidesFrom` in `scripts/docs-pages.mjs` holds the first.
 
 ### Front matter
 
@@ -94,7 +95,7 @@ api:
 ---
 ```
 
-`title` is the page's H1 and matches the menu. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
+`title` is the page's H1, and its name in the menu unless the folder's `meta.json` has an `index` for it. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
 
 ### Language blocks and spans
 

@@ -14,7 +14,7 @@ import (
 func productsImport(p *models.Product) *imports.Importer {
 	return imports.New(
 		imports.NewColumn(&p.Name).RequiredMapping(),
-		imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Fallback("Uncategorized"),
+		imports.NewColumn(&p.Category.Name).Label("Category").Fallback("Uncategorized"),
 	)
 }
 

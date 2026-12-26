@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isWriting, yieldToWrites } from '@halogenhq/core';
+import { hasLoadedProp, isWriting, yieldToWrites } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref, useTemplateRef, watchPostEffect } from 'vue';
 import { useIsWriting } from '@/lib/writes';
@@ -11,8 +11,7 @@ const { prop, eager = false, wait = false } = defineProps<{ prop: string; eager?
 defineSlots<{ default?: () => unknown; fallback?: () => unknown }>();
 
 const page = usePage();
-// The server leaves `rescuedProps` out when it rescued none.
-const loaded = computed(() => page.props[prop] !== undefined || !!page.rescuedProps?.includes(prop));
+const loaded = computed(() => hasLoadedProp(page, prop));
 const writing = useIsWriting();
 const place = useTemplateRef('place');
 const shown = ref(false);

@@ -84,7 +84,7 @@ impl std::fmt::Debug for Trash {
 }
 
 /// The resource at `slug`, whose records are `model`'s, as its deletes and restores write them.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Deleting<'a> {
     /// The path of the resource's pages, which a nested resource's names under its parent record.
     pub slug: &'a str,
@@ -94,16 +94,23 @@ pub struct Deleting<'a> {
     pub writes: &'a WriteFacts,
     /// The passwords of the resource's form.
     pub passwords: &'a Passwords,
+    /// The title of the record, as the event carries it.
+    pub title: Option<String>,
 }
 
 impl<'a> Deleting<'a> {
-    pub(super) fn of(engine: &'a dyn ResourceEngine, passwords: &'a Passwords) -> laravel::Result<Self> {
+    pub(super) fn of(
+        engine: &'a dyn ResourceEngine,
+        passwords: &'a Passwords,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Self> {
         let edit = engine.edit_form();
         Ok(Self {
             slug: engine.slug(),
             model: engine.query()?.model(),
             writes: edit.writes,
             passwords,
+            title: engine.reported_title(record)?,
         })
     }
 }
@@ -116,16 +123,18 @@ pub async fn delete(deleting: Deleting<'_>, writer: &dyn Writer, hooks: &mut dyn
         model,
         writes,
         passwords,
+        title,
     } = deleting;
     let files = match hooks.record() {
         Some(record) => writer.record_files(None, model, &record).await?,
         None => RecordFiles::default(),
     };
     let reported = |record: &ErasedRecord<'_>| {
-        Ok((
-            changes(model, writes, passwords, Some(record), None)?,
-            model.record().key_of(record)?,
-        ))
+        Ok(Reported {
+            key: model.record().key_of(record)?,
+            title,
+            changes: changes(model, writes, passwords, Some(record), None)?,
+        })
     };
     deleted(slug, reported, files, writer, hooks).await
 }
@@ -142,7 +151,13 @@ pub(super) async fn delete_in(
         (Some(model), Some(record)) => writer.record_files(Some(edit), model, &record).await?,
         _ => RecordFiles::default(),
     };
-    let reported = |record: &ErasedRecord<'_>| Ok((edit.changes(Some(record), None)?, edit.record.key_of(record)?));
+    let reported = |record: &ErasedRecord<'_>| {
+        Ok(Reported {
+            key: edit.record.key_of(record)?,
+            title: engine.reported_title(record)?,
+            changes: edit.changes(Some(record), None)?,
+        })
+    };
     deleted(engine.slug(), reported, files, writer, hooks).await
 }
 
@@ -154,9 +169,16 @@ pub(crate) async fn in_use(deleted: laravel::Result<()>) -> laravel::Result<()> 
     }
 }
 
+// What the event of a delete says of the record, read while it exists.
+struct Reported {
+    key: Value,
+    title: Option<String>,
+    changes: Vec<FieldChange>,
+}
+
 async fn deleted(
     slug: &str,
-    reported: impl FnOnce(&ErasedRecord<'_>) -> laravel::Result<(Vec<FieldChange>, Value)>,
+    reported: impl FnOnce(&ErasedRecord<'_>) -> laravel::Result<Reported>,
     files: RecordFiles,
     writer: &dyn Writer,
     hooks: &mut dyn RecordDelete,
@@ -164,7 +186,7 @@ async fn deleted(
     if let Some(hook) = hooks.before_delete() {
         hook.await?;
     }
-    let (changes, key) = {
+    let Reported { key, title, changes } = {
         let record = hooks
             .record()
             .ok_or_else(|| laravel::Error::msg(format!("no record of `{slug}` to delete")))?;
@@ -179,6 +201,7 @@ async fn deleted(
         panel,
         resource: slug.into(),
         key,
+        title,
         actor,
         origin,
         changes,
@@ -198,6 +221,7 @@ pub async fn restore(
         model,
         writes,
         passwords,
+        title,
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
@@ -207,6 +231,7 @@ pub async fn restore(
         panel,
         resource: slug.into(),
         key: model.record().key_of(&restored)?,
+        title,
         actor,
         origin,
         changes: changes(model, writes, passwords, Some(&before), Some(&restored))?,
@@ -226,6 +251,7 @@ pub async fn force_delete(
         model,
         writes,
         passwords,
+        title,
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let files = writer.record_files(None, model, &record).await?;
@@ -242,6 +268,7 @@ pub async fn force_delete(
         panel,
         resource: slug.into(),
         key,
+        title,
         actor,
         origin,
         changes,
@@ -315,7 +342,7 @@ pub fn restore_key<'a>(
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
         let title = title_of(engine, &record)?;
         let passwords = Passwords::of_form(engine.edit_form().form);
-        restore(Deleting::of(engine, &passwords)?, written_by, record).await?;
+        restore(Deleting::of(engine, &passwords, &record)?, written_by, record).await?;
         Ok(title)
     })
 }

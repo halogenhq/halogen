@@ -15,12 +15,13 @@ import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 // A text cell's value with its link, its tooltip and its card, over its description and its list's button.
-const { column, record, state, items, badgeIcon, truncate, description } = defineProps<{
+const { column, record, state, items, iconOf, truncate, description } = defineProps<{
     column: TextColumn;
     record: ResourceRecord;
     state: unknown;
     items: unknown[];
-    badgeIcon: TextColumn['icon'] | undefined;
+    // The icon in an item's badge.
+    iconOf: (item: unknown) => TextColumn['icon'];
     truncate: boolean;
     description?: string;
 }>();
@@ -54,12 +55,12 @@ const dateTooltip = computed(() => {
 const tooltip = computed(() => own.value?.tooltip ?? column.tooltip ?? dateTooltip.value);
 
 const content = computed(() => {
-    const format: TextFormat = {
+    const format = (item: unknown): TextFormat => ({
         ...column,
         ...(own.value?.color && { colors: [], color: own.value.color }),
         linked: !!slots.link || !!tooltip.value,
-        badgeIcon,
-    };
+        badgeIcon: iconOf(item),
+    });
     return {
         column,
         state,

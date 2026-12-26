@@ -19,7 +19,7 @@ A board shows your records as cards, with a column for each status. Your team se
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/1]{meta='title="src/admin/resources/orders.rs" preview="Eight orders as cards in the columns Pending, Processing, Shipped, Delivered and Cancelled, each column with its count."'}
 
-::include[../../go/examples/shop/docs/tables/board/admin/boards.go#tables/board/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/board/admin/resource.go#tables/board/1]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/app/Tables/Board/OrderResource.php#tables/board/1]{meta='title="app/Admin/OrderResource.php"'}
 

@@ -1,7 +1,9 @@
 package imports
 
 import (
+	"encoding/json/v2"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -32,19 +34,39 @@ func refusal(t *testing.T, data string, limits bind.ImportLimits) *bind.ImportRe
 	return refused
 }
 
-func TestAFileReadsItsQuotedCellsAndSkipsBlankRows(t *testing.T) {
-	got := rows(t, "\ufeffEmail,Name\r\n\r\nmai@example.com,\"Mai, \"\"Lee\"\"\"\r\nann@example.com,\"two\nlines\"\n", 0)
-	want := [][]string{{"Email", "Name"}, {"mai@example.com", `Mai, "Lee"`}, {"ann@example.com", "two\nlines"}}
-	if !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("rows = %q, want %q", got, want)
+func TestAFileReadsAsEveryLanguageReadsIt(t *testing.T) {
+	file, err := os.ReadFile("../../conformance/vectors/csv-files.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
+	var files struct {
+		Cases []struct {
+			Name         string     `json:"name"`
+			Text         string     `json:"text"`
+			HeaderOffset int        `json:"headerOffset"`
+			Rows         [][]string `json:"rows"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &files); err != nil {
+		t.Fatal(err)
+	}
+	if len(files.Cases) == 0 {
+		t.Fatal("csv-files.json has no cases")
+	}
+	for _, c := range files.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			got, err := readCSV([]byte(c.Text), c.HeaderOffset, unlimited)
+			if c.Rows == nil {
+				if refused, ok := errors.AsType[*bind.ImportRefusal](err); !ok || refused.Reason != "unreadable" {
+					t.Fatalf("rows = %q, error = %v, want it refused as unreadable", got, err)
+				}
 
-func TestAQuoteWithinACellIsText(t *testing.T) {
-	got := rows(t, "Item,Size\npipe,5\"\na\"b\",\"c, \"\"d\"\"\"\n", 0)
-	want := [][]string{{"Item", "Size"}, {"pipe", `5"`}, {`a"b"`, `c, "d"`}}
-	if !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("rows = %q, want %q", got, want)
+				return
+			}
+			if err != nil || !slices.EqualFunc(got, c.Rows, slices.Equal) {
+				t.Errorf("rows = %q, error = %v, want %q", got, err, c.Rows)
+			}
+		})
 	}
 }
 
@@ -57,21 +79,6 @@ func TestAQuotedCellHoldsAnyNumberOfSeparators(t *testing.T) {
 	want := [][]string{{"Item", "Notes"}, {commas, commas}}
 	if !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("the file reads as %d rows, not its header and a row of two cells of commas", len(got))
-	}
-}
-
-func TestALineBreakInAQuotedCellReadsAsANewline(t *testing.T) {
-	got := rows(t, "Name,Notes\r\nMai,\"two\r\nlines\"\r\n,\r\nAnn,", 0)
-	want := [][]string{{"Name", "Notes"}, {"Mai", "two\nlines"}, {"Ann", ""}}
-	if !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("rows = %q, want %q", got, want)
-	}
-}
-
-func TestTheSeparatorIsTheOneTheHeaderHoldsTheMostOf(t *testing.T) {
-	got := rows(t, "Sheet title\nEmail;Name;Note\nmai@example.com;Mai;a, b\n", 1)
-	if want := []string{"mai@example.com", "Mai", "a, b"}; !slices.Equal(got[1], want) {
-		t.Errorf("row = %q, want %q", got[1], want)
 	}
 }
 
@@ -88,11 +95,6 @@ func TestAFileThatBreaksACapIsRefused(t *testing.T) {
 		limits bind.ImportLimits
 		reason string
 	}{
-		{"Email\n\"open", unlimited, "unreadable"},
-		{"Email\n\"mai\"@example.com\n", unlimited, "unreadable"},
-		{"Item,Size\npipe,5\"\nother,\"unfinished", unlimited, "unreadable"},
-		{"Item,Size\npipe,5\"\nvalve,\"unfinished\nbolt,3\n", unlimited, "unreadable"},
-		{"Item,Size\npipe,5\"\nvalve,\"3\" wide\n", unlimited, "unreadable"},
 		{"Email\n", unlimited, "empty"},
 		{"Email\na\nb\nc\n", bind.ImportLimits{Rows: 3, Columns: 10, CellBytes: 64}, "too_many_rows"},
 		{"a,b,c\n1,2,3\n", bind.ImportLimits{Rows: 10, Columns: 2, CellBytes: 64}, "too_many_columns"},

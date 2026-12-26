@@ -473,22 +473,12 @@ async fn the_system_theme_follows_the_scheme_the_bundle_found_without_a_hint(app
 }
 
 #[laravel::test]
-async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(app: Application) -> laravel::Result<()> {
+async fn every_page_keeps_the_panels_width(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
     for (url, width) in [
         ("/admin/forge/posts", "resource.maxContentWidth"),
         ("/admin/forge/meetups/create", "resource.maxContentWidth"),
-    ] {
-        let page = app
-            .get(url)
-            .acting_as_past_challenge(&editor)
-            .await
-            .assert_ok()
-            .assert_halogen();
-        page.equals(width, "full").missing("panel.maxContentWidth");
-    }
-    for (url, width) in [
         ("/admin/forge/categories", "resource.maxContentWidth"),
         ("/admin/forge/profile", "page.maxContentWidth"),
     ] {
@@ -554,9 +544,9 @@ async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application)
 }
 
 #[laravel::test(app = in_production)]
-async fn the_public_deployment_says_that_it_is_the_demo(app: Application) {
+async fn the_public_deployment_wears_no_environment_badge(app: Application) {
     app.get("/admin/login")
         .await
         .assert_halogen()
-        .equals("panel.environment", json!({ "label": "Demo", "color": "info" }));
+        .missing("panel.environment");
 }

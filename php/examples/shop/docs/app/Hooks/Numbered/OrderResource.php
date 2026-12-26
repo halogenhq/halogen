@@ -20,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -45,6 +43,7 @@ final class OrderResource extends Resource
     }
 
     /** An order entered by the team takes the next number, as the store's own orders do. */
+    #[\Override]
     public function createRecord(Model $order): Model
     {
         $last = Order::query()->latest('id')->first();

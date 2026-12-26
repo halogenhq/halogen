@@ -1,0 +1,3 @@
+kind: Added
+body: 'PHP: `#[Navigation(icon: Icon::Package, group: ''Catalog'', sort: 1)]` and `#[Slug(''stock'')]` set the place of a resource, a page or a cluster. A method still wins, for what depends on the user or the request.'
+time: 2026-12-26T15:03:00.000000+07:00

@@ -14,12 +14,12 @@ pub mod make_table_reorderable {
     )]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
             table
-                .columns((TextColumn::new(Category::name),))
+                .columns([TextColumn::new(Category::name)])
                 .without_pagination()
                 .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
@@ -53,7 +53,7 @@ pub mod count_positions_down {
 
     fn table(table: Table<Category>) -> Table<Category> {
         table
-            .columns((TextColumn::new(Category::name),))
+            .columns([TextColumn::new(Category::name)])
             .without_pagination()
             .default_sort(Category::position, SortDirection::Desc)
             .reorderable(Category::position)
@@ -72,11 +72,11 @@ pub mod run_code_around_write {
     #[halogen::resource(model = Category, policy = CategoryPolicy)]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name),))
+            form.components([TextInput::new(Category::name)])
         }
         fn table(table: Table<Category>) -> Table<Category> {
             table
-                .columns((TextColumn::new(Category::name),))
+                .columns([TextColumn::new(Category::name)])
                 .without_pagination()
                 .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)

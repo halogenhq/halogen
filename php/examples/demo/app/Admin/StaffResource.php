@@ -27,6 +27,8 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\Ai\AiAccess;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
@@ -58,16 +60,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends \Halogen\Resource<User> */
+#[Navigation(icon: Icon::Users, group: Desk::Administration, sort: 1)]
+#[Slug('staff')]
 final class StaffResource extends Resource
 {
     protected string $model = User::class;
 
     private const string NEWSROOM = 'Asia/Ho_Chi_Minh';
-
-    public function slug(): string
-    {
-        return 'staff';
-    }
 
     public function modelLabel(): string
     {
@@ -109,16 +108,6 @@ final class StaffResource extends Resource
     public function isRestorable(): bool
     {
         return true;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Administration->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Users;
     }
 
     public function ai(Columns $user): AiAccess
@@ -206,7 +195,7 @@ final class StaffResource extends Resource
             ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
             TextColumn::make($user->name)->sortable()->searchable(),
             TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
-            TextColumn::make($user->role)->badge()->labels(Role::options()),
+            TextColumn::enum($user->role)->badge(),
             TextColumn::count($user->posts)->label(__('Posts'))->numeric(0)->sortable(),
             TextColumn::sum($user->posts->fee)
                 ->label(__('Fees'))
@@ -259,7 +248,7 @@ final class StaffResource extends Resource
                 ->table(fn (): Table => Table::make([
                     ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
                     TextColumn::make($user->name)->searchable(),
-                    TextColumn::make($user->role)->badge()->labels(Role::options()),
+                    TextColumn::enum($user->role)->badge(),
                     TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
                     TextColumn::sum($user->postsThisQuarter->fee)->label(__('Fees this quarter'))->money('VND')->visibleFor('viewFees'),
                 ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))

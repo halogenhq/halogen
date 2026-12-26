@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { followSession, isVisitingConfirmation, type Panel } from '@halogenhq/core';
+import { followSession, isLeavingForUpdate, isVisitingConfirmation, type Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,11 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 vi.mock('@halogenhq/core', async (original) => {
     const core = await original<typeof import('@halogenhq/core')>();
-    return { ...core, isVisitingConfirmation: vi.fn(core.isVisitingConfirmation) };
+    return {
+        ...core,
+        isLeavingForUpdate: vi.fn(core.isLeavingForUpdate),
+        isVisitingConfirmation: vi.fn(core.isVisitingConfirmation),
+    };
 });
 
 const show = vi.fn();
@@ -101,6 +105,13 @@ describe('useUnsavedChanges', () => {
         vi.mocked(isVisitingConfirmation).mockReturnValueOnce(true);
         expect(leave({ method: 'post' })).toBe(false);
         expect(leave({ method: 'post' }), 'another write stays on the form').toBe(true);
+    });
+
+    it("asks nothing as a save's redirect loads another page of an updated panel", () => {
+        renderHook(() => useUnsavedChanges(true), { wrapper: PanelProvider });
+        vi.mocked(isLeavingForUpdate).mockReturnValueOnce(true);
+        expect(closeTab()).toBe(true);
+        expect(closeTab()).toBe(false);
     });
 
     it('asks nothing on a panel without the alerts', () => {

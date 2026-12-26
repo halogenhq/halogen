@@ -103,12 +103,13 @@ Every write event says where the change was made and who made it. The other fiel
 | `origin` | `Origin` | [What the user worked through](#reading-the-origin). |
 | `resource` | `String` | The resource's slug, such as `orders`. |
 | `key` | `Value` | The record's primary key, even if its URLs use another column. |
+| `title` | `Option<String>` | The record's title, as the panel shows it. It is `None` if the title is a secret column. |
 | `page` | `String` | The page's path under the panel. It is empty for the home dashboard. |
 | `action` | `String` | The action's name, such as `mark-as-shipped`. |
 | `changes` | `Vec<FieldChange>` | Each field of the form that changed. |
 | `action_changes` | `Vec<ActionChange>` | What a record or bulk action reported itself. |
 
-`PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel, the user, the origin and the action.
+`PageSaved` and `PageActionRan` have a page in place of a resource, a key and a title. `ResourceActionRan` has no key and no title, and `PanelActionRan` has only the panel, the user, the origin and the action.
 :::
 
 :::go
@@ -119,12 +120,13 @@ Every write event says where the change was made and who made it. The other fiel
 | `Origin` | `Origin` | [What the user worked through](#reading-the-origin). |
 | `Resource` | `string` | The resource's slug, such as `orders`. |
 | `Key` | `any` | The record's primary key, even if its URLs use another column. |
+| `Title` | `string` | The record's title, as the panel shows it. It is empty if the title is a secret column. |
 | `Page` | `string` | The page's path under the panel. It is empty for the home dashboard. |
 | `Action` | `string` | The action's name, such as `mark-as-shipped`. |
 | `Changes` | `[]FieldChange` | Each field of the form that changed. |
 | `ActionChanges` | `[]ActionChange` | What a record or bulk action reported itself. |
 
-`PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel, the user, the origin and the action.
+`PageSaved` and `PageActionRan` have a page in place of a resource, a key and a title. `ResourceActionRan` has no key and no title, and `PanelActionRan` has only the panel, the user, the origin and the action.
 
 `BulkActionRan` also has a `Batch`. It is the same for every record of one run.
 :::
@@ -370,7 +372,7 @@ These events cover changes to a user's own account. You find them in the `accoun
 | `ImpersonationStopped` | The admin goes back to their own account. | `Impersonated`, `IP` |
 | `AccountDeleted` | A user deletes their own account. | `IP` |
 
-Halogen logs them as `Panel account event`. Only `AccountDeleted` is a warning, with a message of its own.
+Each is logged with a message of its own, such as `Panel email changed`. `EmailChangeReverted`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `AccountDeleted` are logged as warnings.
 ::::
 
 ::::php

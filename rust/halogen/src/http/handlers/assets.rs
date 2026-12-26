@@ -19,7 +19,9 @@ struct File<'a> {
 //
 // A client that accepts Brotli gets the copy that the build compressed, `app.js.br` beside `app.js`.
 pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Request) -> laravel::Result<Response> {
-    let plain = bundle_file::<R>(&path).ok_or_else(|| laravel::abort(404))?;
+    // Another server may have the file while a release goes out, or this one once it's up to date.
+    let plain =
+        bundle_file::<R>(&path).ok_or_else(|| laravel::abort(404).with_header(header::CACHE_CONTROL, "no-store"))?;
     let url = laravel::url::vendor_asset(&namespace(R::ID), &path);
     let file = File {
         path: &path,

@@ -25,8 +25,6 @@ use SensitiveParameter;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -54,6 +52,7 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function onInputs(Model $order, #[SensitiveParameter] array $inputs): void
     {
         if ($order->wasRecentlyCreated && ($inputs['send_confirmation'] ?? false)) {

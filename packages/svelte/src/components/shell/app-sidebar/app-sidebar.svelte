@@ -69,6 +69,13 @@
         aria-label={t('layout.sidebar.heading')}
     >
         <SidebarBody />
-        {#if collapsible !== 'none'}<SidebarRail aria-label={t('layout.sidebar.toggle')} title={undefined} />{/if}
+        <!-- Its line runs beside the page's frame, between the round corners. -->
+        {#if collapsible !== 'none'}
+            <SidebarRail
+                class="after:-ms-0.5 after:inset-y-[calc(var(--spacing)*2+var(--radius-xl))]"
+                aria-label={t('layout.sidebar.toggle')}
+                title={undefined}
+            />
+        {/if}
     </Sidebar>
 {/if}

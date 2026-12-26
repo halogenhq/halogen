@@ -19,7 +19,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/colors-3
             ->colors(Colors::make()->primary('#3654d5'));
         // #endregion panels/branding/colors-3
@@ -29,7 +29,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/name
             ->brandName('Shop');
         // #endregion panels/branding/name
@@ -39,7 +39,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/logo
             ->brandLogo('/logo.svg')
             ->darkModeBrandLogo('/logo-dark.svg')
@@ -52,7 +52,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/browser-icons
             ->favicon('/favicon.svg')
             ->touchIcon('/apple-touch-icon.png');
@@ -63,7 +63,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/manifest
             ->manifest()
             ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'));
@@ -74,7 +74,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/density
             ->density(Density::Compact);
         // #endregion panels/branding/density
@@ -84,7 +84,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/light-only
             ->defaultThemeMode(ThemeMode::Light)
             ->withoutThemeSwitcher();
@@ -95,7 +95,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/environment-indicator
             ->environmentIndicator();
         // #endregion panels/branding/environment-indicator
@@ -105,7 +105,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/sidebar-width
             ->sidebar(Sidebar::make()->width('18rem')->collapsedWidth('4rem'));
         // #endregion panels/branding/sidebar-width
@@ -115,7 +115,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/fully-collapsible
             ->sidebar(Sidebar::make()->fullyCollapsible());
         // #endregion panels/branding/fully-collapsible
@@ -125,7 +125,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/sidebar-breakpoint
             ->sidebar(Sidebar::make()->breakpoint(ScreenSize::Md));
         // #endregion panels/branding/sidebar-breakpoint

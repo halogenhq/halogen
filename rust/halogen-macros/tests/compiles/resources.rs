@@ -248,7 +248,9 @@ struct ChangeAuthorInput {
     r#type: Option<String>,
 }
 
-impl Action<ActedResource> for ChangeAuthor {
+impl Action for ChangeAuthor {
+    type Model = Post;
+    type User = User;
     type Input = ChangeAuthorInput;
 
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
@@ -273,7 +275,9 @@ impl Action<ActedResource> for ChangeAuthor {
 #[derive(halogen::Action)]
 struct Archive;
 
-impl Action<ActedResource> for Archive {
+impl Action for Archive {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {

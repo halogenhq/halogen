@@ -27,7 +27,6 @@ export default defineConfig({
                 find: new RegExp(`^(?:@/(?:${browserOnly.join('|')})|\\./discussion-sheet)\\.vue$`),
                 replacement: path('./src/lib/browser-only.ts'),
             },
-            { find: '@/lib/lucide-icons', replacement: path('./src/lib/browser-only.ts') },
             { find: 'pusher-js', replacement: path('./src/lib/browser-only.ts') },
             { find: '@', replacement: path('./src') },
             { find: /^cn$/, replacement: path('./src/lib/cn.ts') },

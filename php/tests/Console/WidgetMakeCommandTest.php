@@ -64,6 +64,6 @@ it('writes a dashboard, and the panel\'s home', function () {
     ScratchTestCase::command('make:halogen-dashboard', ['name' => 'Admin', '--home' => true])->assertSuccessful();
 
     expect(File::get(app_path('Admin/Dashboards/SalesDashboard.php')))->toContain("{\n    public function ability(): string\n    {\n        return 'open-admin';")->not()->toContain('slug')
-        ->and(File::get(app_path('Admin/Dashboards/AdminDashboard.php')))->toContain("    // The panel's home.\n    public function slug(): string\n    {\n        return '';\n    }\n\n    public function ability()")
+        ->and(File::get(app_path('Admin/Dashboards/AdminDashboard.php')))->toContain("use Halogen\Attributes\Slug;\nuse Halogen\Dashboard;\n\n// The panel's home.\n#[Slug('')]\nclass AdminDashboard extends Dashboard\n{\n    public function ability()")
         ->and('App\Admin\Dashboards\AdminDashboard')->toHaveMethod('slug');
 });

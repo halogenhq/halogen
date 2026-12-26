@@ -57,11 +57,12 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 ## Declare with types
 
 - **A column is a property of the hook's argument,** `TextInput::make($product->name)`, never a string. A relation's column follows the relation, `TextColumn::relationship($product->category->name)`. PHPStan refuses a column that the model doesn't have.
-- **A resource is a class** that extends `Halogen\Resource` and names its `$model`. `form(Columns $product)` and `table(Columns $product)` return what its pages draw, and the parent class holds every other hook with its default.
-- **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
+- **A resource is a class** that extends `Halogen\Resource` and manages the model of its name, `ProductResource` for `App\Models\Product`. It names another one in `$model`. `form(Columns $product)` and `table(Columns $product)` return what its pages draw, and the parent class holds every other hook with its default.
+- **What is the same for everyone is an attribute** on a resource, a page or a cluster: `#[Navigation(icon: Icon::Package, group: 'Catalog', sort: 1)]` and `#[Slug('stock')]`. Where the user, the language or the request decides, override `navigationIcon()` or its like instead. Labels are always methods.
+- **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. Its `handle(Order $order, ShipInput $input)` names your own types, and leaves out what it doesn't use. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
 - **A policy is required.** An ability that the model's policy has no method for is refused, so a resource without one shows nothing. Deny there. Hiding a field or an action from the page isn't a permission.
 
-`php artisan make:halogen-resource Product --generate` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+`php artisan make:halogen-resource Product` writes a resource from the model's table. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
 ## Read a setter's name
 
@@ -86,7 +87,7 @@ Filament's method may have another name here. Look it up in the docs, then in th
 ## Check the change
 
 1. PHPStan, where the application has it. It rejects a column that the model doesn't have and a component that can't show the column's type.
-2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination, each with its fix.
+2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination and every column that a table lacks, each with its fix.
 3. A test of the behaviour that you changed, through `panel()` of the same trait, with a user for each role that should be refused.
 4. `php artisan halogen:doctor`, or the `doctor` tool, when the database or the deployment's configuration changed.
 

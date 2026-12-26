@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { resetFailedParts } from '@halogenhq/core';
+    import { reportFailure, resetFailedParts } from '@halogenhq/core';
     import { untrack, type Snippet } from 'svelte';
 
     // Keeps what a part throws as it draws in the part's place, where the user may try it again. What an event's
@@ -22,7 +22,7 @@
 
     function keep(error: unknown, reset: () => void) {
         if (passes?.(error)) throw error;
-        console.error(error);
+        reportFailure(error);
         retry = reset;
     }
 

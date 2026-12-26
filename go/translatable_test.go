@@ -51,7 +51,7 @@ func TestATranslatableFieldNeedsContentLocalesADriverAndAJSONColumn(t *testing.T
 		}
 	}
 
-	driver := halogentest.NewFakeTranslations().Translates[post]("title")
+	driver := halogentest.NewFakeTranslations().Translates(func(p *post) []any { return []any{&p.Title} })
 	message = boot(t, halogen.NewPanel("admin", everyone).ContentLocale("en", "English").TranslationDriver(driver).Resources(translatable))
 	if !strings.Contains(message, "the panel's translation driver doesn't translate the column") {
 		t.Errorf("the boot says %q", message)

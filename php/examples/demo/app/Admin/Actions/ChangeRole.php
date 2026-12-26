@@ -8,18 +8,14 @@ use App\Models\User;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Width;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<User, ChangeRoleInput> */
 final class ChangeRole extends Action
 {
-    protected string $model = User::class;
-
     public function ability(): string
     {
         return 'changeRole';
@@ -40,10 +36,10 @@ final class ChangeRole extends Action
             ->requiresPasswordConfirmation();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(User $user, ChangeRoleInput $input): ActionResult
     {
-        abort_if($record->role === $input->role, 409, __(':name already has this role', ['name' => $record->name]));
-        $record->forceFill(['role' => $input->role])->save();
+        abort_if($user->role === $input->role, 409, __(':name already has this role', ['name' => $user->name]));
+        $user->forceFill(['role' => $input->role])->save();
 
         return ActionResult::success(__('Role changed'));
     }

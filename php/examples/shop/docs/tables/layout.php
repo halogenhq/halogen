@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ProductStatus;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Layout\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
@@ -26,13 +27,6 @@ use Halogen\Table\TextColumn;
 
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
-
-// #region tables/layout/heading
-$heading = Table::make([
-    TextColumn::make($product->name),
-    TextColumn::make($product->stock),
-])->heading('Stock count')->description('Compare each shelf with these numbers.');
-// #endregion tables/layout/heading
 
 // #region tables/layout/striped
 $striped = Table::make([
@@ -149,7 +143,7 @@ $drawn = Table::make([
 // #endregion tables/layout/empty-state-4
 
 return [
-    'tables/layout/heading' => $heading,
+    'tables/layout/heading' => (new ProductResource)->table($product),
     'tables/layout/striped' => $striped,
     'tables/layout/column-borders' => $bordered,
     'tables/layout/density' => $roomy,

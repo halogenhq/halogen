@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{Action, Definition, RecordAction, UrlAction};
+use super::{ActionOf, Definition, RecordAction, UrlAction};
 use crate::panel::AbilityList;
 use crate::resource::ModelResource;
 use crate::schema::{self, DropdownPlacement};
@@ -68,7 +68,10 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add`](super::Actions::add) does.
-    pub fn add<A: Action<R>>(self) -> Self {
+    pub fn add<A>(self) -> Self
+    where
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+    {
         self.add_with::<A>(|definition| definition)
     }
 
@@ -77,7 +80,10 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add_with`](super::Actions::add_with) does.
-    pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
+    pub fn add_with<A>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
+    where
+        A: ActionOf<R, Model = R::Model, User = R::User>,
+    {
         let action = RecordAction::new::<A, R>(configure);
         self.spec.add(Entry::Action(Box::new(action)));
         self

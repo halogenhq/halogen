@@ -398,6 +398,28 @@
             "value": "cancelled",
             "label": "Cancelled"
           }
+        ],
+        "icons": [
+          {
+            "value": "pending",
+            "icon": "clock"
+          },
+          {
+            "value": "processing",
+            "icon": "package"
+          },
+          {
+            "value": "shipped",
+            "icon": "truck"
+          },
+          {
+            "value": "delivered",
+            "icon": "package-check"
+          },
+          {
+            "value": "cancelled",
+            "icon": "circle-x"
+          }
         ]
       },
       {

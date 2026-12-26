@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A select, radio buttons, toggle buttons, an icon picker or a date picker for a column that can''t be empty is marked as required. If you leave it empty, the message says so instead of calling the value invalid.'
-time: 2026-12-23T04:10:10.000000+07:00

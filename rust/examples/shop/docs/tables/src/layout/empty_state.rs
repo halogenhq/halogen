@@ -15,12 +15,12 @@ pub mod word_list {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
             table
-                .columns((TextColumn::new(Product::name),))
+                .columns([TextColumn::new(Product::name)])
                 .empty_state_heading("No products in the catalog")
                 .empty_state_description("Products show here once an admin adds them.")
                 .empty_state_icon(Icon::PackageOpen)
@@ -46,12 +46,12 @@ pub mod offer_action_fills_list {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
             table
-                .columns((TextColumn::new(Product::name),))
+                .columns([TextColumn::new(Product::name)])
                 .empty_state_action::<SyncSupplierCatalog>()
         }
 

@@ -11,23 +11,24 @@ related:
 
 ## Introduction
 
-Before 1.0, only the latest minor release of Halogen receives features, bug fixes and security fixes. To receive them, move to each minor release with its [upgrade guide](upgrade/index.md).
+Before 1.0, features and bug fixes go to the latest minor release of Halogen. The minor before the latest gets security fixes for 30 days after the latest came out. To keep receiving fixes, move to each minor release with its [upgrade guide](upgrade/index.md).
 
 From 1.0, features go to the latest major release. The major release before it receives bug fixes until the next one comes out. It receives security fixes for one year after its successor came out.
 
 ## Laravel versions [#laravel-versions]
 
-Each minor release of Halogen runs on one minor release of Laravel:
+Each minor release of Halogen runs on one minor release of Laravel Rust and Laravel Go, and on one major release of Laravel PHP:
 
-| Halogen | Laravel | Support |
-|---|---|---|
-| 0.6 | 0.5 | Supported |
-| 0.5 | 0.4 | Ended |
-| 0.4 | 0.4 | Ended |
-| 0.3 and 0.2 | 0.3 | Ended |
-| 0.1 | 0.2 | Ended |
+| Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support |
+|---|---|---|---|---|
+| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported |
+| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 |
+| 0.5 | 0.4 | 0.4 | None | Ended |
+| 0.4 | 0.4 | None | None | Ended |
+| 0.3 and 0.2 | 0.3 | None | None | Ended |
+| 0.1 | 0.2 | None | None | Ended |
 
-An application from `laravel new` runs on the latest minor release of Laravel. If yours is older, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`] to see its version, and pick the Halogen beside it. A patch release of Laravel works without a release of Halogen.
+To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. :rust[If it's older than the one in the table, update Laravel first.]:go[If it's older than the one in the table, update Laravel first.]:php[If it's older than 13.47, update Laravel first.] A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
 
 ## What a release may change
 
@@ -45,9 +46,11 @@ Halogen consists of several packages, which are released together with one versi
 |---|---|
 | Laravel Rust | `halogen`, `halogen-schema`, `halogen-macros`, and the renderers `halogen-react`, `halogen-vue` and `halogen-svelte` |
 | Laravel Go | `halogenhq.dev/halogen`, which includes the renderers in `react`, `vue` and `svelte` |
+| Laravel PHP | `halogen/halogen`, which includes the renderers `Halogen\React\React`, `Halogen\Vue\Vue` and `Halogen\Svelte\Svelte` |
 | npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
+| Every language | The official plugins, such as Tags. Halogen 0.7 takes their version 0.3 |
 
-The Go module has tags since 0.5.0. The tag `go/vX.Y.Z` is the same commit as `vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
+Each release has a tag, `vX.Y.Z`. The Go module has a tag of its own on the same commit, `go/vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 
 A tag never changes. If a release is broken, a later version corrects it, and that version also retracts the broken one for Go. To use a development version from `main`, take all packages from the same commit.
 
@@ -80,6 +83,7 @@ The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lis
 
 | Release | Changes |
 |---|---|
+| 0.7 | [0.7.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#070---2026-12-26) |
 | 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
 | 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
 | 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |

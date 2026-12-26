@@ -89,7 +89,8 @@ enum Tool: string
             self::ListRecords => [
                 'resource' => $resource,
                 'parent' => $parent,
-                'read' => new Argument(ArgumentType::Text, "A read named by describe-resources: one of the list's tabs or lenses."),
+                'tab' => new Argument(ArgumentType::Text, 'A tab from describe-resources, by name.'),
+                'lens' => new Argument(ArgumentType::Text, 'A lens from describe-resources, by name, in place of a tab.'),
                 'search' => new Argument(ArgumentType::Text, 'Words that each record matches.', bounds: ['maxLength' => 1000]),
                 'filters' => new Argument(ArgumentType::Map, 'Values by filter name, following the schemas in describe-resources.'),
                 'sort' => new Argument(ArgumentType::Text, 'Comma-separated columns. Prefix a column with - for descending order.'),

@@ -29,26 +29,34 @@ func Products() *Resource[models.Product] {
 			Update:  each,
 			Delete:  deleteProduct,
 		}).
-		//#region getting-started/quickstart/form
-		Form(func(p *models.Product) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32).Unique(),
-				form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
-				form.NewTextInput(&p.Stock).MinValue(0).Suffix("units"),
-			)
-		}).
-		//#endregion getting-started/quickstart/form
-		//#region getting-started/quickstart/table
-		Table(func(p *models.Product) *table.Table {
-			return table.New(
-				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
-				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
-				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
-			)
-		})
-	//#endregion getting-started/quickstart/table
+		Form(productForm).
+		Table(productTable)
 }
+
+//#region getting-started/quickstart/form
+
+func productForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.Name).Required().MaxLength(255),
+		form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32).Unique(),
+		form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
+		form.NewTextInput(&p.Stock).MinValue(0).Suffix("units"),
+	)
+}
+
+//#endregion getting-started/quickstart/form
+
+//#region getting-started/quickstart/table
+
+func productTable(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
+		table.NewTextColumn(&p.Price).Money("USD").Sortable(),
+		table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
+	)
+}
+
+//#endregion getting-started/quickstart/table
 
 //#region getting-started/quickstart/policy
 

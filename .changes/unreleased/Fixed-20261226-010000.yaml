@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A page that is only a form is as wide as the form and centered, so its title and buttons share the form''s edges. Selects fill their column in a two-column form.'
+time: 2026-12-26T01:00:00.000000+07:00

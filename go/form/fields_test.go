@@ -93,7 +93,7 @@ func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 
 func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").Preload())
+		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).Preload())
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -116,13 +116,17 @@ type member struct{}
 func TestARelationshipSelectNarrowsSearchesAndLabelsItsOptions(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
-			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
-				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
-				SearchableColumns("name", "id").
+			form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).
+				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) (*model.Builder[author], error) {
+					return query, nil
+				}).
+				SearchableColumns(func(a *author) []any { return []any{&a.Name, &a.ID} }).
 				OptionLabelFunc(func(_ context.Context, a *author) string { return strings.ToUpper(a.Name) }).
 				OptionsLimit(5),
-			form.NewBelongsToManySelect(&s.Editors, "name").
-				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
+			form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).
+				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) (*model.Builder[author], error) {
+					return query, nil
+				}),
 		)
 	})
 	if err != nil {
@@ -142,33 +146,33 @@ func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
 	}{
 		"a search of no column": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").SearchableColumns("email"))
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).SearchableColumns(func(*author) []any { return []any{new(string)} }))
 			},
-			"has no email column to search",
+			"the select's SearchableColumns: ",
 		},
 		"no option at a time": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").OptionsLimit(0))
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).OptionsLimit(0))
 			},
 			"loads one at least",
 		},
 		"a query of another model": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
-					QueryFunc(func(_ context.Context, query *model.Builder[story], _ *member) *model.Builder[story] { return query }))
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).
+					Scope(func(query *model.Builder[story]) *model.Builder[story] { return query }))
 			},
 			"narrows a query of form_test.story",
 		},
 		"labels of another model": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Author.Name).
 					OptionLabelFunc(func(_ context.Context, s *story) string { return s.Title }))
 			},
 			"form_test.story",
 		},
 		"no relationship": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).SearchableColumns("status"))
+				return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).SearchableColumns(func(s *story) []any { return []any{&s.Status} }))
 			},
 			"has no relationship",
 		},
@@ -185,7 +189,7 @@ func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
 
 func TestABelongsToManySelectPreloadsItsOptions(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewBelongsToManySelect(&s.Editors, "name").Preload())
+		return form.New(form.NewBelongsToManySelect(&s.Editors, func(a *author) *string { return &a.Name }).Preload())
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -206,21 +210,22 @@ func TestASelectRefusesARelationshipThatIsntItsColumns(t *testing.T) {
 	}{
 		"a pointer outside the probe": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(new(*author), "name"))
+				elsewhere := &story{Author: &author{}}
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&elsewhere.Author, &elsewhere.Author.Name))
 			},
 			"isn't a relationship of story",
 		},
 		"another column than the foreign key": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.Words).Relationship(&s.Author, "name"))
+				return form.New(form.NewSelect(&s.Words).Relationship(&s.Author, &s.Author.Name))
 			},
 			"the author relationship's foreign key is author_id, not the select's words column",
 		},
 		"a title that isn't a column": {
 			func(s *story) *form.Form {
-				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "nickname"))
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, &s.Status))
 			},
-			"has no nickname column",
+			"isn't a column of author",
 		},
 		"no source of options": {
 			func(s *story) *form.Form { return form.New(form.NewSelect(&s.Status)) },

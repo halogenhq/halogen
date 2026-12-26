@@ -17,8 +17,6 @@ use Halogen\Schema\Icon;
 /** @extends FormAction<Order> */
 final class UseCustomerCountry extends FormAction
 {
-    protected string $model = Order::class;
-
     public function definition(Definition $action): Definition
     {
         return $action

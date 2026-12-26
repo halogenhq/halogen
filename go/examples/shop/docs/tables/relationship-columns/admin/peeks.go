@@ -13,7 +13,7 @@ import (
 func PeekedCustomerTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
-		table.NewRelationshipTextColumn(&o.Customer, "name").
+		table.NewTextColumn(&o.Customer.Name).
 			Label("Customer").
 			Peek(),
 	)
@@ -27,7 +27,7 @@ func PeekedCustomerTable(o *models.Order) *table.Table {
 func ContactCardTable(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number),
-		table.NewRelationshipTextColumn(&o.Customer, "name").
+		table.NewTextColumn(&o.Customer.Name).
 			Label("Customer").
 			PeekFunc(func(c *models.Customer) *entries.Peek {
 				return entries.NewPeek(&c.Email, &c.Phone, &c.Country)

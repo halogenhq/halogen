@@ -35,7 +35,7 @@ const clears = computed(() => choice.clearable && !isLocked(choice));
         :value="value"
         @value-change="(key: string | null) => emit('change', key)"
     >
-        <div data-slot="select" class="relative @md:max-w-80">
+        <div data-slot="select" class="relative @md:max-w-96">
             <Trigger :choice="choice" :clears="clears && value !== null" @blur="emit('blur')">
                 <ChosenValue :choice="choice" />
             </Trigger>

@@ -24,7 +24,7 @@ final class ProfilePage extends FormPage
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     // #region integrations/access/4

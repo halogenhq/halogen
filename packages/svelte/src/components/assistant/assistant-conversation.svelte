@@ -7,6 +7,7 @@
     import SquarePenIcon from '@lucide/svelte/icons/square-pen';
     import { onMount } from 'svelte';
     import Composer from '@/components/assistant/composer.svelte';
+    import ConversationHistory from '@/components/assistant/conversation-history.svelte';
     import Message from '@/components/assistant/message.svelte';
     import StateLine from '@/components/assistant/state-line.svelte';
     import { useConversation } from '@/components/assistant/use-conversation.svelte';
@@ -88,16 +89,25 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
-    {#if tools && messages.length > 0}
+    {#if tools}
         <Portal to={tools}>
-            <NameTip name={t('assistant.new')}>
-                {#snippet render({ props, state, children })}
-                    <Button variant="ghost" size="icon-sm" disabled={reading} {...props} onclick={startOver}>
-                        {@render children?.(state)}
-                    </Button>
-                {/snippet}
-                <SquarePenIcon aria-hidden="true" />
-            </NameTip>
+            {#if messages.length > 0}
+                <NameTip name={t('assistant.new')}>
+                    {#snippet render({ props, state, children })}
+                        <Button variant="ghost" size="icon-sm" disabled={reading} {...props} onclick={startOver}>
+                            {@render children?.(state)}
+                        </Button>
+                    {/snippet}
+                    <SquarePenIcon aria-hidden="true" />
+                </NameTip>
+            {/if}
+            <ConversationHistory
+                {conversationsUrl}
+                current={conversation.conversation?.id}
+                {focusComposer}
+                onOpen={opened.open}
+                onDeleted={opened.restart}
+            />
         </Portal>
     {/if}
     <div class="flex min-h-0 flex-1 flex-col">

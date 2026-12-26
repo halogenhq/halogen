@@ -1,9 +1,10 @@
 import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
-import { followPage, trackVisits } from '@halogenhq/core';
+import { followPage, keepIconNodes, trackVisits } from '@halogenhq/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { previewClient, type DocsPreview } from './client';
+import { drawingsIn } from './drawings';
 import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 
@@ -41,6 +42,7 @@ window.addEventListener('message', ({ source, data }: MessageEvent<Message>) => 
 });
 
 const scene = await load();
+keepIconNodes({ iconNodes: await drawingsIn(scene) });
 
 router.on('before', () => false);
 http.setClient(previewClient(scene));

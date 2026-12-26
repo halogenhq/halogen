@@ -17,7 +17,7 @@ pub mod write_profile_page {
     #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
     impl halogen::Page for ProfilePage {
         fn components(form: Form<Profile>) -> Form<Profile> {
-            form.components((TextInput::new(Profile::name).required().max_length(255),))
+            form.components([TextInput::new(Profile::name).required().max_length(255)])
         }
 
         async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
@@ -219,14 +219,15 @@ pub mod protect_action {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderStatus, User};
 
     /// Marks an open order as cancelled.
     #[derive(Action)]
     pub struct CancelOrder;
 
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(

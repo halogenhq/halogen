@@ -488,8 +488,8 @@ pub struct ResourcesViewProps {
 }
 
 /// The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
-/// first, which filters them by actor, resource, event and date, searches them by record key, and
-/// expands each to its changes.
+/// first, which filters them by actor, resource, event and date, leaves out the logins until a filter asks
+/// for them, searches them by the record's title or key, and expands each to its changes.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityIndexProps {

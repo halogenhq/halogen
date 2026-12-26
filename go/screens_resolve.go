@@ -277,8 +277,8 @@ func (b *toolbox) relatedResource(r *web.Request, model reflect.Type) (exposed, 
 }
 
 // screenQuery is a part's query as list-records takes it.
-func screenQuery(read, search *string, filters map[string]jsontext.Value, sort, group *string, perPage *int) url.Values {
-	return listArguments{Read: read, Search: search, Filters: filters, Sort: sort, Group: group, PerPage: perPage}.query()
+func screenQuery(tab, lens, search *string, filters map[string]jsontext.Value, sort, group *string, perPage *int) url.Values {
+	return listArguments{Tab: tab, Lens: lens, Search: search, Filters: filters, Sort: sort, Group: group, PerPage: perPage}.query()
 }
 
 func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolvedPart {
@@ -288,7 +288,7 @@ func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolved
 		resolved.faults = faults
 		return resolved
 	}
-	asked := screenQuery(part.Read, part.Search, part.Filters, part.Sort, part.Group, part.PerPage)
+	asked := screenQuery(part.Tab, part.Lens, part.Search, part.Filters, part.Sort, part.Group, part.PerPage)
 	list, query := e.listFor(asked)
 	seen, err := list.resource.tableFor(e.within(r))
 	if err != nil {
@@ -318,9 +318,6 @@ func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolved
 			if key != "per_page" && len(values) > 0 && values[0] != "" {
 				shown[key] = values
 			}
-		}
-		if read := query.Get("read"); read == "" && part.Read != nil {
-			shown.Set("tab", *part.Read)
 		}
 		resolved.view.ListURL = new(b.panel.base(r) + "/" + list.resource.listPath() + encodedQuery(shown))
 	}
@@ -363,12 +360,6 @@ func partRequest(r *web.Request, own url.Values) *web.Request {
 		}
 	}
 	for key, values := range own {
-		if key == "read" {
-			if len(values) > 0 && values[0] != "" {
-				merged.Set("tab", values[0])
-			}
-			continue
-		}
 		if !merged.Has(key) || key == "search" || strings.HasPrefix(key, "filter[") {
 			merged[key] = values
 		}
@@ -394,7 +385,7 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 				resolved.faults.Add(at+".date", "`days` counts back from a date column: name it in `date`.")
 			}
 		}
-		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked, b.relatedResource)
+		compute, faults, err := e.aggregating(r, screenQuery(stat.Tab, stat.Lens, stat.Search, stat.Filters, nil, nil, nil), asked, b.relatedResource)
 		if err != nil {
 			resolved.faults.Add(at+".resource", partFault(r, err))
 			continue
@@ -459,7 +450,7 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 		}
 		asked.interval = interval
 	}
-	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
+	compute, faults, err := e.aggregating(r, screenQuery(part.Tab, part.Lens, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
 	if err != nil {
 		resolved.faults.Add("resource", partFault(r, err))
 	}

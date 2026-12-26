@@ -43,7 +43,7 @@ Each customer needs a unique email. The phone number is optional:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000003_create_customers_table.rs#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/0001_01_01_000003_create_customers_table.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.go"'}
+::include[../../go/examples/shop/database/migrations/create_customers_table.go#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.go"'}
 
 ::include[../../php/examples/shop/docs/database/tutorial/create_customers_table.php#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.php"'}
 
@@ -144,7 +144,7 @@ Add a **Sales** group to the panel, above the line that adds **Catalog**, and re
 :::
 
 :::php
-Add a **Sales** group to the panel, above **Catalog**, and register the resource. Import `FormDefaults` from `Halogen\Form`:
+Add a **Sales** group to the panel, above **Catalog**, and register the resource. This is the whole file:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/customers-4]{meta='title="src/admin/mod.rs"'}

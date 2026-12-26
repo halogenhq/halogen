@@ -217,6 +217,9 @@ type Proposal struct {
 	Destructive bool `json:"destructive,omitzero"`
 	// ExpiresAt is when it lapses, in RFC 3339.
 	ExpiresAt string `json:"expiresAt"`
+	// IconNodes is the drawings of the icons that the fields of `changes` and `input` name. Absent
+	// without one.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Input is the values that an action runs with, in its modal's order, under its fields'
 	// labels. Absent for another write, and for an action without a modal.
 	Input []ProposalInput `json:"input,omitzero"`

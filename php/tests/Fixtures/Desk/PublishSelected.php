@@ -7,17 +7,13 @@ namespace Halogen\Tests\Fixtures\Desk;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Action\Skip;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Post> */
 final class PublishSelected extends BulkAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -30,7 +26,7 @@ final class PublishSelected extends BulkAction
             ->deselectRecordsAfterCompletion();
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Post $record): void
     {
         if ($record->title === 'Skipped') {
             throw new Skip('Already in print.');

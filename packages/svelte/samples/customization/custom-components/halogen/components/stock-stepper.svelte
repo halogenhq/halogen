@@ -1,17 +1,18 @@
 <script lang="ts">
     import type { CustomFieldProps } from '@halogenhq/core';
+    import { Input } from '@halogenhq/svelte';
     import type { StockStepperProps, StockStepperValue } from '../stock-stepper.schema';
 
     let field: CustomFieldProps<StockStepperProps, StockStepperValue> = $props();
 </script>
 
-<input
-    id={field.id}
+<Input
+    id={field.controlId}
     type="number"
-    step={field.component.props.step}
-    value={field.value ?? ''}
+    step={field.props.step}
+    value={String(field.value ?? '')}
     disabled={field.disabled}
-    aria-describedby={field.ariaDescribedBy}
+    aria-describedby={field.describedBy}
     aria-invalid={Boolean(field.error)}
     onblur={() => field.onBlur?.()}
     oninput={({ currentTarget: { valueAsNumber } }) =>

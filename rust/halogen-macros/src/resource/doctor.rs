@@ -47,11 +47,6 @@ pub(super) fn doctor(args: &Args, policy_call: &TokenStream) -> TokenStream {
             let meta = <ResourceModel as ::laravel::model::Model>::META;
             let connection = ::halogen::macro_support::connection::<ResourceModel>()?;
             let columns = connection.schema().columns(meta.table).await?;
-            let rows = if columns.is_empty() {
-                0
-            } else {
-                ResourceModel::query().count().await?
-            };
             ::core::result::Result::Ok(::halogen::macro_support::Inspection {
                 table: meta.table,
                 model_columns: meta.columns.iter().map(|column| column.name).collect(),
@@ -89,7 +84,6 @@ pub(super) fn doctor(args: &Args, policy_call: &TokenStream) -> TokenStream {
                     .into_iter()
                     .map(|key| key.columns)
                     .collect(),
-                rows,
                 pagination: resource.table.pagination_mode(),
                 is_projected: #is_projected,
                 policy: ::std::vec![#(#abilities),*],

@@ -1,4 +1,5 @@
 import { afterVisits } from '@halogenhq/core';
+import { useRef } from 'react';
 import {
     AlertDialog,
     AlertDialogDescription,
@@ -19,11 +20,21 @@ export function ConfirmDialog(props: {
     danger?: boolean;
     // Runs after the visits in flight, which it would otherwise cancel.
     onConfirm: () => void;
+    // What takes the focus as the dialog closes, where a menu that closed opened it or the answer takes that away.
+    finalFocus?: (confirmed: boolean) => HTMLElement | null | undefined;
 }) {
     const t = useTranslator();
+    const confirmed = useRef(false);
     return (
-        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={body}>
-            <AlertDialogContent>
+        <AlertDialog
+            open={props.open}
+            onOpenChange={(open) => {
+                confirmed.current = false;
+                if (!open) props.onClose();
+            }}
+            container={body}
+        >
+            <AlertDialogContent finalFocus={() => props.finalFocus?.(confirmed.current)}>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.title}</AlertDialogTitle>
                     {props.description && <AlertDialogDescription>{props.description}</AlertDialogDescription>}
@@ -33,6 +44,7 @@ export function ConfirmDialog(props: {
                     <AlertDialogAction
                         variant={props.danger ? 'destructive' : 'default'}
                         onClick={() => {
+                            confirmed.current = true;
                             void afterVisits().then(props.onConfirm);
                             props.onClose();
                         }}

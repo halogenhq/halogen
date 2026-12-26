@@ -62,12 +62,13 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | Modules | Responsibility |
 |---|---|
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
-| `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
+| `components.ts`, `custom.ts`, `elements.ts`, `host-form.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, the props that a host's component or element gets, and the form that it reads and writes |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
-| `part-load-error.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, the field that a dialog's form focuses, the prop of a related table |
+| `page-parts.ts` | Which chunks start early, of the renderer's own `import()` maps: a page's by its props (`pageStarter`) and a form's by its components (`startControls`) |
+| `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
-| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `scroll-edges.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
@@ -82,7 +83,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts, with the places of a card's columns in `./table` |
 | `./rich-editor` | The rich editor's extensions, tools, triggers and value, on TipTap |
 | `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
-| `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes |
+| `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes, with a calendar's events, options and keys |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./action-items` | The actions that a header and a row show, their words, and a record's runs |
@@ -170,14 +171,16 @@ This skill and its references name React's files and hooks. The others have them
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
 
-`src/index.ts` is the host's API, with the same names in every renderer: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
+`src/index.ts` is the host's API, with the same names in every renderer: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, `useFormContext`, `usePanel` and `useAuth`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
+
+**`useFormContext`** gives a host's component core's `HostForm` of the store around it, never the store. The form renderer, each item of a list field, a related record and the render hooks of a form provide it, and `HostElement` passes it on as `form`.
 
 ## Pages and the shell
 
 The layout stays mounted across visits, with the sidebar's scroll, groups and focus.
 
 - **A page resolves** with the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource. Its layout is an import of its own, so the manifest lists it and the backends preload it. Only the error page's is chosen as it resolves.
-- **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
+- **A hook with `propsKey`** above the page's content (`isAboveContent`) gets its props with the page, in `pageHookProps`. Any other gets them from the optional `renderHookProps`, once it scrolls into view.
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows a skeleton after `SLOW_VISIT_DELAY`, headed by the label of the navigation's item when it goes to one. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
@@ -186,7 +189,7 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes. `ShellSidebarProvider` collapses it below `xl` while the side panel is docked, unless the user opens it, and gives back the user's own choice as the panel closes.
 - **The page's name** shows in the top bar once its heading has scrolled under it, where the sidebar is hidden (`use-scrolled-past.ts`). It is hidden from assistive technology, which has the heading.
-- **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, and a record's share one menu.
+- **A phone's page header** keeps the actions on the title's line (`useFoldsActions`): a list's main action stays, a record's share one menu, and a lone action stands by the title in its own style while it fits.
 - **The palette** finds the user's and the tenant's menus once the user types. `use-user-menu.ts` and `use-tenant-menu.ts` run them for the menus and the palette alike.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
 - **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
@@ -211,6 +214,7 @@ The panel's AI (P56), on when `Panel.assistant` is in the shared props. Its abse
 - **Its code** is `components/assistant/assistant.tsx` and what it imports, a chunk that starts with the intent: the button's pointer down or focus, the shortcut, or the palette's **Ask the assistant**.
 - **The conversation** is core's `createConversation` (`./assistant`). It sends the new message alone, reads the AI SDK's UI message stream with `eventsource-parser` into the message (`createMessageReader`), and rebuilds it on the stream's `start`, since every stream replays its message. It follows a run that goes on after a reload, as the network comes back and as the tab shows again, and the browser keeps the conversation's ID by user and panel.
 - **An answer** is Markdown through `renderAnswer`, which draws no image and no HTML, and links only within the panel. While its stream is read, its text shows as it comes, and as Markdown once it ends: Markdown reads the whole text, so drawing it at each delta costs more as the answer grows, and a long one would hold the page. The calls between two texts are the lines of one `Trace`, and each opens, once its call ends, to its arguments and to what the provider received (`toolCall`). An action's summary offers its Undo there, once. Proposals wait in the conversation, never in a modal, each an `Item` with its answer, and the user answers each or all.
+- **The earlier conversations** are core's `createConversationList` in `components/assistant/conversation-history.*`, a popover from the header that is a sheet on a phone. It pages, renames and deletes, and starts from the top again when the conversation that its cursor names is gone. A dialog that a row's menu opens names its own `finalFocus`, since the menu that opened it has closed. A `404` of an open conversation calls `onGone`, which drops it from the browser's memory.
 - **The thread** is the registry's `MessageScroller`, which keeps the question in view, follows the answer until the user scrolls up and offers the way back. Its log is `aria-live="off"`, since the assistant announces a run and its finished answer itself, once.
 - **What a message shares** is a chip above the composer for each offer of core's `offerContext`: the page's list, record or screen (`page-offer.ts`), on by default; a list's selection, which the bulk bar offers; a form, which `useFormOffer` in `components/form/suggestions.tsx` offers. A selection and a form are off until the user turns them on. Core keeps the user's choice (`isShared`, `shareContext`) by the offer's type, resource and key while one of them shows, so another form, or the same one after a visit, starts from the default. An offer reads what it shares as the message goes, as a reference: a key, a selection as a bulk action sends it, a form's values without its passwords and files (`sharedFormValues`).
 - **Suggestions** from `suggest-edits` reach the shared form through its offer (`suggestEdits`), into the form store's `suggestions`. A field shows its own with Accept and Dismiss, in `FieldSuggestion`, a chunk that loads with the first suggestion, and the form's banner offers both for all. A suggested Markdown or rich text draws through `renderAnswer` (`AnswerText` of `entries/rich-text.tsx`), never the field's own sanitizer, since the model wrote it. Accepting writes the value as the user would, and a field that the user edited since keeps the edit.
@@ -284,6 +288,15 @@ A write and a request that only reads the session get a `401` once the session h
 - **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
 - **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile`, `createActionModal` and the conversation do.
 
+### A server that runs another version
+
+A tab that is open over a deploy asks for chunks that are gone. `followVersion` (`panel-update.ts`) hears Vite's `vite:preloadError` and asks for the version with the smallest reload. Inertia answers a different version with its `location` event:
+
+- **A visit of the user** goes on, and the browser loads the page in full, unless it would reload the page under a form that isn't saved.
+- **A request that the page sends by itself**, such as a poll, stops there. One toast offers to reload, and `FailedNotice` offers the same in place of Try again.
+- **A write's redirect** always goes on. `useUnsavedChanges` drops the browser's prompt when it leads to another page (`isLeavingForUpdate`). To the same page the prompt stays, since the answer doesn't say whether the save was refused.
+- **A listener of `location`** has to look at `versionChange`, or it takes a poll for a download.
+
 ### Realtime
 
 Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33). Core's `createRealtime` holds the one connection, which `lib/realtime.ts` creates and the layout opens after the first paint, in a panel that broadcasts.
@@ -311,7 +324,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react`, `@lucide/vue` and `@lucide/svelte` are of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
-- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
+- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. A name without a drawing keeps its place empty, and `reportUndrawnIcon` reports it once, unless the caller gives a `missing`. On a built-in page, that report means that a prop lacks its drawings. A host's component imports its icons from Lucide's package. `AliasedIcon` lets the panel replace a built-in's.
 
 ## The bundle
 
@@ -332,19 +345,18 @@ Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halo
 |---|---|
 | The entry, the page and its layout | With the document: both backends write a `modulepreload` for each chunk of their static closure |
 | The panel's other pages | When the browser is idle, by the document's `prefetch` links |
-| The controls, charts and tables that the props name, a screen's chart and table, a record's discussion button, and the links to its neighbours where a list led to it | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
+| The controls, charts and tables that the props name, a screen's chart and table, a record's discussion button, and the links to its neighbours where a list led to it | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. Core's `pageStarter` picks them from the renderer's `chunks`, there and in `form/form-chunks.ts` |
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
 | The assistant | With the intent: its button's pointer down or focus, its shortcut, or the palette's item |
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
 | A field's suggestion, a form's table of contents, the side panel's handle | With the first one that shows |
 | The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
-| An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
 A part that loads on use joins the map of its kind, so that one import serves both `lazyExport` and the early start.
 
 ### Compression
 
-`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies and none of the icons: they would grow the crate, which crates.io caps at 10 MB, for clients and files that gain little.
+`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies: they would grow the crate, which crates.io caps at 10 MB, for clients that gain little.
 
 ### Sizes
 

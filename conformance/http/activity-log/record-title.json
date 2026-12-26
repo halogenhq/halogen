@@ -1,0 +1,134 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The admin deletes a comment for good. Its entries keep the title that the comment had, under which the Activity page lists and finds them, whatever the case of the letters. Another title's page finds nothing.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/delete",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/comments"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/1/actions/force-delete",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/comments"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "search": "thu ha nguyen ON"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "deleted",
+                                    "label": "Deleted",
+                                    "record": "Comment by Thu Ha Nguyen on Rust 1.92 in practice",
+                                    "record_kind": "Comment",
+                                    "record_key": "1",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "filter[resource][]": "comments",
+                    "filter[record_key]": "1"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "deleted",
+                                    "label": "Deleted",
+                                    "record": "Comment by Thu Ha Nguyen on Rust 1.92 in practice",
+                                    "record_kind": "Comment",
+                                    "record_key": "1",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "query": {
+                    "search": "a comment that nobody wrote"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/activity",
+                "query": {
+                    "search": "thu ha nguyen ON"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

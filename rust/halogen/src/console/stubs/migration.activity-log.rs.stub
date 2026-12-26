@@ -8,6 +8,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("panel");
             table.string("resource").nullable();
             table.string("record_key").nullable();
+            table.text("record_title").nullable();
             table.string("event");
             table.string("batch").nullable();
             table.string("tenant").nullable();

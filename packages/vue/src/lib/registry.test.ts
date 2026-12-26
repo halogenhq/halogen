@@ -22,18 +22,19 @@ import { loadHostComponent } from '@/lib/registry';
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 type Point = { lat: number; lng: number };
 
-function PointPicker({ component, value, onChange, id }: CustomFieldProps<{ center: [number, number] }>) {
+function PointPicker({ props, value, onChange, controlId }: CustomFieldProps<{ center: [number, number] }>) {
     const point = value as Point | null;
     return h(
         'button',
         {
-            id,
+            id: controlId,
             type: 'button',
-            onClick: () => onChange({ lat: component.props.center[0], lng: component.props.center[1] }),
+            onClick: () => onChange({ lat: props.center[0], lng: props.center[1] }),
         },
         point ? `${point.lat},${point.lng}` : 'Pick',
     );
@@ -53,11 +54,11 @@ const picker = {
 // Each render's `options`.
 const received: FieldOptions[] = [];
 
-function TopicPicker({ id, value, onChange, options }: CustomFieldProps<null, string[]>) {
+function TopicPicker({ controlId, value, onChange, options }: CustomFieldProps<null, string[]>) {
     received.push(options);
     return h(
         'button',
-        { id, type: 'button', onClick: () => onChange([...(value ?? []), '9']) },
+        { id: controlId, type: 'button', onClick: () => onChange([...(value ?? []), '9']) },
         (value ?? []).join(','),
     );
 }
@@ -167,6 +168,7 @@ describe('the host registry', () => {
     });
 
     it('shows a component that no asset module registers as unknown', async () => {
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         await renderForm([{ ...picker, component: 'Missing' } as Component]);
         expect(screen.getByRole('alert').textContent).toBe(
             "Unknown component MissingThis part didn't load. Reload the page.",
@@ -174,7 +176,7 @@ describe('the host registry', () => {
     });
 
     it('shows a component whose code fails to load as unknown, and loads it again on request', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const load = vi.fn().mockRejectedValueOnce(new Error('404')).mockResolvedValue({ default: PointPicker });
         registerHalogenComponent('BrokenPicker', load);
         await renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as Component, picker]);
@@ -192,7 +194,8 @@ describe('the host registry', () => {
     });
 
     it('keeps what a component throws in its place, and draws it again on request', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const failures = vi.fn((event: ErrorEvent) => event.preventDefault());
+        window.addEventListener('error', failures);
         let broken = true;
         registerHalogenComponent('Gauge', () =>
             Promise.resolve({
@@ -203,7 +206,11 @@ describe('the host registry', () => {
             }),
         );
         await render(() => [h(HostComponent, { name: 'Gauge', props: {} }), h('p', 'Beside it')]);
-        expect((await screen.findByRole('alert')).textContent).toContain('This part stopped working. Reload the page.');
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            "Failed component GaugeThis part stopped working. Try again, or reload the page. The browser's console has the error.",
+        );
+        expect(failures.mock.calls.map(([event]) => (event.error as Error).message)).toEqual(['no reading']);
+        window.removeEventListener('error', failures);
         expect(screen.getByText('Beside it')).toBeTruthy();
 
         broken = false;
@@ -224,6 +231,7 @@ describe('the host registry', () => {
     });
 
     it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', async () => {
+        vi.stubGlobal('reportError', vi.fn());
         registerHalogenIcon('forge-anvil', [['path', { d: 'M4.5 7.5h15v3h-15z', fill: 'currentColor' }]]);
         const { container } = await render(() => [
             h(Icon, { name: 'custom:forge-anvil', class: 'size-4' }),

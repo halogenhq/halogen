@@ -10,6 +10,53 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Product, ProductPolicy, Tag, User};
 
+pub mod orders {
+    //#region integrations/resource-access/orders
+    use halogen::action::{Actions, BulkActions, DeleteAction};
+    use halogen::ai::AiAccess;
+    use halogen::form::{Form, Textarea};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([Textarea::new(Order::notes)])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number),
+                TextColumn::new(Order::status),
+            ))
+        }
+
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<MarkAsShipped>().add::<DeleteAction>()
+        }
+
+        fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+            actions.add::<MarkSelectedAsShipped>()
+        }
+
+        fn ai() -> AiAccess<Self> {
+            AiAccess::read()
+                .description("Orders awaiting shipment or already with the carrier.")
+                .delete()
+                .action::<MarkAsShipped>()
+                .bulk_action::<MarkSelectedAsShipped>()
+                .without_fields([Order::notes])
+        }
+    }
+    //#endregion integrations/resource-access/orders
+}
+
 pub mod writes {
     use halogen::ai::AiAccess;
     use halogen::form::{Form, TextInput};
@@ -27,7 +74,7 @@ pub mod writes {
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name),))
+            table.columns([TextColumn::new(Category::name)])
         }
 
         //#region integrations/resource-access/writes
@@ -48,11 +95,11 @@ pub mod closed {
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required(),))
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns([TextColumn::new(Customer::name)])
         }
 
         //#region integrations/resource-access/closed
@@ -72,17 +119,19 @@ pub struct RestockInput {
     pub quantity: i32,
 }
 
-impl Action<describe_action::ProductResource> for Restock {
+impl Action for Restock {
+    type Model = Product;
+    type User = User;
     type Input = RestockInput;
 
     fn definition(
         definition: ActionDefinition<Product, RestockInput>,
     ) -> ActionDefinition<Product, RestockInput> {
-        definition.schema((TextInput::new(RestockInput::quantity)
+        definition.schema([TextInput::new(RestockInput::quantity)
             .label("Units received")
             .required()
             .min_value(1)
-            .max_value(10_000),))
+            .max_value(10_000)])
     }
 
     async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
@@ -131,11 +180,11 @@ pub mod describe_action {
     #[halogen::resource(model = Product, policy = ProductPolicy)]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -157,11 +206,11 @@ pub mod describe_action {
 #[halogen::relation_manager(relationship = Product::tags, record_title_attribute = Tag::name)]
 impl halogen::RelationManagerHooks for TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
-        form.components((TextInput::new(Tag::name).required(),))
+        form.components([TextInput::new(Tag::name).required()])
     }
 
     fn table(table: Table<Tag>) -> Table<Tag> {
-        table.columns((TextColumn::new(Tag::name),))
+        table.columns([TextColumn::new(Tag::name)])
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
@@ -185,11 +234,11 @@ pub mod relationships {
     #[halogen::resource(model = Product, policy = ProductPolicy)]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
 
         //#region integrations/resource-access/relationships

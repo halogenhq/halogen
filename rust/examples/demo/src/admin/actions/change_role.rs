@@ -4,7 +4,6 @@ use laravel::auth::Access;
 use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::StaffResource;
 use crate::models::{Role, User, UserPolicy};
 
 /// Gives a colleague another role at the magazine, which opens or closes whole parts of the panel to
@@ -19,14 +18,16 @@ pub struct ChangeRoleInput {
     pub role: Role,
 }
 
-impl Action<StaffResource> for ChangeRole {
+impl Action for ChangeRole {
+    type Model = User;
+    type User = User;
     type Input = ChangeRoleInput;
 
     fn definition(definition: ActionDefinition<User, ChangeRoleInput>) -> ActionDefinition<User, ChangeRoleInput> {
         definition
             .past_label("Changed their role")
             .icon(Icon::ShieldUser)
-            .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
+            .schema([Select::new(ChangeRoleInput::role).enum_options().required()])
             .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })
             .modal_heading("Change their role")
             .modal_submit_action_label("Change role")

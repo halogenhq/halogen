@@ -145,7 +145,7 @@ final class RelatedRecord extends ListField
         return $values === [] ? (object) [] : $values;
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [function (string $attribute, mixed $value, Closure $fail): void {
             if (! self::isRecord($value)) {

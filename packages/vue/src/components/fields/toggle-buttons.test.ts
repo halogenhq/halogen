@@ -3,8 +3,10 @@ import { fireEvent, screen } from '@testing-library/vue';
 import { act, cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import ToggleButtonsField from '@/components/fields/toggle-buttons.vue';
-import { base, classes, controlled, field, options } from '@/test/fields';
+import BareToggleButtonsField from '@/components/fields/toggle-buttons.vue';
+import { base, classes, controlled, field, options, framed } from '@/test/fields';
+
+const ToggleButtonsField = framed(BareToggleButtonsField, { group: true });
 
 afterEach(cleanup);
 

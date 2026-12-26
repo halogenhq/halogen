@@ -1,25 +1,13 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
-
-//#region tables/layout/heading
-
-// CountTable says what the warehouse does with the list.
-func CountTable(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		table.NewTextColumn(&p.Stock),
-	).
-		Heading("Stock count").
-		Description("Compare each shelf with these numbers.")
-}
-
-//#endregion tables/layout/heading
 
 //#region tables/layout/striped
 
@@ -98,11 +86,11 @@ func StoreTable(p *models.Product) *table.Table {
 	return table.New(
 		table.NewTextColumn(&p.Name),
 	).
-		RecordURLFunc(func(product *models.Product) string {
+		RecordURLFunc(func(_ context.Context, product *models.Product) (string, error) {
 			if product.Status != models.ProductStatusActive {
-				return ""
+				return "", nil
 			}
-			return "/products/" + product.Slug
+			return "/products/" + product.Slug, nil
 		})
 }
 

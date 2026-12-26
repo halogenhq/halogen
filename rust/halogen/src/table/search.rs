@@ -689,12 +689,4 @@ mod tests {
             ]
         );
     }
-
-    #[test]
-    fn the_schema_names_a_search_mode_other_than_contains() {
-        let schema = serde_json::to_value(Table::<Post>::new().to_schema()).unwrap();
-        assert!(schema.get("searchMode").is_none());
-        let schema = serde_json::to_value(Table::<Post>::new().search_mode(SearchMode::FullText).to_schema()).unwrap();
-        assert_eq!(schema["searchMode"], "fullText");
-    }
 }

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { chartColor } from '@halogenhq/core';
+import { chartColor, type Widget } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
+import { ListBand } from '@/components/widgets/list-band';
 import { Widgets } from '@/components/widgets/widget';
 import { english } from '@/test/catalog';
 
@@ -137,6 +138,28 @@ describe('Widgets', () => {
         cleanup();
         render(list);
         expect(screen.getByRole('button', { name: 'Show This week' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("folds a list's band until its chart has room beside the counts, and remembers the user's choice", () => {
+        const widget: Widget = { name: 'posts', component: 'ChartWidget', heading: 'Posts per week' };
+        const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+        const isOpen = () => {
+            render(
+                <ListBand
+                    widget={widget}
+                    counts={{ ref: () => {}, subscribe: () => () => {}, getSnapshot: () => null }}
+                />,
+            );
+            return !!screen.queryByRole('button', { name: 'Hide Posts per week' });
+        };
+        expect(isOpen()).toBe(false);
+        fireEvent.click(screen.getByRole('button', { name: 'Show Posts per week' }));
+        cleanup();
+        expect(isOpen()).toBe(true);
+        cleanup();
+        localStorage.clear();
+        width.mockReturnValue(1600);
+        expect(isOpen()).toBe(true);
     });
 
     it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {

@@ -6,19 +6,15 @@ namespace Halogen\Tests\Fixtures\Festival;
 
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\FormState;
 use Halogen\Form\Repeater;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Festival, AnnounceInput> */
 final class Announce extends Action
 {
-    protected string $model = Festival::class;
-
     public function ability(): string
     {
         return 'update';
@@ -35,7 +31,7 @@ final class Announce extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Festival $record, AnnounceInput $input): null
     {
         $record->update(['speakers' => [...$record->speakers, ...$input->lineup]]);
 

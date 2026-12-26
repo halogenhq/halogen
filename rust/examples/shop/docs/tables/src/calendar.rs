@@ -36,7 +36,7 @@ pub mod show_how_long_a_record_takes {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        let table = table.columns((TextColumn::new(Product::name),));
+        let table = table.columns([TextColumn::new(Product::name)]);
         //#region tables/calendar/end
         table.calendar(Calendar::new(Product::sale_starts_at).end(Product::sale_ends_at))
         //#endregion tables/calendar/end
@@ -47,7 +47,7 @@ pub mod name_the_records {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        let table = table.columns((TextColumn::new(Product::name),));
+        let table = table.columns([TextColumn::new(Product::name)]);
         //#region tables/calendar/title
         table.calendar(
             Calendar::new(Product::sale_starts_at)
@@ -63,7 +63,7 @@ pub mod color_the_records {
     use halogen::Color;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        let table = table.columns((TextColumn::new(Product::name),));
+        let table = table.columns([TextColumn::new(Product::name)]);
         //#region tables/calendar/color
         table.calendar(
             Calendar::new(Product::sale_starts_at)
@@ -78,7 +78,7 @@ pub mod open_on_the_week {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        let table = table.columns((TextColumn::new(Order::number),));
+        let table = table.columns([TextColumn::new(Order::number)]);
         //#region tables/calendar/default-view
         table.calendar(Calendar::new(Order::placed_at).default_view(CalendarView::Week))
         //#endregion tables/calendar/default-view

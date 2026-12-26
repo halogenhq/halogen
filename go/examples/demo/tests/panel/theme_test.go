@@ -39,10 +39,9 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 		AssertJSONPath("theme_color", "#fafaf9")
 }
 
-func TestThePublicDeploymentSaysThatItIsTheDemo(t *testing.T) {
+func TestThePublicDeploymentWearsNoEnvironmentBadge(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com"}))
-	client.Get("/admin/login").AssertOK().
-		AssertProp("panel.environment", map[string]any{"label": "Demo", "color": "info"})
+	client.Get("/admin/login").AssertOK().AssertPropMissing("panel.environment")
 }
 
 func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {

@@ -1,0 +1,303 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MediaUploadProps",
+    "description": "What the `MediaUpload` field receives as its props from the server's `MediaUploadProps`, and under `$defs` the `MediaUploadValue` that it writes: the collection's media in their order.",
+    "type": "object",
+    "properties": {
+        "collection": {
+            "description": "The name of the media collection that the field writes.",
+            "type": "string"
+        },
+        "maxFiles": {
+            "description": "How many media the collection holds at most, kept and new together: 1 for a single file collection, and none without a limit.",
+            "type": ["integer", "null"],
+            "minimum": 1
+        },
+        "acceptedFileTypes": {
+            "description": "The MIME types that the collection takes, such as `image/jpeg` or `image/*`, which the file picker offers. Empty, it takes any.",
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "maxSize": {
+            "description": "The largest file that the field takes, in kilobytes of 1,024 bytes, and none without a limit.",
+            "type": ["integer", "null"],
+            "minimum": 1
+        },
+        "image": {
+            "description": "Whether the media are images, which the field draws as previews rather than by name alone.",
+            "type": "boolean"
+        },
+        "preview": {
+            "description": "The conversion that a kept media's `url` draws once it exists.",
+            "type": ["string", "null"]
+        },
+        "reorderable": {
+            "description": "Whether the user may reorder the media, by dragging them or with their buttons.",
+            "type": "boolean"
+        },
+        "editable": {
+            "description": "Whether the image editor crops an image, which keeps the crop on the media rather than in its file.",
+            "type": "boolean"
+        },
+        "labels": {
+            "$ref": "#/$defs/MediaUploadLabels"
+        }
+    },
+    "required": ["collection", "acceptedFileTypes", "image", "reorderable", "editable", "labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "MediaUploadValue": {
+            "description": "The collection's media in their order: the ones that it keeps, by their UUIDs, and the new files, by their upload tokens. A save keeps these, in this order, and deletes the collection's others.",
+            "type": "array",
+            "items": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/MediaUploadKept"
+                    },
+                    {
+                        "$ref": "#/$defs/MediaUploadNew"
+                    }
+                ]
+            }
+        },
+        "MediaUploadKept": {
+            "description": "A media that the collection keeps. A save reads its `uuid`, `name` and `crop`, and ignores what the server loads for showing it.",
+            "type": "object",
+            "properties": {
+                "uuid": {
+                    "description": "The media's UUID.",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "description": "The media's name, which the user may change.",
+                    "type": "string"
+                },
+                "fileName": {
+                    "description": "The name of the media's file.",
+                    "type": "string"
+                },
+                "mimeType": {
+                    "description": "The media's MIME type, if it has one.",
+                    "type": ["string", "null"]
+                },
+                "size": {
+                    "description": "The size of the media's file, in bytes.",
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "url": {
+                    "description": "The image that previews the media: the `preview` conversion once it exists, else the original for an image that a browser draws, and none for the rest.",
+                    "type": ["string", "null"]
+                },
+                "original": {
+                    "description": "The original file's URL, for an image that a browser draws, which the crop editor shows whole: the preview may be cropped already.",
+                    "type": ["string", "null"]
+                },
+                "crop": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/MediaCrop"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": ["uuid", "name"],
+            "additionalProperties": false
+        },
+        "MediaUploadNew": {
+            "description": "A new file of the collection, which a save adds.",
+            "type": "object",
+            "properties": {
+                "upload": {
+                    "description": "The token that the field's upload answered for the file.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The media's name, at first the file's.",
+                    "type": "string"
+                },
+                "crop": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/MediaCrop"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": ["upload", "name"],
+            "additionalProperties": false
+        },
+        "MediaCrop": {
+            "description": "The part of an image that its conversions show, in pixels of the original, which keeps its file whole.",
+            "type": "object",
+            "properties": {
+                "x": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "y": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "required": ["x", "y", "width", "height"],
+            "additionalProperties": false
+        },
+        "MediaUploadLabels": {
+            "description": "The words that the field shows, in the reader's language. `:name` is a media's name, `:size` a size that the field formats, and `:position` and `:count` a media's place in the list and the list's length.",
+            "type": "object",
+            "properties": {
+                "drop": {
+                    "description": "The drop zone's words, such as \"Drop files here, or choose them.\", or a single file's for a collection of one.",
+                    "type": "string"
+                },
+                "maxSize": {
+                    "description": "The largest file, such as \"Up to :size each.\"",
+                    "type": "string"
+                },
+                "rename": {
+                    "description": "The name of a media's name input, such as \"Name of :name\".",
+                    "type": "string"
+                },
+                "uploading": {
+                    "description": "The name of a file's progress, such as \"Uploading :name\".",
+                    "type": "string"
+                },
+                "remove": {
+                    "description": "A button that removes a media, or stops its upload, such as \"Remove :name\".",
+                    "type": "string"
+                },
+                "moveUp": {
+                    "description": "Such as \"Move :name up\".",
+                    "type": "string"
+                },
+                "moveDown": {
+                    "description": "Such as \"Move :name down\".",
+                    "type": "string"
+                },
+                "crop": {
+                    "description": "The button that opens the image editor, and the editor's title, such as \"Crop :name\".",
+                    "type": "string"
+                },
+                "cropped": {
+                    "description": "What marks a cropped image, such as \"Cropped\".",
+                    "type": "string"
+                },
+                "cropHelp": {
+                    "description": "How the editor works, such as \"Drag the selection or its corners, or give its place in pixels of the original.\"",
+                    "type": "string"
+                },
+                "cropLeft": {
+                    "description": "Such as \"Left\".",
+                    "type": "string"
+                },
+                "cropTop": {
+                    "description": "Such as \"Top\".",
+                    "type": "string"
+                },
+                "cropWidth": {
+                    "description": "Such as \"Width\".",
+                    "type": "string"
+                },
+                "cropHeight": {
+                    "description": "Such as \"Height\".",
+                    "type": "string"
+                },
+                "cropApply": {
+                    "description": "Such as \"Apply\".",
+                    "type": "string"
+                },
+                "cropRemove": {
+                    "description": "Such as \"Remove the crop\".",
+                    "type": "string"
+                },
+                "cropCancel": {
+                    "description": "Such as \"Cancel\".",
+                    "type": "string"
+                },
+                "cropLoading": {
+                    "description": "Such as \"Loading the image\".",
+                    "type": "string"
+                },
+                "cropFailed": {
+                    "description": "Such as \"The image couldn't be read.\"",
+                    "type": "string"
+                },
+                "tooLarge": {
+                    "description": "A file over `maxSize`, which never uploads, such as \"The file is larger than :size.\"",
+                    "type": "string"
+                },
+                "wrongType": {
+                    "description": "A file of a type that the collection doesn't take, such as \"The collection doesn't take this type of file.\"",
+                    "type": "string"
+                },
+                "tooMany": {
+                    "description": "A file past `maxFiles`, such as \"The collection holds no more files.\"",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "An upload that failed without the server's message, such as \"The file couldn't be uploaded.\"",
+                    "type": "string"
+                },
+                "uploaded": {
+                    "description": "What a screen reader hears once a file has uploaded, such as \":name uploaded.\"",
+                    "type": "string"
+                },
+                "removed": {
+                    "description": "What a screen reader hears once a media is removed, such as \":name removed.\"",
+                    "type": "string"
+                },
+                "moved": {
+                    "description": "What a screen reader hears once a media has moved, such as \":name moved to place :position of :count.\"",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "drop",
+                "maxSize",
+                "rename",
+                "uploading",
+                "remove",
+                "moveUp",
+                "moveDown",
+                "crop",
+                "cropped",
+                "cropHelp",
+                "cropLeft",
+                "cropTop",
+                "cropWidth",
+                "cropHeight",
+                "cropApply",
+                "cropRemove",
+                "cropCancel",
+                "cropLoading",
+                "cropFailed",
+                "tooLarge",
+                "wrongType",
+                "tooMany",
+                "failed",
+                "uploaded",
+                "removed",
+                "moved"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

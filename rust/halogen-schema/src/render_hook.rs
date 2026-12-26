@@ -116,6 +116,18 @@ pub enum RenderHook {
     TenantMenuItemsAfter,
 }
 
+impl RenderHook {
+    /// Whether every page that has the place shows it above its content, so that the props which each
+    /// visit computes for it come with the page.
+    #[must_use]
+    pub const fn is_above_content(self) -> bool {
+        matches!(
+            self,
+            Self::ContentBefore | Self::PageHeaderHeadingBefore | Self::PageHeaderHeadingAfter | Self::FormStart
+        )
+    }
+}
+
 /// A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
 /// the pages it renders on.
 #[serde_with::skip_serializing_none]
@@ -129,8 +141,10 @@ pub struct RenderHookComponent {
     /// What the component receives as `props`: `null` for a component whose props each visit
     /// computes, which `propsKey` names.
     pub props: Value,
-    /// The key of the component's props in the optional shared prop `renderHookProps`, which the
-    /// page asks for once the component shows, when each visit computes them for the user on the page.
+    /// The key of the component's props when each visit computes them for the user on the page: in the
+    /// shared prop `pageHookProps` for a hook [above the page's content](RenderHook::is_above_content),
+    /// and in the optional shared prop `renderHookProps` for any other, which the page asks for once
+    /// the component shows.
     pub props_key: Option<String>,
     /// The slugs of the resources on whose pages it renders, or every page's when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

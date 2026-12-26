@@ -11,6 +11,7 @@ use super::select::{labelled, options_problem};
 use crate::form::{Field, FormValue, List, SchemaError, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
+use crate::options::{EnumColumn, HasColor, HasIcon, enum_options};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
 /// A choice among options shown as buttons, each with its own color and icon, bound to a column of
@@ -35,7 +36,7 @@ struct ToggleButtonsSpec {
     field: Field,
     options: Vec<SelectOption>,
     option_labels: KeyLabels<String>,
-    // Whether `options` gave the options, which a query may leave empty.
+    // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
     colors: BTreeMap<String, Color>,
     icons: BTreeMap<String, Icon>,
@@ -198,6 +199,20 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
+    /// Adds the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// an enum: each of its values, labelled by its [`HasLabel`](crate::HasLabel), in their order.
+    ///
+    /// # Panics
+    ///
+    /// As [`options`](Self::options) does.
+    #[track_caller]
+    pub fn enum_options(self) -> Self
+    where
+        V: EnumColumn,
+    {
+        self.options(enum_options::<V>())
+    }
+
     /// Chooses between `true` and `false` on a `bool` column, labelled with the panel's messages
     /// `values.true` and `values.false`, "Yes" and "No" in English. For other labels, write
     /// `options([(true, "Open"), (false, "Closed")])`.
@@ -281,6 +296,20 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
+    /// Colors each option's button by its enum's [`HasColor`](crate::HasColor), as [`colors`](Self::colors) does
+    /// with `Status::colors()`.
+    ///
+    /// # Panics
+    ///
+    /// As [`colors`](Self::colors) does.
+    #[track_caller]
+    pub fn enum_colors(self) -> Self
+    where
+        V: EnumColumn<Enum: HasColor>,
+    {
+        self.colors(V::Enum::colors())
+    }
+
     /// Shows an icon on the buttons of some options, as `(value, icon)` pairs, such as
     /// `[("draft", Icon::Pencil)]`, before or after the options. The panel fails to boot when a value
     /// isn't one of the options.
@@ -296,6 +325,20 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         }
         self.spec.settle_details();
         self
+    }
+
+    /// Shows the icon that each option's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// As [`icons`](Self::icons) does.
+    #[track_caller]
+    pub fn enum_icons(self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        self.icons(V::Enum::icons())
     }
 
     /// Joins the buttons into one control, rather than spacing them apart.
@@ -377,7 +420,14 @@ impl ToggleButtonsSpec {
             ("a tooltip", self.tooltips.keys().collect()),
         ];
         let given = self.fixed || self.boolean;
-        let problem = options_problem(&self.field, given, "`options` or `boolean`", &values, details).or_else(|| {
+        let problem = options_problem(
+            &self.field,
+            given,
+            "`options`, `enum_options` or `boolean`",
+            &values,
+            details,
+        )
+        .or_else(|| {
             let bare = values
                 .iter()
                 .find(|value| !self.icons.contains_key(*value) || !self.tooltips.contains_key(*value))?;
@@ -569,7 +619,7 @@ mod tests {
             form.spec.check(&[]),
             Err(SchemaError::NoOptions {
                 field: ["title"],
-                sources: "`options` or `boolean`",
+                sources: "`options`, `enum_options` or `boolean`",
             })
         );
     }

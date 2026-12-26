@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -46,6 +47,7 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 
 // An owner and a related record cross it as an any that holds the *O and the *R.
 type relationManager struct {
+	site      callsite.Site
 	owner, of rows.Model
 	// relation returns owner's field of the relation, and related the query of its related records.
 	relation func(owner any) any
@@ -112,6 +114,7 @@ func (Typed[U]) NewHasOneRelationManager[O, R any](relation func(owner *O) **R) 
 
 func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) any) *RelationManager[O, R, U] {
 	return &RelationManager[O, R, U]{&relationManager{
+		site:  callsite.Here(),
 		owner: rows.ModelOf[O](), of: rows.ModelOf[R](),
 		relation: valueOver(relation),
 		related: func(owner any, name string) rows.Rows {
@@ -218,7 +221,7 @@ func (m *RelationManager[O, R, U]) JoinRowForm[J any, F FormSchema](build func(r
 	m.engine.joinRow = reflect.TypeFor[J]()
 	m.engine.joinForm = func() (bind.Form, error) {
 		probe, row := bind.NewProbe[J]()
-		return build(row).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(row).BindForm(probe) })
 	}
 
 	return m
@@ -517,7 +520,7 @@ func (m *relationManager) resolve() error {
 }
 
 func (m *relationManager) resolveOnce() []error {
-	probe := bind.ProbeOf(m.owner.New())
+	probe := bind.ProbeOfNew(m.owner.New())
 	relation, err := probe.Relation(m.relation(probe.Value()))
 	if err != nil {
 		return []error{err}
@@ -553,7 +556,7 @@ func (m *relationManager) resolveOnce() []error {
 			m.nullable = m.nullable && m.of.Type().FieldByIndex(m.morphTypeField).Type.Kind() == reflect.Pointer
 		}
 	}
-	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
+	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
 	seen := map[string]bool{}
 	attaches := false
@@ -565,20 +568,20 @@ func (m *relationManager) resolveOnce() []error {
 		}
 		header = append(slices.Clone(header), m.defaultTransfers()...)
 	}
-	for i, item := range header {
+	for _, item := range header {
 		bound, err := item.BindAction(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its header action %d: %w", i+1, err))
+			problems = append(problems, callsite.Within("its header actions", err))
 			continue
 		}
 		if bound.Action == nil {
-			problems = append(problems, fmt.Errorf("its header action %d is a group: a relation manager's header takes action.NewCreateAction, action.NewAttachAction and action.NewAssociateAction", i+1))
+			problems = append(problems, errors.New("its header has a group of actions: a relation manager's header takes action.NewCreateAction, action.NewAttachAction and action.NewAssociateAction"))
 			continue
 		}
 		action := bound.Action
 		name := action.Schema.Name
 		if seen[name] {
-			problems = append(problems, fmt.Errorf("its header holds the %s action twice: show it once", name))
+			problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action twice: show it once", name)))
 		}
 		seen[name] = true
 		switch action.Builtin {
@@ -587,33 +590,33 @@ func (m *relationManager) resolveOnce() []error {
 				m.declared.lifecycle.createRecord = action.Create
 			}
 			if m.isThrough() && m.declared.lifecycle.createRecord == nil {
-				problems = append(problems, fmt.Errorf("its %s action creates through the %s relation, a has_many_through, which only reads: give the action its own create with CreateFunc, or the manager a CreateRecordFunc, or leave the action out of HeaderActions", name, relation.Name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s action creates through the %s relation, a has_many_through, which only reads: give the action its own create with CreateFunc, or the manager a CreateRecordFunc, or leave the action out of HeaderActions", name, relation.Name)))
 				continue
 			}
 		case bind.BuiltinExport:
 			if m.declared.exporter == nil {
-				problems = append(problems, fmt.Errorf("its header holds the %s action, but the manager has no export: give it one with Export", name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action, but the manager has no export: give it one with Export", name)))
 				continue
 			}
 		case bind.BuiltinImport:
 			if m.declared.importer == nil {
-				problems = append(problems, fmt.Errorf("its header holds the %s action, but the manager has no import: give it one with Import", name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action, but the manager has no import: give it one with Import", name)))
 				continue
 			}
 		case bind.BuiltinAttach, bind.BuiltinAssociate:
 			if problem := m.linkProblem(action.Builtin); problem != nil {
-				problems = append(problems, problem)
+				problems = append(problems, action.Site.At(problem))
 				continue
 			}
 			records, err := m.picker(action.Picker)
 			if err != nil {
-				problems = append(problems, fmt.Errorf("its %s action: %w", name, err))
+				problems = append(problems, action.Site.At(callsite.Within("its "+name+" action", err)))
 				continue
 			}
 			m.pickers[name] = records
 			attaches = attaches || action.Builtin == bind.BuiltinAttach
 		default:
-			problems = append(problems, fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction and action.NewImportAction", name))
+			problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction and action.NewImportAction", name)))
 			continue
 		}
 		m.headerSet = append(m.headerSet, bound)
@@ -664,7 +667,7 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 	}
 	form, err := m.joinForm()
 	if err != nil {
-		return []error{fmt.Errorf("its JoinRowForm: %w", err)}
+		return []error{callsite.Within("its JoinRowForm", err)}
 	}
 	m.joinFields = form
 	var problems []error
@@ -674,17 +677,17 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 	for path, input := range bind.FieldsOf(form.Inputs, "") {
 		switch {
 		case path == linkedField:
-			problems = append(problems, fmt.Errorf("its JoinRowForm writes %s, which the attach modal's select of records sends: rename the join row's column", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm writes %s, which the attach modal's select of records sends: rename the join row's column", path)))
 		case input.Unique:
-			problems = append(problems, fmt.Errorf("its JoinRowForm checks %s with Unique, which a join row can't take: give the join table a unique index", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm checks %s with Unique, which a join row can't take: give the join table a unique index", path)))
 		case input.StateUpdated != nil:
-			problems = append(problems, fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path)))
 		case upload.TakesUploads(input):
-			problems = append(problems, fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path)))
 		case input.Related != nil || input.Morph != nil:
-			problems = append(problems, fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path)))
 		case input.Options != nil || input.SearchResults:
-			problems = append(problems, fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path)))
 		}
 	}
 	if problem := bind.FormActionsProblem(form.Actions, "its JoinRowForm"); problem != nil {
@@ -876,7 +879,7 @@ func (m *relationManager) transferDisks() [][2]string {
 
 // The checks that depend on the relation read the actions bound over R.
 func (m *relationManager) rowActions() []*bind.Action {
-	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
+	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	var actions []*bind.Action
 	for _, place := range []actionPlace{placeRecord, placeToolbar} {
 		if !m.declared.actions.set[place] {
@@ -923,20 +926,23 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	if m.declared.title == nil {
 		return bind.Records{}, fmt.Errorf("it picks records by their title: name the column with the manager's RecordTitleAttribute")
 	}
-	field, err := m.declared.title(bind.ProbeOf(m.of.New()))
+	field, err := m.declared.title(bind.ProbeOfNew(m.of.New()))
 	if err != nil {
-		return bind.Records{}, fmt.Errorf("its record title attribute: %w", err)
+		return bind.Records{}, callsite.Within("its record title attribute", err)
 	}
 	title := field.Column
-	choices := bind.Choices{Model: m.of, Title: title, Search: picked.SearchColumns}
-	if picked.Narrow != nil {
-		if picked.Related != m.of.Type() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows a query of %s, but the manager's records are %s", picked.Related, m.of.Type())
-		}
-		if picked.User != m.declared.users.Type() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", picked.User.Name(), m.declared.users.Type().Name())
-		}
-		choices.Narrow = picked.Narrow
+	choices := bind.Choices{Model: m.of, Title: title, Search: picked.Search.Names}
+	if err := picked.Search.Check(m.of.Type()); err != nil {
+		return bind.Records{}, callsite.Within("its SearchColumns", err)
+	}
+	if err := picked.Narrowed.CheckRelated("the action", "the manager's", m.of.Type()); err != nil {
+		return bind.Records{}, err
+	}
+	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {
+		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", user.Name(), m.declared.users.Type().Name())
+	}
+	if picked.Narrowed.IsSet() {
+		choices.Narrow = picked.Narrowed.Apply
 	}
 
 	return bind.NewRecords(choices)
@@ -959,7 +965,7 @@ func (m *relationManager) boot(related *resource) error {
 	inner.labels, inner.activitySource = related.labels, related
 	inner.pluralSet, inner.navigationSet = related.pluralSet, related.navigationSet
 	inner.policy, inner.trash = related.policy, related.trash
-	inner.query = related.query
+	inner.narrowed = related.narrowed
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
 	if inner.lifecycle.replacedDelete == nil {
@@ -1095,7 +1101,7 @@ type RelationGroup struct {
 	managers []RelationManagerItem
 }
 
-// NewRelationGroup returns a tab that says label,, named for its words in en
+// NewRelationGroup returns a tab that says label, named for its words in en
 // in kebab case by the contract's naming rule, as "Writing work" is
 // writing-work, holding managers.
 func NewRelationGroup[T i18n.Words](label T, managers ...RelationManagerItem) *RelationGroup {
@@ -1177,23 +1183,23 @@ func (r *resource) managerProblems() []error {
 	for _, entry := range r.relationManagers() {
 		manager := entry.manager
 		if manager.nested != nil && manager.nested.parent() != r {
-			problems = append(problems, fmt.Errorf("its relation manager over the %s resource lists records that don't nest under it: nest that resource with ParentResource(%s, ..)", manager.nested.labels.Slug, r.labels.Slug))
+			problems = append(problems, manager.site.At(fmt.Errorf("its relation manager over the %s resource lists records that don't nest under it: nest that resource with ParentResource(%s, ..)", manager.nested.labels.Slug, r.labels.Slug)))
 			continue
 		}
 		if manager.ownerModel() != r.model.Type() {
-			problems = append(problems, fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), r.model.Type().Name()))
+			problems = append(problems, manager.site.At(fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), r.model.Type().Name())))
 			continue
 		}
 		if manager.user() != r.users.Type() {
-			problems = append(problems, fmt.Errorf("a relation manager is for the users of type %s, but the resource's are %s", manager.user().Name(), r.users.Type().Name()))
+			problems = append(problems, manager.site.At(fmt.Errorf("a relation manager is for the users of type %s, but the resource's are %s", manager.user().Name(), r.users.Type().Name())))
 			continue
 		}
 		if err := manager.resolve(); err != nil {
-			problems = append(problems, fmt.Errorf("a relation manager: %w", err))
+			problems = append(problems, manager.site.At(callsite.Within("a relation manager", err)))
 			continue
 		}
 		if names[manager.name()] {
-			problems = append(problems, fmt.Errorf("the relation manager of %s is added twice: add it once", manager.name()))
+			problems = append(problems, manager.site.At(fmt.Errorf("the relation manager of %s is added twice: add it once", manager.name())))
 		}
 		names[manager.name()] = true
 	}

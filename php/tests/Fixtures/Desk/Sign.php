@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Desk;
 
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\FormState;
@@ -14,13 +13,10 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post, SignInput> */
 final class Sign extends Action
 {
-    protected string $model = Post::class;
-
     /** @var list<SignInput> */
     public static array $seen = [];
 
@@ -46,7 +42,7 @@ final class Sign extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Post $record, SignInput $input): null
     {
         self::$seen[] = $input;
         $record->forceFill(['title' => $input->title])->save();

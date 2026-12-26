@@ -12,7 +12,6 @@ use Halogen\Schema\Icon;
 
 enum Visibility: string implements HasColor, HasIcon, HasLabel
 {
-    use Colored;
     use Labelled;
 
     case Public = 'public';
@@ -35,12 +34,6 @@ enum Visibility: string implements HasColor, HasIcon, HasLabel
             self::Members => Icon::Users,
             self::Private => Icon::Lock,
         };
-    }
-
-    /** @return array<string, Icon> The icons, by value. */
-    public static function icons(): array
-    {
-        return array_combine(array_column(self::cases(), 'value'), array_map(fn (self $case): Icon => $case->icon(), self::cases()));
     }
 
     /** @return array<string, string> The descriptions, by value. */

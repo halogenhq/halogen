@@ -4,8 +4,10 @@ import { fireEvent } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import OneTimeCodeInputField from '@/components/fields/one-time-code-input.svelte';
-import { base, controlled } from '@/test/fields';
+import BareOneTimeCodeInputField from '@/components/fields/one-time-code-input.svelte';
+import { base, controlled, framed } from '@/test/fields';
+
+const OneTimeCodeInputField = framed(BareOneTimeCodeInputField);
 
 afterEach(cleanup);
 

@@ -67,7 +67,7 @@ final readonly class TokenBudget
     // The panel's day and no user's own, since a timezone that they pick would start another.
     private function now(): CarbonImmutable
     {
-        return Date::now()->toImmutable()->setTimezone($this->panel->timezone ?? config()->string('app.timezone'));
+        return Date::now()->toImmutable()->setTimezone($this->panel->languages->timezone ?? config()->string('app.timezone'));
     }
 
     private function connection(): ConnectionInterface

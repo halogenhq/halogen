@@ -47,10 +47,6 @@ func (r *ReportedDelivery) Rules() validation.Rules {
 // No desk works on them, so the resource has no pages.
 func Deliveries() *Resource[models.Delivery] {
 	return panels.NewResource[models.Delivery]().
-		ModelLabel("delivery").
-		PluralModelLabel("deliveries").
-		// It names the deliveries where a staff member gives a token access to them.
-		NavigationLabel("Deliveries").
 		// Its one writer reports every count afresh, so the last report stands whatever the script read before.
 		WithoutVersionCheck().
 		TenantOwnershipRelationship(func(d *models.Delivery) **models.Issue { return &d.Issue }).

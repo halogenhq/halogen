@@ -1,0 +1,181 @@
+warning: unused import: `super::support::User`
+ --> tests/ui/resource_part_without_its_trait.rs:5:13
+  |
+5 |     pub use super::support::User;
+  |             ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0277]: `Parts` isn't the content of a widget
+  --> tests/ui/resource_part_without_its_trait.rs:24:20
+   |
+24 |     type Content = Parts;
+   |                    ^^^^^ no `impl halogen::widgets::CustomWidget` for this type
+   |
+help: the trait `CustomWidget` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: use a built-in content, such as `StatsOverviewWidget` or `ChartWidget`, or implement `halogen::widgets::CustomWidget` for `Parts`, the props of your component
+help: the following other types implement trait `WidgetContent`
+  --> $WORKSPACE/halogen/src/widgets/calendar.rs
+   |
+   | impl<R: ModelResource> WidgetContent for CalendarWidget<R> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CalendarWidget<R>`
+   |
+  ::: $WORKSPACE/halogen/src/widgets/chart.rs
+   |
+   | impl WidgetContent for ChartWidget {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `ChartWidget`
+   |
+  ::: $WORKSPACE/halogen/src/widgets/stats.rs
+   |
+   | impl WidgetContent for StatsOverviewWidget {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `StatsOverviewWidget`
+   |
+  ::: $WORKSPACE/halogen/src/widgets/table.rs
+   |
+   | impl<R: ModelResource> WidgetContent for TableWidget<R> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TableWidget<R>`
+   = note: required for `Parts` to implement `WidgetContent`
+note: required by a bound in `halogen::widgets::Widget::Content`
+  --> $WORKSPACE/halogen/src/widgets/widget.rs
+   |
+   | pub trait Widget: WidgetName + Send + Sync + 'static {
+...
+   |     type Content: WidgetContent;
+   |                   ^^^^^^^^^^^^^ required by this bound in `Widget::Content`
+
+error[E0277]: `Parts` isn't a custom block of a rich editor
+  --> tests/ui/resource_part_without_its_trait.rs:33:56
+   |
+33 |     let _ = RichEditor::new(Post::body).custom_block::<Parts>();
+   |                                         ------------   ^^^^^ no `impl halogen::rich_content::CustomBlock` for this type
+   |                                         |
+   |                                         required by a bound introduced by this call
+   |
+help: the trait `CustomBlock` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::rich_content::CustomBlock` for `Parts` with its `ID`, `label` and form
+note: required by a bound in `halogen::form::RichEditor::<M, V>::custom_block`
+  --> $WORKSPACE/halogen/src/form/fields/rich_editor/mod.rs
+   |
+   | impl<M, V> RichEditor<M, V> {
+...
+   |     pub fn custom_block<B: CustomBlock>(mut self) -> Self {
+   |                            ^^^^^^^^^^^ required by this bound in `RichEditor::<M, V>::custom_block`
+
+error[E0277]: `Parts` isn't a source of a table's rows for a `support::User`
+  --> tests/ui/resource_part_without_its_trait.rs:34:39
+   |
+34 |     let _ = PageTable::<User>::source(Parts, Table::<Post>::new());
+   |             ------------------------- ^^^^^ no `impl halogen::table::TableSource<support::User>` for this type
+   |             |
+   |             required by a bound introduced by this call
+   |
+help: the trait `TableSource<support::User>` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::table::TableSource<support::User>` for `Parts` with its `Row` and the page of rows that it reads
+note: required by a bound in `PageTable::<U>::source`
+  --> $WORKSPACE/halogen/src/page/table.rs
+   |
+   | impl<U: PanelUser> PageTable<U> {
+...
+   |     pub fn source<S: TableSource<U>>(source: S, table: Table<S::Row>) -> Self {
+   |                      ^^^^^^^^^^^^^^ required by this bound in `PageTable::<U>::source`
+
+error[E0277]: `Parts` isn't a value related to a `Post`
+  --> tests/ui/resource_part_without_its_trait.rs:35:50
+   |
+35 |     let _ = TextEntry::<Post, String>::related::<Parts>("author");
+   |                                                  ^^^^^ no `impl halogen::form::RelatedValue<Post>` for this type
+   |
+help: the trait `RelatedValue<Post>` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::form::RelatedValue<Post>` for `Parts` with its `Value`, `load` and `save`
+note: required by a bound in `halogen::entries::TextEntry::<M, V>::related`
+  --> $WORKSPACE/halogen/src/entries/text_entry.rs
+   |
+   | impl<M, V> TextEntry<M, V> {
+...
+   |     pub fn related<R: RelatedValue<M, Value = V>>(name: &'static str) -> Self {
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TextEntry::<M, V>::related`
+
+error[E0277]: `Parts` isn't a list of an export's formats
+  --> tests/ui/resource_part_without_its_trait.rs:36:49
+   |
+36 |     let _ = ExportAction::<Post>::new().formats(Parts);
+   |                                         ------- ^^^^^ expected a format, an array or a tuple of formats
+   |                                         |
+   |                                         required by a bound introduced by this call
+   |
+help: the trait `ExportFormat` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: pass `Csv`, `Xlsx` or a type that implements `halogen::export::ExportFormat`, or several, as `(Xlsx, Csv)`
+help: the following other types implement trait `ExportFormat`
+  --> $WORKSPACE/halogen/src/testing/rows.rs
+   |
+   | impl ExportFormat for FakeExportFormat {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `FakeExportFormat`
+   |
+  ::: $WORKSPACE/halogen/src/export/format.rs
+   |
+   | impl ExportFormat for Csv {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `Csv`
+...
+   | impl ExportFormat for Xlsx {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `Xlsx`
+   = note: required for `Parts` to implement `IntoExportFormats`
+note: required by a bound in `halogen::export::ExportAction::<M>::formats`
+  --> $WORKSPACE/halogen/src/export/mod.rs
+   |
+   | impl<M: Send + Sync + 'static> ExportAction<M> {
+...
+   |     pub fn formats(mut self, formats: impl IntoExportFormats) -> Self {
+   |                                            ^^^^^^^^^^^^^^^^^ required by this bound in `ExportAction::<M>::formats`
+
+error[E0277]: `(Csv, Parts)` isn't a list of an export's formats
+  --> tests/ui/resource_part_without_its_trait.rs:37:49
+   |
+37 |     let _ = ExportAction::<Post>::new().formats((Csv, Parts));
+   |                                         ------- ^^^^^^^^^^^^ expected a format, an array or a tuple of formats
+   |                                         |
+   |                                         required by a bound introduced by this call
+   |
+   = help: the trait `IntoExportFormats` is not implemented for `(Csv, Parts)`
+   = note: pass `Csv`, `Xlsx` or a type that implements `halogen::export::ExportFormat`, or several, as `(Xlsx, Csv)`
+   = help: the following other types implement trait `IntoExportFormats`:
+             (T₁, T₂, …, Tₙ) for tuples of arity 1 up to and including 32
+note: required by a bound in `halogen::export::ExportAction::<M>::formats`
+  --> $WORKSPACE/halogen/src/export/mod.rs
+   |
+   | impl<M: Send + Sync + 'static> ExportAction<M> {
+...
+   |     pub fn formats(mut self, formats: impl IntoExportFormats) -> Self {
+   |                                            ^^^^^^^^^^^^^^^^^ required by this bound in `ExportAction::<M>::formats`
+
+error[E0277]: `Parts` isn't a source of a table's rows for a `support::User`
+  --> tests/ui/resource_part_without_its_trait.rs:34:46
+   |
+34 |     let _ = PageTable::<User>::source(Parts, Table::<Post>::new());
+   |                                              ^^^^^^^^^^^^^^^^^^^^ no `impl halogen::table::TableSource<support::User>` for this type
+   |
+help: the trait `TableSource<support::User>` is not implemented for `Parts`
+  --> tests/ui/resource_part_without_its_trait.rs:16:1
+   |
+16 | pub struct Parts;
+   | ^^^^^^^^^^^^^^^^
+   = note: implement `halogen::table::TableSource<support::User>` for `Parts` with its `Row` and the page of rows that it reads

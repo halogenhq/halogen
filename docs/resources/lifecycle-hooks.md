@@ -24,6 +24,10 @@ The :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] hook can check
 
 The [policy](../users/policies.md) decides who may delete a customer at all. The hook then decides whether this customer can go.:rust[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:go[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:php[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good. A `409` keeps the user on the page and shows them your message.]
 
+:::php
+Put `#[\Override]` above each hook, as the examples here do. If you misspell its name, PHP stops with an error. Without it, Halogen never runs the method and nothing tells you.
+:::
+
 ## Changing the values a form shows
 
 You may change the values that a form starts with using the :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]:php[`mutateBeforeFill`] hook. For example, if an order has shipped but has no shipping time, you may suggest the time the customer placed it:

@@ -53,7 +53,7 @@ it('paints the look of the panel into its first page', function () {
         ->and((int) strpos($html, 'vendor/soft/theme.css'))->toBeLessThan((int) strpos($html, '<style'))
         ->and($props)->toMatchArray([
             'brandLogo' => '/logo.svg', 'darkModeBrandLogo' => '/logo-dark.svg', 'brandLogoHeight' => '1.75rem', 'brandLogoCollapsed' => '/mark.svg',
-            'density' => 'compact', 'defaultThemeMode' => 'dark', 'simplePageMaxContentWidth' => 'lg',
+            'density' => 'compact', 'simplePageMaxContentWidth' => 'lg',
             'environment' => ['color' => 'custom:teal', 'label' => 'testing'],
         ])
         ->and($props['icons'] ?? null)->toBe(['dashboardNavigationItem' => 'custom:shop-mark', 'userMenuLogoutButton' => 'custom:shop-sneaky', 'tablesSearchField' => 'binoculars'])
@@ -146,8 +146,8 @@ it('refuses a theme or an icon set that it could not draw', function () {
 });
 
 it('refuses a color that the panel does not have', function () {
-    $check = fn (string ...$colors) => fn () => app(Declarations::class)->check([new TealResource], colors: array_values($colors));
+    $check = fn (Colors $colors) => fn () => app(Declarations::class)->check([new TealResource], look()->colors($colors)->definition());
 
-    expect($check())->toThrow(InvalidDeclarations::class, "TealResource::form() names the color [teal], which the panel doesn't have.")
-        ->and($check('teal'))->not->toThrow(InvalidDeclarations::class);
+    expect($check(Colors::make()))->toThrow(InvalidDeclarations::class, "TealResource::form() names the color [teal], which the panel doesn't have.")
+        ->and($check(Colors::make()->register('teal', '#0d9488')))->not->toThrow(InvalidDeclarations::class);
 });

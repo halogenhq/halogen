@@ -86,10 +86,10 @@ pub mod configure_resource {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table
-                .columns((TextColumn::new(Customer::name)
+                .columns([TextColumn::new(Customer::name)
                     .description(Customer::email)
-                    .searchable(),))
-                .filters((TrashedFilter::new().label("Deleted customers"),))
+                    .searchable()])
+                .filters([TrashedFilter::new().label("Deleted customers")])
         }
 
         //#region resources/listing-records/restore
@@ -136,17 +136,17 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
             table
-                .columns((TextColumn::new(Product::name).searchable(),))
+                .columns([TextColumn::new(Product::name).searchable()])
                 .filters_layout(FiltersLayout::AboveContent)
-                .filters((TrashedFilter::new()
+                .filters([TrashedFilter::new()
                     .name("deleted")
                     .label("Deleted products")
-                    .always_visible(),))
+                    .always_visible()])
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {

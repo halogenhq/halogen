@@ -16,6 +16,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { computed, h } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
 import { FORM_FILES } from '@/components/files/file-refresh';
@@ -48,6 +49,12 @@ defineOptions({
                     // The breadcrumb and the tab say that it is the edit page.
                     heading: name,
                     maxContentWidth: resource.maxContentWidth,
+                    formWidth: formPageWidth(resource.form, 'edit', [
+                        props.relationManagers,
+                        props.headerWidgets,
+                        props.footerWidgets,
+                        props.subNavigation,
+                    ]),
                     breadcrumbs: [
                         ...breadcrumbItems(resource.breadcrumbs),
                         { title: resource.navigationLabel, href: list },

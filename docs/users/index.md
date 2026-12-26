@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Users
 description: Decide who may open your panel, and choose the login, account and store features your team needs.
 type: explanation
 related:
@@ -127,4 +127,4 @@ If your users work for more than one store, [tenancy](tenancy.md) keeps the reco
 |---|---|---|---|---|
 | Access rule | `Panel::new` | `halogen.NewPanel` | `accessFor` | Decide who may open the panel. |
 | Refusal | `Access::deny` | `auth.Deny`, `auth.DenyWithStatus`, `auth.DenyAsNotFound` | `Response::deny`, `Response::denyWithStatus`, `Response::denyAsNotFound` | Refuse a user with a reason. |
-| Everyone | `any_user` | None | None | Let in every user who logs in. |
+| Everyone | `any_user` | | | Let in every user who logs in. |

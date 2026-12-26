@@ -41,7 +41,7 @@ type ResourceAction[U, I any] struct {
 //	resource.IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}))
 func NewResourceAction[U, I any](action Resource[U, I]) *ResourceAction[U, I] {
 	a := &ResourceAction[U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -84,7 +84,7 @@ type PageAction[U, I any] struct {
 // NewPageAction returns the page action that action declares.
 func NewPageAction[U, I any](action Page[U, I]) *PageAction[U, I] {
 	a := &PageAction[U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

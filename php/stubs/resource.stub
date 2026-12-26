@@ -7,9 +7,7 @@ namespace {{ namespace }};
 /** @extends \Halogen\Resource<{{ model }}> */
 class {{ class }} extends Resource
 {
-    protected string $model = {{ model }}::class;
-
-    public function form(Columns ${{ modelVariable }}): Form
+{{ declaredModel }}    public function form(Columns ${{ modelVariable }}): Form
     {
         return Form::make([
 {{ fields }}

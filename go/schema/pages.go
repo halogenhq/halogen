@@ -96,8 +96,9 @@ type ActivityEntry struct {
 }
 
 // ActivityIndexProps is the props of the panel's activity log, `Halogen/Activity/Index`: its entries
-// in a table, newest first, which filters them by actor, resource, event and date, searches them by
-// record key, and expands each to its changes.
+// in a table, newest first, which filters them by actor, resource, event and
+// date, leaves out the logins until a filter asks for them, searches them by the
+// record's title or key, and expands each to its changes.
 type ActivityIndexProps struct {
 	SharedProps
 
@@ -164,6 +165,8 @@ const (
 type ActivityPage struct {
 	// Data is the page's entries, newest first.
 	Data []ActivityEntry `json:"data"`
+	// IconNodes is the drawings of the icons that the changes' fields name. Absent without one.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 }
 
 // ActivityRestorePreview is what Restore would write on the record as it stands, which `GET
@@ -174,6 +177,8 @@ type ActivityRestorePreview struct {
 	// Changes is the fields that the restore changes, in the form's order: none when the record holds
 	// their old values already.
 	Changes []ActivityChange `json:"changes"`
+	// IconNodes is the drawings of the icons that the changes' fields name. Absent without one.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Version is the record's version as the preview read it: none for a resource that checks no
 	// versions.
 	Version *RecordVersion `json:"version,omitzero"`

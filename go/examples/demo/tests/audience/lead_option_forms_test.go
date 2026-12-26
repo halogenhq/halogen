@@ -45,8 +45,8 @@ func leads(t *testing.T) *laraveltest.Client {
 		}).
 		Form(func(i *models.Issue) *form.Form {
 			return form.New(form.NewMorphToSelect(&i.Lead,
-				form.NewMorphToSelectType[models.Post]("title"),
-				form.NewMorphToSelectType[models.Meetup]("title").CreateOptionForm().EditOptionForm(),
+				form.NewMorphToSelectType(func(p *models.Post) *string { return &p.Title }),
+				form.NewMorphToSelectType(func(m *models.Meetup) *string { return &m.Title }).CreateOptionForm().EditOptionForm(),
 			))
 		}).
 		Table(func(i *models.Issue) *table.Table { return table.New(table.NewTextColumn(&i.Subject)) })

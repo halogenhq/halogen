@@ -35,7 +35,7 @@ type typedHook struct {
 // into the state that the edit and View pages show, such as cents into a
 // price. Pair it with DehydrateStateFunc, which turns the state back. Each
 // call adds a hook after the earlier ones.
-func (f *field[F]) FormatStateFunc(format func(state any) any) F {
+func (f *field[Self]) FormatStateFunc(format func(state any) any) Self {
 	f.hooks.format = append(f.hooks.format, format)
 
 	return f.self
@@ -46,7 +46,7 @@ func (f *field[F]) FormatStateFunc(format func(state any) any) F {
 // into cents, after the field cleans its text. Each call adds a hook after
 // the earlier ones. It takes a field of one value: a field of a list
 // changes its valid value with MutateDehydratedStateFunc.
-func (f *field[F]) DehydrateStateFunc(dehydrate func(state any) any) F {
+func (f *field[Self]) DehydrateStateFunc(dehydrate func(state any) any) Self {
 	f.hooks.dehydrate = append(f.hooks.dehydrate, dehydrate)
 
 	return f.self
@@ -60,7 +60,7 @@ func (f *field[F]) DehydrateStateFunc(dehydrate func(state any) any) F {
 //
 // Each call adds a hook after the earlier ones. A V other than the column's
 // type keeps the panel from booting.
-func (f *field[F]) AfterStateHydrated[V any](hook func(value V) V) F {
+func (f *field[Self]) AfterStateHydrated[V any](hook func(value V) V) Self {
 	f.hooks.hydrated = append(f.hooks.hydrated, typedHook{
 		takes:  reflect.TypeFor[V](),
 		setter: "AfterStateHydrated",
@@ -86,7 +86,7 @@ func (f *field[F]) AfterStateHydrated[V any](hook func(value V) V) F {
 //
 // Each call adds a hook after the earlier ones. A V other than the column's
 // type keeps the panel from booting.
-func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
+func (f *field[Self]) MutateDehydratedStateFunc[V any](hook func(value V) V) Self {
 	f.hooks.mutate = append(f.hooks.mutate, typedHook{
 		takes:  reflect.TypeFor[V](),
 		setter: "MutateDehydratedStateFunc",
@@ -97,7 +97,7 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 }
 
 // The field's state hooks run around its type's own.
-func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
+func (f *field[Self]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
 	input.LabelKey = f.shownLabel()
 	props, err := f.requestProps(component)
@@ -120,7 +120,7 @@ func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer 
 
 // The label that the request words: the field's own label, or the
 // one that its column's name gives.
-func (f *field[F]) shownLabel() *i18n.Label {
+func (f *field[Self]) shownLabel() *i18n.Label {
 	if f.labelKey != nil {
 		return f.labelKey
 	}
@@ -128,7 +128,7 @@ func (f *field[F]) shownLabel() *i18n.Label {
 	return f.attributeLabel
 }
 
-func (f *field[F]) hook(input *bind.Input) []error {
+func (f *field[Self]) hook(input *bind.Input) []error {
 	var problems []error
 	column := input.Field
 	for _, hook := range append(f.hooks.hydrated, f.hooks.mutate...) {
@@ -238,7 +238,7 @@ func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 	return stored, nil
 }
 
-func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.Context) (map[string]any, error), error) {
+func (f *field[Self]) requestProps(component *schema.Component) (func(ctx context.Context) (map[string]any, error), error) {
 	options, err := requestOptions(f.self, component)
 	if err != nil {
 		return nil, err

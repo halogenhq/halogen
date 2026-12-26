@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** The page props leave out what no renderer reads: an action''s `requiresPasswordConfirmation`, a table''s `searchMode` and `withoutSavedViews`, and the panel''s `defaultThemeMode`. The methods that set them work as before.'
+time: 2026-12-26T15:31:00.000000+07:00

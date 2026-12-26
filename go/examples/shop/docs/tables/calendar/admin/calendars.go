@@ -2,32 +2,11 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
-
-//#region tables/calendar/1
-
-// ProductsTable offers the products on a calendar, by when their sale starts.
-func ProductsTable(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		table.NewTextColumn(&p.SaleStartsAt).DateTime(),
-	).Calendar(table.NewCalendar(&p.SaleStartsAt))
-}
-
-// ProductForm holds the fields that a move on the calendar writes.
-func ProductForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewDateTimePicker(&p.SaleStartsAt),
-		form.NewDateTimePicker(&p.SaleEndsAt),
-	)
-}
-
-//#endregion tables/calendar/1
 
 //#region tables/calendar/end
 

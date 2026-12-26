@@ -12,8 +12,8 @@ use crate::schema::{self, ColumnSpan, ContainerSize, Responsive, Visibility};
 /// Flex::new().from(ContainerSize::Lg).schema((
 ///     Group::new().schema((TextInput::new(Post::title), MarkdownEditor::new(Post::body))),
 ///     Group::new().without_grow().schema((
-///         Section::new("Publishing").schema((Toggle::new(Post::published),)),
-///         Section::new("SEO").schema((TextInput::new(Post::slug),)),
+///         Section::new("Publishing").schema([Toggle::new(Post::published)]),
+///         Section::new("SEO").schema([TextInput::new(Post::slug)]),
 ///     )),
 /// ))
 /// ```

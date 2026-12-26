@@ -14,7 +14,7 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
@@ -45,12 +45,12 @@ pub mod textcolumnrelationship {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((
+            table.columns([
                 //#region tables/relationship-columns/2
                 TextColumn::relationship(Order::customer, Customer::name)
                     .label("Customer"),
                 //#endregion tables/relationship-columns/2
-            ))
+            ])
         }
     }
 }
@@ -161,13 +161,13 @@ pub mod textcolumncount {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((
+            table.columns([
                 //#region tables/relationship-columns/3
                 TextColumn::count(Customer::orders)
                     .label("Orders")
                     .sortable(),
                 //#endregion tables/relationship-columns/3
-            ))
+            ])
         }
     }
 }
@@ -185,11 +185,11 @@ pub mod textcolumnexists {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((
+            table.columns([
                 //#region tables/relationship-columns/4
                 TextColumn::exists(Product::order_items).label("Ever sold"),
                 //#endregion tables/relationship-columns/4
-            ))
+            ])
         }
     }
 }
@@ -207,13 +207,13 @@ pub mod textcolumnsum {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((
+            table.columns([
                 //#region tables/relationship-columns/5
                 TextColumn::sum(Customer::orders, Order::total)
                     .label("Spent")
                     .money("USD"),
                 //#endregion tables/relationship-columns/5
-            ))
+            ])
         }
     }
 }
@@ -231,13 +231,13 @@ pub mod textcolumnavg {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((
+            table.columns([
                 //#region tables/relationship-columns/6
                 TextColumn::avg(Customer::orders, Order::total)
                     .label("Average order")
                     .money("USD"),
                 //#endregion tables/relationship-columns/6
-            ))
+            ])
         }
     }
 }
@@ -246,7 +246,7 @@ pub mod textcolumncomputed {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
+        table.columns([
             //#region tables/relationship-columns/7
             TextColumn::computed("contact", |customer: &Customer| {
                 customer
@@ -258,7 +258,7 @@ pub mod textcolumncomputed {
             .searchable_by([Customer::phone])
             .searchable_by([Customer::email]),
             //#endregion tables/relationship-columns/7
-        ))
+        ])
     }
 }
 

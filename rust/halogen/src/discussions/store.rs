@@ -9,6 +9,12 @@ use crate::resource::BoxFuture;
 /// The discussions' table, which the host's model implements with
 /// `#[derive(halogen::DiscussionStore)]`: typed queries of the messages of one context, a record of a
 /// resource or a page, and of the users who write and read them.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the discussions of a `{U}`",
+    label = "derive `halogen::DiscussionStore` for this `#[model]`",
+    note = "add `#[derive(halogen::DiscussionStore)]` and `#[discussion(user = {U})]` to `{Self}`, or run \
+            `halogen:install --discussions`, which writes the model and its migration"
+)]
 pub trait DiscussionStore<U>: Send + Sync + 'static {
     /// Writes `message` and returns its ID, a ULID.
     fn post(message: NewMessage) -> impl Future<Output = laravel::Result<String>> + Send;

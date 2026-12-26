@@ -20,8 +20,6 @@ use Illuminate\Support\Facades\DB;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;
@@ -41,6 +39,7 @@ final class ProductResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function afterDelete(Model $product): void
     {
         DB::afterCommit(fn () => Cache::forget('storefront.catalog'));

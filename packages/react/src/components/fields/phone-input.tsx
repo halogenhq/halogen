@@ -1,12 +1,10 @@
-import { errorId, type FieldProps, type PhoneInput, textValue } from '@halogenhq/core';
+import { type FieldProps, type PhoneInput, textValue } from '@halogenhq/core';
 import { formatPhone, movePhone, phoneCountries, readPhone } from '@halogenhq/core/phone';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
-import { Field, FieldError } from '@/components/ui/field';
 import {
     InputGroup,
     InputGroupAddon,
@@ -45,8 +43,7 @@ export function PhoneInputField(props: FieldProps<PhoneInput>) {
     };
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <InputGroup ref={setGroup} aria-disabled={disabled || undefined}>
                 <InputGroupAddon align="inline-start">
                     <Country
@@ -76,9 +73,7 @@ export function PhoneInputField(props: FieldProps<PhoneInput>) {
                     aria-describedby={ariaDescribedBy}
                 />
             </InputGroup>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

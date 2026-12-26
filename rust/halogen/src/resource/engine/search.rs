@@ -38,10 +38,8 @@ pub(crate) async fn filtered(
     let mut trashed = None;
     for constraint in table.constraints(query.tab.as_deref(), &query.filters) {
         records = match constraint {
-            Constraint::Query(callback) => match user {
-                Some(user) => callback.apply(records, user)?,
-                None => nothing(model, records),
-            },
+            Constraint::Query(callback) if user.is_none() && callback.takes_user() => nothing(model, records),
+            Constraint::Query(callback) => callback.apply(records, user)?,
             Constraint::Keys(callback) => {
                 records.filter(model.key_column().is_in(callback.query(engine.slug(), user)?))
             }
@@ -74,7 +72,7 @@ async fn found_by_search(
     let columns = table.searchable_columns();
     if let Some(callback) = table.search_callback(search) {
         let records = match user {
-            Some(user) => callback.apply(records, user)?,
+            Some(_) => callback.apply(records, user)?,
             None => nothing(model, records),
         };
         let records = searched(model, records, table, trash, &columns, search, SearchMode::Contains).await?;
@@ -195,7 +193,7 @@ pub(super) fn table_relevance(
 }
 
 // The condition that the relation `name` of a relationship filter relates the record of one of `keys`, among those that
-// the filter's `query_with` offers the user when it narrows them. A guest, who is offered none, reaches no record.
+// the filter offers the user when it narrows them. A guest reaches no record through a `query_with`.
 fn offered_condition(
     model: &ModelFacts,
     table: &TableSpec,
@@ -206,9 +204,9 @@ fn offered_condition(
     let Some(relation) = model.relation(name).filter(|_| table.narrows_relationship(name)) else {
         return Ok(related(model, name, keys));
     };
-    let Some(user) = user else {
+    if user.is_none() && table.narrows_relationship_by_user(name) {
         return Ok(Some(db::any(Vec::<Condition>::new())));
-    };
+    }
     let keys = relation.decode_keys(keys);
     if keys.is_empty() {
         return Ok(None);

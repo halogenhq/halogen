@@ -76,7 +76,7 @@
                             "action": "delete",
                             "selection": {
                                 "all": true,
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         },
                         "_meta": {
@@ -178,7 +178,7 @@
                             "action": "delete",
                             "selection": {
                                 "all": true,
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         },
                         "inputResponses": {

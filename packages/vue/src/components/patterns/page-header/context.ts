@@ -1,10 +1,12 @@
 import {
     computed,
     inject,
+    nextTick,
     provide,
     shallowReactive,
     shallowRef,
     toValue,
+    watch,
     watchPostEffect,
     type ComputedRef,
     type InjectionKey,
@@ -19,7 +21,7 @@ export type Dock = {
     slot: ShallowRef<HTMLElement | null>;
     // Where the page's main region holds a bar of the actions' own, so that a landmark holds it.
     region: ShallowRef<HTMLElement | null>;
-    isDocked: ComputedRef<boolean>;
+    isDocked: Readonly<ShallowRef<boolean>>;
     // Marks the actions as docked until it is called back.
     hold: () => () => void;
 };
@@ -30,10 +32,17 @@ export const PAGE_DOCK: InjectionKey<Dock> = Symbol('halogen-page-dock');
 export function providePageDock(): Dock {
     // Each holder adds itself in an effect, which would follow a count that it raises.
     const holds = shallowReactive(new Set<symbol>());
+    const isDocked = shallowRef(false);
+    // The actions that move between the header and the bar release their hold in the flush in which the others take
+    // theirs, so it is read once the flush has ended, or the layout would render between the two and move them again.
+    watch(
+        () => holds.size > 0,
+        () => void nextTick(() => (isDocked.value = holds.size > 0)),
+    );
     const dock: Dock = {
         slot: shallowRef(null),
         region: shallowRef(null),
-        isDocked: computed(() => holds.size > 0),
+        isDocked,
         hold: () => {
             const holder = Symbol();
             holds.add(holder);

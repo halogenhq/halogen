@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Samples;
 
+use App\Admin\CouponResource;
 use App\Enums\Role;
 use App\Models\Coupon;
 use App\Models\Store;
 use Docs\Policies\StorePolicy;
 use Docs\Tenancy\AdminPanelProvider;
-use Docs\Tenancy\CouponResource;
 use Docs\Tenancy\User;
 use Illuminate\Support\Facades\Gate;
 use Tests\ServesPanel;

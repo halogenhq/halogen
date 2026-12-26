@@ -6,6 +6,7 @@ namespace App\Admin\Pages;
 
 use App\Models\Publication;
 use Halogen\Action\Input;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\FileUpload;
@@ -22,16 +23,12 @@ use LogicException;
  *
  * @extends FormPage<PublicationProfileData>
  */
+#[Slug('publication')]
 final class PublicationProfile extends FormPage
 {
     protected string $data = PublicationProfileData::class;
 
     public function __construct(private readonly CurrentTenant $tenants) {}
-
-    public function slug(): string
-    {
-        return 'publication';
-    }
 
     public function title(): string
     {

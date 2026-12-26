@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Sorting\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Collation;
 use Halogen\Table\Nulls;
@@ -19,14 +20,6 @@ $category = new Columns(Category::class);
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
-
-// #region tables/search/sort-1
-$sortable = Table::make([
-    TextColumn::make($order->number),
-    TextColumn::relationship($order->customer->name)->label('Customer')->sortable(),
-    TextColumn::make($order->total)->money('USD')->sortable(),
-]);
-// #endregion tables/search/sort-1
 
 // #region tables/sorting-and-pagination/default-sort
 $latestFirst = Table::make([
@@ -126,7 +119,7 @@ $lazy = Table::make([
 // #endregion tables/sorting-and-pagination/lazy-loaded
 
 return [
-    'tables/search/sort-1' => $sortable,
+    'tables/search/sort-1' => (new OrderResource)->table($order),
     'tables/sorting-and-pagination/default-sort' => $latestFirst,
     'tables/search/sort-2' => $byCountry,
     'tables/search/pagination-1' => $pageSizes,

@@ -83,6 +83,10 @@ Sometimes a user shouldn't see a record at all. You may narrow the resource's qu
 
 ::include[../../php/examples/shop/docs/app/Authorization/ProductResource.php#users-and-access/authorization/scoping-1]{meta='title="app/Admin/ProductResource.php"'}
 
+:::go
+A function that needs the query alone goes to `Scope`, as in `Scope(models.Published)`. If you use both, both apply. When `QueryFunc` returns an error, the request fails with it.
+:::
+
 The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
 
 A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.
@@ -165,7 +169,7 @@ To let some users read a table without its actions, use the table's :rust[`read_
 
 ## Validating by user [#add-user-dependent-validation]
 
-A user may be allowed to edit an order, but not to choose every status. :rust[You may add rules that depend on the user with the resource's `rules` method.]:go[You may add rules that depend on the user with the resource's `RulesFunc` method.]:php[Pass a closure that looks at the user to the field's `rule` method.] In this example, only an admin may cancel an order:
+A user may be allowed to edit an order, but not to choose every status. :rust[You may add rules that depend on the user with the resource's `rules` method.]:go[You may add rules that depend on the user with the resource's `RulesFunc` method.]:php[Pass a closure that looks at the user to the field's `rules` method.] In this example, only an admin may cancel an order:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/2]{meta='title="src/admin/resources/orders.rs" preview="A Status select with Cancelled chosen, and an error below it saying that the selected status is invalid."'}
 
@@ -192,7 +196,7 @@ The checks of a policy already have names. :rust[A check of your own needs one t
 A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, :rust[the panel fails to boot]:go[the panel fails to boot]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 :::php
-The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `view-panel` is `Gate::view_panel`.
+The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `open-admin` is `Gate::open_admin`.
 
 Some checks only have a name if the policy has the method. For example, the panel asks `viewAny` who may export, unless the policy has an `export` method. Add the method to let a role decide it.
 :::
@@ -255,6 +259,16 @@ Your function doesn't run everywhere:
 
 If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]:php[comparing its `model()` with your `User` class]. The [plugins page](../plugins/build-a-plugin.md) shows how.
 
+## Using Spatie's roles and permissions [#roles-and-permissions]
+
+The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles in the tables of Spatie's laravel-permission. It adds a page where an admin chooses the abilities of each role, and gives a user their roles on your users resource.
+
+:::php
+You may also use [Spatie's package](https://spatie.be/docs/laravel-permission) without the plugin. Your policies then ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
+
+Don't give a permission the name of a policy's method, such as `update`. The package answers before your policies, so a user with that permission could update every kind of record.
+:::
+
 ## Opening pages to guests [#guest-access]
 
 By default, a visitor has to log in. You may let anyone read some resources using the panel's :rust[`guest_access`]:go[`GuestAccess`]:php[`guestAccess`] method:
@@ -315,9 +329,9 @@ These belong to a resource:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Policy | `policy` | `Policy` | The model's policy | Decide what each user may do. |
-| Records | `query` | `QueryFunc` | `query` | Choose the records that a user reaches. |
+| Records | `query` | `Scope`, `QueryFunc` | `query` | Choose the records that a user reaches. |
 | Your own query | `scoped_query` | `ScopedQuery` | `scopedQuery` | Start a query from the records that a user reaches. |
-| Rules | `rules` | `RulesFunc` | A field's `rule` | Add validation that depends on the user. |
+| Rules | `rules` | `RulesFunc` | A field's `rules` | Add validation that depends on the user. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Stop changes to some records. |
 
 These belong to fields, columns, entries and tables:

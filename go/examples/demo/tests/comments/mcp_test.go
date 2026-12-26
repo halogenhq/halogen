@@ -206,7 +206,7 @@ func TestAModeratorsAgentApprovesEveryPendingCommentButTwoInOneCall(t *testing.T
 	ran := mcp.Tool("run-action", map[string]any{
 		"resource":  "comments",
 		"action":    "approve-selected",
-		"selection": map[string]any{"all": true, "read": "pending", "search": "Zephyrine", "except": []int64{held[0].ID, held[1].ID}},
+		"selection": map[string]any{"all": true, "tab": "pending", "search": "Zephyrine", "except": []int64{held[0].ID, held[1].ID}},
 	}).AssertOK().AssertStructured(map[string]any{"action": "approve-selected"})
 	var outcomes, expected []string
 	for _, record := range ran.Structured[struct {

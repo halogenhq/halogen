@@ -17,8 +17,6 @@ use Illuminate\Support\Str;
 /** @extends \Halogen\Resource<Tag> */
 final class TagResource extends Resource
 {
-    protected string $model = Tag::class;
-
     public function hasCreatePage(): bool
     {
         return false;
@@ -39,6 +37,7 @@ final class TagResource extends Resource
     }
 
     // #region resources/lifecycle-hooks/save
+    #[\Override]
     public function saveRecord(Model $tag): void
     {
         if ($tag->isDirty('name')) {

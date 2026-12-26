@@ -24,8 +24,6 @@ use Illuminate\Support\Facades\Http;
  */
 final class LocateOnMap extends FormAction
 {
-    protected string $model = Venue::class;
-
     // Its usage policy asks each application to name itself and to send few searches:
     // https://operations.osmfoundation.org/policies/nominatim/.
     private const string NOMINATIM = 'https://nominatim.openstreetmap.org/search';

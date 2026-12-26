@@ -13,7 +13,7 @@ final class LowStockDashboard extends Dashboard
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function cluster(): ?string

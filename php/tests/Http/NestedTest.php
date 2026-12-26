@@ -43,12 +43,6 @@ use function Pest\Laravel\post;
 
 uses(AcademyTestCase::class);
 
-/** @param array<string, mixed> $attributes */
-function lesson(Course $course, string $slug = 'intro', array $attributes = []): Lesson
-{
-    return Lesson::query()->create(['course_id' => $course->id, 'slug' => $slug, 'title' => ucfirst($slug), ...$attributes]);
-}
-
 /**
  * Asks every route of the nested resource for a record under a parent.
  *

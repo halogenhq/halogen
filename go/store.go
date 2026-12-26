@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -251,7 +252,7 @@ func (r *resource) bootStore(table bind.Table) []error {
 	store.table.title = r.titleFunc
 	problems := r.storeProblems()
 	if err := store.table.check(store.capabilities()); err != nil {
-		problems = append(problems, fmt.Errorf("its store %s: %w", store.name, err))
+		problems = append(problems, callsite.Within("its store "+store.name, err))
 	}
 
 	return problems
@@ -366,8 +367,12 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 	if err != nil {
 		return nil, err
 	}
+	title, err := r.reportedTitle(ctx, record)
+	if err != nil {
+		return nil, err
+	}
 
-	return record, dispatchWrite(ctx, RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+	return record, dispatchWrite(ctx, RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
@@ -449,8 +454,12 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 	if key, err = s.routeKeyOf(r, stored); err != nil {
 		return err
 	}
+	title, err := r.reportedTitle(ctx, stored)
+	if err != nil {
+		return err
+	}
 
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 func (r *resource) checkStoredVersion(ctx context.Context, stored any, sent string) error {

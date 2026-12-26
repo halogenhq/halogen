@@ -6,6 +6,7 @@ namespace App\Admin\Pages;
 
 use App\Models\Post;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Text;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @extends RecordPage<Post, SearchListing>
  */
+#[Navigation(icon: Icon::Search)]
 final class SeoPreviewPage extends RecordPage
 {
     protected string $data = SearchListing::class;
@@ -27,11 +29,6 @@ final class SeoPreviewPage extends RecordPage
     public function title(): string
     {
         return __('SEO preview');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Search;
     }
 
     public function form(Columns $listing): Form

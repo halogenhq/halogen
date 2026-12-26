@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Samples;
 
 // #region test-and-deploy/test-actions/tenancy-1
+use App\Admin\CouponResource;
 use App\Models\Coupon;
 use App\Models\Store;
-use Docs\Tenancy\CouponResource;
 use Tests\TestCase;
 
 it('keeps the coupons of another store out', function () {

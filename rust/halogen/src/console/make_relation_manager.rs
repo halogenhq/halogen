@@ -28,7 +28,7 @@ pub(super) async fn make_relation_manager(
     let related: Vec<String> = related_model(&base, &owner, &relation, flags.path.as_deref())
         .into_iter()
         .collect();
-    let (tables, mut notes) = read_tables(&base, &related, None, flags.generate).await;
+    let (tables, mut notes) = read_tables(&base, &related, None).await;
     let made = make(&base, &owner, &relation, &flags, Some(&tables)).map(|made| {
         notes.extend(made);
         notes
@@ -50,7 +50,7 @@ pub(super) const LISTED: [&str; 6] = [
 /// The relations that link their records through a join table, which a manager attaches and detaches.
 const JOINED: [&str; 3] = ["belongs_to_many", "morph_to_many", "morphed_by_many"];
 
-/// The model that `model`'s `relation` relates to, whose table `--generate` reads.
+/// The model that `model`'s `relation` relates to, whose table sizes and checks the fields.
 pub(crate) fn related_model(base: &Path, model: &str, relation: &str, path: Option<&Path>) -> Option<String> {
     let krate = Crate::read(base);
     let found = model::find(base, &krate, &model.studly(), path).ok()?;
@@ -102,11 +102,7 @@ pub(crate) fn make(
     let related = model::find(base, &krate, &related_name, None)?;
 
     let mut notes = Vec::new();
-    let relations = if flags.generate {
-        project.relations(&krate, &related.model, &mut notes)?
-    } else {
-        Vec::new()
-    };
+    let relations = project.relations(&krate, &related.model, &mut notes)?;
     let many = JOINED.contains(&declared.kind.as_str());
     // The relation fills in what relates a record to the owner, so the form leaves it out.
     let filled: Vec<String> = match (declared.kind.as_str(), &declared.morph_to) {
@@ -127,7 +123,6 @@ pub(crate) fn make(
         related: &related.model,
         many,
         filled: &filled,
-        generate: flags.generate,
         relations: &relations,
         table: tables.and_then(|tables| tables.get(&related.model.name)),
     }
@@ -230,7 +225,7 @@ mod tests {
     fn generates_and_registers_a_manager_of_a_has_many_relation() {
         let project = blog();
 
-        let notes = make(&project.0, "User", "posts", &Flags::with(true, false), None).unwrap();
+        let notes = make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/posts.rs");
         assert!(
@@ -263,7 +258,7 @@ mod tests {
         )));
 
         // Making it again leaves the resource as it is.
-        make(&project.0, "User", "posts", &Flags::with(true, true), None).unwrap();
+        make(&project.0, "User", "posts", &Flags::forced(), None).unwrap();
         let again = project.read("src/admin/resources/users.rs");
         assert_eq!(again.matches("PostsRelationManager>()").count(), 1);
     }
@@ -278,7 +273,7 @@ mod tests {
              RelationManagers<Self> {\n        managers.add::<OrdersRelationManager>()\n    }\n}\n",
         );
 
-        make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap();
+        make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
 
         let resource = project.read("src/admin/resources/users.rs");
         assert!(resource.contains(".add::<OrdersRelationManager>()"), "{resource}");
@@ -295,7 +290,7 @@ mod tests {
                       managers.add::<OrdersRelationManager>();\n        managers\n    }\n}\n";
         project.write("src/admin/resources/users.rs", source);
 
-        let notes = make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap();
+        let notes = make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
 
         assert_eq!(project.read("src/admin/resources/users.rs"), source);
         assert!(
@@ -313,7 +308,7 @@ mod tests {
     fn a_belongs_to_many_manager_attaches_and_detaches() {
         let project = blog();
 
-        make(&project.0, "Post", "tags", &Flags::with(true, false), None).unwrap();
+        make(&project.0, "Post", "tags", &Flags::default(), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/tags.rs");
         assert!(
@@ -360,7 +355,7 @@ mod tests {
     fn a_morph_many_manager_leaves_the_morphs_type_and_key_to_the_relation() {
         let project = newsletter();
 
-        make(&project.0, "Post", "issues", &Flags::with(true, false), None).unwrap();
+        make(&project.0, "Post", "issues", &Flags::default(), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/issues.rs");
         assert!(
@@ -384,7 +379,7 @@ mod tests {
     fn a_has_many_through_manager_keeps_the_header_that_creates_nothing() {
         let project = newsletter();
 
-        make(&project.0, "User", "issues", &Flags::with(true, false), None).unwrap();
+        make(&project.0, "User", "issues", &Flags::default(), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/issues.rs");
         assert!(manager.contains("relationship = User::issues"), "{manager}");
@@ -395,7 +390,7 @@ mod tests {
     fn a_morph_to_many_manager_attaches_and_detaches() {
         let project = newsletter();
 
-        make(&project.0, "Post", "labels", &Flags::with(true, false), None).unwrap();
+        make(&project.0, "Post", "labels", &Flags::default(), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/labels.rs");
         assert!(
@@ -416,17 +411,17 @@ mod tests {
     fn a_field_that_isnt_a_managed_relation_is_an_error() {
         let project = blog();
         assert_eq!(
-            make(&project.0, "User", "name", &Flags::with(false, false), None).unwrap_err(),
+            make(&project.0, "User", "name", &Flags::default(), None).unwrap_err(),
             "`User::name` isn't a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, \
              `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation."
         );
         assert_eq!(
-            make(&project.0, "User", "comments", &Flags::with(false, false), None).unwrap_err(),
+            make(&project.0, "User", "comments", &Flags::default(), None).unwrap_err(),
             "`User` has no field `comments`."
         );
         project.write("src/admin/relation_managers/posts.rs", "// mine\n");
         assert_eq!(
-            make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap_err(),
+            make(&project.0, "User", "posts", &Flags::default(), None).unwrap_err(),
             "src/admin/relation_managers/posts.rs already exists. Pass --force to overwrite it."
         );
     }

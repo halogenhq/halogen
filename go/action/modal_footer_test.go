@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -79,7 +80,7 @@ func TestAFooterActionShowsInItsParentsModalAndStartsFromItsInput(t *testing.T) 
 func TestAModalOffersEachFooterActionOnce(t *testing.T) {
 	target := bind.ActionTarget{Model: reflect.TypeFor[note](), User: reflect.TypeFor[editor]()}
 	_, err := NewRecordAction(archive{}).ExtraFooterAction(snooze{}).ExtraFooterAction(snooze{}).BindAction(target)
-	if err == nil || err.Error() != "the archive action offers the footer action snooze twice: add it once" {
+	if err == nil || !strings.HasSuffix(err.Error(), "the archive action offers the footer action snooze twice: add it once") {
 		t.Errorf("the error is %v", err)
 	}
 }

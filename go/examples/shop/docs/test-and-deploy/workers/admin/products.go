@@ -28,7 +28,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				form.NewTextInput(&p.Slug).DeriveFrom(&p.Name, schema.DeriveTransformSlug).Required().Unique(),
 				form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32).Unique(),
 				form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
-				form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Required(),
+				form.NewTreeSelect(&p.CategoryID, &p.Category, &p.Category.Name, &p.Category.ParentID).Required(),
 				form.NewFileUpload(&p.Images).Image().Disk("public").Directory("products").MaxFiles(8),
 			)
 		}).

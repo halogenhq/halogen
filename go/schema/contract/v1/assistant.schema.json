@@ -527,6 +527,10 @@
                     "description": "When it lapses, in RFC 3339.",
                     "type": "string"
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the fields of `changes` and `input` name. Absent without one."
+                },
                 "input": {
                     "description": "The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.",
                     "items": {

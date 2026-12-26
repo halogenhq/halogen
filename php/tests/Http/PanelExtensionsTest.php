@@ -30,14 +30,14 @@ uses(StudioTestCase::class);
 beforeEach(fn () => app()->register(AnnexPanelProvider::class));
 
 /** @return array<string, mixed> */
-function hookProps(string $path, string $component = 'Halogen/Resources/Edit'): array
+function hookProps(string $path, string $component = 'Halogen/Resources/Edit', string $prop = 'renderHookProps'): array
 {
     $version = data_get(get($path)->inertiaPage(), 'version');
 
     /** @var array<string, mixed> */
     return get($path, [
-        'X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => 'renderHookProps',
-    ])->json('props.renderHookProps') ?? [];
+        'X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => $component, 'X-Inertia-Partial-Data' => $prop,
+    ])->json("props.{$prop}") ?? [];
 }
 
 it('shows a guest what the public places hold for everyone', function () {
@@ -59,8 +59,10 @@ it("names the components that a member's layout renders, and computes their prop
         ['hook' => 'pageHeaderHeadingAfter', 'component' => 'Links', 'props' => null, 'propsKey' => '3', 'pages' => ['Halogen/Resources/Edit'], 'resources' => ['stories']],
         ['hook' => 'bodyEnd', 'component' => 'Links', 'props' => null, 'propsKey' => '4'],
     ])->and($page->inertiaPage())->not->toHaveKey('props.renderHookProps')
-        ->and(hookProps("/annex/stories/{$id}/edit"))->toEqual(['3' => ['for' => $editor->name, 'story' => 'Bridges'], '4' => ['resource' => StoryResource::class, 'record' => $id]])
-        ->and(hookProps('/annex/stories', 'Halogen/Resources/Index'))->toEqual(['3' => ['for' => $editor->name, 'story' => null], '4' => ['resource' => StoryResource::class, 'record' => null]])
+        ->and($page->inertiaProps('pageHookProps'))->toEqual(['3' => ['for' => $editor->name, 'story' => 'Bridges']])
+        ->and(wire(get('/annex/stories')->inertiaPage()))->toHaveKey('props.pageHookProps', [])
+        ->and(hookProps("/annex/stories/{$id}/edit"))->toEqual(['4' => ['resource' => StoryResource::class, 'record' => $id]])
+        ->and(hookProps('/annex/stories', 'Halogen/Resources/Index'))->toEqual(['4' => ['resource' => StoryResource::class, 'record' => null]])
         ->and(hookProps('/annex/site/settings', 'Halogen/Pages/Show'))->toEqual(['4' => ['resource' => null, 'record' => null]]);
 });
 

@@ -30,13 +30,16 @@ fn opened_from(page: &str, list: &str) -> String {
     format!("{page}?list={}", list.replace('=', "%3D").replace('&', "%26"))
 }
 
+/// The partial reload that an open page sends for its neighbours, without the page's own visit.
 async fn navigation(app: &Application, user: &User, page: &str, list: &str) -> Value {
     app.get(opened_from(page, list))
         .acting_as_past_challenge(user)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", app.halogen::<User>().asset_version().await)
+        .header("x-inertia-partial-component", "Halogen/Resources/Edit")
+        .header("x-inertia-partial-data", "recordNavigation")
         .await
-        .assert_halogen()
-        .reload_only(&["recordNavigation"])
-        .await
+        .assert_halogen_partial_reload()
         .page()
         .props["recordNavigation"]
         .clone()

@@ -1,19 +1,23 @@
 //! The samples of docs/tables/sorting-and-pagination.md.
 
 pub mod let_users_sort_column {
-    use halogen::form::Form;
+    //#region tables/search/sort-1
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
-    use crate::models::*;
+    use crate::models::{Customer, Order, OrderPolicy};
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form
+            form.components((TextInput::new(Order::number).required(),))
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            //#region tables/search/sort-1
             table.columns((
                 TextColumn::new(Order::number),
                 TextColumn::relationship(Order::customer, Customer::name)
@@ -21,9 +25,9 @@ pub mod let_users_sort_column {
                     .sortable(),
                 TextColumn::new(Order::total).money("USD").sortable(),
             ))
-            //#endregion tables/search/sort-1
         }
     }
+    //#endregion tables/search/sort-1
 }
 
 pub mod default_sort {
@@ -68,7 +72,7 @@ pub mod sort_order_no_column {
                 TextColumn::new(Order::shipped_at).date_time(),
             ))
             .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)
-                .query_with(|query: Builder<Order>, direction: Direction| {
+                .order_with(|query: Builder<Order>, direction: Direction| {
                     query
                         .order_by(expr(Order::shipped_at.is_null()).order(direction))
                         .order_by(Order::placed_at.expr().order(direction))
@@ -97,12 +101,12 @@ pub mod sort_codes_characters {
     use crate::models::*;
     use halogen::table::*;
     fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/search/sort-5
             TextColumn::new(Product::sku)
                 .sortable()
                 .sort_collation(Collation::Binary),
             //#endregion tables/search/sort-5
-        ))
+        ])
     }
 }

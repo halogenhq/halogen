@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region widgets/dashboards/register
             ->pages([ShopDashboard::class, ReportsDashboard::class]);
         // #endregion widgets/dashboards/register

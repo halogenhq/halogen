@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ColorPickerField } from '@/components/fields/color-picker';
-import { base, controlled } from '@/test/fields';
+import { ColorPickerField as BareColorPickerField } from '@/components/fields/color-picker';
+import { base, controlled, framed } from '@/test/fields';
+
+const ColorPickerField = framed(BareColorPickerField);
 
 afterEach(cleanup);
 

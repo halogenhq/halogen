@@ -34,7 +34,7 @@ type BulkCollection[M, U, I any] interface {
 // NewBulkCollectionAction returns a toolbar action that receives the allowed selection together.
 func NewBulkCollectionAction[M, U, I any](action BulkCollection[M, U, I]) *BulkAction[M, U, I] {
 	a := &BulkAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 	return a
 }
 

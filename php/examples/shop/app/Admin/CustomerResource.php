@@ -30,8 +30,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Customer> */
 final class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function recordTitle(Columns $customer): Column
     {
         return $customer->name;
@@ -49,7 +47,7 @@ final class CustomerResource extends Resource
             TagsInput::make($customer->tags)
                 ->nullable()
                 ->suggestions('wholesale', 'vip', 'press')
-                ->tagRules('alpha_dash', 'max:20')
+                ->tagRules(['alpha_dash', 'max:20'])
                 ->maxItems(5),
         ]);
     }
@@ -67,7 +65,7 @@ final class CustomerResource extends Resource
                 ->placeholder('No orders yet')
                 ->schema(Order::class, fn (Columns $order): array => [
                     TextEntry::make($order->number)->prefix('#'),
-                    TextEntry::make($order->status)->badge()->labels(OrderStatus::labels())->colors(OrderStatus::colors()),
+                    TextEntry::enum($order->status)->badge()->colors(OrderStatus::colors()),
                     TextEntry::make($order->total)->money('USD'),
                     TextEntry::make($order->placed_at)->date(),
                 ])

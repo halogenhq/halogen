@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Product;
 use Docs\Tables\DailyViews;
+use Docs\Tables\SparklineColumn\CustomerResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Schema\Interval;
@@ -16,15 +17,7 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 
 return [
-    'tables/sparkline-column/1' => Table::make([
-        // #region tables/sparkline-column/1
-        TextColumn::make($customer->name),
-        SparklineColumn::trend($customer->orders->placed_at)
-            ->per(Interval::Month)
-            ->last(12)
-            ->label('Orders per month'),
-        // #endregion tables/sparkline-column/1
-    ]),
+    'tables/sparkline-column/1' => (new CustomerResource)->table($customer),
     'tables/sparkline-column/weeks' => Table::make([
         TextColumn::make($customer->name),
         // #region tables/sparkline-column/weeks

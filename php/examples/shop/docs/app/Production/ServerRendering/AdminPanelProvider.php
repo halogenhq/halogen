@@ -14,7 +14,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region test-and-deploy/performance/server-rendering-panel
             ->ssr();
         // #endregion test-and-deploy/performance/server-rendering-panel

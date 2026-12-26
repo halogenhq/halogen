@@ -4,9 +4,11 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SelectField } from '@/components/fields/select';
+import { SelectField as BareSelectField } from '@/components/fields/select';
 import { english } from '@/test/catalog';
-import { controlled } from '@/test/fields';
+import { controlled, framed } from '@/test/fields';
+
+const SelectField = framed(BareSelectField);
 
 const url = '/admin/comments';
 const post: Select = {

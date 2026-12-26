@@ -5,23 +5,31 @@ export type Mark = 'errors' | 'missing' | 'none';
 <script setup lang="ts">
 import type { ContentLocale } from '@halogenhq/core';
 import { CircleAlertIcon } from '@lucide/vue';
+import { RequiredMark } from '@/components/fields/field-label';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { NameTip } from '@/components/patterns/tip';
 import { useTranslator } from '@/lib/i18n';
 
 // The content locale that a list's or an infolist's translatable values show, which the server reads them in.
-const { locales, marks = [] } = defineProps<{
+const {
+    locales,
+    marks = [],
+    required = [],
+} = defineProps<{
     locales: readonly ContentLocale[];
     value: string;
     marks?: readonly Mark[];
+    // The codes of those that a field needs a value in.
+    required?: readonly string[];
 }>();
 const emit = defineEmits<{ change: [locale: string] }>();
 const t = useTranslator();
 
-function nameOf(label: string, mark: Mark | undefined) {
-    if (mark === 'errors') return t('forms.locales.has_errors', { locale: label });
-    if (mark === 'missing') return t('forms.locales.missing', { locale: label });
-    return label;
+function nameOf({ code, label }: ContentLocale, mark: Mark | undefined) {
+    const locale = required.includes(code) ? t('forms.locales.required', { locale: label }) : label;
+    if (mark === 'errors') return t('forms.locales.has_errors', { locale });
+    if (mark === 'missing') return t('forms.locales.missing', { locale });
+    return locale;
 }
 </script>
 
@@ -34,17 +42,18 @@ function nameOf(label: string, mark: Mark | undefined) {
             :value="value"
             @update:value="(locale: string) => emit('change', locale)"
         >
-            <NameTip v-for="({ code, label }, index) in locales" :key="code" :name="nameOf(label, marks[index])">
+            <NameTip v-for="(locale, index) in locales" :key="locale.code" :name="nameOf(locale, marks[index])">
                 <template #render="{ props, children }">
                     <Segment
                         v-bind="props"
-                        :value="code"
+                        :value="locale.code"
                         class="h-7 text-muted-foreground aria-pressed:text-foreground"
                     >
                         <component :is="children" />
                     </Segment>
                 </template>
-                {{ label }}
+                {{ locale.label }}
+                <RequiredMark v-if="required.includes(locale.code)" />
                 <CircleAlertIcon v-if="marks[index] === 'errors'" aria-hidden="true" class="text-destructive" />
                 <span
                     v-if="marks[index] === 'missing'"

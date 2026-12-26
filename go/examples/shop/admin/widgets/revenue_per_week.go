@@ -24,7 +24,7 @@ func (RevenuePerWeek) Heading(context.Context, *widgets.Context[models.User, str
 }
 
 // Description says which weeks and orders count.
-func (RevenuePerWeek) Description() string {
+func (RevenuePerWeek) Description(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "The last 16 weeks, cancelled orders excluded."
 }
 

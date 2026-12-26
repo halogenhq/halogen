@@ -36,13 +36,13 @@ pub mod icon {
     use halogen::Icon;
     use halogen::table::{Table, ToggleColumn};
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/editable-cells/toggle-column-4
             ToggleColumn::new(Product::featured)
                 .on_icon(Icon::Star)
                 .off_icon(Icon::EyeOff),
             //#endregion tables/editable-cells/toggle-column-4
-        ))
+        ])
     }
 }
 
@@ -51,12 +51,12 @@ pub mod colors {
     use halogen::Color;
     use halogen::table::{Table, ToggleColumn};
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/editable-cells/toggle-column-colors
             ToggleColumn::new(Product::featured)
                 .on_color(Color::Success)
                 .off_color(Color::Danger),
             //#endregion tables/editable-cells/toggle-column-colors
-        ))
+        ])
     }
 }

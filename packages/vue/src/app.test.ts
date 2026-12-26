@@ -35,6 +35,10 @@ vi.mock('@halogenhq/core', async (original) => {
             boot.push('followSession'),
             core.followSession(toasts)
         ),
+        followVersion: (show: Parameters<typeof core.followVersion>[0]) => (
+            boot.push('followVersion'),
+            core.followVersion(show)
+        ),
     };
 });
 
@@ -111,7 +115,7 @@ afterEach(() => {
 
 describe('the app', () => {
     it('counts the visits and follows the page and the session before Inertia starts', () => {
-        expect(boot).toEqual(['trackVisits', 'followPage', 'followSession', 'createInertiaApp']);
+        expect(boot).toEqual(['trackVisits', 'followPage', 'followSession', 'followVersion', 'createInertiaApp']);
     });
 
     it("sends core's headers with each visit", () => {
@@ -236,7 +240,7 @@ describe("a host's page that doesn't render", () => {
     }
 
     it('is the panel’s error page, which offers to reload a page whose asset module failed to load', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const layout = await missingPage('ReportsPage', [{ url: '/build/missing-extensions.js' }]);
 
         expect(layout.title).toBe("This page didn't load");
@@ -245,6 +249,7 @@ describe("a host's page that doesn't render", () => {
     });
 
     it('is not found for a page that no asset module registers', async () => {
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const layout = await missingPage('ReportsPage', []);
 
         expect(layout.title).toBe('Page not found');
@@ -253,7 +258,7 @@ describe("a host's page that doesn't render", () => {
     });
 
     it('says when the code of a registered page fails to load, and offers to load it again', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         registerHalogenPage('BrokenPage', () => Promise.reject(new Error('404')));
         const layout = await missingPage('BrokenPage', []);
 
@@ -268,7 +273,7 @@ describe("a host's page that doesn't render", () => {
 });
 
 it("loads the code of a page's custom element again on request", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
     const load = vi
         .fn()
         .mockRejectedValueOnce(new Error('offline'))

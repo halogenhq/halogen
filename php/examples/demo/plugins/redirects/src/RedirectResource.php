@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Redirects;
 
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,6 +18,7 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Redirect> */
+#[Navigation(icon: Icon::ArrowRightLeft, sort: 2)]
 final class RedirectResource extends Resource
 {
     protected string $model = Redirect::class;
@@ -46,16 +48,6 @@ final class RedirectResource extends Resource
     public function navigationLabel(): string
     {
         return __('Redirects');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ArrowRightLeft;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function navigationGroup(): ?string

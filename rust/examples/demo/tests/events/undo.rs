@@ -12,7 +12,7 @@ use halogen::schema::{ConversationPart, MessageStatus, ToolOutput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::Reply;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Status};
 use laravel::auth::Access;
 use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
@@ -89,7 +89,9 @@ static HAS_FAILED: AtomicBool = AtomicBool::new(false);
 #[derive(Action)]
 struct Retag;
 
-impl Action<LeafletResource> for Retag {
+impl Action for Retag {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
@@ -109,7 +111,9 @@ impl Action<LeafletResource> for Retag {
 #[derive(Action)]
 struct Shorten;
 
-impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Shorten {
+impl Action for Shorten {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
@@ -129,12 +133,10 @@ impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Shorten {
 #[derive(Action)]
 struct Lengthen;
 
-impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Lengthen {
+impl Action for Lengthen {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
-        definition
-    }
 
     async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -148,12 +150,10 @@ impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Lengthen {
 #[derive(Action)]
 struct Unbook;
 
-impl<R: ModelResource<Model = Meetup, User = User>> Action<R> for Unbook {
+impl Action for Unbook {
+    type Model = Meetup;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
-        definition
-    }
 
     async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
         Ok(Access::allow())

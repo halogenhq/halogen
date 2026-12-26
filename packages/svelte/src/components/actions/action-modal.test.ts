@@ -54,3 +54,29 @@ it('asks for the record that it views as it opens, before its code has loaded', 
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/12/record-view' })),
     );
 });
+
+// As Inertia tells of an address that it leaves for.
+const location = (versionChange: boolean) => {
+    const detail = { url: new URL('/exports/7', window.location.href), versionChange };
+    document.dispatchEvent(new CustomEvent('inertia:location', { detail, cancelable: true }));
+};
+
+it("closes once its download leaves for the file, but not on a poll's answer from an updated server", async () => {
+    const onClose = vi.fn();
+    const download = { name: 'download', label: 'Download', requiresConfirmation: true } as Action;
+    await render(() =>
+        part(ActionModal, {
+            action: download,
+            name: 'download',
+            url: '/admin/posts/actions/download',
+            resourceUrl: '/admin/posts',
+            slug: 'posts',
+            options: { onSuccess: onClose },
+            ...modal,
+        }),
+    );
+    location(true);
+    expect(onClose).not.toHaveBeenCalled();
+    location(false);
+    expect(onClose).toHaveBeenCalledOnce();
+});

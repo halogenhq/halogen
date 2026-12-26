@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Halogen\Http\AssetModules;
-use Halogen\Http\Bundle;
 use Halogen\Panel;
 use Halogen\Panels;
 use Halogen\Tests\Contract\Contract;
@@ -14,30 +12,11 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\withUnencryptedCookies;
 
 uses(PanelTestCase::class);
-
-function version(string $panel = 'admin'): string
-{
-    $definition = app(Panels::class)->get($panel);
-
-    return (new Bundle($definition))->version().(new AssetModules($definition))->version();
-}
-
-/** @param TestResponse<Response> $response */
-function pageOf(TestResponse $response): object
-{
-    preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', (string) $response->getContent(), $found);
-    $page = json_decode($found[1] ?? '', flags: JSON_THROW_ON_ERROR);
-    assert(is_object($page));
-
-    return $page;
-}
 
 it('draws the login page from the contract', function () {
     $page = pageOf(get('/admin/login')->assertOk());

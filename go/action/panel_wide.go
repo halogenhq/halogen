@@ -87,7 +87,7 @@ type PanelResourceAction[U, I any] struct {
 // unless Ability names another.
 func NewPanelResourceAction[U, I any](action PanelResource[U, I]) *PanelResourceAction[U, I] {
 	a := &PanelResourceAction[U, I]{action: action, ability: ResourceAbilityViewAny}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -145,7 +145,7 @@ type PanelRecordAction[U, I any] struct {
 // lets them update unless Ability names another ability.
 func NewPanelRecordAction[U, I any](action PanelRecord[U, I]) *PanelRecordAction[U, I] {
 	a := &PanelRecordAction[U, I]{action: action, ability: schema.RecordAbilityUpdate}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -200,7 +200,7 @@ type PanelBulkAction[U, I any] struct {
 // update unless Ability names another ability.
 func NewPanelBulkAction[U, I any](action PanelBulk[U, I]) *PanelBulkAction[U, I] {
 	a := &PanelBulkAction[U, I]{action: action, ability: schema.RecordAbilityUpdate}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

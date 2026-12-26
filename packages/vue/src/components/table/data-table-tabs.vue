@@ -44,7 +44,6 @@ const colorOf = (tab: TableTab) => (counts?.[tab.name] ? (tab.badgeColor ?? unde
             :key="tab.name"
             :value="tab.name"
             :data-halogen-tab="tab.name"
-            class="after:bg-ring"
             :data-halogen-state="tab.name === active ? 'active' : 'inactive'"
         >
             <Icon v-if="tab.icon" :name="tab.icon" aria-hidden="true" />{{ tab.label

@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn a_closures_constraint_is_left_to_the_list() {
-        let popular = QueryFilter::<Article>::new("popular").query_with(|query, _: &String| query);
+        let popular = QueryFilter::<Article>::new("popular").scope(|query| query);
         let constraint = TableFilter::into_spec(Box::new(popular))
             .constraint(&"1".into())
             .expect("the filter is on");

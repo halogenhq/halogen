@@ -33,27 +33,29 @@ use Halogen\Table\TextColumn;
 
 $order = new Columns(Order::class);
 $customer = new Columns(Customer::class);
-$orders = fn (): Table => Table::make([
-    TextColumn::make($order->number),
-    TextColumn::make($order->shipping_country),
-]);
 
 return [
-    'actions/index/write-an-action-3' => $orders()
+    'actions/index/write-an-action-3' => (function () use ($order): Table {
         // #region actions/index/write-an-action-3
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             MarkAsShipped::class,
             ActionGroup::make([
                 CancelOrder::class, // [!code ++]
                 EditAction::make(),
                 DeleteAction::make(),
             ]),
-        ])
-    // #endregion actions/index/write-an-action-3
-    ,
-    'actions/placing-actions/1' => $orders()
+        ]);
+        // #endregion actions/index/write-an-action-3
+    })(),
+    'actions/placing-actions/1' => (function () use ($order): Table {
         // #region actions/placing-actions/1
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             MarkAsShipped::class,
             ActionGroup::make([
                 ActionGroup::make([
@@ -64,38 +66,47 @@ return [
                 EditAction::make(),
                 DeleteAction::make(),
             ]),
-        ])
-    // #endregion actions/placing-actions/1
-    ,
-    'actions/index/group-trigger' => $orders()
+        ]);
+        // #endregion actions/placing-actions/1
+    })(),
+    'actions/index/group-trigger' => (function () use ($order): Table {
         // #region actions/index/group-trigger
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             ActionGroup::make([DownloadPackingSlip::class, ResendConfirmation::class])
                 ->label('Documents')
                 ->icon(Icon::Files)
                 ->button(),
-        ])
-    // #endregion actions/index/group-trigger
-    ,
-    'actions/index/group-menu' => $orders()
+        ]);
+        // #endregion actions/index/group-trigger
+    })(),
+    'actions/index/group-menu' => (function () use ($order): Table {
         // #region actions/index/group-menu
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             ActionGroup::make([DownloadPackingSlip::class, ResendConfirmation::class])
                 ->dropdownPlacement(DropdownPlacement::BottomStart)
                 ->maxHeight(240),
-        ])
-    // #endregion actions/index/group-menu
-    ,
-    'actions/index/button-group' => $orders()
+        ]);
+        // #endregion actions/index/group-menu
+    })(),
+    'actions/index/button-group' => (function () use ($order): Table {
         // #region actions/index/button-group
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             ActionGroup::make([
                 MarkAsShipped::using(fn (Definition $action) => $action->label('Ship')),
                 ActionGroup::make([DownloadPackingSlip::class, ResendConfirmation::class]),
             ])->buttonGroup(),
-        ])
-    // #endregion actions/index/button-group
-    ,
+        ]);
+        // #endregion actions/index/button-group
+    })(),
     'actions/index/trigger-label' => [
         // #region actions/index/trigger-label
         MarkAsShipped::using(fn (Definition $action) => $action
@@ -126,13 +137,16 @@ return [
             ->iconPosition(IconPosition::After)),
         // #endregion actions/index/trigger-size
     ],
-    'actions/index/labeled-from' => $orders()
+    'actions/index/labeled-from' => (function () use ($order): Table {
         // #region actions/index/labeled-from
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($order->number),
+            TextColumn::make($order->shipping_country),
+        ])->recordActions([
             MarkAsShipped::using(fn (Definition $action) => $action->button()->labeledFrom(ContainerSize::Md)),
-        ])
-    // #endregion actions/index/labeled-from
-    ,
+        ]);
+        // #endregion actions/index/labeled-from
+    })(),
     'actions/index/count-badge' => [
         // #region actions/index/count-badge
         MarkAsShipped::using(fn (Definition $action) => $action->countBadge(new NavigationBadge('Beta', Color::Info))),
@@ -153,9 +167,12 @@ return [
             }),
         // #endregion actions/placing-actions/url-actions-5
     ],
-    'actions/placing-actions/url-actions-1' => Table::make([TextColumn::make($customer->name), TextColumn::make($customer->country)])
+    'actions/placing-actions/url-actions-1' => (function () use ($customer): Table {
         // #region actions/placing-actions/url-actions-1
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($customer->name),
+            TextColumn::make($customer->country),
+        ])->recordActions([
             UrlAction::make('Email')
                 ->icon(Icon::Mail)
                 ->urlUsing(fn (Customer $customer): string => "mailto:{$customer->email}"),
@@ -169,9 +186,9 @@ return [
                 EditAction::make(),
                 DeleteAction::make(),
             ]),
-        ])
-    // #endregion actions/placing-actions/url-actions-1
-    ,
+        ]);
+        // #endregion actions/placing-actions/url-actions-1
+    })(),
     'actions/index/new-tab' => [
         // #region actions/index/new-tab
         UrlAction::make('Track parcel')

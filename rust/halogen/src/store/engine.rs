@@ -70,6 +70,10 @@ impl<R: StoreResource> ResourceEngine for StoreEngine<'_, R> {
             .transpose()
     }
 
+    fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        self.resource.reported_title(record)
+    }
+
     fn viewer(&self) -> &dyn Viewer {
         &self.user
     }

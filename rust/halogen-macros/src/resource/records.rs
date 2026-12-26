@@ -180,6 +180,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             user: &#user,
             record: ResourceModel,
         ) -> ::laravel::Result<()> {
+            let title = reported_title(&::halogen::ErasedRecord::new(slug, &record))?;
             let mut hooks = Delete {
                 slug,
                 user,
@@ -187,7 +188,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 record: ::core::option::Option::Some(record),
                 deleted: ::core::option::Option::None,
             };
-            let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords() };
+            let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title };
             ::halogen::macro_support::delete(deleting, &::halogen::macro_support::Writing::new(user, &[]), &mut hooks).await
         }
     }

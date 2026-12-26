@@ -59,6 +59,7 @@ These methods decide what your team finds in the panel:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Resources](../resources/index.md#registering-the-resource) | `resource` | `Resources` | `resources` | Add the lists of your records. |
+| [Every class of a directory](../panels/index.md#adding-pages-to-a-panel) | | | `discover` | Add the resources, pages and dashboards that a directory holds. |
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configured_resource` | `Resources` | `resources` | Add a resource again with other settings. |
 | [All resources](../resources/listing-records.md#extend-several-lists) | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add a column or an action to every list. |
 | [Pages](../panels/index.md#adding-pages-to-a-panel) | `page` | `Pages` | `pages` | Add a page made of Halogen's components. |
@@ -328,15 +329,15 @@ This returns the first page of the pending orders. To read the next one, send a 
 
 The result also has these methods. Every call asks the policy, follows the form's rules and runs your hooks:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| List | `list` | `List` | Read a page of records, with a search, a sort and filters. |
-| Read | `read` | `Read` | Read one record by its key. |
-| Save | `create`, `update` | `Create`, `Update` | Create or change a record. |
-| Delete | `delete` | `Delete` | Delete a record. |
-| Run | `run` | `Run` | Run an action. |
-| Try | `check_create`, `check_update`, `check_delete`, `check_run` | `CheckCreate`, `CheckUpdate`, `CheckDelete`, `CheckRun` | Tell whether the call would work, without changing anything. |
-| Describe | `schema` | `Schema` | List the fields, filters and actions that this user has. |
+| Option | Method | Does |
+|---|---|---|
+| List | `list` | Read a page of records, with a search, a sort and filters. |
+| Read | `read` | Read one record by its key. |
+| Save | `create`, `update` | Create or change a record. |
+| Delete | `delete` | Delete a record. |
+| Run | `run` | Run an action. |
+| Try | `check_create`, `check_update`, `check_delete`, `check_run` | Tell whether the call would work, without changing anything. |
+| Describe | `schema` | List the fields, filters and actions that this user has. |
 :::
 
 :::go
@@ -344,15 +345,15 @@ This returns the first page of the pending orders. To read the next one, send a 
 
 The result also has these methods. Every call asks the policy, follows the form's rules and runs your hooks:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| List | `list` | `List` | Read a page of records, with a search, a sort and filters. |
-| Read | `read` | `Read` | Read one record by its key. |
-| Save | `create`, `update` | `Create`, `Update` | Create or change a record. |
-| Delete | `delete` | `Delete` | Delete a record. |
-| Run | `run` | `Run` | Run an action. |
-| Try | `check_create`, `check_update`, `check_delete`, `check_run` | `CheckCreate`, `CheckUpdate`, `CheckDelete`, `CheckRun` | Tell whether the call would work, without changing anything. |
-| Describe | `schema` | `Schema` | List the fields, filters and actions that this user has. |
+| Option | Method | Does |
+|---|---|---|
+| List | `List` | Read a page of records, with a search, a sort and filters. |
+| Read | `Read` | Read one record by its key. |
+| Save | `Create`, `Update` | Create or change a record. |
+| Delete | `Delete` | Delete a record. |
+| Run | `Run` | Run an action. |
+| Try | `CheckCreate`, `CheckUpdate`, `CheckDelete`, `CheckRun` | Tell whether the call would work, without changing anything. |
+| Describe | `Schema` | List the fields, filters and actions that this user has. |
 :::
 
 :::php
@@ -382,16 +383,16 @@ To list what the panel checks and ask about one user, use the `PanelAbilities` c
 :::rust
 The panel comes from `halogen::panel::<User>().await?`, as in [knowing which panel is open](../panels/index.md#knowing-which-panel-is-open). It has these methods:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Records | `records` | `Records` | Read and write as one user. |
-| Address | `id`, `path`, `domain` | `Info` | Tell which panel this is and where it answers. |
-| Languages | `locale`, `locales` | `Info` | Read the languages of the panel. |
-| Renderer | `renderer` | `Info` | Read the ID of the package that draws the pages. |
-| Resources | `resources`, `has_resource` | `Info` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
-| Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `Info` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
-| Tenants | `has_tenancy`, `tenant_model` | `Info` | Tell whether the panel has tenants, and of which model. |
-| [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
+| Option | Method | Does |
+|---|---|---|
+| Records | `records` | Read and write as one user. |
+| Address | `id`, `path`, `domain` | Tell which panel this is and where it answers. |
+| Languages | `locale`, `locales` | Read the languages of the panel. |
+| Renderer | `renderer` | Read the ID of the package that draws the pages. |
+| Resources | `resources`, `has_resource` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
+| Plugins | `plugin_ids`, `has_plugin` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
+| Tenants | `has_tenancy`, `tenant_model` | Tell whether the panel has tenants, and of which model. |
+| [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | List what the panel checks, and ask about one user. |
 
 To check that a panel starts, use `assert_panel_boots` [in a test](../testing/index.md#starting-the-panel).
 :::
@@ -399,16 +400,16 @@ To check that a panel starts, use `assert_panel_boots` [in a test](../testing/in
 :::go
 You may call these methods on the panel you created:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Records | `records` | `Records` | Read and write as one user. |
-| Name | `id` | `ID` | Read the ID of the panel. |
-| Description | `path`, `domain` and others | `Info` | Read its address, languages, renderer, resources, plugins and tenant model. |
-| Plugins | `plugin_ids`, `has_plugin` | `PluginIDs`, `HasPlugin` | List the IDs of its plugins, or look for one by its type, as in `HasPlugin[*plugins.StockAlerts]()`. |
-| [Tenants](../users/tenancy.md#working-outside-a-request) | A filter of your own | `InTenant` | Work in one store outside a request. |
-| [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
-| [Check](../testing/index.md#starting-the-panel) | `assert_panel_boots` | `Check` | Return the errors that would stop the panel from starting. |
-| [Cleanup](../production/queues-and-files.md#schedule-halogenprune) | `halogen:prune` | `Prune` | Delete old files and rows of this panel. |
+| Option | Method | Does |
+|---|---|---|
+| Records | `Records` | Read and write as one user. |
+| Name | `ID` | Read the ID of the panel. |
+| Description | `Info` | Read its address, languages, renderer, resources, plugins and tenant model. |
+| Plugins | `PluginIDs`, `HasPlugin` | List the IDs of its plugins, or look for one by its type, as in `HasPlugin[*plugins.StockAlerts]()`. |
+| [Tenants](../users/tenancy.md#working-outside-a-request) | `InTenant` | Work in one store outside a request. |
+| [Permissions](../users/authorization.md#listing-the-names) | `Abilities`, `Allows` | List what the panel checks, and ask about one user. |
+| [Check](../testing/index.md#starting-the-panel) | `Check` | Return the errors that would stop the panel from starting. |
+| [Cleanup](../production/queues-and-files.md#schedule-halogenprune) | `Prune` | Delete old files and rows of this panel. |
 
 The value that `Info` returns also has `HasTenancy`, and finds a resource by its slug with `HasResource` and a plugin by its ID with `HasPlugin`. To compare the panel with your database, run [`halogen:doctor`](commands.md#halogendoctor). Laravel calls the panel's `Register` method itself when your application starts.
 :::

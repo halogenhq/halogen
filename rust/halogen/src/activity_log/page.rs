@@ -12,13 +12,14 @@ use serde_json::Value;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
 use crate::form::OPTIONS_LIMIT;
+use crate::i18n::upper_first;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
 use crate::table::{
-    Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TableSpec,
-    TextColumn,
+    Constraint, DateFilter, FilterValue, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource,
+    TableSpec, TernaryFilter, TextColumn,
 };
 use crate::tenancy::route_params_in;
 use crate::{Admin, PanelId, PanelUser, Resource};
@@ -42,6 +43,8 @@ pub enum ActivityReach {
 
 const CHUNK: u64 = 100;
 
+const LOGINS: [&str; 2] = ["logged_in", "logged_out"];
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct ActivityRow {
     id: String,
@@ -49,7 +52,9 @@ pub(crate) struct ActivityRow {
     actor: Option<String>,
     user_id: Option<String>,
     resource: Option<String>,
-    resource_label: Option<String>,
+    // The record's title, or its key, or else the resource or the page that the entry is about.
+    record: Option<String>,
+    record_kind: Option<String>,
     record_key: Option<String>,
     event: String,
     label: String,
@@ -62,10 +67,12 @@ impl ActivityRow {
     const actor: RowField<Self, Option<String>> = RowField::new("actor");
     const user_id: RowField<Self, Option<String>> = RowField::new("user_id");
     const resource: RowField<Self, Option<String>> = RowField::new("resource");
-    const resource_label: RowField<Self, Option<String>> = RowField::new("resource_label");
+    const record: RowField<Self, Option<String>> = RowField::new("record");
+    const record_kind: RowField<Self, Option<String>> = RowField::new("record_kind");
     const record_key: RowField<Self, Option<String>> = RowField::new("record_key");
     const event: RowField<Self, String> = RowField::new("event");
     const label: RowField<Self, String> = RowField::new("label");
+    const logins: RowField<Self, bool> = RowField::new("logins");
 }
 
 impl Row for ActivityRow {
@@ -163,7 +170,13 @@ fn actor_option<U: PanelUser>(panel: &AnyPanel<U>, actor: &U) -> laravel::Result
     Ok(schema::SelectOption::new(super::key_text(&shown.id), shown.name))
 }
 
-pub(crate) async fn table<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<TableSpec> {
+// `record_key` is the key that the query filters by, as a record's timeline links here, which the table then offers as
+// its one choice.
+pub(crate) async fn table<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    record_key: Option<&str>,
+) -> laravel::Result<TableSpec> {
     let resources = listed(panel, user).await?;
     let pages = listed_pages(panel, user).await?;
     let mut events: Vec<(String, String)> = WRITES
@@ -195,15 +208,21 @@ pub(crate) async fn table<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> larave
     let trans = |key: &str| panel.trans(key, &[]);
     Ok(Table::new()
         .columns((
+            TextColumn::new(ActivityRow::label)
+                .label(trans("activity.column.event"))
+                .card_title(),
+            TextColumn::new(ActivityRow::record)
+                .label(trans("activity.column.record"))
+                .description(ActivityRow::record_kind)
+                .searchable()
+                .card_description(),
+            TextColumn::new(ActivityRow::actor)
+                .label(trans("activity.column.actor"))
+                .card_meta(),
             TextColumn::new(ActivityRow::created_at)
                 .label(trans("activity.column.time"))
-                .since(),
-            TextColumn::new(ActivityRow::actor).label(trans("activity.column.actor")),
-            TextColumn::new(ActivityRow::label).label(trans("activity.column.event")),
-            TextColumn::new(ActivityRow::resource_label).label(trans("activity.column.resource")),
-            TextColumn::new(ActivityRow::record_key)
-                .label(trans("activity.column.record"))
-                .searchable(),
+                .since()
+                .card_meta(),
         ))
         .filters((
             SelectFilter::new(ActivityRow::user_id)
@@ -226,8 +245,18 @@ pub(crate) async fn table<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> larave
                 .label(trans("activity.column.event"))
                 .options(events)
                 .multiple(),
+            TernaryFilter::new(ActivityRow::logins)
+                .label(trans("activity.logins.label"))
+                .true_label(trans("activity.logins.only"))
+                .false_label(trans("activity.logins.hidden"))
+                .default(false),
             DateFilter::new(ActivityRow::created_at).label(trans("activity.column.time")),
         ))
+        .filters(Vec::from_iter(record_key.map(|key| {
+            SelectFilter::new(ActivityRow::record_key)
+                .label(trans("activity.column.record"))
+                .options([(key.to_owned(), key.to_owned())])
+        })))
         .search_placeholder(panel.trans("activity.search", &[]))
         .empty_state_heading(panel.trans("activity.empty", &[]))
         .paginated([25, 50, 100])
@@ -308,7 +337,7 @@ impl<U: PanelUser> ActivityUrl<U> {
         }
         if let Some((slug, key)) = &self.record {
             pairs.push(format!("filter[resource][]={}", key_segment(slug)));
-            pairs.push(format!("search={}", key_segment(key)));
+            pairs.push(format!("filter[record_key]={}", key_segment(key)));
         }
         Ok(pairs.join("&"))
     }
@@ -355,7 +384,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
 
     const SORTABLE: &'static [&'static str] = &["id"];
     const SEARCHABLE: bool = true;
-    const FILTERABLE: &'static [&'static str] = &["user_id", "resource", "event", "created_at"];
+    const FILTERABLE: &'static [&'static str] = &["user_id", "resource", "event", "logins", "created_at", "record_key"];
 
     async fn records(&self, asked: &SourceQuery, user: &U) -> laravel::Result<SourcePage<ActivityRow>> {
         let resources = listed(&self.panel, user).await?;
@@ -368,15 +397,16 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 .chain(pages.iter().map(|page| page.slug().to_owned()))
                 .collect(),
             without_record: true,
-            record_key: asked.search.clone(),
+            search: asked.search.clone(),
             limit: CHUNK,
             ..ActivityQuery::default()
         };
-        let table = table(&self.panel, user).await?;
+        let record_key = asked.filters.get("record_key").and_then(FilterValue::as_str);
+        let table = table(&self.panel, user, record_key).await?;
         for constraint in table.constraints(None, &asked.filters) {
             narrow(&mut query, constraint);
         }
-        if query.record_key.is_some() {
+        if query.record_key.is_some() || query.search.is_some() {
             query.without_record = false;
         }
         if !query.actors.is_empty() {
@@ -439,10 +469,6 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     }
                     _ => None,
                 };
-                if skipped < asked.offset() {
-                    skipped += 1;
-                    continue;
-                }
                 if let Some(slug) = &place
                     && !narrowings.contains_key(slug)
                 {
@@ -454,11 +480,22 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     narrowings.extend(narrowing.map(|narrowing| (slug.clone(), narrowing)));
                 }
                 let narrowing = place.and_then(|slug| narrowings.get(&slug));
+                let title = narrowing
+                    .filter(|narrowing| narrowing.shows_titles())
+                    .and(entry.record_title.take());
+                // The store finds a title that the viewer may not see, which a match would tell them.
+                if asked.search.is_some() && title.is_none() && entry.record_key != asked.search {
+                    continue;
+                }
+                if skipped < asked.offset() {
+                    skipped += 1;
+                    continue;
+                }
                 let opened = match &reach {
                     Some(ActivityReach::Viewable { pages, .. }) => pages.as_slice(),
                     _ => &[],
                 };
-                rows.push(row(&self.panel, entry, narrowing, opened, url)?);
+                rows.push(row(&self.panel, entry, title, narrowing, opened, url)?);
                 if rows.len() as u64 >= asked.per_page {
                     return Ok(SourcePage { rows, total: None });
                 }
@@ -503,13 +540,28 @@ fn narrow(query: &mut ActivityQuery, constraint: Constraint) {
     };
     match column {
         "user_id" => query.actors = texts(values),
-        "event" => query.events = texts(values),
+        "event" => keep_events(query, &texts(values)),
+        "logins" if values == [Value::Bool(true)] => keep_events(query, &LOGINS.map(str::to_owned)),
+        "logins" => query.without_events = LOGINS.map(str::to_owned).into(),
+        "record_key" => query.record_key = texts(values).pop(),
         "resource" => {
             let chosen = texts(values);
             query.resources.retain(|slug| chosen.contains(slug));
             query.without_record = false;
         }
         _ => {}
+    }
+}
+
+fn keep_events(query: &mut ActivityQuery, events: &[String]) {
+    if query.events.is_empty() {
+        query.events = events.to_vec();
+        return;
+    }
+    query.events.retain(|event| events.contains(event));
+    if query.events.is_empty() {
+        query.resources.clear();
+        query.without_record = false;
     }
 }
 
@@ -557,18 +609,25 @@ async fn reach<U: PanelUser>(
 fn row<U: PanelUser>(
     panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
+    title: Option<String>,
     narrowing: Option<&Narrowing>,
     opened: &[String],
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
     let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
+    let kind = entry.resource_label.as_deref().map(upper_first);
+    let (record, record_kind) = match title.or_else(|| entry.record_key.clone()) {
+        Some(record) => (Some(record), kind),
+        None => (kind, None),
+    };
     Ok(ActivityRow {
         id: entry.id.clone(),
         created_at: entry.created_at.clone(),
         actor: timeline::actor_name(panel, &entry),
         user_id: entry.actor.as_ref().map(|actor| super::key_text(&actor.id)),
         resource: entry.resource.clone(),
-        resource_label: entry.resource_label.clone(),
+        record,
+        record_kind,
         record_key: entry.record_key.clone(),
         event: entry.event.clone(),
         label: match entry.batch_size {
@@ -594,6 +653,7 @@ mod tests {
             origin: crate::events::Origin::Panel,
             resource: Some("posts".into()),
             record_key: Some("7".into()),
+            record_title: None,
             event: "deleted".into(),
             batch: None,
             batch_size: None,
@@ -659,7 +719,10 @@ mod tests {
         let url = ActivityUrl::new().actor(&Member("01J9 Z")).actor(&Member("7"));
         assert_eq!(url.query().unwrap(), "filter[user_id][]=01J9%20Z&filter[user_id][]=7");
         let url = ActivityUrl::<Member>::new().record("posts", "a b/c");
-        assert_eq!(url.query().unwrap(), "filter[resource][]=posts&search=a%20b%2Fc");
+        assert_eq!(
+            url.query().unwrap(),
+            "filter[resource][]=posts&filter[record_key]=a%20b%2Fc"
+        );
         assert_eq!(ActivityUrl::<Member>::new().query().unwrap(), "");
     }
 
@@ -681,11 +744,35 @@ mod tests {
                 json!("2026-12-08T00:00:00Z"),
             ),
         );
+        narrow(&mut query, Constraint::Equals("logins", json!(false)));
+        narrow(&mut query, Constraint::Equals("record_key", json!("42")));
+        assert_eq!(query.without_events, LOGINS);
+        assert_eq!(query.record_key.as_deref(), Some("42"));
         assert_eq!(query.resources, ["posts"]);
         assert!(!query.without_record);
         assert_eq!(query.actors, ["7"]);
         assert_eq!(query.events, ["publish"]);
         assert_eq!(query.from.as_deref(), Some("2026-12-01T00:00:00Z"));
         assert_eq!(query.until.as_deref(), Some("2026-12-08T00:00:00Z"));
+    }
+
+    #[test]
+    fn the_logins_alone_are_no_other_events() {
+        let every = || ActivityQuery {
+            resources: vec!["posts".into()],
+            without_record: true,
+            ..ActivityQuery::default()
+        };
+        let mut query = every();
+        narrow(&mut query, Constraint::Equals("logins", json!(true)));
+        assert_eq!(query.events, LOGINS);
+        for event in ["logged_out", "publish"] {
+            let mut query = every();
+            narrow(&mut query, Constraint::In("event", vec![json!(event)]));
+            narrow(&mut query, Constraint::Equals("logins", json!(true)));
+            let is_login = event == "logged_out";
+            assert_eq!(query.events, if is_login { vec![event] } else { Vec::new() });
+            assert_eq!(query.without_record, is_login);
+        }
     }
 }

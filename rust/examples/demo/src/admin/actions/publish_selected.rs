@@ -4,7 +4,6 @@ use laravel::lang;
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 
-use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes the selected posts at once, at most ten times a minute, as the editor saw them in the
@@ -16,7 +15,9 @@ use crate::models::{Post, PostPolicy, Stage, User};
 #[derive(Action)]
 pub struct PublishSelected;
 
-impl BulkAction<PostResource> for PublishSelected {
+impl BulkAction for PublishSelected {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {

@@ -42,7 +42,7 @@ Run `laravel migrate` and pass the model to the panel's `screens` method:
 laravel halogen:install --assistant
 ```
 
-Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass a store with the name of the table to the panel's `Screens` method, as the first example does. This is the migration:
+Run `laravel migrate`, then pass a store with the name of the table to the panel's `Screens` method, as the first example does. This is the migration:
 ::::
 
 ::include[../../rust/examples/shop/src/models/screen.rs#integrations/screens/model]{meta='title="src/models/screen.rs"'}
@@ -129,7 +129,7 @@ The assistant can use only the resources and fields you [opened to AI](resource-
 
 Read this section only if you want to know why the assistant couldn't build a screen. The model calls a tool named `show-screen` with a `title`, an optional `description` and a list of `parts`. Each part has a `type`: `table`, `stats`, `chart`, `record`, `widget` or `text`. It may also have a `heading` and a `width` of `full`, `half` or `third`.
 
-A part names its `resource`, and the tab or [lens](../resources/lenses.md) in `read`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. These limits apply:
+A part names its `resource`, and may name one of its tabs in `tab` or one of its [lenses](../resources/lenses.md) in `lens`, but not both. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. These limits apply:
 
 | Value | Longest |
 |---|---|

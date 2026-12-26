@@ -1,15 +1,7 @@
-import { directionOf, placeOf, translator, type Auth, type Panel, type Place, type Translator } from '@halogenhq/core';
+import { localeOf, placeOf, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { createContext, use, useMemo, type Context, type ReactNode } from 'react';
 import { useKept } from '@/hooks/use-kept';
-
-export type Locale = {
-    t: Translator;
-    language: string;
-    timeZone: string;
-    formattingLocale: string;
-    direction: 'ltr' | 'rtl';
-};
 
 export const PanelContext = createContext<Panel | null>(null);
 export const AuthContext = createContext<Auth | null>(null);
@@ -39,12 +31,12 @@ export function PanelProvider({ children }: { children: ReactNode }) {
 export function useLocaleOf(panel: Panel): Locale {
     const locale = panel?.locale;
     const catalogUrl = panel?.catalogUrl;
-    const timeZone = panel?.timezone;
+    const timezone = panel?.timezone;
     const formattingLocale = panel?.formattingLocale;
-    return useMemo(() => {
-        const t = translator({ panel: { locale, catalogUrl } });
-        return { t, language: locale, timeZone, formattingLocale, direction: directionOf(t) };
-    }, [locale, timeZone, formattingLocale, catalogUrl]);
+    return useMemo(
+        () => localeOf({ locale, catalogUrl, timezone, formattingLocale }),
+        [locale, catalogUrl, timezone, formattingLocale],
+    );
 }
 
 export function usePanel(): Panel {

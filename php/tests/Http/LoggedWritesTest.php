@@ -82,15 +82,6 @@ function reworked(?Closure $save = null, ?Closure $delete = null, ?Closure $butt
     app()->instance(CourseResource::class, $resource);
 }
 
-/** @return list<array{string, array<string, array{mixed, mixed}>}> The event of each entry, with what each field held and holds. */
-function loggedChanges(): array
-{
-    return array_values(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [
-        $entry->event,
-        array_column(array_map(fn (array $change): array => [$change['field'], [$change['old'], $change['new']]], $entry->changes), 1, 0),
-    ])->all());
-}
-
 it('logs a save of the host\'s once, with what the database holds after it', function (Closure $save) {
     $course = course(academy());
     reworked($save);

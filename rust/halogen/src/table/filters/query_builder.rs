@@ -272,7 +272,8 @@ impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a query builder's constraint for `{M}`",
     label = "this constraint isn't bound to a column of `{M}`",
-    note = "a query builder's constraints take its table's model's columns, as in `TextConstraint::new(Post::title)` in a `Table<Post>`"
+    note = "a query builder's constraints take its table's model's columns, as in `TextConstraint::new(Post::title)` \
+            in a `Table<Post>`"
 )]
 pub trait BuilderConstraint<M>: Send + Sync + 'static {
     /// The constraint without its model, as the panel reads it.
@@ -1061,7 +1062,9 @@ impl<M: 'static> BuilderConstraint<M> for RelationshipConstraint<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of query builder constraints for this model",
     label = "expected a tuple, array or `Vec` of constraints bound to this table's model",
-    note = "write the constraints as a tuple to mix types: `(TextConstraint::new(Post::title), DateConstraint::new(Post::created_at))`",
+    note = "write the constraints as a tuple to mix types: `(TextConstraint::new(Post::title), \
+            DateConstraint::new(Post::created_at))`",
+    note = "for one constraint, write `[constraint]`",
     note = "a tuple holds up to 16 constraints: call `.constraints(..)` again with the rest"
 )]
 pub trait IntoConstraints<M> {

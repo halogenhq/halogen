@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The props that each visit computes for a hook above a page's content come with the page, for that page's record: a post's edit page has those of the banner that lists its old links, and the list of posts, whose hook is another page's, computes none. Those of any other hook load once the page asks for them.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "pageHookProps": { "0": { "postPath": "/read/", "oldLinks": "$any", "$etc": true } },
+                    "renderHookProps": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "pageHookProps": {}, "renderHookProps": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/edit",
+                "partial": { "component": "Halogen/Resources/Edit", "only": ["renderHookProps"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "renderHookProps": { "1": { "count": "$any", "$etc": true } }, "pageHookProps": "$absent", "$etc": true }
+            }
+        }
+    ]
+}

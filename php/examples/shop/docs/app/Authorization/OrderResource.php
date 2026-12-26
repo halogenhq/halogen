@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -44,6 +42,7 @@ final class OrderResource extends Resource
     }
 
     // #region users-and-access/authorization/field-authorization-4
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return [...$attributes, 'placed_at' => now()];

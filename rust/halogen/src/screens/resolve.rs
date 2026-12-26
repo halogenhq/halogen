@@ -198,7 +198,8 @@ async fn stat<U: PanelUser>(
         split,
     };
     let query = ListQuery {
-        read: stat.read.clone(),
+        tab: stat.tab.clone(),
+        lens: stat.lens.clone(),
         search: stat.search.clone(),
         filters: stat.filters.clone(),
         ..ListQuery::default()
@@ -260,7 +261,8 @@ async fn chart<U: PanelUser>(
         split,
     };
     let query = ListQuery {
-        read: chart.read.clone(),
+        tab: chart.tab.clone(),
+        lens: chart.lens.clone(),
         search: chart.search.clone(),
         filters: chart.filters.clone(),
         ..ListQuery::default()
@@ -358,7 +360,8 @@ async fn table<U: PanelUser>(
         }
     };
     let request = ListQuery {
-        read: part.read.clone(),
+        tab: part.tab.clone(),
+        lens: part.lens.clone(),
         search: part.search.clone(),
         filters: part.filters.clone(),
         sort: part.sort.clone(),
@@ -395,7 +398,7 @@ async fn table<U: PanelUser>(
     let shown = lens.as_ref().unwrap_or(&resource);
     // A page size that the list doesn't offer takes the nearest that it does, as the HTTP API's.
     let per_page = part.per_page.map(|asked| page_size(&schema, Some(u64::from(asked))));
-    let own = own_query(part, lens.is_some(), per_page);
+    let own = own_query(part, per_page);
     let defaults = TableDefaults::of_screen(shown.identity().model(), part.columns.clone());
     let page = table_page(toolbox.panel, toolbox.user, &**shown, defaults, &over(&own, query)).await?;
     let count = page
@@ -423,11 +426,11 @@ async fn table<U: PanelUser>(
     }))
 }
 
-// The part's query as a list's query string. A lens is a list of its own, which `read` names in place of a tab.
-fn own_query(part: &ScreenTable, is_lens: bool, per_page: Option<u64>) -> String {
+// The part's query as its list's query string, whose address names a lens.
+fn own_query(part: &ScreenTable, per_page: Option<u64>) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     let pairs = [
-        ("tab", part.read.as_ref().filter(|_| !is_lens)),
+        ("tab", part.tab.as_ref()),
         ("search", part.search.as_ref()),
         ("sort", part.sort.as_ref()),
         ("group", part.group.as_ref()),
@@ -698,7 +701,7 @@ mod tests {
 
     fn part() -> ScreenTable {
         serde_json::from_value(json!({
-            "resource": "posts", "read": "needs_review", "search": "rust", "sort": "-submitted_at",
+            "resource": "posts", "tab": "needs_review", "search": "rust", "sort": "-submitted_at",
             "per_page": 10, "filters": { "stage": ["draft", "review"] }, "columns": ["title", "stage"]
         }))
         .unwrap()
@@ -707,15 +710,14 @@ mod tests {
     #[test]
     fn a_table_part_reads_as_its_lists_query_string() {
         assert_eq!(
-            own_query(&part(), false, Some(10)),
+            own_query(&part(), Some(10)),
             "tab=needs_review&search=rust&sort=-submitted_at&per_page=10&filter%5Bstage%5D%5B%5D=draft&filter%5Bstage%5D%5B%5D=review"
         );
-        assert!(!own_query(&part(), true, Some(10)).contains("tab="));
     }
 
     #[test]
     fn what_the_viewer_asks_takes_the_place_of_the_parts_own() {
-        let own = own_query(&part(), false, Some(10));
+        let own = own_query(&part(), Some(10));
         let paged = over(&own, "page=2&sort=title");
         assert!(paged.contains("tab=needs_review") && paged.contains("filter%5Bstage%5D"));
         assert!(paged.ends_with("page=2&sort=title") && !paged.contains("submitted_at"));

@@ -196,7 +196,7 @@ mod tests {
         let table: syn::ImplItemFn = syn::parse_quote!(
             fn table(table: Table<Post>) -> Table<Post> {
                 table.default_sort_by([
-                    Sort::named("busiest", SortDirection::Desc).query_with(|query: Builder<Post>, direction| {
+                    Sort::named("busiest", SortDirection::Desc).order_with(|query: Builder<Post>, direction| {
                         query.order_by(expr(Post::comments.count()).order(direction))
                     }),
                     Sort::new(Post::title, SortDirection::Asc),

@@ -150,12 +150,14 @@
         {#if addable.length > 0}
             <AddFilterMenu bind:this={addMenu} filters={addable} movesFocus={(filter) => !isOnOff(filter)} onAdd={add}>
                 {#snippet trigger({ props, children })}
-                    <Button class="text-muted-foreground" variant="ghost" size="xs" {...props}>
+                    <Button class="text-muted-foreground pointer-coarse:h-9" variant="ghost" size="xs" {...props}>
                         {@render children()}
                     </Button>
                 {/snippet}
             </AddFilterMenu>
         {/if}
-        <Button class="h-6 px-1" variant="link" size="sm" onclick={onReset}>{t('table.filters.reset')}</Button>
+        <Button class="h-6 px-1 pointer-coarse:h-9" variant="link" size="sm" onclick={onReset}>
+            {t('table.filters.reset')}
+        </Button>
     </FilterChips>
 {/if}

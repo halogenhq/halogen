@@ -52,7 +52,7 @@ async function load(modules: AssetModule[]) {
 
 describe("a plugin's component that ships for this renderer and as a custom element", () => {
     it('draws the component of its module for the renderer, and leaves its element unloaded', async () => {
-        const error = vi.spyOn(console, 'error');
+        const error = vi.spyOn(window, 'reportError');
         const registry = await load([component]);
 
         expect(screen.getByText('Four of five').tagName).toBe('P');
@@ -68,17 +68,18 @@ describe("a plugin's component that ships for this renderer and as a custom elem
     });
 
     it('fails to register the second of both kinds, which is why the panel never sends both', async () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
         await load([component, element]);
 
         // The test's module loader wraps what the module threw.
         expect(error).toHaveBeenCalledWith(
-            'halogen: an asset module failed to load:',
-            element.url,
             expect.objectContaining({
-                cause: new Error(
-                    'Another module already registered AcmeRating. Remove the duplicate registration or rename it.',
-                ),
+                message: `halogen: an asset module failed to load: ${element.url}`,
+                cause: expect.objectContaining({
+                    cause: new Error(
+                        'Another module already registered AcmeRating. Remove the duplicate registration or rename it.',
+                    ),
+                }),
             }),
         );
         error.mockRestore();

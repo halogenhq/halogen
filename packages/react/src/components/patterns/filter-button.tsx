@@ -60,13 +60,16 @@ export function FilterChips({
 }) {
     const t = useTranslator();
     const list = (
-        <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
+        <ul
+            className="flex min-w-0 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-2"
+            aria-label={t('table.filters.label')}
+        >
             {chips.map((chip) => (
                 <li
                     key={chip.key}
                     className={cn(
                         badgeVariants({ variant: 'outline' }),
-                        'relative h-6 max-w-full justify-start pe-0.5',
+                        'relative h-6 max-w-full justify-start overflow-visible pe-0.5 pointer-coarse:h-9',
                         chip.className,
                     )}
                 >

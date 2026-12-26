@@ -5,13 +5,14 @@ pub mod return_feedback_action {
     use halogen::{Action, ActionDefinition, ActionResult, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct MarkAsShipped;
 
-    impl Action<OrderResource> for MarkAsShipped {
+    impl Action for MarkAsShipped {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -54,10 +55,10 @@ pub mod send_feedback_hook_handler {
     #[halogen::resource(model = Product, policy = ProductPolicy)]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name),))
+            form.components([TextInput::new(Product::name)])
         }
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
         async fn after_save(
             product: &Product,

@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
@@ -90,6 +91,8 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 // Input is a form field that writes its column from the request's value
 // under the column's name.
 type Input struct {
+	// Site is where the host declares the field.
+	Site  callsite.Site
 	Field Field
 	// Choice is whether the field chooses among options, whose values are text.
 	Choice bool
@@ -566,7 +569,7 @@ type Table struct {
 	RecordColorModel reflect.Type
 	// RecordURL, when set, gives each record the URL that its row links to
 	// in place of the record's page, or "" for a row that isn't a link.
-	RecordURL func(record any) string
+	RecordURL func(ctx context.Context, record any) (string, error)
 	// ReadOnlyFor, when set, is the ability that makes the table read-only
 	// for the user on ctx: it offers them no action and no selection, and
 	// the panel refuses their runs of its actions.
@@ -577,7 +580,7 @@ type Table struct {
 	// SearchQuery, when set, narrows the list's query to what ?search=
 	// finds, in place of the searchable columns, for the request on ctx, and
 	// its Callback the model and the user that it takes.
-	SearchQuery *Narrowing
+	SearchQuery *ValuedNarrowing[string]
 	// NamedSorts order the list by the name that ?sort= or the default sort
 	// names, through their functions over its query.
 	NamedSorts map[string]NamedSort
@@ -977,13 +980,6 @@ func (m SelectModals) Any() bool {
 	return m != SelectModals{}
 }
 
-// Narrowing is a function of the host's over the list's query, of Callback's
-// model, for the request on ctx, with what it takes beside it.
-type Narrowing struct {
-	Callback Callback
-	Narrow   func(ctx context.Context, query rows.Rows, value string) rows.Rows
-}
-
 // NamedSort is a sort that no column holds, which Order gives the list's
 // query, of Callback's model, in a direction.
 type NamedSort struct {
@@ -996,7 +992,7 @@ type NamedSort struct {
 // icon.
 type Cell struct {
 	Name    string
-	State   func(ctx context.Context, record any) *schema.CellState
+	State   func(ctx context.Context, record any) (*schema.CellState, error)
 	HasIcon bool
 }
 
@@ -1028,8 +1024,11 @@ type Editable struct {
 	InfiniteScroll bool
 	Choice         bool
 	Options        []string
-	Clears         bool
-	Disabled       func(record any) bool
+	// DisabledOptions, when set, returns the options that the user on ctx
+	// may not choose.
+	DisabledOptions func(ctx context.Context) []string
+	Clears          bool
+	Disabled        func(record any) bool
 	// End is the column that a move on the calendar writes beside this one,
 	// "" for none.
 	End string

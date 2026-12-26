@@ -47,6 +47,7 @@
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
+    import { provideHostForm } from '@/lib/use-form-context';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
     import { useUnsavedChanges } from '@/lib/use-unsaved-changes.svelte';
     import FooterAction from './footer-action.svelte';
@@ -108,6 +109,7 @@
         },
         live: { url: `${url}/form-state` },
     }));
+    provideHostForm(store);
     const processing = useFormSelector(store, (form) => form.processing);
     const busy = useFormSelector(store, (form) => form.processing || form.validating);
     const isDirty = useFormSelector(store, (form) => form.isDirty);

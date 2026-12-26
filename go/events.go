@@ -100,6 +100,9 @@ type RecordCreated struct {
 	Resource string
 	// Key is the record's ID.
 	Key any
+	// Title is the record's title, or "" when its resource gives none, or one
+	// that the record's JSON leaves out.
+	Title string
 	// Actor is the ID of the user who wrote it, as auth.ID gives it.
 	Actor string
 	// Origin is where the write comes from.
@@ -114,6 +117,7 @@ type RecordUpdated struct {
 	Panel    string
 	Resource string
 	Key      any
+	Title    string
 	Actor    string
 	Origin   Origin
 	// Changes is the form's fields whose values the save changed.
@@ -126,6 +130,7 @@ type RecordDeleted struct {
 	Panel    string
 	Resource string
 	Key      any
+	Title    string
 	Actor    string
 	Origin   Origin
 }
@@ -141,6 +146,7 @@ type FilesNotDeleted struct {
 	Panel    string
 	Resource string
 	Key      any
+	Title    string
 	Actor    string
 	Origin   Origin
 }

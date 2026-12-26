@@ -17,7 +17,7 @@ func PendingOrders(ctx context.Context, panel *halogen.Panel[models.User], user 
 	if err != nil {
 		return nil, err
 	}
-	page, err := orders.List(ctx, halogen.ListQuery{Read: "pending"})
+	page, err := orders.List(ctx, halogen.ListQuery{Tab: "pending"})
 	if err != nil {
 		return nil, err
 	}

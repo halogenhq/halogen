@@ -60,7 +60,7 @@ func TestATableSortsByItsDefaultLevelsInTurn(t *testing.T) {
 	_, err = table.New(table.NewTextColumn(&p.Name)).
 		DefaultSortBy(table.NewSort(&p.Stock, table.SortDirectionAsc), table.NewSort(&elsewhere.Price, table.SortDirectionAsc)).
 		BindTable(probe, "")
-	if err == nil || !strings.Contains(err.Error(), "level 2") {
+	if err == nil || !strings.Contains(err.Error(), "table/table_test.go:61: the table's default sort: ") {
 		t.Errorf("a level outside the probe fails with %v", err)
 	}
 }

@@ -59,19 +59,33 @@ pub mod group_alignment {
 }
 
 pub mod heading {
-    use crate::models::*;
-    use halogen::table::*;
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        //#region tables/layout/heading
-        table
-            .heading("Stock count")
-            .description("Compare each shelf with these numbers.")
-            .columns((
-                TextColumn::new(Product::name),
-                TextColumn::new(Product::stock),
-            ))
-        //#endregion tables/layout/heading
+    //#region tables/layout/heading
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required()])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table
+                .heading("Stock count")
+                .description("Compare each shelf with these numbers.")
+                .columns((
+                    TextColumn::new(Product::name),
+                    TextColumn::new(Product::stock),
+                ))
+        }
     }
+    //#endregion tables/layout/heading
 }
 
 pub mod striped {
@@ -160,7 +174,7 @@ pub mod record_url {
     fn table(table: Table<Product>) -> Table<Product> {
         //#region tables/layout/record-url
         table
-            .columns((TextColumn::new(Product::name),))
+            .columns([TextColumn::new(Product::name)])
             .record_url_with(|product: &Product| {
                 (product.status == ProductStatus::Active)
                     .then(|| format!("/products/{}", product.slug))
@@ -175,7 +189,7 @@ pub mod without_record_url {
     fn table(table: Table<Product>) -> Table<Product> {
         //#region tables/layout/without-record-url
         table
-            .columns((TextColumn::new(Product::name),))
+            .columns([TextColumn::new(Product::name)])
             .without_record_url()
         //#endregion tables/layout/without-record-url
     }
@@ -226,7 +240,7 @@ pub mod expand {
             ))
             .expand(
                 Infolist::new()
-                    .components((TextEntry::new(Order::notes).label("Delivery note"),)),
+                    .components([TextEntry::new(Order::notes).label("Delivery note")]),
             )
             .expand_single()
             .record_click(RecordClick::Expand)
@@ -255,13 +269,13 @@ pub mod split {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         //#region tables/layout/split
-        table.columns_layout((Split::new((
+        table.columns_layout([Split::new((
             TextColumn::new(Product::name)
                 .weight(FontWeight::SemiBold)
                 .grow(),
             TextColumn::new(Product::price).money("USD"),
         ))
-        .from(ContainerSize::Xs),))
+        .from(ContainerSize::Xs)])
         //#endregion tables/layout/split
     }
 }
@@ -271,7 +285,7 @@ pub mod stack {
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
         //#region tables/layout/stack
-        table.columns_layout((Split::new((
+        table.columns_layout([Split::new((
             Stack::new((
                 TextColumn::new(Product::name).weight(FontWeight::SemiBold),
                 TextColumn::new(Product::sku).label("SKU"),
@@ -281,7 +295,7 @@ pub mod stack {
                 TextColumn::new(Product::stock).suffix(" units"),
             ))
             .alignment(Alignment::End),
-        )),))
+        ))])
         //#endregion tables/layout/stack
     }
 }
@@ -362,12 +376,12 @@ pub mod make_table_read_only {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
             table
-                .columns((TextColumn::new(Product::name).searchable(),))
+                .columns([TextColumn::new(Product::name).searchable()])
                 .read_only_for(CatalogPolicy::reads_only)
         }
     }

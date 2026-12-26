@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Action\Input;
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
@@ -50,7 +53,7 @@ abstract class RecordPage
     /** The page's place under the record's. */
     public function slug(): string
     {
-        return $this->name()->id();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->id();
     }
 
     public function title(): string
@@ -60,7 +63,7 @@ abstract class RecordPage
 
     public function navigationIcon(): Icon|CustomIcon|null
     {
-        return null;
+        return ClassAttributes::of($this, Navigation::class)?->icon;
     }
 
     /**

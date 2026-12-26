@@ -137,9 +137,10 @@ You may load data that depends on the user or the page in a function, using :rus
 
 :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] takes an ability of a policy. If the user doesn't have it, Halogen doesn't call the function, and the browser receives nothing about the component. Without it, every user of the panel gets the data that your function returns.
 
-The page doesn't wait for your function. The browser asks for the data when the component comes into view, so a slow query doesn't delay the page. Around the heading of a page, the browser asks at once, and shows a gray box in place of the header until the data arrives.
+When your function runs depends on the place:
 
-The browser asks once for all components. Halogen then runs the function of every component that the user may see on this resource, even one that isn't on the current page. The browser waits for all of them, so keep each query fast.
+- **At `contentBefore`, `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`,** it runs before the page is sent, so the component appears with the page and nothing moves. The page waits for your function, so a slow query delays the whole page, and an error in it fails the page.
+- **At any other place,** the browser asks for the data when the component comes into view. The page doesn't wait. The browser asks once for all of these components, and waits for the slowest function.
 
 Guests receive no component that has a function or an ability. On the login and password pages, use fixed data instead.
 
@@ -156,7 +157,7 @@ Your function also receives the page that the user is on. You may read :rust[the
 A page such as the list has no record. There, :rust[`record_key` returns `None`]:go[`RecordKey` is `nil`]:php[`$page->record` is `null`]. If your component appears on several resources, :rust[`resource_slug`]:go[`Resource`]:php[`$page->resource`] tells you which one the page belongs to.
 
 :::warning
-The :rust[`pages`]:go[`Pages`]:php[`pages`] method only decides where the browser shows the component. Your function may also run on the other pages of the resource, so check the user's permissions inside it.
+The :rust[`pages`]:go[`Pages`]:php[`pages`] method decides where the component appears, and not who may see its data. Check the user's permissions with an ability or inside your function.
 :::
 
 ## Places [#places]

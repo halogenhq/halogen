@@ -29,8 +29,6 @@ pub(in crate::console) struct Resource<'a> {
     pub module: &'a str,
     /// The module that exports the policy, such as `crate::policies`.
     pub policy_module: &'a str,
-    /// Whether to choose the fields and columns from the model's fields.
-    pub generate: bool,
     /// The model's table as its database has it, which sizes and checks the generated fields.
     pub table: Option<&'a Table>,
     pub relations: &'a [Relation],
@@ -50,7 +48,7 @@ impl Resource<'_> {
     pub(in crate::console) fn render(&self, project: &Project) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
-        let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[], self.table);
+        let mut body = Body::new(self.model, self.module, self.relations, &[], self.table);
         body.uses.add(self.policy_module, &policy);
 
         let mut args = format!("model = {model}, policy = {policy}");
@@ -98,10 +96,8 @@ pub(in crate::console) struct RelationManager<'a> {
     /// The related model's columns that relate a record to the owner, its foreign key or its morph's
     /// type and key, which the relation fills in, so the form leaves them out.
     pub filled: &'a [String],
-    /// Whether to choose the fields and columns from the related model's fields.
-    pub generate: bool,
     pub relations: &'a [Relation],
-    /// The related model's table, when `--generate` could read it.
+    /// The related model's table, when its database could read it.
     pub table: Option<&'a Table>,
 }
 
@@ -115,14 +111,7 @@ impl RelationManager<'_> {
     pub(in crate::console) fn render(&self, project: &Project) -> String {
         let related = &self.related.name;
         let skip: Vec<&str> = self.filled.iter().map(String::as_str).collect();
-        let mut body = Body::new(
-            self.related,
-            self.related_module,
-            self.relations,
-            self.generate,
-            &skip,
-            self.table,
-        );
+        let mut body = Body::new(self.related, self.related_module, self.relations, &skip, self.table);
         body.uses.add(self.owner_module, self.owner);
         let title = self.related.title_column();
 
@@ -173,16 +162,9 @@ struct Body {
 }
 
 impl Body {
-    /// The fields, columns and filters of `model`'s fields, with `generate`, other than those `skip`
-    /// names, sized and checked by the model's `table` when it was read; without `generate`, none.
-    fn new(
-        model: &Model,
-        module: &str,
-        relations: &[Relation],
-        generate: bool,
-        skip: &[&str],
-        table: Option<&Table>,
-    ) -> Self {
+    /// The fields, columns and filters of `model`'s fields, other than those `skip` names, sized and
+    /// checked by the model's `table` when it was read.
+    fn new(model: &Model, module: &str, relations: &[Relation], skip: &[&str], table: Option<&Table>) -> Self {
         let mut uses = Uses::default();
         uses.add(FORM, "Form");
         uses.add(TABLE, "Table");
@@ -193,13 +175,11 @@ impl Body {
             columns: Vec::new(),
             filters: Vec::new(),
         };
-        if generate {
-            body.generate(model, relations, skip, table.unwrap_or(&Table::default()));
-        }
+        body.fill(model, relations, skip, table.unwrap_or(&Table::default()));
         body
     }
 
-    fn generate(&mut self, model: &Model, relations: &[Relation], skip: &[&str], table: &Table) {
+    fn fill(&mut self, model: &Model, relations: &[Relation], skip: &[&str], table: &Table) {
         let model_name = &model.name;
         for field in model.fields.iter().filter(|f| {
             (!f.hidden || f.kind == Kind::PasswordHash)
@@ -301,32 +281,29 @@ impl Body {
             variants,
             has_options,
         } = enumeration;
-        self.uses.add(module, name);
-        let options = if *has_options {
-            self.uses.add("halogen", "HasOptions");
-            format!("{name}::options()")
+        // `enum_options` and `enum_labels` read the enum from the column's type.
+        if !has_options {
+            self.uses.add(module, name);
+        }
+        let (options, labels) = if *has_options {
+            ("enum_options()".to_owned(), "enum_labels()".to_owned())
         } else {
             let pairs: Vec<String> = variants
                 .iter()
                 .map(|variant| format!("({name}::{variant}, \"{}\")", label_for(&variant.snake())))
                 .collect();
-            format!("[{}]", pairs.join(", "))
+            let pairs = pairs.join(", ");
+            (format!("options([{pairs}])"), format!("labels([{pairs}])"))
         };
         if writable {
             self.uses.add(FORM, "Select");
-            self.fields.push(if *has_options {
-                format!("Select::new({column}).enum_options(){required}")
-            } else {
-                format!("Select::new({column}).options({options}){required}")
-            });
+            self.fields.push(format!("Select::new({column}).{options}{required}"));
         }
         self.uses.add(TABLE, "SelectFilter");
         self.uses.add(TABLE, "TextColumn");
-        self.columns.push(format!(
-            "TextColumn::new({column}).badge().labels({options}).sortable()"
-        ));
-        self.filters
-            .push(format!("SelectFilter::new({column}).options({options})"));
+        self.columns
+            .push(format!("TextColumn::new({column}).badge().{labels}.sortable()"));
+        self.filters.push(format!("SelectFilter::new({column}).{options}"));
     }
 
     /// The field, column and filter of a column of `kind`, which the form writes when `writable`.
@@ -416,7 +393,7 @@ impl Body {
     fn form(&self) -> String {
         match self.fields.len() {
             0 => "form".to_owned(),
-            1..=MAX_TUPLE => format!("form.components({})", tuple(&self.fields, 12)),
+            1..=MAX_TUPLE => format!("form.components({})", list(&self.fields, 12)),
             _ => format!("form{}", calls("components", &self.fields)),
         }
     }
@@ -440,35 +417,23 @@ pub(in crate::console) fn relation_managers_method<S: AsRef<str>>(project: &Proj
     project.render("resource.relation-managers.rs.stub", &[("managers", &adds)])
 }
 
-/// A resource's `fn export` over `model`: the table's columns, and the model's `columns` that the
-/// table doesn't show, as a CSV file, or with `xlsx`, an Excel workbook.
-pub(in crate::console) fn export_method(project: &Project, model: &str, columns: &[&str], xlsx: bool) -> String {
+/// A resource's `fn export` over `model`: the table's columns as a CSV file, or with `xlsx`, an Excel workbook.
+pub(in crate::console) fn export_method(project: &Project, model: &str, xlsx: bool) -> String {
     let (file, delivery, formats) = if xlsx {
         (
             "an Excel workbook",
             "which the queue writes and a notification links to",
-            "\n            .formats(Xlsx)",
+            ".formats(Xlsx)",
         )
     } else {
         ("a CSV file", "streamed as it is written", "")
     };
-    let shown = if columns.is_empty() {
-        "the table's columns"
-    } else {
-        "the table's columns and the model's other columns"
-    };
-    let columns: Vec<String> = columns
-        .iter()
-        .map(|column| format!("ExportColumn::new({model}::{column})"))
-        .collect();
     project.render(
         "resource.export.rs.stub",
         &[
             ("file", file),
-            ("shown", shown),
             ("delivery", delivery),
             ("model", model),
-            ("columns", &calls("columns", &columns)),
             ("formats", formats),
         ],
     )
@@ -548,17 +513,21 @@ const MAX_TUPLE: usize = 16;
 /// The most options of a list of enums that checkboxes show, past which a multiple select does.
 const CHECKBOXES: usize = 6;
 
-/// `.method((..))` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
+/// `.method(..)` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
 /// the ones before it.
 fn calls(method: &str, items: &[String]) -> String {
     items
         .chunks(MAX_TUPLE)
-        .map(|chunk| format!("\n            .{method}({})", tuple(chunk, 16)))
+        .map(|chunk| format!("\n            .{method}({})", list(chunk, 16)))
         .collect()
 }
 
-/// A tuple with one item per line, indented by `indent` spaces.
-fn tuple(items: &[String], indent: usize) -> String {
+/// The items as an array when there is one, and a tuple of them otherwise, whose types may differ,
+/// with one item per line, indented by `indent` spaces.
+fn list(items: &[String], indent: usize) -> String {
+    if let [item] = items {
+        return format!("[{item}]");
+    }
     let pad = " ".repeat(indent);
     let close = " ".repeat(indent - 4);
     let lines: String = items.iter().map(|item| format!("{pad}{item},\n")).collect();
@@ -614,7 +583,6 @@ mod tests {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: None,
             relations: &relations,
             record_title_attribute: None,
@@ -677,7 +645,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: None,
             relations: &[],
             record_title_attribute: None,
@@ -722,7 +689,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: None,
             relations: &[],
             record_title_attribute: None,
@@ -730,19 +696,18 @@ impl halogen::ResourceHooks for TagResource {
             managers: &[],
         };
         let code = render(&resource);
-        assert!(code.contains("use halogen::HasOptions;\n"), "{code}");
         assert!(
-            code.contains("use crate::models::{Kind, Priority, Status, Ticket, TicketPolicy};"),
+            code.contains("use crate::models::{Priority, Ticket, TicketPolicy};"),
             "{code}"
         );
         for line in [
             "Select::new(Ticket::status).enum_options().required(),",
             "Select::new(Ticket::priority).options([(Priority::Low, \"Low\"), (Priority::InReview, \"In review\")]),",
             "Select::new(Ticket::kind).enum_options(),",
-            "TextColumn::new(Ticket::status).badge().labels(Status::options()).sortable(),",
+            "TextColumn::new(Ticket::status).badge().enum_labels().sortable(),",
             "TextColumn::new(Ticket::priority).badge().labels([(Priority::Low, \"Low\"), (Priority::InReview, \"In \
              review\")]).sortable(),",
-            "SelectFilter::new(Ticket::kind).options(Kind::options()),",
+            "SelectFilter::new(Ticket::kind).enum_options(),",
         ] {
             assert!(code.contains(line), "{line} in {code}");
         }
@@ -769,7 +734,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: None,
             relations: &[],
             record_title_attribute: None,
@@ -820,7 +784,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: Some(&table),
             relations: &[],
             record_title_attribute: None,
@@ -842,13 +805,12 @@ impl halogen::ResourceHooks for TagResource {
     }
 
     #[test]
-    fn without_generate_the_form_and_table_are_empty() {
-        let model = Model::parse("struct Tag { id: i64, code: i64 }", "Tag").unwrap();
+    fn a_model_with_no_column_to_show_gets_an_empty_form_and_table() {
+        let model = Model::parse("struct Tag { rank: Json<i64> }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::policies",
-            generate: false,
             table: None,
             relations: &[],
             record_title_attribute: None,
@@ -883,7 +845,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: true,
             table: None,
             relations: &[],
             record_title_attribute: None,
@@ -906,9 +867,17 @@ impl halogen::ResourceHooks for TagResource {
     }
 
     #[test]
-    fn an_export_adds_the_columns_the_table_doesnt_show() {
+    fn one_item_is_an_array() {
         assert_eq!(
-            export_method(&Scratch::new(&[]).project(), "Post", &[], false),
+            calls("columns", &["TextColumn::new(Tag::id)".to_owned()]),
+            "\n            .columns([TextColumn::new(Tag::id)])"
+        );
+    }
+
+    #[test]
+    fn an_export_writes_the_tables_columns() {
+        assert_eq!(
+            export_method(&Scratch::new(&[]).project(), "Post", false),
             "    /// The list as a CSV file of the table's columns, streamed as it is written.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
         action
@@ -916,16 +885,10 @@ impl halogen::ResourceHooks for TagResource {
 "
         );
         assert_eq!(
-            export_method(&Scratch::new(&[]).project(), "Post", &["slug", "views"], true),
-            "    /// The list as an Excel workbook of the table's columns and the model's other columns, which the queue writes \
-             and a notification links to.
+            export_method(&Scratch::new(&[]).project(), "Post", true),
+            "    /// The list as an Excel workbook of the table's columns, which the queue writes and a notification links to.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
-        action
-            .columns((
-                ExportColumn::new(Post::slug),
-                ExportColumn::new(Post::views),
-            ))
-            .formats(Xlsx)
+        action.formats(Xlsx)
     }
 "
         );
@@ -980,7 +943,6 @@ impl halogen::ResourceHooks for TagResource {
             model: &model,
             module: "crate::models",
             policy_module: "crate::models",
-            generate: false,
             table: None,
             relations: &[],
             record_title_attribute: Some("code"),

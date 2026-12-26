@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
@@ -46,6 +47,8 @@ type DateRangePicker struct {
 func NewDateRangePicker[S, E Moment](start *S, end *E) *DateRangePicker {
 	return &DateRangePicker{start: NewDateTimePicker(start), end: NewDateTimePicker(end)}
 }
+
+func (d *DateRangePicker) declaredAt() callsite.Site { return d.start.site }
 
 func (d *DateRangePicker) pickers() []*DateTimePicker {
 	return []*DateTimePicker{d.start, d.end}

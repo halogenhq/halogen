@@ -60,10 +60,10 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 ```sh
 vendor/bin/pint --test
 vendor/bin/phpstan analyse
-vendor/bin/pest
+vendor/bin/pest --parallel
 ```
 
-Each test starts from the seed, on SQLite in memory.
+Each test starts from the seed, on SQLite in memory. `--parallel` starts a process for each core, with a database and disks of its own.
 
 - `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
 - With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.

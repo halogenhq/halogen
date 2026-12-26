@@ -106,6 +106,28 @@
                                     "value": "cancelled",
                                     "color": "danger"
                                 }
+                            ],
+                            "icons": [
+                                {
+                                    "value": "pending",
+                                    "icon": "clock"
+                                },
+                                {
+                                    "value": "processing",
+                                    "icon": "package"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "icon": "truck"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "icon": "package-check"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "icon": "circle-x"
+                                }
                             ]
                         },
                         {
@@ -225,12 +247,7 @@
                         "status": "pending",
                         "items_count": 1,
                         "total": "45.00",
-                        "placed_at": "2026-12-22T08:45:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "clock"
-                            }
-                        }
+                        "placed_at": "2026-12-22T08:45:00Z"
                     },
                     {
                         "number": "10319",
@@ -239,12 +256,7 @@
                         "status": "pending",
                         "items_count": 2,
                         "total": "232.00",
-                        "placed_at": "2026-12-22T02:06:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "clock"
-                            }
-                        }
+                        "placed_at": "2026-12-22T02:06:00Z"
                     },
                     {
                         "number": "10318",
@@ -253,12 +265,7 @@
                         "status": "pending",
                         "items_count": 1,
                         "total": "89.00",
-                        "placed_at": "2026-12-21T19:27:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "clock"
-                            }
-                        }
+                        "placed_at": "2026-12-21T19:27:00Z"
                     },
                     {
                         "number": "10317",
@@ -267,12 +274,7 @@
                         "status": "pending",
                         "items_count": 3,
                         "total": "571.00",
-                        "placed_at": "2026-12-21T12:47:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "clock"
-                            }
-                        }
+                        "placed_at": "2026-12-21T12:47:00Z"
                     },
                     {
                         "number": "10316",
@@ -281,12 +283,7 @@
                         "status": "pending",
                         "items_count": 2,
                         "total": "138.00",
-                        "placed_at": "2026-12-21T06:07:00Z",
-                        "$cells": {
-                            "status": {
-                                "icon": "clock"
-                            }
-                        }
+                        "placed_at": "2026-12-21T06:07:00Z"
                     }
                 ],
                 "first_page_url": "/admin/packing",

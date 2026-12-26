@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class NavigationItem extends WireObject
 {
     /** @param  list<NavigationItem>|Absent  $children */

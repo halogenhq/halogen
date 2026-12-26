@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Admin\Items\Address;
+use App\Admin\Items\Link;
+use App\Admin\Items\Tip;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
-use Docs\Items\Address;
-use Docs\Items\Link;
-use Docs\Items\Tip;
+use App\Models\Supplier;
+use App\Models\Supply;
+use Docs\Forms\Repeater\CustomerResource;
 use Docs\Models\Guide;
-use Docs\Models\Supplier;
-use Docs\Models\Supply;
 use Halogen\Action\ClientAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
@@ -32,11 +33,7 @@ $order = new Columns(Order::class);
 $supplier = new Columns(Supplier::class);
 
 return [
-    'forms/repeater/1' => Form::make([
-        // #region forms/repeater/1
-        Repeater::make($customer->addresses, Address::class, Address::fields(...)),
-        // #endregion forms/repeater/1
-    ]),
+    'forms/repeater/1' => (new CustomerResource)->form($customer),
     'forms/repeater/columns' => Form::make([
         // #region forms/repeater/columns
         Repeater::make($customer->addresses, Address::class, Address::fields(...))->columns(2),

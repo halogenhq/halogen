@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Rust: a notification with an action fails to send if the action''s URL is neither relative nor `http` or `https`, as in Go and PHP.'
-time: 2026-12-23T16:00:03.000000+07:00

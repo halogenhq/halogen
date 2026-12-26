@@ -10,17 +10,13 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class MarkAsShipped extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'ship';
@@ -31,11 +27,11 @@ final class MarkAsShipped extends Action
         return $action->icon(Icon::Truck)->keyBindings(KeyBinding::make(Key::S));
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        $record->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()])->save();
+        $order->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()])->save();
 
-        return ActionResult::success("Order #{$record->number} shipped.");
+        return ActionResult::success("Order #{$order->number} shipped.");
     }
 }
 // #endregion panels/command-palette/key-bindings-1

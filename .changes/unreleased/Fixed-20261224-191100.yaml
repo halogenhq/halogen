@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In a form, a select''s prefix and suffix are inside its box, the end of a date range is marked when it has an error, and the texts of a file field stay readable beside an error.'
-time: 2026-12-24T19:11:00.000000+07:00

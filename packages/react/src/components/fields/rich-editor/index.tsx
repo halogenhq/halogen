@@ -1,7 +1,6 @@
 import {
     sameJson,
     cspNonce,
-    errorId,
     type FieldProps,
     type RichEditor,
     type UploadTarget,
@@ -33,9 +32,7 @@ import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { useLiveFields } from '@/components/presence-avatars';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -172,7 +169,7 @@ function EditorField({
     const loading = !!collaborating && (!collaborating.ready || collaborating.refused);
     // A locked editor reads as text, so its box holds what it shows and keeps no room to write more.
     const size = [
-        !locked && `min-height: ${component.minHeight ?? '10rem'};`,
+        !locked && `min-height: ${component.minHeight ?? 'var(--editor-min-height)'};`,
         component.maxHeight && `max-height: ${component.maxHeight}; overflow-y: auto;`,
     ]
         .filter(Boolean)
@@ -289,8 +286,7 @@ function EditorField({
     const tools = [...new Set([...toolsOf(toolbarButtons), ...Object.values(floating).flat()])];
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <div ref={box} data-table-toolbar={floating.table && ''} className="relative">
                 <InputGroup
                     aria-disabled={disabled || undefined}
@@ -372,8 +368,6 @@ function EditorField({
                     {failure}
                 </p>
             )}
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

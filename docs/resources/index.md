@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Resources
 description: Give your team a table and a form for managing the records of a model.
 type: explanation
 related:
@@ -45,13 +45,13 @@ Each field takes a column, such as `Customer::email`. The compiler checks that t
 :::go
 Call `halogen.For` once, with the type of user who signs in to your panel. Pass the model to `NewResource` and its [policy](../users/policies.md) to `Policy`.
 
-Your form and table functions receive the model. Give each field and column a pointer to one of its fields, such as `&c.Email`. Halogen finds the matching column when the panel boots.
+Give the form and the table a function each, and pass their names to `Form` and `Table`. Both receive the model. Give each field and column a pointer to one of its fields, such as `&c.Email`. Halogen finds the matching column when the panel boots.
 :::
 
 :::php
-Set `$model` to the class of your model. Laravel finds its [policy](../users/policies.md) as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
+A `CustomerResource` manages `App\Models\Customer`. If the names don't match, name the model in `$model`, as in `protected string $model = User::class;`. A plugin always does, since its models are its own. Laravel finds the [policy](../users/policies.md) of the model as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
 
-Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan and your editor which model it is, so they can report a column that doesn't exist or a field that can't hold its type.
+Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan which model it is, so it can report a column that doesn't exist or a field that can't hold its type.
 :::
 
 If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
@@ -62,10 +62,10 @@ If you already have a model, Halogen can write its resource for you. Run your mi
 
 :::rust
 ```sh
-laravel make:halogen-resource Customer --generate
+laravel make:halogen-resource Customer
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. Without this option, the form and the table start empty.
+Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. If the database can't be reached, it uses the model alone and tells you what is missing, such as the length of a text.
 :::
 
 :::go
@@ -102,13 +102,13 @@ The command writes the resource in `app/Admin`, for the `admin` panel. You may n
 To generate a resource for every model that doesn't have one, leave out the name and pass `--all`:
 
 ```sh
-laravel make:halogen-resource --all --generate
+laravel make:halogen-resource --all
 ```
 
 Halogen names each record by its `name` or `title` column. To use another one, such as the email address, pass it with `--record-title-attribute`:
 
 ```sh
-laravel make:halogen-resource Customer --generate --record-title-attribute email
+laravel make:halogen-resource Customer --record-title-attribute email
 ```
 
 Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).
@@ -149,7 +149,10 @@ If the model has no policy, the command writes one that lets everyone in your pa
 :::
 
 :::php
-If the model has no policy, the command writes one that refuses everything. Nobody sees the resource until you decide [who may do what](../users/policies.md).
+If the model has no policy, the command writes one and asks who may manage the records:
+
+- **Nobody** is the default. The policy refuses everything, and nobody sees the resource until you decide [who may do what](../users/policies.md). With `--no-interaction`, the command writes this one without asking.
+- **Everyone who may open the panel** lets your team start at once. Before you deploy, narrow it.
 :::
 
 ### Reviewing the form and table
@@ -170,7 +173,7 @@ A generated customer resource may look like this:
 
 ## Registering the resource
 
-Use the :rust[`resource`]:go[`Resources`]:php[`resources`] method to add the resource to your [panel](../panels/index.md):
+:rust[Use the `resource` method to add the resource to your [panel](../panels/index.md):]:go[Use the `Resources` method to add the resource to your [panel](../panels/index.md):]:php[Your [panel](../panels/index.md#adding-pages-to-a-panel) finds every resource in `app/Admin` by itself. To add one from another directory, or to choose which come first in the sidebar, list them with the `resources` method:]
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-4]{meta='title="src/admin/mod.rs"'}
 
@@ -218,5 +221,5 @@ These methods define your first resource.:rust[ See [resource methods](../refere
 | Access | `policy`, `user` | `Policy`, `For` | The model's policy | Choose the policy and the panel's user type. |
 | List | `table` | `Table` | `table` | Define the table. |
 | Fields | `form` | `Form` | `form` | Define the form for creating and editing records. |
-| Registration | `resource` | `Resources` | `resources` | Add the resource to a panel. |
+| Registration | `resource` | `Resources` | `resources`, `discover` | Add the resource to a panel. |
 | Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | `hasCreatePage`, `hasEditPage`, `hasViewPage` | Leave out a page. |

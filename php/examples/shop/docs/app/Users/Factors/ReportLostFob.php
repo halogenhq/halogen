@@ -25,7 +25,7 @@ final class ReportLostFob extends PageAction
         return $action->requiresConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         Http::asForm()->throw()->post('https://fobs.example.com/replace', ['user' => Auth::user()?->email]);
 

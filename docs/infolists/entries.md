@@ -19,7 +19,7 @@ An entry shows one value of a record under a label. Here, two [text entries](tex
 
 ::include[../../go/examples/shop/docs/infolists/entry-basics/admin/products.go#infolists/entry-basics/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/Entries/ProductResource.php#infolists/entry-basics/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The methods on this page work on every kind of entry, such as an [icon](icon-entry.md), an [image](image-entry.md) or a [repeatable entry](repeatable-entry.md).
 

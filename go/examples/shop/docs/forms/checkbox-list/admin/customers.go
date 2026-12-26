@@ -14,20 +14,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/checkbox-list/3
-
-// NewslettersForm offers two of the newsletters, in words of the shop's own.
-func NewslettersForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewCheckboxList(&c.Newsletters).Options(
-			form.Option(string(models.NewsletterNewArrivals), "What's new this week"),
-			form.Option(string(models.NewsletterOffers), "Sales and coupons"),
-		),
-	)
-}
-
-//#endregion forms/checkbox-list/3
-
 //#region forms/checkbox-list/option-groups
 
 // GroupedNewslettersForm shows the newsletters about products apart from the

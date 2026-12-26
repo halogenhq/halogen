@@ -16,7 +16,7 @@ final class Stock extends Page
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function form(Columns $page): Form

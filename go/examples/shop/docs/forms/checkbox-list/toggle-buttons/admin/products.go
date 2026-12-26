@@ -13,17 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/checkbox-list/toggle-buttons-3
-
-// OrderStatus moves the order to any status.
-func OrderStatus(o *models.Order) *form.Form {
-	return form.New(
-		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),
-	)
-}
-
-//#endregion forms/checkbox-list/toggle-buttons-3
-
 //#region forms/checkbox-list/toggle-buttons-4
 
 // GiftWrap asks whether the order is a gift.
@@ -98,7 +87,7 @@ func CompactChoices(c *models.Customer) *form.Form {
 func CarrierUpdates(o *models.Order) *form.Form {
 	return form.New(
 		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).
-			DisabledOptionsFunc(func(value string) bool { return value == "delivered" }),
+			DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "delivered" }),
 	)
 }
 

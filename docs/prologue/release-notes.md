@@ -12,7 +12,24 @@ related:
 
 This page lists the features of each minor release, with links to the pages that explain them. For every change and fix, read the [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md).
 
-Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
+:php[The first release for Laravel PHP is 0.7.0. It has the features of the earlier releases too, apart from what a line says is for another language. ]Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
+
+## Halogen 0.7
+
+Version 0.7.0 came out on December 26, 2026. It runs on Laravel 0.5 in Rust and Go, and on Laravel 13.47 or later in PHP:
+
+- **Laravel PHP.** You may build your panel in Laravel PHP, with `composer require halogen/halogen`. It is the same panel as in Rust and Go. Read [Installation](../getting-started/installation.md).
+- **Vue and Svelte.** Your panel may use Vue or Svelte instead of React. All three draw the same pages. Read [Choosing a renderer](../getting-started/installation.md#choosing-a-renderer).
+- **Files on the View page.** A [file entry](../infolists/file-entry.md) lists the files of a record. Users open an image, a PDF, a sound or a video over the page.
+- **Phone numbers.** A [phone input](../forms/phone-input.md) takes a number from any country and saves it in one format.
+- **Another look.** The page sits in a frame beside the sidebar, and a list is one card with its tabs, toolbar and rows. The panel uses the token names of shadcn/ui, so a palette made for it fits. Read [Design Tokens](../customization/design-tokens.md).
+- **Filters beside the search.** Give a filter that your team uses all day [a button of its own](../tables/filters.md#putting-a-filter-beside-the-search), with :rust[`promoted`]:go[`Promoted`]:php[`promoted`].
+- **Boards without a mouse.** Users may move a card [with the keyboard](../tables/board.md#moving-cards), or from the card's menu.
+- **Initials beside a name.** A [text column](../tables/text-column.md) or a [text entry](../infolists/text-entry.md) that names a person may show their initials, with :rust[`avatar`]:go[`Avatar`]:php[`avatar`].
+- **Changes to an account.** The [activity log](../resources/activity-log.md#changes-to-an-account) also records what happens to a user's account, such as a changed password.
+- **The state of a form.** Beside its buttons, a form shows whether your changes are saved and how many fields have an error.
+
+:rust[Follow [Upgrade to 0.7](upgrade/0-7.md) to move from 0.6.]:go[Follow [Upgrade to 0.7](upgrade/0-7.md) to move from 0.6.]
 
 ## Halogen 0.6
 
@@ -35,11 +52,11 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 
 Three patches came out on December 24, 2026:
 
-- **0.6.1** fixes security problems. Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).
-- **0.6.2** fixes two more. Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).
+- **0.6.1** fixes security problems.:rust[ Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).]:go[ Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).]
+- **0.6.2** fixes two more.:rust[ Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).]:go[ Read [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).]
 - **0.6.3** fixes small faults in the pages of the panel, and needs no change to your code.
 
-Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
+:rust[Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.]:go[Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.]
 
 ## Halogen 0.5
 
@@ -55,7 +72,7 @@ Version 0.5.0 came out on December 21, 2026, and runs on Laravel 0.4. It is the 
 - **Forms over several records.** A form may edit a related record, the values of a join table, or a polymorphic relationship. Read [Relationship select](../forms/relationship-select.md) and [Repeater](../forms/repeater.md).
 - **Security.** Many checks are stricter, for example for access tokens, tenants and two saves at once. The changelog describes each one.
 
-Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.
+:rust[Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.]:go[Follow [Upgrade to 0.5](upgrade/0-5.md) to move from 0.4.]
 
 ## Halogen 0.4
 
@@ -69,7 +86,7 @@ Version 0.4.0 came out on December 17, 2026, and moved to Laravel 0.4:
 
 Version 0.4.1 came out on the same day and fixed security problems. Fields and entries that a user can't see are left out of the HTTP API, MCP and exports.
 
-Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.
+:rust[Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.]:go[Follow [Upgrade to 0.4](upgrade/0-4.md) to move from 0.3.]
 
 ## Halogen 0.3
 

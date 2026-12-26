@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
@@ -47,6 +48,7 @@ func (p *Panel[U]) declared() any { return p.engine }
 
 // The panel as it boots and serves, compiled once: only its setters, on Panel, know the type of its users.
 type panel struct {
+	site           callsite.Site
 	users          users.Users
 	jobs           panelJobs
 	accounts       *accountflows.Accounts
@@ -135,7 +137,7 @@ type panel struct {
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable, A ~func() auth.Ability[U]](id string, access A) *Panel[U] {
 	model := users.Of[U]()
-	p := &panel{id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.NamedOf(access), encryptHistory: true, accounts: accountflows.New(model)}
+	p := &panel{site: callsite.Here(), id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.NamedOf(access), encryptHistory: true, accounts: accountflows.New(model)}
 	p.shell.clusterTarget, p.shell.panel, p.shell.user = p.clusterTarget, id, model.Type()
 	p.decided = laravel.OnceFor(func(ctx context.Context, _ string) (struct{}, error) {
 		return struct{}{}, p.access.Check(ctx)
@@ -478,25 +480,25 @@ func (p *panel) problems() []error {
 		slug := resource.Labels().Slug
 		owner := p.owner(slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
 		if err := resource.boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
+			problems = append(problems, callsite.Within("halogen: "+owner, err))
 			continue
 		}
 		booted[resource] = true
 		slug = resource.Labels().Slug
 		problems = append(problems, p.liveChannelProblems(resource, owner)...)
 		if err := resource.requiredColumnsProblem(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
+			problems = append(problems, resource.site.At(callsite.Within("halogen: "+owner, err)))
 		}
 		if p.notifications.store == nil {
 			for _, transfer := range resource.notifiedTransfers() {
-				problems = append(problems, fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer))
+				problems = append(problems, resource.site.At(fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer)))
 			}
 		}
 		if resource.isNested() {
 			problems = append(problems, p.nestedProblems(resource, owner)...)
 		} else {
 			if slugs[slug] {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
+				problems = append(problems, resource.site.At(fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug)))
 			}
 			slugs[slug] = true
 			owned = append(owned, [2]string{slug, owner})
@@ -508,9 +510,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.bindAdditions(booted)...)
 	for i, page := range p.customPages {
 		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
-		for _, problem := range page.boot() {
-			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
-		}
+		problems = append(problems, callsite.Within("halogen: "+owner, page.boot()))
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.createFormProblems(booted)...)
@@ -556,19 +556,19 @@ func (p *panel) managerProblems(booted map[*resource]bool) []error {
 			manager := entry.manager
 			related, ok := p.resourceOf(manager.relatedModel())
 			if !ok {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: the panel has no resource of %s, whose policy and scope bound the manager's records: register one", p.id, resource.Labels().Slug, manager.name(), manager.relatedModel().Name()))
+				problems = append(problems, manager.site.At(fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: the panel has no resource of %s, whose policy and scope bound the manager's records: register one", p.id, resource.Labels().Slug, manager.name(), manager.relatedModel().Name())))
 				continue
 			}
 			if !booted[related] {
 				continue
 			}
 			if err := manager.boot(related); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %w", p.id, resource.Labels().Slug, manager.name(), err))
+				problems = append(problems, manager.site.At(callsite.Within(fmt.Sprintf("halogen: the %s panel's %s resource's %s relation manager", p.id, resource.Labels().Slug, manager.name()), err)))
 				continue
 			}
 			if moves := manager.unbound(related); moves != nil && p.notifications.store == nil {
 				for _, transfer := range moves.notifiedTransfers() {
-					problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %s: add DatabaseNotifications to the panel", p.id, resource.Labels().Slug, manager.name(), transfer))
+					problems = append(problems, manager.site.At(fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %s: add DatabaseNotifications to the panel", p.id, resource.Labels().Slug, manager.name(), transfer)))
 				}
 			}
 		}

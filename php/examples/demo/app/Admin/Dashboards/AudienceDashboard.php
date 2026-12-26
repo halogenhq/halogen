@@ -9,6 +9,7 @@ use App\Admin\Desk;
 use App\Admin\Widgets\NewSubscribers;
 use App\Admin\Widgets\PendingComments;
 use App\Models\Subscriber;
+use Halogen\Attributes\Navigation;
 use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
@@ -21,6 +22,7 @@ use Halogen\Schema\Icon;
  *
  * @extends Dashboard<DashboardFilters>
  */
+#[Navigation(icon: Icon::ChartLine, group: Desk::Audience, sort: 0)]
 final class AudienceDashboard extends Dashboard
 {
     protected string $filters = DashboardFilters::class;
@@ -37,28 +39,13 @@ final class AudienceDashboard extends Dashboard
 
     public function title(): string
     {
-        return __(Desk::Audience->value);
+        return __(Desk::Audience->name);
     }
 
     /** The item leads its desk, whose name it would repeat. */
     public function navigationLabel(): string
     {
         return __('Overview');
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Audience->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ChartLine;
-    }
-
-    public function navigationSort(): int
-    {
-        return 0;
     }
 
     public function hasFiltersInModal(): bool

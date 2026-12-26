@@ -13,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('view-panel', fn (User $user): bool => true);
+        Gate::define('open-admin', fn (User $user): bool => true);
     }
 }
 // #endregion getting-started/tutorial/set-up-8

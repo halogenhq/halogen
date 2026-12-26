@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{CodeKind, ColumnBase, PhoneFormat, ValueColor, ValueLabel, is_false, present};
+use super::{CodeKind, ColumnBase, PhoneFormat, ValueColor, ValueIcon, ValueLabel, is_false, present};
 use crate::{Color, Icon};
 
 /// A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -53,6 +53,9 @@ pub struct TextColumn {
     pub description: Option<String>,
     /// An icon before the value.
     pub icon: Option<Icon>,
+    /// The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub icons: Vec<ValueIcon>,
     /// Whether long text wraps onto more lines, rather than staying on one.
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap: bool,
@@ -295,12 +298,17 @@ mod tests {
                 value: json!("published"),
                 color: Color::Success,
             }],
+            icons: vec![ValueIcon {
+                value: json!("published"),
+                icon: Icon::Globe,
+            }],
             ..TextColumn::default()
         }));
         assert_eq!(status["component"], json!("TextColumn"));
         assert_eq!(status["badge"], json!(true));
         assert_eq!(status["color"], json!("gray"));
         assert_eq!(status["colors"], json!([{ "value": "published", "color": "success" }]));
+        assert_eq!(status["icons"], json!([{ "value": "published", "icon": "globe" }]));
         for absent in [
             "limit", "copyable", "format", "numeric", "labels", "default", "list", "tooltip",
         ] {

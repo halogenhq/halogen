@@ -23,8 +23,11 @@ type linked struct {
 	exists  validation.Rule
 }
 
-func linkTo[R any](relation *[]R, titleColumn string) func(probe *bind.Probe) (linked, error) {
+func linkTo[R any](relation *[]R, titleColumn string, problem error) func(probe *bind.Probe) (linked, error) {
 	return func(probe *bind.Probe) (linked, error) {
+		if problem != nil {
+			return linked{}, problem
+		}
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return linked{}, err

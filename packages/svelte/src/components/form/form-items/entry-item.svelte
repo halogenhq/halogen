@@ -1,8 +1,8 @@
 <script module lang="ts">
-    import { entryChunk } from '@/components/form/form-chunks';
+    import { chunks } from '@/components/form/form-chunks';
     import { lazyPart } from '@/lib/lazy';
 
-    const EntryView = lazyPart(entryChunk, 'EntryView');
+    const EntryView = lazyPart(chunks.entry, 'EntryView');
 </script>
 
 <script lang="ts">

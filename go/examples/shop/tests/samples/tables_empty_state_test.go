@@ -1,6 +1,7 @@
 package samples
 
 import (
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -44,8 +45,8 @@ func TestTheEmptyStatesActionIsOneOfTheHeaders(t *testing.T) {
 	)
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table's empty state offers the admin.SyncSupplierCatalog action, which isn't one of its IndexHeaderActions: add it there"
-	if err == nil || err.Error() != want {
+	const want = "halogen: the admin panel's products resource: its table's empty state offers the admin.SyncSupplierCatalog action, which isn't one of its IndexHeaderActions: add it there"
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }

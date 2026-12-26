@@ -39,7 +39,7 @@ async fn the_sweep_approves_every_pending_comment_but_the_flagged_ones(app: Appl
         .action::<ApproveSelected>(json!({
             "selection": {
                 "all": true,
-                "read": "pending",
+                "tab": "pending",
                 "except": [flagged[0].id.to_string(), flagged[1].id.to_string()],
             },
         }))
@@ -88,9 +88,9 @@ async fn the_sweep_hears_which_part_of_its_selection_the_queue_doesn_t_take(app:
     api.action::<ApproveSelected>(json!({ "selection": { "all": true, "filters": { "status": "pending" } } }))
         .await
         .assert_problem(422, "/selection/filters/status");
-    api.action::<ApproveSelected>(json!({ "selection": { "all": true, "read": "trash" } }))
+    api.action::<ApproveSelected>(json!({ "selection": { "all": true, "tab": "trash" } }))
         .await
-        .assert_problem(422, "/selection/read");
+        .assert_problem(422, "/selection/tab");
     api.action::<ApproveSelected>(json!({ "selection": { "keys": ["1"] }, "input": "yes" }))
         .await
         .assert_problem(422, "/input");
@@ -146,7 +146,7 @@ async fn a_selection_runs_on_a_record_once_by_the_key_as_it_is_written(app: Appl
     assert_eq!(Comment::find_or_fail(left_out.id).await?.status, CommentStatus::Pending);
 
     let except: Vec<String> = (1..=501).map(|key| key.to_string()).collect();
-    api.action::<ApproveSelected>(json!({ "selection": { "all": true, "read": "pending", "except": except } }))
+    api.action::<ApproveSelected>(json!({ "selection": { "all": true, "tab": "pending", "except": except } }))
         .await
         .assert_problem(422, "/selection");
     Ok(())
@@ -185,7 +185,7 @@ async fn the_queue_the_script_and_the_agent_count_pending_comments_on_one_post(
         .api(&moderator)
         .request(
             Method::GET,
-            &format!("/comments?read=pending&filter%5Bpost%5D={}&summaries=true", post.id),
+            &format!("/comments?tab=pending&filter%5Bpost%5D={}&summaries=true", post.id),
         )
         .await;
     assert_eq!(api.assert_ok().json()["summaries"]["all"], expected);
@@ -194,7 +194,7 @@ async fn the_queue_the_script_and_the_agent_count_pending_comments_on_one_post(
         .scopes([Scope::Read])
         .tool(
             Tool::ListRecords,
-            json!({"resource":"comments", "read":"pending", "filters":{"post":post.id}, "summaries":true}),
+            json!({"resource":"comments", "tab":"pending", "filters":{"post":post.id}, "summaries":true}),
         )
         .await;
     assert_eq!(listed.assert_ok().structured()["summaries"]["all"], expected);

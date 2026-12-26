@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Category;
+use Docs\Forms\ColorPicker\CategoryResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\Form;
@@ -11,11 +12,7 @@ use Halogen\Schema\ColorFormat;
 $category = new Columns(Category::class);
 
 return [
-    'forms/slider/color-picker-1' => Form::make([
-        // #region forms/slider/color-picker-1
-        ColorPicker::make($category->color)->nullable(),
-        // #endregion forms/slider/color-picker-1
-    ]),
+    'forms/slider/color-picker-1' => (new CategoryResource)->form($category),
     'forms/slider/color-picker-3' => Form::make([
         // #region forms/slider/color-picker-3
         ColorPicker::make($category->color)->nullable()->format(ColorFormat::Oklch),

@@ -1,7 +1,6 @@
 // Package announcements contains the examples for docs/plugins/publish-a-plugin.md.
 package announcements
 
-//#region extending/publish-a-plugin/7
 import (
 	"context"
 	"time"
@@ -16,6 +15,8 @@ import (
 
 	"shop/docs/extending/publish-a-plugin/announcements/migrations"
 )
+
+//#region extending/publish-a-plugin/7
 
 // User is what the announcements need from the application's user.
 type User interface {

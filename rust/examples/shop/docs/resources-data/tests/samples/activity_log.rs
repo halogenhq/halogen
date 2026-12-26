@@ -8,7 +8,7 @@ mod record_background_work {
     use halogen::store::ActivityLogStore;
     use laravel::queue::{Queueable, job};
 
-    use crate::models::ActivityEntry;
+    use crate::models::{ActivityEntry, Product};
 
     /// Records that the storefront search index needs this product.
     #[derive(Queueable)]
@@ -19,12 +19,14 @@ mod record_background_work {
     #[job]
     impl RequestProductIndex {
         async fn handle(self) -> laravel::Result<()> {
+            let product = Product::find(self.product_id).await?;
             ActivityEntry::record(NewActivity {
                 user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
                 origin: Origin::current(),
                 panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
                 resource: Some("products".to_owned()),
                 record_key: Some(self.product_id.to_string()),
+                record_title: product.map(|product| product.name),
                 event: "index_requested".to_owned(),
                 batch: None,
                 tenant: None,

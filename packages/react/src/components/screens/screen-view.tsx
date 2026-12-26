@@ -256,7 +256,7 @@ function Data({
             );
         case 'widget': {
             const widget: Widget = { name: `part-${index}`, component: part.component ?? '', heading: part.heading };
-            return <HostComponent name={widget.component} props={{ widget, data: data.data }} fallback={fallback} />;
+            return <HostComponent name={widget.component} props={{ widget, props: data.data }} fallback={fallback} />;
         }
     }
 }

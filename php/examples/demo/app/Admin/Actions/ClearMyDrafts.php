@@ -9,7 +9,6 @@ use App\Models\Post;
 use App\Models\User;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Color;
@@ -41,7 +40,7 @@ final class ClearMyDrafts extends PageAction
             ->modalDescription(__('Your unpublished posts are deleted. Your published posts stay.'));
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $user = Auth::user();
         assert($user instanceof User);

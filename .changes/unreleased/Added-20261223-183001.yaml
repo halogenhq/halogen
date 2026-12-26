@@ -1,3 +1,0 @@
-kind: Added
-body: 'Listen for `PasswordChanged` and `RecoveryCodesRegenerated` to know when a user changes their password on the profile or replaces their recovery codes.'
-time: 2026-12-23T18:30:01.000000+07:00

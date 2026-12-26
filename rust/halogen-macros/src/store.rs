@@ -326,6 +326,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
             const SIMPLE: bool = #simple;
 
+            fn title_attribute() -> ::core::option::Option<&'static str> {
+                #record_title_attribute
+            }
+
             // A block that writes every hook leaves the default nothing to fill.
             #[allow(clippy::needless_update)]
             fn hooks() -> ::halogen::macro_support::WrittenHooks<Self> {

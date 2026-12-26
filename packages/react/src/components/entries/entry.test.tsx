@@ -416,17 +416,16 @@ describe('a field on a View page without an infolist', () => {
         ['Hi', 'Hi'],
         ['\u0085', '\u2014'],
         ['\ufeff', '\ufeff'],
-    ])('shows %j as read-only text', (value, shown) => {
+    ])('shows %j as text, with no stop for the keyboard', (value, shown) => {
         render(
             <FieldValue
                 component={{ component: 'TextInput', name: 'title', label: 'Title', required: true }}
                 value={value}
             />,
         );
-        const text = screen.getByRole('textbox', { name: 'Title' });
-        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual([shown, 'true']);
-        // The label sits as far above its value as an entry's does above its own (UX-079).
-        expect(text.parentElement?.className).toContain('gap-2');
+        const entry = screen.getByRole('group', { name: 'Title' });
+        expect(entry.querySelector('p')?.textContent).toBe(shown);
+        expect(entry.querySelector('[tabindex], [role="textbox"]')).toBeNull();
     });
 
     it.each([
@@ -435,7 +434,7 @@ describe('a field on a View page without an infolist', () => {
     ])('sets a number apart from a suffix in words: %s', (suffix, shown) => {
         const component = { component: 'TextInput', name: 'time', label: 'Time', required: false, suffix } as const;
         render(<FieldValue component={component} value={13} />);
-        expect(screen.getByRole('textbox', { name: 'Time' }).textContent).toBe(shown);
+        expect(screen.getByRole('group', { name: 'Time' }).querySelector('p')?.textContent).toBe(shown);
     });
 
     it('shows a time of day as a column does', () => {

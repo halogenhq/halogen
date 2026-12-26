@@ -1,4 +1,9 @@
-import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
+import {
+    watchScrollEdges,
+    type NavigationBadge,
+    type SubNavigationItem,
+    type SubNavigationPosition,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
@@ -9,7 +14,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useKeptList } from '@/hooks/use-kept-list';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
-import { watchScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';

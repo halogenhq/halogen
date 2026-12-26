@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -37,17 +38,23 @@ const (
 )
 
 type activityRow struct {
-	ID            string               `json:"id"`
-	CreatedAt     time.Time            `json:"created_at"`
-	Actor         *string              `json:"actor"`
-	UserID        *string              `json:"user_id"`
-	Resource      *string              `json:"resource"`
-	ResourceLabel *string              `json:"resource_label"`
-	RecordKey     *string              `json:"record_key"`
-	Event         string               `json:"event"`
-	Label         string               `json:"label"`
-	Entry         schema.ActivityEntry `json:"entry" db:"-"`
+	ID        string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	Actor     *string   `json:"actor"`
+	UserID    *string   `json:"user_id"`
+	Resource  *string   `json:"resource"`
+	// The record's title, or its key, or else the resource or the page that the entry is about.
+	Record     *string              `json:"record"`
+	RecordKind *string              `json:"record_kind"`
+	RecordKey  *string              `json:"record_key"`
+	Event      string               `json:"event"`
+	Label      string               `json:"label"`
+	Entry      schema.ActivityEntry `json:"entry" db:"-"`
+	// The filter of the logins, which no row holds.
+	Logins bool `json:"logins,omitzero"`
 }
+
+var loginEvents = []string{"logged_in", "logged_out"}
 
 // What the page's reader may see entries of, by slug and by path.
 type activityListing struct {
@@ -190,14 +197,14 @@ func (p *panel) actorOption(ctx context.Context, user auth.Authenticatable) (sch
 }
 
 func (p *panel) activityIndex(r *web.Request) *web.Response {
-	listing, list, err := p.activityListing(r)
+	listing, list, err := p.activityListing(r, r.URL.Query().Get("filter[record_key]"))
 	if err != nil {
 		return web.Fail(err)
 	}
 	query := bind.ParseQuery(r.URL.RawQuery, &list)
 	asked := ActivityQuery{
 		Panel: p.rowsPath(), Resources: slices.Sorted(maps.Keys(listing.projections)), WithoutRecord: true,
-		RecordKey: optional.Value(query.Search), Limit: activityChunk,
+		Search: optional.Value(query.Search), Limit: activityChunk,
 	}
 	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
@@ -234,7 +241,9 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 	return pages.Render(pages.ActivityIndex{Resource: resource, Records: records, RecordURLs: links, Query: query}, nil)
 }
 
-func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Table, error) {
+// recordKey is the key that the query filters by, as a record's timeline links here, which the table then offers as its
+// one choice.
+func (p *panel) activityListing(ctx context.Context, recordKey string) (*activityListing, bind.Table, error) {
 	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}, members: tenantMembers{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
 	var resources, kinds []form.SelectOption
@@ -300,14 +309,17 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	}
 	filters = append(filters,
 		table.NewSelectFilter(&row.Event).Label(tr("column.event")).Options(kinds...).Multiple(),
+		table.NewTernaryFilter(&row.Logins).Label(tr("logins.label")).TrueLabel(tr("logins.only")).FalseLabel(tr("logins.hidden")).Default(false),
 		table.NewDateFilter(&row.CreatedAt).Label(tr("column.time")),
 	)
+	if recordKey != "" {
+		filters = append(filters, table.NewSelectFilter(&row.RecordKey).Label(tr("column.record")).Options(form.Option(recordKey, recordKey)))
+	}
 	bound, err := table.New(
-		table.NewTextColumn(&row.CreatedAt).Label(tr("column.time")).Since(),
-		table.NewTextColumn(&row.Actor).Label(tr("column.actor")),
-		table.NewTextColumn(&row.Label).Label(tr("column.event")),
-		table.NewTextColumn(&row.ResourceLabel).Label(tr("column.resource")),
-		table.NewTextColumn(&row.RecordKey).Label(tr("column.record")).Searchable(),
+		table.NewTextColumn(&row.Label).Label(tr("column.event")).CardTitle(),
+		table.NewTextColumn(&row.Record).Label(tr("column.record")).Description(&row.RecordKind).Searchable().CardDescription(),
+		table.NewTextColumn(&row.Actor).Label(tr("column.actor")).CardMeta(),
+		table.NewTextColumn(&row.CreatedAt).Label(tr("column.time")).Since().CardMeta(),
 	).Filters(filters...).SearchPlaceholder(tr("search")).EmptyStateHeading(tr("empty")).Paginated(25, 50, 100).BindTable(probe, "")
 
 	return listing, bound, err
@@ -322,16 +334,37 @@ func narrowActivity(query *ActivityQuery, constraint bind.Constraint) {
 	case bind.ConstraintBetween:
 		query.From, query.Until = constraint.Values[0].(time.Time), constraint.Values[1].(time.Time)
 	case bind.ConstraintEq, bind.ConstraintIn:
+		if constraint.Column == "logins" {
+			if constraint.Values[0] == true {
+				keepEvents(query, loginEvents)
+			} else {
+				query.WithoutEvents = loginEvents
+			}
+			return
+		}
 		values := make([]string, len(constraint.Values))
 		for i, value := range constraint.Values {
 			values[i] = fmt.Sprint(value)
 		}
 		switch constraint.Column {
 		case "event":
-			query.Events = values
+			keepEvents(query, values)
+		case "record_key":
+			query.RecordKey = values[0]
 		case "resource":
 			query.Resources, query.WithoutRecord = values, false
 		}
+	}
+}
+
+func keepEvents(query *ActivityQuery, events []string) {
+	if len(query.Events) == 0 {
+		query.Events = events
+		return
+	}
+	query.Events = slices.DeleteFunc(slices.Clone(query.Events), func(event string) bool { return !slices.Contains(events, event) })
+	if len(query.Events) == 0 {
+		query.Resources, query.WithoutRecord = nil, false
 	}
 }
 
@@ -383,6 +416,13 @@ read:
 					continue
 				}
 			case elsewhere:
+				continue
+			}
+			if pr == nil || !pr.showsTitles {
+				stored.RecordTitle = ""
+			}
+			// The store finds a title that the reader may not see, which a match would tell them.
+			if query.Search != "" && stored.RecordTitle == "" && stored.RecordKey != query.Search {
 				continue
 			}
 			if skip > 0 {
@@ -453,8 +493,14 @@ func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *ac
 	}
 	entry.RecordURL = link
 	row := activityRow{
-		ID: entry.ID, CreatedAt: stored.createdAt.UTC(), Event: entry.Event, Resource: entry.Resource, ResourceLabel: entry.ResourceLabel,
-		RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry,
+		ID: entry.ID, CreatedAt: stored.createdAt.UTC(), Event: entry.Event, Resource: entry.Resource,
+		Record: cmp.Or(optional.Of(stored.RecordTitle), entry.RecordKey), RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry,
+	}
+	if entry.ResourceLabel != nil {
+		row.RecordKind = new(localize.UpperFirst(*entry.ResourceLabel))
+	}
+	if row.Record == nil {
+		row.Record, row.RecordKind = row.RecordKind, nil
 	}
 	if entry.Actor != nil {
 		row.Actor, row.UserID = new(l.panel.actorName(ctx, entry)), &stored.Actor

@@ -17,7 +17,7 @@ An order stores the ID of its customer, but your team wants to see a name. A rel
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/RelationshipColumns/OrderResource.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
 
 Halogen reads the related records of a page together, so a long page doesn't mean a query for each row.
 
@@ -30,11 +30,11 @@ Pass the relationship to `TextColumn::relationship`, followed by the related col
 :::
 
 :::go
-Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, followed by the name of the related column you want to show:
+Point `table.NewTextColumn` at a field of the related record, through the relationship:
 :::
 
 :::php
-Read the related column through the relationship and pass it to `TextColumn::relationship`:
+Read the related column through the relationship and pass it to `TextColumn::relationship`. The relationship's method needs its return type, as in `customer(): BelongsTo`. Halogen reads it to tell a relationship from a column, and the models of an older application may not have it:
 :::
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='title="src/admin/resources/orders.rs" preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
@@ -49,7 +49,7 @@ You may make the column :rust[`searchable`]:go[`Searchable`]:php[`searchable`], 
 
 ### Showing several related values
 
-If a record has many related records, the column shows a value from each. You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]:
+If a record has many related records, the column shows a value from each. :go[Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, and a function that returns the field to show. ]You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/list]{meta='title="src/admin/resources/customers.rs" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."'}
 
@@ -89,7 +89,8 @@ Each value must be an entry of the infolist, and the card uses the label and the
 :::
 
 :::go
-- `Relationship` takes a relationship and a related column.
+- For a field of a related record, pass its pointer, as in `&p.Category.Name`.
+- `Relationship` takes a relationship to several records and a function that returns the field.
 - `Named` takes the name of a computed entry or a count, such as `orders_count`.
 :::
 
@@ -149,7 +150,7 @@ The [icon column](icon-column.md#checking-for-related-records) page has an examp
 
 ## Adding up related values
 
-To see how much each customer has spent, add up their orders using :rust[`TextColumn::sum`]:go[`table.NewSumTextColumn`]:php[`TextColumn::sum`]. A customer without orders shows 0:
+To see how much each customer has spent, add up their orders using :rust[`TextColumn::sum`]:go[`table.NewSumTextColumn`]:php[`TextColumn::sum`]. :go[A function returns the field to add up. ]A customer without orders shows 0:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/5]{meta='title="src/admin/resources/customers.rs" preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
 
@@ -196,6 +197,10 @@ You may work out a value from the rest of the record. Pass a name and a function
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/7]{meta='title="app/Admin/CustomerResource.php"'}
 
 Halogen makes the column's label from this name. It must differ from the names of your other columns:rust[ and of the model's fields]:go[ and of the model's fields].
+
+:::php
+An accessor is a computed value too. For a `fullName` accessor on your model, write `TextColumn::computed('full_name', fn (Customer $customer): string => $customer->full_name)`.
+:::
 
 The database can't run your function, so say which columns stand in for it. Pass the ones to sort by to :rust[`sortable_by`]:go[`SortableBy`]:php[`sortableBy`], and the ones to search to :rust[`searchable_by`]:go[`SearchableBy`]:php[`searchableBy`].
 
@@ -249,7 +254,7 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | `TextColumn::relationship` | Show a column of the related records. |
+| Related value | `TextColumn::relationship` | `NewTextColumn`, `NewRelationshipTextColumn` | `TextColumn::relationship` | Show a column of the related records. |
 | Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Count | `TextColumn::count` | `NewCountTextColumn` | `TextColumn::count` | Count the related records. |
 | Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | `IconColumn::exists` | Show whether there are any related records. |

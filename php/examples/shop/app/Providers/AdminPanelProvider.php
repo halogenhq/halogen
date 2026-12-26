@@ -26,7 +26,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->brandName('Shop')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->accessTokens()
             ->mcp(Mcp::make())
             // #region forms/translatable-fields/panel

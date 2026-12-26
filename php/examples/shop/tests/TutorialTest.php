@@ -107,5 +107,5 @@ it('leaves to an admin what the policies say', function (string $policy, string 
 it('opens the panel to the whole team', function () {
     app()->register(Chapters\SetUp\AppServiceProvider::class);
 
-    expect(Gate::forUser(User::factory()->staff()->create())->allows('view-panel'))->toBeTrue();
+    expect(Gate::forUser(User::factory()->staff()->create())->allows('open-admin'))->toBeTrue();
 });

@@ -6,8 +6,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { act, cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { MarkdownEditorField } from '@/components/fields/markdown-editor';
-import { base, controlled } from '@/test/fields';
+import { MarkdownEditorField as BareMarkdownEditorField } from '@/components/fields/markdown-editor';
+import { base, controlled, framed } from '@/test/fields';
+
+const MarkdownEditorField = framed(BareMarkdownEditorField);
 
 afterEach(() => {
     cleanup();

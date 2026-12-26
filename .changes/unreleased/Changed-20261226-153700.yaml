@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** In PHP, a `Select` that finds its options with `optionsUsing()` or `searchResultsUsing()` refuses `icons()`, as in Rust and Go. Icons belong to fixed options.'
+time: 2026-12-26T15:37:00.000000+07:00

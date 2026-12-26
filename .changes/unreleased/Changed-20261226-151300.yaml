@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: every `URLFunc`, `RecordURLFunc` and `GlobalSearchResultURLFunc` takes the request''s context first and returns an `error` last.'
+time: 2026-12-26T15:13:00.000000+07:00

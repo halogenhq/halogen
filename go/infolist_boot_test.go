@@ -29,8 +29,8 @@ func TestAnInfolistDrawsOneSparklineOfARelationshipByADate(t *testing.T) {
 		Table(func(a *dossier) *table.Table { return table.New(table.NewTextColumn(&a.Name)) }).
 		Infolist(func(a *dossier) *infolist.Infolist {
 			return infolist.New(
-				infolist.NewSparklineEntry(&a.Folios, "taken_at"),
-				infolist.NewSparklineEntry(&a.Folios, "taken_at").Sum("pages"),
+				infolist.NewSparklineEntry(&a.Folios, func(f *folio) *time.Time { return &f.TakenAt }),
+				infolist.NewSparklineEntry(&a.Folios, func(f *folio) *time.Time { return &f.TakenAt }).Sum(func(f *folio) *int64 { return &f.Pages }),
 			)
 		})
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(dossiers))

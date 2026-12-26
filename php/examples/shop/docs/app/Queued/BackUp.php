@@ -6,7 +6,6 @@ namespace Docs\Queued;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Illuminate\Support\Facades\Artisan;
@@ -16,7 +15,7 @@ final class BackUp extends PageAction
 {
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     // #region actions/queued-actions/queue
@@ -28,7 +27,7 @@ final class BackUp extends PageAction
     }
     // #endregion actions/queued-actions/queue
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         Artisan::call('backup:run');
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
-use laravel::http::middleware::{LimitBody, LimitUploads, Throttle, ValidateSignature};
+use laravel::http::middleware::{LimitBody, LimitUploads, PreventStaleDatabaseReads, Throttle, ValidateSignature};
 use laravel::http::{Method, MiddlewareGroup};
 use laravel::inertia;
 use laravel::prelude::*;
@@ -290,6 +290,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(WriteSession(panel.http.session_lock))
         .with(ReadSession)
         .with(StartSession)
+        .with(PreventStaleDatabaseReads::default())
         .with(SessionLoaded::<U>::new())
         .with(SessionEnded::<U>::new())
         .with(RequestContext(panel.clone()))

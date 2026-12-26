@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Carbon\CarbonInterval;
 use Halogen\Events\AuthorizationDenied;
-use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
@@ -30,11 +29,6 @@ uses(PanelTestCase::class);
 beforeEach(function () {
     Sleep::fake();
 });
-
-function user(string $role = 'editor', string $email = 'ada@example.com', string $name = 'Ada Lovelace'): User
-{
-    return User::query()->create(['name' => $name, 'email' => $email, 'password' => 'secret-password', 'role' => $role]);
-}
 
 /** @return TestResponse<Response> */
 function login(string $email = 'ada@example.com', string $password = 'secret-password', string $ip = '192.0.2.1'): TestResponse

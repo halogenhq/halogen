@@ -21,8 +21,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource implements HasNavigationBadge
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;

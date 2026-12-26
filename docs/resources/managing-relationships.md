@@ -27,7 +27,7 @@ The `make:halogen-relation-manager` command writes a manager for a relationship.
 
 :::rust
 ```sh
-laravel make:halogen-relation-manager Customer orders --generate
+laravel make:halogen-relation-manager Customer orders
 ```
 :::
 
@@ -44,7 +44,7 @@ php artisan make:halogen-relation-manager Customer orders
 :::
 
 :::rust
-The `--generate` option reads the related table and fills in the form and the columns. Without it, you start with an empty manager.
+The command reads the related model and its table, and fills in the form and the columns. Run your migrations first.
 :::
 
 :::go
@@ -61,7 +61,7 @@ A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/admin/customers.go#resources/relation-managers/3]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/app/Relations/CustomerOrders.php#resources/relation-managers/3]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+::include[../../php/examples/shop/docs/admin/RelationManagers/CustomerOrders.php#resources/relation-managers/3]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
 ::include[../../php/examples/shop/docs/app/Relations/CustomerResource.php#resources/relation-managers/3]{meta='title="app/Admin/CustomerResource.php"'}
 
@@ -196,9 +196,9 @@ In a many-to-many relationship, both records already exist and a join table link
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/models/supplier.go#resources/relation-managers/4]{meta='title="models/supplier.go"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supplier.php#resources/relation-managers/4]{meta='title="app/Models/Supplier.php"'}
+::include[../../php/examples/shop/docs/models/Supplier.php#resources/relation-managers/4]{meta='title="app/Models/Supplier.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supply.php#resources/relation-managers/4]{meta='title="app/Models/Supply.php"'}
+::include[../../php/examples/shop/docs/models/Supply.php#resources/relation-managers/4]{meta='title="app/Models/Supply.php"'}
 
 :rust[`AttachAction`]:go[`NewAttachAction`]:php[`AttachAction`] adds a button above the table, so your team can choose a product to link. :rust[`DetachAction`]:go[`NewDetachAction`]:php[`DetachAction`] removes one link, and :rust[`DetachBulkAction`]:go[`NewDetachBulkAction`]:php[`DetachBulkAction`] removes the selected ones:
 
@@ -226,7 +226,7 @@ By default, the select searches the record's title and loads its options as the 
 
 ### Limiting the choices
 
-You may narrow the options using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
+You may narrow the options using :rust[`scope`]:go[`Scope`]:php[`queryUsing`]. The server checks this too, so nobody can attach a record that the query doesn't find:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/query]{meta='title="src/admin/relation_managers/products.rs"'}
 
@@ -293,7 +293,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 
 ::include[../../php/examples/shop/docs/app/Relations/TeammatePhoneOrders.php#resources/managing-relationships/associate]{meta='title="app/Admin/RelationManagers/TeammatePhoneOrders.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Teammate.php#resources/managing-relationships/associate]{meta='title="app/Models/Teammate.php"'}
+::include[../../php/examples/shop/docs/models/Teammate.php#resources/managing-relationships/associate]{meta='title="app/Models/Teammate.php"'}
 
 :rust[`DissociateAction`]:go[`NewDissociateAction`]:php[`DissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`]:php[`DissociateBulkAction`] clear the key and keep the order, so the column must accept null. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
 
@@ -313,9 +313,9 @@ A polymorphic relationship stores the owner's type beside its key. For example, 
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/notes/models/note.go#resources/relation-managers/supplier-notes-models]{meta='title="models/note.go"'}
 
-::include[../../php/examples/shop/docs/app/Models/Note.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Note.php"'}
+::include[../../php/examples/shop/docs/models/Note.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Note.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supplier.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Supplier.php"'}
+::include[../../php/examples/shop/docs/models/Supplier.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Supplier.php"'}
 
 The same actions write both columns, and dissociating clears both. :rust[Name the relationship in `morph_to` in place of `foreign_key`:]:go[Halogen reads the two columns from the model:]:php[Halogen reads the two columns from the relationship:]
 
@@ -383,7 +383,7 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 ::include[../../php/examples/shop/docs/app/Relations/Shipping/CustomerOrders.php#resources/relation-managers/7]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-:rust[Implement the action for the manager's type, because an action belongs to one table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
+:rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
 
 ### Opening the form in a slide-over
 
@@ -423,7 +423,7 @@ The hooks around a write run in its transaction. If one throws an exception, Hal
 
 ### Adding validation rules
 
-Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rule`]:
+Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rules`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/rules]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -461,7 +461,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |
-| Choices | `preload`, `search_columns`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
+| Choices | `preload`, `search_columns`, `scope`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `Scope`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
 | Repeated links | `allow_duplicates` | `AllowDuplicates` | | Offer records that are already attached. |
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |
@@ -470,5 +470,5 @@ These methods build a relation manager and place it on its owner's pages.
 | Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | `saveRecord`, `deleteRecord` | Replace the write that updates or deletes a record. |
 | Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | `createdNotification`, `savedNotification` | Change the message after a write. |
 | Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |
-| Rules | `rules` | `RulesFunc` | `rule` | Add validation that depends on the user or the record. |
+| Rules | `rules` | `RulesFunc` | `rules` | Add validation that depends on the user or the record. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Make a record read-only with a reason. |

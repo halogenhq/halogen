@@ -529,7 +529,7 @@ func TestAPagesEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
 			return form.New(
 				form.NewTextInput(&p.Name),
 				form.NewTextInput(&p.Message).VisibleFor(firstStaffer),
-				infolist.NewTextEntry(&p.Message).URLFunc(func(*greeting) string { return "/messages" }),
+				infolist.NewTextEntry(&p.Message).URLFunc(func(_ context.Context, _ *greeting) (string, error) { return "/messages", nil }),
 			)
 		}).
 		MountFunc(func(context.Context, *staffer) (*greeting, error) {

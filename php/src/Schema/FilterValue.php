@@ -6,6 +6,7 @@ namespace Halogen\Schema;
 
 use JsonSerializable;
 
+/** @internal */
 final readonly class FilterValue implements JsonSerializable
 {
     /** @param string|list<string>|Map<FilterValue> $value */

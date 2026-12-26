@@ -28,12 +28,12 @@ func Products() *Resource[models.Product] {
 		Export(func(p *models.Product) *export.Exporter {
 			return export.New(
 				export.NewColumn(&p.SKU).Label("SKU"),
-				export.NewRelationshipColumn(&p.Category, "name").Label("Category"),
+				export.NewColumn(&p.Category.Name).Label("Category"),
 				export.NewColumn(&p.Price).Prefix("$"),
 				export.NewColumn(&p.Status).StateFunc(func(_ context.Context, p *models.Product) any {
 					return strings.ToUpper(p.Status.Label())
 				}),
-				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+				export.NewRelationshipColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").Separator("; "),
 				export.NewColumn(&p.Description).Limit(200),
 			)
 		}).

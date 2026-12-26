@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The readiness route counts no rows, so its answer takes the same time however large the tables are.'
+time: 2026-12-26T02:01:00.000000+07:00

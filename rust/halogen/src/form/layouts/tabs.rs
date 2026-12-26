@@ -20,8 +20,8 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names
 ///
 /// ```ignore
 /// Tabs::new()
-///     .tab(Tab::new("Details").icon(Icon::Info).schema((TextInput::new(Post::title),)))
-///     .tab(Tab::new("SEO").schema((TextInput::new(Post::slug),)))
+///     .tab(Tab::new("Details").icon(Icon::Info).schema([TextInput::new(Post::title)]))
+///     .tab(Tab::new("SEO").schema([TextInput::new(Post::slug)]))
 /// ```
 ///
 /// It holds its tabs' components as boxed `C`s: [`dyn FormComponent<M>`](crate::form::FormComponent) in a

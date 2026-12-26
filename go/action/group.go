@@ -2,7 +2,6 @@ package action
 
 import (
 	"errors"
-	"fmt"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
@@ -45,7 +44,7 @@ type ActionGroup struct {
 //	action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction())
 func NewActionGroup(items ...Item) *ActionGroup {
 	g := &ActionGroup{items: items}
-	g.self, g.actionBinding = g, g.bindAction
+	g.self, g.actionBinding = g, bind.PlacedAction(g.bindAction)
 
 	return g
 }
@@ -100,10 +99,10 @@ func (g *ActionGroup) bindAction(target bind.ActionTarget) (bind.ActionItem, err
 		group.TooltipFunc = g.tooltipKey.Message
 	}
 	var problems []error
-	for i, item := range g.items {
+	for _, item := range g.items {
 		bound, err := item.BindAction(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the group's action %d: %w", i+1, err))
+			problems = append(problems, err)
 			continue
 		}
 		group.Items = append(group.Items, bound)

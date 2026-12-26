@@ -32,7 +32,7 @@ func Categories() *Resource[models.Category] {
 					Required().
 					MaxLength(255).
 					Unique(),
-				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
+				form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).
 					Label("Parent").
 					IgnoreRecord(),
 			)
@@ -40,7 +40,7 @@ func Categories() *Resource[models.Category] {
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewRelationshipTextColumn(&c.Parent, "name").
+				table.NewTextColumn(&c.Parent.Name).
 					Label("Parent").
 					Placeholder("Top level"),
 				table.NewCountTextColumn(&c.Products).Label("Products").Sortable(),

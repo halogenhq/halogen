@@ -16,11 +16,13 @@ const COMPUTED = [
 ];
 // A theme sets these with the card, muted and accent that they come from.
 const DERIVED = ['--card-muted', '--card-raised'];
+// An editor shares these with its placeholder alone.
+const SHARED = ['--editor-min-height', '--code-editor-min-height'];
 
 const css = await stylesheet();
 const declared = [':root', '.dark', "[data-halogen-density='comfortable']", "[data-halogen-density='compact']"]
     .flatMap((selector) => [...declarations(css, selector).keys()])
-    .filter((name) => name.startsWith('--') && ![...COMPUTED, ...DERIVED].includes(name));
+    .filter((name) => name.startsWith('--') && ![...COMPUTED, ...DERIVED, ...SHARED].includes(name));
 const contract = themeContract['3'];
 
 describe('the theme contract', () => {

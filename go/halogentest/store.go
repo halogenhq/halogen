@@ -103,13 +103,12 @@ func (f *StoreFixtures[R, U]) Update(key string, data *form.FormData[R]) *StoreF
 }
 
 func column[R, V any](field func(p *R) *V) string {
-	probe, p := bind.NewProbe[R]()
-	resolved, err := probe.Resolve(field(p))
+	name, err := bind.ColumnBy(field)
 	if err != nil {
 		panic(fmt.Sprintf("halogentest: %v", err))
 	}
 
-	return resolved.Column
+	return name
 }
 
 // AssertStoreConforms asserts that store keeps the record store's contract

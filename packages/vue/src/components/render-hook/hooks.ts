@@ -10,10 +10,6 @@ export function useRenderHook(hook: Hook): ComputedRef<RenderHookComponent[]> {
     return computed(() => renderHooksAt(panel.value?.renderHooks, place.value).filter((item) => item.hook === hook));
 }
 
-export function needsHeadingProps(item: RenderHookComponent) {
-    return item.propsKey != null && (item.hook === 'pageHeaderHeadingBefore' || item.hook === 'pageHeaderHeadingAfter');
-}
-
 // In any hook of the page.
 export function renderHooksOn(page: Page): RenderHookComponent[] {
     const { panel } = page.props as { panel?: { renderHooks?: RenderHookComponent[] } };

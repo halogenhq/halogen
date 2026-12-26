@@ -22,6 +22,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Support\Arrayable;
@@ -116,7 +117,7 @@ final readonly class FileSaves
         $taken = [];
         /** @var list<array{Document, array<string, array{string, ?string}>}> $attached */
         $attached = [];
-        $written = array_values(array_filter($fields, fn (Field $field): bool => array_key_exists($field->name(), $attributes)));
+        $written = self::written($fields, $attributes, $record->exists ? Operation::Edit : Operation::Create);
         $held = $this->namesHeld($written, $record);
         $attributes = FormTree::map($written, $attributes, function (FieldAt $at) use ($resource, $record, $held, &$stored, &$taken, &$attached): array {
             $document = $this->documents->of($resource, $record, $at->field, $at->place);
@@ -143,6 +144,22 @@ final readonly class FileSaves
         });
 
         return $attributes;
+    }
+
+    /**
+     * The fields that the attributes come from. Two fields may write one column, each on pages of its own, and only the
+     * page's own takes the uploads.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $attributes
+     * @return list<Field>
+     */
+    private static function written(array $fields, array $attributes, Operation $operation): array
+    {
+        $written = array_filter($fields, fn (Field $field): bool => array_key_exists($field->name(), $attributes));
+        $shown = array_map(fn (Field $field): string => $field->name(), array_filter($written, fn (Field $field): bool => $field->showsOn($operation)));
+
+        return array_values(array_filter($written, fn (Field $field): bool => $field->showsOn($operation) || ! in_array($field->name(), $shown, true)));
     }
 
     /**

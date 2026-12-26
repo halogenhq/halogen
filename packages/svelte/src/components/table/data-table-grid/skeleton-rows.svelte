@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { CELL } from '@/components/table/data-table-cells';
+    import { CELL } from '@halogenhq/core/table';
     import { Skeleton } from '@/components/ui/skeleton';
     import { TableCell, TableRow } from '@/components/ui/table';
     import { SKELETON_ROWS } from './skeleton';

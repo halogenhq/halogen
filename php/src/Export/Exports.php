@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\ValidationException;
 
 /** @internal */
@@ -54,12 +55,12 @@ final readonly class Exports
     }
 
     /**
-     * The keys of the records, in the list's order.
+     * The keys of the records, in the list's order, which one query reads as they are taken.
      *
      * @param  \Halogen\Resource<Model>  $resource
-     * @return list<int|string>
+     * @return LazyCollection<int, int|string>
      */
-    public function keys(Resource $resource, Selection $asked, ?int $limit = null): array
+    public function keys(Resource $resource, Selection $asked, ?int $limit = null): LazyCollection
     {
         $table = $this->tables->of($resource);
         $list = $this->asked($resource, $table, $asked);
@@ -71,8 +72,13 @@ final readonly class Exports
             $query->limit($limit);
         }
 
-        /** @var list<int|string> */
-        return $query->toBase()->pluck($query->getModel()->getQualifiedKeyName())->all();
+        $name = $query->getModel()->getKeyName();
+        $rows = $query->toBase();
+        // The aggregates that the order reads stay selected.
+        $rows->columns ??= [$query->getModel()->getQualifiedKeyName()];
+
+        /** @var LazyCollection<int, int|string> */
+        return $rows->cursor()->map(fn (object $row): mixed => $row->{$name});
     }
 
     /** @param \Halogen\Resource<Model> $resource */

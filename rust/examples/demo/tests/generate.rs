@@ -1,4 +1,4 @@
-//! `make:halogen-resource --generate` on The Forge's own models, against the tables that the test's
+//! `make:halogen-resource` on The Forge's own models, against the tables that the test's
 //! database migrated. Every generator's output and flags are tested in `rust/halogen`.
 
 use std::fs;
@@ -31,10 +31,10 @@ fn with_tables() -> Application {
         .create()
 }
 
-/// `--generate` on the magazine's own venues and meetups, whose tables the test's database migrated: the lengths,
+/// `make:halogen-resource` on the magazine's own venues and meetups, whose tables the test's database migrated: the lengths,
 /// unique indexes and long text come from the tables, and the list and JSON columns get their fields or a note.
 #[laravel::test(app = with_tables)]
-async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: Application) {
+async fn a_resource_reads_the_tables_and_fills_the_list_and_json_columns_in(app: Application) {
     let base = base();
     for (file, contents) in [
         ("rustfmt.toml", "max_width = 120\n"),
@@ -79,7 +79,7 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
 
     // The name and the country code are `varchar(255)` and `varchar(2)`; the amenities are four options, the
     // details a map of text, and the location the map picker's own `Location`, which the generator leaves out.
-    app.command("make:halogen-resource Venue -G")
+    app.command("make:halogen-resource Venue")
         .await
         .assert_successful()
         .assert_error_output_contains(
@@ -98,7 +98,7 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
 
     // The cancellation's reason is `text`, which the form edits in a textarea and the list leaves out, and the
     // description is the editor's document.
-    app.command("make:halogen-resource Meetup -G")
+    app.command("make:halogen-resource Meetup")
         .await
         .assert_successful()
         .assert_error_output_contains(
@@ -125,7 +125,7 @@ async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: A
     );
 
     // The email's unique index makes the field check it.
-    app.command("make:halogen-resource User -G").await.assert_successful();
+    app.command("make:halogen-resource User").await.assert_successful();
     has(
         &unwrapped("src/admin/resources/users.rs"),
         &format!(

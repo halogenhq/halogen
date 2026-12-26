@@ -1,6 +1,5 @@
 package tests
 
-//#region getting-started/tutorial-ship/tests-2
 import (
 	"context"
 	"testing"
@@ -12,6 +11,8 @@ import (
 	"shop/database/factories"
 	"shop/docs/getting-started/tutorial/admin"
 )
+
+//#region getting-started/tutorial-ship/tests-2
 
 func create[M any](f *factory.Factory[M]) func(context.Context) (*M, error) {
 	return func(ctx context.Context) (*M, error) {

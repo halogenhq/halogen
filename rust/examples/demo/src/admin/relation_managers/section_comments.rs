@@ -1,10 +1,10 @@
+use halogen::Icon;
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, MarkdownEditor, TextInput};
 use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
-use halogen::{HasColor, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
-use crate::models::{Category, Comment, CommentStatus, Post};
+use crate::models::{Category, Comment, Post};
 
 /// The readers' comments on a section's posts, on the section's Comments page, where the section's
 /// editor moderates the whole section at once. The comments belong to the posts, so the page
@@ -38,16 +38,13 @@ impl halogen::RelationManagerHooks for SectionCommentsRelationManager {
                     .markdown()
                     .line_clamp(2)
                     .grow(),
-                TextColumn::new(Comment::status)
-                    .badge()
-                    .labels(CommentStatus::options())
-                    .colors(CommentStatus::colors()),
+                TextColumn::new(Comment::status).badge().enum_labels().enum_colors(),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .sortable(),
             ))
-            .filters((SelectFilter::new(Comment::status).options(CommentStatus::options()),))
+            .filters([SelectFilter::new(Comment::status).enum_options()])
             .default_sort(Comment::created_at, SortDirection::Desc)
     }
 

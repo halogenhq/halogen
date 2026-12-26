@@ -2,8 +2,10 @@ package admin
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/httpclient"
+	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -11,27 +13,12 @@ import (
 	"shop/models"
 )
 
-//#region tables/sparkline-column/1
-
-// OrdersPerMonthTable draws how each customer's orders come in.
-func OrdersPerMonthTable(c *models.Customer) *table.Table {
-	return table.New(
-		table.NewTextColumn(&c.Name),
-		table.NewSparklineColumn(&c.Orders, "placed_at").
-			Per(schema.IntervalMonth).
-			Last(12).
-			Label("Orders per month"),
-	)
-}
-
-//#endregion tables/sparkline-column/1
-
 // OrdersPerWeekTable draws each customer's last eight weeks.
 func OrdersPerWeekTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
 		//#region tables/sparkline-column/weeks
-		table.NewSparklineColumn(&c.Orders, "placed_at").
+		table.NewSparklineColumn(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 			Per(schema.IntervalWeek).
 			Last(8).
 			Label("Orders per week"),
@@ -44,8 +31,8 @@ func SpentPerMonthTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
 		//#region tables/sparkline-column/sum
-		table.NewSparklineColumn(&c.Orders, "placed_at").
-			Sum("total").
+		table.NewSparklineColumn(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
+			Sum(func(o *models.Order) *numeric.Decimal { return &o.Total }).
 			Per(schema.IntervalMonth).
 			Last(12).
 			Label("Spent per month"),
@@ -58,7 +45,7 @@ func GreenOrdersTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
 		//#region tables/sparkline-column/color
-		table.NewSparklineColumn(&c.Orders, "placed_at").
+		table.NewSparklineColumn(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 			Color(schema.ColorSuccess).
 			Per(schema.IntervalMonth).
 			Last(12).

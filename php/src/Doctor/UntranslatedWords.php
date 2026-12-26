@@ -34,7 +34,7 @@ final readonly class UntranslatedWords
     /** @return list<array{locale: string, words: non-empty-list<string>}> */
     public function of(PanelDefinition $panel): array
     {
-        $locales = array_unique([$panel->locale ?? $this->app->getLocale(), ...array_keys($panel->translations), ...$this->own()]);
+        $locales = array_unique([$panel->languages->locale ?? $this->app->getLocale(), ...array_keys($panel->languages->translations), ...$this->own()]);
         sort($locales);
         $found = [];
         foreach ($locales as $locale) {

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TimePickerField } from '@/components/fields/time-picker';
-import { base, controlled, native } from '@/test/fields';
+import { TimePickerField as BareTimePickerField } from '@/components/fields/time-picker';
+import { base, controlled, native, framed } from '@/test/fields';
+
+const TimePickerField = framed(BareTimePickerField);
 
 afterEach(cleanup);
 

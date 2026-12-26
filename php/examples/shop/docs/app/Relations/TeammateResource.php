@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Relations;
 
-use Docs\Models\Teammate;
+use App\Models\Teammate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Teammate> */
 final class TeammateResource extends Resource
 {
-    protected string $model = Teammate::class;
-
     public function recordTitle(Columns $teammate): Column
     {
         return $teammate->name;

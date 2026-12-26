@@ -10,17 +10,13 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order, NoInput> */
 final class RefundOrder extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'refund';
@@ -37,11 +33,11 @@ final class RefundOrder extends Action
             ->visibleUsing(fn (Order $order): bool => $order->status !== OrderStatus::Cancelled);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        $record->forceFill(['status' => OrderStatus::Cancelled, 'notes' => "Refunded \${$record->total}."])->save();
+        $order->forceFill(['status' => OrderStatus::Cancelled, 'notes' => "Refunded \${$order->total}."])->save();
 
-        return ActionResult::success("Order #{$record->number} refunded.");
+        return ActionResult::success("Order #{$order->number} refunded.");
     }
 }
 // #endregion actions/modals/confirmation-4

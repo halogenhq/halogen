@@ -68,9 +68,10 @@ const files: Record<string, string> = {
     }),
 };
 
-// What the compiler says of the files.
+// What the compiler says of the files. The renderer's sources, which the field's stub imports, read Inertia's props.
 function check() {
-    const config = { extends: '../tsconfig.json', include: ['resources', 'vite.halogen.config.ts'] };
+    const include = ['resources', 'vite.halogen.config.ts', '../src/types/inertia.d.ts'];
+    const config = { extends: '../tsconfig.json', include };
     try {
         for (const [file, text] of Object.entries({
             ...files,

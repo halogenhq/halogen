@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 const { column, state, format, items, more, truncate, withTooltip } = defineProps<{
     column: TextColumn;
     state: unknown;
-    format: TextFormat;
+    format: (item: unknown) => TextFormat;
     items: unknown[];
     // What stands for the items that the list leaves out.
     more?: string;
@@ -60,7 +60,7 @@ const line = computed(() =>
         v-else-if="column.bulleted"
         :class="cn('flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground', type)"
     >
-        <li v-for="(item, index) in items" :key="index"><TextItem :format="format" :item="item" last /></li>
+        <li v-for="(item, index) in items" :key="index"><TextItem :format="format(item)" :item="item" last /></li>
         <li v-if="more" class="list-none">
             <span class="text-muted-foreground">{{ more }}</span>
         </li>
@@ -69,7 +69,7 @@ const line = computed(() =>
         <TextItem
             v-for="(item, index) in items"
             :key="index"
-            :format="format"
+            :format="format(item)"
             :item="item"
             :last="!!column.list || index === items.length - 1"
         />

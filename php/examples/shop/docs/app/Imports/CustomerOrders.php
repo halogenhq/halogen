@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Docs\Imports;
 
-use Docs\Relations;
+use App\Admin\RelationManagers;
 use Halogen\Eloquent\Columns;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 
-final class CustomerOrders extends Relations\CustomerOrders
+final class CustomerOrders extends RelationManagers\CustomerOrders
 {
     // #region resources/exports/imports-3
     public function import(Columns $order): Importer

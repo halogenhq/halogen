@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A password reset ends the user''s access tokens and connected apps in every panel with the same user type, and tells them so. Changing the password on the profile keeps them. If a script must keep working, create its token as a user made for that script.'
-time: 2026-12-24T03:00:00.000000+07:00

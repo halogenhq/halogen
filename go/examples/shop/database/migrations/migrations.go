@@ -57,7 +57,7 @@ var All = []db.Migration{
 	secondFactors,
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
 	indexTheOrderLookups,
-	workflowTables,
+	{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables},
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 	{Name: "2026_12_10_020000_create_halogen_oauth_tables", Run: createOAuthTables},
 	{Name: "2026_12_10_020001_create_halogen_access_tokens_table", Run: createAccessTokensTable},
@@ -70,35 +70,6 @@ var All = []db.Migration{
 	{Name: "2026_12_22_090000_add_key_fob_serial_to_users_table", Run: addKeyFobSerialToUsersTable},
 	{Name: "2026_12_22_090000_add_icon_to_categories_table", Run: addIconToCategoriesTable},
 }
-
-//#region test-and-deploy/workers/3
-
-// The imports run in workflows.
-var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
-
-//#endregion test-and-deploy/workers/3
-
-//#region reference/databases/1
-
-//#region getting-started/tutorial/products-4
-
-//#region tables/search/4
-
-// PostgreSQL uses unaccent to fold accents in substring searches.
-func createUnaccentExtension(ctx context.Context) error {
-	if db.From(ctx).Dialect() != db.Postgres {
-		return nil
-	}
-	_, err := db.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS unaccent")
-
-	return err
-}
-
-//#endregion tables/search/4
-
-//#endregion getting-started/tutorial/products-4
-
-//#endregion reference/databases/1
 
 //#region getting-started/tutorial/set-up-5
 
@@ -116,25 +87,6 @@ func createUsersTable(ctx context.Context) error {
 }
 
 //#endregion getting-started/tutorial/set-up-5
-
-//#region getting-started/tutorial-orders/customers-1
-
-func createCustomersTable(ctx context.Context) error {
-	return schema.Create(ctx, "customers", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("name")
-		table.String("email").Unique()
-		table.String("phone").Length(32).Nullable()
-		table.String("country").Length(100)
-		table.Timestamps()
-
-		// The list's sort by name, and the dashboard's new customers.
-		table.Index("name")
-		table.Index("created_at")
-	})
-}
-
-//#endregion getting-started/tutorial-orders/customers-1
 
 //#region getting-started/tutorial/products-2
 

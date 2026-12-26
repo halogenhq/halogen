@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Product;
+use Docs\Tables\ProgressColumn\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Table\ProgressColumn;
@@ -14,11 +15,7 @@ $product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
 
 return [
-    'tables/icon-column/progress-column-1' => Table::make([
-        // #region tables/icon-column/progress-column-1
-        ProgressColumn::make($product->stock)->maxValue(100)->sortable(),
-        // #endregion tables/icon-column/progress-column-1
-    ]),
+    'tables/icon-column/progress-column-1' => (new ProductResource)->table($product),
     'tables/icon-column/progress-column-3' => Table::make([
         // #region tables/icon-column/progress-column-3
         ProgressColumn::make($product->sale_price)->max($product->price)->placeholder('Not on sale'),

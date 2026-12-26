@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->guestAccess()
             ->resources([CatalogResource::class]);
     }

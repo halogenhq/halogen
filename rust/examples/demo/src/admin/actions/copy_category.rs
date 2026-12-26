@@ -3,7 +3,6 @@ use laravel::auth::Access;
 use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
 /// Files the posts that an editor selected under the category and subcategory of the post whose row
@@ -19,7 +18,9 @@ pub struct CopyCategoryInput {
     pub posts: Vec<i64>,
 }
 
-impl Action<PostResource> for CopyCategoryToSelected {
+impl Action for CopyCategoryToSelected {
+    type Model = Post;
+    type User = User;
     type Input = CopyCategoryInput;
 
     fn definition(definition: ActionDefinition<Post, CopyCategoryInput>) -> ActionDefinition<Post, CopyCategoryInput> {

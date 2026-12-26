@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Summaries\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
 use Halogen\Table\Average;
@@ -20,12 +21,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'tables/grouping/summaries-1' => Table::make([
-        // #region tables/grouping/summaries-1
-        TextColumn::make($product->name),
-        TextColumn::make($product->stock)->summarize(Sum::make()),
-        // #endregion tables/grouping/summaries-1
-    ]),
+    'tables/grouping/summaries-1' => (new ProductResource)->table($product),
     'tables/summaries/average' => Table::make([
         // #region tables/summaries/average
         TextColumn::make($product->name),

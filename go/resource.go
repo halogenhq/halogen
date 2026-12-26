@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -120,6 +121,7 @@ func resourceShell[M any, U auth.Authenticatable](engine *resource) *Resource[M,
 
 // A record crosses it as an any that holds the model's *M.
 type resource struct {
+	site  callsite.Site
 	model rows.Model
 	users users.Users
 
@@ -138,7 +140,7 @@ type resource struct {
 	parentType          reflect.Type
 	badge               func(ctx context.Context) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, title string) (bind.Table, error)
-	query               func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed            bind.Narrowed
 	owner               func(probe *bind.Probe) (tenantOwner, error)
 	shared              bool
 	subscription        *bool
@@ -263,7 +265,7 @@ type rulesFunc func(ctx context.Context, record any) ([]validation.Rule, error)
 // NewResource returns the resource of the model M for the users of type U.
 func (Typed[U]) NewResource[M any]() *Resource[M, U] {
 	return resourceShell[M, U](&resource{
-		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())), records: tableRecords{},
+		site: callsite.Here(), model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())), records: tableRecords{},
 	})
 }
 
@@ -287,7 +289,7 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 // registration that comes first.
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone := *r.engine
-	clone.source = r.engine.registered()
+	clone.site, clone.source = callsite.Here(), r.engine.registered()
 	clone.resolved = resolution{}
 	clone.managers = slices.Clip(clone.managers)
 	clone.rules = slices.Clip(clone.rules)
@@ -366,18 +368,33 @@ func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
 	return r
 }
 
-// QueryFunc sets the resource's scope: the query that every read and write
-// of its records keeps to, which narrow returns from the resource's query
-// for the request on ctx and its user, such as the posts that a writer
-// wrote:
+// Scope keeps every read and write of the resource's records to those that
+// scope keeps, such as the posts of one kind:
 //
-//	resource.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.Where("author_id", "=", user.ID)
+//	resource.Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
+//		return query.WhereNull("imported_at")
 //	})
 //
-// A record outside the scope is a 404, as if it didn't exist.
-func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
-	r.engine.query = bind.NarrowedFor(narrow)
+// A record outside it is a 404, as if it didn't exist. Give what depends on
+// the request or its user to QueryFunc, which narrows the records further.
+func (r *Resource[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *Resource[M, U] {
+	r.engine.narrowed.Scope = bind.ScopeOf(scope)
+
+	return r
+}
+
+// QueryFunc keeps every read and write of the resource's records to the
+// query that narrow returns from the resource's query for the request on
+// ctx and its user, such as the posts that a writer wrote:
+//
+//	resource.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
+//	})
+//
+// A record outside it is a 404, as if it didn't exist, and an error fails
+// the read or the write.
+func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Resource[M, U] {
+	r.engine.narrowed.Query = bind.QueryOf(narrow)
 
 	return r
 }
@@ -992,7 +1009,7 @@ func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U
 
 func tableOver[M any, T TableSchema](build func(p *M) T) func(probe *bind.Probe, title string) (bind.Table, error) {
 	return func(probe *bind.Probe, title string) (bind.Table, error) {
-		return build(rows.As[M](probe.Value())).BindTable(probe, title)
+		return bind.Declared(func() (bind.Table, error) { return build(rows.As[M](probe.Value())).BindTable(probe, title) })
 	}
 }
 
@@ -1007,7 +1024,7 @@ func (r *resource) boot() error {
 	if errors.Join(problems...) == nil {
 		problems = r.bootLenses(declared)
 	}
-	r.resolved.bootErr = errors.Join(problems...)
+	r.resolved.bootErr = r.site.At(errors.Join(problems...))
 
 	return r.resolved.bootErr
 }
@@ -1027,18 +1044,18 @@ func (r *resource) bootProblems() []error {
 	var err error
 
 	problems := r.policyProblems()
-	probe := bind.ProbeOf(r.model.New())
+	probe := bind.ProbeOfNew(r.model.New())
 	if store := r.stored(); store != nil {
 		key, err := store.key(probe)
 		if err != nil {
-			return append(problems, fmt.Errorf("its store's key: %w", err))
+			return append(problems, callsite.Within("its store's key", err))
 		}
 		r.resolved.keyColumn, r.resolved.routeKey = key.Column, key.Column
 	}
 	if r.title != nil {
 		field, err := r.title(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its record title attribute: %w", err))
+			problems = append(problems, callsite.Within("its record title attribute", err))
 		} else {
 			r.resolved.titleColumn = field.Column
 		}
@@ -1046,7 +1063,7 @@ func (r *resource) bootProblems() []error {
 	var form bind.Form
 	if r.form != nil {
 		if form, err = r.form(probe); err != nil {
-			problems = append(problems, fmt.Errorf("its form: %w", err))
+			problems = append(problems, callsite.Within("its form", err))
 		}
 		problems = append(problems, extraProblems(modelType, form.Inputs)...)
 	}
@@ -1065,7 +1082,7 @@ func (r *resource) bootProblems() []error {
 			tableBound = !r.hasPages()
 		}
 	} else if table, err = r.table(probe, r.resolved.titleColumn); err != nil {
-		problems = append(problems, fmt.Errorf("its table: %w", err))
+		problems = append(problems, callsite.Within("its table", err))
 	} else {
 		tableBound = true
 	}
@@ -1081,7 +1098,7 @@ func (r *resource) bootProblems() []error {
 	for _, extra := range r.rules {
 		field, err := extra.field(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its RulesFunc: %w", err))
+			problems = append(problems, callsite.Within("its RulesFunc", err))
 			continue
 		}
 		switch {
@@ -1108,7 +1125,7 @@ func (r *resource) bootProblems() []error {
 	if r.version != nil {
 		field, err := r.version(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its version's column: %w", err))
+			problems = append(problems, callsite.Within("its version's column", err))
 		} else {
 			r.resolved.versionField = &field
 		}
@@ -1121,10 +1138,10 @@ func (r *resource) bootProblems() []error {
 	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
 	for _, input := range form.Inputs {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
-			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
+			problems = append(problems, input.Site.At(fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck")))
 		}
 		if input.UniqueWhere != nil && input.UniqueIn != modelType {
-			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
+			problems = append(problems, input.Site.At(fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name())))
 		}
 	}
 
@@ -1286,19 +1303,19 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 	model, user := r.model.Type(), r.users.Type()
 	for _, filter := range table.Filters {
 		if filter.WithoutQuery {
-			problems = append(problems, fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with QueryFunc", filter.Name))
+			problems = append(problems, filter.Site.At(fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with Scope or QueryFunc", filter.Name)))
 		}
-		if filter.Query != nil {
-			problems = append(problems, filter.Query.Check("its table's "+filter.Name+" filter", model, user))
+		for _, callback := range filter.Callbacks {
+			problems = append(problems, filter.Site.At(callback.Check("its table's "+filter.Name+" filter", model, user)))
 		}
 		problems = append(problems, filterFormProblems(filter, user)...)
 		if filter.LoadOptions != nil && filter.LoadOptionsUser != user {
-			problems = append(problems, fmt.Errorf("its table's %s filter's OptionsFunc takes a *%s, but the panel's user is *%s: write it over *%s", filter.Name, filter.LoadOptionsUser.Name(), user.Name(), user.Name()))
+			problems = append(problems, filter.Site.At(fmt.Errorf("its table's %s filter's OptionsFunc takes a *%s, but the panel's user is *%s: write it over *%s", filter.Name, filter.LoadOptionsUser.Name(), user.Name(), user.Name())))
 		}
 	}
 	for _, tab := range table.Tabs {
-		if tab.Query != nil {
-			problems = append(problems, tab.Query.Check("its table's "+tab.Name+" tab", model, user))
+		for _, callback := range tab.Callbacks {
+			problems = append(problems, tab.Site.At(callback.Check("its table's "+tab.Name+" tab", model, user)))
 		}
 	}
 	if board := table.Board; board != nil && board.Callback != nil && (board.Callback.Model != model || board.Callback.User != user) {
@@ -1325,15 +1342,15 @@ func filterFormProblems(filter bind.Filter, user reflect.Type) []error {
 	for _, input := range filter.Inputs {
 		switch {
 		case input.Unique:
-			problems = append(problems, fmt.Errorf("%s can't have the unique rule of %s, which needs a table", owner, input.Field.Column))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't have the unique rule of %s, which needs a table", owner, input.Field.Column)))
 		case input.StateUpdated != nil:
-			problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, input.Field.Column))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, input.Field.Column)))
 		case upload.TakesUploads(input):
-			problems = append(problems, fmt.Errorf("%s can't upload files, as %s does", owner, input.Field.Column))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't upload files, as %s does", owner, input.Field.Column)))
 		}
 	}
 	for _, problem := range narrowingProblems(filter.Inputs, user) {
-		problems = append(problems, fmt.Errorf("%s: %w", owner, problem))
+		problems = append(problems, callsite.Within(owner, problem))
 	}
 
 	return append(problems, bind.ModalProblems(filter.Inputs, owner)...)
@@ -1495,11 +1512,8 @@ func (r *resource) narrow(ctx context.Context, builder rows.Rows) rows.Rows {
 		// Tenants own the records, and ctx is under none of them.
 		builder = builder.WhereRaw("1 = 0")
 	}
-	if r.query != nil {
-		builder = r.query(ctx, builder)
-	}
 
-	return builder
+	return r.narrowed.Apply(ctx, builder)
 }
 
 func (r *resource) tableQuery(req *web.Request) (schema.TableQuery, error) {

@@ -43,9 +43,6 @@ use function Pest\Laravel\withCredentials;
 
 uses(WireTestCase::class);
 
-const CALLBACK = 'http://127.0.0.1:3000/callback';
-const FORGE_API = 'http://localhost/wire/forge/api';
-
 function registered(): string
 {
     $id = postJson('/wire/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => [CALLBACK]])->assertCreated()->json('client_id');
@@ -59,16 +56,6 @@ function signIn(Editor $user): void
     flushSession();
     withCredentials()->withCookie(config()->string('session.cookie'), Str::random(40));
     actingAs($user);
-}
-
-/** @param array<string, string> $changes */
-function authorizeUrl(string $client, array $changes = []): string
-{
-    return '/wire/oauth/authorize?'.http_build_query(array_filter([
-        'response_type' => 'code', 'client_id' => $client, 'redirect_uri' => CALLBACK, 'state' => 'xyz', 'scope' => 'read',
-        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 43), true)), '+/', '-_'), '='),
-        'code_challenge_method' => 'S256', 'resource' => FORGE_API, ...$changes,
-    ]));
 }
 
 /** @return array<string, string> What the client reads of where the user came back. */

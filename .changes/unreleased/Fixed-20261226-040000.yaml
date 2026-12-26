@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A tab that stays open over a release says that the panel was updated and offers to reload, instead of showing parts that never load. A form with unsaved changes stays, and an open modal no longer closes when a poll finds the release.'
+time: 2026-12-26T04:00:00.000000+07:00

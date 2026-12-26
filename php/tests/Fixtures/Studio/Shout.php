@@ -12,8 +12,6 @@ use Halogen\Form\FormState;
 /** @extends FormAction<SettingsData> */
 final class Shout extends FormAction
 {
-    protected string $model = SettingsData::class;
-
     public function handle(FormState $state, Columns $columns): ?ActionResult
     {
         $state->set($columns->name, mb_strtoupper((string) $state->get($columns->name)));

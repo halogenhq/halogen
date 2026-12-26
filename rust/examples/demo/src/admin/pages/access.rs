@@ -29,14 +29,14 @@ pub struct MemberAccess {
 )]
 impl halogen::RecordPage for AccessPage {
     fn components(form: Form<MemberAccess>) -> Form<MemberAccess> {
-        form.components((KeyValue::new(MemberAccess::abilities)
+        form.components([KeyValue::new(MemberAccess::abilities)
             .label("What their role may do")
             .key_label("Ability")
             .value_label("Their role")
             .without_adding()
             .without_deleting()
             .without_editing_keys()
-            .without_editing_values(),))
+            .without_editing_values()])
     }
 
     async fn mount(_user: &User, member: &User) -> laravel::Result<MemberAccess> {

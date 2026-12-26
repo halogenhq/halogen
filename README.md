@@ -69,7 +69,7 @@ The model's policy decides who can open the list and who can save. See a resourc
 
 | Laravel | Command | Guide |
 |---|---|---|
-| PHP | `composer require halogen/halogen` | [Installation](https://halogenhq.dev/php/docs/main/getting-started/installation) |
+| PHP | `composer require halogen/halogen` | [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation) |
 | Rust | `cargo add halogen halogen-react` | [Installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) |
 | Go | `go get halogenhq.dev/halogen@latest` | [Installation](https://halogenhq.dev/go/docs/0.x/getting-started/installation) |
 

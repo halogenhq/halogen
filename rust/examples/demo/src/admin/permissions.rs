@@ -1,4 +1,4 @@
-//! The magazine's side of the Permissions plugin (`halogen-permissions`, from a repository of its own): a role of the
+//! The magazine's side of the Permissions plugin (`halogen-permissions`): a role of the
 //! plugin's for each persona, which each member of the staff holds in every title, and the editor-in-chief's, who
 //! narrows what each persona's role may do on the Roles page of the Administration desk. The personas stay the `Role`
 //! of each member, which the policies read, so a role only narrows what they allow.

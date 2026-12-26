@@ -5,6 +5,7 @@ import { EllipsisIcon, RefreshCwIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/confirm-dialog.vue';
 import { Button } from '@/components/patterns/button';
+import RenameDialog from '@/components/rename-dialog.vue';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -17,12 +18,13 @@ import {
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
-import RenameDialog from './rename-dialog.vue';
 
 // A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied,
 // each opening the user's own. The owner of a saved one shares, pins, renames and deletes it. Each write is a visit,
 // whose page brings the sidebar's pinned screens and the server's toast.
 const { saved, source } = defineProps<{ saved?: SavedScreen; source?: ScreenSource }>();
+
+const TITLE_LIMIT = 120;
 
 const t = useTranslator();
 const panel = usePanel();
@@ -42,6 +44,20 @@ const save = (url: string, screen: ScreenSource) => router.post(url, { source: {
 const copy = (url: string, id: string) => router.post(url, { copy: id }, writing);
 const change = (url: string, changes: { shared?: boolean; pinned?: boolean }) =>
     router.patch(url, changes, { ...writing, preserveScroll: true, preserveState: true });
+const rename = (url: string, title: string) =>
+    new Promise<boolean>((resolve) =>
+        router.patch(
+            url,
+            { title },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => resolve(true),
+                onError: toastErrors,
+                onFinish: () => resolve(false),
+            },
+        ),
+    );
 </script>
 
 <template>
@@ -108,7 +124,13 @@ const change = (url: string, changes: { shared?: boolean; pinned?: boolean }) =>
             </DropdownMenuContent>
         </DropdownMenu>
         <template v-if="saved && screensUrl">
-            <RenameDialog v-if="renaming" :title="saved.title" :url="saved.url" @close="renaming = false" />
+            <RenameDialog
+                v-if="renaming"
+                :title="saved.title"
+                :limit="TITLE_LIMIT"
+                :rename="(title) => rename(saved!.url, title)"
+                @close="renaming = false"
+            />
             <ConfirmDialog
                 v-model:open="deleting"
                 :title="t('screens.delete.heading', { title: saved.title })"

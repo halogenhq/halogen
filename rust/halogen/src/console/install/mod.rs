@@ -30,7 +30,8 @@ const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
-const NEXT_STEPS: &str = "Add a resource with `make:halogen-resource User --generate`, create a user with `make:halogen-user`, then open /admin.";
+const NEXT_STEPS: &str =
+    "Add a resource with `make:halogen-resource User`, create a user with `make:halogen-user`, then open /admin.";
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");

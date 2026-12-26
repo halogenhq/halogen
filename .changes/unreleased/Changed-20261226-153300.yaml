@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** Every component and custom element of a host receives its data from the server as `props`. It replaces `component.props`, `column.props`, `filter.props` and the `data` of a widget.'
+time: 2026-12-26T15:33:00.000000+07:00

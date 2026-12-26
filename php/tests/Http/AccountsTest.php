@@ -261,7 +261,7 @@ describe('a verification link', function () {
         post('/lounge/verify-email');
         $mail = Notification::sent($ada, VerifyEmailLink::class)->sole();
         assert($mail instanceof VerifyEmailLink);
-        expect($mail->url)->not->toContain('ada');
+        expect(rawurldecode($mail->url))->not->toContain($ada->email);
 
         get($mail->url)->assertRedirect('/lounge');
         get($mail->url)->assertRedirect('/lounge');
@@ -388,8 +388,6 @@ describe('a password confirmation', function () {
         Event::fake([PasswordConfirmed::class, PasswordConfirmationFailed::class]);
         $ada = Patron::join();
         actingAs($ada);
-        $list = get('/lounge/patrons')->assertOk();
-        expect($list->inertiaProps('resource.table.recordActions.0.requiresPasswordConfirmation'))->toBeTrue();
 
         postJson("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(423)->assertJsonPath('message', 'Confirm your password to continue');
         from('http://localhost/lounge/patrons?search=ada')->post("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(303)->assertRedirect('/lounge/confirm-password');

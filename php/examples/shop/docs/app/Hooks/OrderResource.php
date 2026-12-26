@@ -22,8 +22,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -49,11 +47,13 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return $this->stampShipment($attributes);
     }
 
+    #[\Override]
     public function mutateBeforeSave(Model $order, array $attributes): array
     {
         return $this->stampShipment($attributes);

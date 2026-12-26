@@ -1,6 +1,4 @@
-use halogen::{
-    Action, ActionDefinition, ActionResult, BulkAction, Icon, ResourceHooks, RowPatch,
-};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, RowPatch};
 use laravel::auth::Access;
 
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -10,7 +8,9 @@ use crate::models::{Order, OrderPolicy, OrderStatus, User};
 #[derive(Action)]
 pub struct MarkAsShipped;
 
-impl<R: ResourceHooks<Model = Order, User = User>> Action<R> for MarkAsShipped {
+impl Action for MarkAsShipped {
+    type Model = Order;
+    type User = User;
     type Input = ();
 
     fn definition(
@@ -43,9 +43,9 @@ impl<R: ResourceHooks<Model = Order, User = User>> Action<R> for MarkAsShipped {
 #[derive(Action)]
 pub struct MarkSelectedAsShipped;
 
-impl<R: ResourceHooks<Model = Order, User = User>> BulkAction<R>
-    for MarkSelectedAsShipped
-{
+impl BulkAction for MarkSelectedAsShipped {
+    type Model = Order;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {

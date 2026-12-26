@@ -1,11 +1,9 @@
-import { cspNonce, errorId, type CodeEditor, type FieldProps } from '@halogenhq/core';
+import { cspNonce, type CodeEditor, type FieldProps } from '@halogenhq/core';
 import { json } from '@codemirror/lang-json';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup } from '@/components/ui/input-group';
 import { codeHighlighting } from '@/lib/code-highlight';
 
@@ -74,14 +72,11 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
     }, [readOnly, id, label, ariaDescribedBy, error]);
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <InputGroup aria-disabled={disabled || undefined} className={disabled ? 'h-auto opacity-50' : 'h-auto'}>
-                <div ref={host} className="min-h-32 w-full min-w-0 text-sm" />
+                <div ref={host} className="min-h-(--code-editor-min-height) w-full min-w-0 text-sm" />
             </InputGroup>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

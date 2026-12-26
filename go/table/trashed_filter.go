@@ -15,7 +15,7 @@ import (
 type TrashedFilter struct{ filter }
 
 // NewTrashedFilter returns the filter of a soft-deleting resource's trash.
-func NewTrashedFilter() *TrashedFilter { return &TrashedFilter{filter{name: "trashed"}} }
+func NewTrashedFilter() *TrashedFilter { return &TrashedFilter{newFilter("trashed")} }
 
 // Name sets the query parameter under filter.
 func (f *TrashedFilter) Name(name string) *TrashedFilter { f.name = name; return f }

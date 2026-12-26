@@ -74,7 +74,7 @@ func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 		AssertErrorOutputContains("The speakers column of Meetup is left out: the generator writes no field for a list of Speaker, so add one by hand, such as a Repeater of its fields.")
 	meetups := read(t, base, "admin/meetups.go")
 	assertHolds(t, meetups,
-		`form.NewSelect(&p.VenueID).Relationship(&p.Venue, "name").Searchable(),`,
+		`form.NewSelect(&p.VenueID).Relationship(&p.Venue, &p.Venue.Name).Searchable(),`,
 		"form.NewSelect(&p.Kind).EnumOptions(models.MeetupKindTalk, models.MeetupKindWorkshop, models.MeetupKindSocial),",
 		"form.NewCheckboxList(&p.Audiences).EnumOptions(",
 		"form.NewTagsInput(&p.Languages),",
@@ -82,7 +82,7 @@ func TestGenerateReadsTheMagazinesOwnModelsAndTables(t *testing.T) {
 		"form.NewKeyValue(&p.SlideNames),",
 		"form.NewTextarea(&p.CancellationReason),",
 		"EnumLabels(models.MeetupKindTalk, models.MeetupKindWorkshop, models.MeetupKindSocial)",
-		`table.NewRelationshipSelectFilter(&p.Venue, "name").Searchable(),`,
+		`table.NewRelationshipSelectFilter(&p.Venue, &p.Venue.Name).Searchable(),`,
 		"table.NewSelectFilter(&p.Kind).EnumOptions(",
 		"table.NewTernaryFilter(&p.Online),",
 	)

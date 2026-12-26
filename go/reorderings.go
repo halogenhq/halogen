@@ -161,9 +161,13 @@ func (r *resource) place(ctx context.Context, trace trace, record any, position 
 	if err != nil {
 		return err
 	}
+	title, err := r.reportedTitle(ctx, record)
+	if err != nil {
+		return err
+	}
 
 	return dispatchWrite(ctx, RecordUpdated{
-		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx),
+		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx),
 		Changes: []FieldChange{{Field: order.Column, Old: old, New: placed}},
 	})
 }

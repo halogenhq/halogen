@@ -1,4 +1,4 @@
-    /// The list as {{ file }} of {{ shown }}, {{ delivery }}.
+    /// The list as {{ file }} of the table's columns, {{ delivery }}.
     fn export(action: ExportAction<{{ model }}>) -> ExportAction<{{ model }}> {
-        action{{ columns }}{{ formats }}
+        action{{ formats }}
     }

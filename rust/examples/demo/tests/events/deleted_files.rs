@@ -59,7 +59,9 @@ impl halogen::ResourceHooks for HallResource {
 #[derive(halogen::Action)]
 pub struct Demolish;
 
-impl BulkAction<HallResource> for Demolish {
+impl BulkAction for Demolish {
+    type Model = Venue;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Venue>) -> ActionDefinition<Venue> {

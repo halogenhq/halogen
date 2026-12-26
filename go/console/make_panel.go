@@ -94,7 +94,9 @@ func (m *makePanelCommand) Run(ctx context.Context, c *console.Console) error {
 	} else if !exists(err) {
 		return err
 	}
-	c.Infof("List it with `%s.Panel()` in Packages in `bootstrap/app.go`.", pkg)
+	if err := listPanel(c, base, module, pkg); err != nil {
+		return err
+	}
 	c.Warnf("The panel lets in whom viewPanel admits, nobody outside local development and tests: give it a rule of its own in `%s`, then open /%s.", filepath.ToSlash(file), id)
 
 	return nil

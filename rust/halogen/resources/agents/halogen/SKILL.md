@@ -62,12 +62,12 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 ## Declare with types
 
 - **A column is a model's column,** `TextInput::new(Product::name)`, never a string. The compiler refuses one whose type the component can't show.
-- **A list of components is a tuple,** since each has its own type. One component takes a trailing comma: `.components((TextInput::new(Product::name),))`.
+- **A list of components is a tuple,** since each has its own type. One component is an array: `.components([TextInput::new(Product::name)])`.
 - **A resource is an `impl halogen::ResourceHooks`** under `#[halogen::resource(model = Product, policy = ProductPolicy)]`. `form` and `table` are required. Every other hook is a method of the trait with a default, so a misspelt one fails to compile. A relation manager has `RelationManagerHooks`, a resource over a record store `StoreHooks`, a page `Page`, `RecordPage` or `CustomPage`. A method of your own goes in another `impl`.
 - **An action is a type** that implements `Action` or `BulkAction`, added with `add::<MarkAsShipped>()`. Tests name it the same way.
 - **A policy is required,** and the compiler asks for the methods that it lacks. Deny there. Hiding a field or an action from the page isn't a permission.
 
-`laravel make:halogen-resource Product --generate` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+`laravel make:halogen-resource Product` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
 ## Read a setter's name
 
@@ -79,7 +79,8 @@ The suffix says what a setter takes and where that runs, the same in every build
 | `without_x()` | Nothing. It turns off a default | Nowhere | `without_inline()` |
 | `x_on(operation)` | An `Operation` | On the server | `hidden_on(Operation::Edit)` |
 | `x_when(expression)` | A condition on the form's state | In the browser and on the server | `visible_when(field(Product::featured).is_true())` |
-| `x_with(closure)` | A closure | On the server | `label_with(..)`, `query_with(..)` |
+| `x_with(closure)` | A closure | On the server | `label_with(..)`, `query_with(\|query, user: &User\| ..)` |
+| `scope(function)` | A function over the query | On the server, for every user | `scope(\|query\| query.filter(Product::stock.lt(10)))` |
 | `x_for(ability)` | A policy's method | On the server, for each request's user | `visible_for(ProductPolicy::view_cost)` |
 | `x_from(size)` | A `ContainerSize` | In the browser, by the container's width | `visible_from(ContainerSize::Md)` |
 

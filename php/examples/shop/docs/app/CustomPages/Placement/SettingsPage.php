@@ -23,7 +23,7 @@ final class SettingsPage extends FormPage
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function submitAbility(): string

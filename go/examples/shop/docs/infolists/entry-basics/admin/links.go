@@ -18,8 +18,8 @@ func StorePageInfolist(p *models.Product) *entries.Infolist {
 		//#region infolists/entries/new-tab
 		entries.NewTextEntry(&p.Slug).
 			Label("Store page").
-			URLFunc(func(p *models.Product) string {
-				return "https://shop.example.com/products/" + p.Slug
+			URLFunc(func(_ context.Context, p *models.Product) (string, error) {
+				return "https://shop.example.com/products/" + p.Slug, nil
 			}).
 			OpenURLInNewTab(),
 		//#endregion infolists/entries/new-tab

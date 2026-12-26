@@ -33,7 +33,7 @@ type DateFilter struct {
 // An instant's range is of the request's time zone: from the first moment
 // of its first day to the last of its last.
 func NewDateFilter[V any](field *V) *DateFilter {
-	return &DateFilter{filter: filter{ptr: field}}
+	return &DateFilter{filter: newFieldFilter(field)}
 }
 
 // Name sets the filter's key in the query string, ?filter[name]=, in place

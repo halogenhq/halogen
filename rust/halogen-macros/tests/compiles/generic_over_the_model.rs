@@ -117,7 +117,7 @@ mod labels {
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-            actions.add::<Rename>().add::<DeleteAction>()
+            actions.add::<Rename<U, L>>().add::<DeleteAction>()
         }
 
         async fn after_reorder(labels: &[L], _user: &U) -> laravel::Result<()> {
@@ -139,14 +139,16 @@ mod labels {
 
     /// Renames a label of any model.
     #[derive(Action)]
-    pub struct Rename;
+    pub struct Rename<U, L>(PhantomData<fn() -> (U, L)>);
 
     #[derive(Input, Serialize, Deserialize)]
     pub struct RenameInput {
         pub name: String,
     }
 
-    impl<U: LabelUser, L: LabelModel> Action<LabelResource<U, L>> for Rename {
+    impl<U: LabelUser, L: LabelModel> Action for Rename<U, L> {
+        type Model = L;
+        type User = U;
         type Input = RenameInput;
 
         fn definition(definition: ActionDefinition<L, RenameInput>) -> ActionDefinition<L, RenameInput> {

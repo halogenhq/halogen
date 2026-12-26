@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\IconColumn\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -22,15 +23,7 @@ $category = new Columns(Category::class);
 $customer = new Columns(Customer::class);
 
 return [
-    'tables/icon-column/3' => Table::make([
-        // #region tables/icon-column/3
-        IconColumn::make($order->status)->icons([
-            'pending' => Icon::Clock,
-            'shipped' => Icon::Truck,
-            'processing' => Icon::Package,
-        ]),
-        // #endregion tables/icon-column/3
-    ]),
+    'tables/icon-column/3' => (new OrderResource)->table($order),
     'tables/icon-column/6' => Table::make([
         // #region tables/icon-column/6
         IconColumn::boolean($product->featured),

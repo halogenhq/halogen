@@ -7,6 +7,7 @@ namespace Docs\Collaboration;
 // #region panels/collaboration/discussions-4
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
@@ -14,18 +15,14 @@ use Halogen\Page;
 use Halogen\Schema\Icon;
 
 /** @extends Page<ShippingDesk> */
+#[Navigation(icon: Icon::Truck)]
 final class ShippingDeskPage extends Page
 {
     protected string $data = ShippingDesk::class;
 
     public function ability(): string
     {
-        return 'view-panel';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Truck;
+        return 'open-admin';
     }
 
     public function mount(): ShippingDesk

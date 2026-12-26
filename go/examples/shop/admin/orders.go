@@ -43,7 +43,7 @@ func Orders() *Resource[models.Order] {
 						MaxLength(20).
 						Unique(),
 					form.NewSelect(&o.CustomerID).
-						Relationship(&o.Customer, "name").
+						Relationship(&o.Customer, &o.Customer.Name).
 						Label("Customer").
 						Searchable().
 						Required(),
@@ -89,7 +89,7 @@ func Orders() *Resource[models.Order] {
 					Sortable().
 					Searchable().
 					Summarize(table.NewCount().Label("Orders")),
-				table.NewRelationshipTextColumn(&o.Customer, "name").
+				table.NewTextColumn(&o.Customer.Name).
 					Label("Customer").
 					Description(&o.ShippingCountry).
 					Sortable().
@@ -98,7 +98,7 @@ func Orders() *Resource[models.Order] {
 					Badge().
 					EnumLabels(models.OrderStatuses...).
 					EnumColors(models.OrderStatuses...).
-					IconFunc(func(o *models.Order) schema.Icon { return o.Status.Icon() }).
+					EnumIcons(models.OrderStatuses...).
 					Sortable(),
 				table.NewCountTextColumn(&o.Items).Label("Items"),
 				table.NewTextColumn(&o.Total).Money("USD").Sortable().Summarize(table.NewSum(), table.NewAverage()),
@@ -131,7 +131,7 @@ func Orders() *Resource[models.Order] {
 			return entries.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(
 				form.NewSection("Order").Columns(2).Schema(
 					entries.NewTextEntry(&o.Number).Prefix("#"),
-					entries.NewRelationshipTextEntry(&o.Customer, "name").Label("Customer"),
+					entries.NewTextEntry(&o.Customer.Name).Label("Customer"),
 					entries.NewTextEntry(&o.Total).Money("USD"),
 					entries.NewTextEntry(&o.ShippingCountry),
 					entries.NewTextEntry(&o.PlacedAt).Label("Placed").DateTime(),
@@ -157,7 +157,6 @@ func Orders() *Resource[models.Order] {
 		).
 		// AI clients and the assistant read the orders without their notes,
 		// ship them, and delete one once the user confirms it.
-		//#region integrations/resource-access/orders
 		AI(func(o *models.Order) *ai.Access {
 			return ai.NewReadAccess().
 				Description("Orders awaiting shipment or already with the carrier.").
@@ -166,6 +165,5 @@ func Orders() *Resource[models.Order] {
 				BulkAction[MarkSelectedAsShipped]().
 				WithoutFields(&o.Notes)
 		}).
-		//#endregion integrations/resource-access/orders
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
 }

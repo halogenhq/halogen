@@ -10,7 +10,6 @@ use App\Models\Post;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Eloquent\Columns;
@@ -20,15 +19,12 @@ use Halogen\NotificationAction;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Status;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends Action<Post, PublishInput> */
 final class Publish extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -55,28 +51,28 @@ final class Publish extends Action
     }
 
     /** It counts as a save, so an edit form opened before it is stale. */
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $post, PublishInput $input): ActionResult
     {
-        $record->forceFill([
+        $post->forceFill([
             'stage' => Stage::Ready,
             'published' => true,
             'published_at' => $input->published_at ?? now(),
-            'lock_version' => $record->lock_version + 1,
+            'lock_version' => $post->lock_version + 1,
         ])->save();
 
-        $author = $record->user;
+        $author = $post->user;
         if ($author !== null && ! $author->is(Auth::user())) {
-            $published = PostResource::about($record, Notification::make(fn (): string => __('Published'))->status(Status::Success)->icon(Icon::Send));
+            $published = PostResource::about($post, Notification::make(fn (): string => __('Published'))->status(Status::Success)->icon(Icon::Send));
             $published->sendToDatabase($author);
             $published->broadcast($author);
         }
 
         return ActionResult::notify(
             Notification::make(__('Published'))
-                ->body($record->title)
+                ->body($post->title)
                 ->status(Status::Success)
                 ->persistent()
-                ->actions([NotificationAction::make(__('View post'))->url(PostResource::viewUrl($record))]),
+                ->actions([NotificationAction::make(__('View post'))->url(PostResource::viewUrl($post))]),
         );
     }
 }

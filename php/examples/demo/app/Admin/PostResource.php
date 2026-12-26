@@ -39,6 +39,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Ai\ActionTool;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -126,11 +127,10 @@ use Illuminate\Support\Facades\URL;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Post> */
+#[Navigation(icon: Icon::Newspaper, group: Desk::Newsroom, sort: 1)]
 class PostResource extends Resource
 {
     use RefusesTakenSlug;
-
-    protected string $model = Post::class;
 
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
@@ -181,26 +181,6 @@ class PostResource extends Resource
         return true;
     }
 
-    public function navigationGroup(): string
-    {
-        return Desk::Newsroom->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Newspaper;
-    }
-
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
-    }
-
     /** An editor's AI client checks the posts, tags them and publishes the ready ones. What a writer earns never reaches one. */
     public function ai(Columns $post): AiAccess
     {
@@ -247,7 +227,11 @@ class PostResource extends Resource
                             ->requiredIf($post->stage, Stage::Ready)
                             ->helperText(__('Required before the post is ready'))
                             ->belowContent(Slot::characterCount()),
-                        $this->content($post),
+                        $this->content($post)->hiddenOn(Operation::Edit),
+                        $this->content($post)
+                            ->hiddenOn(Operation::Create)
+                            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
+                            ->hint(__('Locked while the post is Ready')),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
                         // cover slot is 16:9 and 640 pixels wide.
                         FileUpload::make($post->cover)
@@ -329,7 +313,8 @@ class PostResource extends Resource
     }
 
     /**
-     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen.
+     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen, which
+     * the edit page's editor adds.
      *
      * @param  Columns<Post>  $post
      */
@@ -338,8 +323,6 @@ class PostResource extends Resource
         return RichEditor::make($post->content)
             ->nullable()
             ->collaborative()
-            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
-            ->hint(__('Locked while the post is Ready'))
             ->toolbarButtons([
                 [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Strike, RichEditorTool::Code, RichEditorTool::Highlight, RichEditorTool::Small, RichEditorTool::Link],
                 [ToolbarButtonGroup::make(__('Heading'), [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])->textualButtons(), RichEditorTool::Lead],
@@ -411,8 +394,8 @@ class PostResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     // Where the post stands comes first on a phone too.
                     Section::make(__('Publishing'))->columns(['default' => 2, 'lg' => 3])->columnOrder(-1)->schema([
-                        TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->icons(Stage::icons()),
-                        IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options())->size(IconSize::Sm),
+                        TextEntry::enum($post->stage)->badge(),
+                        IconEntry::enum($post->visibility)->size(IconSize::Sm),
                         IconEntry::boolean($post->published)->size(IconSize::Sm),
                         TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
                         TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
@@ -456,7 +439,7 @@ class PostResource extends Resource
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->iconUsing(fn (Post $post): Icon => $post->stage->icon())->toggleable()->cardBadge(),
+            TextColumn::enum($post->stage)->badge()->toggleable()->cardBadge(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->avatar()->urlToRelated()->sortable()->searchable()->cardMeta(),
             SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()
                 ->colorUsing(fn (Post $post): Color|CustomColor|null => $post->category?->swatch())->visibleFor('filePosts')->cardMeta(),

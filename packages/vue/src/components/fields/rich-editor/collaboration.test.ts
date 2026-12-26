@@ -18,13 +18,15 @@ import { LIVE_FIELDS, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';
+import { framed } from '@/test/fields';
 
 vi.mock('@/lib/realtime', () => ({ realtime: { connect: vi.fn() } }));
 
 // Under the boundary that a form gives it, which waits for the host's extensions.
-const RichEditorField = (_: object, { attrs }: { attrs: object }) =>
+const Suspended = (_: object, { attrs }: { attrs: object }) =>
     h(PartSuspense, null, () => h(LoadedField, attrs as never));
-RichEditorField.inheritAttrs = false;
+Suspended.inheritAttrs = false;
+const RichEditorField = framed(Suspended);
 
 afterEach(() => {
     cleanup();

@@ -224,7 +224,7 @@ func (k reachable) Validate(_ context.Context, field validation.Field) error {
 
 func TestAModalsRelationshipSelectKeepsToTheRecordsThatItsContextLetsTheUserReach(t *testing.T) {
 	probe, h := bind.NewProbe[handover]()
-	bound, err := form.New(form.NewSelect(&h.WriterID).Relationship(&h.Writer, "name").Required()).BindForm(probe)
+	bound, err := form.New(form.NewSelect(&h.WriterID).Relationship(&h.Writer, &h.Writer.Name).Required()).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ type bulletin struct {
 
 func TestAWriteChecksAMorphsKeyAgainstTheTypeThatItLeavesTheRecordWith(t *testing.T) {
 	probe, b := bind.NewProbe[bulletin]()
-	bound, err := form.New(form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[writer]("name"))).BindForm(probe)
+	bound, err := form.New(form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType(func(w *writer) *string { return &w.Name }))).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestEachBlockChecksItsMorphsKeyAgainstItsOwnType(t *testing.T) {
 	}
 	probe, r := bind.NewProbe[rundown]()
 	bound, err := form.New(form.NewBuilder(&r.Sections).Block(form.NewBuilderBlock("pick", func(p *pick) []form.Component {
-		return []form.Component{form.NewMorphToSelect(&p.Lead, form.NewMorphToSelectType[writer]("name"))}
+		return []form.Component{form.NewMorphToSelect(&p.Lead, form.NewMorphToSelectType(func(w *writer) *string { return &w.Name }))}
 	}))).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)

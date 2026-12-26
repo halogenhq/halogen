@@ -12,13 +12,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type listAssertions[L any] struct {
-	self  L
+type listAssertions[Self any] struct {
+	self  Self
 	table *table
 }
 
 // Keys returns the route keys of the table's records, in its order.
-func (l *listAssertions[L]) Keys() []string {
+func (l *listAssertions[Self]) Keys() []string {
 	l.table.t.Helper()
 
 	return l.table.keys()
@@ -26,7 +26,7 @@ func (l *listAssertions[L]) Keys() []string {
 
 // AssertCanSeeTableRecords asserts that the table shows the records whose
 // route keys are keys.
-func (l *listAssertions[L]) AssertCanSeeTableRecords(keys ...any) L {
+func (l *listAssertions[Self]) AssertCanSeeTableRecords(keys ...any) Self {
 	l.table.t.Helper()
 	shown := l.table.keys()
 	for _, key := range keys {
@@ -40,7 +40,7 @@ func (l *listAssertions[L]) AssertCanSeeTableRecords(keys ...any) L {
 
 // AssertCanNotSeeTableRecords asserts that the table doesn't show the
 // records whose route keys are keys.
-func (l *listAssertions[L]) AssertCanNotSeeTableRecords(keys ...any) L {
+func (l *listAssertions[Self]) AssertCanNotSeeTableRecords(keys ...any) Self {
 	l.table.t.Helper()
 	shown := l.table.keys()
 	for _, key := range keys {
@@ -55,7 +55,7 @@ func (l *listAssertions[L]) AssertCanNotSeeTableRecords(keys ...any) L {
 // AssertCountTableRecords asserts the number of records that the table
 // matches, its paginator's total. A table that pages without counting, by
 // number or by cursor, counts the rows of its page.
-func (l *listAssertions[L]) AssertCountTableRecords(count int) L {
+func (l *listAssertions[Self]) AssertCountTableRecords(count int) Self {
 	l.table.t.Helper()
 	records := l.table.records()
 	actual := len(records.Data)
@@ -73,7 +73,7 @@ func (l *listAssertions[L]) AssertCountTableRecords(count int) L {
 // column of the model by its column's name, a relationship's by the names
 // that its constructor gives, such as author__name or comments_count, and a
 // computed one by the name that it was given.
-func (l *listAssertions[L]) AssertTableColumnExists(name string) L {
+func (l *listAssertions[Self]) AssertTableColumnExists(name string) Self {
 	l.table.t.Helper()
 	if names := l.table.componentNames("columns"); !slices.Contains(names, name) {
 		l.table.t.Errorf("expected %s to have the column %s, but it has %v", l.table.name, name, names)
@@ -86,7 +86,7 @@ func (l *listAssertions[L]) AssertTableColumnExists(name string) L {
 // reads filter[name]: a column's filter is named after the column, a
 // relationship's after the relationship, and a query filter as it was
 // constructed.
-func (l *listAssertions[L]) AssertTableFilterExists(name string) L {
+func (l *listAssertions[Self]) AssertTableFilterExists(name string) Self {
 	l.table.t.Helper()
 	if names := l.table.componentNames("filters"); !slices.Contains(names, name) {
 		l.table.t.Errorf("expected %s to have the filter %s, but it has %v", l.table.name, name, names)
@@ -98,7 +98,7 @@ func (l *listAssertions[L]) AssertTableFilterExists(name string) L {
 // AssertRecordAllowed asserts that the table lets the user ability the
 // record whose route key is key, as its can prop tells the table: view,
 // update or delete.
-func (l *listAssertions[L]) AssertRecordAllowed(ability schema.RecordAbility, key any) L {
+func (l *listAssertions[Self]) AssertRecordAllowed(ability schema.RecordAbility, key any) Self {
 	l.table.t.Helper()
 	l.table.assertAbility(ability, key, true)
 
@@ -108,7 +108,7 @@ func (l *listAssertions[L]) AssertRecordAllowed(ability schema.RecordAbility, ke
 // AssertRecordForbidden asserts that the table doesn't let the user ability
 // the record whose route key is key: the policy denies it, so the request
 // would be refused.
-func (l *listAssertions[L]) AssertRecordForbidden(ability schema.RecordAbility, key any) L {
+func (l *listAssertions[Self]) AssertRecordForbidden(ability schema.RecordAbility, key any) Self {
 	l.table.t.Helper()
 	l.table.assertAbility(ability, key, false)
 
@@ -119,7 +119,7 @@ func (l *listAssertions[L]) AssertRecordForbidden(ability schema.RecordAbility, 
 // of the record whose route key is key, failing when the row hides it:
 // whether it is disabled, its tooltip and URL, and the record's version,
 // which CallActionAsShown takes.
-func (l *listAssertions[L]) RecordActionState(key any, name string) schema.RecordActionState {
+func (l *listAssertions[Self]) RecordActionState(key any, name string) schema.RecordActionState {
 	l.table.t.Helper()
 	states := l.table.rowActions(key)
 	state, ok := states[name]
@@ -132,7 +132,7 @@ func (l *listAssertions[L]) RecordActionState(key any, name string) schema.Recor
 
 // AssertRecordActionVisible asserts that the row of the record whose route
 // key is key shows the action named name, enabled or not.
-func (l *listAssertions[L]) AssertRecordActionVisible(key any, name string) L {
+func (l *listAssertions[Self]) AssertRecordActionVisible(key any, name string) Self {
 	l.table.t.Helper()
 	l.RecordActionState(key, name)
 
@@ -141,7 +141,7 @@ func (l *listAssertions[L]) AssertRecordActionVisible(key any, name string) L {
 
 // AssertRecordActionHidden asserts that the row of the record whose route
 // key is key doesn't show the action named name.
-func (l *listAssertions[L]) AssertRecordActionHidden(key any, name string) L {
+func (l *listAssertions[Self]) AssertRecordActionHidden(key any, name string) Self {
 	l.table.t.Helper()
 	if _, ok := l.table.rowActions(key)[name]; ok {
 		l.table.t.Fatalf("expected the row %s of %s to hide the %s action, but it shows it", keyText(key), l.table.name, name)
@@ -153,7 +153,7 @@ func (l *listAssertions[L]) AssertRecordActionHidden(key any, name string) L {
 // AssertRecordActionDisabled asserts that the row of the record whose route
 // key is key shows the action named name disabled, with tooltip as its
 // tooltip when tooltip isn't empty, such as the policy's denial.
-func (l *listAssertions[L]) AssertRecordActionDisabled(key any, name, tooltip string) L {
+func (l *listAssertions[Self]) AssertRecordActionDisabled(key any, name, tooltip string) Self {
 	l.table.t.Helper()
 	state := l.RecordActionState(key, name)
 	if state.Disabled == nil || !*state.Disabled {
@@ -168,7 +168,7 @@ func (l *listAssertions[L]) AssertRecordActionDisabled(key any, name, tooltip st
 
 // AssertRecordActionEnabled asserts that the row of the record whose route
 // key is key shows the action named name, enabled.
-func (l *listAssertions[L]) AssertRecordActionEnabled(key any, name string) L {
+func (l *listAssertions[Self]) AssertRecordActionEnabled(key any, name string) Self {
 	l.table.t.Helper()
 	if state := l.RecordActionState(key, name); state.Disabled != nil && *state.Disabled {
 		l.table.t.Fatalf("expected the %s action to be enabled on the row %s of %s, but it is disabled", name, keyText(key), l.table.name)
@@ -180,7 +180,7 @@ func (l *listAssertions[L]) AssertRecordActionEnabled(key any, name string) L {
 // AssertRecordActionHasURL asserts that the action named name leads to url
 // on the row of the record whose route key is key, as a URL action or a
 // built-in that opens a page does.
-func (l *listAssertions[L]) AssertRecordActionHasURL(key any, name, url string) L {
+func (l *listAssertions[Self]) AssertRecordActionHasURL(key any, name, url string) Self {
 	l.table.t.Helper()
 	if state := l.RecordActionState(key, name); state.URL == nil || *state.URL != url {
 		l.table.t.Fatalf("expected the %s action on the row %s of %s to lead to %q, but it leads to %v", name, keyText(key), l.table.name, url, state.URL)
@@ -192,7 +192,7 @@ func (l *listAssertions[L]) AssertRecordActionHasURL(key any, name, url string) 
 // AssertCellDisabled asserts that the cell of the column name on the row of
 // the record whose route key is key is read-only, as the column's
 // DisabledFunc makes it.
-func (l *listAssertions[L]) AssertCellDisabled(key any, name string) L {
+func (l *listAssertions[Self]) AssertCellDisabled(key any, name string) Self {
 	l.table.t.Helper()
 	if state := l.table.cell(key, name); state.Disabled == nil || !*state.Disabled {
 		l.table.t.Errorf("expected the %s cell of the record %s to be read-only, but it is editable", name, keyText(key))
@@ -203,7 +203,7 @@ func (l *listAssertions[L]) AssertCellDisabled(key any, name string) L {
 
 // AssertCellEnabled asserts that the cell of the column name on the row of
 // the record whose route key is key is editable.
-func (l *listAssertions[L]) AssertCellEnabled(key any, name string) L {
+func (l *listAssertions[Self]) AssertCellEnabled(key any, name string) Self {
 	l.table.t.Helper()
 	if state := l.table.cell(key, name); state.Disabled != nil && *state.Disabled {
 		l.table.t.Errorf("expected the %s cell of the record %s to be editable, but it is read-only", name, keyText(key))
@@ -215,7 +215,7 @@ func (l *listAssertions[L]) AssertCellEnabled(key any, name string) L {
 // AssertCellLabel asserts that the cell of the column name on the row of
 // the record whose route key is key shows label for its value, as a select
 // over related records does.
-func (l *listAssertions[L]) AssertCellLabel(key any, name, label string) L {
+func (l *listAssertions[Self]) AssertCellLabel(key any, name, label string) Self {
 	l.table.t.Helper()
 	if state := l.table.cell(key, name); state.Label == nil || *state.Label != label {
 		l.table.t.Errorf("expected the %s cell of the record %s to show %q, but its state is %+v", name, keyText(key), label, state)
@@ -227,7 +227,7 @@ func (l *listAssertions[L]) AssertCellLabel(key any, name, label string) L {
 // AssertBulkActionVisible asserts that the table offers the toolbar action
 // named name on the selected records: the toolbar holds it, in a group or
 // not, and a record of the page allows it.
-func (l *listAssertions[L]) AssertBulkActionVisible(name string) L {
+func (l *listAssertions[Self]) AssertBulkActionVisible(name string) Self {
 	l.table.t.Helper()
 	l.table.assertBulkAction(name, true)
 
@@ -236,7 +236,7 @@ func (l *listAssertions[L]) AssertBulkActionVisible(name string) L {
 
 // AssertBulkActionHidden asserts that the table doesn't offer the toolbar
 // action named name: no record of the page allows it.
-func (l *listAssertions[L]) AssertBulkActionHidden(name string) L {
+func (l *listAssertions[Self]) AssertBulkActionHidden(name string) Self {
 	l.table.t.Helper()
 	l.table.assertBulkAction(name, false)
 
@@ -245,7 +245,7 @@ func (l *listAssertions[L]) AssertBulkActionHidden(name string) L {
 
 // AssertBulkActionAllowed asserts that the table lets the toolbar action
 // named name run on the record whose route key is key.
-func (l *listAssertions[L]) AssertBulkActionAllowed(key any, name string) L {
+func (l *listAssertions[Self]) AssertBulkActionAllowed(key any, name string) Self {
 	l.table.t.Helper()
 	if !slices.Contains(l.table.bulkAllowed(key), name) {
 		l.table.t.Fatalf("expected %s to let the %s action run on the record %s, but it doesn't", l.table.name, name, keyText(key))
@@ -256,7 +256,7 @@ func (l *listAssertions[L]) AssertBulkActionAllowed(key any, name string) L {
 
 // AssertBulkActionNotAllowed asserts that the table doesn't let the toolbar
 // action named name run on the record whose route key is key.
-func (l *listAssertions[L]) AssertBulkActionNotAllowed(key any, name string) L {
+func (l *listAssertions[Self]) AssertBulkActionNotAllowed(key any, name string) Self {
 	l.table.t.Helper()
 	if slices.Contains(l.table.bulkAllowed(key), name) {
 		l.table.t.Fatalf("expected %s not to let the %s action run on the record %s, but it does", l.table.name, name, keyText(key))
@@ -267,7 +267,7 @@ func (l *listAssertions[L]) AssertBulkActionNotAllowed(key any, name string) L {
 
 // AssertHeaderActionVisible asserts that the table's header shows the
 // action named name, such as create, attach or associate.
-func (l *listAssertions[L]) AssertHeaderActionVisible(name string) L {
+func (l *listAssertions[Self]) AssertHeaderActionVisible(name string) Self {
 	l.table.t.Helper()
 	if shown := actionNames(l.table.t, l.table.resource().Table.HeaderActions); !slices.Contains(shown, name) {
 		l.table.t.Fatalf("expected the header of %s to show the %s action, but it shows %v", l.table.name, name, shown)
@@ -278,7 +278,7 @@ func (l *listAssertions[L]) AssertHeaderActionVisible(name string) L {
 
 // AssertHeaderActionHidden asserts that the table's header doesn't show the
 // action named name.
-func (l *listAssertions[L]) AssertHeaderActionHidden(name string) L {
+func (l *listAssertions[Self]) AssertHeaderActionHidden(name string) Self {
 	l.table.t.Helper()
 	if shown := actionNames(l.table.t, l.table.resource().Table.HeaderActions); slices.Contains(shown, name) {
 		l.table.t.Fatalf("expected the header of %s to hide the %s action, but it shows it", l.table.name, name)
@@ -289,7 +289,7 @@ func (l *listAssertions[L]) AssertHeaderActionHidden(name string) L {
 
 // AssertActionHasLabel asserts the label of the action named name among
 // the table's record, toolbar and header actions.
-func (l *listAssertions[L]) AssertActionHasLabel(name, label string) L {
+func (l *listAssertions[Self]) AssertActionHasLabel(name, label string) Self {
 	l.table.t.Helper()
 	assertActionLabel(l.table.t, l.table.actionLists(), name, label)
 

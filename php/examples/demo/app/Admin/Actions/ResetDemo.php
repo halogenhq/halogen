@@ -6,7 +6,6 @@ namespace App\Admin\Actions;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Color;
@@ -39,7 +38,7 @@ final class ResetDemo extends PageAction
             ->rateLimit(Limit::perMinute(1));
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         // The reset runs to its end when the visitor leaves the page meanwhile.
         ignore_user_abort(true);

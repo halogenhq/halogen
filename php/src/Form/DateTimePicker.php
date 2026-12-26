@@ -202,7 +202,7 @@ final class DateTimePicker extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [
             $this->format(),

@@ -3,18 +3,18 @@ import type { ReactNode } from 'react';
 import type { Location, LocationProps } from '../../../schemas/location.schema';
 
 /** A venue's coordinates in the table, as a link to the map. */
-export function LocationColumn({ column, value }: CustomColumnProps<LocationProps, Location>) {
+export function LocationColumn({ props, value }: CustomColumnProps<LocationProps, Location>) {
     if (!value) return <span className="text-muted-foreground">—</span>;
     return (
-        <MapLink location={value} zoom={column.props.zoom}>
+        <MapLink location={value} zoom={props.zoom}>
             {value.lat.toFixed(4)}, {value.lng.toFixed(4)}
         </MapLink>
     );
 }
 
 /** A venue's place on its View page, as its coordinates and a link to the map. */
-export function LocationEntry({ component, value }: CustomEntryProps<LocationProps, Location>) {
-    const { zoom, openMap, noLocation } = component.props;
+export function LocationEntry({ props, value }: CustomEntryProps<LocationProps, Location>) {
+    const { zoom, openMap, noLocation } = props;
     return <PlaceLink location={value} zoom={zoom} openMap={openMap} noLocation={noLocation} />;
 }
 

@@ -21,6 +21,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Writes an export in parts that no job's time runs out on, then the file of them all.
@@ -31,6 +32,9 @@ final readonly class ExportQueue
 {
     // Of the records that one job writes.
     private const int PART = 1_000;
+
+    // Of the jobs that the batch takes at once.
+    private const int PARTS = 50;
 
     public function __construct(private Application $app, private PanelSession $session, private Panels $panels) {}
 
@@ -45,17 +49,24 @@ final readonly class ExportQueue
             ->dispatch();
     }
 
-    /**
-     * One job for each part of the records, whose keys it takes along.
-     *
-     * @return list<WriteExportPart>
-     */
-    public function plan(ExportRun $run): array
+    /** Adds one job for each part of the records, whose keys it takes along, while it reads the keys. */
+    public function plan(ExportRun $run, Batch $batch): void
     {
-        return $this->resume($run, function (Resource $resource, Exporter $exporter) use ($run): array {
-            $parts = array_chunk($this->app->make(Exports::class)->keys($resource, $run->asked), self::PART) ?: [[]];
-
-            return array_map(fn (array $keys, int $at): WriteExportPart => new WriteExportPart($run, $at, $keys), $parts, array_keys($parts));
+        $this->resume($run, function (Resource $resource) use ($run, $batch): void {
+            // The batch holds the plan and the parts that an earlier try of it added.
+            $added = max(0, $batch->totalJobs - 1);
+            $this->app->make(Exports::class)->keys($resource, $run->asked)
+                ->chunk(self::PART)
+                ->skip($added)
+                ->map(fn (LazyCollection $keys, int $at): WriteExportPart => new WriteExportPart($run, $at, array_values($keys->all())))
+                ->chunk(self::PARTS)
+                ->each(function (LazyCollection $parts) use ($batch, &$added): void {
+                    $batch->add($parts->all());
+                    $added += $parts->count();
+                });
+            if ($added === 0) {
+                $batch->add([new WriteExportPart($run, 0, [])]);
+            }
         });
     }
 

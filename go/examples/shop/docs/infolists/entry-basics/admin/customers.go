@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/entries"
 
 	"shop/models"
@@ -11,7 +13,7 @@ func EmailInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/entry-basics/7
 		entries.NewTextEntry(&c.Email).
-			URLFunc(func(c *models.Customer) string { return "mailto:" + c.Email }),
+			URLFunc(func(_ context.Context, c *models.Customer) (string, error) { return "mailto:" + c.Email, nil }),
 		//#endregion infolists/entry-basics/7
 	)
 }

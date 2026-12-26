@@ -21,19 +21,17 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 </script>
 
 <script setup lang="ts">
-import { avatarClass, errorId, initials, type FileDetails } from '@halogenhq/core';
+import { avatarClass, initials, type FileDetails } from '@halogenhq/core';
 import { canShow, sizeProblem } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { UserIcon } from '@lucide/vue';
 import type { ImageCrop } from '@ui-sdk/vue/image-cropper';
 import { computed, shallowRef, useId, watch } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlProps } from '@/components/fields/props';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import PartSuspense from '@/components/suspense.vue';
-import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -238,39 +236,34 @@ const list = computed(() => ({
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <div v-if="layout === 'avatar'" class="flex items-center gap-4">
-            <FileList v-if="listed" v-bind="list" />
-            <span
-                v-else
-                aria-hidden="true"
-                :class="
-                    cn(
-                        'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
-                        person ? avatarClass(person) : 'bg-muted text-muted-foreground',
-                    )
-                "
-            >
-                <template v-if="person">{{ initials(person) }}</template>
-                <UserIcon v-else class="size-6" />
-            </span>
-            <FileDropZone v-if="!locked && room > 0" v-bind="zone">
-                <template v-if="hinted" #default><FileHints :component="component" /></template>
-            </FileDropZone>
-        </div>
-        <template v-else>
-            <FileList v-if="listed" v-bind="list" />
-            <FileDropZone v-if="!locked && room > 0" v-bind="zone">
-                <template v-if="hinted" #default><FileHints :component="component" /></template>
-            </FileDropZone>
-        </template>
-        <PartSuspense v-if="editing[0]">
-            <ImageEditor :key="editing[0].key" :file="editing[0].file" :component="component" @done="edited" />
-        </PartSuspense>
-        <Viewer />
-        <SortableInstructions v-if="sortable" :id="instructions" />
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+    <div v-if="layout === 'avatar'" class="flex items-center gap-4">
+        <FileList v-if="listed" v-bind="list" />
+        <span
+            v-else
+            aria-hidden="true"
+            :class="
+                cn(
+                    'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
+                    person ? avatarClass(person) : 'bg-muted text-muted-foreground',
+                )
+            "
+        >
+            <template v-if="person">{{ initials(person) }}</template>
+            <UserIcon v-else class="size-6" />
+        </span>
+        <FileDropZone v-if="!locked && room > 0" v-bind="zone">
+            <template v-if="hinted" #default><FileHints :component="component" /></template>
+        </FileDropZone>
+    </div>
+    <template v-else>
+        <FileList v-if="listed" v-bind="list" />
+        <FileDropZone v-if="!locked && room > 0" v-bind="zone">
+            <template v-if="hinted" #default><FileHints :component="component" /></template>
+        </FileDropZone>
+    </template>
+    <PartSuspense v-if="editing[0]">
+        <ImageEditor :key="editing[0].key" :file="editing[0].file" :component="component" @done="edited" />
+    </PartSuspense>
+    <Viewer />
+    <SortableInstructions v-if="sortable" :id="instructions" />
 </template>

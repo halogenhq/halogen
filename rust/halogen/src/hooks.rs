@@ -29,11 +29,11 @@ use crate::{ModelResource, ResourcePage, SubNavigation};
 /// #[halogen::resource(model = Post, policy = PostPolicy)]
 /// impl halogen::ResourceHooks for PostResource {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.components((TextInput::new(Post::title).required(),))
+///         form.components([TextInput::new(Post::title).required()])
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
-///         table.columns((TextColumn::new(Post::title).searchable(),))
+///         table.columns([TextColumn::new(Post::title).searchable()])
 ///     }
 ///
 ///     async fn before_save(post: &Post, _input: &(), user: &User) -> laravel::Result<()> {
@@ -137,6 +137,7 @@ pub trait ResourceHooks: ModelResource + Sized {
     /// Narrows every query of the resource to the records that `user`, or a guest with `None`,
     /// reaches, under the registration's `configuration`. A resource that no guest reaches returns
     /// [`reaches_nothing`](crate::reaches_nothing) for `None`. Every record by default.
+    #[doc(alias = "get_eloquent_query")]
     fn query(
         query: Builder<Self::Model>,
         user: Option<&Self::User>,
@@ -182,6 +183,7 @@ pub trait ResourceHooks: ModelResource + Sized {
     }
 
     /// The relation managers under the record's form, as tabs. None by default.
+    #[doc(alias = "get_relations")]
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers
     }
@@ -458,11 +460,11 @@ pub trait ResourceHooks: ModelResource + Sized {
 /// #[halogen::relation_manager(relationship = User::posts)]
 /// impl halogen::RelationManagerHooks for PostsRelationManager {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.components((TextInput::new(Post::title).required(),))
+///         form.components([TextInput::new(Post::title).required()])
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
-///         table.columns((TextColumn::new(Post::title),))
+///         table.columns([TextColumn::new(Post::title)])
 ///     }
 /// }
 /// ```
@@ -685,11 +687,11 @@ pub trait RelationManagerHooks: ModelResource + Sized {
 /// #[halogen::resource(store = MediaStore, policy = MediaPolicy)]
 /// impl halogen::StoreHooks for MediaResource {
 ///     fn form(form: Form<Media>) -> Form<Media> {
-///         form.components((TextInput::new(Media::name).required(),))
+///         form.components([TextInput::new(Media::name).required()])
 ///     }
 ///
 ///     fn table(table: Table<Media>) -> Table<Media> {
-///         table.columns((TextColumn::new(Media::name),))
+///         table.columns([TextColumn::new(Media::name)])
 ///     }
 /// }
 /// ```

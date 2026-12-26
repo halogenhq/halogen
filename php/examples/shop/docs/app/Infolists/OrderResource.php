@@ -20,8 +20,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -41,9 +39,8 @@ final class OrderResource extends Resource
     public function infolist(Columns $order): Infolist
     {
         return Infolist::make([
-            TextEntry::make($order->status)
+            TextEntry::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
                 ->suffixAction(MarkAsShipped::class),
         ]);

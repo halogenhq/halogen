@@ -13,7 +13,7 @@ related:
 
 A panel makes a few promises to its users, whichever renderer draws it. Pages open fast, a draft isn't lost, and the keyboard reaches everything. This page lists what your renderer must do to keep them.
 
-It has two parts. The first is about the files that you build and how the server loads them. The second is about the code in the browser. If you haven't started yet, read [Introduction](index.md) first.
+It has two parts. The first is about the files that you build and how the server loads them. The second is about the code in the browser. If you haven't started yet, read [Building a Renderer](index.md) first.
 
 ## Bundle files
 
@@ -173,6 +173,12 @@ A request then answers `401`. `followSession` takes care of it. If a form has un
 
 Leave a `401` to this function, also in a visit that handles other errors itself.
 
+### When the server is updated
+
+A page that is open during a release may ask for a script that is gone. Call `followVersion` once when your renderer starts, and give it the function that shows a toast. When a part doesn't load, it asks the server for its version. If the version is another one, a toast offers to reload the page. It never reloads by itself.
+
+`isPanelUpdated` then answers `true`, and `subscribeToPanelUpdate` tells you when this changes. In place of a part that didn't load, show the text of `describeUpdate` and a button that reloads the page, because trying again can't help.
+
 ## Drawing the panel
 
 Your renderer must draw every built-in component in each of its states. The [test suites](index.md#frontend-conformance) check this for you. They can't check everything, so keep these rules in mind:
@@ -189,7 +195,7 @@ Your renderer must draw every built-in component in each of its states. The [tes
 
 A [render hook](../customization/render-hooks.md) puts a component of the application at a place of the panel. Each one may be limited to some pages or resources. Compare `pages` with the name of the Inertia page, and `resources` with the slug of its resource.
 
-If a hook has a `propsKey`, ask for `renderHookProps` when it shows, and give it the props under that key. If its component can't load, show a [notice](element-contract.md#failure-behavior) in its place.
+If a hook has a `propsKey`, give it the props under that key. For `contentBefore`, `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, they are in `pageHookProps`, which comes with the page. For any other hook, ask for `renderHookProps` when it shows. If its component can't load, show a [notice](element-contract.md#failure-behavior) in its place.
 
 ## Accessibility [#accessibility]
 
@@ -199,7 +205,7 @@ The panel aims for WCAG 2.2 at level AA. Many people use it all day, some with a
 
 Every control needs a name that a screen reader can read. A button with only an icon takes the name of its action. An image needs a text, unless it is only decoration.
 
-Connect the help text and the error to their control. Pass `id`, `ariaDescribedBy`, `error` and `disabled` to a component of the application, so that it can do the same. A custom element receives them as [other names](element-contract.md#properties).
+Connect the help text and the error to their control. Pass `controlId`, `describedBy`, `error` and `disabled` to a component of the application, so that it can do the same. A [custom element](element-contract.md#fields) receives them under the same names.
 
 Never use color alone to say something. Put a text beside it.
 

@@ -16,7 +16,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/user-menu-1
             ->userMenuItems([
                 MenuItem::make('Storefront')->url('https://shop.example.com')->icon(Icon::Store)->openUrlInNewTab(),

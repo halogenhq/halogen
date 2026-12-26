@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Docs\Tables\Filters\CustomerOrders;
+use Docs\Tables\Filters\OrderResource;
 use Docs\Tables\Filters\PriceRange;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
@@ -31,13 +32,6 @@ require_once dirname(__DIR__).'/app/countries.php';
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
-
-// #region tables/filters/1
-$orders = Table::make([TextColumn::make($order->number)])->filters([
-    SelectFilter::enum($order->status),
-    DateFilter::make($order->placed_at)->label('Placed'),
-]);
-// #endregion tables/filters/1
 
 // #region tables/filters/always-visible
 $busyOrders = Table::make([TextColumn::make($order->number)])->filters([
@@ -239,7 +233,7 @@ return [
         SelectFilter::enum($order->status)->name('any_status')->label('Any status')->multiple(),
         // #endregion tables/filters/name
     ]),
-    'tables/filters/1' => $orders,
+    'tables/filters/1' => (new OrderResource)->table($order),
     'tables/filters/select-filter-8' => Table::make([TextColumn::make($product->name)])->filters([
         // #region tables/filters/select-filter-8
         SelectFilter::relationship($product->category->name)
@@ -327,8 +321,14 @@ return [
         // #endregion tables/filters/form-relationship
     ]),
     'tables/filters/indicators' => Table::make([TextColumn::make($product->name)])->filters([
-        (clone $price)
-            // #region tables/filters/indicators
+        // #region tables/filters/indicators
+        FormFilter::make('price', PriceRange::class, fn (Columns $range): array => [
+            TextInput::make($range->min)->label('From')->prefix('$')->numeric()->nullable(),
+            TextInput::make($range->max)->label('To')->prefix('$')->numeric()->nullable(),
+        ])
+            ->queryUsing(fn (Builder $query, PriceRange $range) => $query
+                ->when($range->min !== null, fn (Builder $query) => $query->where('price', '>=', $range->min))
+                ->when($range->max !== null, fn (Builder $query) => $query->where('price', '<=', $range->max)))
             ->indicatorsUsing(fn (PriceRange $range, Columns $columns): array => array_values(array_filter([
                 $range->min === null ? null : Indicator::make("From \${$range->min}")->removing($columns->min),
                 $range->max === null ? null : Indicator::make("Up to \${$range->max}")->removing($columns->max),
@@ -336,8 +336,14 @@ return [
         // #endregion tables/filters/indicators
     ]),
     'tables/filters/indicator-removable' => Table::make([TextColumn::make($product->name)])->filters([
-        (clone $price)
-            // #region tables/filters/indicator-removable
+        // #region tables/filters/indicator-removable
+        FormFilter::make('price', PriceRange::class, fn (Columns $range): array => [
+            TextInput::make($range->min)->label('From')->prefix('$')->numeric()->nullable(),
+            TextInput::make($range->max)->label('To')->prefix('$')->numeric()->nullable(),
+        ])
+            ->queryUsing(fn (Builder $query, PriceRange $range) => $query
+                ->when($range->min !== null, fn (Builder $query) => $query->where('price', '>=', $range->min))
+                ->when($range->max !== null, fn (Builder $query) => $query->where('price', '<=', $range->max)))
             ->indicatorsUsing(fn (): array => [Indicator::make('In the price range')->removable()]),
         // #endregion tables/filters/indicator-removable
     ]),

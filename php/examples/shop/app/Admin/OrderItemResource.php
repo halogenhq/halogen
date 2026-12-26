@@ -17,8 +17,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<OrderItem> */
 final class OrderItemResource extends Resource
 {
-    protected string $model = OrderItem::class;
-
     public function hasNavigation(): bool
     {
         return false;

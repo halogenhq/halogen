@@ -5,8 +5,10 @@ import { fireEvent, screen, within } from '@testing-library/vue';
 import { act, cleanup, draw, showPage } from '@/test/draw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Fragment, h } from 'vue';
-import { DateTimePickerField } from '@/components/fields/date-time-picker';
-import { base, classes, controlled, field, native, picker } from '@/test/fields';
+import { DateTimePickerField as BareDateTimePickerField } from '@/components/fields/date-time-picker';
+import { base, classes, controlled, field, native, picker, framed } from '@/test/fields';
+
+const DateTimePickerField = framed(BareDateTimePickerField);
 
 // The zone that `Date` reads the tests' local times in.
 beforeEach(() => showPage('/admin', { panel: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }));
@@ -20,7 +22,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => h(DateTimePickerField, { component: native, ...props }));
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
-        expect(input.classList).toContain('max-w-80');
+        expect(input.classList).toContain('max-w-96');
         await fireEvent.update(input, local);
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);

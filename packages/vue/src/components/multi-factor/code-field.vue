@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OneTimeCodeInput } from '@halogenhq/core';
 import { computed, ref } from 'vue';
+import FieldFrame from '@/components/fields/field-frame.vue';
 import OneTimeCodeInputField from '@/components/fields/one-time-code-input.vue';
 import { useTranslator } from '@/lib/i18n';
 
@@ -20,12 +21,14 @@ const component = computed((): OneTimeCodeInput => ({
 </script>
 
 <template>
-    <OneTimeCodeInputField
-        id="mfa-code"
-        :component="component"
-        :value="code"
-        :error="error"
-        :disabled="disabled"
-        @change="(value) => (code = value == null ? '' : String(value))"
-    />
+    <FieldFrame id="mfa-code" :component="component" :value="code" :error="error" :disabled="disabled">
+        <OneTimeCodeInputField
+            id="mfa-code"
+            :component="component"
+            :value="code"
+            :error="error"
+            :disabled="disabled"
+            @change="(value) => (code = value == null ? '' : String(value))"
+        />
+    </FieldFrame>
 </template>

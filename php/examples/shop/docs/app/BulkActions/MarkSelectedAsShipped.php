@@ -9,15 +9,11 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Order> */
 final class MarkSelectedAsShipped extends BulkAction
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'ship';
@@ -30,9 +26,9 @@ final class MarkSelectedAsShipped extends BulkAction
             ->deselectRecordsAfterCompletion();
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Order $order): void
     {
-        $record->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()])->save();
+        $order->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()])->save();
     }
 }
 // #endregion actions/bulk-actions/1

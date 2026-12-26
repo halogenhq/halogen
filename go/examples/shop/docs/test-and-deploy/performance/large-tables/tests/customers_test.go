@@ -1,7 +1,6 @@
 // Package tests holds the examples for docs/production/performance.md.
 package tests
 
-//#region test-and-deploy/performance/large-tables-8
 import (
 	"net/url"
 	"testing"
@@ -19,6 +18,8 @@ import (
 	"shop/policies"
 	"shop/tests"
 )
+
+//#region test-and-deploy/performance/large-tables-8
 
 // lazyCustomers serves the page's customers in place of Shop's own panel. A
 // test of your own panel calls tests.New(t) alone.

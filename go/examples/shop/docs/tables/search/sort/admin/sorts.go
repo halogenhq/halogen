@@ -8,19 +8,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/search/sort-1
-
-// OrdersTable sorts the orders by customer or total.
-func OrdersTable(o *models.Order) *table.Table {
-	return table.New(
-		table.NewTextColumn(&o.Number),
-		table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer").Sortable(),
-		table.NewTextColumn(&o.Total).Money("USD").Sortable(),
-	)
-}
-
-//#endregion tables/search/sort-1
-
 //#region tables/sorting-and-pagination/default-sort
 
 // NewestFirst opens on the orders placed last.

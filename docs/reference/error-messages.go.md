@@ -27,14 +27,16 @@ A mistake of the last kind has no message here. If a field is missing for one us
 
 ## Reading the report
 
-If the panel can't start, you get every problem at once. Each line describes one problem and says where it is. Fix them, then start the application again.
+If the panel can't start, you get every problem at once. Each line describes one problem. It starts with the file and the line that declares the part, then names the panel, the resource and the part. Fix them, then start the application again.
 
 `laravel.New` returns the report. In this one, a menu item has no address and a slug has a capital letter:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the Storefront navigation item leads nowhere: set its URL or URLFunc
-halogen: the admin panel's Labels resource: its slug "Labels" isn't in kebab case: set one with Slug, such as "labels"
+laravel: the package *halogen.Panel[shop/models.User]: admin/panel.go:18: halogen: the Storefront navigation item leads nowhere: set its URL or URLFunc
+admin/tags.go:16: halogen: the admin panel's Labels resource: its slug "Labels" isn't in kebab case: set one with Slug, such as "labels"
 ```
+
+The line is the call of the constructor, such as `navigation.NewItem` or `NewResource`. If a function of yours makes the same field for several forms, the line is in that function, and the rest of the message says which resource uses it. A mistake in a setting of the panel gives the line of that setting.
 
 The installer writes a test that starts the panel. It shows you the same report before you deploy:
 
@@ -63,6 +65,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `runs on the records of models.Order` | Move the action to the resource of that model. |
 | `isn't a column of Product` | Take the pointer from the value that your function receives, as in `&p.Name`. |
 | `isn't in kebab case` | Use small letters and dashes, as in `Slug("shop-products")`. |
+| `isn't a schema.` … `did you mean` | Use the constant of the type, such as `schema.OperationEdit`. Go accepts any text there, so a wrong letter compiles. |
 
 ## The panel
 
@@ -379,12 +382,14 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 
 | Message | What to do |
 |---|---|
-| `filter applies a query that it has none of` | Give the filter a `QueryFunc`. |
-| `filter has no query` | Do the same for a filter of your own. |
-| `default sort` … `has no function` | Give the named sort a `QueryFunc`. |
+| `filter applies a query that it has none of` | Give the filter a `Scope` or a `QueryFunc`. |
+| `filter has no query` | Give your own filter a `QueryFunc`. |
+| `default sort` … `has no function` | Give the named sort an `OrderFunc`. |
 | `a sort by a column orders by its column` | Use `NewNamedSort` for an order of your own. |
 | `sort orders a *model.Builder` | Accept the resource's own model in your function. |
 | `function narrows` … `for the user type` | Accept the panel's user type in your function. |
+| `it takes a column of Product itself` | Point at a field of Product. This builder doesn't read a related record. |
+| `it reads a record that its probe doesn't hold` | A pointer goes through one relationship to one record, as in `&p.Category.Name`. For several records, pass the relationship and a function. For a relationship of the related record, use a computed column. |
 | `isn't a relationship of Product` | Take the pointer from the value your table function receives, as in `&p.Category`. |
 | `Product.Category isn't a relationship` | Give the field the tag `model:"belongs_to"`. |
 | `search` … `isn't a column of Product` | Take the pointer from the same value, as in `&p.SKU`. |
@@ -393,7 +398,7 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 | `isn't among its RecordActions` | Add the action to `RecordActions` as well. |
 | `share one URL` … `differs` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). The edit page has one by default. |
 | `isn't one of its IndexHeaderActions` | Add the action to `IndexHeaderActions` as well. |
-| `shows no related record that URLToRelated can link to` | Use `NewRelationshipTextColumn`, or write the link with `URLFunc`. |
+| `shows no related record that URLToRelated can link to` | Point the column at the related record, as in `&o.Customer.Name`, or write the link with `URLFunc`. |
 | `two tabs named` | Give one of the tabs another name. |
 | `PollingToggle toggles nothing` | Call `Poll` as well. |
 | `without pagination cannot use CursorPaginate` | Keep one of the two. |

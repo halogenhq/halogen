@@ -32,11 +32,13 @@ final class HookedCategoryResource extends Resource
     }
 
     // #region tables/reordering/4
+    #[\Override]
     public function beforeReorder(array $records): void
     {
         abort_if($records !== [] && $records[0]->parent_id !== null, 403, "The store's menu opens with a top-level category.");
     }
 
+    #[\Override]
     public function afterReorder(array $records): void
     {
         if ($records !== []) {

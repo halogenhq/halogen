@@ -19,14 +19,13 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
     }
 
     // An order that left the warehouse stays on the books.
+    #[\Override]
     public function beforeDelete(Model $order): void
     {
         if (! $order->status->isOpen()) {

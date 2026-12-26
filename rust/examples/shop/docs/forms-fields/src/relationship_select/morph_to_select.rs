@@ -37,7 +37,7 @@ pub mod banner_form {
     use crate::models::{Category, Product};
 
     pub fn form(form: Form<Banner>) -> Form<Banner> {
-        form.components((
+        form.components([
             //#region forms/relationship-select/morph-to-select-banner-form
             MorphToSelect::new(
                 Banner::target_type,
@@ -49,7 +49,7 @@ pub mod banner_form {
             )
             .label("Opens"),
             //#endregion forms/relationship-select/morph-to-select-banner-form
-        ))
+        ])
     }
 }
 
@@ -57,24 +57,24 @@ pub mod active_products {
     use halogen::form::{Form, MorphToSelect, MorphToSelectType};
 
     use super::banner_model::Banner;
-    use crate::models::{Product, ProductStatus, User};
+    use crate::models::{Product, ProductStatus};
 
     pub fn form(form: Form<Banner>) -> Form<Banner> {
-        form.components((MorphToSelect::new(
+        form.components([MorphToSelect::new(
             Banner::target_type,
             Banner::target_id,
             (
                 //#region forms/relationship-select/morph-to-select-active-products
                 MorphToSelectType::new(Product::name)
                     .label("Catalog product")
-                    .query_with(|products, _: &User| {
+                    .scope(|products| {
                         products.filter(Product::status.eq(ProductStatus::Active))
                     })
                     .searchable_columns([Product::name, Product::sku])
                     .option_description_with(|product| Some(product.sku.clone())),
                 //#endregion forms/relationship-select/morph-to-select-active-products
             ),
-        ),))
+        )])
     }
 }
 
@@ -85,7 +85,7 @@ pub mod type_modals {
     use crate::models::{Category, Product};
 
     pub fn form(form: Form<Banner>) -> Form<Banner> {
-        form.components((MorphToSelect::new(
+        form.components([MorphToSelect::new(
             Banner::target_type,
             Banner::target_id,
             (
@@ -96,7 +96,7 @@ pub mod type_modals {
                     .edit_option_form(),
                 //#endregion forms/relationship-select/morph-to-select-type-modals
             ),
-        ),))
+        )])
     }
 }
 
@@ -132,7 +132,7 @@ pub mod carousel_form {
 
     pub fn form(form: Form<Carousel>) -> Form<Carousel> {
         //#region forms/relationship-select/morph-to-select-carousel-form
-        form.components((Repeater::new(Carousel::slides).schema(|slide| {
+        form.components([Repeater::new(Carousel::slides).schema(|slide| {
             slide.components((
                 TextInput::new(Slide::heading).required().max_length(80),
                 MorphToSelect::new(
@@ -144,7 +144,7 @@ pub mod carousel_form {
                     ),
                 ),
             ))
-        }),))
+        })])
         //#endregion forms/relationship-select/morph-to-select-carousel-form
     }
 }

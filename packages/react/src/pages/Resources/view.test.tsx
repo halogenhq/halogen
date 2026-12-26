@@ -33,6 +33,7 @@ describe('View', () => {
         const props = {
             panel: { path: '/admin', locale: 'en', catalogUrl: english },
             resource: {
+                form: { components: [] },
                 slug: 'posts',
                 navigationLabel: 'Posts',
                 recordTitleAttribute: 'title',

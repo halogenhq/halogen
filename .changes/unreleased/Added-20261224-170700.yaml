@@ -1,3 +1,0 @@
-kind: Added
-body: 'Checkboxes, radio buttons and switches that are off have a stronger edge, which you can color with the `--control` token. The edges of fields are softer. If your system asks for more contrast, every edge is strong.'
-time: 2026-12-24T17:07:00.000000+07:00

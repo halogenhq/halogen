@@ -52,11 +52,11 @@ it('keeps the moderators\' queue, its count and its badge live', function () {
 
 it('shows a writer whose panel is open in their language that their post is out', function () {
     actAs(Role::Editor);
-    $post = Post::query()->whereBelongsTo(member(Role::Contributor))->where('published', false)->firstOrFail();
+    $post = Post::query()->whereBelongsTo(persona(Role::Contributor))->where('published', false)->firstOrFail();
     Event::fake([NotificationBroadcast::class, RecordsChanged::class]);
     postJson("/admin/forge/posts/{$post->id}/actions/publish?version={$post->lock_version}")->assertRedirect();
 
-    TestCase::assertNotificationBroadcast(member(Role::Contributor), trans('Published', locale: 'vi'));
+    TestCase::assertNotificationBroadcast(persona(Role::Contributor), trans('Published', locale: 'vi'));
     TestCase::assertRecordBroadcast(PostResource::class, $post);
 });
 

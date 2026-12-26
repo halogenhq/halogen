@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region test-and-deploy/security/csp-1
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.shop.example.com']);
         // #endregion test-and-deploy/security/csp-1

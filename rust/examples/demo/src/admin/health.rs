@@ -1,4 +1,4 @@
-//! The magazine's side of the Health plugin (`halogen-health`, from a repository of its own): who sees
+//! The magazine's side of the Health plugin (`halogen-health`): who sees
 //! what the website runs on, and the checks that say whether it holds.
 
 use std::sync::Arc;

@@ -2,7 +2,6 @@
 // (docs/forms/conditional-fields.md).
 package tests
 
-//#region forms/expressions/live-fields-5
 import (
 	"testing"
 
@@ -19,6 +18,8 @@ import (
 	"shop/policies"
 	"shop/tests"
 )
+
+//#region forms/expressions/live-fields-5
 
 // withLiveCustomer serves the page's orders, whose customer fills the
 // shipping country, in place of the shop's own. A test of the app's own panel

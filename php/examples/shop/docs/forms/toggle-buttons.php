@@ -8,6 +8,7 @@ use App\Enums\ProductStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\ToggleButtons\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\ToggleButtons;
@@ -22,11 +23,7 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/checkbox-list/toggle-buttons-3' => Form::make([
-        // #region forms/checkbox-list/toggle-buttons-3
-        ToggleButtons::enum($order->status),
-        // #endregion forms/checkbox-list/toggle-buttons-3
-    ]),
+    'forms/checkbox-list/toggle-buttons-3' => (new OrderResource)->form($order),
     'forms/checkbox-list/toggle-buttons-4' => Form::make([
         // #region forms/checkbox-list/toggle-buttons-4
         ToggleButtons::boolean($order->gift_wrap)->grouped(),

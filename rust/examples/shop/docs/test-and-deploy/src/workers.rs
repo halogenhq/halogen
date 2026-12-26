@@ -21,7 +21,7 @@ pub mod choose_disk_each_kind {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
     }
     //#endregion test-and-deploy/workers/files-1

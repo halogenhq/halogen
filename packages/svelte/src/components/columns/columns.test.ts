@@ -163,6 +163,38 @@ describe('TextColumnCell', () => {
         expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
     });
 
+    it("shows a value's icon in its badge, or before its text in place of the column's", async () => {
+        const icons = [{ value: 'review', icon: 'eye' as const }];
+        const badge = show(TextColumnCell, {
+            column: { ...base, badge: true, icon: 'pin', icons },
+            value: 'review',
+            record: {},
+        });
+        await waitFor(() => expect(badge.container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
+        expect(badge.container.querySelector('.lucide-pin')).toBeNull();
+        const plain = show(TextColumnCell, { column: { ...base, icon: 'pin', icons }, value: 'review', record: {} });
+        await waitFor(() => expect(plain.container.querySelector('.lucide-eye')).not.toBeNull());
+        expect(plain.container.querySelector('.lucide-pin')).toBeNull();
+        const other = show(TextColumnCell, { column: { ...base, icon: 'pin', icons }, value: 'draft', record: {} });
+        await waitFor(() => expect(other.container.querySelector('.lucide-pin')).not.toBeNull());
+        const record: ResourceRecord = { $cells: { value: { icon: 'zap' } } };
+        const own = show(TextColumnCell, { column: { ...base, badge: true, icons }, value: 'review', record });
+        await waitFor(() => expect(own.container.querySelector('[data-halogen-badge] .lucide-zap')).not.toBeNull());
+        expect(own.container.querySelector('.lucide-eye')).toBeNull();
+    });
+
+    it('gives each badge of a list the icon of its value', async () => {
+        const icons = [{ value: 'rust', icon: 'cog' as const }];
+        const { container } = show(TextColumnCell, {
+            column: { ...base, badge: true, icons },
+            value: ['rust', 'ops'],
+            record: {},
+        });
+        await waitFor(() => expect(container.querySelector('.lucide-cog')).not.toBeNull());
+        const badges = [...container.querySelectorAll('[data-halogen-badge]')];
+        expect(badges.map((badge) => badge.querySelectorAll('svg').length)).toEqual([1, 0]);
+    });
+
     // P72: beside its label on a card, the value's text sets its baseline, which the icon would set at its bottom edge.
     it('takes its baseline from its text rather than from its icon, and keeps its copy button in their middle', async () => {
         const { container } = show(TextColumnCell, {

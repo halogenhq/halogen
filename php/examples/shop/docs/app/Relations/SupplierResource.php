@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Relations;
 
-use Docs\Models\Supplier;
+use App\Models\Supplier;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -19,8 +19,6 @@ final class SupplierResource extends Resource
 {
     /** @param list<class-string<RelationManager<Supplier, *>>> $managers */
     public function __construct(private readonly array $managers = [SupplierProducts::class, SupplierNotes::class]) {}
-
-    protected string $model = Supplier::class;
 
     public function recordTitle(Columns $supplier): Column
     {

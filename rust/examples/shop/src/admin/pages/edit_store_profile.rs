@@ -14,9 +14,9 @@ pub struct StoreProfile {
 #[halogen::page(slug = "store", title = "Store profile", policy = StorePolicy::update)]
 impl halogen::Page for EditStoreProfilePage {
     fn components(form: Form<StoreProfile>) -> Form<StoreProfile> {
-        form.components((TextInput::new(StoreProfile::name)
+        form.components([TextInput::new(StoreProfile::name)
             .required()
-            .max_length(255),))
+            .max_length(255)])
     }
 
     async fn mount(_user: &User) -> laravel::Result<Option<StoreProfile>> {

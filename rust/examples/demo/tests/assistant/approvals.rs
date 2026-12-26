@@ -467,7 +467,7 @@ async fn an_approved_bulk_approval_leaves_a_comment_that_matched_since(app: Appl
             json!({
                 "resource": "comments",
                 "action": "approve-selected",
-                "selection": { "all": true, "read": "pending" },
+                "selection": { "all": true, "tab": "pending" },
             }),
         ),
         Reply::text("Approved."),

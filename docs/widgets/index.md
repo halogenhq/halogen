@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Dashboards & Widgets
 description: Show figures, charts and tables on your panel's pages, and choose who sees them and when they refresh.
 type: explanation
 related:
@@ -124,7 +124,7 @@ For the user who opened the page, use `Auth::user()`.
 
 ## Setting the heading
 
-You may show a heading above the widget. :rust[Set `HEADING` for a fixed one, or implement `heading` to build it from the context.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`DESCRIPTION`]:go[`Description` method]:php[`description` method] adds a line below it:
+You may show a heading above the widget. :rust[Implement `heading` to build it from the context, or set `HEADING` for a fixed one.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`description` method, or `DESCRIPTION` for a fixed text,]:go[`Description` method, which receives the same,]:php[`description` method] adds a line below it:
 
 ::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-3]{meta='title="src/admin/widgets/orders_to_ship.rs" preview="A widget headed To ship, Olivia Brooks, with a line of text above two stat cards."'}
 
@@ -234,7 +234,7 @@ If none of the kinds fits, you may write the component yourself. :rust[Implement
 
 ::include[../../php/examples/shop/docs/app/Widgets/PackingLine.php#widgets/index/custom-widget]{meta='title="app/Admin/Widgets/PackingLine.php"'}
 
-The component receives this data as `data`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
+The component receives this data as `props`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
 
 ::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title="resources/js/halogen/components/packing-line.{ext}"'}
 
@@ -258,14 +258,14 @@ This table lists every option on this page. The options for a widget's width and
 |---|---|---|---|---|
 | Content | `content` | `Content` | `content` | Returns the stats, chart, table or data that the widget shows. |
 | Heading | `HEADING`, `heading` | `Heading` | `heading` | Sets the heading, for everyone or from the context. |
-| Description | `DESCRIPTION` | `Description` | `description` | Adds a line below the heading. |
+| Description | `DESCRIPTION`, `description` | `Description` | `description` | Adds a line below the heading. |
 | Name | `#[widget(name = "…")]` | `Name` | `name` | Replaces the name taken from the type. |
 | Scope | `Context::scope` | `Context.Scope` | `Context::scope()` | Keeps a query to the records the user may reach. |
 | User | `Context::user` | `Context.User` | | Returns the user who opened the page. |
 | Filters | `Context::filters` | `Context.Filters` | `Context::$filters` | Returns the filters of the dashboard. |
 | Place | `Context::table_query`, `record_key`, `page` | `Context.TableQuery`, `RecordKey`, `Page` | `Context::tableQuery()`, `record()`, `$page` | Describes the resource page around the widget. |
 | Chart filter | `Context::chart_filter` | `Context.ChartFilter` | `Context::$filter` | Returns the choice made above a chart. |
-| Panel | `Context::is_panel` | None | | Tells whether the widget is on a given panel. |
+| Panel | `Context::is_panel` | | | Tells whether the widget is on a given panel. |
 | Placement | `Widgets::add`, `add_with` | `widgets.New` | `Widget::make()` | Places the widget on a page, with its options. |
 | Audience | `visible_for` | `VisibleFor` | `visibleFor` | Shows the widget to users with an ability. |
 | First load | `eager` | `Eager` | `eager` | Sends the data with the page. |

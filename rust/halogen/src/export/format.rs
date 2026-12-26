@@ -213,6 +213,11 @@ impl ExportFormat for Xlsx {
 
 /// The formats that [`ExportAction::formats`](super::ExportAction::formats) offers: one format, an
 /// array of one kind, or a tuple of different kinds, as `(Xlsx, Csv, JsonLines)`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of an export's formats",
+    label = "expected a format, an array or a tuple of formats",
+    note = "pass `Csv`, `Xlsx` or a type that implements `halogen::export::ExportFormat`, or several, as `(Xlsx, Csv)`"
+)]
 pub trait IntoExportFormats {
     /// The formats, in their order.
     fn into_export_formats(self) -> Vec<Arc<dyn ExportFormat>>;

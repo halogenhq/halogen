@@ -109,15 +109,8 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 		"panel": shared,
 	}
 	p.shareTenant(r, shared, props, admitted)
-	if member && p.hasLazyHookProps() {
-		page := p.hookPage(r.URL.Path, base)
-		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
-			ctx, open, err := p.openPage(ctx, r, logged)
-			if err != nil || !open {
-				return map[string]jsontext.Value{}, err
-			}
-			return p.renderHookProps(ctx, page)
-		})
+	if member {
+		maps.Copy(props, p.hookProps(r, logged, "", p.hookPage(r.URL.Path, base)))
 	}
 	if member {
 		p.notifications.share(r, props, p.users.Type(), logged.AuthIdentifier(), p.broadcasting.isConnected())
@@ -443,9 +436,6 @@ func (p *panel) fixedPanel() (inertia.Props, error) {
 	panel.LoginField = p.loginField
 	panel.Icons = p.icons()
 	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
-	if p.look.defaultMode != schema.ThemeModeSystem {
-		panel.DefaultThemeMode = p.look.defaultMode
-	}
 	if p.look.withoutSwitcher {
 		panel.WithoutThemeSwitcher = new(true)
 	}

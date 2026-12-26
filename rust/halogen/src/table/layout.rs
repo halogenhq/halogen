@@ -13,7 +13,8 @@ use crate::table::{
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a part of a `Table<{M}>`'s columns layout",
     label = "expected a column of `{M}`, or a `Split`, `Stack` or `CollapsiblePanel` of them",
-    note = "a columns layout holds the table's own columns, as in `Stack::new((TextColumn::new(Venue::name), TextColumn::new(Venue::city)))`"
+    note = "a columns layout holds the table's own columns, as in `Stack::new((TextColumn::new(Venue::name), \
+            TextColumn::new(Venue::city)))`"
 )]
 pub trait LayoutComponent<M>: Send + Sync + 'static {
     /// The part, with its columns.
@@ -267,7 +268,9 @@ impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described>
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of parts of this table's columns layout",
     label = "expected a tuple, array or `Vec` of columns and layouts bound to this table's model",
-    note = "write the parts as a tuple to mix types: `(ImageColumn::new(Venue::photos).decorative(), Stack::new((TextColumn::new(Venue::name),)))`"
+    note = "write the parts as a tuple to mix types: `(ImageColumn::new(Venue::photos).decorative(), \
+            Stack::new([TextColumn::new(Venue::name)]))`",
+    note = "for one part, write `[part]`"
 )]
 pub trait IntoLayoutComponents<M> {
     /// The parts, in order.

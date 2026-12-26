@@ -289,7 +289,7 @@ impl<V> HoldsValue<V> for V {}
 impl<V> HoldsValue<V> for Option<V> {}
 
 /// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
-/// [`modify_query`](crate::form::Select::query_with) takes.
+/// [`scope`](crate::form::Select::scope) takes.
 pub trait HasQuery: 'static {
     /// `laravel::db::Builder<Self>`.
     type Query: Send + 'static;

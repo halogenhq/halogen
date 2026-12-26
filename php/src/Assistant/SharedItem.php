@@ -164,7 +164,7 @@ final readonly class SharedItem
         $asked = Fields::of($asked);
 
         return array_filter([
-            'read' => $asked->textOr('tab'),
+            'tab' => $asked->textOr('tab'),
             'search' => $asked->textOr('search'),
             'filters' => $asked->map('filter'),
             'sort' => $asked->textOr('sort'),

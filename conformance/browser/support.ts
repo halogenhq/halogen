@@ -20,10 +20,10 @@ import { translated, words } from './forge';
 
 export { expect };
 
-// What a page reports as it fails a load: a fetch's or an import's failure, a part's whose import failed, or a fetch
-// that WebKit blames on access control.
+// What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
+// control. The panel itself reports no part whose import ends with the page that the user leaves.
 const FAILED_LOAD =
-    /^HttpNetworkError: Network error|Importing a module script failed|^PartLoadError: |^TypeError: Load failed|due to access control checks/;
+    /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
 
 /**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
@@ -549,6 +549,11 @@ export const columnIndex = (table: Locator, label: string) =>
             // A sorted column's place among the sorts follows its label.
             return (slots.at(-1) ?? []).findIndex((cell) => cell.innerText.split('\n')[0].trim() === label);
         }, label);
+
+// The day of the seed's next meetup, "WebAssembly beyond the browser", six days ahead at 18:00 in Hanoi, which is 11:00
+// UTC on the same day. In a month's last days it falls in the month after, whose agenda an address without a date
+// doesn't show.
+export const nextMeetup = () => new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table

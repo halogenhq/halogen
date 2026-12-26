@@ -23,10 +23,11 @@ use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::PassesMultiFactorChallenges;
 use super::contract::{Wire, assert_contract};
+use crate::icon_nodes;
 use crate::model_column::table_rows;
 
 type Login = dyn Fn(TestRequest, String) -> Pin<Box<dyn Future<Output = TestRequest>>> + Send + Sync;
@@ -785,6 +786,7 @@ impl Expected {
         if let Some(json) = &self.json {
             match serde_json::from_str::<Value>(&response.text()) {
                 Ok(body) => {
+                    check_drawings(&body, "json", &mut problems);
                     matches(json, &body, "json", &mut problems);
                     capture(json, &body, captured);
                 }
@@ -798,6 +800,7 @@ impl Expected {
                         assert_contract(Wire::MessageChunk, &format!("the stream's chunk {index}"), chunk);
                     }
                     let chunks = Value::Array(chunks);
+                    check_drawings(&chunks, "stream", &mut problems);
                     matches(want, &chunks, "stream", &mut problems);
                     capture(want, &chunks, captured);
                 }
@@ -815,6 +818,7 @@ impl Expected {
         {
             problems.push(format!("the component is {}, not {component}", page.component));
         }
+        check_drawings(&json!([page.props, page.flash]), "page", &mut problems);
         let mut props = page.props.clone();
         let errors = props.remove("errors").unwrap_or_else(|| Value::Object(Map::new()));
         if let Some(want) = &self.props {
@@ -840,6 +844,17 @@ impl Expected {
             once_props: page.metadata.once_props.keys().cloned().collect(),
         };
         (problems, Some(last))
+    }
+}
+
+// A renderer draws an icon from the drawing that comes with its name, and from nowhere else.
+fn check_drawings(answer: &Value, what: &str, problems: &mut Vec<String>) {
+    let undrawn = icon_nodes::undrawn(answer);
+    if !undrawn.is_empty() {
+        problems.push(format!(
+            "the {what} names icons without their drawings: {}",
+            undrawn.join(", ")
+        ));
     }
 }
 
@@ -973,8 +988,6 @@ pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]

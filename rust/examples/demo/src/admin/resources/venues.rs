@@ -11,7 +11,7 @@ use halogen::table::{
     CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Sum, Table, TextColumn,
 };
 use halogen::widgets::{Interval, WidgetPage, Widgets};
-use halogen::{HasIcon, HasOptions, Icon, ability};
+use halogen::{HasOptions, Icon, ability};
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
@@ -96,8 +96,8 @@ impl halogen::ResourceHooks for VenueResource {
                 .column_span(1),
             // The organisers know the amenities by their icons, and each one names itself on hover.
             ToggleButtons::new(Venue::amenities)
-                .options(Amenity::options())
-                .icons(Amenity::icons())
+                .enum_options()
+                .enum_icons()
                 .tooltips(Amenity::options())
                 .hidden_button_labels()
                 .multiple()
@@ -211,7 +211,7 @@ impl halogen::ResourceHooks for VenueResource {
                         .summarize(Sum::new()),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new((LocationColumn::new(Venue::location, LocationProps::at(15)),)).collapsed(),
+                CollapsiblePanel::new([LocationColumn::new(Venue::location, LocationProps::at(15))]).collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)

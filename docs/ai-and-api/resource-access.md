@@ -19,11 +19,11 @@ api:
 
 By default, the [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) may read every resource. They can't change anything. To open more, or less, add the :rust[`ai`]:go[`AI`]:php[`ai`] method to the resource:
 
-::include[../../rust/examples/shop/src/admin/resources/orders.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 
-::include[../../go/examples/shop/admin/orders.go#integrations/resource-access/orders]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/integrations/resource-access/orders/admin/orders.go#integrations/resource-access/orders]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/app/Admin/OrderResource.php#integrations/resource-access/orders]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Integrations/Opened/OrderResource.php#integrations/resource-access/orders]{meta='title="app/Admin/OrderResource.php"'}
 
 A user may then ask the assistant to ship an order or delete one. The order's notes stay hidden from AI, even if the user can read them on the page.
 

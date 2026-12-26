@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<OrderItem> */
 class OrderItemResource extends Resource
 {
-    protected string $model = OrderItem::class;
-
     public function parentRelationship(Columns $item): Relation
     {
         return $item->order;

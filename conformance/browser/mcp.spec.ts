@@ -88,7 +88,7 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
         expect.arrayContaining(['list-records', 'get-record', 'run-action']),
     );
     const inReview = async () => {
-        const list = { resource: 'posts', read: 'needs_review', search: run };
+        const list = { resource: 'posts', tab: 'needs_review', search: run };
         const { records } = await call<{ records: { key: string; title: string }[] }>(forms, 'list-records', list);
         return new Map(records.map((post) => [post.title, post.key]));
     };

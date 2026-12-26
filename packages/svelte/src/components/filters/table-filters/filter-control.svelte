@@ -49,7 +49,10 @@
     <div class={cn('flex min-w-0 flex-col gap-1.5', filter.component === 'QueryBuilder' && 'col-span-full')}>
         <span class="text-sm font-medium" id={labelId}>{filter.label}</span>
         {#if custom}
-            <HostComponent name={custom.component} props={{ filter: custom, value, onChange, labelId }}>
+            <HostComponent
+                name={custom.component}
+                props={{ filter: custom, props: custom.props, value, onChange, labelId }}
+            >
                 {#snippet fallback()}
                     <Skeleton class="h-8 w-full" aria-hidden="true" />
                 {/snippet}

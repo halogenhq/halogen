@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class Group extends WireObject implements BuiltinComponent
 {
     protected const array TAGS = ['component' => 'Group'];

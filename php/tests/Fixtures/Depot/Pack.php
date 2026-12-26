@@ -7,17 +7,13 @@ namespace Halogen\Tests\Fixtures\Depot;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /** @extends BulkAction<Order, PackInput> */
 final class Pack extends BulkAction
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -31,7 +27,7 @@ final class Pack extends BulkAction
         ]);
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Order $record, PackInput $input): void
     {
         $record->forceFill(['status' => OrderStatus::Sent, 'note' => $input->note])->save();
         match ($record->note === 'break' ? $record->reference : '') {

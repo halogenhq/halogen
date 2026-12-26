@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/pages/edit-page-2
             ->resourceCreatePageRedirect(RedirectPage::View)
             ->resourceEditPageRedirect(RedirectPage::Index);

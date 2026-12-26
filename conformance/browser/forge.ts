@@ -18,8 +18,8 @@ interface Forge {
     // The variable that has it ask for the panel's pages from Node.
     ssr: string;
     missing: RegExp[];
-    // Whether it runs the Operations plugin.
-    hasOperations: boolean;
+    // Whether it runs the official plugins beside Redirects.
+    hasPlugins: boolean;
 }
 
 const compiled = (binary: string) => ({
@@ -44,7 +44,7 @@ const forges: Record<string, Forge> = {
             ),
         ),
         missing: [],
-        hasOperations: true,
+        hasPlugins: true,
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
@@ -52,7 +52,7 @@ const forges: Record<string, Forge> = {
         ...compiled(fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url))),
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [],
-        hasOperations: true,
+        hasPlugins: true,
     },
     php: {
         app: fileURLToPath(new URL('../../php/examples/demo', import.meta.url)),
@@ -73,9 +73,8 @@ const forges: Record<string, Forge> = {
         // It polls the cache for a restart, and ends where the seed has just dropped the cache's table.
         reverb: { CACHE_STORE: 'array' },
         ssr: 'INERTIA_SSR_ENABLED',
-        // It runs none of the official plugins but Redirects.
         missing: [/roles\.spec/],
-        hasOperations: false,
+        hasPlugins: false,
     },
 };
 

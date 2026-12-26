@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,25 +21,25 @@ func bindMenuItems(menu string, user reflect.Type, items []*bind.MenuItem) (map[
 	names := map[string]bool{}
 	for _, item := range items {
 		if err := item.Problem(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: %s: %w", menu, err))
+			problems = append(problems, item.Site.At(callsite.Within("halogen: "+menu, err)))
 			continue
 		}
 		name := item.Label
 		if item.Action != nil {
 			action, err := item.Action.BindPanelAction(bind.ActionTarget{User: user})
 			if err != nil {
-				problems = append(problems, fmt.Errorf("halogen: %s: %w", menu, err))
+				problems = append(problems, item.Site.At(callsite.Within("halogen: "+menu, err)))
 				continue
 			}
 			name = action.Schema.Name
 			if names[name] {
-				problems = append(problems, fmt.Errorf("halogen: %s has the action %s twice: show it once", menu, name))
+				problems = append(problems, item.Site.At(fmt.Errorf("halogen: %s has the action %s twice: show it once", menu, name)))
 				continue
 			}
 			names[name], actions[item] = true, action
 		}
 		if err := item.Users.Check(user); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: %s: the %s item %w", menu, name, err))
+			problems = append(problems, item.Site.At(fmt.Errorf("halogen: %s: the %s item %w", menu, name, err)))
 		}
 	}
 

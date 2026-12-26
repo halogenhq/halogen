@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Admin\Items\Address;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
-use Docs\Infolists\Address;
+use Docs\Infolists\RepeatableEntry\CustomerResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
@@ -20,24 +21,15 @@ $customer = new Columns(Customer::class);
 $order = new Columns(Order::class);
 
 return [
-    'infolists/repeatable-entry/addresses' => Infolist::make([
-        // #region infolists/repeatable-entry/addresses
-        RepeatableEntry::make($customer->addresses)
-            ->schema(Address::class, fn (Columns $address): array => [
-                TextEntry::make($address->label),
-                TextEntry::make($address->street),
-            ]),
-        // #endregion infolists/repeatable-entry/addresses
-    ]),
+    'infolists/repeatable-entry/addresses' => (new CustomerResource)->infolist($customer),
     'infolists/repeatable-entry/1' => Infolist::make([
         // #region infolists/repeatable-entry/1
         RepeatableEntry::relationship($customer->orders)
             ->label('Orders')
             ->schema(Order::class, fn (Columns $order): array => [
                 TextEntry::make($order->number)->prefix('#'),
-                TextEntry::make($order->status)
+                TextEntry::enum($order->status)
                     ->badge()
-                    ->labels(OrderStatus::labels())
                     ->colors(OrderStatus::colors()),
                 TextEntry::make($order->total)->money('USD'),
                 TextEntry::make($order->placed_at)->date(),

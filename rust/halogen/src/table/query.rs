@@ -650,7 +650,7 @@ impl TableSpec {
         self.tabs.iter().find(|tab| tab.name() == name)
     }
 
-    /// The names of the table's filters that keep the records through their `query_with` alone: its
+    /// The names of the table's filters that keep the records through their own query alone: its
     /// [`QueryFilter`]s, [`TernaryFilter::query`]s and custom filters.
     ///
     /// [`QueryFilter`]: super::QueryFilter
@@ -663,7 +663,7 @@ impl TableSpec {
             .collect()
     }
 
-    /// Whether a filter, a tab or the lens of the table narrows a model's query through its `query_with`.
+    /// Whether a filter, a tab or the lens of the table narrows a model's query through a closure.
     pub fn has_query_callbacks(&self) -> bool {
         self.lens_query.is_some()
             || self.filters.iter().any(|filter| filter.filter().closure().is_some())
@@ -689,7 +689,7 @@ impl TableSpec {
             .filter(|level| level.named && level.order.is_none())
         {
             problems.push(format!(
-                "{owner}'s `{}` sort orders nothing: give `Sort::named({:?}, ..)` its order with `query_with`",
+                "{owner}'s `{}` sort orders nothing: give `Sort::named({:?}, ..)` its order with `order_with`",
                 level.name, level.name
             ));
         }
@@ -984,13 +984,18 @@ impl TableSpec {
             .is_some_and(RecordOptions::modifies_query)
     }
 
-    // `query`, a query of the related model of the relation `relation`, as its relationship filter's `query_with` narrows
-    // it for `user`.
+    // Whether that filter narrows them through a closure that takes the user, which a guest hasn't got.
+    pub(crate) fn narrows_relationship_by_user(&self, relation: &str) -> bool {
+        self.relationship_filter(relation)
+            .is_some_and(RecordOptions::narrows_by_user)
+    }
+
+    // `query`, a query of the related model of the relation `relation`, as its relationship filter narrows it for `user`.
     pub(crate) fn relationship_query(
         &self,
         relation: &str,
         query: ModelQuery,
-        user: ErasedUser<'_>,
+        user: Option<ErasedUser<'_>>,
     ) -> laravel::Result<ModelQuery> {
         match self.relationship_filter(relation) {
             Some(options) => options.modify_query(query, user),

@@ -3,10 +3,13 @@ package bind
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -41,6 +44,8 @@ func (g *NavigationGroup) Schema(ctx context.Context) schema.NavigationGroup {
 
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
+	// Site is where the host declares the item.
+	Site  callsite.Site
 	Label string
 	// LabelKey reads Label in a request's language.
 	LabelKey *i18n.Label
@@ -129,7 +134,7 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 		URL:   url,
 		// Exact, since a URL such as / would otherwise be the prefix of
 		// every page.
-		ActivePattern:   url,
+		ActivePattern:   pathOf(ctx, url),
 		Icon:            i.Icon,
 		ActiveIcon:      i.ActiveIcon,
 		Sort:            i.Sort,
@@ -140,6 +145,8 @@ func (i *NavigationItem) Resolve(ctx context.Context) (schema.NavigationItem, i1
 // MenuItem is an item of the user menu or the tenant menu, as package
 // navigation binds it.
 type MenuItem struct {
+	// Site is where the host declares the item.
+	Site     callsite.Site
 	Label    string
 	LabelKey *i18n.Label
 	URL      string
@@ -195,6 +202,18 @@ func (m *MenuItem) Resolve(ctx context.Context) (schema.MenuItem, bool, error) {
 	}
 
 	return schema.MenuItem{Label: label, URL: &url, Icon: m.Icon, Color: m.Color, OpenURLInNewTab: optional.Of(m.NewTab)}, true, nil
+}
+
+// The pages' own paths carry no host, while a link that the host's code builds may name the application's.
+func pathOf(ctx context.Context, url string) string {
+	if strings.HasPrefix(url, "/") {
+		return url
+	}
+	if path, ok := strings.CutPrefix(url, strings.TrimSuffix(urls.To(ctx, "/"), "/")); ok && strings.HasPrefix(path, "/") {
+		return path
+	}
+
+	return url
 }
 
 // A guest has no URL of urlFunc's.

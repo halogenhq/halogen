@@ -327,9 +327,9 @@ type giveBeat struct{}
 func (giveBeat) Definition(d *action.Definition[models.User, beatInput]) *action.Definition[models.User, beatInput] {
 	return d.Schema(func(in *beatInput) []form.Component {
 		return []form.Component{
-			form.NewSelect(&in.CategoryID).Relationship(&in.Category, "name"),
+			form.NewSelect(&in.CategoryID).Relationship(&in.Category, &in.Category.Name),
 			form.NewRepeater(&in.Others).Schema(func(pick *sectionPick) []form.Component {
-				return []form.Component{form.NewSelect(&pick.CategoryID).Relationship(&pick.Category, "name")}
+				return []form.Component{form.NewSelect(&pick.CategoryID).Relationship(&pick.Category, &pick.Category.Name)}
 			}),
 		}
 	})
@@ -350,18 +350,18 @@ func sectionsDesk() *halogen.Panel[models.User] {
 			ViewAny: policies.ViewAnyPosts, View: policies.ViewPost, Create: policies.CreatePost, Update: policies.UpdatePost, Delete: policies.DeletePost,
 		}).
 		Form(func(p *models.Post) *form.Form {
-			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextInputColumn(&p.Title),
-				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name"),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name),
 			).
 				Filters(
-					table.NewRelationshipSelectFilter(&p.Category, "name").Searchable(),
-					table.NewRelationshipSelectFilter(&p.Subcategory, "name"),
+					table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Searchable(),
+					table.NewRelationshipSelectFilter(&p.Subcategory, &p.Subcategory.Name),
 				).
-				Board(table.NewBoard(&p.CategoryID).Relationship(&p.Category, "name"))
+				Board(table.NewBoard(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 		})
 	staff := panels.NewResource[models.User]().Slug("staff").
 		WithoutTenantScope().
@@ -373,7 +373,7 @@ func sectionsDesk() *halogen.Panel[models.User] {
 		RecordActions(action.NewRecordAction(giveBeat{})).
 		RelationManagers(panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
 			Form(func(p *models.Post) *form.Form {
-				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").TableSelect())
+				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).TableSelect())
 			}).
 			Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
 

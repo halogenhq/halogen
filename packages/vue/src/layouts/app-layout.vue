@@ -1,9 +1,9 @@
 <script lang="ts">
 import { lazyPart } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 
-// Loaded when first opened, since a page shows neither until the user asks for it.
-const CommandPalette = lazyPart(() => import('@/components/shell/command-palette/command-palette.vue'));
-const ShortcutSheet = lazyPart(() => import('@/components/shell/shortcut-sheet/shortcut-sheet.vue'));
+const CommandPalette = lazyPart(chunks.commandPalette);
+const ShortcutSheet = lazyPart(chunks.shortcutSheet);
 
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
@@ -11,7 +11,7 @@ const CONTENT_ID = 'halogen-content';
 
 <script setup lang="ts">
 import {
-    MAX_WIDTHS,
+    pageWidth,
     navigationPlace,
     watchSlowVisits,
     type BreadcrumbItem,
@@ -30,7 +30,7 @@ import NetworkStatus from '@/components/network-status.vue';
 import PageFailed from '@/components/page-failed.vue';
 import { PageActionsBar, PageActionsRegion, providePageDock } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
-import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
 import MobileSidebar from '@/components/shell/page/mobile-sidebar.vue';
@@ -40,8 +40,6 @@ import PageTitle from '@/components/shell/page/page-title.vue';
 import ShellSidebarProvider from '@/components/shell/shell-sidebar-provider.vue';
 import PartSuspense from '@/components/suspense.vue';
 import { SidebarInset } from '@/components/ui/sidebar';
-import { Skeleton } from '@/components/ui/skeleton';
-import WhenShown from '@/components/when-shown.vue';
 import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
@@ -65,6 +63,7 @@ const {
     docksActions = false,
     headerFilters,
     maxContentWidth,
+    formWidth,
 } = defineProps<{
     title: string;
     heading?: string;
@@ -74,6 +73,7 @@ const {
     docksActions?: boolean;
     headerFilters?: VNode;
     maxContentWidth?: Width | null;
+    formWidth?: Width;
 }>();
 
 const page = usePage<{ subNavigation?: SubNavigationItem[] }>();
@@ -93,30 +93,19 @@ const tabs = computed(() => page.props.subNavigation);
 const width = computed(() => maxContentWidth ?? panel.value.maxContentWidth);
 
 const heading = shallowRef<HTMLElement | null>(null);
-// The heading takes the focus of its placeholder if the user left it there.
-let isFocused = false;
 function setHeading(drawn: unknown) {
-    const element = elementOf(drawn as Parameters<typeof elementOf>[0]);
-    if (element === heading.value) return;
-    if (heading.value && !element) isFocused = heading.value === document.activeElement;
-    heading.value = element;
+    heading.value = elementOf(drawn as Parameters<typeof elementOf>[0]);
 }
-// Vue hands over the element before it is in the document, where it takes no focus.
-watch(
-    heading,
-    (element) => {
-        if (!element || !isFocused) return;
-        isFocused = false;
-        element.focus({ preventScroll: true });
-    },
-    { flush: 'post' },
-);
 const headingProps = { id: CONTENT_ID, ref: setHeading, tabindex: -1 };
 const isHeadingPast = useScrolledPast(heading);
-const headingWaits = computed(() => renderHooksOn(page).some(needsHeadingProps));
 
 const palette = reactive({ open: false, loaded: false });
 const sheet = reactive({ open: false, loaded: false });
+onMounted(() => {
+    // Built closed, so that opening it only draws its list before the field takes the next letter.
+    void chunks.commandPalette().then(() => (palette.loaded = true));
+    void chunks.shortcutSheet();
+});
 const openPalette = () => Object.assign(palette, { open: true, loaded: true });
 const openSheet = () => Object.assign(sheet, { open: true, loaded: true });
 useKeyBindings(() => [
@@ -156,6 +145,7 @@ const actionsBefore = useRenderHook('pageHeaderActionsBefore');
 const actionsAfter = useRenderHook('pageHeaderActionsAfter');
 const hasActions = computed(() => !!actions || actionsBefore.value.length > 0 || actionsAfter.value.length > 0);
 const isPhone = useIsBelow('sm');
+// The bar has no actions until the header can take them back, or it would hand them over without end.
 const isActionsBarShown = computed(
     () => isPhone.value && !isDocked.value && (docksActions || isHeadingPast.value) && hasActions.value,
 );
@@ -223,7 +213,7 @@ const widths = computed(() => {
                             cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                width ? MAX_WIDTHS[width] : 'max-w-7xl',
+                                pageWidth(width, formWidth),
                             )
                         "
                         :aria-busy="slowVisit || undefined"
@@ -232,13 +222,7 @@ const widths = computed(() => {
                         <PageSkeleton v-if="slowUrl !== undefined" :url="slowUrl" />
                         <div :hidden="slowVisit" class="contents">
                             <RenderHook hook="contentBefore" />
-                            <WhenShown v-if="headingWaits" prop="renderHookProps" eager>
-                                <PageTitle v-bind="header" />
-                                <template #fallback>
-                                    <Skeleton v-bind="headingProps" aria-busy="true" class="h-20 w-full" />
-                                </template>
-                            </WhenShown>
-                            <PageTitle v-bind="header" v-else />
+                            <PageTitle v-bind="header" />
                             <ErrorBoundary :reset-key="pageKey">
                                 <slot />
                                 <template #fallback="{ retry }"><PageFailed @retry="retry" /></template>

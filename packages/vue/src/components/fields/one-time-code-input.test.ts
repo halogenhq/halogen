@@ -3,8 +3,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import OneTimeCodeInputField from '@/components/fields/one-time-code-input.vue';
-import { base, controlled } from '@/test/fields';
+import BareOneTimeCodeInputField from '@/components/fields/one-time-code-input.vue';
+import { base, controlled, framed } from '@/test/fields';
+
+const OneTimeCodeInputField = framed(BareOneTimeCodeInputField);
 
 afterEach(cleanup);
 

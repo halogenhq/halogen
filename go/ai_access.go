@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/credentials"
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/oauth"
@@ -273,7 +274,7 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 		at := bind.Interface(i)
 		exposure, err := access(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its %s access: %w", at, err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("its %s access", at), err))
 			continue
 		}
 		problems = append(problems, r.exposureProblems(at, &exposure)...)
@@ -571,13 +572,13 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 	return nil
 }
 
-func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
+func (p *panel) credentialFindings(ctx context.Context, counts bool) []doctor.Finding {
 	var findings []doctor.Finding
 	if p.ai.tokens != nil {
 		tokens := p.ai.tokens.BindAccessTokens()
 		missing := tableFinding(ctx, tokens.HasTable, "personal access tokens", "the MCP server checks")
 		findings = append(findings, missing...)
-		if missing == nil {
+		if missing == nil && counts {
 			findings = append(findings, tokensWithoutPanel(ctx, tokens)...)
 		}
 	}

@@ -84,7 +84,8 @@ type programSelection struct {
 	keys, except []string
 	all          bool
 	filters      map[string]jsontext.Value
-	search, read *string
+	tab, lens    *string
+	search       *string
 }
 
 func selectionOf(value jsontext.Value) (programSelection, error) {
@@ -114,13 +115,16 @@ func selectionOf(value jsontext.Value) (programSelection, error) {
 			wrongType = json.Unmarshal(value, &selected.all) != nil
 		case "filters":
 			wrongType = value.Kind() != '{' || json.Unmarshal(value, &selected.filters) != nil
-		case "search", "read":
+		case "search", "tab", "lens":
 			var text string
 			wrongType = value.Kind() != '"' || json.Unmarshal(value, &text) != nil
-			if name == "search" {
+			switch name {
+			case "search":
 				selected.search = &text
-			} else {
-				selected.read = &text
+			case "tab":
+				selected.tab = &text
+			case "lens":
+				selected.lens = &text
 			}
 		default:
 			invalid.Add(at, fmt.Sprintf("`%s` isn't part of a selection.", name))
@@ -165,11 +169,11 @@ type programRun struct {
 
 func runOn(bulk bool, selected programSelection) (programRun, error) {
 	if bulk {
-		narrows := selected.read != nil || selected.search != nil || len(selected.filters) > 0 || len(selected.except) > 0
+		narrows := selected.tab != nil || selected.lens != nil || selected.search != nil || len(selected.filters) > 0 || len(selected.except) > 0
 		if selected.all && len(selected.keys) == 0 || !selected.all && !narrows {
 			return programRun{target: runsOnRecords, selection: selected}, nil
 		}
-		return programRun{}, invalidAt("selection", "A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.")
+		return programRun{}, invalidAt("selection", "A selection is `keys`, or `all` with an optional `tab` or `lens`, `search`, `filters` and `except`.")
 	}
 	if selected.all || len(selected.keys) > 1 {
 		return programRun{}, invalidAt("selection.keys", "This action runs on one record: name its key alone.")
@@ -612,8 +616,10 @@ func untitle(outcomes []schema.RecordOutcome) {
 // selectedKeys resolves a selection to its records' keys, up to the most that a run takes.
 func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected programSelection) ([]string, error) {
 	asked := url.Values{}
-	if selected.read != nil {
-		asked.Set("read", *selected.read)
+	for name, text := range map[string]*string{"tab": selected.tab, "lens": selected.lens} {
+		if text != nil {
+			asked.Set(name, *text)
+		}
 	}
 	list, asked := e.listFor(asked)
 	most := int(list.resource.declaration().schema.Table.MaxSelectableRecords)

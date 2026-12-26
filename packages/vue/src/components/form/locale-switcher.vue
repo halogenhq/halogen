@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { localeMarks, type FormStore } from '@halogenhq/core';
+import { localeMarks, requiredLocales, type FormStore } from '@halogenhq/core';
 import { addressInLocale, startingLocale } from '@halogenhq/core/content-locales';
 import { router, usePage } from '@inertiajs/vue3';
 import { watchPostEffect } from 'vue';
@@ -7,7 +7,7 @@ import { useFormSelector } from '@/lib/use-form-store';
 import ContentLocaleSwitcher, { type Mark } from '@/components/form/content-locale-switcher.vue';
 
 // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a field
-// without a value. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
+// without a value, and on each that needs one. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
 // the locale in the page's `?locale=`, as a View page's entries do, so that a reload, the relation managers' tables and
 // their modals show the same one.
 const { store, inAddress } = defineProps<{ store: FormStore; inAddress?: boolean }>();
@@ -32,6 +32,9 @@ const marks = useFormSelector(store, (form) => {
         return mark?.missing ? 'missing' : 'none';
     });
 });
+const required = useFormSelector(store, (form) =>
+    form.locales ? requiredLocales(form.fields, form.states, form.operation, form.locales) : [],
+);
 </script>
 
 <template>
@@ -40,6 +43,7 @@ const marks = useFormSelector(store, (form) => {
         :locales="locales.available"
         :value="locale"
         :marks="marks"
+        :required="required"
         @change="store.setLocale"
     />
 </template>

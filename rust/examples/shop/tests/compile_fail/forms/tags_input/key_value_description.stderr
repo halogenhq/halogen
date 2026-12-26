@@ -1,7 +1,7 @@
 error[E0277]: a key-value field can't edit a column of type `Option<String>`
  --> tests/compile_fail/forms/tags_input/key_value_description.rs:8:22
   |
-8 |     form.components((KeyValue::new(Product::description),))
+8 |     form.components([KeyValue::new(Product::description)])
   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a JSON object of text or a list of pairs of text
   |
   = help: the trait `TextMap` is not implemented for `Option<String>`

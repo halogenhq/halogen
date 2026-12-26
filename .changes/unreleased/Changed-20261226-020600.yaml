@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: the log names each account event. `Panel account event` is replaced by a message for each, such as `Panel email changed`. Failed password confirmations, reverted email changes and started impersonations are warnings. Change the log filters and alerts that look for the old message.'
+time: 2026-12-26T02:06:00.000000+07:00

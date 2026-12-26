@@ -3,7 +3,7 @@
     import type { Snippet } from 'svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import { FieldGroup } from '@/components/ui/field';
-    import { applied, FILTERS_ROW } from '@/components/widgets/dashboard-filters-loading';
+    import { applied, FILTERS_ROW } from './filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useFormStore } from '@/lib/use-form-store.svelte';
     import { visit, type DashboardFiltersProps } from './props';

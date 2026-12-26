@@ -18,6 +18,7 @@ pub mod define_log_storage {
         pub panel: String,
         pub resource: Option<String>,
         pub record_key: Option<String>,
+        pub record_title: Option<String>,
         pub event: String,
         pub batch: Option<String>,
         pub tenant: Option<String>,
@@ -100,7 +101,7 @@ pub mod restore_earlier_values {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -175,7 +176,6 @@ pub mod record_an_actions_own_changes {
     use laravel::db::{self, col, values};
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, User};
 
     /// The units below which the Stock alerts plugin lists a product to reorder.
@@ -188,15 +188,17 @@ pub mod record_an_actions_own_changes {
     #[derive(Action)]
     pub struct SetReorderPoint;
 
-    impl Action<ProductResource> for SetReorderPoint {
+    impl Action for SetReorderPoint {
+        type Model = Product;
+        type User = User;
         type Input = ReorderPoint;
 
         fn definition(
             definition: ActionDefinition<Product, ReorderPoint>,
         ) -> ActionDefinition<Product, ReorderPoint> {
-            definition.schema((TextInput::new(ReorderPoint::reorder_below)
+            definition.schema([TextInput::new(ReorderPoint::reorder_below)
                 .integer()
-                .required(),))
+                .required()])
         }
 
         async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
@@ -246,11 +248,11 @@ pub mod leave_resource_out {
     //#endregion resources/activity-log/without
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required().max_length(255),))
+            form.components([TextInput::new(Category::name).required().max_length(255)])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name).searchable(),))
+            table.columns([TextColumn::new(Category::name).searchable()])
         }
     }
 }

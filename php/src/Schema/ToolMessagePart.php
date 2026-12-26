@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ToolMessagePart extends WireObject implements ConversationPart
 {
     protected const array TAGS = ['type' => 'dynamic-tool'];

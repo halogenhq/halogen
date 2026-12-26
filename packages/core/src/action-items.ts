@@ -7,7 +7,6 @@ export {
     groupKey,
     hasShownAction,
     headerSlots,
-    isDestructive,
     linkedOnNone,
     rowSlots,
 } from './action-slots';

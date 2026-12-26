@@ -108,12 +108,12 @@ fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
         [
             "Posts's `mine` filter keeps every record: give it its query with `query_with`",
             "Posts's `has_comments` filter keeps every record: give it its query with `query_with`",
-            "Posts's `next` sort orders nothing: give `Sort::named(\"next\", ..)` its order with `query_with`",
+            "Posts's `next` sort orders nothing: give `Sort::named(\"next\", ..)` its order with `order_with`",
         ]
     );
     let given = Table::<Post>::new()
-        .filters((QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),))
-        .default_sort_by([Sort::named("next", SortDirection::Asc).query_with(|query: Vec<String>, _| query)]);
+        .filters((QueryFilter::new("mine").scope(|query: Vec<String>| query),))
+        .default_sort_by([Sort::named("next", SortDirection::Asc).order_with(|query: Vec<String>, _| query)]);
     assert!(given.spec.list_problems("Posts").is_empty());
 }
 
@@ -620,7 +620,7 @@ async fn a_run_on_every_match_names_what_the_table_doesnt_read() {
                 .options([("1", "Poor"), ("5", "Great")])
                 .multiple(),
             DateFilter::new(Post::PUBLISHED_AT),
-            QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),
+            QueryFilter::new("mine").scope(|query: Vec<String>| query),
         ))
         .tabs([Tab::new("all"), Tab::new("published").filter(Post::PUBLISHED, true)])
         .spec;

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: a column of a relationship to several records is a function, as in `table.NewRelationshipTextColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })`. Sums, averages, sparklines, related searches, belongs-to-many fields, morph types, mentions and the columns that a select searches take it too, in place of a name.'
+time: 2026-12-26T15:21:00.000000+07:00

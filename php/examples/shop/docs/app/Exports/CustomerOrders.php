@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Docs\Exports;
 
-use Docs\Relations;
+use App\Admin\RelationManagers;
 use Halogen\Eloquent\Columns;
 use Halogen\Export\ExportColumn;
 use Halogen\Export\Exporter;
 
-final class CustomerOrders extends Relations\CustomerOrders
+final class CustomerOrders extends RelationManagers\CustomerOrders
 {
     // #region resources/exports/8
     public function export(Columns $order): Exporter

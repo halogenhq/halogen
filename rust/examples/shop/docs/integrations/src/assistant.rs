@@ -1,12 +1,12 @@
 //! The samples of docs/ai-and-api/assistant.md.
 
 pub mod turn_on {
+    //#region integrations/assistant/turn-on
     use halogen::Panel;
     use halogen::assistant::Assistant;
 
     use crate::models::{Conversation, User};
 
-    //#region integrations/assistant/turn-on
     pub fn panel(panel: Panel<User>) -> Panel<User> {
         panel.conversations::<Conversation>().assistant(
             Assistant::new()

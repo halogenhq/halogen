@@ -22,11 +22,11 @@ pub fn panel() -> Panel<User> {
 #[halogen::resource(model = Product, policy = ProductPolicy)]
 impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
+        form.components([TextInput::new(Product::name).required()])
     }
 
     fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),))
+        table.columns([TextColumn::new(Product::name)])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -46,16 +46,18 @@ pub struct RestockInput {
     pub quantity: i32,
 }
 
-impl Action<ProductResource> for Restock {
+impl Action for Restock {
+    type Model = Product;
+    type User = User;
     type Input = RestockInput;
 
     fn definition(
         definition: ActionDefinition<Product, RestockInput>,
     ) -> ActionDefinition<Product, RestockInput> {
         definition
-            .schema((TextInput::new(RestockInput::quantity)
+            .schema([TextInput::new(RestockInput::quantity)
                 .required()
-                .min_value(1),))
+                .min_value(1)])
             .fill_with(|_product: &Product, _user: &User| RestockInput { quantity: 10 })
     }
 
@@ -80,7 +82,9 @@ impl Action<ProductResource> for Restock {
 #[derive(Action)]
 pub struct ArchiveSelected;
 
-impl BulkAction<ProductResource> for ArchiveSelected {
+impl BulkAction for ArchiveSelected {
+    type Model = Product;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Product>) -> ActionDefinition<Product> {

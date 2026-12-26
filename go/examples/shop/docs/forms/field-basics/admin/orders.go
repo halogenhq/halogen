@@ -111,7 +111,7 @@ func NumberOnCreateAndViewForm(o *models.Order) *form.Form {
 func CustomerOnCreateForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required().
 			DisabledOn(schema.OperationEdit),
@@ -196,7 +196,7 @@ func TotalFirstForm(o *models.Order) *form.Form {
 func CustomerCountryForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required(),
 		form.NewTextInput(&o.ShippingCountry).HintAction(action.NewFormAction(shop.UseCustomerCountry{})),

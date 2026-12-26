@@ -35,6 +35,7 @@ type row struct {
 	Panel        string
 	Resource     *string
 	RecordKey    *string
+	RecordTitle  *string
 	Event        string
 	Batch        *string
 	Tenant       *string
@@ -59,7 +60,7 @@ func (l *Log[U]) Record(ctx context.Context, activity halogen.Activity) error {
 
 	return db.Table(l.table).Insert(ctx, db.Values{
 		"id": str.ULID(), "user_id": optional.Of(activity.Actor), "panel": activity.Panel, "resource": optional.Of(activity.Resource),
-		"record_key": optional.Of(activity.RecordKey), "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
+		"record_key": optional.Of(activity.RecordKey), "record_title": optional.Of(activity.RecordTitle), "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
 		"batch": optional.Of(activity.Batch), "changes": db.NewJSON(activity.Changes), "restored_from": optional.Of(activity.RestoredFrom),
 		"created_at": date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision()),
 	})
@@ -98,8 +99,16 @@ func (l *Log[U]) List(ctx context.Context, query halogen.ActivityQuery) ([]halog
 	if len(query.Events) > 0 {
 		q = q.WhereIn("event", query.Events)
 	}
+	if len(query.WithoutEvents) > 0 {
+		q = q.WhereNotIn("event", query.WithoutEvents)
+	}
 	if query.RecordKey != "" {
 		q = q.WhereEq("record_key", query.RecordKey)
+	}
+	if query.Search != "" {
+		q = q.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereEq("record_key", query.Search).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereContains("record_title", query.Search) })
+		})
 	}
 	if !query.From.IsZero() {
 		q = q.WhereGe("created_at", query.From)
@@ -149,6 +158,11 @@ func (l *Log[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, l.table)
 }
 
+// HasRecordTitle reports whether the log's table has the record_title column.
+func (l *Log[U]) HasRecordTitle(ctx context.Context) (bool, error) {
+	return db.From(ctx).Schema().HasColumn(ctx, l.table, "record_title")
+}
+
 // One query for the users of rows and one for the sizes of their batches, which count the entries that rows don't hold too.
 func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.StoredActivity[U], error) {
 	var keys, batches []string
@@ -178,7 +192,7 @@ func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.Stor
 	return func(entry row) halogen.StoredActivity[U] {
 		activity := halogen.Activity{
 			Actor: optional.Value(entry.UserID), Panel: entry.Panel, Resource: optional.Value(entry.Resource), RecordKey: optional.Value(entry.RecordKey),
-			Event: entry.Event, Batch: optional.Value(entry.Batch), Tenant: optional.Value(entry.Tenant), Changes: entry.Changes.V,
+			RecordTitle: optional.Value(entry.RecordTitle), Event: entry.Event, Batch: optional.Value(entry.Batch), Tenant: optional.Value(entry.Tenant), Changes: entry.Changes.V,
 			RestoredFrom: optional.Value(entry.RestoredFrom),
 		}
 		if entry.Origin != nil {

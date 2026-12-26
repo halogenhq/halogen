@@ -3,6 +3,8 @@ package admin
 import (
 	"context"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -15,7 +17,7 @@ import (
 func OrderNumbersTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
-		table.NewRelationshipTextColumn(&c.Orders, "number").Label("Orders").LimitList(2),
+		table.NewRelationshipTextColumn(&c.Orders, func(o *models.Order) *string { return &o.Number }).Label("Orders").LimitList(2),
 	)
 }
 
@@ -37,7 +39,7 @@ func OrdersTable(c *models.Customer) *table.Table {
 // SpentTable lists the customers with what their orders came to.
 func SpentTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewSumTextColumn(&c.Orders, "total").Label("Spent").Money("USD"),
+		table.NewSumTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").Money("USD"),
 	)
 }
 
@@ -49,7 +51,7 @@ func SpentTable(c *models.Customer) *table.Table {
 // to.
 func AverageOrderTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewAvgTextColumn(&c.Orders, "total").Label("Average order").Money("USD"),
+		table.NewAvgTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Average order").Money("USD"),
 	)
 }
 

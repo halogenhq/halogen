@@ -1,6 +1,5 @@
 package tests
 
-//#region test-and-deploy/test-resources/tables-3
 import (
 	"context"
 	"testing"
@@ -19,6 +18,8 @@ import (
 	"shop/policies"
 	"shop/tests"
 )
+
+//#region test-and-deploy/test-resources/tables-3
 
 func TestTiedRatesKeepTheirOrderAcrossPages(t *testing.T) {
 	price := numeric.MustParse("8.50")

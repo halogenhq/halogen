@@ -8,18 +8,14 @@ use App\Models\Post;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 /** @extends Action<Post, CopyCategoryInput> */
 final class CopyCategoryToSelected extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'update';
@@ -38,7 +34,7 @@ final class CopyCategoryToSelected extends Action
             ->visibleUsing(fn (Post $post): bool => $post->category_id !== null);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $record, CopyCategoryInput $input): ActionResult
     {
         $posts = Post::query()->where('publication_id', $record->publication_id)->whereKey($input->posts)->whereKeyNot($record->id)->lockForUpdate()->get();
         [$copied, $skipped] = $posts->partition(fn (Post $post): bool => Gate::allows('update', $post));

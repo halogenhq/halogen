@@ -8,18 +8,14 @@ use App\Models\Order;
 use Docs\Modals\ChangeCustomerInput;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Width;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order, ChangeCustomerInput> */
 final class ChangeCustomer extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -41,9 +37,9 @@ final class ChangeCustomer extends Action
     }
     // #endregion actions/modals/3
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Order $order, ChangeCustomerInput $input): null
     {
-        $record->forceFill(['customer_id' => $input->customer_id])->save();
+        $order->forceFill(['customer_id' => $input->customer_id])->save();
 
         return null;
     }

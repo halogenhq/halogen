@@ -28,7 +28,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-:rust[Halogen 0.6 needs:]:go[Halogen 0.6 needs:]:php[Halogen needs:]
+Halogen 0.7 needs:
 
 :::rust
 - Rust 1.99 or later
@@ -56,11 +56,15 @@ Set the `DB_` variables of your `.env` to match your database.
 :::
 
 :::rust
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 :::go
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+:::
+
+:::php
+Stay on Laravel 13 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
@@ -109,7 +113,7 @@ You may change the renderer later. You then write again only the components and 
 Add Halogen and the crate of your renderer:
 
 ```sh
-cargo add halogen@0.6 halogen-{renderer}@0.6
+cargo add halogen@0.7 halogen-{renderer}@0.7
 ```
 
 Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
@@ -119,7 +123,7 @@ Next, register the provider that adds Halogen's commands. It takes the type of y
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.6.3
+go get halogenhq.dev/halogen@v0.7.0
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:
@@ -129,21 +133,19 @@ go mod tidy
 laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
-The installer writes `admin/panel.go` and a test, `admin/panel_test.go`. It doesn't overwrite files that already exist.
+The installer writes `admin/panel.go` and a test, `admin/panel_test.go`, and lists `admin.Panel()` in `Packages`. It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it with `--dir`, as in `--dir office`. The name becomes the package, the panel's ID and its address, so it has to be a valid package name. Pass the same `--dir` each time you run the installer.
 
-Add `admin.Panel()` to `Packages` to make the panel available. This is how it looks in our example store:
+This is how `bootstrap/app.go` looks in our example store:
 :::
 
 :::php
 Add Halogen with Composer:
 
 ```sh
-composer require halogen/halogen:dev-main
+composer require halogen/halogen
 ```
-
-`dev-main` follows the `main` branch, so commit your `composer.lock` to keep the version you tested.
 
 Then run the installer. Its `--renderer` option names the class of your renderer:
 
@@ -155,7 +157,7 @@ The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a t
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
 
-If you use Larastan, the installer also sets up PHPStan, so that it knows the type of each column that you pass to a field.
+The installer offers to install [Larastan](https://github.com/larastan/larastan), and then sets up PHPStan. With both, a wrong column in a form or a table shows up before you run anything. If you say no, you may add it later with `composer require --dev larastan/larastan`.
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
@@ -215,7 +217,7 @@ Then run `laravel migrate`, and add the lines that the installer prints to your 
 :::
 
 :::go
-Add each migration to `All` in `database/migrations/migrations.go`, as the installer tells you, and run `laravel migrate`. If your panel existed already, also add the calls that the installer prints.
+The installer lists each migration in `database/migrations/migrations.go`. Run `laravel migrate` to create the tables. If your panel existed already, also add the calls that the installer prints.
 :::
 
 :::rust
@@ -325,6 +327,25 @@ php artisan serve
 :::
 
 Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+
+## Setting up your editor
+
+Your editor can show a mistake as you type, such as a column that your model doesn't have.
+
+:::rust
+Use an editor with [rust-analyzer](https://rust-analyzer.github.io). It needs nothing else, because each column is a constant of your model.
+:::
+
+:::go
+Use an editor with [gopls](https://go.dev/gopls/), such as VS Code with the Go extension. It needs nothing else, because each column is a field of your model.
+:::
+
+:::php
+[PHPStan](https://phpstan.org) finds these mistakes. Install [Larastan](https://github.com/larastan/larastan) with Composer, and run the installer again if your application has no `phpstan.neon` yet. It writes one that knows Halogen.
+
+- **PhpStorm** finds PHPStan in `vendor/bin`. Its settings are under **PHP**, **Quality Tools**, **PHPStan**.
+- **VS Code** needs an extension that runs PHPStan, such as [phpstan-vscode](https://github.com/SanderRonde/phpstan-vscode).
+:::
 
 ## Choosing who may open the panel
 

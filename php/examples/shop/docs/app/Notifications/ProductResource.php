@@ -20,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;
@@ -43,6 +41,7 @@ final class ProductResource extends Resource
     }
 
     // #region panels/notifications/toasts-2
+    #[\Override]
     public function afterSave(Model $product): void
     {
         if ($product->status === ProductStatus::Active && $product->stock === 0) {

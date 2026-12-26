@@ -24,6 +24,7 @@ func (e expected) checkStream(body string, captured map[string]any) []string {
 		}
 	}
 	want, _ := contract.Decode(e.Stream)
+	checkDrawings(read, "stream", &problems)
 	match(want, read, "stream", &problems)
 	capture(want, read, captured)
 

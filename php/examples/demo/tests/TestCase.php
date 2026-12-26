@@ -11,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\Facades\Storage;
 
 /** The Forge on its seed. */
@@ -29,10 +30,10 @@ abstract class TestCase extends BaseTestCase
 
     public function createApplication(): Application
     {
-        // Laravel reads the environment as it boots.
+        // Laravel reads the environment as it boots, and this array first, which a parallel run fills for its processes.
         foreach ($this->environment() as $name => $value) {
-            $this->replaced[$name] = $_ENV[$name] ?? null;
-            $_ENV[$name] = $value;
+            $this->replaced[$name] = $_SERVER[$name] ?? null;
+            $_SERVER[$name] = $value;
         }
 
         return parent::createApplication();
@@ -53,9 +54,12 @@ abstract class TestCase extends BaseTestCase
         if (($this->providedData()[0] ?? null) === self::COUNTING_CASE) {
             RefreshDatabaseState::$migrated = false;
         }
-        // Emptied between tests, a disk would lose the files of the seed, which runs once.
-        Storage::persistentFake('local')->deleteDirectory(Uploads::DIRECTORY);
-        Storage::persistentFake('public');
+        // The seed runs once and writes files, so they outlive a test, in a directory for each process of a parallel run.
+        $root = storage_path('framework/testing/forge'.ParallelTesting::token());
+        foreach (['local', 'public'] as $disk) {
+            Storage::set($disk, Storage::createLocalDriver(['root' => "{$root}/{$disk}"]));
+        }
+        Storage::disk('local')->deleteDirectory(Uploads::DIRECTORY);
     }
 
     protected function tearDown(): void
@@ -63,9 +67,9 @@ abstract class TestCase extends BaseTestCase
         parent::tearDown();
         foreach ($this->replaced as $name => $value) {
             if ($value === null) {
-                unset($_ENV[$name]);
+                unset($_SERVER[$name]);
             } else {
-                $_ENV[$name] = $value;
+                $_SERVER[$name] = $value;
             }
         }
     }

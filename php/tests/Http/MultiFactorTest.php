@@ -50,14 +50,6 @@ use function Pest\Laravel\withSession;
 
 uses(VaultTestCase::class);
 
-const APP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-
-/** @param array<string, mixed> $with */
-function keeper(array $with = [], string $email = 'ada@example.com'): Keeper
-{
-    return Keeper::join($email, ['app_authentication_secret' => APP_SECRET, 'app_authentication_recovery_codes' => [AppFactor::hash('one-recovery-code')], ...$with]);
-}
-
 /**
  * @param  array<string, mixed>  $input
  * @return TestResponse<Response>
@@ -81,19 +73,6 @@ function appCode(Keeper $keeper): string
 function wrongCode(Keeper $keeper): string
 {
     return appCode($keeper) === '000000' ? '111111' : '000000';
-}
-
-function actsAs(Keeper $keeper): void
-{
-    actingAs($keeper)->withSession(SecondFactorSession::passed('web', $keeper));
-}
-
-function confirmed(Keeper $keeper, ?string $code = null): Keeper
-{
-    actsAs($keeper);
-    Session::put('halogen.password_confirmed', ['user' => 'web:'.$keeper->id, 'at' => now()->getTimestamp()]);
-
-    return $keeper;
 }
 
 describe('the challenge at the login', function () {
@@ -450,7 +429,7 @@ describe('a provider of the application\'s own', function () {
         actingAs($ada);
         $state = data_get(wire(propsOf(get('/vault/profile'), 'PagesShowProps')), 'multiFactorAuthentication.providers.0');
         expect($state)->toMatchArray(['id' => 'riddle', 'label' => 'Riddle', 'isEnabled' => false])
-            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle', 'requiresPasswordConfirmation' => true]);
+            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle']);
         postJson('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertStatus(423);
         confirmed($ada);
         from('/vault/profile')->post('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertRedirect('/vault/profile');

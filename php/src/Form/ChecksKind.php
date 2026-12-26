@@ -17,7 +17,7 @@ use Halogen\Http\Catalog;
  */
 trait ChecksKind
 {
-    public function rules(): array
+    public function validationRules(): array
     {
         $enum = ModelCast::enum($this->cast());
 

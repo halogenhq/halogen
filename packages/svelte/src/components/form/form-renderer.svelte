@@ -11,6 +11,7 @@
     import { setContext, untrack, type Snippet } from 'svelte';
     import { LABELS_INSIDE } from '@/components/fields/field-label';
     import { FORM_STORE } from '@/components/fields/form-actions';
+    import { provideHostForm } from '@/lib/use-form-context';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import { useKept } from '@/lib/use-kept.svelte';
     import { preload } from './form-chunks';
@@ -83,6 +84,7 @@
     $effect(() => void preload(components.current, operation.current));
 
     setContext(FORM_STORE, store);
+    provideHostForm(store);
     setContext(
         LABELS_INSIDE,
         untrack(() => row),

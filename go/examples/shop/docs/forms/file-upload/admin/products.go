@@ -10,17 +10,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/file-upload/1
-
-// ManualForm uploads the product's manual.
-func ManualForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewFileUpload(&p.Manual),
-	)
-}
-
-//#endregion forms/file-upload/1
-
 //#region forms/file-upload/list
 
 // PhotosForm uploads several photos.

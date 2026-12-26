@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Docs\Relations;
 
 // #region resources/relation-managers/supplier-notes
-use Docs\Models\Note;
-use Docs\Models\Supplier;
+use App\Models\Note;
+use App\Models\Supplier;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\CreateAction;
 use Halogen\Action\DissociateAction;

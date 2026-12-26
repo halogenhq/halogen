@@ -17,7 +17,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/activity-log/2
             ->activityLog()
             ->activityLogPageFor('view-activity')
@@ -29,7 +29,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/activity-log/4
             ->activityLog()
             ->activityLogPageFor('view-activity')
@@ -48,7 +48,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/activity-log/6
             ->activityLog()
             ->activityLogPageFor('view-activity')

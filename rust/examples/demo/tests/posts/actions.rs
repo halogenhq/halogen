@@ -733,7 +733,9 @@ async fn hand_over(post: &mut Post, input: HandOverInput) -> laravel::Result<Act
     Ok(ActionResult::none())
 }
 
-impl Action<HandedPostResource> for HandOverByDefault {
+impl Action for HandOverByDefault {
+    type Model = Post;
+    type User = User;
     type Input = HandOverInput;
 
     fn definition(definition: ActionDefinition<Post, HandOverInput>) -> ActionDefinition<Post, HandOverInput> {
@@ -749,7 +751,9 @@ impl Action<HandedPostResource> for HandOverByDefault {
     }
 }
 
-impl Action<HandedPostResource> for HandOverTransformed {
+impl Action for HandOverTransformed {
+    type Model = Post;
+    type User = User;
     type Input = HandOverInput;
 
     fn definition(definition: ActionDefinition<Post, HandOverInput>) -> ActionDefinition<Post, HandOverInput> {
@@ -851,12 +855,10 @@ async fn hand_over_and_authorize(user: &User, post: &Post) -> laravel::Result<Ac
 #[derive(halogen::Action)]
 pub struct PublishContested;
 
-impl Action<ContestedPostResource> for PublishContested {
+impl Action for PublishContested {
+    type Model = Post;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
-        definition
-    }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
         hand_over_and_authorize(user, post).await
@@ -871,12 +873,10 @@ impl Action<ContestedPostResource> for PublishContested {
 #[derive(halogen::Action)]
 pub struct PublishContestedSelected;
 
-impl BulkAction<ContestedPostResource> for PublishContestedSelected {
+impl BulkAction for PublishContestedSelected {
+    type Model = Post;
+    type User = User;
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
-        definition
-    }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
         hand_over_and_authorize(user, post).await
@@ -1110,7 +1110,9 @@ impl halogen::ResourceHooks for UnhurriedPostResource {
 #[derive(halogen::Action)]
 pub struct PublishUnhurried;
 
-impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
+impl BulkAction for PublishUnhurried {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
@@ -1133,7 +1135,9 @@ impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
 #[derive(halogen::Action)]
 pub struct PublishEach;
 
-impl BulkAction<UnhurriedPostResource> for PublishEach {
+impl BulkAction for PublishEach {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
@@ -1163,7 +1167,9 @@ impl BulkAction<UnhurriedPostResource> for PublishEach {
 #[derive(halogen::Action)]
 pub struct PublishChecked;
 
-impl BulkAction<UnhurriedPostResource> for PublishChecked {
+impl BulkAction for PublishChecked {
+    type Model = Post;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {

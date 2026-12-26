@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
-use Halogen\Action\BoundActions;
 use Halogen\Action\BuiltinAction;
+use Halogen\Action\Definition;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
@@ -33,13 +33,8 @@ final class WireNames
             return $action;
         }
         $handler = app($action);
-        if (! $handler instanceof HasDefinition) {
-            return $action;
-        }
-        /** @var class-string<Model> $model */
-        $model = $handler->model();
 
-        return BoundActions::of([$action], $model, app())->all()[0]->name;
+        return ($handler instanceof HasDefinition ? $handler->definition(new Definition)->name : null) ?? (new Name(class_basename($action)))->id();
     }
 
     /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $column */

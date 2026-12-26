@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 
@@ -39,8 +40,8 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 
 		return p.activity.log.Record(ctx, activity)
 	}
-	write := func(ctx context.Context, panel, slug, actor, event string, key any, batch string, changes []FieldChange) error {
-		activity := Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), Event: event, Batch: batch, Changes: changes}
+	write := func(ctx context.Context, panel, slug, actor, event string, key any, title, batch string, changes []FieldChange) error {
+		activity := Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), RecordTitle: strings.TrimSpace(title), Event: event, Batch: batch, Changes: changes}
 		if key != nil {
 			activity.RecordKey = fmt.Sprint(key)
 		}
@@ -58,25 +59,25 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 	}
 	app.Listeners(
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordCreated) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, "created", e.Key, "", e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, "created", e.Key, e.Title, "", e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordUpdated) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, "updated", e.Key, "", e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, "updated", e.Key, e.Title, "", e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordDeleted) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, "", e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, e.Title, "", e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e FilesNotDeleted) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, filesNotDeleted, e.Key, "", e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, filesNotDeleted, e.Key, e.Title, "", e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e PageSaved) error {
 			return record(ctx, Activity{Actor: e.Actor, Panel: e.Panel, Resource: e.Page, Event: pageSaved, Changes: e.Changes})
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ActionRan) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, "", withActionChanges(e.Changes, e.ActionChanges))
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Title, "", withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e BulkActionRan) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Batch, withActionChanges(e.Changes, e.ActionChanges))
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Title, e.Batch, withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ResourceActionRan) error {
 			return ran(ctx, e.Panel, names.RegisteredSlug(e.Resource), e.Actor, e.Action)

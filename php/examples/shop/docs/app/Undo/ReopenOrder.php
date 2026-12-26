@@ -10,9 +10,7 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Opens a cancelled order again and takes its items off the shelf.
@@ -21,8 +19,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ReopenOrder extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -35,13 +31,13 @@ final class ReopenOrder extends Action
             ->visibleUsing(fn (Order $order): bool => $order->status === OrderStatus::Cancelled);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        foreach ($record->items()->orderBy('product_id')->get() as $item) {
+        foreach ($order->items()->orderBy('product_id')->get() as $item) {
             $isTaken = $item->product()->where('stock', '>=', $item->quantity)->decrement('stock', $item->quantity) === 1;
             abort_unless($isTaken, 409, "There isn't enough stock to reopen this order.");
         }
-        $record->forceFill(['status' => OrderStatus::Pending])->save();
+        $order->forceFill(['status' => OrderStatus::Pending])->save();
 
         return ActionResult::success('Order reopened.');
     }

@@ -90,9 +90,6 @@ fn kind<'a>(stats: bool, chart: bool, table: bool, resource: Option<&'a str>) ->
 /// The options of a widget of `kind`: a stats overview or a chart reads the model that `--model`
 /// names, and a table reads its resource's.
 fn options<'a>(kind: Kind<'a>, flags: &Flags, dashboard: bool) -> Result<Options<'a>, String> {
-    if flags.generate {
-        return Err("`make:halogen-widget` writes from the model's name alone, so it takes no --generate.".into());
-    }
     let model = flags.model_or(None)?;
     match (kind, &model, &flags.path) {
         (Kind::Table(_), Some(_), _) | (Kind::Table(_), _, Some(_)) => {
@@ -347,7 +344,6 @@ mod tests {
         };
         assert!(options(Kind::Table("PostResource"), &flags(Some("Post"), None), true).is_err());
         assert!(options(Kind::Stats, &flags(None, Some("src/models/post.rs")), true).is_err());
-        assert!(options(Kind::Stats, &Flags::with(true, false), true).is_err());
         assert_eq!(
             options(Kind::Chart, &flags(Some("Post"), None), false)
                 .unwrap()

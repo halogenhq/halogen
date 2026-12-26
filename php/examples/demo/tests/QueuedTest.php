@@ -12,7 +12,6 @@ use App\Enums\SubscriberStatus;
 use App\Jobs\SendIssueEmail;
 use App\Mail\MessageToReaders;
 use App\Models\Issue;
-use App\Models\Publication;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Notifications\ConfirmSubscription;
@@ -31,11 +30,6 @@ function lastTold(User $user): array
 {
     /** @var array<string, mixed> */
     return $user->notifications()->latest('id')->firstOrFail()->data;
-}
-
-function magazine(): Publication
-{
-    return Publication::query()->where('slug', 'forge')->firstOrFail();
 }
 
 it('unsubscribes a whole list, and says who was left', function () {

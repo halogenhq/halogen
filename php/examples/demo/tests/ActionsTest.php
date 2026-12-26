@@ -9,25 +9,15 @@ use App\Enums\Stage;
 use App\Models\Comment;
 use App\Models\Meetup;
 use App\Models\Post;
-use App\Models\User;
 use App\Notifications\TestEmail;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 
-use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
-
-function actAs(Role $role): User
-{
-    $user = User::query()->where('role', $role)->oldest('id')->firstOrFail();
-    actingAs($user->forceFill(['locale' => 'en']));
-
-    return $user;
-}
 
 it('schedules a post from the modal of Publish, with the date that it holds', function () {
     actAs(Role::Editor);

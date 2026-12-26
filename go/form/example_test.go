@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 
 	"go.laravel.com/auth"
 
@@ -19,6 +20,11 @@ type Post struct {
 	Title   string  `json:"title"`
 	Summary *string `json:"summary"`
 	Status  Status  `json:"status"`
+	// The path of the image that the cover's field stores.
+	Cover       *string    `json:"cover"`
+	Views       int64      `json:"views"`
+	Featured    bool       `json:"featured" db:",default"`
+	PublishedAt *time.Time `json:"published_at"`
 }
 
 type Status string

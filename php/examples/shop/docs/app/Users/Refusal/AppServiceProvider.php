@@ -15,7 +15,7 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('view-panel', fn (User $user): Response => $user->role === Role::Admin
+        Gate::define('open-admin', fn (User $user): Response => $user->role === Role::Admin
             ? Response::allow()
             : Response::deny('Only an admin may use this panel.'));
     }

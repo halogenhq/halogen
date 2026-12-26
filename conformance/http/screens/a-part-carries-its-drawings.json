@@ -1,0 +1,110 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A screen's part names icons and carries their drawings in its own data, as it loads apart from the page: those of a column's values with the part's resource, and those that a closure gives a record's cells with the records.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "What waits for a review?" }
+            },
+            "response": {
+                "status": 200,
+                "stream": [
+                    { "type": "start", "messageId": "$any", "messageMetadata": "$any" },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "show-screen",
+                        "input": "$any",
+                        "dynamic": true,
+                        "title": "Show a screen"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "screen": {
+                                "parts": [{ "dataUrl": { "$capture": "review" }, "$etc": true }],
+                                "$etc": true
+                            }
+                        }
+                    },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    { "type": "text-delta", "id": "text-1", "delta": "$any" },
+                    { "type": "text-delta", "id": "text-1", "delta": "$any" },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    { "type": "finish", "messageMetadata": "$any" }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{review}" },
+            "response": {
+                "status": 200,
+                "json": {
+                    "type": "table",
+                    "table": {
+                        "resource": { "iconNodes": { "scan-eye": "$any", "$etc": true }, "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "How did publishing go this quarter?" }
+            },
+            "response": {
+                "status": 200,
+                "stream": [
+                    { "type": "start", "messageId": "$any", "messageMetadata": "$any" },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "show-screen",
+                        "input": "$any",
+                        "dynamic": true,
+                        "title": "Show a screen"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "screen": {
+                                "parts": ["$any", "$any", { "dataUrl": { "$capture": "latest" }, "$etc": true }],
+                                "$etc": true
+                            }
+                        }
+                    },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    { "type": "text-delta", "id": "text-1", "delta": "$any" },
+                    { "type": "text-delta", "id": "text-1", "delta": "$any" },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    { "type": "finish", "messageMetadata": "$any" }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{latest}" },
+            "response": {
+                "status": 200,
+                "json": {
+                    "type": "table",
+                    "table": { "recordIconNodes": { "pin": "$any", "$etc": true }, "$etc": true }
+                }
+            }
+        }
+    ]
+}

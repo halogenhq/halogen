@@ -75,7 +75,7 @@ Create the application with [Pest](https://pestphp.com), which the last chapter 
 ```sh
 laravel new shop --php --no-authentication --database pgsql --pest --no-node
 cd shop
-composer require halogen/halogen:dev-main
+composer require halogen/halogen
 ```
 
 Then set the name and the connection in `.env`, and keep the application key that is already there:
@@ -157,7 +157,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 go mod tidy
 ```
 
-It writes your panel in the `admin` package. Import it, and list the panel after the commands. `Packages` then holds these two, beside what the starter has there:
+It writes your panel in the `admin` package and lists it after the commands. `Packages` then holds these two, beside what the starter has there:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-6]{meta='title="src/app.rs"'}
@@ -348,7 +348,7 @@ The first one lets a [search](../tables/searching.md) for "cafe" find "Café" on
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.go"'}
+::include[../../go/examples/shop/database/migrations/create_unaccent_extension.go#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 ::include[../../php/examples/shop/docs/database/tutorial/create_unaccent_extension.php#getting-started/tutorial/products-4]{meta='title="database/migrations/create_unaccent_extension.php"'}
 
@@ -492,7 +492,7 @@ The command writes a form and a table from the columns of the product. Replace t
 
 These parts of the file may be unfamiliar:
 
-- The status tells its own label, color and icon. :rust[`enum_options`, `colors` and `icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` offers its cases, and `colors` and `icons` take what the enum's own methods return.]
+- The status tells its own label, color and icon. :rust[`enum_options`, `enum_colors` and `enum_icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` and `TextColumn::enum` label its cases, and `colors` and `icons` take what the enum's own methods return.]
 - :rust[`derive_from`]:go[`DeriveFrom`]:php[`deriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
 - The [file upload](../forms/file-upload.md) takes up to eight photos, which she may drag into order. They are stored on the `public` disk.:php[ Run `php artisan storage:link` once, so that the browser can open them.]
 - The [tree select](../forms/relationship-select.md#tree-selects) shows the categories under their parents.
@@ -528,7 +528,7 @@ Register both resources in `Panel`, before it returns, under a group in the side
 :::
 
 :::php
-Register both resources in the panel, under a group in the sidebar. Add these calls to the chain in `AdminPanelProvider`, and import `NavigationGroup` from `Halogen\Navigation`, `Icon` from `Halogen\Schema` and both resources:
+Register both resources in the panel, under a group in the sidebar. This is the whole file:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-11]{meta='title="src/admin/mod.rs"'}

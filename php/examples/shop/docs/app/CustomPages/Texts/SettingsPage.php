@@ -7,6 +7,7 @@ namespace Docs\CustomPages\Texts;
 use App\Models\Setting;
 use Docs\CustomPages\Settings\StoreSettings;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Section;
@@ -17,23 +18,19 @@ use Halogen\Schema\Icon;
 use Illuminate\Support\Facades\Auth;
 
 /** @extends FormPage<StoreSettings> */
+#[Navigation(icon: Icon::Settings)]
 final class SettingsPage extends FormPage
 {
     protected string $data = StoreSettings::class;
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function submitAbility(): string
     {
         return 'change-settings';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Settings;
     }
 
     public function form(Columns $settings): Form

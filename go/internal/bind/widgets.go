@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"time"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -30,6 +31,8 @@ type WidgetItem interface {
 // Widget is a widget bound to its page: what its schema says, and what the
 // panel reads of it for each request.
 type Widget struct {
+	// Site is where the host declares the widget.
+	Site callsite.Site
 	// Name is the widget's name, which its prop is named by.
 	Name string
 	// Filters is the type of the filters that the widget reads.
@@ -49,7 +52,6 @@ type Widget struct {
 	ColumnSpan        *schema.Responsive[schema.ColumnSpan]
 	VisibleFrom       schema.ContainerSize
 	PlaceholderHeight *int64
-	Description       string
 	// Visible, when set, is the ability that lets the user on ctx see the
 	// widget.
 	Visible *users.Named
@@ -64,6 +66,8 @@ type Widget struct {
 	Fresh, Stale time.Duration
 	// Heading returns the widget's heading for a run, "" for none.
 	Heading func(ctx context.Context, run WidgetRun) string
+	// Description returns the widget's description for a run, "" for none.
+	Description func(ctx context.Context, run WidgetRun) string
 	// Content returns the widget's data for a run, as JSON.
 	Content func(ctx context.Context, run WidgetRun) (any, error)
 }
@@ -99,9 +103,9 @@ type TableDefaults struct {
 	// Columns are the table's columns that it shows, in order, every one
 	// when nil.
 	Columns []string
-	// Narrow narrows the resource's query to the records that the table
+	// Scope narrows the resource's query to the records that the table
 	// lists, nil for all.
-	Narrow func(query rows.Rows) rows.Rows
+	Scope *Narrowing
 	// Sort is the sort unless the query string asks for one, nil for the
 	// table's own.
 	Sort *schema.SortLevel

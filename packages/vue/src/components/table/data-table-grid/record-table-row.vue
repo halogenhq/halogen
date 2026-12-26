@@ -5,7 +5,7 @@ import { RecordRow } from '@/components/table/data-table-row';
 import type { ListRow } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
-import type { CellLayout } from './cell-styles';
+import type { CellLayout } from './cell-layout';
 import RowCells from './row-cells.vue';
 
 // A record's row draws again only when what it shows changes, so a list that draws for its toolbar, a visit's loading or

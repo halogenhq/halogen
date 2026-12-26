@@ -8,18 +8,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/filters/1
-
-// OrdersTable narrows the orders by status and by the day placed.
-func OrdersTable(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.Number)).Filters(
-		table.NewSelectFilter(&o.Status).EnumOptions(models.OrderStatuses...),
-		table.NewDateFilter(&o.PlacedAt).Label("Placed"),
-	)
-}
-
-//#endregion tables/filters/1
-
 //#region tables/filters/promoted
 
 // StatusInReach puts the status beside the search.

@@ -12,20 +12,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/checkbox-list/radio-3
-
-// Rates offers two methods, each with its price.
-func Rates(o *models.Order) *form.Form {
-	return form.New(
-		form.NewRadio(&o.ShippingMethod).Options(
-			form.Option("standard", "Standard, free over $50"),
-			form.Option("express", "Express, $12"),
-		),
-	)
-}
-
-//#endregion forms/checkbox-list/radio-3
-
 //#region forms/checkbox-list/radio-4
 
 var shippingMethods = []models.ShippingMethod{
@@ -107,7 +93,7 @@ func DeliveryTimes(o *models.Order) *form.Form {
 func DeliveryOnly(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
-			DisabledOptionsFunc(func(value string) bool { return value == "pickup" }),
+			DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "pickup" }),
 	)
 }
 

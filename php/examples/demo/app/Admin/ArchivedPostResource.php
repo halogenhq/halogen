@@ -6,6 +6,8 @@ namespace App\Admin;
 
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Imports\Importer;
 use Halogen\Schema\Icon;
@@ -14,13 +16,10 @@ use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 /** The posts published more than 90 days ago, which editors go back to for corrections and search updates. */
+#[Navigation(icon: Icon::Archive, group: Desk::Newsroom, sort: 1)]
+#[Slug('archived-posts')]
 final class ArchivedPostResource extends PostResource
 {
-    public function slug(): string
-    {
-        return 'archived-posts';
-    }
-
     public function pluralModelLabel(): string
     {
         return __('archived posts');
@@ -29,11 +28,6 @@ final class ArchivedPostResource extends PostResource
     public function navigationLabel(): string
     {
         return __('Archived posts');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Archive;
     }
 
     /** A post starts on the whole shelf, from a file too. */

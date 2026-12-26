@@ -194,7 +194,7 @@ func panel() *halogen.Panel[Editor] {
 		Import(func(b *Book) *imports.Importer { return imports.New(imports.NewColumn(&b.Title).RequiredMapping()) })
 	collections := panels.NewResource[Collection]().WithoutTenantScope().Policy(policy[Collection]()).
 		Form(func(c *Collection) *form.Form {
-			return form.New(form.NewTextInput(&c.Title).Required(), form.NewBelongsToManySelect(&c.Genres, "name"))
+			return form.New(form.NewTextInput(&c.Title).Required(), form.NewBelongsToManySelect(&c.Genres, func(g *Genre) *string { return &g.Name }))
 		}).
 		Table(func(c *Collection) *table.Table { return table.New(table.NewTextColumn(&c.Title)) }).
 		RelationManagers(manager)

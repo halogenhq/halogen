@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Category> */
 final class CategoryResource extends Resource
 {
-    protected string $model = Category::class;
-
     // #region forms/drafts-and-autosave/1
     public function hasStickyFormActions(): bool
     {

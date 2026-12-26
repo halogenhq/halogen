@@ -19,9 +19,9 @@ A file upload lets your team drop a file on the form or browse for one. You may 
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs" preview="A Manual field holding aria-manual.pdf, with a button to replace it."'}
 
-::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/file-upload/admin/resource.go#forms/file-upload/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/FileUpload/ProductResource.php#forms/file-upload/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The column holds the file's path. The file itself goes to one of your application's [disks](#choosing-where-files-go).
 
@@ -30,6 +30,8 @@ A file uploads as soon as someone chooses it, but it isn't part of the record ye
 The form only accepts two kinds of files: those already on the record, and those uploaded in this field during the same session in the last day.
 
 Like every field, a file upload has methods for its [label, help and required mark](fields.md).
+
+To attach files through Spatie's media library, use the [Media Library plugin](https://halogenhq.dev/plugins/media-library).
 
 ## Uploading several files [#multiple]
 
@@ -47,11 +49,13 @@ You don't need to call a method for this.
 
 You may set the lowest and highest number of files using :rust[`min_files` and `max_files`]:go[`MinFiles` and `MaxFiles`]:php[`minFiles` and `maxFiles`]:
 
-::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/count]{meta='title="src/admin/resources/products.rs" preview="An empty Images field that says it takes up to 8 files."'}
+::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/count]{meta='title="src/admin/resources/products.rs" preview="An empty Images field that says how many files it takes."'}
 
 ::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/count]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/count]{meta='title="app/Admin/ProductResource.php"'}
+
+The field tells your team both numbers before they upload anything.
 
 ### Reordering files
 

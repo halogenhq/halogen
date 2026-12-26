@@ -224,12 +224,6 @@ pub enum ThemeMode {
     System,
 }
 
-impl ThemeMode {
-    pub(crate) fn is_system(&self) -> bool {
-        *self == Self::System
-    }
-}
-
 /// How much room the panel's controls, rows and sections take, as one set of the design system's
 /// tokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -150,11 +150,11 @@ pub mod make_generic_over_applications {
     #[halogen::resource(model = Announcement, policy = AnnouncementPolicy)]
     impl<U: AnnouncementsUser> halogen::ResourceHooks for AnnouncementResource<U> {
         fn form(form: Form<Announcement>) -> Form<Announcement> {
-            form.components((TextInput::new(Announcement::title).required(),))
+            form.components([TextInput::new(Announcement::title).required()])
         }
 
         fn table(table: Table<Announcement>) -> Table<Announcement> {
-            table.columns((TextColumn::new(Announcement::title).searchable(),))
+            table.columns([TextColumn::new(Announcement::title).searchable()])
         }
     }
 
@@ -278,11 +278,11 @@ pub mod take_applications_model {
     #[halogen::resource(model = T, policy = TagPolicy, record_title_attribute = T::NAME)]
     impl<U: TagManagerUser, T: TagModel> halogen::ResourceHooks for TagResource<U, T> {
         fn form(form: Form<T>) -> Form<T> {
-            form.components((TextInput::new(T::NAME).required(),))
+            form.components([TextInput::new(T::NAME).required()])
         }
 
         fn table(table: Table<T>) -> Table<T> {
-            table.columns((TextColumn::new(T::NAME).searchable(),))
+            table.columns([TextColumn::new(T::NAME).searchable()])
         }
 
         async fn create_record(data: FormData<T>, _user: &U) -> laravel::Result<T> {

@@ -16,7 +16,7 @@ Some of Halogen's commands write the first version of your resources, pages and 
 
 :::rust
 ```sh
-laravel make:halogen-resource Product --generate
+laravel make:halogen-resource Product
 ```
 :::
 
@@ -107,7 +107,7 @@ It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/ap
 php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
-`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
+`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::
@@ -234,12 +234,11 @@ The `make:halogen-*` commands write ordinary code for you to change. A few optio
 :::rust
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Read the columns of your database and fill in the fields. Run your migrations first. |
 | `--model` | Name the model, when you don't give it as the first argument. |
 | `--path` | Give the model's file, such as `src/models/product.rs`, when `src/lib.rs` doesn't lead to it. |
 | `--force`, `-F` | Replace a file that exists. Without it, the command stops. |
 
-A command that needs no model, such as the one for a cluster, refuses the first three. Halogen registers most of what it writes for you, and prints any step that is left.
+A command that needs no model, such as the one for a cluster, refuses the first two. Halogen registers most of what it writes for you, and prints any step that is left.
 :::
 
 :::go
@@ -249,7 +248,9 @@ A command that needs no model, such as the one for a cluster, refuses the first 
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
-Each command prints the line that registers what it wrote, such as `.Resources(Products())`. Add it to your panel or resource.
+The commands add a panel to `Packages` in `bootstrap/app.go`, a migration to `All` in `database/migrations/migrations.go` and a resource to the `Resources` of `panel.go`. If one of these files is laid out in another way, the command leaves it alone and prints the line to add.
+
+For anything else, such as a page or an action, the command prints the line that registers it. Add it to your panel or resource.
 :::
 
 :::php
@@ -267,7 +268,7 @@ This command writes a [resource](../resources/index.md) for a model, with its :r
 
 :::rust
 ```sh
-laravel make:halogen-resource Product --generate --view
+laravel make:halogen-resource Product --view
 ```
 :::
 
@@ -284,9 +285,10 @@ php artisan make:halogen-resource Product
 :::
 
 :::rust
+The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers.
+
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
@@ -304,11 +306,11 @@ php artisan make:halogen-resource Product
 :::
 
 :::php
-The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too.
+The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
 :::
 
 :::warning
-:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[The policy it writes refuses everyone. [Say who may do what](../users/policies.md) before you open the resource.]
+:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.]
 :::
 
 ### make:halogen-relation-manager
@@ -317,8 +319,10 @@ This command writes a [relation manager](../resources/managing-relationships.md)
 
 :::rust
 ```sh
-laravel make:halogen-relation-manager Customer orders --generate
+laravel make:halogen-relation-manager Customer orders
 ```
+
+It reads the related model and its table, and fills in the fields, the columns and the filters.
 
 It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 :::
@@ -347,7 +351,7 @@ This command adds an [export](../resources/exporting.md) of the table's columns:
 
 :::rust
 ```sh
-laravel make:halogen-exporter Order --generate
+laravel make:halogen-exporter Order
 ```
 :::
 
@@ -363,10 +367,25 @@ php artisan make:halogen-exporter Order --generate
 ```
 :::
 
+:::rust
 | Option | Does |
 |---|---|
-| :rust[`--generate`, `-G`]:go[`--generate`, `-G`]:php[`--generate`] | Export the model's own columns too. |
-| `--xlsx` | Write an Excel workbook in the queue, :rust[instead of]:go[beside]:php[beside] the CSV file.:php[ It needs OpenSpout [5.16.1 or later](../resources/exporting.md).] |
+| `--xlsx` | Write an Excel workbook in the queue, instead of the CSV file. |
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--generate`, `-G` | Export the model's own columns too. |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. |
+:::
+
+:::php
+| Option | Does |
+|---|---|
+| `--generate` | Export the model's own columns too. |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.16.1 or later](../resources/exporting.md). |
+:::
 
 ### make:halogen-importer
 
@@ -784,12 +803,12 @@ The first part of a name tells you what the template is for:
 | Name | Written by |
 |---|---|
 | `panel-provider`, `panel-test`, `phpstan*` | `halogen:install` |
-| `resource`, `relation-manager` | The commands for a resource and a relation manager |
+| `resource`, `policy`, `relation-manager` | The commands for a resource and a relation manager |
 | `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
 | `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
 | `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
 
-The policy of a resource comes from Laravel's own `make:policy`.
+A policy that refuses everyone comes from Laravel's own `make:policy`.
 :::
 
 Six more come from your panel's renderer. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`, with `vue` or `svelte` in place of `react` if that is your renderer.]
@@ -840,7 +859,7 @@ php artisan halogen:doctor --strict
 | `--strict` | Exit with `1` when it finds something. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also finds what PHPStan lacks to check your columns, such as Larastan. For known security problems in your packages, use `composer audit`.
 :::
 
 You may run it in a test, so that a mistake never reaches production:
@@ -933,7 +952,7 @@ php artisan halogen:cache
 php artisan halogen:clear
 ```
 
-`halogen:cache` checks what each panel declares and caches the files that its pages read. `halogen:clear` removes that cache. You rarely run them yourself, because Laravel's `optimize` and `optimize:clear` run them too. If a panel has a mistake, `halogen:cache` fails with its message.
+`halogen:cache` checks what each panel declares. It caches the resources and pages that the panel discovers, and the files that its pages read. `halogen:clear` removes that cache. You rarely run them yourself, because Laravel's `optimize` and `optimize:clear` run them too. If a panel has a mistake, `halogen:cache` fails with its message.
 :::
 
 ### halogen:ssr

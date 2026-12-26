@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\Tools;
 
+use Halogen\Icons\IconDrawings;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\Proposal as Schema;
@@ -46,6 +47,7 @@ final readonly class Writes
             changes: $this->changes ?: Absent::Property,
             count: $this->count > count($this->records) ? $this->count : Absent::Property,
             destructive: $this->isDestructive ?: Absent::Property,
+            iconNodes: IconDrawings::in($this->changes, $this->input) ?? Absent::Property,
             input: $this->input ?: Absent::Property,
             undoable: $this->isUndoable ?? Absent::Property,
         );

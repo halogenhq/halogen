@@ -7,7 +7,6 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::PublishInput;
-use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Plans a post into the editorial calendar at a time to come, ready to go out, without publishing
@@ -21,16 +20,18 @@ pub struct SchedulePostInput {
     pub publish_on: Option<Timestamp>,
 }
 
-impl Action<PostResource> for SchedulePost {
+impl Action for SchedulePost {
+    type Model = Post;
+    type User = User;
     type Input = SchedulePostInput;
 
     fn definition(definition: ActionDefinition<Post, SchedulePostInput>) -> ActionDefinition<Post, SchedulePostInput> {
         definition
             .label("Schedule instead")
             .past_label("Scheduled")
-            .schema((DateTimePicker::new(SchedulePostInput::publish_on)
+            .schema([DateTimePicker::new(SchedulePostInput::publish_on)
                 .required()
-                .after_date(Date::Now),))
+                .after_date(Date::Now)])
             .modal_heading("Schedule the post")
             .modal_submit_action_label("Schedule post")
             .modal_icon(Icon::CalendarClock)
@@ -52,8 +53,6 @@ impl Action<PostResource> for SchedulePost {
 }
 
 impl FooterAction<PublishInput> for SchedulePost {
-    type Resource = PostResource;
-
     fn fill(_post: &Post, _user: &User, publish: PublishInput) -> SchedulePostInput {
         SchedulePostInput {
             publish_on: publish.published_at,

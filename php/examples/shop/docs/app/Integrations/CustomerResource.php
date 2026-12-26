@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Customer> */
 final class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function form(Columns $customer): Form
     {
         return Form::make([TextInput::make($customer->name)->required()]);

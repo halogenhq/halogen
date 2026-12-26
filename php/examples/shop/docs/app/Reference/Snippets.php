@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/configuration/2
             ->resourceCreatePageRedirect(RedirectPage::Index)
             ->resourceEditPageRedirect(RedirectPage::Index);
@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/configuration/3
             ->maxPendingUploadBytes(64 * 1024 * 1024)
             ->filesDisk('local')

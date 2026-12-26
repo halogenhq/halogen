@@ -35,6 +35,7 @@ final class ProductResource extends Imports\ProductResource
         ]);
     }
 
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         $name = $attributes['name'];

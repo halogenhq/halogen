@@ -1,4 +1,4 @@
-import { isWriting, yieldToWrites } from '@halogenhq/core';
+import { hasLoadedProp, isWriting, yieldToWrites } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useIsWriting } from '@/lib/writes';
@@ -10,8 +10,7 @@ type WhenShownProps = { prop: string; eager?: boolean; wait?: boolean; fallback:
 // long as it shows; this asks once, after the write.
 export function WhenShown({ prop, eager = false, wait = false, fallback, children }: WhenShownProps) {
     const page = usePage();
-    // The server leaves `rescuedProps` out when it rescued none.
-    const loaded = page.props[prop] !== undefined || new Set(page.rescuedProps).has(prop);
+    const loaded = hasLoadedProp(page, prop);
     const writing = useIsWriting();
     const ref = useRef<HTMLDivElement>(null);
     const [shown, setShown] = useState(false);

@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -30,6 +31,7 @@ import (
 // back when the write fails. The cards of one column change places in a
 // [Table.Reorderable] table, whose board has a column for every value.
 type Board struct {
+	site     callsite.Site
 	choice   *SelectColumn
 	hasOnes  bool
 	colors   []schema.ValueColor
@@ -43,7 +45,7 @@ type Board struct {
 // columns that Columns or Relationship set. A pointer column's board starts
 // with the records without a value.
 func NewBoard[V any](field *V) *Board {
-	return &Board{choice: NewSelectColumn(field)}
+	return &Board{site: callsite.Here(), choice: NewSelectColumn(field)}
 }
 
 // Columns shows a column for each of values, such as each constant of an enum
@@ -57,10 +59,11 @@ func (b *Board) Columns[E i18n.Labeled[T], T i18n.Words](values ...E) *Board {
 }
 
 // Relationship shows a column for each record of a belongs-to relationship,
-// headed by its title column: the first 50 by title of the related model's
-// resource in the panel, in its query scope, for a user whom it allows to
-// ViewAny.
-func (b *Board) Relationship[R any](relation **R, title string) *Board {
+// headed by title, a pointer to a column of it, as in
+// Relationship(&p.Stage, &p.Stage.Name): the first 50 by title of the related
+// model's resource in the panel, in its query scope, for a user whom it
+// allows to ViewAny.
+func (b *Board) Relationship[R, V any](relation **R, title *V) *Board {
 	b.choice.Relationship(relation, title)
 	b.hasOnes = true
 
@@ -139,10 +142,15 @@ func (t *Table) Board(board *Board) *Table {
 	return t
 }
 
-func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
-	if b == nil {
+func (t *Table) bindBoard(probe *bind.Probe, table *bind.Table) error {
+	if t.board == nil {
 		return nil
 	}
+
+	return t.board.site.At(t.board.bind(probe, table))
+}
+
+func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	if !b.hasOnes {
 		return errors.New("its Board has no columns: set them with Columns or Relationship")
 	}
@@ -151,7 +159,7 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	}
 	column, err := b.choice.bind(probe)
 	if err != nil {
-		return fmt.Errorf("its Board: %w", err)
+		return callsite.Within("its Board", err)
 	}
 	field := column.source.field
 	choice := column.builtin.SelectColumn

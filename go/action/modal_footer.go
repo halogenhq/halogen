@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -74,7 +75,7 @@ func (a *RecordAction[M, U, I]) bindFooters(bound *bind.Action, target bind.Acti
 	for _, bindFooter := range a.footers {
 		footer, err := bindFooter(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the %s action's footer action: %w", bound.Schema.Name, err))
+			problems = append(problems, callsite.Within("the "+bound.Schema.Name+" action's footer action", err))
 			continue
 		}
 		if slices.ContainsFunc(bound.Footers, func(added *bind.Action) bool { return added.Schema.Name == footer.Schema.Name }) {

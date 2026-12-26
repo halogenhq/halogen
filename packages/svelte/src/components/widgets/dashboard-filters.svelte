@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from '@/components/patterns/button';
     import SubmitButton from '@/components/submit-button.svelte';
-    import { applied } from '@/components/widgets/dashboard-filters-loading';
+    import { applied } from './dashboard-filters/filters-row';
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import DashboardFilterTrigger from './dashboard-filter-trigger.svelte';

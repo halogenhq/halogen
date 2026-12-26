@@ -11,7 +11,7 @@ defineProps<CustomWidgetProps<LowStockData>>();
     <Section title="Low stock">
         <template #actions><ActionButton view="link">Order more</ActionButton></template>
         <ul>
-            <li v-for="{ name, units } in data.products" :key="name">
+            <li v-for="{ name, units } in props.products" :key="name">
                 {{ name }} <StatusBadge color="warning">{{ units }}</StatusBadge>
             </li>
         </ul>

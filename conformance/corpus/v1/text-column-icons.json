@@ -1,0 +1,179 @@
+{
+    "description": "TextColumn's icons by value, in a badge or before the text.",
+    "cases": [
+        {
+            "name": "an icon in each value's badge, one before a value shown as text, and one of the column for any other value",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "badge",
+                            "badge": true,
+                            "labels": [
+                                {
+                                    "value": "draft",
+                                    "label": "Draft"
+                                },
+                                {
+                                    "value": "published",
+                                    "label": "Published"
+                                }
+                            ],
+                            "colors": [
+                                {
+                                    "value": "draft",
+                                    "color": "gray"
+                                },
+                                {
+                                    "value": "published",
+                                    "color": "success"
+                                }
+                            ],
+                            "icons": [
+                                {
+                                    "value": "draft",
+                                    "icon": "pencil"
+                                },
+                                {
+                                    "value": "published",
+                                    "icon": "check"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "tags",
+                            "label": "Tags",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "badge": true,
+                            "icons": [
+                                {
+                                    "value": "rust",
+                                    "icon": "code"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "icon": "clock",
+                            "icons": [
+                                {
+                                    "value": 7,
+                                    "icon": "zap"
+                                }
+                            ]
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Status"
+                },
+                {
+                    "text": "Published"
+                },
+                {
+                    "text": "Draft"
+                },
+                {
+                    "text": "rust"
+                }
+            ]
+        }
+    ]
+}

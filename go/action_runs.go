@@ -1300,8 +1300,12 @@ func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) 
 	if err != nil {
 		return err
 	}
+	title, err := pg.resource.reportedTitle(r, record)
+	if err != nil {
+		return err
+	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: name, Actor: auth.ID(r)})
+	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(r)})
 }
 
 func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {

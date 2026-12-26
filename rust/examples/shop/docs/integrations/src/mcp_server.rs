@@ -1,12 +1,12 @@
 //! The samples of docs/ai-and-api/mcp-server.md.
 
 pub mod enable_server {
+    //#region integrations/mcp-server/1
     use halogen::Panel;
     use halogen::ai::Mcp;
 
     use crate::models::{AccessToken, User};
 
-    //#region integrations/mcp-server/1
     pub fn panel(panel: Panel<User>) -> Panel<User> {
         panel.access_tokens::<AccessToken>().mcp(Mcp::new())
     }

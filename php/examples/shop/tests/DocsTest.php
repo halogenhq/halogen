@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\CouponResource;
 use App\Admin\CustomerResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
@@ -34,7 +35,6 @@ use Docs\Tables;
 use Docs\Tenancy;
 use Docs\Trash;
 use Docs\Users\Development\AppServiceProvider;
-use Halogen\Action\NoInput;
 use Halogen\Declarations;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
@@ -66,7 +66,7 @@ beforeEach(function () {
     Gate::policy(Customer::class, Policies\CustomerPolicy::class);
     Gate::policy(Order::class, Policies\OrderPolicy::class);
     Gate::policy(Product::class, Policies\ProductPolicy::class);
-    Gate::policy(Docs\Models\Customer::class, Trash\CustomerPolicy::class);
+    Gate::policy(Trash\Customer::class, Trash\CustomerPolicy::class);
     Gate::policy(Docs\Models\Product::class, Trash\ProductPolicy::class);
     Gate::policy(ProductPhoto::class, ProductPhotoPolicy::class);
     Gate::policy(User::class, Policies\UserPolicy::class);
@@ -126,11 +126,12 @@ it('declares what a panel can serve', function (string $class) {
 })->with($classes);
 
 it('declares what a panel with stores can serve', function () {
+    $panel = (new Tenancy\AdminPanelProvider(app()))->panel()->definition();
     app(Declarations::class)->checkWithSchema([
-        new Tenancy\CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
-    ], Store::class);
+        new CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
+    ], $panel);
 
-    expect((new Tenancy\AdminPanelProvider(app()))->panel()->definition()->tenant)->toBe(Store::class);
+    expect($panel->tenant)->toBe(Store::class);
 });
 
 it('builds the page that the preview shows', function (string $class, string $id) {
@@ -251,10 +252,9 @@ it('decides who opens the panel', function (string $provider, bool $admin, bool 
     } else {
         app()->register($rule);
     }
-    $ability = Gate::has('open-admin') ? 'open-admin' : 'view-panel';
 
-    expect(Gate::forUser(member(Role::Admin))->allows($ability))->toBe($admin)
-        ->and(Gate::forUser(member(Role::Staff))->allows($ability))->toBe($staff);
+    expect(Gate::forUser(member(Role::Admin))->allows('open-admin'))->toBe($admin)
+        ->and(Gate::forUser(member(Role::Staff))->allows('open-admin'))->toBe($staff);
 })->with([
     [AdminPanelProvider::class, true, false],
     [Docs\Installation\Generated\AdminPanelProvider::class, true, true],
@@ -291,7 +291,7 @@ it('cancels the orders that wait for their payment, for an admin alone', functio
     $old->forceFill(['status' => OrderStatus::Pending, 'placed_at' => now()->subWeeks(3)])->save();
     $waiting = Order::query()->where('status', OrderStatus::Pending)->where('placed_at', '<', now()->subWeeks(2))->count();
 
-    $result = app(Pages\Unpaid\CancelUnpaidOrders::class)->handle(new NoInput);
+    $result = app(Pages\Unpaid\CancelUnpaidOrders::class)->handle();
 
     expect(json_encode($result->notification?->toSchema()))->toContain("Cancelled {$waiting} unpaid orders.")
         ->and($old->refresh()->status)->toBe(OrderStatus::Cancelled)
@@ -303,7 +303,7 @@ it('cancels an open order', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     expect(Gate::forUser(member(Role::Staff))->allows('cancel', $order))->toBeTrue();
 
-    (new Pages\Cancel\CancelOrder)->handle($order, new NoInput);
+    (new Pages\Cancel\CancelOrder)->handle($order);
 
     expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
         ->and(Gate::forUser(member(Role::Staff))->inspect('cancel', $order)->message())->toBe('Only a pending or processing order is cancelled.');

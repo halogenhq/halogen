@@ -1,6 +1,6 @@
 use laravel::auth::Access;
 
-use super::{Action, ActionDefinition, ActionName, ActionResult};
+use super::{ActionDefinition, ActionName, ActionOf, ActionResult};
 use crate::Icon;
 use crate::accounts::{HasImpersonation, user_param};
 use crate::resource::ModelResource;
@@ -29,11 +29,13 @@ impl ActionName for ImpersonateAction {
     const OWNER: &'static str = "ImpersonateAction";
 }
 
-impl<R, U> Action<R> for ImpersonateAction
+impl<R, U> ActionOf<R> for ImpersonateAction
 where
     R: ModelResource<Model = U, User = U>,
     U: HasImpersonation,
 {
+    type Model = U;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<U>) -> ActionDefinition<U> {

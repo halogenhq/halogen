@@ -104,7 +104,9 @@ macro_rules! record_action {
         #[derive(Action)]
         pub struct $action;
 
-        impl Action<NoteResource> for $action {
+        impl Action for $action {
+            type Model = Note;
+            type User = User;
             type Input = ();
 
             fn definition(definition: ActionDefinition<Note, ()>) -> ActionDefinition<Note, ()> {
@@ -156,7 +158,9 @@ resource_action!(Reset);
 #[derive(Action)]
 pub struct ShredSelected;
 
-impl BulkAction<NoteResource> for ShredSelected {
+impl BulkAction for ShredSelected {
+    type Model = Note;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Note, ()>) -> ActionDefinition<Note, ()> {

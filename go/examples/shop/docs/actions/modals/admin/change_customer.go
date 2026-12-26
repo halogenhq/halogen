@@ -31,7 +31,7 @@ func (ChangeCustomer) Definition(d *action.Definition[models.Order, ChangeCustom
 		Schema(func(in *ChangeCustomerInput) []form.Component {
 			return []form.Component{
 				form.NewSelect(&in.CustomerID).
-					Relationship(&in.Customer, "name").
+					Relationship(&in.Customer, &in.Customer.Name).
 					Label("Customer").
 					Searchable().
 					Required(),

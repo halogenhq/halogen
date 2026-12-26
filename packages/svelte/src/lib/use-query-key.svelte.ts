@@ -1,4 +1,4 @@
-import { readJson, resolveUrl, userStorageKey, writeJson } from '@halogenhq/core';
+import { readJson, resolveUrl, pageStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/svelte';
 import { untrack } from 'svelte';
 import { useBrowserState } from '@/lib/use-hydrated.svelte';
@@ -82,7 +82,7 @@ export function useRememberedKey(name: string | null | undefined): Current<strin
     const key = $derived.by(() => {
         if (!name) return null;
         const { panel, auth, resource } = page.props;
-        return userStorageKey(name, { auth, panel }, `${panel?.path ?? ''}/${resource?.slug ?? ''}`);
+        return pageStorageKey(name, { auth, panel, resource });
     });
     return {
         get current() {

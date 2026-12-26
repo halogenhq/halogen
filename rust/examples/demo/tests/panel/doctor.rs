@@ -3,11 +3,14 @@
 //! the title's column, a migration that drops the index of the posts' writer, the table of
 //! notifications or a table that the subscribers import writes through is caught, the tokens that
 //! the 0.5 upgrade left without a panel are counted, and the report lists the panel's plugins, for a
-//! person and as JSON, with what a plugin's bug report asks for. The route holds traffic for a
-//! missing table alone.
+//! person and as JSON, with what a plugin's bug report asks for. What a table's growth makes slow is
+//! a note, which stops no release. The route holds traffic for a missing table alone, and counts no
+//! rows.
+
+use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{AccessToken, Role, User};
+use app::models::{AccessToken, Role, Tag, User};
 use halogen::Plugin;
 use halogen::testing::prelude::*;
 use halogen_backup::Backup;
@@ -20,6 +23,7 @@ use halogen_redirects::Redirects;
 use halogen_settings::Settings;
 use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
+use laravel::db;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -229,6 +233,57 @@ async fn a_writers_posts_without_an_index_are_flagged(app: Application) -> larav
         .assert_exit_code(1)
         .assert_error_output_contains(flagged);
     app.get("/admin/ready").await.assert_no_content();
+    Ok(())
+}
+
+// The tags' list counts and searches its rows, so its table's growth is worth a note, which stops no release.
+#[laravel::test]
+async fn a_table_that_grew_stops_no_release(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?.id;
+    let now = laravel::now();
+    let row = |name: String| {
+        db::values! { publication_id: forge, handle: name.clone(), name: name, created_at: now.clone(), updated_at: now.clone() }
+    };
+    let stored = Tag::query().count().await?;
+    let names: Vec<_> = (stored..99_999).map(|at| format!("bulk{at}")).collect();
+    for names in names.chunks(1_000) {
+        let rows: Vec<_> = names.iter().cloned().map(row).collect();
+        db::table("post_tags").insert(rows).await?;
+    }
+    let counted = "`post_tags` holds 100,000 rows or more, which each page of the list counts";
+    app.command("halogen:doctor --strict")
+        .await
+        .assert_successful()
+        .assert_output_missing(counted);
+
+    db::table("post_tags").insert(row("last".to_owned())).await?;
+    app.command("halogen:doctor --strict")
+        .await
+        .assert_successful()
+        .assert_output_contains(counted)
+        .assert_output_contains("`post_tags.name` is searched in 100,000 rows or more")
+        .assert_error_output_contains("No problems found.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn readiness_counts_no_rows(app: Application) -> laravel::Result<()> {
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let ran = Arc::clone(&queries);
+    db::listen(move |query| ran.lock().expect("the queries").push(query.sql.clone()));
+    app.get("/admin/ready").await.assert_no_content();
+    let queries = queries.lock().expect("the queries");
+    assert!(!queries.is_empty());
+    // The queries on the catalog bind a table's name, so SQL that names one reads its rows.
+    let read: Vec<_> = queries
+        .iter()
+        .filter(|sql| {
+            ["posts", "post_tags", "access_tokens"]
+                .iter()
+                .any(|table| sql.contains(table))
+        })
+        .collect();
+    assert!(read.is_empty(), "{read:#?}");
     Ok(())
 }
 

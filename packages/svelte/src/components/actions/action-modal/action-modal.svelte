@@ -32,7 +32,8 @@
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     $effect(() => {
         if (!open) return;
-        return router.on('location', () => {
+        return router.on('location', ({ detail }) => {
+            if (detail.versionChange) return;
             open = false;
             props.options.onSuccess?.();
         });

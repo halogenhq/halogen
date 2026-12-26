@@ -4,6 +4,7 @@ import {
     descriptionId,
     type FieldBase,
     type FieldSlot,
+    type Select,
     hintId,
     showsRequiredMark,
 } from '@halogenhq/core';
@@ -30,6 +31,13 @@ export function useLabelInside(component: FieldBase): boolean {
     const { hint, hintHtml, hintIcon, hiddenLabel, hintActions, afterLabel } = component;
     const isBare = !hint && !hintHtml && !hintIcon && !hiddenLabel && !hintActions?.length && !afterLabel?.length;
     return use(LabelsInside) && isBare && !showsRequiredMark(component);
+}
+
+// A select's chips take the start of its box, and a prefix the place before it.
+export function hasRoomForLabel({ prefix, prefixIcon, suffix, suffixIcon, ...select }: Select): boolean {
+    const hasChips =
+        select.multiple && (select.relationship || select.searchResults || select.searchable || select.reorderable);
+    return !prefix && !prefixIcon && !suffix && !suffixIcon && !hasChips;
 }
 
 // The label at the start of an input group, tied to its input.

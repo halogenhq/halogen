@@ -1,7 +1,6 @@
 //! The samples of docs/actions/built-in-actions.md.
 
 pub mod actions_id {
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, User};
     use halogen::{ActionDefinition, ActionResult};
     use laravel::auth::Access;
@@ -12,7 +11,9 @@ pub mod actions_id {
     #[action(id = "mark-as-shipped")]
     pub struct ShipOrder;
     //#endregion actions/reference/1
-    impl Action<OrderResource> for ShipOrder {
+    impl Action for ShipOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,
@@ -105,7 +106,7 @@ pub mod copy_record {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as a variant")
-                        .excluded_attributes((Product::images,))
+                        .excluded_attributes([Product::images])
                         .mutate_record_data_with(|data, product: &Product| {
                             data.insert(
                                 Product::slug,

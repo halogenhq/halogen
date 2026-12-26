@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An error of your own component or page reaches the browser''s `error` event in production, so an error tracker such as Sentry reports it. The notice in its place names the component.'
+time: 2026-12-26T03:00:00.000000+07:00

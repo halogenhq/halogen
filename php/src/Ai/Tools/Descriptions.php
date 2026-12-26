@@ -83,7 +83,8 @@ final readonly class Descriptions
             'titleAttribute' => in_array($title, $at->access->withheld, true) ? null : $title,
             'parent' => $parent === null ? null : ['resource' => $parent->slug(), 'required' => true],
             'fields' => $this->fields($at),
-            'reads' => $this->reads($at),
+            'tabs' => array_map(fn (Tab $tab): array => ['name' => $tab->name, 'label' => $tab->toSchema()->label], $this->tables->of($at->resource)->tabs),
+            'lenses' => $this->lenses($at),
             ...$this->list($at),
             'create' => $needs === [] ? $create : ['unavailable' => 'A record can\'t be created here: it requires '.implode(', ', $needs).', which only the panel\'s pages fill.'],
             'update' => in_array(Tool::UpdateRecord, $tools, true) ? $this->schemas->input($at, Operation::Edit) : null,
@@ -132,16 +133,13 @@ final readonly class Descriptions
         return $related !== null && $this->reach->describes($related) ? $related->slug() : null;
     }
 
-    /** @return list<array<string, mixed>> The list's tabs, and its lenses, whose lists offer a query of their own. */
-    private function reads(Exposed $at): array
+    /** @return list<array<string, mixed>> Each with what its own list offers a client's query. */
+    private function lenses(Exposed $at): array
     {
-        $tabs = array_map(fn (Tab $tab): array => ['name' => $tab->name, 'label' => $tab->toSchema()->label], $this->tables->of($at->resource)->tabs);
-        $lenses = array_map(
+        return array_map(
             fn (Lens $lens): array => ['name' => $lens->name, 'label' => $lens->shownLabel(), ...$this->list(new Exposed($at->resource->through($lens), $at->access, $at->program))],
             $at->resource->resolveLenses(),
         );
-
-        return [...$tabs, ...$lenses];
     }
 
     /** @return array<string, mixed> What a list offers a client's query. */

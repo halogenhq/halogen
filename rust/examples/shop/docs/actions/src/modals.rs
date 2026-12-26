@@ -7,7 +7,6 @@ pub mod give_action_input {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, User};
 
     #[derive(Action)]
@@ -19,7 +18,9 @@ pub mod give_action_input {
         pub quantity: i32,
     }
 
-    impl Action<ProductResource> for Restock {
+    impl Action for Restock {
+        type Model = Product;
+        type User = User;
         type Input = RestockInput;
 
         fn definition(
@@ -27,12 +28,12 @@ pub mod give_action_input {
         ) -> ActionDefinition<Product, RestockInput> {
             definition
                 .icon(Icon::PackagePlus)
-                .schema((TextInput::new(RestockInput::quantity)
+                .schema([TextInput::new(RestockInput::quantity)
                     .label("Units received")
                     .required()
                     .min_value(1)
                     .max_value(10_000)
-                    .suffix("units"),))
+                    .suffix("units")])
                 .modal_description("The units go on sale as soon as you add them.")
                 .modal_submit_action_label("Add to stock")
                 .modal_width(Width::Medium)
@@ -65,7 +66,6 @@ pub mod fill_input_record {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Customer, Order, OrderPolicy, User};
 
     #[derive(Action)]
@@ -76,7 +76,9 @@ pub mod fill_input_record {
         pub customer_id: i64,
     }
 
-    impl Action<OrderResource> for ChangeCustomer {
+    impl Action for ChangeCustomer {
+        type Model = Order;
+        type User = User;
         type Input = ChangeCustomerInput;
 
         fn definition(
@@ -84,13 +86,13 @@ pub mod fill_input_record {
         ) -> ActionDefinition<Order, ChangeCustomerInput> {
             definition
                 .icon(Icon::UserPen)
-                .schema((Select::relationship(
+                .schema([Select::relationship(
                     ChangeCustomerInput::customer_id,
                     Customer::name,
                 )
                 .label("Customer")
                 .searchable()
-                .required(),))
+                .required()])
                 .fill_with(|order: &Order, _user: &User| ChangeCustomerInput {
                     customer_id: order.customer_id,
                 })
@@ -126,7 +128,6 @@ pub mod reuse_relationship_select {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, User};
 
     #[derive(Action)]
@@ -137,7 +138,9 @@ pub mod reuse_relationship_select {
         pub customer_id: i64,
     }
 
-    impl Action<OrderResource> for ChangeCustomer {
+    impl Action for ChangeCustomer {
+        type Model = Order;
+        type User = User;
         type Input = ChangeCustomerInput;
 
         fn definition(
@@ -145,14 +148,14 @@ pub mod reuse_relationship_select {
         ) -> ActionDefinition<Order, ChangeCustomerInput> {
             definition
                 .icon(Icon::UserPen)
-                .schema((Select::new(ChangeCustomerInput::customer_id)
+                .schema([Select::new(ChangeCustomerInput::customer_id)
                     .label("Customer")
                     .options([
                         (2_i64, "Ethan Carter"),
                         (3_i64, "Poppy Turner"),
                         (9_i64, "Hugo Fontaine"),
                     ])
-                    .required(),))
+                    .required()])
                 .modal_heading("Move order")
                 .modal_description(
                     "The order, its items and its total go to this customer.",
@@ -184,7 +187,6 @@ pub mod upload_files {
     use laravel::db::Json;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, User};
 
     #[derive(Action)]
@@ -195,20 +197,22 @@ pub mod upload_files {
         pub photos: Json<Vec<String>>,
     }
 
-    impl Action<ProductResource> for AddPhotos {
+    impl Action for AddPhotos {
+        type Model = Product;
+        type User = User;
         type Input = AddPhotosInput;
 
         fn definition(
             definition: ActionDefinition<Product, AddPhotosInput>,
         ) -> ActionDefinition<Product, AddPhotosInput> {
-            definition.icon(Icon::ImagePlus).schema((FileUpload::new(
+            definition.icon(Icon::ImagePlus).schema([FileUpload::new(
                 AddPhotosInput::photos,
             )
             .image()
             .disk("public")
             .directory("products")
             .required()
-            .max_files(8),))
+            .max_files(8)])
         }
 
         async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
@@ -242,7 +246,7 @@ pub mod divide_input_steps {
     use laravel::time::Timestamp;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::{CustomerResource, OrderResource};
+    use crate::admin::resources::OrderResource;
     use crate::models::{Customer, Order, User};
 
     #[derive(Action)]
@@ -256,7 +260,9 @@ pub mod divide_input_steps {
         pub placed_at: Timestamp,
     }
 
-    impl Action<CustomerResource> for TakePhoneOrder {
+    impl Action for TakePhoneOrder {
+        type Model = Customer;
+        type User = User;
         type Input = PhoneOrderInput;
 
         fn definition(
@@ -319,7 +325,6 @@ pub mod offer_another_action_footer {
     use laravel::auth::Access;
     use serde::{Deserialize, Serialize};
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
     #[derive(Action)]
@@ -330,7 +335,9 @@ pub mod offer_another_action_footer {
         pub quantity: i32,
     }
 
-    impl Action<ProductResource> for Restock {
+    impl Action for Restock {
+        type Model = Product;
+        type User = User;
         type Input = RestockInput;
 
         fn definition(
@@ -338,12 +345,12 @@ pub mod offer_another_action_footer {
         ) -> ActionDefinition<Product, RestockInput> {
             definition
                 .icon(Icon::PackagePlus)
-                .schema((TextInput::new(RestockInput::quantity)
+                .schema([TextInput::new(RestockInput::quantity)
                     .label("Units received")
                     .required()
                     .min_value(1)
                     .max_value(10_000)
-                    .suffix("units"),))
+                    .suffix("units")])
                 .modal_submit_action_label("Add to stock")
                 .extra_footer_action::<RestockAndActivate>()
         }
@@ -371,7 +378,9 @@ pub mod offer_another_action_footer {
         pub quantity: i32,
     }
 
-    impl Action<ProductResource> for RestockAndActivate {
+    impl Action for RestockAndActivate {
+        type Model = Product;
+        type User = User;
         type Input = RestockAndActivateInput;
 
         fn definition(
@@ -379,9 +388,9 @@ pub mod offer_another_action_footer {
         ) -> ActionDefinition<Product, RestockAndActivateInput> {
             definition
                 .icon(Icon::CircleCheck)
-                .schema((TextInput::new(RestockAndActivateInput::quantity)
+                .schema([TextInput::new(RestockAndActivateInput::quantity)
                     .required()
-                    .min_value(1),))
+                    .min_value(1)])
                 .modal_description("The product goes on sale with these units.")
         }
 
@@ -408,8 +417,6 @@ pub mod offer_another_action_footer {
     }
 
     impl FooterAction<RestockInput> for RestockAndActivate {
-        type Resource = ProductResource;
-
         fn fill(
             _product: &Product,
             _user: &User,
@@ -428,12 +435,13 @@ pub mod ask_user_confirm {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct CancelOrder;
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,
@@ -472,12 +480,13 @@ pub mod show_record_user_confirms {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct CancelOrder;
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,
@@ -517,12 +526,13 @@ pub mod show_record_user_confirms_2 {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
     #[derive(Action)]
     pub struct CancelOrder;
-    impl Action<OrderResource> for CancelOrder {
+    impl Action for CancelOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Order, ()>,
@@ -561,14 +571,15 @@ pub mod ask_password_first {
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::OrderResource;
     use crate::models::{Order, OrderStatus, User};
 
     /// Records a refund of what the customer paid, and closes the order.
     #[derive(Action)]
     pub struct RefundOrder;
 
-    impl Action<OrderResource> for RefundOrder {
+    impl Action for RefundOrder {
+        type Model = Order;
+        type User = User;
         type Input = ();
 
         fn definition(
@@ -617,12 +628,13 @@ pub mod show_denied_user_may {
     use halogen::{Action, ActionDefinition, ActionResult, Icon};
     use laravel::auth::Access;
 
-    use crate::admin::resources::ProductResource;
     use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
     #[derive(Action)]
     pub struct Restock;
-    impl Action<ProductResource> for Restock {
+    impl Action for Restock {
+        type Model = Product;
+        type User = User;
         type Input = ();
         fn definition(
             definition: ActionDefinition<Product, ()>,

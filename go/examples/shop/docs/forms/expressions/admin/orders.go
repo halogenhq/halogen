@@ -9,19 +9,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/expressions/1
-
-// ShippedForm shows the ship date once the order has shipped.
-func ShippedForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),
-		form.NewDateTimePicker(&o.ShippedAt).
-			VisibleWhen(form.Field(&o.Status).IsIn(models.OrderStatusShipped, models.OrderStatusDelivered)),
-	)
-}
-
-//#endregion forms/expressions/1
-
 //#region forms/expressions/or-not
 
 // NotesForm asks for notes on a gift or a parcel that leaves the country.

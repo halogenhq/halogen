@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Searching\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Table;
@@ -83,13 +84,7 @@ $byNumber = Table::make([TextColumn::make($order->number)])
 // #endregion tables/search/13
 
 return [
-    'tables/search/1' => Table::make([
-        // #region tables/search/1
-        TextColumn::make($order->number)->searchable(),
-        TextColumn::relationship($order->customer->name)->label('Customer')->searchable(),
-        TextColumn::make($order->total)->money('USD'),
-        // #endregion tables/search/1
-    ]),
+    'tables/search/1' => (new OrderResource)->table($order),
     'tables/search/2' => $phrases,
     'tables/searching/extra-fields' => $extraFields,
     'tables/search/7' => $byCustomer,

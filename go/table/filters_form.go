@@ -135,7 +135,7 @@ type FiltersSection struct {
 	filters     []string
 }
 
-// NewFiltersSection returns a section under heading,, whose filters take one
+// NewFiltersSection returns a section under heading, whose filters take one
 // column.
 func NewFiltersSection[T i18n.Words](heading T) *FiltersSection {
 	words, key := messages.WordsOf(heading)

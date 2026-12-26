@@ -140,7 +140,7 @@ it('keeps none for a table without them', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->withoutSavedViews());
 
     postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertNotFound();
-    expect(bench())->toMatchArray(['savedViews' => null])->and(data_get(bench(), 'resource.table.withoutSavedViews'))->toBeTrue();
+    expect(bench())->toMatchArray(['savedViews' => null]);
 });
 
 it('is saved, read, changed and deleted with the test kit', function () {

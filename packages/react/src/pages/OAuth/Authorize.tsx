@@ -1,4 +1,5 @@
 import { translator, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
+import { clientSite } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { Narrowing, toggled } from '@/components/narrowing';
@@ -26,6 +27,7 @@ type Props = OauthAuthorizeProps;
 export default function Authorize(props: Props) {
     const { url, request, client, server, redirectUri, scopes, resources, tenantOptions } = props;
     const t = useTranslator();
+    const site = clientSite(client);
     const id = useId();
     const [ticked, setTicked] = useState(() => scopes.map((scope) => scope.scope));
     const [chosenResources, setChosenResources] = useState(() =>
@@ -53,7 +55,18 @@ export default function Authorize(props: Props) {
                 </Avatar>
                 <div className="flex min-w-0 flex-col">
                     <span className="font-medium wrap-anywhere">{client.name}</span>
-                    <span className="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
+                    {site ? (
+                        <a
+                            href={site}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-fit text-sm wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                        >
+                            {client.host}
+                        </a>
+                    ) : (
+                        <span className="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
+                    )}
                 </div>
             </div>
             <p className="text-sm text-muted-foreground">{t('oauth.consent.host', { host: client.host })}</p>

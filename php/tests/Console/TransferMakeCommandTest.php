@@ -9,7 +9,7 @@ uses(ScratchTestCase::class);
 
 it('gives a resource its export', function () {
     ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--panel' => 'nowhere'])->expectsOutputToContain('[App\Nowhere\ArticleResource] is no resource');
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
     ScratchTestCase::command('make:halogen-exporter', ['model' => 'Article', '--generate' => true, '--xlsx' => true])
         ->expectsOutputToContain('databaseNotifications()')->expectsOutputToContain('Give the policy an export()')->assertSuccessful();
 
@@ -24,9 +24,9 @@ it('gives a resource its export', function () {
 });
 
 it('gives a resource the import of what its form writes', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--no-interaction' => true])->assertSuccessful();
     ScratchTestCase::command('make:halogen-importer', ['model' => 'User'])->expectsOutputToContain('--tag=halogen-migrations')->assertSuccessful();
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Article', '--no-interaction' => true])->assertSuccessful();
     ScratchTestCase::command('make:halogen-importer', ['model' => 'Article'])->assertSuccessful();
 
     expect(File::get(app_path('Admin/UserResource.php')))->toContain('ImportColumn::make($user->email)->requiredMapping(),')->not()->toContain('ImportColumn::make($user->password)')

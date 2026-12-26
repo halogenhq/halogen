@@ -3,12 +3,13 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
-const COLUMNS: [&str; 12] = [
+const COLUMNS: [&str; 13] = [
     "id",
     "user_id",
     "panel",
     "resource",
     "record_key",
+    "record_title",
     "event",
     "batch",
     "tenant",
@@ -19,8 +20,8 @@ const COLUMNS: [&str; 12] = [
 ];
 
 const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, `panel: String`, \
-                      `resource: Option<String>`, `record_key: Option<String>`, `event: String`, \
-                      `batch: Option<String>`, `tenant: Option<String>`, \
+                      `resource: Option<String>`, `record_key: Option<String>`, \
+                      `record_title: Option<String>`, `event: String`, `batch: Option<String>`, `tenant: Option<String>`, \
                       `origin: Option<Json<halogen::events::Origin>>`, \
                       `changes: Json<Vec<halogen::events::FieldChange>>`, `restored_from: Option<String>` and \
                       `created_at: Timestamp`";
@@ -45,12 +46,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl ::halogen::store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
-                let #store::NewActivity { user, origin, panel, resource, record_key, event, batch, tenant, changes, restored_from } = activity;
+                let #store::NewActivity { user, origin, panel, resource, record_key, record_title, event, batch, tenant, changes, restored_from } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
                 // The panel's own writes, most of them, leave the column empty.
                 let origin = (origin != ::halogen::events::Origin::Panel).then_some(::laravel::db::Json(origin));
                 let changes = ::laravel::db::Json(changes);
-                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, origin, changes, restored_from }).await?;
+                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, record_title, event, batch, tenant, origin, changes, restored_from }).await?;
                 ::core::result::Result::Ok(())
             }
 
@@ -97,8 +98,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 if !query.events.is_empty() {
                     entries = entries.filter(#ident::event.is_in(query.events.iter().map(::std::string::String::as_str)));
                 }
+                if !query.without_events.is_empty() {
+                    entries = entries
+                        .filter(#ident::event.is_not_in(query.without_events.iter().map(::std::string::String::as_str)));
+                }
                 if let ::core::option::Option::Some(key) = &query.record_key {
                     entries = entries.filter(#ident::record_key.eq(key.as_str()));
+                }
+                if let ::core::option::Option::Some(search) = &query.search {
+                    entries = entries
+                        .filter(#ident::record_key.eq(search.as_str()) | #ident::record_title.contains(search));
                 }
                 if let ::core::option::Option::Some(from) = &query.from {
                     let from: #created_at = ::halogen::json::from_value(::halogen::json::to_value(from)?)?;
@@ -180,6 +189,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                         origin: entry.origin.map(|origin| origin.0).unwrap_or_default(),
                         resource: entry.resource,
                         record_key: entry.record_key,
+                        record_title: entry.record_title,
                         event: entry.event,
                         batch: entry.batch,
                         tenant: entry.tenant,
@@ -303,6 +313,7 @@ mod tests {
                 pub panel: String,
                 pub resource: Option<String>,
                 pub record_key: Option<String>,
+                pub record_title: Option<String>,
                 pub event: String,
                 pub batch: Option<String>,
                 pub tenant: Option<String>,

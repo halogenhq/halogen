@@ -60,7 +60,7 @@ func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.
 		}).
 		HeaderActions(
 			action.NewCreateAction(),
-			action.NewAssociateAction().QueryFunc(func(_ context.Context, query *model.Builder[models.Issue], _ *models.User) *model.Builder[models.Issue] {
+			action.NewAssociateAction().Scope(func(query *model.Builder[models.Issue]) *model.Builder[models.Issue] {
 				return query.Where("status", "!=", models.IssueStatusSent)
 			}),
 		).

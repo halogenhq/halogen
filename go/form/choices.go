@@ -30,7 +30,7 @@ type choices struct {
 	// query may leave empty.
 	fixed         bool
 	boolean       bool
-	disabledFunc  func(value string) bool
+	disabledFunc  func(ctx context.Context, value string) bool
 	columns       *schema.Responsive[int]
 	gridDirection schema.GridDirection
 }
@@ -69,13 +69,50 @@ func (c *choices) values() []string {
 	return values
 }
 
-func (c *choices) disabledValues() []string {
-	if c.disabledFunc == nil {
-		return nil
+// A disabling is the options that a DisabledOptionsFunc shows without
+// letting a request's user choose them, among those of values.
+type disabling struct {
+	values   []string
+	disabled func(ctx context.Context, value string) bool
+}
+
+func (d disabling) in(ctx context.Context) []string {
+	return slices.DeleteFunc(slices.Clone(d.values), func(value string) bool { return !d.disabled(ctx, value) })
+}
+
+// props returns own with the options that the request disables beside its
+// props.
+func (d disabling) props(own func(ctx context.Context) (map[string]any, error)) func(ctx context.Context) (map[string]any, error) {
+	if d.disabled == nil {
+		return own
 	}
 
-	return slices.DeleteFunc(c.values(), func(value string) bool { return !c.disabledFunc(value) })
+	return func(ctx context.Context) (map[string]any, error) {
+		props := map[string]any{}
+		if own != nil {
+			var err error
+			if props, err = own(ctx); err != nil {
+				return nil, err
+			}
+		}
+		if disabled := d.in(ctx); len(disabled) > 0 {
+			props["disabledOptions"] = disabled
+		}
+
+		return props, nil
+	}
 }
+
+// Validate checks the field's value against the options that ctx's user may
+// choose, as In does.
+func (d disabling) Validate(ctx context.Context, field validation.Field) error {
+	disabled := d.in(ctx)
+
+	return in(slices.DeleteFunc(slices.Clone(d.values), func(value string) bool { return slices.Contains(disabled, value) })...).Validate(ctx, field)
+}
+
+// Implicit runs the rule on a text of spaces, as listIn does.
+func (disabling) Implicit() bool { return true }
 
 func (c *choices) check(column string, t reflect.Type, keyed map[string]map[string]bool) []error {
 	var problems []error
@@ -128,18 +165,20 @@ func defaultProblem(column string, start jsontext.Value, values []string) error 
 	return nil
 }
 
-func (c *choices) allowed() []string {
-	disabled := c.disabledValues()
+func (c *choices) rule() validation.Rule {
+	if c.disabledFunc == nil {
+		return in(c.values()...)
+	}
 
-	return slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })
+	return disabling{c.values(), c.disabledFunc}
 }
 
 func (c *choices) booleanRules() []validation.Rule {
-	if len(c.disabledValues()) == 0 {
+	if c.disabledFunc == nil {
 		return []validation.Rule{sentBoolean}
 	}
 
-	return []validation.Rule{sentBoolean, in(c.allowed()...)}
+	return []validation.Rule{sentBoolean, c.rule()}
 }
 
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.

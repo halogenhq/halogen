@@ -12,6 +12,13 @@ const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name
 const width = async (page: Page) => (await sidebar(page).boundingBox())?.width ?? 0;
 const group = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true });
 
+test('a link to the create page is current there in place of its list', async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/posts/create');
+    const current = sidebar(page).getByRole('navigation', { name: 'Navigation' }).locator('[aria-current="page"]');
+    await expect(current).toHaveText(['New post']);
+});
+
 test('the collapsed sidebar and a folded group survive a reload', async ({ page }) => {
     await signIn(page, 'admin');
     await openDashboard(page);

@@ -57,21 +57,17 @@ pub(crate) struct Flags {
     /// The model's file, relative to the application, when the modules of `src/lib.rs` don't lead to it.
     #[arg(long, value_name = "FILE")]
     pub(crate) path: Option<PathBuf>,
-    /// Fill the generated code in from the model's fields.
-    #[arg(short = 'G', long)]
-    pub(crate) generate: bool,
     /// Overwrite what the command writes, when it exists.
     #[arg(short = 'F', long)]
     pub(crate) force: bool,
 }
 
 impl Flags {
-    /// `--generate` and `--force` as given, for a generator's tests.
+    /// `--force` alone, for a generator's tests.
     #[cfg(test)]
-    pub(crate) fn with(generate: bool, force: bool) -> Self {
+    pub(crate) fn forced() -> Self {
         Self {
-            generate,
-            force,
+            force: true,
             ..Self::default()
         }
     }
@@ -94,14 +90,10 @@ impl Flags {
 
     /// Fails for a command that reads no model, when the flags name or read one.
     pub(super) fn without_model(&self, command: &str) -> Result<(), String> {
-        let given: Vec<&str> = [
-            (self.model.is_some(), "--model"),
-            (self.path.is_some(), "--path"),
-            (self.generate, "--generate"),
-        ]
-        .into_iter()
-        .filter_map(|(given, flag)| given.then_some(flag))
-        .collect();
+        let given: Vec<&str> = [(self.model.is_some(), "--model"), (self.path.is_some(), "--path")]
+            .into_iter()
+            .filter_map(|(given, flag)| given.then_some(flag))
+            .collect();
         match given.as_slice() {
             [] => Ok(()),
             flags => Err(format!(

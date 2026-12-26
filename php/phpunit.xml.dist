@@ -16,4 +16,14 @@
             <directory>vue/src</directory>
         </include>
     </source>
+    <!-- Testbench's console gives the tests the .env of its application, whose values these replace. -->
+    <php>
+        <server name="APP_DEBUG" value="false"/>
+        <server name="APP_ENV" value="testing"/>
+        <server name="APP_URL" value="http://localhost"/>
+        <server name="CACHE_STORE" value="array"/>
+        <server name="MAIL_MAILER" value="array"/>
+        <server name="QUEUE_CONNECTION" value="sync"/>
+        <server name="SESSION_DRIVER" value="array"/>
+    </php>
 </phpunit>

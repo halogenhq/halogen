@@ -5,6 +5,7 @@
         "packages/*",
         "examples/forge/frontend",
         "examples/forge/plugins/redirects",
+        "plugins/*/ui",
         "conformance/browser"
     ],
     "scripts": {

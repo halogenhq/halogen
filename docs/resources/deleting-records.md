@@ -45,7 +45,7 @@ Then add the column to the model as `DeletedAt *time.Time`.
 :::php
 Then add the trait to the model. The resource needs no setting of its own:
 
-::include[../../php/examples/shop/docs/app/Models/Customer.php#resources/soft-deletes/1]{meta='title="app/Models/Customer.php"'}
+::include[../../php/examples/shop/docs/app/Trash/Customer.php#resources/soft-deletes/1]{meta='title="app/Models/Customer.php"'}
 :::
 
 ## Deciding who can delete and restore records

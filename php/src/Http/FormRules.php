@@ -130,7 +130,7 @@ final readonly class FormRules
                     foreach ($field->messages() as $rule => $message) {
                         $set->messages["{$at}.{$locale}".substr($rule, strlen($name))] = $message;
                     }
-                    $set->rules["{$at}.{$locale}"] = ['bail', in_array($locale, $needed, true) ? 'required' : 'nullable', ...$field->rules(), ...$field->rulesBeside($submitted)];
+                    $set->rules["{$at}.{$locale}"] = ['bail', in_array($locale, $needed, true) ? 'required' : 'nullable', ...$field->validationRules(), ...$field->rulesBeside($submitted)];
                 }
 
                 continue;
@@ -139,7 +139,7 @@ final readonly class FormRules
                 'bail',
                 ...($keepsValue ? ['sometimes'] : []),
                 $isRequired ? 'required' : 'nullable',
-                ...$field->rules(),
+                ...$field->validationRules(),
                 ...$this->choices($field, $submitted, $form->record),
                 ...($field instanceof HoldsFiles ? [$this->fileRule($form, $field, $place.$name)] : []),
                 ...$field->rulesBeside($submitted),

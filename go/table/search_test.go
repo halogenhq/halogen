@@ -244,8 +244,8 @@ func TestASearchLooksThroughEveryRelationshipThatItCanReadInASubquery(t *testing
 	probe, s := bind.NewProbe[shelf]()
 	bound, err := table.New(
 		table.NewTextColumn(&s.Title),
-		table.NewRelationshipTextColumn(&s.Notes, "body").Searchable(),
-	).Searchable(table.NewRelatedSearch(&s.Tags, "name")).BindTable(probe, "title")
+		table.NewRelationshipTextColumn(&s.Notes, func(n *note) *string { return &n.Body }).Searchable(),
+	).Searchable(table.NewRelatedSearch(&s.Tags, func(t *tag) *string { return &t.Name })).BindTable(probe, "title")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestASearchLooksThroughEveryRelationshipThatItCanReadInASubquery(t *testing
 	}
 
 	probe, s = bind.NewProbe[shelf]()
-	_, err = table.New(table.NewRelationshipTextColumn(&s.Notes, "body").Sortable()).BindTable(probe, "title")
+	_, err = table.New(table.NewRelationshipTextColumn(&s.Notes, func(n *note) *string { return &n.Body }).Sortable()).BindTable(probe, "title")
 	if err == nil || !strings.Contains(err.Error(), "the list sorts through a belongs_to alone: leave Sortable off") {
 		t.Errorf("a sort through a has_many boots with %v", err)
 	}
@@ -267,7 +267,7 @@ func TestASearchLooksThroughEveryRelationshipThatItCanReadInASubquery(t *testing
 func TestASearchLooksThroughAPolymorphicOrAThroughRelationshipAsLaravelReadsIt(t *testing.T) {
 	probe, s := bind.NewProbe[shelf]()
 	bound, err := table.New(table.NewTextColumn(&s.Title)).
-		Searchable(table.NewRelatedSearch(&s.Remarks, "text"), table.NewRelatedSearch(&s.Stickers, "name")).BindTable(probe, "title")
+		Searchable(table.NewRelatedSearch(&s.Remarks, func(r *remark) *string { return &r.Text }), table.NewRelatedSearch(&s.Stickers, func(s *sticker) *string { return &s.Name })).BindTable(probe, "title")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestASearchLooksThroughAPolymorphicOrAThroughRelationshipAsLaravelReadsIt(t
 	}
 
 	probe, a := bind.NewProbe[aisle]()
-	bound, err = table.New(table.NewTextColumn(&a.Name)).Searchable(table.NewRelatedSearch(&a.Notes, "body")).BindTable(probe, "name")
+	bound, err = table.New(table.NewTextColumn(&a.Name)).Searchable(table.NewRelatedSearch(&a.Notes, func(n *note) *string { return &n.Body })).BindTable(probe, "name")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +296,5 @@ func TestASearchLooksThroughAPolymorphicOrAThroughRelationshipAsLaravelReadsIt(t
 	}
 	if !slices.Equal(bound.SearchRelated, []bind.RelatedColumn{through}) {
 		t.Errorf("the list searches %+v, want %+v", bound.SearchRelated, through)
-	}
-
-	probe, s = bind.NewProbe[shelf]()
-	_, err = table.New(table.NewTextColumn(&s.Title)).Searchable(table.NewRelatedSearch(&s.Placed, "name")).BindTable(probe, "title")
-	if err == nil || !strings.Contains(err.Error(), "the placed relationship is a morph_to, which relates records of several models: search a relationship to one") {
-		t.Errorf("a search through a morph_to boots with %v", err)
 	}
 }

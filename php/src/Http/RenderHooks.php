@@ -12,12 +12,14 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
+use Halogen\Schema\PageComponent;
 use Halogen\Schema\RenderHook;
 use Halogen\Schema\RenderHookComponent;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Inertia\RenderContext;
 use JsonException;
 
 /**
@@ -66,17 +68,20 @@ final readonly class RenderHooks
         return $shown;
     }
 
-    public function computesProps(): bool
+    public function computesProps(bool $aboveContent): bool
     {
-        return array_any($this->panel->extensions->hooks, fn (HookComponent $hook): bool => $hook->propsUsing !== null);
+        return array_any($this->panel->extensions->hooks, fn (HookComponent $hook): bool => $hook->propsUsing !== null && $hook->hook->isAboveContent() === $aboveContent);
     }
 
     /** @return Map<mixed> The computed props of the page's components, by their keys. */
-    public function props(Request $request, Authenticatable $user): Map
+    public function props(RenderContext $context, Authenticatable $user, bool $aboveContent): Map
     {
-        $page = $this->page($request);
+        $component = PageComponent::tryFrom($context->component);
+        $hooks = array_filter($this->panel->extensions->hooks, fn (HookComponent $hook): bool => $hook->hook->isAboveContent() === $aboveContent
+            && ($hook->pages === [] || in_array($component, $hook->pages, true)));
+        $page = $this->page($context->request);
         $props = [];
-        foreach ($this->panel->extensions->hooks as $key => $hook) {
+        foreach ($hooks as $key => $hook) {
             $isHere = $hook->resources === [] || in_array($page->resource, $hook->resources, true);
             if ($hook->propsUsing !== null && $isHere && $this->isShown($hook, isMember: true)) {
                 /** @var array<string, mixed> $computed */

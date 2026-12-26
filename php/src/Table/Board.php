@@ -9,8 +9,6 @@ use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\OfferedRecords;
-use Halogen\HasColor;
-use Halogen\HasIcon;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Board as Schema;
 use Halogen\Schema\BoardColumn;
@@ -19,6 +17,7 @@ use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Support\EnumLabels;
+use Halogen\Support\EnumLooks;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -73,13 +72,9 @@ final class Board
         $board = new self($column);
         $board->labels = EnumLabels::ofColumn($column) ?? [];
         $enum = $column->holder()->getCasts()[$column->name()] ?? null;
-        foreach (is_string($enum) && is_a($enum, BackedEnum::class, true) ? $enum::cases() : [] as $case) {
-            if ($case instanceof HasColor) {
-                $board->colors[$case->value] = $case->color();
-            }
-            if ($case instanceof HasIcon) {
-                $board->icons[$case->value] = $case->icon();
-            }
+        if (is_string($enum) && is_a($enum, BackedEnum::class, true)) {
+            $board->colors = EnumLooks::colors($enum::cases());
+            $board->icons = EnumLooks::icons($enum::cases());
         }
 
         return $board;

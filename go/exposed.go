@@ -158,16 +158,16 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	return kept, nil
 }
 
-// listFor is the list that a program asks for: the resource's, or the lens's that its read names, with what is left of
-// asked, since none of the resource's tabs are the lens's.
+// listFor is the list that a program asks for: the resource's, or its lens's, with what is left of asked. A lens that
+// the resource lacks, or that comes with a tab, stays in asked for clientQuery to refuse.
 func (e exposed) listFor(asked url.Values) (exposed, url.Values) {
-	list := e.resource.lensNamed(strings.TrimSpace(asked.Get("read")))
-	if list == nil {
+	list := e.resource.lensNamed(strings.TrimSpace(asked.Get("lens")))
+	if list == nil || strings.TrimSpace(asked.Get("tab")) != "" {
 		return e, asked
 	}
 	e.resource = list
 	left := maps.Clone(asked)
-	left.Del("read")
+	left.Del("lens")
 
 	return e, left
 }
@@ -180,11 +180,17 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 	text := func(name string) string { return strings.TrimSpace(asked.Get(name)) }
 	var invalid validation.Errors
 	kept := url.Values{}
-	if read := text("read"); read != "" {
-		if slices.ContainsFunc(list.Tabs, func(tab bind.Tab) bool { return tab.Name == read }) {
-			kept.Set("tab", read)
+	tab, lens := text("tab"), text("lens")
+	switch {
+	case tab != "" && lens != "":
+		invalid.Add("lens", "A list takes a `tab` or a `lens`, not both.")
+	case lens != "":
+		invalid.Add("lens", fmt.Sprintf("These records have no lens `%s`.", lens))
+	case tab != "":
+		if slices.ContainsFunc(list.Tabs, func(offered bind.Tab) bool { return offered.Name == tab }) {
+			kept.Set("tab", tab)
 		} else {
-			invalid.Add("read", fmt.Sprintf("`%s` is neither a tab nor a lens of these records' list.", read))
+			invalid.Add("tab", fmt.Sprintf("These records' list has no tab `%s`.", tab))
 		}
 	}
 	// An empty group= and an empty filter[] stand for the list's default group and default filters.

@@ -30,7 +30,7 @@ type UntranslatedFilter struct{ filter }
 //
 //	table.NewUntranslatedFilter(&p.Summary).Label("Summary not translated into")
 func NewUntranslatedFilter[V any](field *V) *UntranslatedFilter {
-	return &UntranslatedFilter{filter{ptr: field}}
+	return &UntranslatedFilter{newFieldFilter(field)}
 }
 
 // Name sets the query parameter under filter. It defaults to the column's

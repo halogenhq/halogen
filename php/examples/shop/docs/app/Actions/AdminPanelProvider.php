@@ -15,7 +15,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->pages([Stock::class])
             // #region actions/placing-actions/5
             ->userMenuItems([MenuItem::action(ChangeMyName::class)]);

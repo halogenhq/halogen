@@ -50,13 +50,13 @@ pub mod user_sees {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/editable-cells/3
             SelectColumn::new(Product::status)
                 .enum_options()
                 .without_optimistic(),
             //#endregion tables/editable-cells/3
-        ))
+        ])
     }
 }
 
@@ -64,12 +64,12 @@ pub mod where_cells_stay_read {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
+        table.columns([
             //#region tables/editable-cells/4
             SelectColumn::new(Order::status)
                 .enum_options()
                 .disabled_with(|order: &Order| order.shipped_at.is_some()),
             //#endregion tables/editable-cells/4
-        ))
+        ])
     }
 }

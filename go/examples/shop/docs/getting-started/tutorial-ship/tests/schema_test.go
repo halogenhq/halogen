@@ -1,6 +1,5 @@
 package tests
 
-//#region getting-started/tutorial-ship/tests-4
 import (
 	"testing"
 
@@ -9,6 +8,8 @@ import (
 	"shop/database/factories"
 	"shop/docs/getting-started/tutorial/admin"
 )
+
+//#region getting-started/tutorial-ship/tests-4
 
 func TestOrderSchema(t *testing.T) {
 	client := New(t)

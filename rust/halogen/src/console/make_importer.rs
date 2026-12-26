@@ -22,17 +22,9 @@ pub(super) async fn make_importer(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let made = if flags.generate {
-        Err(
-            "An import writes each row through the resource's form, so its columns are the form's: \
-             `make:halogen-importer` takes no --generate."
-                .to_owned(),
-        )
-    } else {
-        flags
-            .model_required(name.as_deref())
-            .and_then(|model| make(&base, &model, &flags))
-    };
+    let made = flags
+        .model_required(name.as_deref())
+        .and_then(|model| make(&base, &model, &flags));
     report(console, made)
 }
 
@@ -174,7 +166,7 @@ mod tests {
     fn imports_the_columns_that_the_form_writes() {
         let project = blog();
 
-        let notes = make(&project.0, "Post", &Flags::with(false, false)).unwrap();
+        let notes = make(&project.0, "Post", &Flags::default()).unwrap();
         assert_eq!(
             notes,
             [Note::Done(
@@ -206,11 +198,11 @@ mod tests {
         );
 
         assert!(
-            make(&project.0, "Post", &Flags::with(false, false))
+            make(&project.0, "Post", &Flags::default())
                 .unwrap_err()
                 .contains("Pass --force to replace it.")
         );
-        make(&project.0, "Post", &Flags::with(false, true)).unwrap();
+        make(&project.0, "Post", &Flags::forced()).unwrap();
         assert_eq!(
             project
                 .read("src/admin/resources/posts.rs")
@@ -228,7 +220,7 @@ mod tests {
             "impl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n",
         );
         assert_eq!(
-            make(&project.0, "Post", &Flags::with(false, false)).unwrap_err(),
+            make(&project.0, "Post", &Flags::default()).unwrap_err(),
             "PostResource's form writes none of Post's columns, which an import writes each row through: add its \
              fields first."
         );

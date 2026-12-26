@@ -57,6 +57,11 @@ pub use self::ownership::{Ownership, TenantOwnership};
 ///     }
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` can't be the tenant of a panel",
+    label = "no `impl halogen::Tenant` for this type",
+    note = "implement `halogen::Tenant` for `{Self}`, a `#[model]`, with the `name` that the tenant menu shows"
+)]
 pub trait Tenant:
     RouteModel + RouteParam + Serialize + HasKey<Key: Serialize + DeserializeOwned + Clone + Send + Sync>
 {
@@ -89,6 +94,11 @@ pub trait Tenant:
 ///     }
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't tell which `{T}` tenants it belongs to",
+    label = "no `impl halogen::HasTenants<{T}>` for this type",
+    note = "implement `halogen::HasTenants<{T}>` for `{Self}` with `tenants` and `can_access_tenant`"
+)]
 pub trait HasTenants<T: Tenant>: Send + Sync {
     /// The tenants that the user belongs to, which the tenant menu lists, in its order.
     fn tenants(&self) -> impl Future<Output = laravel::Result<Vec<T>>> + Send;

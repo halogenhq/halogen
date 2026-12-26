@@ -66,6 +66,9 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/archived-posts", "http://example.com/admin/forge/posts/create", "/admin/forge/comments", "/admin/forge/media"}) {
 		t.Errorf("the Newsroom holds %v", got)
 	}
+	if create := newsroom.Items[2]; create.ActivePattern != "/admin/forge/posts/create" {
+		t.Errorf("the create page's item is current on %q", create.ActivePattern)
+	}
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
 		t.Errorf("the posts hold %v", got)
 	}

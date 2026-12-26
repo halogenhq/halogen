@@ -7,6 +7,7 @@ namespace Halogen\Schema;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 
+/** @internal */
 final readonly class RelationManagerTable extends WireObject
 {
     /**

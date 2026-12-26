@@ -91,6 +91,7 @@ export function createMessageReader(): MessageReader {
                     ...(chunk.title !== undefined && { title: chunk.title }),
                 });
             case 'tool-approval-request': {
+                keepIconNodes(chunk.approvalDescriptor);
                 const { at, part } = callOf(chunk.toolCallId);
                 const approval = { id: chunk.approvalId, descriptor: chunk.approvalDescriptor };
                 return change(at, { ...part, state: 'approval-requested', approval });
@@ -102,7 +103,6 @@ export function createMessageReader(): MessageReader {
                 return change(at, { ...part, state: 'approval-responded', approval });
             }
             case 'tool-output-available': {
-                keepIconNodes(chunk.output);
                 const { at, part } = callOf(chunk.toolCallId);
                 return change(at, { ...part, state: 'output-available', output: chunk.output });
             }

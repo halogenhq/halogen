@@ -30,7 +30,7 @@ type Props = {
     moreRef?: Ref<HTMLButtonElement>;
     // The "More" button's: a small ghost one where the row's controls are, as in the selection bar, and a page's own.
     size?: 'sm' | 'default' | 'lg';
-    // Keeps every item in the "More" menu, whatever the row's room.
+    // Keeps several items in the "More" menu, whatever the row's room. A lone one stands by itself while it fits.
     isFolded?: boolean;
     className?: string;
 };
@@ -49,8 +49,8 @@ export function Toolbar({
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
     const [fitting, setFitting] = useState(items.length);
-    const shown = isFolded ? 0 : fitting;
     const alwaysMore = !!menuEnd;
+    const shown = isFolded && (items.length > 1 || alwaysMore) ? 0 : fitting;
     const hasPrimary = !!primary;
     // Callers build the items as they render. Another set of controls is measured at once, and the observer sees a
     // control that changes its width.

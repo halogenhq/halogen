@@ -1,0 +1,24 @@
+error[E0277]: `Reason` isn't the input of a form
+  --> tests/ui/form_input_without_its_derive.rs:13:48
+   |
+13 |     let _ = QueryFilter::<Post>::new("reason").schema(|form: Form<Reason>| form);
+   |                                                ^^^^^^ derive `halogen::Input` for it
+   |
+help: the trait `halogen::Input` is not implemented for `Reason`
+  --> tests/ui/form_input_without_its_derive.rs:7:1
+   |
+ 7 | pub struct Reason {
+   | ^^^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]` to `Reason`, or use `()` for no input
+help: the trait `halogen::Input` is implemented for `()`
+  --> $WORKSPACE/halogen/src/action/input.rs
+   |
+   | impl Input for () {
+   | ^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::table::QueryFilter::<M>::schema`
+  --> $WORKSPACE/halogen/src/table/filters/query_filter.rs
+   |
+   | impl<M> QueryFilter<M> {
+...
+   |     pub fn schema<I: Input + Sync>(self, form: impl FnOnce(Form<I>) -> Form<I>) -> QueryFilter<M, I> {
+   |                      ^^^^^ required by this bound in `QueryFilter::<M>::schema`

@@ -26,7 +26,7 @@ use crate::resource::Write;
 ///     type Data = ();
 ///
 ///     fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-///         form.components((Callout::new("For The Forge's staff").status(Status::Info),))
+///         form.components([Callout::new("For The Forge's staff").status(Status::Info)])
 ///             .components(fields)
 ///     }
 /// }
@@ -36,6 +36,11 @@ use crate::resource::Write;
 ///
 /// The page renders its form, which [`form`](Self::form) builds, and the login checks the user's
 /// password, throttled, then [`authenticate`](Self::authenticate), then the panel's access rule.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a login page",
+    label = "no `impl halogen::accounts::Login` for this type",
+    note = "implement `halogen::accounts::Login` for `{Self}` with the panel's `User` and the form's `Input`"
+)]
 pub trait Login: Send + Sync + 'static {
     /// The panel's user model.
     type User: PanelUser;

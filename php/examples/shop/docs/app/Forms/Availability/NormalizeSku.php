@@ -15,8 +15,6 @@ use Illuminate\Support\Str;
 /** @extends FormAction<Product> */
 final class NormalizeSku extends FormAction
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'create';

@@ -78,7 +78,7 @@ Two things are different, and you meet both on every page you build.
 
 ### Fields come from your model
 
-Filament finds a column by its name, as in `'email'`. In Halogen you pass :rust[the model's column, as in `Customer::email`]:go[a pointer to the model's field, as in `&c.Email`]:php[the model's column, as in `$customer->email`]. :rust[If you misspell it, the code doesn't compile.]:go[If you misspell it, the code doesn't compile.]:php[If you misspell it, PHPStan reports it, and Halogen names it when the panel starts.] If you use a field that doesn't suit the type of the column, you [find out early](how-it-works.md#type-safety) too.:go[ Always point to the model that Halogen passes to your function, here `c`. A pointer to any other value stops the application at boot.]
+Filament finds a column by its name, as in `'email'`. In Halogen you pass :rust[the model's column, as in `Customer::email`]:go[a pointer to the model's field, as in `&c.Email`]:php[the model's column, as in `$customer->email`]. :rust[If you misspell it, the code doesn't compile.]:go[If you misspell it, the code doesn't compile.]:php[If you misspell it, PHPStan reports it. So do the resource's pages in local development, and the [test of your panel](how-it-works.md#when-the-application-starts).] If you use a field that doesn't suit the type of the column, you [find out early](how-it-works.md#type-safety) too.:go[ Always point to the model that Halogen passes to your function, here `c`. A pointer to any other value stops the application at boot.]
 
 :::php
 The methods aren't static, and each receives the columns of your model. A list goes straight into `Form::make` or `Table::make`.
@@ -95,10 +95,10 @@ In Filament, a model without a policy is open to everyone who can use the panel,
 | A panel provider | :rust[A function that returns a `Panel<User>`, added as a provider]:go[A function that returns a panel, listed in `Packages`]:php[A class that extends `Halogen\PanelProvider`] |
 | `canAccessPanel()` on the user | :rust[The rule you pass to `Panel::new`]:go[The rule you pass to `halogen.NewPanel`]:php[The gate you pass to `accessFor`] |
 | A resource class | :rust[An `impl halogen::ResourceHooks` with `#[halogen::resource]`]:go[A function that returns `panels.NewResource[models.Product]()`]:php[A class that extends `Halogen\Resource`] |
-| `Select::make('category_id')->relationship('category', 'name')` | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name")`]:php[`Select::relationship($product->category->name)`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`]:php[A class that extends `Halogen\Action\Action`] |
+| `Select::make('category_id')->relationship('category', 'name')` | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name)`]:php[`Select::relationship($product->category->name)`] |
+| `Action::make('ship')` | :rust[A type that implements `Action`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`]:php[A class that extends `Halogen\Action\Action`] |
 | `$get('featured')` in a closure | An [expression](../forms/conditional-fields.md), such as :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
-| `getEloquentQuery()` | :rust[`query`]:go[`QueryFunc`]:php[`query`] |
+| `getEloquentQuery()` | :rust[`query`]:go[`Scope`, `QueryFunc`]:php[`query`] |
 | A plugin class | A [plugin](../plugins/index.md), registered with :rust[`plugin`]:go[`Plugins`]:php[`plugins`] |
 
 The [Filament Map](../reference/filament-map.md) has the full list, with the commands and the methods of each builder.
@@ -116,6 +116,10 @@ In Filament, most methods accept a closure. In Halogen, the end of a method's na
 | Depending on the user | :rust[`visible_for`, with an ability]:go[`VisibleFor`, with an ability]:php[`visibleFor`, with an ability] |
 
 An expression runs in the browser as well as on the server, so the field appears at once, without a request. [Method Names](../reference/method-names.md) explains the other endings.
+
+:::php
+A method such as `required` takes no argument. PHP ignores one that you pass, so a field with `required(false)` is still required. PHPStan reports the call. Leave the method out instead.
+:::
 
 :::warning
 Only an ability protects a value. A field hidden in any other way is hidden from view, and its value is still sent to the browser.

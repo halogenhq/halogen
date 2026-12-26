@@ -2,6 +2,7 @@ package samples
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -33,15 +34,15 @@ func TestThePackingQueueListsTheOrdersToPack(t *testing.T) {
 }
 
 func TestAResourceOnThePanelsOwnPathFailsTheBoot(t *testing.T) {
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another"
-	if err := teamBootError(t, labels.Team().Slug("uploads")); err == nil || err.Error() != want {
+	const want = "halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another"
+	if err := teamBootError(t, labels.Team().Slug("uploads")); err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }
 
 func TestASlugOutOfKebabCaseFailsTheBoot(t *testing.T) {
-	const want = `laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's Team_Members resource: its slug "Team_Members" isn't in kebab case: set one with Slug, such as "team-members"`
-	if err := teamBootError(t, labels.Team().Slug("Team_Members")); err == nil || err.Error() != want {
+	const want = `halogen: the admin panel's Team_Members resource: its slug "Team_Members" isn't in kebab case: set one with Slug, such as "team-members"`
+	if err := teamBootError(t, labels.Team().Slug("Team_Members")); err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }

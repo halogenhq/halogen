@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-    import { cspNonce, errorId, sameJson } from '@halogenhq/core';
+    import { cspNonce, sameJson } from '@halogenhq/core';
     import { editorUrl } from '@halogenhq/core/rich-content';
     import {
         documentKey,
@@ -31,12 +31,10 @@
     import { TriggerMenu } from '@ui-sdk/svelte/trigger-menu';
     import { getAllContexts, untrack } from 'svelte';
     import AttachmentStatus from '@/components/fields/attachment-status.svelte';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { useAttachments } from '@/components/fields/use-attachments.svelte';
     import MentionList from '@/components/patterns/mention-list.svelte';
     import { useLiveFields } from '@/components/presence-avatars';
     import Suspense from '@/components/suspense.svelte';
-    import { Field, FieldError } from '@/components/ui/field';
     import { InputGroup } from '@/components/ui/input-group';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -154,7 +152,7 @@
             class: 'rich-content editor-content editor-placeholder px-2.5 py-2 outline-none max-md:text-base/relaxed',
             // A locked editor reads as text, so its box holds what it shows and keeps no room to write more.
             style: [
-                !locked && `min-height: ${component.minHeight ?? '10rem'};`,
+                !locked && `min-height: ${component.minHeight ?? 'var(--editor-min-height)'};`,
                 component.maxHeight && `max-height: ${component.maxHeight}; overflow-y: auto;`,
             ]
                 .filter(Boolean)
@@ -250,65 +248,57 @@
     }
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    <div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">
-        <InputGroup
-            aria-disabled={disabled || undefined}
-            class={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}
-        >
-            {#if ready}
-                <EditorTools
-                    groups={component.toolbarButtons}
-                    label={t('forms.fields.editor.toolbar', { label: component.label })}
-                    sticky={!component.withoutStickyToolbar}
-                />
-            {/if}
-            <div {@attach tiptap.hold}></div>
-            {#if ready}
-                <FloatingToolbars editor={ready} toolbars={floating} container={box} />
-                <LinkPopover bind:this={popover} editor={ready} active={tools.states.link?.active ?? false} />
-            {/if}
-        </InputGroup>
-        {#if adapter && !locked}
-            <TriggerMenu editor={adapter} {triggers} onOpenChange={(open) => (isMenuOpen = open)}>
-                <MentionList
-                    label={t('forms.fields.editor.suggestions')}
-                    empty={t('forms.fields.editor.no_suggestions')}
-                />
-            </TriggerMenu>
-        {/if}
-    </div>
-    {#if editor && blockEdit && resourceUrl}
-        <Suspense>
-            <BlockDialog
-                url={serverUrl}
-                {resourceUrl}
-                edit={blockEdit}
-                onSaved={place}
-                onClosed={() => (blockEdit = null)}
+<div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">
+    <InputGroup
+        aria-disabled={disabled || undefined}
+        class={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}
+    >
+        {#if ready}
+            <EditorTools
+                groups={component.toolbarButtons}
+                label={t('forms.fields.editor.toolbar', { label: component.label })}
+                sticky={!component.withoutStickyToolbar}
             />
-        </Suspense>
+        {/if}
+        <div {@attach tiptap.hold}></div>
+        {#if ready}
+            <FloatingToolbars editor={ready} toolbars={floating} container={box} />
+            <LinkPopover bind:this={popover} editor={ready} active={tools.states.link?.active ?? false} />
+        {/if}
+    </InputGroup>
+    {#if adapter && !locked}
+        <TriggerMenu editor={adapter} {triggers} onOpenChange={(open) => (isMenuOpen = open)}>
+            <MentionList label={t('forms.fields.editor.suggestions')} empty={t('forms.fields.editor.no_suggestions')} />
+        </TriggerMenu>
     {/if}
-    <FileInput
-        controller={picker}
-        bind:value={() => NO_FILES, () => {}}
-        multiple
-        accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
-        announcement={() => null}
-        class="hidden"
-        onValueChange={(_, details) => {
-            wrongType = undefined;
-            void attachments.attach(details.added);
-        }}
-        onReject={(rejected) => (wrongType = rejected[0]?.file.name)}
-    />
-    <AttachmentStatus
-        uploading={attachments.uploading}
-        failure={wrongType === undefined
-            ? attachments.failure
-            : t('forms.fields.file_upload.wrong_type', { label: wrongType })}
-    />
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+</div>
+{#if editor && blockEdit && resourceUrl}
+    <Suspense>
+        <BlockDialog
+            url={serverUrl}
+            {resourceUrl}
+            edit={blockEdit}
+            onSaved={place}
+            onClosed={() => (blockEdit = null)}
+        />
+    </Suspense>
+{/if}
+<FileInput
+    controller={picker}
+    bind:value={() => NO_FILES, () => {}}
+    multiple
+    accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
+    announcement={() => null}
+    class="hidden"
+    onValueChange={(_, details) => {
+        wrongType = undefined;
+        void attachments.attach(details.added);
+    }}
+    onReject={(rejected) => (wrongType = rejected[0]?.file.name)}
+/>
+<AttachmentStatus
+    uploading={attachments.uploading}
+    failure={wrongType === undefined
+        ? attachments.failure
+        : t('forms.fields.file_upload.wrong_type', { label: wrongType })}
+/>

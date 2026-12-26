@@ -81,7 +81,7 @@ pub mod show_list_records {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table
-                .columns((TextColumn::new(Customer::email).searchable(),))
+                .columns([TextColumn::new(Customer::email).searchable()])
                 .count_limit(10_000)
                 .lazy_loaded()
         }

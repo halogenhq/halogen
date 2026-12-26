@@ -1,5 +1,0 @@
-kind: Feature
-body: 'Your panel can use Svelte instead of React. Install the crate `halogen-svelte`, the Go package `halogenhq.dev/halogen/svelte` or, in PHP, choose `Halogen\Svelte\Svelte` as the renderer. It draws the same pages, with server rendering too. The generators write Svelte components, and you build them with the npm package `@halogenhq/svelte`. See [choosing a renderer](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#choosing-a-renderer).'
-time: 2026-12-25T09:00:00.000000+07:00
-custom:
-  Title: 'Svelte'

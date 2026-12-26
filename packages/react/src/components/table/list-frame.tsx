@@ -86,8 +86,9 @@ export function ListFrame({
     const counted = { tabs, countLimit: resource.table.countLimit, label: resource.navigationLabel };
     // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
     // a narrower one.
+    // The list's parts draw a line above them. A pixel up, the first line falls on the card's edge or on the tabs' line.
     const list = (
-        <div className={cn('flex min-w-0 flex-col', !isCard && 'gap-4', sidebar && '@4xl/list:flex-row')}>
+        <div className={cn('flex min-w-0 flex-col', isCard ? '-mt-px' : 'gap-4', sidebar && '@4xl/list:flex-row')}>
             {sidebar && (
                 <aside
                     aria-label={t('table.filters.label')}

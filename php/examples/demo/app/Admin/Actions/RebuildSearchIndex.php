@@ -10,7 +10,6 @@ use App\Models\Post;
 use App\Models\User;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Icon;
 use Halogen\Tenancy\CurrentTenant;
@@ -38,7 +37,7 @@ final class RebuildSearchIndex extends PageAction
             ->authorizationTooltip();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $user = Auth::user();
         assert($user instanceof User);

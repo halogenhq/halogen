@@ -18,7 +18,7 @@ By default, the Edit page offers **View** and **Delete** above the form. If the 
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-5]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Cancel order button and a menu above the Number field."'}
 
-::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/orders.go#resources/pages/edit-page-5]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/cancel.go#resources/pages/edit-page-5]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/app/Pages/Cancel/OrderResource.php#resources/pages/edit-page-5]{meta='title="app/Admin/OrderResource.php"'}
 

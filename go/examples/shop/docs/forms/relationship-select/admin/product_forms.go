@@ -12,7 +12,7 @@ import (
 // shop's products belong to.
 func AudioFirstForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").
+		form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).
 			Label("Category").
 			Required().
 			Default(1),
@@ -26,7 +26,7 @@ func AudioFirstForm(p *models.Product) *form.Form {
 // LinkedTagsForm chooses the tags that the product carries.
 func LinkedTagsForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewBelongsToManySelect(&p.Tags, "name"),
+		form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 	)
 }
 
@@ -37,7 +37,7 @@ func LinkedTagsForm(p *models.Product) *form.Form {
 // LimitedTagsForm takes one to ten tags.
 func LimitedTagsForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewBelongsToManySelect(&p.Tags, "name").MinItems(1).MaxItems(10),
+		form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).MinItems(1).MaxItems(10),
 	)
 }
 
@@ -48,7 +48,7 @@ func LimitedTagsForm(p *models.Product) *form.Form {
 // CategoryForm chooses the product's category from the category tree.
 func CategoryForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").
+		form.NewTreeSelect(&p.CategoryID, &p.Category, &p.Category.Name, &p.Category.ParentID).
 			Label("Category").
 			Required(),
 	)
@@ -61,7 +61,7 @@ func CategoryForm(p *models.Product) *form.Form {
 // PicturedCategoryForm shows each category's image before its name.
 func PicturedCategoryForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").
+		form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).
 			Label("Category").
 			Required().
 			OptionImageFunc(func(c *models.Category) string {
@@ -80,7 +80,7 @@ func PicturedCategoryForm(p *models.Product) *form.Form {
 // ParentForm chooses a category's parent, never itself or one under it.
 func ParentForm(c *models.Category) *form.Form {
 	return form.New(
-		form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
+		form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).
 			Label("Parent").
 			IgnoreRecord(),
 	)
@@ -93,7 +93,7 @@ func ParentForm(c *models.Category) *form.Form {
 // TagsForm creates a tag that the shop lacks without leaving the product.
 func TagsForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewBelongsToManySelect(&p.Tags, "name").CreateOptionForm(),
+		form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).CreateOptionForm(),
 	)
 }
 

@@ -7,6 +7,7 @@
         type WithOnceProps,
     } from '@halogenhq/core';
     import { withHeading } from '@halogenhq/core/heading';
+    import { formPageWidth } from '@halogenhq/core/page-cards';
     import CreateActions from '@/components/create-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
@@ -28,6 +29,7 @@
                         { title: t('resources.pages.create.breadcrumb') },
                     ],
                     maxContentWidth: resource.maxContentWidth,
+                    formWidth: formPageWidth(resource.form, 'create', [props.subNavigation]),
                     actions,
                 },
                 props.heading,

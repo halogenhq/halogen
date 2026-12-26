@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"go.laravel.com/config"
 	"go.laravel.com/lang"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
@@ -98,14 +97,8 @@ func Panel() *halogen.Panel[models.User] {
 		TouchIcon("/apple-touch-icon.png").
 		Manifest().
 		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#10110f")).
-		// Staff tell a laptop's newsroom from the public deployment, the one
-		// that runs in production, where a visitor reads that it's the demo.
-		EnvironmentIndicatorFunc(func(environment config.Environment) *halogen.EnvironmentIndicator {
-			if environment == config.Production {
-				return halogen.NewEnvironmentIndicator("Demo")
-			}
-			return halogen.EnvironmentIndicatorOf(environment)
-		}).
+		// Staff tell a laptop's newsroom from the public one, which wears no badge.
+		EnvironmentIndicator().
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
 		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.IconAnvil}).

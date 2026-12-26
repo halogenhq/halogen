@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An import reads the same CSV file the same way in every language. It refuses a file with text after a closing quote, which Rust took as part of the value. A line break in a quoted value is one newline, and a quote inside an unquoted heading no longer hides the separator.'
+time: 2026-12-26T09:03:00.000000+07:00

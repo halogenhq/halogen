@@ -13,16 +13,14 @@ use halogen::table::{
     SelectFilter, Table, TextColumn, TextInputColumn, TextSize, ToggleColumn,
     UntranslatedFilter,
 };
-use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::model::joined;
 use laravel::validation::Rule;
 
 use crate::admin::Department;
 use crate::admin::plugins::{ReorderPoint, ReorderPoints};
-use crate::models::{
-    Category, Product, ProductPolicy, ProductStatus, ProductTag, Tag, User,
-};
+use crate::models::{Category, Product, ProductPolicy, ProductStatus, ProductTag, Tag};
 
 /// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between
 /// single dashes, as "Café Crème" gives `café-crème`.
@@ -47,7 +45,7 @@ impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         use RichEditorTool::*;
 
-        form.components((Flex::new().from(ContainerSize::Xl3).schema((
+        form.components([Flex::new().from(ContainerSize::Xl3).schema((
             Group::new().schema((
                 Section::new("Details").columns(2).schema((
                     TextInput::new(Product::name).required().max_length(255),
@@ -57,12 +55,10 @@ impl halogen::ResourceHooks for ProductResource {
                         .max_length(255)
                         .regex(SLUG)
                         .unique(),
-                    //#region forms/translatable-fields/field
                     TextInput::new(Product::summary)
                         .translatable()
                         .max_length(160)
                         .column_span_full(),
-                    //#endregion forms/translatable-fields/field
                     RichEditor::new(Product::description)
                         .toolbar_buttons(&[
                             &[Bold, Italic, Link],
@@ -131,17 +127,17 @@ impl halogen::ResourceHooks for ProductResource {
                 )),
                 Section::new("Search engines")
                     .collapsible()
-                    .schema((CodeEditor::new(Product::structured_data)
+                    .schema([CodeEditor::new(Product::structured_data)
                         .label("Structured data")
                         .language(Language::Json)
-                        .helper_text("JSON-LD that the product page adds to its own."),)),
+                        .helper_text("JSON-LD that the product page adds to its own.")]),
             )),
             Group::new().without_grow().schema((
                 Section::new("Status").schema((
                     ToggleButtons::new(Product::status)
-                        .options(ProductStatus::options())
-                        .colors(ProductStatus::colors())
-                        .icons(ProductStatus::icons())
+                        .enum_options()
+                        .enum_colors()
+                        .enum_icons()
                         .default(ProductStatus::Draft)
                         .grouped()
                         .hidden_label(),
@@ -164,7 +160,7 @@ impl halogen::ResourceHooks for ProductResource {
                     //#endregion forms/relationship-select/pivot-data
                 )),
             )),
-        )),))
+        ))])
     }
 
     /// The product as the team reads it: what the store shows, what it costs the shop,
@@ -193,8 +189,8 @@ impl halogen::ResourceHooks for ProductResource {
                 .column_span_full(),
             TextEntry::new(Product::status)
                 .badge()
-                .labels(ProductStatus::options())
-                .colors(ProductStatus::colors()),
+                .enum_labels()
+                .enum_colors(),
             IconEntry::new(Product::featured)
                 .boolean()
                 .labels([(true, "On the home page"), (false, "Not featured")]),
@@ -276,20 +272,18 @@ impl halogen::ResourceHooks for ProductResource {
                     .label("Comes in")
                     .copyable()
                     .wrap(),
-                SelectColumn::new(Product::status)
-                    .options(ProductStatus::options())
-                    .sortable(),
+                SelectColumn::new(Product::status).enum_options().sortable(),
                 ToggleColumn::new(Product::featured)
                     .on_icon(Icon::Star)
                     .on_color(Color::Warning),
             ))
-            .groups((halogen::table::Group::relationship(
+            .groups([halogen::table::Group::relationship(
                 Product::category,
                 Category::name,
             )
-            .collapsible(),))
+            .collapsible()])
             .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
+                SelectFilter::new(Product::status).enum_options(),
                 SelectFilter::relationship(Product::category, Category::name)
                     .label("Category"),
                 //#region forms/translatable-fields/filter
@@ -300,9 +294,7 @@ impl halogen::ResourceHooks for ProductResource {
                 QueryFilter::new("low_stock")
                     .label("Low stock")
                     .toggle()
-                    .query_with(|query: Builder<Product>, _user: &User| {
-                        query.filter(Product::stock.lt(10))
-                    }),
+                    .scope(|query: Builder<Product>| query.filter(Product::stock.lt(10))),
             ))
     }
 

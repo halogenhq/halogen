@@ -39,7 +39,7 @@ contract-checks = []
 testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "=0.6.0" }
+halogen-macros = { path = "../halogen-macros", version = "=0.8.0-dev.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
@@ -55,7 +55,7 @@ jsonschema.workspace = true
 # rmcp's tools describe their inputs with.
 schemars.workspace = true
 percent-encoding = "2"
-# Reads the host's files for the generators: the models for `make:halogen-resource --generate`, and the places where
+# Reads the host's files for the generators: the models for `make:halogen-resource`, and the places where
 # the code they add goes.
 syn = { version = "3", features = ["full", "visit"], optional = true }
 # The byte ranges of those places, which syn's spans hold only with `span-locations`.
@@ -149,6 +149,11 @@ aide = { version = "=0.16.0-alpha.4", default-features = false }
 rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
+# Its expected errors name `halogen::Searchable` in full, as the compiler does once `search` adds a trait of that name.
+[[test]]
+name = "ui"
+required-features = ["search"]
+
 [package.metadata.docs.rs]
 features = ["laravel-rust/database-postgres"]
 

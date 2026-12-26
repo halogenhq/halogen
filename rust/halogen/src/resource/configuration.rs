@@ -35,6 +35,12 @@ use crate::schema::Icon;
 ///     }
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the configuration of a resource",
+    label = "no `impl halogen::ResourceConfiguration` for this type",
+    note = "derive `Default` for `{Self}` and add an empty `impl halogen::ResourceConfiguration` block, whose \
+            methods are optional"
+)]
 pub trait ResourceConfiguration: Default + Send + Sync + 'static {
     /// The registration's URL segment in place of the resource's, one segment in kebab case, as
     /// `archived-posts`, under its cluster's when the resource joins one.

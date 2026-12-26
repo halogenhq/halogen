@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\QueryBuilder\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\QueryOperator;
 use Halogen\Table\BooleanConstraint;
@@ -22,15 +23,7 @@ $product = new Columns(Product::class);
 $customer = new Columns(Customer::class);
 
 return [
-    'tables/filters/query-builder-1' => Table::make([TextColumn::make($order->number)])->filters([
-        // #region tables/filters/query-builder-1
-        QueryBuilder::make()->label('Rules')->constraints([
-            TextConstraint::make($order->shipping_country)->label('Ships to'),
-            SelectConstraint::enum($order->status),
-            DateConstraint::make($order->placed_at)->label('Placed'),
-        ]),
-        // #endregion tables/filters/query-builder-1
-    ]),
+    'tables/filters/query-builder-1' => (new OrderResource)->table($order),
     'tables/query-builder/text' => Table::make([TextColumn::make($customer->name)])->filters([
         QueryBuilder::make()->constraints([
             // #region tables/query-builder/text

@@ -56,6 +56,10 @@ The other parts only appear when the panel uses them. They hold the menu, the lo
 
 If an admin is using the panel as another user, `auth.impersonation` has a `stopUrl`. Offer a button that sends a `DELETE` request to it.
 
+### The data of render hooks
+
+`pageHookProps` holds the data that the server loaded for the [render hooks](renderer-contract.md#render-hooks) above the page's content, by their `propsKey`. It is missing if the panel has no such hook.
+
 ## Account pages
 
 These pages are for logging in and for confirming who the user is. Their names start with `Halogen/Auth/`:
@@ -121,6 +125,8 @@ The panel still draws the header. It uses `title`, `maxContentWidth`, `breadcrum
 
 When an AI client asks for access to the panel, the user sees `Halogen/OAuth/Authorize`. Show who asks, in `client`, and what for, in `scopes`. Also show the `server` and the `redirectUri`, so the user can check them.
 
+The client writes its own `clientUri`. Link to it only if it's at the client's `host`, which `clientSite` of `@halogenhq/core/ai-access` checks for you.
+
 The user may limit the client:
 
 - `resources` lists the resources that they may choose, and `selectedResources` the ones to start with.
@@ -163,7 +169,7 @@ Ask for these with a partial visit when you need them:
 | `navigationBadges` | The page shows, if the panel has `hasNavigationBadges`. |
 | `tenants` | The user opens the menu of tenants. |
 | `databaseNotifications` | The user opens the bell. |
-| `renderHookProps` | A [render hook](../customization/render-hooks.md) on the page has a `propsKey`. |
+| `renderHookProps` | A [render hook](../customization/render-hooks.md) with a `propsKey` shows, unless its data is in `pageHookProps`. |
 | `recordModal` | A modal that creates or edits a record opens, in a resource without pages for this. |
 | `recordNavigation` | The page of a record shows, if its URL has a `list`. |
 | `lazyEntries`, `lazyStates` | A lazy section or the rows with lazy columns come into view. |

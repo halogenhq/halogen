@@ -234,7 +234,7 @@ Why: a string carries no model, so a rule has to guess it from where the call st
 
 On 2026-12-23 the maintainer decided:
 - **`composer require halogen/halogen`.** The official plugins take the same vendor, as in `halogen/tags`. GitHub and npm stay `halogenhq`.
-- **Packagist lists it before its first release,** from `halogenhq/halogen-php`, the read-only split of `php/`. It has no tag, so a plain `composer require` finds no version.
+- **Packagist lists it** from `halogenhq/halogen-php`, the read-only split of `php/`, to which each release adds a commit and its tag (D99).
 
 Why: a package's name can't change, and Packagist protects a vendor once it has a package. Its guide [recommends](https://packagist.org/about) the same vendor and package name for a project with a name of its own. `filament/filament` and `moonshine/moonshine` do so from organizations with longer names, and the crate is `halogen`.
 
@@ -258,7 +258,7 @@ An icon is a typed lucide icon name. The contract lists the 2,169 names of a luc
 
 The renderer draws them with its framework's lucide package (AGENTS.md, standard over custom). In the React renderer:
 - **An icon that a response names** renders through lucide-react's `<Icon>` with its nodes, as a host's `custom:` icon does, in the first render and with no request.
-- **An icon that only the browser names**, such as a host's component, renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each is a chunk of its own, named by its content hash and immutable (P41 T41.6). No built-in page loads the map.
+- **An icon that only the browser names**, such as a host's component, is the component's own import from its framework's Lucide package. `Icon` keeps the place of a name without a drawing and reports it once. Lucide advises against `DynamicIcon` for general use, and its map took a chunk for each icon: 18,255 files over the three renderers' bundles in the three languages.
 - **The renderer's own icons** are lucide-react static named imports. Those that a form draws go with the primitives that every page loads, and the bundler puts the rest in one chunk, `icons`, that the panel's pages share (P74 T74.6). A guest page loads none of the rest: the login gave back 8.3 kB of Brotli when `icons` stopped coming with it, and the other pages paid 0.4 kB each for the icons that moved.
 
 A page of The Forge fetched 47 to 50 icon files before its icons were complete, after the map that names them. A sprite of every icon would be a request of 99 kB or more for the few that a page shows. A generated map of the renderer's own would be build machinery for Halogen to keep.
@@ -578,11 +578,11 @@ Why: the two halves share the tools, the screens' data and the renderer's parts,
 
 ### D8: Releases and the gate
 
-v1 is complete when the must-v1 set (D16) is done and verified: that is the gate. Its release takes the Laravel minor of the day, and Halogen's 1.0 comes with Laravel's 1.0 (D79). Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10 and 0.3.0 on 2026-12-15, then minors that each name the Laravel minor they require, and patches between them (D75, D83). Between two releases, `main` carries the next one's development version, such as `0.5.0-dev.0` (D81). Before 1.0 a minor may change the public API, with an upgrade guide for each (D36).
+v1 is complete when the must-v1 set (D16) is done and verified: that is the gate. Its release takes the Laravel minor of the day, and Halogen's 1.0 comes with Laravel's 1.0 (D79). Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10 and 0.3.0 on 2026-12-15, then minors that each name the Laravel minor they require, and patches between them (D75, D83). Once work on a minor starts, `main` carries its development version, such as `0.5.0-dev.0` (D81). Before 1.0 a minor may change the public API, with an upgrade guide for each (D36).
 
 **One product version, one release policy (D62).** The npm packages (`@halogenhq/core`, `@halogenhq/react`), the crates (`halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`) and the Go module `halogenhq.dev/halogen` carry one version and are released together, from one changelog and one upgrade guide. A release is tagged `vX.Y.Z` on the release branch's commit, which is merged into `main`. The Go module joins the release train at 0.5.0, as the maintainer decided on 2026-12-17: that release tags `go/v0.5.0` on the commit of `v0.5.0`, since Go requires a module in a subdirectory to prefix its tags with it, and every product release from then on tags Go with the same number. The Go edition then has what Rust's release of that version has. Until then the module is untagged and used by pseudo-version, so no Go version promises an API that Go hasn't reached. A major version of 2 or more changes the Go module's path: Go requires a major version suffix from 2 on, so Halogen 2.0's module is `halogenhq.dev/halogen/v2` and every Go host's imports change with it, while the npm packages and the crates only bump their number; a `go/v2.0.0` tag on a path without `/v2` would make the module unusable. A tag is cut only on green CI and never moved, because Go's module proxy keeps what it fetched; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`. Each release has a GitHub release whose notes are its changelog section; a version with a preview identifier (`-alpha.1`, `-rc.1`) is marked as a prerelease. `v0.1.0` marks the merge of PR #57. The schema version `v` is a separate integer that changes only with an incompatible wire change (D31). The roadmap's README lists the releases and what the next one needs.
 
-**The tool: Craft (P69 T69.11, 2026-12-11).** `.craft.yml` and `.github/workflows/release.yml` release Halogen with Craft 3.17. The maintainer runs the workflow's `prepare` stage with a version once `CHANGELOG.md`'s section for it, which Changie writes (D86), is on `main`: `craft prepare` checks the section (the `simple` changelog policy), writes the version into the three npm packages, their dependencies on each other and the lock file, the Cargo workspace's `workspace.package.version`, the crates' requirements on each other and `Cargo.lock` (its pre-release command, through `npm version`, `npm pkg set` and cargo-edit's `cargo set-version`), commits it on `release/X.Y.Z` and pushes the branch, whose CI is the night's round (D97). The `publish` stage, dispatched from `main` in the `release` environment, has Cargo publish each crate that crates.io doesn't have yet, then runs `craft publish`, once that commit's `ci`, `pack` and `module` checks have passed (D73), publishes the npm packages by trusted publishing, tags the commit, writes the GitHub release, merges the branch into `main` and writes the next patch's development version there with the same pre-release command (`postReleaseBump`, D81). The Go module joins by configuration: a second `github` target with `tagPrefix: go/v` and `tagOnly: true`, the last in the same `craft publish`, gated by the same checks and by one of the module as the Go proxy will serve it (P70 T70.44).
+**The tool: Craft (P69 T69.11, 2026-12-11).** `.craft.yml` and `.github/workflows/release.yml` release Halogen with Craft 3.17. The maintainer runs the workflow's `prepare` stage with a version once `CHANGELOG.md`'s section for it, which Changie writes (D86), is on `main`: `craft prepare` checks the section (the `simple` changelog policy), writes the version into the three npm packages, their dependencies on each other and the lock file, the Cargo workspace's `workspace.package.version`, the crates' requirements on each other and `Cargo.lock` (its pre-release command, through `npm version`, `npm pkg set` and cargo-edit's `cargo set-version`), commits it on `release/X.Y.Z` and pushes the branch, whose CI is the night's round (D97). The `publish` stage, dispatched from `main` in the `release` environment, has Cargo publish each crate that crates.io doesn't have yet, then runs `craft publish`, once that commit's `ci`, `pack` and `module` checks have passed (D73), publishes the npm packages by trusted publishing, tags the commit, writes the GitHub release and merges the branch into `main`. The Go module joins by configuration: a second `github` target with `tagPrefix: go/v` and `tagOnly: true`, the last in the same `craft publish`, gated by the same checks and by one of the module as the Go proxy will serve it (P70 T70.44).
 
 The two tools were tried against the real repository on 2026-12-11, on the criteria the task set:
 
@@ -772,15 +772,19 @@ Amends:
 
 ### D97: CI is three workflows of tests, decided by paths
 
-On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove.
-- **`ci.yml`** holds the jobs of a pull request, of a push to `main` and of a push to a line such as `release/0.6`. Changed paths decide them on a pull request and on `main`. On `main` they count from its last green run, not from the push: a push that replaces a waiting one tests both, and an area that failed stays in the runs until it passes. A line runs them all.
-- **`nightly.yml`** calls `ci.yml` and adds what a release waits for: the other engines, the frameworks' oldest and latest versions, the browser suite against every Forge with WebKit and the trace, the first installs, the packages and a generated plugin. It runs each night on `main`, by hand on any branch, and on a push to `release/X.Y.Z`. Its last job is named `ci` too, so a release reads one check whichever workflows its line has. The frameworks' `0.x` run each night outside that check.
-- **`browser.yml`** is the suite that both call, with a matrix of languages, renderers and shards. A pull request that changes what the Rust Forge gives the browser starts it by itself, against that Forge, in three shards. It runs on the runner, where installing the browsers takes less than pulling Playwright's image.
+On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove. On 2026-12-26 the night was split into what a release waits for and a report.
+- **`ci.yml`** holds the jobs of a pull request, of a push to `main` and of a push to a line such as `release/0.6`. Changed paths decide them on a pull request and on `main`. On `main` they count from its last green run, not from the push: a push that replaces a waiting one tests both, and an area that failed stays in the runs until it passes. A line runs them all but the browser suite.
+- **`nightly.yml`** runs each night on `main`, by hand on any branch, and on a push to `release/X.Y.Z`. It has two parts:
+  - **What a release waits for:** `ci.yml`'s jobs, the other engines, the frameworks' oldest and latest versions, the browser suite in Chromium against every Forge with the trace, the first installs, the packages and a generated plugin. The last job joins them. It is named `ci` too, so a release reads one check whichever workflows its line has.
+  - **A report,** which that job leaves out: WebKit, the frameworks' `0.x` and the links on the web. WebKit joins the first part once it passes three nights in a row, since its failures were real faults that Safari's users meet.
+- **`browser.yml`** is the suite that both call, in one browser, with a matrix of languages, renderers and shards. It runs on the runner, where installing the browsers takes less than pulling Playwright's image.
+- **The browser suite on a pull request** runs against the Rust Forge, in Chromium. Changed paths pick its renderers: a renderer's package runs that one, core, the contract and the suite itself run all three, and a backend or The Forge runs React. A push to `main` doesn't run it, and the night covers what two merges break together.
+- **The layout's walk is a test for each page,** which names the page that fails and lets the shards share the pages out. One test of the whole panel had a limit of 30 minutes, and a page that hung took it all.
 - **PostgreSQL on a pull request,** in every language. SQLite ran the same suites a second time, so the night has it with the other engines, and the race detector with it.
 - **The database images come from Docker Hub,** whose limit GitHub's docs exempt hosted runners from for public images.
 - **No bench in CI.** The benchmarks stay in the Forges, whose READMEs give their commands.
 
-Why: over 300 runs, 58 of the 164 on pull requests did nothing and 51 were cancelled, many by the `labeled` event, and each pull request listed 34 skipped jobs, from the input that switched each language's jobs. A pull request with the browser suite took 311 machine minutes and 83 of wall time, much of it waiting for one of 20 runners. A push to `release/0.6` ran a release's whole round, which `release/X.Y.Z` then ran again. The Go cache alone held 4.7 GB of the repository's 10. Filament, Laravel, Inertia, Vite, axum and SQLx have none of the mirror, the self-made issue, the event for a closed pull request or the switched jobs.
+Why: over 300 runs, 58 of the 164 on pull requests did nothing and 51 were cancelled, many by the `labeled` event, and each pull request listed 34 skipped jobs, from the input that switched each language's jobs. A pull request with the browser suite took 311 machine minutes and 83 of wall time, much of it waiting for one of 20 runners, and its nine browser jobs ran again on `main` after the merge. A push to `release/0.6` ran a release's whole round, which `release/X.Y.Z` then ran again. The Go cache alone held 4.7 GB of the repository's 10. One check for all of the night never passed, so releases went out without it. Filament, Laravel, Inertia, Vite, axum and SQLx have none of the mirror, the self-made issue, the event for a closed pull request or the switched jobs.
 
 Amends:
 - **D72:** the browser suite starts by the paths that a pull request changes, with no label.
@@ -812,7 +816,7 @@ Why: each slow path has one root cause in how Halogen declares its data, cuts it
 ### D75: Each Halogen minor names the Laravel minor it requires
 
 The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
-- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 on Laravel 0.5. Halogen's number doesn't follow Laravel's.
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 and 0.7 on Laravel 0.5 (D98). Halogen's number doesn't follow Laravel's.
 - **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
@@ -844,20 +848,19 @@ On 2026-12-16 the maintainer decided that Halogen builds on the newest stable re
 - A release is a week old before it is taken, as a guard against a compromised one. Laravel's own are taken at once.
 - `rust-version` stays Laravel's own minimum, and a host's database may be any release that its vendor supports (D41).
 
-### D81: Between two releases, `main` is the next one's development version
+### D81: While a minor is in work, `main` is its development version
 
 On 2026-12-17, so that the official plugins (P66) build on what `main` holds before 0.5.0, the maintainer's lane decided:
-- **`main` carries the next release's version with `-dev.0`,** in the crates and the npm packages: `0.5.0-dev.0` until 0.5.0. Craft's `postReleaseBump: patch` writes the next patch's, `0.5.1-dev.0`, when a release merges into `main`, since the next release from `main` is a patch (D75), and the commit that moves `main` to a new Laravel minor writes `0.6.0-dev.0`. The Go module has no version in a file: a commit of `main` is a pseudo-version, `v0.0.0-…` before its first tag and above the last tag after it.
-- **A plugin on `main` requires that version** (`halogen = "0.5.0-dev.0"`), which crates.io never has, and patches Halogen's crates from git, pinned to a commit with `rev`, with its `Cargo.lock` committed, so that every build and CI run builds the commit that its tests passed on. In Go it requires that commit's pseudo-version. `make:halogen-plugin` and `make:halogen-theme` write the patch from the commit that the application's lock holds.
+- **`main` carries the next minor's version with `-dev.0`** from the commit that starts that minor, such as the one that moves `main` to a new Laravel minor: `0.5.0-dev.0` until 0.5.0. Until that commit it keeps the last release's version. The official plugins take it with the workspace (D99). The Go module has no version in a file: a commit of `main` is a pseudo-version, `v0.0.0-…` before its first tag and above the last tag after it.
+- **Another repository's plugin on `main` requires that version** (`halogen = "0.5.0-dev.0"`), which crates.io never has, and patches Halogen's crates from git, pinned to a commit with `rev`, with its `Cargo.lock` committed, so that every build and CI run builds the commit that its tests passed on. In Go it requires that commit's pseudo-version. `make:halogen-plugin` and `make:halogen-theme` write the patch from the commit that the application's lock holds.
 - **What needs crates.io waits for the release.** A package and a dependency leave `[patch]` out, so a plugin's `package` and `semver` jobs and the directory's Rust compatibility check skip while its manifest patches crates.io, and its release refuses a patched manifest. Once the release is out, the plugin requires it and drops the patch.
 
 Why:
 - **An honest version.** A crate built from `main` that says `0.4.1` tells `halogen:doctor`, an advisory and Cargo that it is a release it isn't, and Cargo would take crates.io's 0.4.1 for it once a patch goes. SemVer's pre-release says that the version may not satisfy its release's promises.
 - **Cargo's own rules.** A requirement matches a pre-release only when it names one, and one that names `0.5.0-dev.0` moves on to `0.5.0` and later 0.5 releases, so a plugin's requirement survives the release ([Specifying dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#pre-releases)). `cargo package` removes `[patch]` and builds the archive alone ([cargo package](https://doc.rust-lang.org/cargo/commands/cargo-package.html)), so its checks can't pass before the release, and skipping them is the truth rather than a red build that hides real failures.
-- **Craft does it.** `postReleaseBump` is Craft's documented development version, `-dev.0` by default, which sorts between a release and the next one.
 
 Amends:
-- **D8:** `main` carries the next release's development version between releases, and `craft publish` writes it.
+- **D8:** `main` carries the next minor's development version once that minor starts.
 
 ### D34: Open-core boundary
 
@@ -1071,6 +1074,8 @@ Amends:
 
 ### D91: Halogen 0.7 on Laravel 1.0, and 1.0 after outside use
 
+Its first point is replaced by [D98](#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte).
+
 On 2026-12-22 the maintainer decided:
 - **Halogen 0.7.0 is the release on Laravel 1.0.** It ships as soon as Laravel tags 1.0. If more Laravel minors come first, each takes a Halogen minor (D83), and the number moves.
 - **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
@@ -1079,6 +1084,64 @@ On 2026-12-22 the maintainer decided:
 Why: Laravel targets its stable release for January 2027, before Halogen has users who could show that its API holds. Reviewers name haste as their first doubt, and a 1.0 on the same day would confirm it. A host on Laravel 1.0 still needs a Halogen at once, which a 0.x can give.
 
 Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order for PHP, which had no date.
+
+### D98: Halogen 0.7.0 ships on Laravel 0.5 with PHP, Vue and Svelte
+
+On 2026-12-25 the maintainer decided:
+- **Halogen 0.7.0 runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later 13 releases.** It is the first release for Laravel PHP and the first with the Vue and Svelte renderers.
+- **Laravel 1.0 goes to the next minor,** 0.8.0, as soon as Laravel tags it.
+- **A Halogen minor names one major of Laravel PHP,** with the oldest minor it runs on, since a minor of Laravel PHP doesn't break a host.
+
+Why: the PHP package and both renderers are written, and Laravel 1.0 has a target and no tag. Waiting would hold finished work for a date that Halogen doesn't set.
+
+Amends D91's first point, and D75: a Laravel minor still starts a Halogen minor, and a Halogen minor may also stay on the Laravel of the one before it.
+
+### D99: The official plugins live in Halogen's repository, at its version
+
+On 2026-12-26, after two reviews of how Halogen is built and run, the maintainer decided:
+- **`plugins/<name>` holds each of the eight,** with its history, and their tests run with Halogen's in one pull request. A change to a builder goes in with the change that a plugin needs.
+- **They have Halogen's version,** from the release after 0.7.0, whose plugins are 0.3.0. One changelog says what changes.
+- **No address changes.** The crates' names, `halogen/<name>` on Packagist, `github.com/halogenhq/halogen-<name>/go` and its `go/vX.Y.Z` tags stay. `halogenhq/halogen-<name>` is a read-only copy.
+- **Each ecosystem's own means join them.** The crates are members of the workspace in `rust/`, whose `path` and `version` requirement Cargo publishes as the version. A plugin's `go.mod` replaces Halogen with the directory, which only the main module's build reads. Composer's path repositories are in `plugins/composer.json`, the project that tests the eight, so that each package's own `composer.json` holds what a host reads. The elements are npm workspaces.
+- **A release adds one commit to each split,** the files of the directory at the tag, on the split's `main`, and pushes it with its tags at once. `php/` goes the same way.
+
+Why one repository: a Halogen minor broke `main` until eight repositories had released, since The Forge took the plugins from crates.io, and each repository had six workflows, a lint configuration and a Dependabot file of its own. Filament, Laravel and OpenTelemetry Go keep their packages in one repository and serve them from splits or from tags with the directory's name.
+
+Why a commit for each release, measured on 2026-12-26 on this repository's 14,487 commits:
+
+| Way | One split | What it does here |
+|---|---|---|
+| `git subtree split` right after `git subtree add` | 5 s | Continues the plugin's history |
+| The same, once a branch cut before the plugins has merged | Unfinished after 6 minutes | Walks the history that it leaves out one commit at a time |
+| `git subtree split --ignore-joins --onto=<main>` | 263 s on a busy laptop | Continues the plugin's history |
+| `git subtree split --prefix=php` | 42 s in 0.7.0's release | Takes in each plugin's own `php/` too, through the history that `git subtree add` joined, and would push it to `halogen-php` |
+| splitsh-lite, Laravel's binary | 1 s for a plugin, 6 s for `php/` | Ignores what `git subtree add` joined, so a plugin's split starts anew and can't follow its `main`. Its version 2 has no binaries |
+| `git commit-tree` at the release, as Filament's split does | 2 s for all nine | Follows `main` in every case, with a commit for each release |
+
+The history of a line stays in this repository, which the split's commit names.
+
+Amends:
+- **D8:** one version covers the plugins. `go/vX.Y.Z` is also a tag of each plugin's split.
+- **D32 and D61:** an official plugin is still a package per language, developed here. Another author's plugin keeps a repository of its own, as `make:halogen-plugin` writes it.
+- **D81:** the official plugins take `main`'s development version with the workspace, and patch nothing from git.
+- **D97:** the plugins' jobs are steps of each language's, picked by the paths under `plugins/`, and `nightly.yml` runs them on the other engines.
+
+### D100: 0.8.0 takes the breaking changes that a review of every language found
+
+On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 1.0:
+- **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records. The compiler checks both. A string checked nothing.
+- **A function that narrows a query has two forms** in Rust and Go. `scope` and `Scope` take the query alone, so a model's scope fits as it is. `query_with` and `QueryFunc` also take the user, and Go's returns an error. A builder that has both applies both, since a narrowing must not go missing. PHP's `queryUsing` takes the parameters that the closure names.
+- **A Rust action names its model and its user,** and not a resource, so every resource of the model may use it.
+- **A PHP action's `handle` declares its own types,** which the panel checks at boot, and a field takes Laravel's rules as one list.
+- **PHP attributes hold fixed facts only,** such as `#[Navigation]` and `#[Slug]`. What depends on the request or the user stays a method.
+- **Host components read `props` everywhere,** and a component imports its own icons.
+- **A list is asked for by `tab` or `lens`,** in place of `read`, which held either.
+
+Not taken: one closure for a resource's form and table in Go, since named functions do the same without a second way to write it.
+
+Why together: each change alone is small, and each release that breaks a host costs its author an evening.
+
+It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halogen-components`.
 
 ## Frontend and tooling
 
@@ -1169,7 +1232,7 @@ D96 replaces the look that this entry kept, how loud a control is, the backdrop 
 On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
 
 - **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row.
-- **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 20rem. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 24rem, which fills a column of two. A page that is only that form takes its width too, header included, and stands in the middle. `max_width` still wins, and sections of repeaters or editors fill the page.
 - **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
 - **A locked field** has a hairline and no fill, and a dashed edge means a drop target alone.
 - **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Admin\CustomerResource;
+use App\Admin\OrderResource;
+use App\Admin\ProductResource;
 use App\Enums\Role;
 use App\Listeners\ReportLockout;
 use App\Models\Product;
@@ -11,7 +14,9 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads;
 use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -51,10 +56,33 @@ it('keeps the revenue, and sends the overview with the page', function () {
         ->and($page->prop('dashboard.widgets'))->toHaveCount(3);
 });
 
+it('works with models that load no relation by themselves', function () {
+    /** @var TestCase $this */
+    ServesPanel::signIn(Role::Admin);
+    Model::shouldBeStrict();
+
+    try {
+        foreach ([CustomerResource::class, OrderResource::class, ProductResource::class] as $resource) {
+            $pages = $this->panel()->resource($resource);
+            $record = app($resource)->model()::query()->firstOrFail();
+            expect($pages->index()->prop('records.data'))->not->toBeEmpty()
+                ->and($pages->edit($record)->prop('record'))->not->toBeEmpty();
+        }
+    } finally {
+        Model::shouldBeStrict(false);
+    }
+});
+
 it('holds a session longer, and waits for it less', function () {
-    $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->sessionLock;
+    $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->security->sessionLock;
 
     expect([$lock?->seconds, $lock?->wait])->toBe([30, 5]);
+});
+
+it('reads from the primary for ten seconds after a write', function () {
+    $panel = (new Production\Replicas\AdminPanelProvider(app()))->panel()->definition();
+
+    expect($panel->serving->middleware)->toBe([PreventStaleDatabaseReads::class.':10']);
 });
 
 it('opens the panel on a host of its own', function () {
@@ -85,7 +113,7 @@ it('keeps the files of the panel where the samples say', function () {
 });
 
 it('schedules the cleanup', function () {
-    require dirname(__DIR__).'/docs/routes/console.php';
+    require dirname(__DIR__).'/docs/routes/commands.php';
 
     $commands = array_map(fn (Event $event): string => Str::afterLast((string) $event->command, ' '), app(Schedule::class)->events());
     expect($commands)->toContain('halogen:prune', 'queue:prune-batches');

@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/build-a-plugin/reference-14
             ->routes(fn (Router $router) => $router->get('stock-alerts/status', fn (): string => 'ok'));
         // #endregion extending/build-a-plugin/reference-14

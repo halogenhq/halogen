@@ -7,6 +7,7 @@ namespace Docs\Tutorial\Catalog;
 // #region getting-started/tutorial/products-9
 use App\Enums\ProductStatus;
 use App\Models\Product;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
@@ -29,27 +30,11 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Product> */
+#[Navigation(icon: Icon::Package, group: 'Catalog', sort: 1)]
 class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     // The letters and numbers of any alphabet, with single hyphens between them.
     private const string SLUG = '^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$';
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Package;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Catalog';
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
-    }
 
     public function recordTitle(Columns $product): Column
     {
@@ -124,9 +109,8 @@ class ProductResource extends Resource
             TextColumn::relationship($product->category->name)->label('Category'),
             TextColumn::make($product->price)->money('USD')->sortable(),
             TextColumn::make($product->stock)->numeric(0)->sortable(),
-            TextColumn::make($product->status)
+            TextColumn::enum($product->status)
                 ->badge()
-                ->labels(ProductStatus::labels())
                 ->colors(ProductStatus::colors())
                 ->sortable(),
         ])->filters([

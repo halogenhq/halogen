@@ -53,7 +53,7 @@ func (r *Resource[M, U]) RelationURLIn[R any](ctx context.Context, panel *Panel[
 
 func (r *resource) relationURL(view string, manager *relationManager) (string, error) {
 	// The manager may be built for this call alone, so its name comes from its field rather than from its boot.
-	probe := bind.ProbeOf(manager.owner.New())
+	probe := bind.ProbeOfNew(manager.owner.New())
 	relation, err := probe.Relation(manager.relation(probe.Value()))
 	if err != nil {
 		return "", err
@@ -110,6 +110,9 @@ func (pg *resourcePages) relatedPage(r *web.Request, manager *relationManager, k
 	}
 	owner, err := wire.Record(mp.owner)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.panel.enterRecord(r, schema.PageComponentResourcesRelated, pg.resource, mp.owner); err != nil {
 		return web.Fail(err)
 	}
 	page := pages.ResourcesRelated{

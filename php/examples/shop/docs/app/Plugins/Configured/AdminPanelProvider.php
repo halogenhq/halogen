@@ -17,7 +17,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/build-a-plugin/4
             ->plugins([StockAlerts::make()->renderHook(RenderHook::SidebarNavStart)]);
         // #endregion extending/build-a-plugin/4

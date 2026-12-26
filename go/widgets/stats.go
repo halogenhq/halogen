@@ -100,7 +100,7 @@ type Stat struct {
 	problems    []error
 }
 
-// NewStat returns the stat labelled label,, whose value is a number or a
+// NewStat returns the stat labelled label, whose value is a number or a
 // Formatted value, which the browser writes in the user's locale and a moment
 // in their time zone, or a text, shown as it is.
 func NewStat[V Number | ~string | Formatted, T i18n.Words](label T, value V) *Stat {

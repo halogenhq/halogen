@@ -210,15 +210,15 @@ func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.P
 	}
 }
 
-// AssertRenderHookProps reloads the page that response holds for its
-// renderHookProps, as the page asks for them once a hook whose props each
-// visit computes shows, checks the props of the hook that renders component
-// against schema, its <name>.schema.json, and returns them. It fails when
+// AssertRenderHookProps reloads the page that response holds for the props
+// of its hooks that each visit computes, checks those of the hook that
+// renders component against described, its <name>.schema.json, and returns them. It fails when
 // the page renders no such hook, or one whose props are set once, which
 // AssertCustomProps checks.
-func AssertRenderHookProps(t testing.TB, response *webtest.Response, component string, schema []byte) any {
+func AssertRenderHookProps(t testing.TB, response *webtest.Response, component string, described []byte) any {
 	t.Helper()
 	var key string
+	prop := "renderHookProps"
 	for _, hook := range response.Prop[[]map[string]any]("panel.renderHooks") {
 		if hook["component"] != component {
 			continue
@@ -228,16 +228,19 @@ func AssertRenderHookProps(t testing.TB, response *webtest.Response, component s
 			t.Fatalf("the page's %s render hook has its props set once: check them with AssertCustomProps", component)
 		}
 		key = computed
+		if place, _ := hook["hook"].(string); schema.RenderHook(place).IsAboveContent() {
+			prop = "pageHookProps"
+		}
 	}
 	if key == "" {
 		t.Fatalf("the page renders no %s render hook", component)
 	}
-	loaded := response.ReloadOnly("renderHookProps")
-	props, ok := loaded.Prop[map[string]any]("renderHookProps")[key]
+	loaded := response.ReloadOnly(prop)
+	props, ok := loaded.Prop[map[string]any](prop)[key]
 	if !ok {
-		t.Fatalf("the page's renderHookProps hold nothing of %s, under %s", component, key)
+		t.Fatalf("the page's %s hold nothing of %s, under %s", prop, component, key)
 	}
-	if problems := violations(compileProps(t, component, schema), props, component); len(problems) > 0 {
+	if problems := violations(compileProps(t, component, described), props, component); len(problems) > 0 {
 		t.Fatalf("the computed props of %s aren't what its schema describes:\n%s", component, strings.Join(problems, "\n"))
 	}
 

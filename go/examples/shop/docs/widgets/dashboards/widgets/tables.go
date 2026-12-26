@@ -25,7 +25,7 @@ func LargeOrders() *widgets.TableWidget[models.Order] {
 	//#region widgets/dashboards/table-widgets-3
 	// The large orders, which the team checks before they ship.
 	return widgets.NewTableWidget[models.Order]().
-		QueryFunc(func(orders *model.Builder[models.Order]) *model.Builder[models.Order] {
+		Scope(func(orders *model.Builder[models.Order]) *model.Builder[models.Order] {
 			return orders.WhereGe("total", numeric.FromInt(500))
 		})
 	//#endregion widgets/dashboards/table-widgets-3

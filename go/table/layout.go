@@ -13,7 +13,7 @@ type LayoutComponent interface {
 	layoutComponent()
 }
 
-func (c *column[C]) layoutComponent() {}
+func (c *column[Self]) layoutComponent() {}
 
 // Split sets its parts side by side, as a venue's photo beside its name and
 // city, once the card is as wide as From sets, and one above the other below
@@ -104,7 +104,7 @@ type ColumnGroup struct {
 	wrapHeader bool
 }
 
-// NewColumnGroup returns a group of columns headed by label,.
+// NewColumnGroup returns a group of columns headed by label.
 func NewColumnGroup[T i18n.Words](label T, columns ...Column) *ColumnGroup {
 	words, key := messages.WordsOf(label)
 

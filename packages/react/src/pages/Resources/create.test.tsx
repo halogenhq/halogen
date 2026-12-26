@@ -14,7 +14,13 @@ describe('Create', () => {
                 locale: 'vi',
                 catalogUrl: catalogOf({ 'resources.pages.create.title': 'Tạo :label' }),
             },
-            resource: { modelLabel: 'bài viết', navigationLabel: 'Bài của tôi', slug: 'drafts', breadcrumbs: [] },
+            resource: {
+                modelLabel: 'bài viết',
+                navigationLabel: 'Bài của tôi',
+                slug: 'drafts',
+                breadcrumbs: [],
+                form: { components: [] },
+            },
             headerActions: [],
             actionStates: {},
         } as unknown as LayoutArgs & SharedProps;

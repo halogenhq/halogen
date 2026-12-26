@@ -13,10 +13,10 @@ import (
 	"halogenhq.dev/halogen/internal/rows"
 )
 
-type builtin[T any] struct {
+type builtin[Self any] struct {
 	actionBinding
-	trigger[T]
-	modal[T]
+	trigger[Self]
+	modal[Self]
 
 	kind    bind.Builtin
 	inModal bool
@@ -24,13 +24,13 @@ type builtin[T any] struct {
 
 // InModal opens the record in a modal over the list, rather than going to
 // its page.
-func (b *builtin[T]) InModal() T {
+func (b *builtin[Self]) InModal() Self {
 	b.inModal = true
 
 	return b.trigger.self
 }
 
-func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
+func (b *builtin[Self]) bind(kind bind.ActionKind) *bind.Action {
 	action := bind.NewBuiltinAction(b.kind, kind)
 	if b.label != "" {
 		action.LabelKey = ""
@@ -43,8 +43,8 @@ func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 	return action
 }
 
-type visibility[T any] struct {
-	self  T
+type visibility[Self any] struct {
+	self  Self
 	check bind.RecordCheck
 }
 
@@ -58,13 +58,13 @@ type visibility[T any] struct {
 //
 // A resource's edit and View pages open for the users whom its policy
 // allows, whether or not Edit and View show on the record.
-func (v *visibility[T]) VisibleFunc[M any](visible func(record *M) bool) T {
+func (v *visibility[Self]) VisibleFunc[M any](visible func(record *M) bool) Self {
 	v.check = bind.NewRecordCheck(visible)
 
 	return v.self
 }
 
-func (v *visibility[T]) shown(action *bind.Action, target bind.ActionTarget) (bind.ActionItem, error) {
+func (v *visibility[Self]) shown(action *bind.Action, target bind.ActionTarget) (bind.ActionItem, error) {
 	if err := v.check.ShowOn(action, target); err != nil {
 		return bind.ActionItem{}, err
 	}
@@ -86,7 +86,7 @@ type EditAction struct {
 // NewEditAction returns the built-in Edit.
 func NewEditAction() *EditAction {
 	a := &EditAction{builtin: builtin[*EditAction]{kind: bind.BuiltinEdit}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -147,7 +147,7 @@ type ViewAction struct {
 // NewViewAction returns the built-in View.
 func NewViewAction() *ViewAction {
 	a := &ViewAction{builtin: builtin[*ViewAction]{kind: bind.BuiltinView}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -171,7 +171,7 @@ type DeleteAction struct {
 // NewDeleteAction returns the built-in Delete.
 func NewDeleteAction() *DeleteAction {
 	a := &DeleteAction{builtin: builtin[*DeleteAction]{kind: bind.BuiltinDelete}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -217,7 +217,7 @@ type DeleteBulkAction struct {
 // NewDeleteBulkAction returns the built-in bulk Delete.
 func NewDeleteBulkAction() *DeleteBulkAction {
 	a := &DeleteBulkAction{builtin: builtin[*DeleteBulkAction]{kind: bind.BuiltinDelete}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -235,7 +235,7 @@ type RestoreAction struct {
 // NewRestoreAction returns the built-in record action.
 func NewRestoreAction() *RestoreAction {
 	a := &RestoreAction{builtin: builtin[*RestoreAction]{kind: bind.BuiltinRestore}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 	return a
 }
 
@@ -252,7 +252,7 @@ type RestoreBulkAction struct {
 // NewRestoreBulkAction returns the built-in bulk action.
 func NewRestoreBulkAction() *RestoreBulkAction {
 	a := &RestoreBulkAction{builtin: builtin[*RestoreBulkAction]{kind: bind.BuiltinRestore}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 	return a
 }
 
@@ -269,7 +269,7 @@ type ForceDeleteAction struct {
 // NewForceDeleteAction returns the built-in record action.
 func NewForceDeleteAction() *ForceDeleteAction {
 	a := &ForceDeleteAction{builtin: builtin[*ForceDeleteAction]{kind: bind.BuiltinForceDelete}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 	return a
 }
 
@@ -286,7 +286,7 @@ type ForceDeleteBulkAction struct {
 // NewForceDeleteBulkAction returns the built-in bulk action.
 func NewForceDeleteBulkAction() *ForceDeleteBulkAction {
 	a := &ForceDeleteBulkAction{builtin: builtin[*ForceDeleteBulkAction]{kind: bind.BuiltinForceDelete}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 	return a
 }
 
@@ -326,7 +326,7 @@ type ReplicateAction struct {
 // NewReplicateAction returns the built-in Replicate.
 func NewReplicateAction() *ReplicateAction {
 	a := &ReplicateAction{builtin: builtin[*ReplicateAction]{kind: bind.BuiltinReplicate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

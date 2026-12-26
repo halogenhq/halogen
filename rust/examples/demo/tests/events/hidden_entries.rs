@@ -95,7 +95,9 @@ fn rename() -> impl IntoComponents<dyn FormComponent<RenameInput>> {
 #[derive(Action)]
 struct Rename;
 
-impl Action<BriefingResource> for Rename {
+impl Action for Rename {
+    type Model = Meetup;
+    type User = User;
     type Input = RenameInput;
 
     fn definition(definition: ActionDefinition<Meetup, RenameInput>) -> ActionDefinition<Meetup, RenameInput> {

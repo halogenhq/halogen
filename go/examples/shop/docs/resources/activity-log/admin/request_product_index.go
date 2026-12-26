@@ -5,7 +5,11 @@ import (
 	"context"
 	"strconv"
 
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
+
+	"shop/models"
 )
 
 // RequestProductIndex records that the storefront's search index needs a
@@ -18,12 +22,18 @@ type RequestProductIndex struct {
 // Handle writes the job's own entry, since it runs outside the panel's
 // requests.
 func (j RequestProductIndex) Handle(ctx context.Context) error {
+	product, err := model.Find[models.Product](ctx, j.ProductID)
+	if err != nil {
+		return err
+	}
+
 	return ActivityLog.Record(ctx, halogen.Activity{
-		Actor:     j.Actor,
-		Panel:     "/admin",
-		Resource:  "products",
-		RecordKey: strconv.FormatInt(j.ProductID, 10),
-		Event:     "index_requested",
+		Actor:       j.Actor,
+		Panel:       "/admin",
+		Resource:    "products",
+		RecordKey:   strconv.FormatInt(product.ID, 10),
+		RecordTitle: product.Name,
+		Event:       "index_requested",
 	})
 }
 

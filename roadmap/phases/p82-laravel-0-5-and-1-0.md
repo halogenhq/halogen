@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Source:** Laravel 0.5.0's changelogs and upgrade guides, `roadmap/research/roadmap-2026-12-22.md`
-- **Milestone:** 0.6.0, then 0.7.0
+- **Milestone:** 0.6.0, then 0.8.0 (D98)
 - **Depends on:** #1042 for T82.1 and what follows
 - **Goal:** each Laravel release has a Halogen that runs on it within days, and Halogen drops what Laravel gives.
 
@@ -19,11 +19,11 @@
 | T82.7 | **The 0.6 upgrade guide as one account,** in the order in which a reader meets each change. | `docs/prologue/upgrade/0-6.md` | done |
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | done: 0.6.0 and a 0.2.0 of each plugin shipped on 2026-12-23 |
 | T82.9 | **What Laravel merges next:** API resources and OpenAPI (rust#1267), MCP (rust#1142), and two-factor with password confirmation (rust#1472). Each replaces Halogen's own only where it covers what a host uses. | the API, `ai`, accounts | todo: the three are open on 2026-12-24. Laravel's `0.x` has access tokens (rust#1435, go#867), which don't replace Halogen's: they have no panel, resource, tenant or OAuth |
-| T82.10 | **0.7.0 on Laravel 1.0,** in Rust and Go, with the plugins. See the order below. | both implementations | in progress: the port is written on a branch against Laravel's `0.x`. It lands after the panel (D96), and the release waits for Laravel's tag |
+| T82.10 | **0.8.0 on Laravel 1.0,** in Rust and Go, with the plugins. See the order below. | both implementations | in progress: the port is written on a branch against Laravel's `0.x`. It lands after the panel (D96), and the release waits for Laravel's tag |
 
 **T82.10's order.**
 1. The eight `spatie-laravel-*` crates. A Rust application has one `laravel-rust`, so Halogen's plugins can't resolve until these crates run on 1.0.
-2. Halogen 0.7.0, in Rust and Go on one commit.
-3. Halogen's eight plugins, on 0.7.0.
+2. Halogen 0.8.0, on one commit.
+3. Halogen's eight plugins, on 0.8.0.
 
 A Go module isn't held in this way, so the first step is Rust's alone.

@@ -35,7 +35,7 @@ final class StartSession extends Middleware
      */
     public function handle($request, Closure $next): mixed
     {
-        $lock = app(PanelDefinition::class)->sessionLock;
+        $lock = app(PanelDefinition::class)->security->sessionLock;
         $route = $request->route();
         // The `cookie` driver keeps the session in the browser, where no lock helps.
         $isLocked = $lock !== null && ! SessionUse::isReadOnly($request) && $this->manager->getDefaultDriver() !== 'cookie';

@@ -26,6 +26,9 @@ import (
 // it out of the session.
 const saveSessionHeader = "X-Halogen-Save-Session"
 
+// Where the framework's PreventStaleDatabaseReads keeps the time of a write.
+const databaseWrittenAt = "_laravel_database_written_at"
+
 type writeKey struct{}
 
 // Write marks a request that writes the session and runs it through Lock,
@@ -169,7 +172,11 @@ func Loaded(r *web.Request, next web.Next) *web.Response {
 	s.AgeFlash()
 	before := contents(s)
 	response := next(r)
-	written := changes(before, contents(s))
+	after := contents(s)
+	// The mark of a panel's own PreventStaleDatabaseReads, which a request that only reads doesn't leave.
+	delete(before, databaseWrittenAt)
+	delete(after, databaseWrittenAt)
+	written := changes(before, after)
 	if len(written) == 0 {
 		return response
 	}

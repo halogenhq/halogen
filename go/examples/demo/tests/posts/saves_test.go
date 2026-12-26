@@ -223,7 +223,7 @@ func desk() *halogen.Panel[models.User] {
 						return auth.User[models.User](ctx).ID, nil
 					}),
 					form.NewTextInput(&p.Title).Required(),
-					form.NewBelongsToManySelect(&p.Tags, "name"),
+					form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 				)
 			}).
 			Table(func(p *models.Post) *table.Table {

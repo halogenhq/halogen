@@ -1,6 +1,7 @@
 import type { SharedProps } from './contract.gen';
 import { isObject } from './json';
 import type { IconNode } from './registry';
+import { reportFailure } from './report-failure';
 
 // The drawings that the responses carried, by icon: a lucide icon's name or an icon set's `custom:` one. An icon has one
 // drawing in a release, so each stays for the pages after its own.
@@ -10,6 +11,22 @@ export function iconNode(name: string): IconNode | undefined {
     return drawings.get(name);
 }
 
+const undrawn = new Set<string>();
+
+// Reports a name that has no drawing, once: the server draws the names that it sends, and a `custom:` one needs a set or
+// a module that draws it.
+export function reportUndrawnIcon(name: string): void {
+    if (undrawn.has(name)) return;
+    undrawn.add(name);
+    reportFailure(
+        new Error(
+            name.startsWith('custom:')
+                ? `halogen: no icon set draws "${name}" and no asset module registers it.`
+                : `halogen: the server sent no drawing of the icon "${name}". Import it from your framework's Lucide package.`,
+        ),
+    );
+}
+
 // The name of an icon in words, without its `custom:`: "Graduation cap" of `graduation-cap`.
 export function iconLabel(name: string): string {
     const words = name.replace(/^custom:/, '').replaceAll('-', ' ');
@@ -17,13 +34,13 @@ export function iconLabel(name: string): string {
 }
 
 // The drawings that `value` holds beside its names, its resource's and its entries' among them, and those of the icons
-// that the icon pickers of its form hold: a JSON answer, a flash or a notification.
+// that the icon pickers of its form and its filters hold: a JSON answer, a flash or a notification.
 export function keepIconNodes(value: unknown): void {
     if (!isObject(value)) return;
     keep(value.iconNodes);
     keep(value.recordIconNodes);
     for (const label of childrenOf(value.optionLabels)) if (!Array.isArray(label)) keep(label);
-    childrenOf(value.lazyEntries).forEach(keepIconNodes);
+    for (const nested of [value.lazyEntries, value.filterForms]) childrenOf(nested).forEach(keepIconNodes);
     for (const nested of [value.resource, value.states, value.content]) keepIconNodes(nested);
 }
 

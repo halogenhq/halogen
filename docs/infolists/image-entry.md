@@ -19,9 +19,9 @@ An image entry shows a photo or a list of photos. Pass the field that holds them
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-5]{meta='title="src/admin/resources/products.rs" preview="A photo of headphones."'}
 
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/image_entry.go#infolists/icon-entry/image-entry-5]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/infolists/icon-entry/photos/admin/resource.go#infolists/icon-entry/image-entry-5]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/icon-entry/image-entry-5]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/ImageEntry/ProductResource.php#infolists/icon-entry/image-entry-5]{meta='title="app/Admin/ProductResource.php"'}
 
 If the field already holds URLs, leave out the disk. If the field is empty, the entry shows its [placeholder](entries.md#explaining-a-value).
 

@@ -65,7 +65,7 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 
 	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/panel_test.go`, whose TestThePanelBoots fails on what would stop the panel from booting.").
-		AssertErrorOutputContains("run `go mod tidy`")
+		AssertErrorOutputContains("Run `go mod tidy`")
 	assertHolds(t, read(t, base, "admin/panel_test.go"),
 		"package admin_test",
 		`"app/admin"`,
@@ -163,7 +163,7 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 
 	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/database_notifications.go`.").
-		AssertErrorOutputContains("to `All` in `database/migrations/migrations.go`, then run `migrate`.").
+		AssertErrorOutputContains("Run: createNotificationsTable}` to `All` in `database/migrations/migrations.go`.").
 		AssertErrorOutputContains("List it with `admin.Panel()` in Packages in `bootstrap/app.go`")
 	assertHolds(t, read(t, base, "admin/panel.go"), "DatabaseNotifications(Notifications)")
 	assertHolds(t, read(t, base, "admin/database_notifications.go"), `var Notifications = databasenotifications.New("notifications")`)
@@ -265,6 +265,7 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	}
 	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
 	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
+	assertHolds(t, migration("activity_log"), `table.Text("record_title").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.JSON("origin").Nullable()`)
 	assertHolds(t, migration("activity_log"), `table.ULID("restored_from").Nullable()`)
 	assertHolds(t, migration("halogen_discussion_messages"), `Name("halogen_discussion_messages_context_index")`)
@@ -275,7 +276,7 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Command("halogen:install --renderer example.com/renderer --imports").AssertSuccessful().
-		AssertErrorOutputContains("The workflow tables have their migration in `database/migrations/migrations.go` already.").
+		AssertErrorOutputMissing("workflow.CreateTables").
 		AssertErrorOutputContains("The imported_rows table has its migration at `database/migrations/")
 }
 

@@ -31,7 +31,7 @@ use Throwable;
  * readiness route answers with.
  *
  * @phpstan-type PluginReport array{id: string, name: class-string<Plugin>, version: string|null, schema: int, assetModules: list<array{module: string, renderer: string|null}>}
- * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>}
+ * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>, growth?: non-empty-list<string>}
  * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
  *
  * @internal
@@ -127,10 +127,10 @@ final readonly class Checkup
         $address = ServerAddress::url('');
         $queue = config()->string('queue.default');
         $mailer = config()->string('mail.default');
-        $mails = $panel->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
+        $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
-            '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->allowsPublicFilesDisk,
+            '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: run `php artisan halogen:ssr`, then start its server again." => $panel->rendersOnServer && config()->boolean('inertia.ssr.enabled') && ! $this->rendering->isWritten($panel),
@@ -174,10 +174,13 @@ final readonly class Checkup
             }
             $model = new ($resource->model());
             $hasTable = $resource->recordStore() === null && $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            $inspection = $hasTable ? new TableInspection($resource, $tenants) : null;
+            $growth = $inspection?->growth() ?? [];
             $reports[] = [
                 'slug' => $resource->slug(),
                 'policy' => $this->methods->ofResource($resource),
-                'findings' => $hasTable ? (new TableInspection($resource, $tenants))->findings() : [],
+                'findings' => $inspection?->findings() ?? [],
+                ...($growth === [] ? [] : ['growth' => $growth]),
             ];
         }
 

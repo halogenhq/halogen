@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DashboardProps, Form, SharedProps } from '@halogenhq/core';
+import type { DashboardProps, SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -7,7 +7,6 @@ import { h, type VNodeChild } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { after } from '@/test/after';
 import { layoutOf as pageLayoutOf } from '@/test/layout';
-import { DashboardFiltersLoading } from '@/components/widgets/dashboard-filters-loading';
 import Dashboard from '@/pages/Dashboard.vue';
 import { english } from '@/test/catalog';
 
@@ -97,7 +96,6 @@ describe("a dashboard's filters", () => {
         columns: {},
         components: [{ component: 'TextInput', name: 'q', label: 'Query', required: false }],
     };
-    const hidden = { component: 'Hidden', name: 'tenant', label: 'Tenant', required: false };
     const page = (dashboard: object) =>
         ({
             dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard },
@@ -193,18 +191,6 @@ describe("a dashboard's filters", () => {
             delete (Element.prototype as Partial<Element>).animate;
         }
         vi.restoreAllMocks();
-    });
-
-    it('holds the place of its fields and buttons while its code loads', async () => {
-        mockPage();
-        const form = { ...filters, components: [...filters.components, hidden] } as unknown as Form;
-        await render(() => h(DashboardFiltersLoading, { filters: form, values: { q: 'rust' } }));
-        const row = screen.getByRole('status', { name: 'Loading Filters' });
-        expect(within(row).getByText('Query')).toBeTruthy();
-        expect(within(row).queryByText('Tenant')).toBeNull();
-        expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
-        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
-        expect(within(row).queryByRole('button')).toBeNull();
     });
 
     it('offers Reset only once a filter is set, and Apply always', async () => {

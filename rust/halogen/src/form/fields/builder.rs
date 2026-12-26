@@ -35,7 +35,7 @@ use crate::{Icon, schema};
 ///         ))
 ///     })
 ///     .block(ContentBlock::paragraph, |block| {
-///         block.components((Textarea::new(ParagraphBlock::content).required(),))
+///         block.components([Textarea::new(ParagraphBlock::content).required()])
 ///     })
 /// ```
 ///
@@ -417,7 +417,8 @@ impl<E, B> Block<E, B> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an enum of blocks",
     label = "a builder's blocks are the variants of an enum",
-    note = "derive `halogen::Blocks` on an enum with `#[serde(tag = \"type\", content = \"data\")]`, whose variants each hold a struct that derives `halogen::Input`"
+    note = "derive `halogen::Blocks` on an enum with `#[serde(tag = \"type\", content = \"data\")]`, whose variants \
+            each hold a struct that derives `halogen::Input`"
 )]
 pub trait Blocks: FormValue<Input = Self> {}
 
@@ -426,7 +427,8 @@ pub trait Blocks: FormValue<Input = Self> {}
 #[diagnostic::on_unimplemented(
     message = "a builder can't write a column of type `{Self}`",
     label = "this column isn't a JSON list of blocks",
-    note = "`Builder::new` takes a `Json<Vec<E>>` column, or an `Option` of one, of an enum `E` that derives `halogen::Blocks`"
+    note = "`Builder::new` takes a `Json<Vec<E>>` column, or an `Option` of one, of an enum `E` that derives \
+            `halogen::Blocks`"
 )]
 pub trait BlockList {
     /// The enum of the blocks.

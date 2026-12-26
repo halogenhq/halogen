@@ -13,7 +13,7 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('view-panel', fn (User $user): bool => $this->app->environment('local', 'testing')
+        Gate::define('open-admin', fn (User $user): bool => $this->app->environment('local', 'testing')
             && $user->email_verified_at !== null);
     }
 }

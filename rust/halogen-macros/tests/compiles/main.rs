@@ -19,6 +19,7 @@ mod nullable_position;
 mod resource_kinds;
 mod resources;
 mod row;
+mod scopes;
 mod store_resource;
 mod tenant_owned;
 mod view_policy;

@@ -7,7 +7,10 @@ namespace Halogen\ActivityLog;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Resource;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\Tenant;
+use Halogen\Transfers\PanelSession;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +42,7 @@ final readonly class ActivityLog
             'panel' => $definition->id,
             'resource' => $on->declaredPath(),
             'record_key' => is_scalar($key) ? (string) $key : throw new LogicException('A record without a key has no timeline.'),
+            'record_title' => $this->titleOf($definition, $on, $record, $tenant),
             'event' => $event,
             'tenant' => is_scalar($under) ? (string) $under : null,
             'changes' => [],
@@ -59,6 +63,18 @@ final readonly class ActivityLog
             ...($tenant === null ? [] : ['tenant' => $panel->tenancy->keyOf($tenant)]),
             ...($keys === [] ? [] : ['filter' => ['user_id' => $keys]]),
         ]);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function titleOf(PanelDefinition $panel, Resource $resource, Model $record, ?Model $tenant): ?string
+    {
+        $title = fn (): ?string => $this->app->make(ActivityRecorder::class)->titleOf($resource, $record);
+        if ($this->app->bound(PanelDefinition::class) && $this->app->make(PanelDefinition::class) === $panel) {
+            return $title();
+        }
+
+        // The panel's languages say which one names the record.
+        return $this->app->make(PanelSession::class)->under($panel, $tenant instanceof Tenant ? $tenant : null, $title);
     }
 
     private function panel(?string $id): PanelDefinition

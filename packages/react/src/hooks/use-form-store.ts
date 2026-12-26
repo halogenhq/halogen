@@ -1,4 +1,11 @@
-import { storeAt, type FieldSnapshot, type FormSnapshot, type FormStore } from '@halogenhq/core';
+import {
+    storeAt,
+    type FieldSnapshot,
+    type FormSnapshot,
+    type FormStore,
+    type HostForm,
+    type HostFormSnapshot,
+} from '@halogenhq/core';
 import { createFormSession, type FormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useSnapshot } from '@/hooks/use-snapshot';
@@ -20,10 +27,16 @@ export function useFormStore(options: UseFormStoreOptions): FormStore {
 }
 
 // `shown` is the store as `form` has it, which `select` reads in place of the store itself.
+export function useFormSelector<Selected>(form: HostForm, select: (form: HostFormSnapshot) => Selected): Selected;
 export function useFormSelector<Selected>(
     store: FormStore,
     select: (form: FormSnapshot, shown: FormStore) => Selected,
+): Selected;
+export function useFormSelector<Selected>(
+    from: FormStore | HostForm,
+    select: (form: FormSnapshot, shown: FormStore) => Selected,
 ): Selected {
+    const store = from as FormStore;
     return useSnapshot(store, (form) => select(form, storeAt(store, form)));
 }
 

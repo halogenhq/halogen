@@ -178,16 +178,17 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
             })
         })
         .collect();
-    let mut reads: Vec<Value> = declared
+    let tabs: Vec<Value> = declared
         .table
         .tabs
         .iter()
         .map(|tab| json!({ "name": tab.name, "label": tab.label }))
         .collect();
+    let mut lenses = Vec::new();
     for lens in resource.navigation().lenses() {
         if let Some(shown) = resource.lens(lens.name()) {
             let schema = toolbox.records(&*shown).schema().await?;
-            reads.push(json!({
+            lenses.push(json!({
                 "name": lens.name(),
                 "label": lens.label(),
                 "filters": schema.filters,
@@ -209,7 +210,8 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         "titleAttribute": title_attribute,
         "parent": parent,
         "fields": fields,
-        "reads": reads,
+        "tabs": tabs,
+        "lenses": lenses,
         "filters": schema.filters,
         "sorts": schema.sorts,
         "groups": groups(&schema.groups),

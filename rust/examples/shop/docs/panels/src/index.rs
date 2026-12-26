@@ -143,7 +143,7 @@ pub mod configure_shared_page_per {
     #[halogen::page(policy = WarehousePolicy::view_panel)]
     impl halogen::Page for ShippingRatesPage {
         fn components(form: Form<ShippingRates>) -> Form<ShippingRates> {
-            form.components((TextEntry::new(ShippingRates::domestic),))
+            form.components([TextEntry::new(ShippingRates::domestic)])
         }
         async fn mount(_user: &User) -> laravel::Result<Option<ShippingRates>> {
             Ok(Some(ShippingRates {

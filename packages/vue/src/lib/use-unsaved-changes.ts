@@ -1,7 +1,6 @@
-import { holdUnsavedForm, isVisitingConfirmation } from '@halogenhq/core';
+import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation, mayLeave } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
-import { mayLeave } from '@/lib/leaving';
 import { usePanel } from '@/lib/panel-context';
 
 // A visit to another page asks in the panel's dialog, and closing or reloading the tab with the browser's. A
@@ -18,7 +17,9 @@ export function useUnsavedChanges(isDirty: MaybeRefOrGetter<boolean>) {
         if (panel.value.withoutUnsavedChangesAlerts || !toValue(isDirty)) return;
         // Its code comes ahead of the question, which may be about a page that the network no longer loads.
         void import('@/components/actions/discard-dialog.vue');
-        const unload = (event: BeforeUnloadEvent) => event.preventDefault();
+        const unload = (event: BeforeUnloadEvent) => {
+            if (!isLeavingForUpdate()) event.preventDefault();
+        };
         window.addEventListener('beforeunload', unload);
         const stop = router.on('before', ({ detail: { visit } }) => {
             const leaves =

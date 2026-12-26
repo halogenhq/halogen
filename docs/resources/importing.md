@@ -34,7 +34,7 @@ If the installer warns that the queue's tables are missing, add a migration with
 laravel halogen:install --imports
 ```
 
-Add the migration it prints to your migration list, together with `queue.CreateTables` and `workflow.CreateTables`. Then run `laravel migrate`.
+The installer lists its migration and `workflow.CreateTables` in `database/migrations/migrations.go`. If your list has no `queue.CreateTables`, add it. Then run `laravel migrate`.
 :::
 
 :::php
@@ -84,7 +84,7 @@ An **Import** button appears above the list. :rust[If you [choose the header but
 
 Every column needs a field in the resource's form, because the form validates the value.
 
-A CSV file may separate its values with commas, semicolons, tabs or bars.
+A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
 ### Reading Excel workbooks
 
@@ -147,7 +147,7 @@ If a field takes a list, one cell holds all its items. Halogen splits the cell a
 
 ### Finding a related record
 
-A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ImportColumn::relationship`] looks up the category by its name:
+A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[A pointer through the relationship, as in `imports.NewColumn(&p.Category.Name)`,]:php[`ImportColumn::relationship`] looks up the category by its name:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/relationship]{meta='title="src/admin/resources/products.rs"'}
 
@@ -290,7 +290,7 @@ These methods map a file to your records and control how it's written.
 | Conversion | `cast_with`, `cast_with_options` | `CastFunc`, `CastOptionsFunc` | `castUsing` | Convert the text of a cell. |
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | `IgnoreBlankState` | `ignoreBlankState` | Keep the stored value. |
-| Related record | `ImportColumn::relationship`, `fallback` | `NewRelationshipColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
+| Related record | `ImportColumn::relationship`, `fallback` | `NewColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
 | Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |

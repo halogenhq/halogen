@@ -160,21 +160,46 @@ Your component shows `field.value`, and calls `field.onChange` when the user cha
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-stepper.{ext}]{meta='title="resources/js/halogen/components/stock-stepper.{ext}"'}
 
+`Input` is the panel's own input, so your field has the size, focus and error style of the fields around it. [Panel Controls](panel-controls.md) lists the other controls that you may use.
+
 A field receives these props, with the same names in every framework:
 
 | Prop | Use |
 |---|---|
-| `component.props` | The data from the server. |
+| `props` | The data from the server. |
+| `component` | The field's own settings, such as its `name` and `label`. |
 | `value` | The current value, or `null` when the field is empty. |
 | `onChange` | Call it with the next value, or with `null` when the user clears the field. |
 | `onBlur` | Call it when the user leaves the control. Halogen then sends a value that it held back, and checks the field if it uses [live validation](../forms/validation.md). |
-| `id` | Put it on the control, so that a click on the label focuses it. |
-| `ariaDescribedBy`, `error` | Put them on the control, so that a screen reader reads the help text and the error. |
+| `controlId` | Use it as the `id` of the control, so that a click on the label focuses it. |
+| `describedBy`, `error` | Use `describedBy` as the `aria-describedby` of the control, and mark the control as invalid when there is an `error`. A screen reader then reads the help text and the error. |
 | `disabled` | Don't let the user change the value while it is `true`. |
 | `options` | [Search for options](#searching-for-options), when the field offers them. |
 | `upload` | [Upload a file](#uploading-files), when the field accepts files. |
 
 In Vue, `onChange` and `onBlur` are also functions that you call, and not events that you emit.
+
+### Reading and changing other fields [#form-context]
+
+`useFormContext` returns the form around your component. This field for a sale price shows the discount from the `price` field. Its button also clears the date on which the sale ends:
+
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/sale-price.{ext}]{meta='title="resources/js/halogen/components/sale-price.{ext}"'}
+
+| On the form | Does |
+|---|---|
+| `operation` | Is `create`, `edit` or `view`. |
+| `get(name)` | Reads the value of a field. |
+| `set(name, value)` | Changes a field, as if the user had typed the value. |
+
+Your component doesn't draw again when another field changes. To follow a value, read it with `useFormSelector`, as the example does with the price. In Vue, the result is a computed ref, and in Svelte you read its `current`.
+
+`set` leaves a field alone if the user can't change it, because it is disabled, read-only or hidden, or because the form doesn't have it. The server still validates every value.
+
+Inside a [repeater](../forms/repeater.md), the names are those of the same item. This also works in a layout, in an entry inside a form, and in a [render hook](render-hooks.md) at the start or the end of a form. Everywhere else, `useFormContext` returns `undefined`.
+
+### Reading the panel and the user
+
+`usePanel` returns the panel, with its `path` and `locale` among others. `useAuth` returns the logged-in user as `user`, which is `null` for a guest. In Vue, both are computed refs, and in Svelte you read their `current`. Every kind of component may use them.
 
 ### Translating the text [#give-the-component-words]
 
@@ -242,7 +267,7 @@ The path is relative to `public/`. :rust[You may also load a stylesheet from ano
 
 If a component throws an error or its file doesn't load, the panel shows a short notice in its place, with a **Try again** button. The rest of the page keeps working, so users can still fill in and save the form.
 
-You find the error in the browser's console.
+The notice names your component. You find the error in the browser's console, and the window gets it as an `error` event. An error tracker in the browser, such as Sentry, therefore reports it by itself.
 
 ## Drawing a column or an entry
 
@@ -283,11 +308,11 @@ Describe the data in the column's schema, then [generate the types](#draw) again
 }
 ```
 
-A column receives `column`, `value` and `record`. Your data is in `column.props`:
+A column receives your data as `props`, with `column`, `value` and `record`:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-level.{ext}]{meta='title="resources/js/halogen/components/stock-level.{ext}"'}
 
-An entry receives `component` and `value`, with the type `CustomEntryProps`. Your data is in `component.props`. In both, `value` is `null` if the database column is empty.
+An entry receives `props`, `component` and `value`, with the type `CustomEntryProps`. In both, `value` is `null` if the database column is empty.
 
 ## Drawing a filter
 
@@ -305,9 +330,9 @@ You may write a filter with a control of your own. This slider keeps the product
 
 By default, users open the filter with the filter button. Call :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead. See [Filters](../tables/filters.md) for more.
 
-Your component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
+Your component receives `props`, `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
 
-- Read your data from `filter.props`.
+- Read your data from `props`.
 - Call `onChange` with an object whose values are strings, such as `{ min: '10', max: '50' }`. To clear the filter, call it with `undefined`.
 - Set the `aria-labelledby` attribute of the control to `labelId`.
 
@@ -327,7 +352,7 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 By default, a layout is as wide as the form. You may make it narrower using :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`], and place it using :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`]. These methods, and those that show or hide it such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`], work as they do for a [field](../forms/fields.md).
 
-Your component receives your data in `component.props` and the fields in `slots`, with the type `CustomLayoutProps`. `slots` is a list, in the order that you wrote the fields. In React, each item is an element that you put in your markup. In Vue and Svelte, each item is a component that you draw:
+Your component receives your data in `props` and the fields in `slots`, with the type `CustomLayoutProps`. `slots` is a list, in the order that you wrote the fields. In React, each item is an element that you put in your markup. In Vue and Svelte, each item is a component that you draw:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 

@@ -22,8 +22,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -33,9 +31,8 @@ final class OrderResource extends Resource
     {
         return Infolist::make([
             TextEntry::relationship($order->customer->name)->label('Customer'),
-            TextEntry::make($order->status)
+            TextEntry::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors()),
             TextEntry::make($order->total)->money('USD'),
             TextEntry::make($order->placed_at)->label('Placed')->dateTime(),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ExprIsIn extends Expression
 {
     protected const array TAGS = ['op' => 'isIn'];

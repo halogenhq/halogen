@@ -23,6 +23,7 @@ export {
     type HalogenFilterElement,
     type HalogenLayoutElement,
     layoutSlot,
+    bindElement,
     type HalogenWidgetElement,
     type HalogenHookElement,
     type HalogenPageElement,
@@ -33,9 +34,11 @@ export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
 export { formatNumber, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
-export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
+export { type MessageKey, type Translator, type Locale, translator, directionOf, localeName, localeOf } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
+export { BAND_FOLDS_BELOW, WIDGETS_FOLD } from './counts-band';
 export {
+    pageStorageKey,
     userStorageKey,
     storageOwnerKey,
     SINGLE_KEYS,
@@ -44,6 +47,7 @@ export {
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
+export type { HostForm, HostFormSnapshot } from './host-form';
 export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl } from './url';
@@ -51,6 +55,7 @@ export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
 export { fieldOptions } from './custom';
+export { hostForm } from './host-form';
 export {
     isObject,
     keepSame,
@@ -103,7 +108,7 @@ export {
     errorId,
 } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { localeMarks } from './form-locales';
+export { localeMarks, requiredLocales } from './form-locales';
 export {
     type AutosaveStatus,
     type FieldSnapshot,
@@ -125,16 +130,17 @@ export {
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
-export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
+export { hasLoadedProp } from './loaded-prop';
 export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
 export {
+    activeItem,
     type NavigationPlace,
     navigationPlace,
     recordCrumb,
     matches,
-    hasActiveChild,
     navigationItems,
     mostUrgentBadge,
     backCrumb,
@@ -143,10 +149,13 @@ export {
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState, peekUrl } from './record';
 export { listOf, withList } from './record-navigation';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
-export { type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
+export { type FormPart, type PagePart, pageStarter, startControls } from './page-parts';
+export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
+export { watchScrollEdges } from './scroll-edges';
+export { getLeaving, keepEditing, leave, mayLeave, subscribeToLeaving } from './leaving';
 export {
     MIN_COLUMN_WIDTH,
     MAX_COLUMN_WIDTH,
@@ -174,14 +183,23 @@ export {
     isWindowBottomCovered,
     subscribeToDatabaseNotificationsOpen,
 } from './toast';
+export { type ToastNotification, toastOptions } from './toast-options';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
-export { MAX_WIDTHS, fieldWidth, modalWidth } from './width';
+export { MAX_WIDTHS, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
+export {
+    describeUpdate,
+    followVersion,
+    isLeavingForUpdate,
+    isPanelUpdated,
+    subscribeToPanelUpdate,
+} from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
 export { managerProp } from './relation-managers';
+export { reportFailure } from './report-failure';
 export {
     visitOptions,
     trackVisits,

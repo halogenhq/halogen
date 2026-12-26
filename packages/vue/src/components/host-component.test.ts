@@ -37,6 +37,7 @@ describe("a host's component", () => {
     });
 
     it('shows as unknown when no asset module registers it', async () => {
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         draw('Missing');
         expect((await screen.findByRole('alert')).textContent).toBe(
             "Unknown component MissingThis part didn't load. Reload the page.",
@@ -45,7 +46,7 @@ describe("a host's component", () => {
     });
 
     it('shows as unknown when its code fails to load, and loads it again on request', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const load = vi
             .fn()
             .mockRejectedValueOnce(new Error('404'))
@@ -62,7 +63,8 @@ describe("a host's component", () => {
     });
 
     it('keeps what it throws in its place, and draws it again on request', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const failures = vi.fn((event: ErrorEvent) => event.preventDefault());
+        window.addEventListener('error', failures);
         let broken = true;
         registerHalogenComponent('Gauge', async () => ({
             default: minutes(() => {
@@ -71,7 +73,11 @@ describe("a host's component", () => {
             }),
         }));
         draw('Gauge');
-        expect((await screen.findByRole('alert')).textContent).toContain('This part stopped working. Reload the page.');
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            "Failed component GaugeThis part stopped working. Try again, or reload the page. The browser's console has the error.",
+        );
+        expect(failures.mock.calls.map(([event]) => (event.error as Error).message)).toEqual(['no reading']);
+        window.removeEventListener('error', failures);
         expect(screen.getByText('Beside it')).toBeTruthy();
         broken = false;
         await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -99,7 +105,7 @@ describe("a host's component", () => {
 
 class Notice extends HTMLElement {
     #props?: { text: string };
-    // What `id` and the props were as the element connected.
+    // What the props were as the element connected.
     connected?: unknown;
     controlId?: string;
     set props(props: { text: string }) {
@@ -121,7 +127,7 @@ describe('a custom element', () => {
         await defineHalogenElement('Notice');
         const onChange = vi.fn();
         const onBlur = vi.fn();
-        const props = reactive({ id: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
+        const props = reactive({ controlId: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
         draw('Notice', props);
         await nextTick();
         const element = screen.getByText<Notice>('Old links keep working.');
@@ -139,7 +145,7 @@ describe('a custom element', () => {
     });
 
     it('renders as unknown when its module defines no such tag', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         draw('Undefined');
         expect((await screen.findByRole('alert')).textContent).toContain('Undefined');
     });

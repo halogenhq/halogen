@@ -13,9 +13,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Relationship offers the records of a belongs-to relationship by their title column.
-func (c *SelectColumn) Relationship[R any](relation **R, title string) *SelectColumn {
+// Relationship offers the records of a belongs-to relationship by title, a
+// pointer to a column of its record, as in Relationship(&p.Author, &p.Author.Name).
+func (c *SelectColumn) Relationship[R, V any](relation **R, title *V) *SelectColumn {
+	name, problem := bind.ColumnIn(*relation, title)
 	c.relationship = func(probe *bind.Probe, column bind.Field) (*bind.CellRelationship, error) {
+		if problem != nil {
+			return nil, problem
+		}
 		related, err := probe.Relation(relation)
 		if err != nil {
 			return nil, err
@@ -34,7 +39,7 @@ func (c *SelectColumn) Relationship[R any](relation **R, title string) *SelectCo
 		if err != nil {
 			return nil, err
 		}
-		field, err := bind.ColumnOf(related.Related, title)
+		field, err := bind.ColumnOf(related.Related, name)
 		if err != nil {
 			return nil, err
 		}
@@ -45,13 +50,13 @@ func (c *SelectColumn) Relationship[R any](relation **R, title string) *SelectCo
 			v := reflect.ValueOf(record).Elem()
 			return schema.SelectOption{Value: fmt.Sprint(v.FieldByIndex(id.Index).Interface()), Label: v.FieldByIndex(field.Index).String()}
 		}
-		return &bind.CellRelationship{Model: related.Related, Title: title,
+		return &bind.CellRelationship{Model: related.Related, Title: name,
 			Page: func(ctx context.Context, base rows.Rows, search string, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
-				query, _, err := bind.Search(ctx, base, bind.Searched{Columns: []string{title}}, search)
+				query, _, err := bind.Search(ctx, base, bind.Searched{Columns: []string{name}}, search)
 				if err != nil {
 					return nil, err
 				}
-				found, err := bind.OrderBy(ctx, query, title, false).OrderByDirection(key, db.Asc).Paginate(ctx, page)
+				found, err := bind.OrderBy(ctx, query, name, false).OrderByDirection(key, db.Asc).Paginate(ctx, page)
 				if err != nil {
 					return nil, err
 				}

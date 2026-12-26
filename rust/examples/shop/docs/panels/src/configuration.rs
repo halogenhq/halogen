@@ -63,7 +63,7 @@ pub mod reading {
         let orders = panel.records(user, "orders").await?;
         let page = orders
             .list(ListQuery {
-                read: Some("pending".to_owned()),
+                tab: Some("pending".to_owned()),
                 ..ListQuery::default()
             })
             .await?;

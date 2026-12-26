@@ -8,6 +8,7 @@ namespace Docs\Users\Impersonation;
 use App\Models\User;
 use Halogen\Action\EditAction;
 use Halogen\Action\ImpersonateAction;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,14 +18,10 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<User> */
+#[Slug('team')]
 final class TeamResource extends Resource
 {
     protected string $model = User::class;
-
-    public function slug(): string
-    {
-        return 'team';
-    }
 
     public function recordTitle(Columns $user): Column
     {

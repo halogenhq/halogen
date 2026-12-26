@@ -173,6 +173,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                                 panel: ::core::clone::Clone::clone(&panel),
                                 resource: ::std::string::String::from(resource.slug()),
                                 key: key_value(record)?,
+                                title: resource.reported_title(&::halogen::ErasedRecord::new(resource.slug(), record))?,
                                 actor: ::core::clone::Clone::clone(&actor),
                                 origin: ::core::clone::Clone::clone(&origin),
                                 changes: ::std::vec![::halogen::events::FieldChange {

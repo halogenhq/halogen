@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { FormField } from './components';
 import type { Component, FormLocales } from './contract.gen';
 import { addressInLocale, fallbackLocale } from './content-locales';
-import { localeMarks, startingLocale } from './form-locales';
+import type { FieldState } from './expr';
+import { localeMarks, requiredLocales, startingLocale } from './form-locales';
 import { createFormSession } from './form-session';
 import { translator } from './i18n';
 
@@ -147,5 +149,26 @@ describe('localeMarks', () => {
             en: { errors: true, missing: false },
             vi: { errors: false, missing: true },
         });
+    });
+});
+
+describe('requiredLocales', () => {
+    const states = new Map<string, FieldState>();
+    const field = (more: object) => ({ ...title, ...more }) as unknown as FormField;
+    const needed = (...fields: FormField[]) => requiredLocales(fields, states, 'edit', locales);
+
+    it("names the locales that the shown fields require, or the form's first, in the form's order", () => {
+        expect(needed(field({}))).toEqual(['en']);
+        expect(needed(field({ requiredLocales: ['vi'] }))).toEqual(['vi']);
+        expect(needed(field({ requiredLocales: ['vi'] }), field({ name: 'body' }))).toEqual(['en', 'vi']);
+        expect(needed(field({ required: false, requiredOn: ['edit'] }))).toEqual(['en']);
+    });
+
+    it('names none for a field that is optional here, hidden, unmarked or in one language', () => {
+        expect(needed(field({ required: false, requiredOn: ['create'] }))).toEqual([]);
+        expect(needed(field({ withoutRequiredMark: true }))).toEqual([]);
+        expect(needed(field({ translatable: false }))).toEqual([]);
+        const hidden = new Map([['title', { hidden: true, required: false, disabled: false }]]);
+        expect(requiredLocales([field({})], hidden, 'edit', locales)).toEqual([]);
     });
 });

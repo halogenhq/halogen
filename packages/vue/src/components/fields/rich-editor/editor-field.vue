@@ -9,7 +9,7 @@ const NO_FILES: File[] = [];
 </script>
 
 <script setup lang="ts">
-import { cspNonce, errorId, sameJson } from '@halogenhq/core';
+import { cspNonce, sameJson } from '@halogenhq/core';
 import { editorUrl } from '@halogenhq/core/rich-content';
 import {
     documentKey,
@@ -32,13 +32,11 @@ import { createFileInputController, FileInput } from '@ui-sdk/vue/file-input';
 import { TriggerMenu } from '@ui-sdk/vue/trigger-menu';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import AttachmentStatus from '@/components/fields/attachment-status.vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits } from '@/components/fields/props';
 import { useAttachments } from '@/components/fields/use-attachments';
 import MentionList from '@/components/patterns/mention-list.vue';
 import { useLiveFields } from '@/components/presence-avatars';
 import PartSuspense from '@/components/suspense.vue';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -153,7 +151,7 @@ const attributes = computed(() => ({
         class: 'rich-content editor-content editor-placeholder px-2.5 py-2 outline-none max-md:text-base/relaxed',
         // A locked editor reads as text, so its box holds what it shows and keeps no room to write more.
         style: [
-            !locked.value && `min-height: ${component.minHeight ?? '10rem'};`,
+            !locked.value && `min-height: ${component.minHeight ?? 'var(--editor-min-height)'};`,
             component.maxHeight && `max-height: ${component.maxHeight}; overflow-y: auto;`,
         ]
             .filter(Boolean)
@@ -257,59 +255,54 @@ function place(config: Record<string, unknown>) {
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">
-            <InputGroup
-                :aria-disabled="disabled || undefined"
-                :class="cn('h-auto flex-col items-stretch', disabled && 'opacity-50')"
-            >
-                <EditorTools
-                    v-if="ready"
-                    :groups="component.toolbarButtons"
-                    :label="t('forms.fields.editor.toolbar', { label: component.label })"
-                    :sticky="!component.withoutStickyToolbar"
-                />
-                <EditorContent :editor="editor" />
-                <template v-if="ready">
-                    <FloatingToolbars :editor="ready" :toolbars="floating" :container="box" />
-                    <LinkPopover ref="popover" :editor="ready" :active="tools.states.link?.active ?? false" />
-                </template>
-            </InputGroup>
-            <TriggerMenu v-if="adapter && !locked" :editor="adapter" :triggers="triggers" @open-change="onMenu">
-                <MentionList
-                    :label="t('forms.fields.editor.suggestions')"
-                    :empty="t('forms.fields.editor.no_suggestions')"
-                />
-            </TriggerMenu>
-        </div>
-        <PartSuspense v-if="editor && blockEdit && resourceUrl">
-            <BlockDialog
-                :url="serverUrl"
-                :resource-url="resourceUrl"
-                :edit="blockEdit"
-                @saved="place"
-                @closed="blockEdit = null"
+    <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">
+        <InputGroup
+            :aria-disabled="disabled || undefined"
+            :class="cn('h-auto flex-col items-stretch', disabled && 'opacity-50')"
+        >
+            <EditorTools
+                v-if="ready"
+                :groups="component.toolbarButtons"
+                :label="t('forms.fields.editor.toolbar', { label: component.label })"
+                :sticky="!component.withoutStickyToolbar"
             />
-        </PartSuspense>
-        <FileInput
-            :controller="picker"
-            :value="NO_FILES"
-            multiple
-            :accept="component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'"
-            :announcement="() => null"
-            class="hidden"
-            @value-change="(_, details) => attach(details.added)"
-            @reject="
-                (rejected) =>
-                    (failure =
-                        rejected.length > 0
-                            ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
-                            : undefined)
-            "
+            <EditorContent :editor="editor" />
+            <template v-if="ready">
+                <FloatingToolbars :editor="ready" :toolbars="floating" :container="box" />
+                <LinkPopover ref="popover" :editor="ready" :active="tools.states.link?.active ?? false" />
+            </template>
+        </InputGroup>
+        <TriggerMenu v-if="adapter && !locked" :editor="adapter" :triggers="triggers" @open-change="onMenu">
+            <MentionList
+                :label="t('forms.fields.editor.suggestions')"
+                :empty="t('forms.fields.editor.no_suggestions')"
+            />
+        </TriggerMenu>
+    </div>
+    <PartSuspense v-if="editor && blockEdit && resourceUrl">
+        <BlockDialog
+            :url="serverUrl"
+            :resource-url="resourceUrl"
+            :edit="blockEdit"
+            @saved="place"
+            @closed="blockEdit = null"
         />
-        <AttachmentStatus :uploading="uploading" :failure="failure" />
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+    </PartSuspense>
+    <FileInput
+        :controller="picker"
+        :value="NO_FILES"
+        multiple
+        :accept="component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'"
+        :announcement="() => null"
+        class="hidden"
+        @value-change="(_, details) => attach(details.added)"
+        @reject="
+            (rejected) =>
+                (failure =
+                    rejected.length > 0
+                        ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
+                        : undefined)
+        "
+    />
+    <AttachmentStatus :uploading="uploading" :failure="failure" />
 </template>

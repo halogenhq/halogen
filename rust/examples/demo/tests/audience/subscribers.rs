@@ -269,7 +269,6 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
-        .equals("resource.table.withoutSavedViews", true)
         .equals("savedViews", Value::Null);
     app.halogen()
         .tenant(&forge)

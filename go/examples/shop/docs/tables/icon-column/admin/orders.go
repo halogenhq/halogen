@@ -15,8 +15,8 @@ import (
 	"shop/policies"
 )
 
-// Orders shows each status as a colored icon.
-func Orders() *halogen.Resource[models.Order, models.User] {
+// StatusIcons shows each status as a colored icon.
+func StatusIcons() *halogen.Resource[models.Order, models.User] {
 	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
@@ -44,20 +44,6 @@ func statusColumn(o *models.Order) *table.IconColumn {
 //#endregion tables/icon-column/1
 
 var panels = halogen.For[models.User]()
-
-// ThreeStatusesTable marks the orders that wait or travel, and leaves the
-// delivered and cancelled ones without an icon.
-func ThreeStatusesTable(o *models.Order) *table.Table {
-	return table.New(
-		//#region tables/icon-column/3
-		table.NewIconColumn(&o.Status).Icons(
-			table.ValueIcon(models.OrderStatusPending, schema.IconClock),
-			table.ValueIcon(models.OrderStatusShipped, schema.IconTruck),
-			table.ValueIcon(models.OrderStatusProcessing, schema.IconPackage),
-		),
-		//#endregion tables/icon-column/3
-	)
-}
 
 // PendingInAmberTable shows every status's icon, and only the pending
 // clock in a color.

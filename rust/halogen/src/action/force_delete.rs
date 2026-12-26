@@ -1,6 +1,6 @@
 use laravel::auth::Access;
 
-use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
+use super::{ActionDefinition, ActionName, ActionOf, ActionResult, BulkActionOf};
 use crate::resource::{RecordAbility, SoftDeletes};
 use crate::schema::BuiltinActionName;
 use crate::{Color, Icon, PanelUser};
@@ -25,7 +25,9 @@ impl ActionName for ForceDeleteBulkAction {
     const NAME: &'static str = BuiltinActionName::ForceDelete.as_str();
 }
 
-impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
+impl<R: SoftDeletes<User: PanelUser>> ActionOf<R> for ForceDeleteAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -50,7 +52,9 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
     }
 }
 
-impl<R: SoftDeletes> BulkAction<R> for ForceDeleteBulkAction {
+impl<R: SoftDeletes> BulkActionOf<R> for ForceDeleteBulkAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {

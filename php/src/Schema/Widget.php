@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class Widget extends WireObject
 {
     /** @param  Map<'full'|int>|Absent  $columnSpan */

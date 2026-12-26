@@ -41,7 +41,11 @@ Named after the ID of the run's renderer:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-CI runs the suite on PostgreSQL, since nothing that a browser adds depends on the engine, in three shards for each Forge and renderer, on the runner itself with the browsers that Playwright installs. A pull request that changes what the Rust Forge gives the browser runs Chromium's projects against it, by the `browser` filter of `ci.yml`. `nightly.yml` runs every Forge with WebKit's projects and the trace, on any branch: `gh workflow run nightly.yml --ref <branch>`. A failed run uploads `playwright-report`, which merges its shards and holds the failed tests' traces.
+CI runs the suite on PostgreSQL, since nothing that a browser adds depends on the engine, on the runner itself with the browsers that Playwright installs. Chromium's projects take three shards for each Forge and renderer, and WebKit's one.
+
+- **A pull request** that changes what the Rust Forge gives the browser runs Chromium's projects against it, with the renderers whose filters in `ci.yml`'s `changes` job match.
+- **`nightly.yml`** runs every Forge with every renderer, on any branch: `gh workflow run nightly.yml --ref <branch>`. A release waits for Chromium's projects and the trace. WebKit's are a report.
+- **A failed run** uploads `playwright-report-<browser>`, which merges its shards and holds the failed tests' traces.
 
 ## Write a scenario
 
@@ -85,13 +89,13 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
 - **No budgets.** The counts and the milliseconds are a report; only server rendering's promise, content that paints with the document, fails the run.
-- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<language>.json`, which CI uploads as `trace-<language>-<renderer>-trace`. Compare two commits by their runs of `nightly.yml`.
+- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<language>.json`, which CI uploads as `trace-<language>-<renderer>`. Compare two commits by their runs of `nightly.yml`.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as the `tiles` fixture adds. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx`, `form-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 
 ## Layout and accessibility
 
-- **`reflow.spec.ts`** walks every page that the admin reaches, and the editor in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels. It checks overflow, overlap and clipped labels.
+- **`reflow.spec.ts`** has a test for each page that the admin reaches, and for each that the editor reaches in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels, and at 320 again after 768. It checks overflow, overlap and clipped labels. `PAGES` names the pages, and a test for each role fails when the panel has a page that it lacks.
 - **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes, with the contrast of boundaries and focus rings that axe has no rule for. A call leaves out a rule only where another check measures it.
 - **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
 - **`csp.spec.ts`** holds the enforced policy.

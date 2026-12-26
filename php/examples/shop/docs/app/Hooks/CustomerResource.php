@@ -20,8 +20,6 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** @extends \Halogen\Resource<Customer> */
 final class CustomerResource extends Resource
 {
-    protected string $model = Customer::class;
-
     public function recordTitle(Columns $customer): Column
     {
         return $customer->name;
@@ -41,6 +39,7 @@ final class CustomerResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function beforeDelete(Model $customer): void
     {
         $open = $customer->orders()->whereIn('status', [OrderStatus::Pending, OrderStatus::Processing])->count();

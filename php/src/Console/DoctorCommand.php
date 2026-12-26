@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\Doctor\Analysis;
 use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
 use Halogen\Panels;
@@ -21,19 +22,22 @@ final class DoctorCommand extends Command
 
     protected $description = 'Check the panels against the database, the disk and the settings of production';
 
-    public function handle(Panels $panels, Checkup $checkup): int
+    public function handle(Panels $panels, Checkup $checkup, Analysis $analysis): int
     {
         if ($panels->all() === []) {
             $this->components->error('The application has no panel: create one with [php artisan halogen:install].');
 
             return self::FAILURE;
         }
-        $report = $checkup->reports();
-        ['panels' => $panels, 'problems' => $problems] = $report;
+        ['panels' => $panels, 'problems' => $problems] = $checkup->reports();
+        // A release installs no development package, so only a developer's machine is asked for one.
+        $faults = $this->laravel->environment('local') ? $analysis->problems() : [];
+        $problems += count($faults);
         if ($this->option('json')) {
-            $this->line(json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $this->line(json_encode(['panels' => $panels, 'problems' => $problems, ...($faults === [] ? [] : ['analysis' => $faults])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
             array_map($this->print(...), $panels);
+            array_map($this->components->warn(...), $faults);
             $problems === 0 ? $this->components->success('No problems found.') : $this->components->warn("{$problems} problems found.");
         }
 
@@ -51,6 +55,10 @@ final class DoctorCommand extends Command
         foreach ($report['resources'] as $resource) {
             $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], $policy['method']], $resource['policy']));
             $this->findings($resource['findings']);
+            if (isset($resource['growth'])) {
+                $this->components->info("As [{$resource['slug']}] grows");
+                $this->components->bulletList($resource['growth']);
+            }
         }
         foreach ($report['untranslated'] ?? [] as $untranslated) {
             $this->components->info("Words without a translation in [lang/{$untranslated['locale']}.json]");

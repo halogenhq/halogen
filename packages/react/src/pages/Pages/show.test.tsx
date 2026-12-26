@@ -45,6 +45,19 @@ it("asks which value to keep when another save overtook the page's, and saves th
     expect(patch.mock.calls[1][1]).toEqual({ site_name: 'The Kiln', version: 'v2' });
 });
 
+it("holds a one-card form's Save in the card's footer, and in the bar of a phone", async () => {
+    const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    const saveIn = (place: string) => screen.getByRole('button', { name: 'Save changes' }).closest(place);
+    render(<Show {...settings} />);
+    expect(saveIn('[data-slot="card-footer"]')).toBeTruthy();
+    expect(saveIn('[data-sticky-action-bar]')).toBeNull();
+    cleanup();
+    width.mockReturnValue(390);
+    render(<Show {...settings} />);
+    expect(saveIn('[data-slot="card-footer"]')).toBeNull();
+    expect(saveIn('[data-sticky-action-bar]')).toBeTruthy();
+});
+
 it("lists a profile's sections, the panel's own among them, and holds each form's button in its card", async () => {
     const section = { component: 'Section', heading: 'About you', children: settings.page.form.components };
     const profile = {

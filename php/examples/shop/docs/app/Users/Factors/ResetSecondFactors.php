@@ -9,14 +9,10 @@ use App\Models\User;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<User> */
 final class ResetSecondFactors extends Action
 {
-    protected string $model = User::class;
-
     public function ability(): string
     {
         return 'resetSecondFactors';
@@ -27,11 +23,11 @@ final class ResetSecondFactors extends Action
         return $action->requiresConfirmation();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(User $user): ActionResult
     {
-        $record->resetMultiFactorAuthentication();
+        $user->resetMultiFactorAuthentication();
 
-        return ActionResult::success("{$record->name} logs in with their password alone.");
+        return ActionResult::success("{$user->name} logs in with their password alone.");
     }
 }
 // #endregion users-and-access/mfa/5

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Rust: a shared draft that holds an image can still be saved after a save that couldn''t update the draft. Every later save was refused.'
-time: 2026-12-24T02:15:00.000000+07:00

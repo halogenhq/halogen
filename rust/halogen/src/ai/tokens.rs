@@ -157,6 +157,12 @@ impl<U> fmt::Debug for TokenCredential<U> {
 /// another user's tokens, or of another panel, is a `404`. When the framework ships personal access
 /// tokens, the panel moves to them, with the grant's scopes as their abilities and the same format, so
 /// that issued tokens stay valid.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't keep the personal access tokens of a `{U}`",
+    label = "derive `halogen::AccessTokenStore` for this `#[model]`",
+    note = "add `#[derive(halogen::AccessTokenStore)]` and `#[access_token(user = {U})]` to `{Self}`, or run \
+            `halogen:install --ai`, which writes the model and its migration"
+)]
 pub trait AccessTokenStore<U>: Send + Sync + 'static {
     /// Stores `row` as one of the user's tokens, with a new ULID as its ID.
     fn create(user: &U, row: AccessTokenRow) -> impl Future<Output = laravel::Result<PersonalAccessToken>> + Send;

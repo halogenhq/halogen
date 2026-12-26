@@ -5,14 +5,15 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\User;
+use Docs\Forms\TextInput\CustomerResource;
 use Docs\Models\Address;
 use Docs\Models\GatewaySettings;
 use Docs\Models\Gift;
 use Docs\Models\Listing;
 use Docs\Models\Quote;
 use Docs\Models\Shipment;
-use Docs\Models\Supplier;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -36,11 +37,7 @@ $listing = new Columns(Listing::class);
 $shipment = new Columns(Shipment::class);
 
 return [
-    'forms/text-input/1' => Form::make([
-        // #region forms/text-input/1
-        TextInput::make($customer->name),
-        // #endregion forms/text-input/1
-    ]),
+    'forms/text-input/1' => (new CustomerResource)->form($customer),
     'forms/text-input/3' => Form::make([
         // #region forms/text-input/3
         TextInput::make($customer->email)->email()->required()->unique(),

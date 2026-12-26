@@ -42,9 +42,16 @@ describe('LocaleSwitcher', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Vietnamese' }));
         expect((screen.getByLabelText(/Title/) as HTMLInputElement).value).toBe('Gặp mặt');
 
-        fireEvent.click(screen.getByRole('button', { name: 'English' }));
+        fireEvent.click(screen.getByRole('button', { name: 'English, required' }));
         expect((screen.getByLabelText(/Title/) as HTMLInputElement).value).toBe('Meetups');
         expect(form.store?.getSnapshot().values.title).toEqual({ en: 'Meetups', vi: 'Gặp mặt' });
+    });
+
+    it('marks the locale that a required field needs, with what it lacks', async () => {
+        render(<Form record={{ title: {} }} />);
+        const english = await screen.findByRole('button', { name: /^English, required, / });
+        expect(english.textContent).toContain('*');
+        expect(screen.getByRole('button', { name: /^Vietnamese/ }).textContent).not.toContain('*');
     });
 
     it('marks a locale whose value has an error', async () => {

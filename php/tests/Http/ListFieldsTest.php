@@ -22,7 +22,6 @@ use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
-use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 uses(FestivalTestCase::class);
@@ -30,28 +29,9 @@ uses(FestivalTestCase::class);
 beforeEach(fn () => actingAs(user('editor')));
 
 /** @param array<string, mixed> $attributes */
-function festival(array $attributes = []): Festival
-{
-    return Festival::query()->create(['title' => 'Midsummer', ...$attributes])->refresh();
-}
-
-/** @param array<string, mixed> $attributes */
 function slot(Festival $festival, array $attributes = []): Slot
 {
     return Slot::query()->create(['festival_id' => $festival->id, 'title' => 'Doors', ...$attributes])->refresh();
-}
-
-function waiting(string $field, string $contents, string $name = 'ada.png', string $query = ''): string
-{
-    $token = post("/festival/uploads?resource=festivals&field={$field}{$query}", ['file' => sent($contents, $name)], ['Accept' => 'application/json'])->assertOk()->json('token');
-
-    return is_string($token) ? $token : throw new UnexpectedValueException('The answer has no token.');
-}
-
-/** @return array<array-key, mixed> */
-function edited(Festival $festival, string $part = 'record'): array
-{
-    return (array) json_decode((string) json_encode(data_get(propsOf(get("/festival/festivals/{$festival->id}/edit"), 'ResourcesEditProps'), $part)), associative: true);
 }
 
 it("shows no item's value in the log that the form keeps from the reader", function () {

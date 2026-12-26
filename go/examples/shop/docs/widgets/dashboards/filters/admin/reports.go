@@ -24,7 +24,7 @@ func ReportsDashboard() *halogen.Dashboard[models.User, widgets.ReportFilters] {
 			return form.New(
 				form.NewDateRangePicker(&f.From, &f.To).Label("Days"),
 				form.NewSelect(&f.CategoryID).
-					Relationship(&f.Category, "name").
+					Relationship(&f.Category, &f.Category.Name).
 					Label("Category").
 					Placeholder("Every category"),
 			).Columns(2)

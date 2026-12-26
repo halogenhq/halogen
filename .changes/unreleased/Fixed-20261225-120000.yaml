@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Rust and Go: if you leave a page while it loads, the next one no longer waits 10 seconds or says that the panel is busy.'
-time: 2026-12-25T12:00:00.000000+07:00

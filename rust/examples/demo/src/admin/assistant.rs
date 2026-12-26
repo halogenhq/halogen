@@ -575,7 +575,7 @@ mod tests {
             panic!("the step ends with its response");
         };
         assert_eq!(response.tool_calls.len(), 1);
-        assert_eq!(response.tool_calls[0].arguments["selection"]["read"], "spam");
+        assert_eq!(response.tool_calls[0].arguments["selection"]["tab"], "spam");
     }
 
     #[laravel::test(app = crate::testing::create)]

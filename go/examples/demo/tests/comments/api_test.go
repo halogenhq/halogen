@@ -45,7 +45,7 @@ func TestTheSweepApprovesEveryPendingCommentButTheFlaggedOnes(t *testing.T) {
 		Action[admin.ApproveSelected](map[string]any{
 		"selection": map[string]any{
 			"all":    true,
-			"read":   "pending",
+			"tab":    "pending",
 			"search": "Zephyrine",
 			"except": []string{strconv.FormatInt(flagged[0].ID, 10), strconv.FormatInt(flagged[1].ID, 10)},
 		},
@@ -88,11 +88,11 @@ func TestTheSweepHearsWhichPartOfItsSelectionTheQueueDoesntTake(t *testing.T) {
 	api := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, client.Context(), models.RoleModerator)).
 		Scopes(ai.ScopeRead, ai.ScopeActions)
 
-	// The queue keeps its pending comments under a tab, read, not a filter.
+	// The queue keeps its pending comments under a tab, not a filter.
 	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "filters": map[string]any{"status": "pending"}}}),
 		http.StatusUnprocessableEntity, "/selection/filters/status")
-	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "read": "trash"}}),
-		http.StatusUnprocessableEntity, "/selection/read")
+	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "tab": "trash"}}),
+		http.StatusUnprocessableEntity, "/selection/tab")
 	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"keys": []string{"1"}}, "input": "yes"}),
 		http.StatusUnprocessableEntity, "/input")
 	// A read token runs no action, whatever the user may do in the panel.
@@ -134,7 +134,7 @@ func TestASelectionRunsOnARecordOnceByTheKeyAsItIsWritten(t *testing.T) {
 	for i := range except {
 		except[i] = strconv.Itoa(i + 1)
 	}
-	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "read": "pending", "except": except}}),
+	halogentest.AssertProblem(t, api.Action[admin.ApproveSelected](map[string]any{"selection": map[string]any{"all": true, "tab": "pending", "except": except}}),
 		http.StatusUnprocessableEntity, "/selection")
 }
 
@@ -158,10 +158,10 @@ func TestTheQueueTheScriptAndTheAgentCountPendingCommentsOnOnePost(t *testing.T)
 		} `json:"summaries"`
 	}
 	api := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", tests.Staff(t, ctx, models.RoleModerator)).
-		Scopes(ai.ScopeRead).Request(http.MethodGet, "/comments?read=pending&summaries=true&"+filter, nil).AssertOK().JSON[page]()
+		Scopes(ai.ScopeRead).Request(http.MethodGet, "/comments?tab=pending&summaries=true&"+filter, nil).AssertOK().JSON[page]()
 	agent := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead).
 		Tool("list-records", map[string]any{
-			"resource": "comments", "read": "pending", "filters": map[string]any{"post": post.ID}, "summaries": true,
+			"resource": "comments", "tab": "pending", "filters": map[string]any{"post": post.ID}, "summaries": true,
 		}).AssertOK().Structured[page]()
 	for name, list := range map[string]page{"API": api, "list-records": agent} {
 		if got := list.Summaries.All["body"]["count"]; got != 2 {

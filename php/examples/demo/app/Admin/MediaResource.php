@@ -7,6 +7,8 @@ namespace App\Admin;
 use App\Models\MediaFile;
 use App\Stores\MediaStore;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
@@ -27,16 +29,13 @@ use SortDirection;
  *
  * @extends \Halogen\Resource<MediaFile>
  */
+#[Navigation(icon: Icon::Images, group: Desk::Newsroom, sort: 3)]
+#[Slug('media')]
 final class MediaResource extends Resource
 {
     protected string $model = MediaFile::class;
 
     protected ?string $recordStore = MediaStore::class;
-
-    public function slug(): string
-    {
-        return 'media';
-    }
 
     public function modelLabel(): string
     {
@@ -51,21 +50,6 @@ final class MediaResource extends Resource
     public function navigationLabel(): string
     {
         return __('Media');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Images;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Newsroom->value;
-    }
-
-    public function navigationSort(): int
-    {
-        return 3;
     }
 
     public function recordTitle(Columns $image): Column

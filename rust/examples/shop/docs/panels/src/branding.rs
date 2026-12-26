@@ -114,7 +114,7 @@ pub mod register_2 {
     const TEAL: Color = Color::custom("teal");
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((IconColumn::new(Product::featured).true_color(TEAL),))
+        table.columns([IconColumn::new(Product::featured).true_color(TEAL)])
     }
     //#endregion panels/branding/colors-5
 }
@@ -207,11 +207,11 @@ pub mod give_one_page_own {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
         // …
     }

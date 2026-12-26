@@ -158,7 +158,7 @@ async fn load(mut request: Request, next: Next) -> ControlFlow<Response, Rest> {
     .await
 }
 
-// Right after `StartSession`.
+// Right after `StartSession` and `PreventStaleDatabaseReads`, since it reads the user.
 pub(crate) struct SessionLoaded<U>(PhantomData<fn() -> U>);
 
 impl<U> SessionLoaded<U> {
@@ -208,10 +208,12 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
     }
 }
 
-// A new version of the assets flashes the session's flash data again, which changes `_flash` alone.
+// A new version of the assets flashes the session's flash data again, which changes `_flash` alone. The other key is the
+// mark of a panel's own `PreventStaleDatabaseReads`, which a request that only reads doesn't leave.
 fn contents(session: &Session) -> Map<String, Value> {
     let mut contents = session.all();
     contents.remove("_flash");
+    contents.remove("_database_modified_at");
     contents
 }
 

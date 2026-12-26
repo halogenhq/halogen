@@ -22,12 +22,6 @@ enum OrderStatus: string
         return $this === self::Pending || $this === self::Processing;
     }
 
-    /** @return array<string, string> What its badge reads, by value. */
-    public static function labels(): array
-    {
-        return array_combine(array_column(self::cases(), 'value'), array_column(self::cases(), 'name'));
-    }
-
     /** @return array<string, Color> The color of its badge, by value. */
     public static function colors(): array
     {

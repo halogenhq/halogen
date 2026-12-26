@@ -39,7 +39,7 @@ func ReceiveStockPage() *halogen.Page[Arrival, models.User] {
 					Required().
 					MaxLength(32).
 					UniqueIn(func(p *models.Product) *string { return &p.SKU }),
-				form.NewSelect(&a.CategoryID).Relationship(&a.Category, "name").Required(),
+				form.NewSelect(&a.CategoryID).Relationship(&a.Category, &a.Category.Name).Required(),
 				form.NewTextInput(&a.Price).Prefix("$").Required().MinValue(0),
 			)
 		}).

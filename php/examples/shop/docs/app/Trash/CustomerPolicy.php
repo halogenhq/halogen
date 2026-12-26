@@ -6,7 +6,6 @@ namespace Docs\Trash;
 
 // #region resources/soft-deletes/2
 use App\Models\User;
-use Docs\Models\Customer;
 use Illuminate\Auth\Access\Response;
 
 final class CustomerPolicy

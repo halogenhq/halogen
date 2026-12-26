@@ -467,7 +467,7 @@ it('neither searches, filters nor sorts by a field that the resource keeps from 
     $path = '/wire/forge/api/articles';
 
     WireTestCase::wire($token, 'GET', $path)->assertOk();
-    foreach (['filter[section]=news', 'filter[issue]='.$desk->issue->id, 'filter[status]=1', 'search=news', 'sort=section', 'read=news'] as $query) {
+    foreach (['filter[section]=news', 'filter[issue]='.$desk->issue->id, 'filter[status]=1', 'search=news', 'sort=section', 'tab=news'] as $query) {
         WireTestCase::wire($token, 'GET', "{$path}?{$query}")->assertUnprocessable();
     }
 });

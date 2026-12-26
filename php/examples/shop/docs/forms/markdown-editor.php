@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Order;
+use Docs\Forms\MarkdownEditor\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\MarkdownEditor;
@@ -15,11 +16,7 @@ config(['filesystems.disks.s3.visibility' => 'public']);
 $order = new Columns(Order::class);
 
 return [
-    'forms/rich-editor/markdown-editor-1' => Form::make([
-        // #region forms/rich-editor/markdown-editor-1
-        MarkdownEditor::make($order->notes)->nullable(),
-        // #endregion forms/rich-editor/markdown-editor-1
-    ]),
+    'forms/rich-editor/markdown-editor-1' => (new OrderResource)->form($order),
     'forms/rich-editor/markdown-editor-toolbar' => Form::make([
         // #region forms/rich-editor/markdown-editor-toolbar
         MarkdownEditor::make($order->notes)->nullable()->toolbarButtons([

@@ -17,8 +17,6 @@ use Halogen\Form\FormState;
  */
 final class PublishNow extends FormAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publishPosts';

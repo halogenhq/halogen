@@ -1,5 +1,6 @@
 import {
     breadcrumbItems,
+    reportFailure,
     translator,
     type CustomPageProps,
     type SharedProps,
@@ -93,8 +94,8 @@ export async function hostPage(name: string): Promise<ComponentType> {
         let page: CustomPage<never>;
         try {
             page = (await load()).default as CustomPage<never>;
-        } catch (error) {
-            console.error(`halogen: the code of the page ${name} failed to load:`, error);
+        } catch (cause) {
+            reportFailure(new Error(`halogen: the code of the page ${name} failed to load`, { cause }));
             return missingPage(name, true);
         }
         wrapper = Object.assign(

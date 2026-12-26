@@ -7,6 +7,7 @@ namespace Docs\Tutorial\Orders;
 // #region getting-started/tutorial-orders/7
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
@@ -27,25 +28,9 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Order> */
+#[Navigation(icon: Icon::ShoppingCart, group: 'Sales', sort: 1)]
 class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::ShoppingCart;
-    }
-
-    public function navigationGroup(): string
-    {
-        return 'Sales';
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
-    }
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -84,11 +69,10 @@ class OrderResource extends Resource
                 ->description($order->shipping_country)
                 ->sortable()
                 ->searchable(),
-            TextColumn::make($order->status)
+            TextColumn::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
-                ->iconUsing(fn (Order $order): Icon => OrderStatus::icons()[$order->status->value])
+                ->icons(OrderStatus::icons())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
             TextColumn::make($order->total)->money('USD')->sortable(),

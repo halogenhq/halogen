@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -61,7 +62,7 @@ type QueryBuilder struct {
 // NewQueryBuilder returns a query builder without constraints, which reads
 // ?filter[builder].
 func NewQueryBuilder() *QueryBuilder {
-	return &QueryBuilder{filter: filter{name: "builder"}, maxRules: MaxRules, maxDepth: MaxDepth}
+	return &QueryBuilder{filter: newFilter("builder"), maxRules: MaxRules, maxDepth: MaxDepth}
 }
 
 // Name sets the filter's key in the query string, ?filter[name]=, in place
@@ -142,7 +143,7 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	for _, declared := range b.constraints {
 		shown, constraint, err := declared.bindConstraint(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the %s query builder: %w", b.name, err))
+			problems = append(problems, declared.declaredAt().At(callsite.Within("the "+b.name+" query builder", err)))
 			continue
 		}
 		if slices.ContainsFunc(bound, func(other boundConstraint) bool { return other.name == constraint.name }) {
@@ -318,6 +319,7 @@ func invert(constraint bind.Constraint) bind.Constraint {
 // table's model, such as a [TextConstraint], or a relationship.
 type Constraint interface {
 	bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error)
+	declaredAt() callsite.Site
 	requestLabel() *i18n.Label
 	// labelled reports whether the constraint sets a label of its own.
 	labelled() bool
@@ -333,6 +335,7 @@ type boundConstraint struct {
 }
 
 type constraintBase struct {
+	site      callsite.Site
 	ptr       any
 	label     string
 	labelKey  *i18n.Label
@@ -340,6 +343,10 @@ type constraintBase struct {
 	nullable  bool
 	problems  []error
 }
+
+func newConstraint(ptr any) constraintBase { return constraintBase{site: callsite.Here(), ptr: ptr} }
+
+func (c *constraintBase) declaredAt() callsite.Site { return c.site }
 
 func (c *constraintBase) requestLabel() *i18n.Label { return c.labelKey }
 
@@ -391,7 +398,7 @@ type TextConstraint struct{ constraintBase }
 // NewTextConstraint returns a constraint on the column of field, a pointer
 // to a string field of the probe.
 func NewTextConstraint[V any](field *V) *TextConstraint {
-	return &TextConstraint{constraintBase{ptr: field}}
+	return &TextConstraint{newConstraint(field)}
 }
 
 // Label sets what the builder calls the constraint, its column's name in
@@ -446,7 +453,7 @@ type NumberConstraint struct{ constraintBase }
 // NewNumberConstraint returns a constraint on the column of field, a
 // pointer to a number field of the probe.
 func NewNumberConstraint[V any](field *V) *NumberConstraint {
-	return &NumberConstraint{constraintBase{ptr: field}}
+	return &NumberConstraint{newConstraint(field)}
 }
 
 // Label sets what the builder calls the constraint.
@@ -555,7 +562,7 @@ type DateConstraint struct{ constraintBase }
 // NewDateConstraint returns a constraint on the column of field, a pointer
 // to a time.Time or a date.Date field of the probe.
 func NewDateConstraint[V any](field *V) *DateConstraint {
-	return &DateConstraint{constraintBase{ptr: field}}
+	return &DateConstraint{newConstraint(field)}
 }
 
 // Label sets what the builder calls the constraint.
@@ -630,7 +637,7 @@ type BooleanConstraint struct{ constraintBase }
 // NewBooleanConstraint returns a constraint on the column of field, a
 // pointer to a bool field of the probe.
 func NewBooleanConstraint[V any](field *V) *BooleanConstraint {
-	return &BooleanConstraint{constraintBase{ptr: field}}
+	return &BooleanConstraint{newConstraint(field)}
 }
 
 // Label sets what the builder calls the constraint.
@@ -663,7 +670,7 @@ type SelectConstraint struct {
 // NewSelectConstraint returns a constraint on the column of field, a
 // pointer to a field of the probe.
 func NewSelectConstraint[V any](field *V) *SelectConstraint {
-	return &SelectConstraint{constraintBase: constraintBase{ptr: field}}
+	return &SelectConstraint{constraintBase: newConstraint(field)}
 }
 
 // Label sets what the builder calls the constraint.
@@ -730,10 +737,13 @@ func (c *SelectConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstr
 // RelationshipConstraint keeps the records that a relationship relates a
 // record to, or with its inverse, none.
 type RelationshipConstraint struct {
+	site     callsite.Site
 	relation func(probe *bind.Probe) (bind.Relation, error)
 	label    string
 	labelKey *i18n.Label
 }
+
+func (c *RelationshipConstraint) declaredAt() callsite.Site { return c.site }
 
 func (c *RelationshipConstraint) requestLabel() *i18n.Label { return c.labelKey }
 
@@ -744,7 +754,7 @@ func (c *RelationshipConstraint) requestOptions() messages.Labels { return nil }
 // NewRelationshipConstraint returns a constraint on relation, a pointer to
 // a relationship's field of the probe, such as &p.Comments.
 func NewRelationshipConstraint[R any](relation *R) *RelationshipConstraint {
-	return &RelationshipConstraint{relation: func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) }}
+	return &RelationshipConstraint{site: callsite.Here(), relation: func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) }}
 }
 
 // Label sets what the builder calls the constraint, its relationship's name

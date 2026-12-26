@@ -5,10 +5,10 @@ const DiscardDialog = lazyPart(() => import('@/components/actions/discard-dialog
 </script>
 
 <script setup lang="ts">
+import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
-import { getLeaving, keepEditing, leave, subscribeToLeaving } from '@/lib/leaving';
 import { useSnapshot } from '@/lib/use-snapshot';
 
 // Asks before a visit leaves a changed form (`useUnsavedChanges`). It sits beside the page, whose layout may be a

@@ -19,11 +19,11 @@ pub mod label {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entry-basics/2
             TextEntry::new(Product::sku).label("SKU"),
             //#endregion infolists/entry-basics/2
-        ))
+        ])
     }
 }
 
@@ -31,11 +31,11 @@ pub mod hidden_label {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/hidden-label
             TextEntry::new(Product::name).hidden_label(),
             //#endregion infolists/entries/hidden-label
-        ))
+        ])
     }
 }
 
@@ -59,9 +59,9 @@ pub mod placeholder {
     use crate::models::Order;
 
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((TextEntry::new(Order::shipped_at)
+        infolist.components([TextEntry::new(Order::shipped_at)
             .date_time()
-            .placeholder("Not shipped yet"),))
+            .placeholder("Not shipped yet")])
     }
     //#endregion infolists/entry-basics/3
 }
@@ -70,13 +70,13 @@ pub mod helper_text {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/helper-text
             TextEntry::new(Product::stock)
                 .numeric(0)
                 .helper_text("Reordered below 10 units."),
             //#endregion infolists/entries/helper-text
-        ))
+        ])
     }
 }
 
@@ -84,13 +84,13 @@ pub mod tooltip {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/tooltip
             TextEntry::new(Product::stock)
                 .numeric(0)
                 .tooltip("Units on the warehouse's shelf"),
             //#endregion infolists/entries/tooltip
-        ))
+        ])
     }
 }
 
@@ -98,12 +98,12 @@ pub mod url {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entry-basics/7
             TextEntry::new(Customer::email)
                 .url_with(|customer: &Customer| format!("mailto:{}", customer.email)),
             //#endregion infolists/entry-basics/7
-        ))
+        ])
     }
 }
 
@@ -111,7 +111,7 @@ pub mod open_url_in_new_tab {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/new-tab
             TextEntry::new(Product::slug)
                 .label("Store page")
@@ -120,7 +120,7 @@ pub mod open_url_in_new_tab {
                 })
                 .open_url_in_new_tab(),
             //#endregion infolists/entries/new-tab
-        ))
+        ])
     }
 }
 
@@ -130,10 +130,9 @@ pub mod suffix_action {
     use halogen::entries::{Infolist, TextEntry};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
     use crate::admin::actions::MarkAsShipped;
-    use crate::models::{Order, OrderPolicy, OrderStatus};
+    use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(
         model = Order,
@@ -146,19 +145,19 @@ pub mod suffix_action {
         }
 
         fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-            infolist.components((TextEntry::new(Order::status)
+            infolist.components([TextEntry::new(Order::status)
                 .badge()
-                .labels(OrderStatus::options())
-                .colors(OrderStatus::colors())
-                .suffix_action::<MarkAsShipped>(),))
+                .enum_labels()
+                .enum_colors()
+                .suffix_action::<MarkAsShipped>()])
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion infolists/entry-basics/13
@@ -173,7 +172,7 @@ pub mod suffix_url_action {
     use crate::models::Product;
 
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((TextEntry::new(Product::name).suffix_url_action(
+        infolist.components([TextEntry::new(Product::name).suffix_url_action(
             UrlAction::new("Preview")
                 .icon(Icon::ExternalLink)
                 .url_with(|product: &Product| {
@@ -183,7 +182,7 @@ pub mod suffix_url_action {
                     )
                 })
                 .open_url_in_new_tab(),
-        ),))
+        )])
     }
     //#endregion infolists/entries/suffix-url-action
 }
@@ -209,22 +208,22 @@ pub mod sectionheader_actions {
         }
 
         fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-            infolist.components((Section::new("Shipping")
+            infolist.components([Section::new("Shipping")
                 .header_actions(InfolistActions::new().add::<MarkAsShipped>())
                 .schema((
                     TextEntry::new(Order::shipped_at)
                         .date_time()
                         .placeholder("Not shipped yet"),
                     TextEntry::new(Order::shipping_country).label("Ships to"),
-                )),))
+                ))])
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion infolists/entry-basics/19
@@ -238,7 +237,7 @@ pub mod sectionheader_url {
     use crate::models::*;
 
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/header-url-action
             Section::new("Customer")
                 .header_actions(InfolistActions::new().add_url(
@@ -246,9 +245,9 @@ pub mod sectionheader_url {
                         format!("/admin/customers/{}/edit", order.customer_id)
                     }),
                 ))
-                .schema((TextEntry::new(Order::shipping_country).label("Ships to"),)),
+                .schema([TextEntry::new(Order::shipping_country).label("Ships to")]),
             //#endregion infolists/entries/header-url-action
-        ))
+        ])
     }
 }
 
@@ -256,13 +255,13 @@ pub mod alignment {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entries/alignment
             TextEntry::new(Order::total)
                 .money("USD")
                 .alignment(Alignment::End),
             //#endregion infolists/entries/alignment
-        ))
+        ])
     }
 }
 
@@ -299,11 +298,11 @@ pub mod column_span_full {
     use halogen::form::Grid;
     //#region infolists/entries/column-span-full
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((Grid::new().schema((
+        infolist.components([Grid::new().schema((
             TextEntry::new(Order::number),
             TextEntry::new(Order::total).money("USD"),
             TextEntry::new(Order::notes).column_span_full(),
-        )),))
+        ))])
     }
     //#endregion infolists/entries/column-span-full
 }
@@ -361,7 +360,7 @@ pub mod sectionvisible {
     use crate::models::{Product, ProductPolicy};
 
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((Section::new("Purchasing")
+        infolist.components([Section::new("Purchasing")
             .visible_for(ProductPolicy::view_cost)
             .visible_with(|product: &Product| product.cost.is_some())
             .schema((
@@ -373,7 +372,7 @@ pub mod sectionvisible {
                         .map(|cost| product.price.clone() - cost.clone())
                 })
                 .money("USD"),
-            )),))
+            ))])
     }
     //#endregion infolists/entry-basics/18
 }
@@ -418,13 +417,13 @@ pub mod visible_2 {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entry-basics/10
             TextEntry::new(Product::cost)
                 .money("USD")
                 .visible_for(ProductPolicy::view_cost),
             //#endregion infolists/entry-basics/10
-        ))
+        ])
     }
 }
 
@@ -432,13 +431,13 @@ pub mod visible_3 {
     use crate::models::*;
     use halogen::entries::*;
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((
+        infolist.components([
             //#region infolists/entry-basics/12
             TextEntry::new(Order::shipped_at)
                 .date_time()
                 .visible_with(|order: &Order| order.shipped_at.is_some()),
             //#endregion infolists/entry-basics/12
-        ))
+        ])
     }
 }
 
@@ -467,7 +466,7 @@ pub mod entries_forms {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
     //#endregion infolists/entry-basics/21
@@ -478,13 +477,13 @@ pub mod visible_on {
     use halogen::entries::*;
     use halogen::form::Operation;
     fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        form.components((
+        form.components([
             //#region infolists/entries/visible-on
             TextEntry::new(Order::shipped_at)
                 .date_time()
                 .placeholder("Not shipped yet")
                 .visible_on(Operation::Edit),
             //#endregion infolists/entries/visible-on
-        ))
+        ])
     }
 }

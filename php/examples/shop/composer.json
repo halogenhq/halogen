@@ -47,6 +47,7 @@
             "Acme\\SoftTheme\\": "docs/themes/soft/src/",
             "Acme\\Solid\\": "docs/solid/src/",
             "Acme\\TagManager\\": "docs/tag-manager/src/",
+            "App\\Admin\\": "docs/admin/",
             "App\\Events\\": "docs/events/",
             "App\\Listeners\\": "docs/listeners/",
             "App\\Mail\\": "docs/mail/",

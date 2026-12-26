@@ -1,0 +1,177 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's script reads the comments through one of their tabs, `tab`. The comments have no lens, so any `lens` is refused, as is a tab that the list lacks. A request takes one of the two: both at once are refused, and an action's selection names what it can't take by its JSON Pointer.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Queue report",
+                    "scopes": ["read", "actions"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "report"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": "$any",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "tab": "best-writers"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`tab`: These records' list has no tab `best-writers`."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "lens": "best-writers"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`lens`: These records have no lens `best-writers`."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "tab": "pending",
+                    "lens": "best-writers"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`lens`: A list takes a `tab` or a `lens`, not both."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {report}"
+                },
+                "json": {
+                    "selection": {
+                        "all": true,
+                        "tab": "pending",
+                        "lens": "best-writers"
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection/lens"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

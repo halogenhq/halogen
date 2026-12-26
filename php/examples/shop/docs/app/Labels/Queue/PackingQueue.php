@@ -6,19 +6,16 @@ namespace Docs\Labels\Queue;
 
 // #region resources/labels-and-urls/7
 use App\Enums\OrderStatus;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 
 /** The orders paid for and waiting to be packed, which no order starts in. */
+#[Slug('packing-queue')]
 final class PackingQueue extends OrderResource
 {
-    public function slug(): string
-    {
-        return 'packing-queue';
-    }
-
     public function pluralModelLabel(): string
     {
         return 'orders to pack';

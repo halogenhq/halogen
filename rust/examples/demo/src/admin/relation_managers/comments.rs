@@ -1,11 +1,11 @@
+use halogen::Icon;
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, MarkdownEditor, TextInput};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::{HasColor, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
-use crate::models::{Comment, CommentStatus, Post};
+use crate::models::{Comment, Post};
 
 /// A post's comments, on the post's Comments page: the moderators work through one post's thread
 /// there, approving or marking each comment as spam, as the comment queue does across every post.
@@ -38,16 +38,13 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                     .markdown()
                     .line_clamp(2)
                     .grow(),
-                TextColumn::new(Comment::status)
-                    .badge()
-                    .labels(CommentStatus::options())
-                    .colors(CommentStatus::colors()),
+                TextColumn::new(Comment::status).badge().enum_labels().enum_colors(),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .sortable(),
             ))
-            .filters((SelectFilter::new(Comment::status).options(CommentStatus::options()),))
+            .filters([SelectFilter::new(Comment::status).enum_options()])
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {

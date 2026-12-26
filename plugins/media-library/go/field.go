@@ -1,0 +1,614 @@
+package medialibrary
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"math"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	spatie "github.com/spatie/laravel-medialibrary-go"
+	laravel "go.laravel.com"
+	"go.laravel.com/lang"
+	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+)
+
+const mediaUploadComponent = "MediaUpload"
+
+// NewMediaUpload returns the field of collection's media over field, a
+// pointer to a field of the probe that no column holds, tagged db:"-" with a
+// json name, a custom element of the plugin's module: it uploads files
+// through the panel's upload route, and reorders, renames, crops and deletes
+// the media. Its props and its uploads' rules come from the collection, and
+// it has every setter of a field:
+//
+//	medialibrary.NewMediaUpload(&m.Photos, photos).Label("Photos")
+func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *form.CustomField {
+	upload := form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
+		Props(collection.props()).
+		Uploads(collection.rules())
+	// A rule of the field, so that the panel names the field by its label.
+	if limit := collection.limit(); limit > 0 {
+		upload.Rules(rule.Max(limit)).ValidationMessage(form.RuleKindMaxItems, holdsAtMost(limit))
+	}
+
+	return upload
+}
+
+// holdsAtMost words the collection's limit of limit media, kept and new
+// together.
+func holdsAtMost(limit int) i18n.Label {
+	if limit == 1 {
+		return i18n.LabelOf("The :attribute field holds at most one file.")
+	}
+
+	return i18n.LabelWith("The :attribute field holds at most :count files.", "count", limit)
+}
+
+// MediaUploadProps is what the MediaUpload element receives as props, which
+// resources/js/halogen/media-upload.schema.json describes.
+type MediaUploadProps struct {
+	// Collection is the collection's name.
+	Collection string `json:"collection"`
+	// MaxFiles is how many media the collection holds at most, kept and new
+	// together.
+	MaxFiles *int `json:"maxFiles"`
+	// AcceptedFileTypes are the MIME types that the collection takes, any
+	// when empty.
+	AcceptedFileTypes []string `json:"acceptedFileTypes"`
+	// MaxSize is the largest file, in kilobytes.
+	MaxSize *int64 `json:"maxSize"`
+	// Image is whether the field draws its media as previews.
+	Image bool `json:"image"`
+	// Preview is the conversion that previews a kept media once it exists.
+	Preview *string `json:"preview"`
+	// Reorderable is whether the user reorders the media.
+	Reorderable bool `json:"reorderable"`
+	// Editable is whether the image editor crops an image.
+	Editable bool `json:"editable"`
+	// Labels are the field's words.
+	Labels MediaUploadLabels `json:"labels"`
+}
+
+// MediaUploadLabels are the words that the MediaUpload element shows, labels
+// that encode in each request's locale. The element fills :name, :size,
+// :position and :count.
+type MediaUploadLabels struct {
+	Drop        i18n.Label `json:"drop"`
+	MaxSize     i18n.Label `json:"maxSize"`
+	Rename      i18n.Label `json:"rename"`
+	Uploading   i18n.Label `json:"uploading"`
+	Remove      i18n.Label `json:"remove"`
+	MoveUp      i18n.Label `json:"moveUp"`
+	MoveDown    i18n.Label `json:"moveDown"`
+	Crop        i18n.Label `json:"crop"`
+	Cropped     i18n.Label `json:"cropped"`
+	CropHelp    i18n.Label `json:"cropHelp"`
+	CropLeft    i18n.Label `json:"cropLeft"`
+	CropTop     i18n.Label `json:"cropTop"`
+	CropWidth   i18n.Label `json:"cropWidth"`
+	CropHeight  i18n.Label `json:"cropHeight"`
+	CropApply   i18n.Label `json:"cropApply"`
+	CropRemove  i18n.Label `json:"cropRemove"`
+	CropCancel  i18n.Label `json:"cropCancel"`
+	CropLoading i18n.Label `json:"cropLoading"`
+	CropFailed  i18n.Label `json:"cropFailed"`
+	TooLarge    i18n.Label `json:"tooLarge"`
+	WrongType   i18n.Label `json:"wrongType"`
+	TooMany     i18n.Label `json:"tooMany"`
+	Failed      i18n.Label `json:"failed"`
+	Uploaded    i18n.Label `json:"uploaded"`
+	Removed     i18n.Label `json:"removed"`
+	Moved       i18n.Label `json:"moved"`
+}
+
+// mediaUploadLabels returns the plugin's words, for a collection of one
+// file when single.
+func mediaUploadLabels(single bool) MediaUploadLabels {
+	drop := "Drop files here, or choose them."
+	if single {
+		drop = "Drop a file here, or choose one."
+	}
+
+	return MediaUploadLabels{
+		Drop:        i18n.LabelOf(drop),
+		MaxSize:     i18n.LabelOf("Up to :size each."),
+		Rename:      i18n.LabelOf("Name of :name"),
+		Uploading:   i18n.LabelOf("Uploading :name"),
+		Remove:      i18n.LabelOf("Remove :name"),
+		MoveUp:      i18n.LabelOf("Move :name up"),
+		MoveDown:    i18n.LabelOf("Move :name down"),
+		Crop:        i18n.LabelOf("Crop :name"),
+		Cropped:     i18n.LabelOf("Cropped"),
+		CropHelp:    i18n.LabelOf("Drag the selection or its corners, or give its place in pixels of the original."),
+		CropLeft:    i18n.LabelOf("Left"),
+		CropTop:     i18n.LabelOf("Top"),
+		CropWidth:   i18n.LabelOf("Width"),
+		CropHeight:  i18n.LabelOf("Height"),
+		CropApply:   i18n.LabelOf("Apply"),
+		CropRemove:  i18n.LabelOf("Remove the crop"),
+		CropCancel:  i18n.LabelOf("Cancel"),
+		CropLoading: i18n.LabelOf("Loading the image"),
+		CropFailed:  i18n.LabelOf("The image couldn't be read."),
+		TooLarge:    i18n.LabelOf("The file is larger than :size."),
+		WrongType:   i18n.LabelOf("The collection doesn't take this type of file."),
+		TooMany:     i18n.LabelOf("The collection holds no more files."),
+		Failed:      i18n.LabelOf("The file couldn't be uploaded."),
+		Uploaded:    i18n.LabelOf(":name uploaded."),
+		Removed:     i18n.LabelOf(":name removed."),
+		Moved:       i18n.LabelOf(":name moved to place :position of :count."),
+	}
+}
+
+// MediaItem is an item of a MediaUpload field's value: a media that the
+// collection keeps, by its UUID, or a file that it adds, by its upload's
+// token. A save reads a kept media's UUID, name and crop, and ignores what
+// the field loads for showing it.
+type MediaItem struct {
+	// UUID is Spatie's UUID of a kept media.
+	UUID string `json:"uuid,omitzero"`
+	// Upload is the token that the panel's upload route answered for a new
+	// file.
+	Upload string `json:"upload,omitzero"`
+	// Name is the media's name, which the user may change, at first a new
+	// file's own.
+	Name string `json:"name"`
+	// FileName is the name of a kept media's file.
+	FileName string `json:"fileName,omitzero"`
+	// MIMEType is a kept media's MIME type.
+	MIMEType string `json:"mimeType,omitzero"`
+	// Size is the size of a kept media's file, in bytes.
+	Size *int64 `json:"size,omitzero"`
+	// URL is what previews a kept media: the field's conversion once it
+	// exists, else the original for an image that the browser draws.
+	URL *string `json:"url,omitzero"`
+	// Original is a kept media's original, for an image that the browser
+	// draws, which the image editor crops.
+	Original *string `json:"original,omitzero"`
+	// Crop is the part of the image that its conversions show.
+	Crop *Crop `json:"crop,omitzero"`
+}
+
+// IsNew reports whether the item is a file that the collection adds.
+func (i MediaItem) IsNew() bool {
+	return i.Upload != ""
+}
+
+// UnmarshalJSONFrom reads an item that is either a kept media, with what the
+// field loads for showing it, or a new file, with its name and crop alone.
+func (i *MediaItem) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type item MediaItem
+	var read item
+	if err := json.UnmarshalDecode(dec, &read, json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	shown := read.FileName != "" || read.MIMEType != "" || read.Size != nil || read.URL != nil || read.Original != nil
+	if (read.UUID == "") == (read.Upload == "") || read.Upload != "" && shown {
+		return errors.New("medialibrary: a media is a kept one, by its uuid, or a new file, by its upload")
+	}
+	*i = MediaItem(read)
+
+	return nil
+}
+
+// Crop is the part of an image that its conversions show, in pixels of the
+// original, which Spatie keeps as the media's own manual-crop of every
+// conversion.
+type Crop struct {
+	X      uint32 `json:"x"`
+	Y      uint32 `json:"y"`
+	Width  uint32 `json:"width"`
+	Height uint32 `json:"height"`
+}
+
+// Spatie's key for the manipulations of every conversion of a media, and its
+// crop by pixels of the original, whose arguments are width, height, x and y.
+const (
+	everyConversion = "*"
+	manualCrop      = "manual-crop"
+	longestName     = 255
+)
+
+func cropOf(m spatie.Media) *Crop {
+	for _, manipulation := range m.Manipulations[everyConversion] {
+		if manipulation.Operation != manualCrop || len(manipulation.Arguments) != 4 {
+			continue
+		}
+		var pixels [4]uint32
+		for at, argument := range manipulation.Arguments {
+			if argument < 0 || argument > math.MaxUint32 || argument != math.Trunc(argument) {
+				return nil
+			}
+			pixels[at] = uint32(argument)
+		}
+
+		return &Crop{Width: pixels[0], Height: pixels[1], X: pixels[2], Y: pixels[3]}
+	}
+
+	return nil
+}
+
+func (c Crop) manipulation() spatie.Manipulation {
+	return spatie.Manipulation{Operation: manualCrop, Arguments: []float64{float64(c.Width), float64(c.Height), float64(c.X), float64(c.Y)}}
+}
+
+func sameCrop(a, b *Crop) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
+// The engine runs a check, a version and a copy through these interfaces
+// alone, so a method whose signature drifts would stop running unnoticed.
+var (
+	_ form.RelatedChecker[struct{}, []MediaItem] = (*MediaCollection[struct{}])(nil)
+	_ form.RelatedVersioner[[]MediaItem]         = (*MediaCollection[struct{}])(nil)
+	_ form.RelatedReplicator[struct{}]           = (*MediaCollection[struct{}])(nil)
+)
+
+// Load returns the media of each of records in their order, with what the
+// field shows of them.
+func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaItem, error) {
+	found, err := mediaOf(ctx, records, c.name())
+	if err != nil {
+		return nil, err
+	}
+	links := newLinks(ctx, c.visibility)
+	values := make([][]MediaItem, len(found))
+	for at, media := range found {
+		items := make([]MediaItem, 0, len(media))
+		for _, m := range media {
+			url, err := links.preview(ctx, m, c.preview)
+			if err != nil {
+				return nil, err
+			}
+			original, err := links.original(ctx, m)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, MediaItem{
+				UUID: m.UUID, Name: m.Name, FileName: m.FileName, MIMEType: m.MIMEType, Size: &m.Size,
+				URL: url, Original: original, Crop: cropOf(m),
+			})
+		}
+		values[at] = items
+	}
+
+	return values, nil
+}
+
+// Check refuses each item at its place, as photos.1, that the save can't
+// write: a blank or long name, an empty crop, a UUID that names none of
+// record's media in the collection, as any does on a create, or names one
+// twice, and an upload that isn't there.
+func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
+	var invalid validation.Errors
+	owned, err := c.owned(ctx, record, items)
+	if err != nil {
+		return err
+	}
+	kept := map[string]bool{}
+	for place, item := range items {
+		at := fmt.Sprintf("%s.%d", check.Field, place)
+		if problem := itemProblem(ctx, item); problem != "" {
+			invalid.Add(at, problem)
+			continue
+		}
+		if item.IsNew() {
+			upload, err := check.Upload(ctx, item.Upload)
+			if err != nil {
+				return err
+			}
+			if upload == nil {
+				invalid.Add(at, lang.Get(ctx, "The file's upload is gone. Upload it again."))
+			}
+			continue
+		}
+		id := canonical(item.UUID)
+		if !owned[id] || kept[id] {
+			invalid.Add(at, lang.Get(ctx, "The media isn't one of this record's collection."))
+			continue
+		}
+		kept[id] = true
+	}
+
+	return inputError(invalid)
+}
+
+// Version returns what of items versions the edit page: each media's UUID,
+// name and crop, in their order, without the links that each read signs
+// again.
+func (c *MediaCollection[M]) Version(items []MediaItem) any {
+	versioned := make([]MediaItem, len(items))
+	for at, item := range items {
+		versioned[at] = MediaItem{UUID: item.UUID, Upload: item.Upload, Name: item.Name, Crop: item.Crop}
+	}
+
+	return versioned
+}
+
+// Save keeps the media that items name in their order, renames and crops
+// them, adds the uploads and deletes the collection's other media.
+func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaItem, save *form.Save) (*form.Change, error) {
+	library := spatie.From(ctx)
+	owner, err := spatie.OwnerOf(record)
+	if err != nil {
+		return nil, err
+	}
+	existing, err := library.GetMedia(ctx, owner, c.name())
+	if err != nil {
+		return nil, err
+	}
+	// Checked again, since another save may change the record's media after
+	// Check.
+	kept, err := keptMedia(ctx, save.Field, items, existing)
+	if err != nil {
+		return nil, err
+	}
+	before := make([]string, len(existing))
+	changed := false
+	// Deleted first, so that Spatie's own limit of the collection never
+	// takes a media that the value keeps.
+	for at, m := range existing {
+		before[at] = m.Name
+		if _, ok := kept[canonical(m.UUID)]; ok {
+			continue
+		}
+		if err := library.Delete(ctx, m.ID); err != nil {
+			return nil, err
+		}
+		changed = true
+	}
+	after := make([]string, len(items))
+	for place, item := range items {
+		after[place] = strings.TrimSpace(item.Name)
+		order := int64(place) + 1
+		if !item.IsNew() {
+			m := kept[canonical(item.UUID)]
+			if arrange(&m, item, order) {
+				if err := library.Save(ctx, &m); err != nil {
+					return nil, err
+				}
+				changed = true
+			}
+			continue
+		}
+		upload, err := save.Upload(ctx, item.Upload)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.add(ctx, library, owner, upload, item, order, save, fmt.Sprintf("%s.%d", save.Field, place)); err != nil {
+			return nil, err
+		}
+		changed = true
+	}
+	if !changed {
+		return nil, nil
+	}
+
+	return &form.Change{Old: before, New: after}, nil
+}
+
+// Replicate copies the media of source's collection to replica, with their
+// names, order and crops, and their conversions made again.
+func (c *MediaCollection[M]) Replicate(ctx context.Context, source, replica *M, save *form.Save) error {
+	library := spatie.From(ctx)
+	from, err := spatie.OwnerOf(source)
+	if err != nil {
+		return err
+	}
+	to, err := spatie.OwnerOf(replica)
+	if err != nil {
+		return err
+	}
+	media, err := library.GetMedia(ctx, from, c.name())
+	if err != nil {
+		return err
+	}
+	for _, m := range media {
+		copied, err := library.Copy(ctx, m.ID, to, c.name(), c.collection.Disk)
+		if copied.OriginalPath != "" {
+			save.OnRollback(removeFiles(copied))
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// owned returns the UUIDs of record's media in the collection, none on a
+// create, read only when items keep a media.
+func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []MediaItem) (map[string]bool, error) {
+	owned := map[string]bool{}
+	if record == nil || !slices.ContainsFunc(items, func(item MediaItem) bool { return !item.IsNew() }) {
+		return owned, nil
+	}
+	owner, err := spatie.OwnerOf(record)
+	if err != nil {
+		return nil, err
+	}
+	media, err := spatie.From(ctx).GetMedia(ctx, owner, c.name())
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range media {
+		owned[canonical(m.UUID)] = true
+	}
+
+	return owned, nil
+}
+
+// add hands upload's stream to Spatie with its name, its place and its crop,
+// on the collection's disk, and names a file that the collection refuses at
+// at. Spatie writes the file before the row commits, so a rolled-back save
+// removes it.
+func (c *MediaCollection[M]) add(ctx context.Context, library *spatie.Library, owner spatie.Owner, upload *form.Upload, item MediaItem, order int64, save *form.Save, at string) (err error) {
+	file, err := upload.Open(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	adder := library.AddMediaFromStream(owner, upload.Name(), file).UsingName(strings.TrimSpace(item.Name)).SetOrder(order)
+	if item.Crop != nil {
+		adder.WithManipulations(map[string][]spatie.Manipulation{everyConversion: {item.Crop.manipulation()}})
+	}
+	if c.collection.ConversionsDisk != "" {
+		adder.StoringConversionsOnDisk(c.collection.ConversionsDisk)
+	}
+	added, err := adder.ToMediaCollection(ctx, c.name(), c.collection.Disk)
+	if added.OriginalPath != "" {
+		save.OnRollback(removeFiles(added))
+	}
+
+	return refused(ctx, at, err)
+}
+
+// itemProblem returns the problem of an item that no record has: a blank or
+// long name, or an empty crop.
+func itemProblem(ctx context.Context, item MediaItem) string {
+	name := strings.TrimSpace(item.Name)
+	switch {
+	case name == "":
+		return lang.Get(ctx, "Give the media a name.")
+	case utf8.RuneCountInString(name) > longestName:
+		return lang.Get(ctx, "The media's name is longer than :count characters.", "count", longestName)
+	case item.Crop != nil && (item.Crop.Width == 0 || item.Crop.Height == 0):
+		return lang.Get(ctx, "The crop has no width or no height.")
+	}
+
+	return ""
+}
+
+// canonical returns id in one form, so that two spellings of a UUID match.
+func canonical(id string) string {
+	if parsed, err := uuid.Parse(id); err == nil {
+		return parsed.String()
+	}
+
+	return id
+}
+
+// keptMedia returns the record's media that items keep, by UUID, or the
+// field's errors at the places of those that aren't the record's.
+func keptMedia(ctx context.Context, field string, items []MediaItem, existing []spatie.Media) (map[string]spatie.Media, error) {
+	stored := make(map[string]spatie.Media, len(existing))
+	for _, m := range existing {
+		stored[canonical(m.UUID)] = m
+	}
+	kept := map[string]spatie.Media{}
+	var invalid validation.Errors
+	for place, item := range items {
+		if item.IsNew() {
+			continue
+		}
+		id := canonical(item.UUID)
+		m, ok := stored[id]
+		if _, twice := kept[id]; !ok || twice {
+			invalid.Add(fmt.Sprintf("%s.%d", field, place), lang.Get(ctx, "The media isn't one of this record's collection."))
+			continue
+		}
+		kept[id] = m
+	}
+
+	return kept, inputError(invalid)
+}
+
+// arrange gives m the place, the name and the crop that item holds, and
+// reports whether any changed.
+func arrange(m *spatie.Media, item MediaItem, order int64) bool {
+	changed := false
+	if m.Order != order {
+		m.Order = order
+		changed = true
+	}
+	if name := strings.TrimSpace(item.Name); m.Name != name {
+		m.Name = name
+		changed = true
+	}
+	if !sameCrop(cropOf(*m), item.Crop) {
+		var every []spatie.Manipulation
+		for _, manipulation := range m.Manipulations[everyConversion] {
+			if manipulation.Operation != manualCrop {
+				every = append(every, manipulation)
+			}
+		}
+		if item.Crop != nil {
+			every = append(every, item.Crop.manipulation())
+		}
+		manipulations := spatie.JSONMap[[]spatie.Manipulation]{}
+		maps.Copy(manipulations, m.Manipulations)
+		if len(every) == 0 {
+			delete(manipulations, everyConversion)
+		} else {
+			manipulations[everyConversion] = every
+		}
+		m.Manipulations = manipulations
+		changed = true
+	}
+
+	return changed
+}
+
+// refused returns the field's error at at for a file that Spatie refuses, or
+// err itself for any other failure.
+func refused(ctx context.Context, at string, err error) error {
+	var message string
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, spatie.ErrRejected):
+		message = lang.Get(ctx, "The collection doesn't take this type of file.")
+	case errors.Is(err, spatie.ErrTooLarge):
+		message = lang.Get(ctx, "The file is larger than the media library takes.")
+	case errors.Is(err, spatie.ErrFileName):
+		message = lang.Get(ctx, "The file's name isn't one that the collection takes.")
+	default:
+		return err
+	}
+	var invalid validation.Errors
+	invalid.Add(at, message)
+
+	return inputError(invalid)
+}
+
+func inputError(invalid validation.Errors) error {
+	if len(invalid) == 0 {
+		return nil
+	}
+
+	return &web.InputError{Fields: invalid}
+}
+
+// removeFiles removes what a rolled-back save leaves of m on its disks: the
+// files that Spatie wrote before the row that names them.
+func removeFiles(m spatie.Media) func(ctx context.Context) {
+	return func(ctx context.Context) {
+		files := [][2]string{{m.Disk, m.OriginalPath}}
+		for _, path := range m.GeneratedConversions {
+			files = append(files, [2]string{m.ConversionsDisk, path})
+		}
+		for _, images := range m.ResponsiveImages {
+			for _, image := range images {
+				files = append(files, [2]string{m.ConversionsDisk, image.Path})
+			}
+		}
+		for _, file := range files {
+			if err := storage.Use(file[0]).Delete(ctx, file[1]); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				laravel.Report(ctx, fmt.Errorf("medialibrary: a rolled-back media's file %s stays on the %s disk: %w", file[1], file[0], err))
+			}
+		}
+	}
+}

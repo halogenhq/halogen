@@ -253,7 +253,9 @@ impl halogen::ResourceHooks for AssignedCategoryResource {
     }
 }
 
-impl Action<AssignedCategoryResource> for AssignCategory {
+impl Action for AssignCategory {
+    type Model = Category;
+    type User = User;
     type Input = AssignCategoryInput;
 
     fn definition(
@@ -436,7 +438,9 @@ impl halogen::ResourceHooks for FeaturedCategoryResource {
     }
 }
 
-impl Action<FeaturedCategoryResource> for FeatureCategory {
+impl Action for FeatureCategory {
+    type Model = Category;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
@@ -452,7 +456,9 @@ impl Action<FeaturedCategoryResource> for FeatureCategory {
     }
 }
 
-impl Action<FeaturedCategoryResource> for Pin {
+impl Action for Pin {
+    type Model = Category;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {

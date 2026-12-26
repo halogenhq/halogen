@@ -343,7 +343,7 @@ final readonly class PanelNavigation
             /** @var NavigationBadge|null */
             return $read($user);
         };
-        $group ??= $item->group === null ? null : Words::text($item->group);
+        $group ??= $item->group === null ? null : NavigationGroup::labelOf($item->group);
         if ($item->target === null) {
             $url = self::link($item->url, $user, (string) $item->label);
 
@@ -388,7 +388,7 @@ final readonly class PanelNavigation
             $class,
             $member->navigationIcon(),
             $member->navigationActiveIcon(),
-            $group === null ? null : Words::text($group),
+            $group === null ? null : NavigationGroup::labelOf($group),
             $member->navigationSort(),
             $member->navigationParentItem(),
             $member instanceof HasNavigationBadge ? $member->navigationBadge(...) : null,
@@ -410,7 +410,7 @@ final readonly class PanelNavigation
         $group = $cluster->navigationGroup();
 
         return new NavigationEntry($cluster->navigationLabel(), $url, "{$url}*", $class, $cluster->navigationIcon(), null,
-            $group === null ? null : Words::text($group), $cluster->navigationSort());
+            $group === null ? null : NavigationGroup::labelOf($group), $cluster->navigationSort());
     }
 
     private function opens(string $class): bool

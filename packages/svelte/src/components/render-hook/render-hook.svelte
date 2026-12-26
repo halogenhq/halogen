@@ -1,12 +1,17 @@
 <script lang="ts">
-    import { renderHookClass, type RenderHook as Hook, type RenderHookComponent } from '@halogenhq/core';
+    import {
+        isAboveContent,
+        renderHookClass,
+        type RenderHook as Hook,
+        type RenderHookComponent,
+    } from '@halogenhq/core';
     import { usePage, WhenVisible } from '@inertiajs/svelte';
     import HostComponent from '@/components/host-component.svelte';
     import { cn } from '@/lib/cn';
     import { useRenderHook } from './hooks.svelte';
 
-    // A component whose props each visit computes for the user on the page waits for the optional shared prop
-    // `renderHookProps`, which the page asks for once the component scrolls into view.
+    // The props that each visit computes for the user come with the page above its content, in `pageHookProps`. Any other
+    // component's are in the optional `renderHookProps`, which the page asks for once the component scrolls into view.
     let {
         hook,
         recordKey,
@@ -15,24 +20,28 @@
         // The row's, in a hook of each row of a table.
         recordKey?: string;
     } = $props();
-    const page = usePage<{ renderHookProps?: Record<string, unknown> | null }>();
+    const page = usePage<{
+        pageHookProps?: Record<string, unknown>;
+        renderHookProps?: Record<string, unknown> | null;
+    }>();
     const items = useRenderHook(() => hook);
     const place = $derived(renderHookClass(hook));
 
     const bound = (props: unknown) => (recordKey === undefined ? { props } : { props, recordKey });
-    const loaded = (key: string) => page.props.renderHookProps?.[key];
+    const computed = $derived(page.props[isAboveContent(hook) ? 'pageHookProps' : 'renderHookProps']);
+    const propsOf = ({ props, propsKey }: RenderHookComponent) => (propsKey == null ? props : computed?.[propsKey]);
 </script>
 
+{#snippet drawn(item: RenderHookComponent)}
+    {@const props = propsOf(item)}
+    {#if props !== undefined}<HostComponent name={item.component} props={bound(props)} />{/if}
+{/snippet}
+
 {#snippet component(item: RenderHookComponent)}
-    {#if item.propsKey == null}
-        <HostComponent name={item.component} props={bound(item.props)} />
+    {#if item.propsKey == null || isAboveContent(hook)}
+        {@render drawn(item)}
     {:else}
-        {@const { propsKey } = item}
-        <WhenVisible data="renderHookProps">
-            {#if loaded(propsKey) !== undefined}
-                <HostComponent name={item.component} props={bound(loaded(propsKey))} />
-            {/if}
-        </WhenVisible>
+        <WhenVisible data="renderHookProps">{@render drawn(item)}</WhenVisible>
     {/if}
 {/snippet}
 

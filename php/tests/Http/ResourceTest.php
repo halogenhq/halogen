@@ -13,7 +13,6 @@ use Halogen\Panels;
 use Halogen\Schema\Absent;
 use Halogen\Table\Column;
 use Halogen\Table\TextColumn;
-use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -23,8 +22,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
@@ -36,35 +33,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 uses(PanelTestCase::class);
-
-/** @param array<string, mixed> $attributes */
-function article(array $attributes = []): Post
-{
-    return Post::query()->forceCreate(['title' => 'Rust in production', 'author_id' => user('writer', uniqid().'@example.com')->id, ...$attributes])->refresh();
-}
-
-/**
- * The page's props, which hold the contract.
- *
- * @param  TestResponse<Response>  $response
- */
-function propsOf(TestResponse $response, string $definition): stdClass
-{
-    $page = pageOf($response->assertOk());
-    assert(isset($page->props) && $page->props instanceof stdClass);
-    $props = clone $page->props;
-    unset($props->errors);
-    expect(Contract::problems("contract/v1/pages.schema.json#/\$defs/{$definition}", $props))->toBe([]);
-
-    return $page->props;
-}
-
-/** @return array<string, mixed> */
-function wire(mixed $value): array
-{
-    /** @var array<string, mixed> */
-    return json_decode((string) json_encode($value), true);
-}
 
 it('lists the records with what the user may do to each', function () {
     $ada = user('editor');

@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The gray outline of a loading page only shows after 200 ms, so a fast page doesn''t flash.'
-time: 2026-12-23T03:30:04.000000+07:00

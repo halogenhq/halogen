@@ -5,6 +5,7 @@ package rows
 
 import (
 	"context"
+	"database/sql/driver"
 	"reflect"
 
 	"go.laravel.com/db"
@@ -125,6 +126,27 @@ func Builder[M any](q Rows) *model.Builder[M] {
 func Narrowed[M any](narrow func(query *model.Builder[M]) *model.Builder[M]) func(q Rows) Rows {
 	return func(q Rows) Rows { return Of(narrow(Builder[M](q))) }
 }
+
+// NarrowedOr is [Narrowed] for a function that may fail, whose error fails
+// the query that it returns, wherever the engine reads it.
+func NarrowedOr[M any](narrow func(query *model.Builder[M]) (*model.Builder[M], error)) func(q Rows) Rows {
+	return Narrowed(func(query *model.Builder[M]) *model.Builder[M] {
+		narrowed, err := narrow(query)
+		if err != nil {
+			return query.WhereRaw("1 = ?", failure{err})
+		}
+
+		return narrowed
+	})
+}
+
+// A failure is a query's argument that no database reads: the query returns its error, a subquery's too.
+type failure struct{ err error }
+
+func (f failure) Value() (driver.Value, error) { return nil, f.err }
+
+// GoString keeps the error's fields out of a driver's message.
+func (f failure) GoString() string { return "the narrowed query's error" }
 
 func held[M any](narrow func(q Rows) Rows) func(query *model.Builder[M]) *model.Builder[M] {
 	return func(query *model.Builder[M]) *model.Builder[M] { return Builder[M](narrow(Of(query))) }

@@ -58,13 +58,13 @@
 >
     <div>
         <div class="flex min-h-7 items-center gap-2">
-            <div class="flex min-w-0 items-center gap-2 font-medium text-muted-foreground" role="term">
+            <div class="flex min-w-0 flex-1 items-center gap-2 font-medium text-muted-foreground" role="term">
                 {#if stat.icon}
                     <Icon class="size-4 shrink-0" name={stat.icon} aria-hidden="true" />
                 {/if}
                 {#if stat.url}
                     <Link
-                        class="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                        class="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                         href={stat.url}
                     >
                         {stat.label}

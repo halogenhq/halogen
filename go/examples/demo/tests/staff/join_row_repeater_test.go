@@ -45,7 +45,7 @@ func desks(t *testing.T) *laraveltest.Client {
 		Form(func(u *models.User) *form.Form {
 			return form.New(
 				form.NewTextInput(&u.Name).Required(),
-				form.NewBelongsToManyRepeater(&u.Categories, "name").RelatedLabel("Section").Schema(func(b *models.Beat) []form.Component {
+				form.NewBelongsToManyRepeater(&u.Categories, func(c *models.Category) *string { return &c.Name }).RelatedLabel("Section").Schema(func(b *models.Beat) []form.Component {
 					return []form.Component{form.NewToggle(&b.LeadEditor), form.NewDatePicker(&b.Since)}
 				}),
 			)

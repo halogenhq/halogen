@@ -6,6 +6,7 @@ use App\Admin\Plugins\ReorderPoints;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\RelationshipColumns\OrderResource;
 use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;
@@ -30,14 +31,7 @@ $checked = Table::make([
 // #endregion tables/relationship-columns/8
 
 return [
-    'tables/relationship-columns/1' => Table::make([
-        // #region tables/relationship-columns/1
-        TextColumn::make($order->number)->searchable(),
-        TextColumn::relationship($order->customer->name)->label('Customer')->sortable()->searchable(),
-        TextColumn::count($order->items)->label('Lines')->sortable(),
-        TextColumn::sum($order->items->quantity)->label('Units'),
-        // #endregion tables/relationship-columns/1
-    ]),
+    'tables/relationship-columns/1' => (new OrderResource)->table($order),
     'tables/relationship-columns/2' => Table::make([
         // #region tables/relationship-columns/2
         TextColumn::relationship($order->customer->name)->label('Customer'),

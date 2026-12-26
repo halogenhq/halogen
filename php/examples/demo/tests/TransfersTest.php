@@ -32,7 +32,7 @@ function upload(string $list, string $sheet, array $input = []): void
  */
 function download(string $list, array $asked): array
 {
-    $url = (string) from("http://localhost/admin/forge/{$list}")->post("/admin/forge/{$list}/exports", ['format' => 'csv', ...$asked], ['X-Inertia' => 'true'])->headers->get('X-Inertia-Location');
+    $url = (string) from("http://localhost/admin/forge/{$list}")->post("/admin/forge/{$list}/exports", ['format' => 'csv', ...$asked], ['X-Inertia' => 'true'])->assertConflict()->headers->get('X-Inertia-Location');
 
     return explode("\r\n", trim(get($url)->assertOk()->streamedContent(), "\u{FEFF}\r\n"));
 }

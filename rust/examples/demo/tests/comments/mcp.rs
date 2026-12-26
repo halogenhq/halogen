@@ -234,7 +234,7 @@ async fn a_moderator_approves_every_pending_comment_but_two_in_one_call(app: App
             json!({
                 "resource": "comments",
                 "action": "approve-selected",
-                "selection": { "all": true, "read": "pending", "except": held },
+                "selection": { "all": true, "tab": "pending", "except": held },
             }),
         )
         .await;
@@ -302,7 +302,7 @@ async fn a_confirmation_covers_the_comments_that_it_named(app: Application) -> l
     let asked = mcp
         .tool(
             Tool::RunAction,
-            json!({ "resource": "comments", "action": "delete", "selection": { "all": true, "read": "pending" } }),
+            json!({ "resource": "comments", "action": "delete", "selection": { "all": true, "tab": "pending" } }),
         )
         .await;
     asked.assert_input_required();

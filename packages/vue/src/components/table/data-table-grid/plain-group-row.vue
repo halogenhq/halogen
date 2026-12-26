@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CELL } from '@/components/table/data-table-cells';
+import { CELL } from '@halogenhq/core/table';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 

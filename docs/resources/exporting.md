@@ -28,11 +28,11 @@ By default, the file has the table's columns, except images. The dialog lets you
 
 ### Generating an export
 
-The `make:halogen-exporter` command writes an export with columns from a model:
+The `make:halogen-exporter` command adds an export to the resource of a model:
 
 :::rust
 ```sh
-laravel make:halogen-exporter Product --generate
+laravel make:halogen-exporter Product
 ```
 :::
 
@@ -49,7 +49,7 @@ php artisan make:halogen-exporter Product --generate
 :::
 
 :::rust
-The `--generate` option adds the model's columns that the table doesn't show. Without it, the export only has the table's columns. Add `--xlsx` to write an Excel workbook instead of a CSV.
+The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). Add `--xlsx` to write an Excel workbook instead of a CSV.
 :::
 
 :::go
@@ -72,7 +72,7 @@ If the file needs more than the table shows, you may add columns using :rust[`co
 
 The table's columns come first, and yours follow in this order. If yours has the same name as a table column, it replaces that one.
 
-A column takes its value from the record or, with :rust[`ExportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ExportColumn::relationship`], from a related record. These methods change how the value looks:
+A column takes its value from the record or, :rust[with `ExportColumn::relationship`]:go[with a pointer such as `&o.Customer.Email`]:php[with `ExportColumn::relationship`], from a related record. :go[`NewRelationshipColumn` lists the values of several related records. ]These methods change how the value looks:
 
 - :rust[`label`]:go[`Label`]:php[`label`] sets the header.
 - :rust[`prefix`]:go[`Prefix`]:php[`prefix`] and :rust[`suffix`]:go[`Suffix`]:php[`suffix`] add text around the value.
@@ -318,7 +318,7 @@ These methods choose what a file holds and how your team gets it.
 | Button | `export`, `ExportAction` | `Export`, `export.New` | `export`, `Exporter::make` | Offer an export above the list. |
 | Header button | `add_export`, `add_export_with` | `NewExportAction` | `ExportAction` | Keep the button in a header of your own, with [your own words](../actions/built-in-actions.md#customizing-a-built-in-action). |
 | Columns | `columns`, `ExportColumn::new` | `export.New`, `NewColumn` | `Exporter::make`, `ExportColumn::make` | Add columns, or replace those of the table. |
-| Related value | `ExportColumn::relationship` | `NewRelationshipColumn` | `ExportColumn::relationship` | Write a column of a related record. |
+| Related value | `ExportColumn::relationship` | `NewColumn`, `NewRelationshipColumn` | `ExportColumn::relationship` | Write a column of a related record. |
 | Totals | `ExportColumn::count`, `sum`, `avg` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn` | `ExportColumn::count`, `sum`, `avg` | Count or add up related records. |
 | Header | `label` | `Label` | `label` | Change the column's header. |
 | Value | `state_with`, `state_with_options` | `StateFunc`, `StateOptionsFunc` | `stateUsing`, `ExportColumn::computed` | Calculate the value from the record. |

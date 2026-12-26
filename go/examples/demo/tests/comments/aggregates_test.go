@@ -51,8 +51,8 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 			return table.New(
 				table.NewCountTextColumn(&p.Comments).Sortable(),
 				table.NewExistsTextColumn(&p.Comments),
-				table.NewSumTextColumn(&p.Comments, "id"),
-				table.NewAvgTextColumn(&p.Comments, "id"),
+				table.NewSumTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
+				table.NewAvgTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
 			).Paginated(100)
 		})
 	// The fixture's posts are threads, so no resource of the panel owns the

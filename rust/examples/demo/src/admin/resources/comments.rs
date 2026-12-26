@@ -202,7 +202,7 @@ impl halogen::ResourceHooks for CommentResource {
             .max_selectable_records(500)
             .record_click(RecordClick::Select)
             .record_color_with(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
-            .expand(Infolist::new().components((TextEntry::new(Comment::body).label("Comment"),)))
+            .expand(Infolist::new().components([TextEntry::new(Comment::body).label("Comment")]))
             .expand_single()
             .density(TableDensity::Comfortable)
     }

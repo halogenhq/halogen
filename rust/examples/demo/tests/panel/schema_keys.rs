@@ -81,36 +81,39 @@ async fn two_schemas_that_differ_never_share_a_key(app: Application) -> laravel:
     }
 
     let mut kept = KeptSchemas::default();
-    for role in [
-        Role::Admin,
-        Role::Editor,
-        Role::Author,
-        Role::Contributor,
-        Role::Moderator,
-        Role::Viewer,
+    // One reader is enough for the other language, whose words no role changes: the admin, who opens every page.
+    for (role, locale) in [
+        (Role::Admin, "en"),
+        (Role::Admin, "vi"),
+        (Role::Editor, "en"),
+        (Role::Author, "en"),
+        (Role::Contributor, "en"),
+        (Role::Moderator, "en"),
+        (Role::Viewer, "en"),
     ] {
         let mut member = staff(role).await?;
-        for locale in ["en", "vi"] {
-            member
-                .update()
-                .locale(locale.to_owned())
-                .portal_locale(locale.to_owned())
-                .await?;
-            let described = format!("{role:?} in {locale}");
-            for url in &pages {
-                kept.read(&app, url, &member, &described).await;
-            }
-            let posts = "/admin/forge/posts";
-            let first = kept.read(&app, posts, &member, &described).await;
-            let second = kept.read(&app, posts, &member, &described).await;
-            assert!(first.is_some(), "{described}");
-            assert_eq!(first, second, "{described}");
+        member
+            .update()
+            .locale(locale.to_owned())
+            .portal_locale(locale.to_owned())
+            .await?;
+        let described = format!("{role:?} in {locale}");
+        let mut keys = HashMap::new();
+        for url in &pages {
+            keys.insert(url.as_str(), kept.read(&app, url, &member, &described).await);
         }
+        let posts = "/admin/forge/posts";
+        assert!(keys[posts].is_some(), "{described}");
+        assert_eq!(
+            keys[posts],
+            kept.read(&app, posts, &member, &described).await,
+            "{described}"
+        );
     }
     // An admin's posts show their fee, an editor's don't, and each language words its own.
     let posts = kept.of("posts");
     assert!(
-        posts >= 4,
+        posts >= 3,
         "the posts have {posts} schemas over the roles and the languages"
     );
     Ok(())

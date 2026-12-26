@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -72,7 +74,7 @@ func LoyaltyInfolist(c *models.Customer) *entries.Infolist {
 func SpentInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/icon-entry/progress-entry-7
-		entries.NewSumProgressEntry(&c.Orders, "total").Label("Spent").MaxValue(1_000),
+		entries.NewSumProgressEntry(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").MaxValue(1_000),
 		//#endregion infolists/icon-entry/progress-entry-7
 	)
 }

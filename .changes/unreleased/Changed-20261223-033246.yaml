@@ -1,3 +1,0 @@
-kind: Changed
-body: 'On a View page, a short entry such as a text, an icon, an image or a progress bar takes one column instead of the whole row. Long texts, lists, code, repeated records and your own entries still take the row. Open each View page once, and give an entry the whole row again with `column_span_full` (`ColumnSpanFull` in Go, `columnSpanFull` in PHP).'
-time: 2026-12-23T03:32:46.751796+07:00

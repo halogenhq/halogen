@@ -9,6 +9,7 @@ use App\Admin\OrderResource;
 use App\Admin\ProductResource;
 use App\Admin\TagResource;
 use App\Models\Customer;
+use App\Models\Supplier;
 use App\Models\User;
 use Docs\Policies\CustomerPolicy;
 use Halogen\Declarations;
@@ -34,8 +35,8 @@ function samples(): array
 {
     $samples = [];
     foreach (glob(dirname(__DIR__).'/docs/{customization,forms,infolists,resources,tables}/*.php', GLOB_BRACE) ?: [] as $file) {
-        preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
-        foreach ($regions[1] as $id) {
+        preg_match_all('/\'([\w-]+(?:\/[\w-]+)+)\' =>/', (string) file_get_contents($file), $returned);
+        foreach ($returned[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
         }
     }
@@ -73,8 +74,8 @@ beforeEach(function () {
 
 it('declares what the panel can serve', function (string $file, string $id) {
     $resource = new SampleResource(sample($file, $id));
-    // No table holds the models of docs/app.
-    if (str_starts_with($resource->model(), 'Docs')) {
+    // No table holds the models of docs/app, nor the supplier's columns.
+    if (str_starts_with($resource->model(), 'Docs') || $resource->model() === Supplier::class) {
         expect($resource->resolveForm()->fields)->not->toBe([]);
 
         return;

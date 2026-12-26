@@ -7,6 +7,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { h } from 'vue';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/form/resource-form';
@@ -32,6 +33,7 @@ defineOptions({
                         { title: t('resources.pages.create.breadcrumb') },
                     ],
                     maxContentWidth: resource.maxContentWidth,
+                    formWidth: formPageWidth(resource.form, 'create', [props.subNavigation]),
                     actions: h(ResourceHeaderActions, {
                         resource,
                         actions: headerActions,

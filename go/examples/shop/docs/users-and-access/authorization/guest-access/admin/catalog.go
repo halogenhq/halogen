@@ -43,11 +43,11 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		// Guests and the staff read the active products; admins see every
 		// product.
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) (*model.Builder[models.Product], error) {
 			if isAdmin(user) {
-				return query
+				return query, nil
 			}
-			return query.WhereEq("status", models.ProductStatusActive)
+			return query.WhereEq("status", models.ProductStatusActive), nil
 		}).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
@@ -55,7 +55,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		Infolist(func(p *models.Product) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&p.Name),
-				entries.NewRelationshipTextEntry(&p.Category, "name").Label("Category"),
+				entries.NewTextEntry(&p.Category.Name).Label("Category"),
 				entries.NewTextEntry(&p.Price).Money("USD"),
 				entries.NewTextEntry(&p.Description).HTML(),
 			)
@@ -63,7 +63,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Name).Searchable().Sortable(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category"),
+				table.NewTextColumn(&p.Category.Name).Label("Category"),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 			)
 		})

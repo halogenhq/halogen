@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -31,7 +32,7 @@ type CustomLayout struct {
 //	form.NewCustomLayout("Postcard", form.NewTextInput(&m.Title)).Props(PostcardProps{Stamp: "Hà Nội"})
 func NewCustomLayout(component string, components ...Component) *CustomLayout {
 	l := &CustomLayout{component: component, components: components}
-	l.self = l
+	l.self, l.site = l, callsite.Here()
 
 	return l
 }
@@ -46,7 +47,7 @@ func (l *CustomLayout) Props(props any) *CustomLayout {
 
 func (l *CustomLayout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := l.visibility(probe, outer, "a custom layout")
-	children, inputs, childErr := bindChildren(probe, shown, "a custom layout", l.components)
+	children, inputs, childErr := bindChildren(probe, shown, l.components)
 	encodedProps, requestProps, propsErr := messages.Props(l.hostProps)
 	if propsErr != nil {
 		propsErr = fmt.Errorf("the %s layout's props: %w", l.component, propsErr)

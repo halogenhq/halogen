@@ -14,11 +14,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 
-function member(Role $role): User
-{
-    return User::query()->where('role', $role)->oldest('id')->firstOrFail();
-}
-
 /** A photo as a browser sends it, whose type the server reads from its content. */
 function photo(): UploadedFile
 {
@@ -34,13 +29,13 @@ it('shows no licensed cover to the freelancer who lists the post', function () {
 
         return array_filter(array_column($posts, 'cover', 'id'));
     };
-    $covered = Post::query()->whereBelongsTo(member(Role::Contributor))->whereNotNull('cover')->count();
+    $covered = Post::query()->whereBelongsTo(persona(Role::Contributor))->whereNotNull('cover')->count();
 
-    expect($covered)->toBeGreaterThan(0)->and($covers(member(Role::Contributor)))->toBe([]);
+    expect($covered)->toBeGreaterThan(0)->and($covers(persona(Role::Contributor)))->toBe([]);
 });
 
 it('adds a photo to a venue, and deletes it with the last venue that shows it', function () {
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     [$venue, $other] = Venue::query()->oldest('id')->take(2)->get()->all();
     $token = post("/admin/forge/uploads?resource=venues&field=photos&record={$venue->id}", ['file' => photo()], ['Accept' => 'application/json'])->assertOk()->json('token');
     $seeded = (array) $venue->getAttribute('photos');
@@ -60,7 +55,7 @@ it('adds a photo to a venue, and deletes it with the last venue that shows it', 
 });
 
 it("shows a post's cover by a signed link, and none once its file is gone", function () {
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     $post = Post::query()->whereNotNull('cover')->firstOrFail();
     $cover = fn (): mixed => get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record.cover');
 
@@ -74,7 +69,7 @@ it("shows a post's cover by a signed link, and none once its file is gone", func
 });
 
 it("shows a venue's photos and facts beside the meetups held there", function () {
-    actingAs(member(Role::Admin));
+    actingAs(persona(Role::Admin));
     $venue = Venue::query()->has('meetups')->oldest('id')->firstOrFail();
 
     $page = get("/admin/forge/venues/{$venue->id}")->assertOk();
@@ -87,7 +82,7 @@ it("shows a venue's photos and facts beside the meetups held there", function ()
 
 it("keeps a writer's abandoned drafts under 64 MB", function () {
     Storage::fake('local');
-    actingAs(member(Role::Editor));
+    actingAs(persona(Role::Editor));
     $send = fn () => post('/admin/forge/uploads?resource=posts&field=cover', ['file' => new UploadedFile(base_path('../../../examples/forge/media/covers/hanoi-meetup.jpg'), 'cover.jpg', test: true)], ['Accept' => 'application/json']);
     $send()->assertOk();
     $disk = Storage::disk('local');

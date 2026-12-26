@@ -1,6 +1,6 @@
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Collation, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon, Placement};
+use halogen::{Color, Icon, Placement};
 use serde_json::Value;
 
 use crate::page::path_of;
@@ -72,7 +72,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                 TextColumn::new(Redirect::status)
                     .label("Redirect status")
                     .badge()
-                    .labels(RedirectStatus::options())
+                    .enum_labels()
                     .colors([(RedirectStatus::Found, Color::Warning)]),
                 TextColumn::new(Redirect::created_at).label("Kept").since().sortable(),
             ))

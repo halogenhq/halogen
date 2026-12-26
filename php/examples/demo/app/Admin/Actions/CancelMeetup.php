@@ -8,19 +8,15 @@ use App\Models\Meetup;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Textarea;
 use Halogen\Notification;
 use Halogen\Schema\Color;
 use Halogen\Schema\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Meetup, CancelMeetupInput> */
 final class CancelMeetup extends Action
 {
-    protected string $model = Meetup::class;
-
     public function ability(): string
     {
         return 'update';
@@ -41,10 +37,10 @@ final class CancelMeetup extends Action
             ->visibleUsing(fn (Meetup $meetup): bool => $meetup->cancelled_at === null && $meetup->starts_at->isFuture());
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Meetup $meetup, CancelMeetupInput $input): ActionResult
     {
-        $record->forceFill(['cancelled_at' => now(), 'cancellation_reason' => $input->reason])->save();
+        $meetup->forceFill(['cancelled_at' => now(), 'cancellation_reason' => $input->reason])->save();
 
-        return ActionResult::notify(Notification::make(__('Meetup cancelled'))->body($record->title)->status(Status::Success));
+        return ActionResult::notify(Notification::make(__('Meetup cancelled'))->body($meetup->title)->status(Status::Success));
     }
 }

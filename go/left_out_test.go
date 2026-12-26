@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -46,7 +47,7 @@ func TestANilFunctionLeavesItsSettingOut(t *testing.T) {
 		}
 	}
 	_, err := action.NewResourceURLAction("Pending").URLFunc[storyUser](nil).BindAction(bind.ActionTarget{User: users.Of[storyUser]().Type()})
-	if want := "the pending action has no URL: set it with URLFunc"; err == nil || err.Error() != want {
+	if want := "the pending action has no URL: set it with URLFunc"; err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Errorf("an action without a URL binds with %v", err)
 	}
 }

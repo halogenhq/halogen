@@ -58,7 +58,7 @@ function widgetSamples(): array
 {
     $samples = [];
     foreach (glob(dirname(__DIR__).'/docs/widgets/*.php') ?: [] as $file) {
-        preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
+        preg_match_all('/^    \'(\S+)\' =>/m', (string) file_get_contents($file), $regions);
         foreach ($regions[1] as $id) {
             $samples[$id] = [$file, $id];
         }

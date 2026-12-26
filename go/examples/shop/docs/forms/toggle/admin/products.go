@@ -13,17 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/toggle/1
-
-// FeaturedHelpForm says where the store shows a featured product.
-func FeaturedHelpForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
-	)
-}
-
-//#endregion forms/toggle/1
-
 //#region forms/toggle/3
 
 // FeaturedForm features a new product unless the user switches it off.

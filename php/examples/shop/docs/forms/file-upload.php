@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Category;
 use App\Models\Product;
+use Docs\Forms\FileUpload\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
 use Halogen\Form\FileUpload;
@@ -15,11 +16,7 @@ $product = new Columns(Product::class);
 $category = new Columns(Category::class);
 
 return [
-    'forms/file-upload/1' => Form::make([
-        // #region forms/file-upload/1
-        FileUpload::make($product->manual),
-        // #endregion forms/file-upload/1
-    ]),
+    'forms/file-upload/1' => (new ProductResource)->form($product),
     'forms/file-upload/list' => Form::make([
         // #region forms/file-upload/list
         FileUpload::make($product->images),

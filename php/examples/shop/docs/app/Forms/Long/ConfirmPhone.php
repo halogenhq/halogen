@@ -12,15 +12,12 @@ use Halogen\Action\Definition;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\OneTimeCodeInput;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /** @extends Action<Customer, ConfirmPhoneInput> */
 final class ConfirmPhone extends Action
 {
-    protected string $model = Customer::class;
-
     public function ability(): string
     {
         return 'update';
@@ -35,12 +32,12 @@ final class ConfirmPhone extends Action
     }
     // #endregion forms/text-input/one-time-code-input-2
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Customer $customer, ConfirmPhoneInput $input): ActionResult
     {
-        if (Cache::get("phone-code.{$record->id}") !== $input->code) {
+        if (Cache::get("phone-code.{$customer->id}") !== $input->code) {
             throw ValidationException::withMessages(['code' => "This isn't the code that we sent."]);
         }
-        Cache::forget("phone-code.{$record->id}");
+        Cache::forget("phone-code.{$customer->id}");
 
         return ActionResult::success('Phone number confirmed.');
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Export\PlanExport;
+use Halogen\Export\WriteExportPart;
 use Halogen\Panel;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -15,13 +17,13 @@ use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Support\LazyCollection;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\from;
@@ -29,72 +31,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\postJson;
 
 uses(DepotTestCase::class);
-
-/** @return array{Publication, Editor} */
-function depot(string $role = 'admin', string $slug = 'forge'): array
-{
-    $publication = Publication::query()->where('slug', $slug)->first() ?? publication($slug);
-    $editor = editor($publication);
-    $editor->forceFill(['role' => $role])->save();
-    switchTo($editor);
-
-    return [$publication, $editor];
-}
-
-/** @param array<string, mixed> $attributes */
-function order(Publication $publication, string $reference, array $attributes = []): Order
-{
-    return Order::query()->create(['publication_id' => $publication->id, 'reference' => $reference, 'email' => strtolower($reference).'@example.com', ...$attributes])->refresh();
-}
-
-/**
- * @param  array<mixed>  $asked
- * @return TestResponse<Response>
- */
-function export(array $asked = [], string $list = 'forge/orders'): TestResponse
-{
-    return from("http://localhost/depot/{$list}")->json('POST', "/depot/{$list}/exports", $asked, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
-}
-
-/**
- * @param  TestResponse<Response>  $answer
- * @return list<list<string>> The rows of the file that the browser downloads next.
- */
-function streamed(TestResponse $answer): array
-{
-    $url = (string) $answer->assertStatus(409)->headers->get('X-Inertia-Location');
-
-    return rowsOf(get($url)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->streamedContent());
-}
-
-/** @return list<list<string>> */
-function rowsOf(string $csv): array
-{
-    expect($csv)->toStartWith("\u{FEFF}");
-    $lines = array_filter(explode("\r\n", substr($csv, 3)), fn (string $line): bool => $line !== '');
-
-    return array_values(array_map(fn (string $line): array => array_map(strval(...), str_getcsv($line, escape: '')), $lines));
-}
-
-/** What waits in the queue. The suite is past the memory that a worker of its own stops at. */
-function work(): void
-{
-    artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
-}
-
-/** @return array<string, mixed> What the bell's last message says. */
-function told(Editor $editor): array
-{
-    /** @var array<string, mixed> */
-    return $editor->notifications()->latest('id')->sole()->data;
-}
-
-function fileOf(Editor $editor): string
-{
-    $url = data_get(told($editor), 'actions.0.url');
-
-    return is_string($url) ? $url : '';
-}
 
 it('offers the columns that the user sees, and those of its own', function () {
     [$publication] = depot('editor');
@@ -266,6 +202,49 @@ it('queues a file that is too large to wait for', function () {
     export(['columns' => ['reference']])->assertRedirect();
 
     expect(rowsOf(get(fileOf($editor))->streamedContent()))->toBe([['Reference'], ['F-1'], ['F-2']]);
+});
+
+it('plans every part once and in the list\'s order, though a try fails between them', function () {
+    config(['queue.default' => 'database']);
+    [$publication] = depot();
+    LazyCollection::range(1, 50_001)->chunk(1_000)->each(fn (LazyCollection $numbers) => DB::table('orders')->insert(array_values($numbers->map(fn (int $number): array => [
+        'publication_id' => $publication->id, 'reference' => sprintf('F-%05d', $number), 'email' => 'f@example.com',
+    ])->all())));
+    export(['format' => 'xlsx', 'query' => 'sort=-reference'])->assertRedirect();
+    $commands = fn (): array => DB::table('jobs')->orderBy('id')->pluck('payload')->map(function (mixed $payload): object {
+        $command = unserialize(textOf(data_get(json_decode(textOf($payload)), 'data.command')));
+        assert(is_object($command));
+
+        return $command;
+    })->all();
+    [$plan] = $commands();
+    assert($plan instanceof PlanExport);
+    $failures = 0;
+    DB::listen(function (QueryExecuted $query) use (&$failures): void {
+        if ($failures === 0 && str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'jobs') && DB::table('jobs')->count() > 51) {
+            $failures++;
+            throw new RuntimeException('The database went away.');
+        }
+    });
+
+    expect(fn () => app()->call([$plan, 'handle']))->toThrow(RuntimeException::class)->and(DB::table('jobs')->count())->toBe(51);
+    app()->call([$plan, 'handle']);
+
+    $parts = array_values(array_filter($commands(), fn (object $job): bool => $job instanceof WriteExportPart));
+    $read = fn (string $property): array => array_map(fn (WriteExportPart $part): mixed => (new ReflectionProperty($part, $property))->getValue($part), $parts);
+    /** @var list<list<int>> $keys */
+    $keys = $read('keys');
+    expect($read('at'))->toBe(range(0, 50))
+        ->and(array_merge(...$keys))->toBe(Order::query()->orderByDesc('reference')->pluck('id')->all())
+        ->and(DB::table('job_batches')->value('total_jobs'))->toBe(52);
+});
+
+it('writes a file without a row', function () {
+    [, $editor] = depot();
+    export(['format' => 'xlsx', 'query' => 'search=nothing'])->assertRedirect();
+
+    expect(told($editor))->toMatchArray(['title' => 'Export ready', 'body' => '0 rows exported']);
+    get(fileOf($editor))->assertOk();
 });
 
 it('keeps a file for the panel\'s days alone', function () {

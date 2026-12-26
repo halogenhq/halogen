@@ -5,8 +5,10 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DateTimePickerField } from '@/components/fields/date-time-picker';
-import { base, classes, controlled, field, native, picker } from '@/test/fields';
+import { DateTimePickerField as BareDateTimePickerField } from '@/components/fields/date-time-picker';
+import { base, classes, controlled, field, native, picker, framed } from '@/test/fields';
+
+const DateTimePickerField = framed(BareDateTimePickerField);
 
 afterEach(cleanup);
 
@@ -18,7 +20,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
-        expect(input.classList).toContain('max-w-80');
+        expect(input.classList).toContain('max-w-96');
         fireEvent.change(input, { target: { value: local } });
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);

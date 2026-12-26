@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/record-pages/5
             ->subNavigationPosition(SubNavigationPosition::Top);
         // #endregion resources/record-pages/5

@@ -12,9 +12,12 @@ use App\Enums\Role;
 use App\Models\User;
 use Docs\Integrations\OrderResource;
 use Docs\Integrations\Snippets;
+use Halogen\Ai\AccessTokens;
+use Halogen\Ai\Grant;
 use Halogen\Assistant\Assistant;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
+use Halogen\Schema\AiScope;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
@@ -69,4 +72,29 @@ function servesAssistant(): void
 function servesOrdersToPrograms(): void
 {
     servesPrograms(Snippets::api()->mcp(Mcp::make()));
+}
+
+function granted(Role $role, AiScope ...$scopes): string
+{
+    return app(AccessTokens::class)->create('admin', member($role), 'A script', Grant::make(...[...$scopes, AiScope::Read]))->plainText;
+}
+
+/**
+ * Serves the samples with Shop's resources of the other models, which their fields choose records of.
+ *
+ * @param  class-string<Halogen\Resource<*>>  ...$samples
+ */
+function serveWithShop(string ...$samples): void
+{
+    $models = array_map(function (string $class): string {
+        /** @var Halogen\Resource<*> $sample */
+        $sample = app()->make($class);
+
+        return $sample->model();
+    }, $samples);
+    $others = array_filter(
+        [Admin\OrderResource::class, CustomerResource::class, ProductResource::class, CategoryResource::class, OrderItemResource::class, TagResource::class],
+        fn (string $class): bool => ! in_array((new $class)->model(), $models, true),
+    );
+    ServesPanel::serve(ServesPanel::panel()->resources(array_values([...$samples, ...$others])));
 }

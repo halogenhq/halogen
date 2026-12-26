@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    # By name: Dependabot reads `halogen*` as the directories inside `halogen`.
+    # By name: Dependabot reads `halogen*` as the directories inside `halogen`, and `../plugins/*/rust` as none.
     "halogen",
     "halogen-macros",
     "halogen-react",
@@ -13,10 +13,18 @@ members = [
     "examples/demo/themes/*",
     "examples/shop",
     "examples/shop/docs/*",
+    "../plugins/backup/rust",
+    "../plugins/health/rust",
+    "../plugins/media-library/rust",
+    "../plugins/operations/rust",
+    "../plugins/permissions/rust",
+    "../plugins/settings/rust",
+    "../plugins/tags/rust",
+    "../plugins/translatable/rust",
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.8.0-dev.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -26,7 +34,7 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "=0.6.0" }
+halogen-schema = { path = "halogen-schema", version = "=0.8.0-dev.0" }
 laravel-rust = "0.5.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, and `halogen::testing` with `contract-checks`.
@@ -62,9 +70,7 @@ debug = false
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
 
-# The Forge's published plugins build on this commit's Halogen, as the Forge does.
 [patch.crates-io]
-halogen = { path = "halogen" }
 # Laravel 1.0 until its tag, and the macros of its models, which Spatie's ports name.
 laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "090b17432050d95bc01366256b8afc3230145c80" }
 laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "090b17432050d95bc01366256b8afc3230145c80" }

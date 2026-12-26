@@ -36,7 +36,7 @@ func ShelfPage() *halogen.RecordPage[Shelf, models.Product, models.User] {
 					Required().
 					MaxLength(32).
 					UniqueIn(func(p *models.Product) *string { return &p.SKU }),
-				form.NewSelect(&s.CategoryID).Relationship(&s.Category, "name").Label("Category").Required(),
+				form.NewSelect(&s.CategoryID).Relationship(&s.Category, &s.Category.Name).Label("Category").Required(),
 				form.NewFileUpload(&s.Manual).
 					Disk("public").
 					Directory("manuals").

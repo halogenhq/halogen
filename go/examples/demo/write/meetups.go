@@ -34,7 +34,7 @@ func Meetups() *Resource[models.Meetup] {
 			return table.New(
 				table.NewTextColumn(&m.Title).Searchable().Sortable().CardTitle(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Sortable().CardMeta(),
-				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Placeholder("Online").CardMeta(),
+				table.NewTextColumn(&m.Venue.Name).Label("Venue").Placeholder("Online").CardMeta(),
 			).
 				DefaultSort(&m.StartsAt, table.SortDirectionDesc).
 				Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).WithoutMoves())

@@ -172,7 +172,7 @@ If your PHP application has Nova, both can run on the same tables while you move
 | `Stack` | `NewStack` in the [layout of a table](../tables/layout.md) |
 | `BelongsTo` | A [select of a relationship](../forms/relationship-select.md) |
 | `HasMany`, `BelongsToMany` | A [relation manager](../resources/managing-relationships.md) |
-| `indexQuery` | `QueryFunc` |
+| `indexQuery` | `Scope`, or `QueryFunc` if the query needs the user |
 | Filters, `nova:filter` | [Filters](../tables/filters.md) of the table |
 | Lenses, `nova:lens` | [Lenses](../resources/lenses.md) |
 | Actions, `nova:action` | [Actions](../actions/index.md), with `make:halogen-action` |
@@ -195,7 +195,7 @@ Two habits change:
 - **Shared sessions.** A login in one application isn't a login in the other.
 - **Shared queues and cache.** The panel can't dispatch a PHP job, run one or clear a PHP cache key.
 - **Model events.** An observer or a listener in PHP doesn't hear about a save in the panel. If a save has to do more than write the row, do it in a [hook](../resources/lifecycle-hooks.md) or call your PHP application over HTTP.
-- **Policies, scopes, accessors and validation rules.** The panel knows only what you write in it. If PHP hides rows with a global scope, such as those of another tenant, add the same condition to the resource's `QueryFunc`.
+- **Policies, scopes, accessors and validation rules.** The panel knows only what you write in it. If PHP hides rows with a global scope, such as those of another tenant, add the same condition to the resource's `Scope`.
 - **Argon hashes and serialized values.** The panel reads neither.
 
 ## Checking the setup

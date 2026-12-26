@@ -5,6 +5,8 @@ package admin
 import (
 	"context"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 
@@ -208,8 +210,8 @@ func MarkdownNotesInfolist(o *models.Order) *entries.Infolist {
 func LinesInfolist(o *models.Order) *entries.Infolist {
 	return entries.New(
 		entries.NewCountTextEntry(&o.Items).Label("Order lines"),
-		entries.NewSumTextEntry(&o.Items, "quantity").Label("Units"),
-		entries.NewAvgTextEntry(&o.Items, "unit_price").
+		entries.NewSumTextEntry(&o.Items, func(o *models.OrderItem) *int32 { return &o.Quantity }).Label("Units"),
+		entries.NewAvgTextEntry(&o.Items, func(o *models.OrderItem) *numeric.Decimal { return &o.UnitPrice }).
 			Label("Average line price").
 			Money("USD"),
 		entries.NewExistsTextEntry(&o.Items).Label("Has items"),
@@ -281,7 +283,7 @@ func CurrencyInfolist(o *models.Order) *entries.Infolist {
 func CustomerCardInfolist(o *models.Order) *entries.Infolist {
 	return entries.New(
 		//#region infolists/text-entry/peek
-		entries.NewRelationshipTextEntry(&o.Customer, "name").
+		entries.NewTextEntry(&o.Customer.Name).
 			Label("Customer").
 			Peek(),
 		//#endregion infolists/text-entry/peek
@@ -292,7 +294,7 @@ func CustomerCardInfolist(o *models.Order) *entries.Infolist {
 func CustomerContactInfolist(o *models.Order) *entries.Infolist {
 	return entries.New(
 		//#region infolists/text-entry/peek-with
-		entries.NewRelationshipTextEntry(&o.Customer, "name").
+		entries.NewTextEntry(&o.Customer.Name).
 			Label("Customer").
 			PeekFunc(func(c *models.Customer) *entries.Peek { return entries.NewPeek(&c.Email, &c.Phone) }),
 		//#endregion infolists/text-entry/peek-with

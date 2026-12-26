@@ -10,9 +10,9 @@ pub mod usage {
     }
 
     pub fn form(form: Form<ConfirmPhoneInput>) -> Form<ConfirmPhoneInput> {
-        form.components((OneTimeCodeInput::new(ConfirmPhoneInput::code)
+        form.components([OneTimeCodeInput::new(ConfirmPhoneInput::code)
             .label("Code")
-            .required(),))
+            .required()])
     }
     //#endregion forms/text-input/one-time-code-input-1
 }
@@ -28,7 +28,7 @@ pub mod length {
     }
 
     pub fn form(form: Form<ConfirmPhoneInput>) -> Form<ConfirmPhoneInput> {
-        form.components((OneTimeCodeInput::new(ConfirmPhoneInput::code).length(8),))
+        form.components([OneTimeCodeInput::new(ConfirmPhoneInput::code).length(8)])
     }
     //#endregion forms/text-input/one-time-code-input-2
 }
@@ -44,9 +44,9 @@ pub mod submit_completion {
     }
 
     pub fn form(form: Form<ConfirmPhoneInput>) -> Form<ConfirmPhoneInput> {
-        form.components((OneTimeCodeInput::new(ConfirmPhoneInput::code)
+        form.components([OneTimeCodeInput::new(ConfirmPhoneInput::code)
             .required()
-            .submit_on_completion(),))
+            .submit_on_completion()])
     }
     //#endregion forms/text-input/one-time-code-input-3
 }

@@ -8,18 +8,15 @@ namespace Docs\Widgets\Visible;
 use App\Admin\Widgets\OrdersByStatus;
 use App\Admin\Widgets\RevenuePerWeek;
 use App\Admin\Widgets\ShopOverview;
+use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
 
+#[Slug('')]
 final class ShopDashboard extends Dashboard
 {
     public function ability(): string
     {
-        return 'view-panel';
-    }
-
-    public function slug(): string
-    {
-        return '';
+        return 'open-admin';
     }
 
     public function widgets(): array

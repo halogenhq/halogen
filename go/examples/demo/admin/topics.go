@@ -22,7 +22,8 @@ func topicsPlugin() *tags.Plugin[models.User] {
 		Page(tags.NewPage("topic").
 			Slug("topics").
 			ModelLabel("topic").
-			PluralModelLabel("Topics").
+			PluralModelLabel("topics").
+			NavigationLabel("Topics").
 			NavigationGroup(deskEvents).
 			NavigationSort(4)).
 		SharedType("topic").

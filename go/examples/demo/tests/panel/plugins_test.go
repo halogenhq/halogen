@@ -73,7 +73,7 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	}
 	// The banner renders on the pages of posts alone, so the dashboard
 	// computes no props for it.
-	dashboard.ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
+	dashboard.AssertProp("pageHookProps", map[string]any{})
 
 	// The page header's hooks are the staff's: the login page renders only
 	// the document's and the form's.

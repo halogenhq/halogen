@@ -34,7 +34,9 @@ struct ArchiveInput {
 #[derive(halogen::Action)]
 struct Publish;
 
-impl Action<PostResource> for Publish {
+impl Action for Publish {
+    type Model = Post;
+    type User = User;
     type Input = PublishInput;
 
     fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {

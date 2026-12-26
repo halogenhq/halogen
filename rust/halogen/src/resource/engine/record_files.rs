@@ -89,6 +89,7 @@ impl RecordFiles {
             panel: deleted.panel.clone(),
             resource: deleted.resource.clone(),
             key: deleted.key.clone(),
+            title: deleted.title.clone(),
             actor: deleted.actor.clone(),
             origin: deleted.origin.clone(),
             changes: Vec::new(),

@@ -17,7 +17,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/turn-on
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -31,7 +31,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/required
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -46,7 +46,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/1
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -61,7 +61,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/brand-name
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -75,7 +75,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/4
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -89,7 +89,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/without-recovery-code-regeneration
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -103,7 +103,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/code-expiry
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -117,7 +117,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/passkeys
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -131,7 +131,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/passkey-login
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
@@ -146,7 +146,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/mfa/provider
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(

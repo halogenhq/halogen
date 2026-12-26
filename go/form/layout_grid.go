@@ -5,6 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
@@ -27,7 +28,7 @@ type Grid struct {
 //	form.NewGrid().Columns(3).Schema(form.NewTextInput(&p.Title), form.NewTextInput(&p.Slug))
 func NewGrid() *Grid {
 	g := &Grid{columns: grid.Columns(2)}
-	g.self = g
+	g.self, g.site = g, callsite.Here()
 
 	return g
 }
@@ -65,7 +66,7 @@ func (g *Grid) InlineLabel() *Grid {
 
 func (g *Grid) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := g.visibility(probe, outer, "a grid")
-	children, inputs, childErr := bindChildren(probe, shown, "a grid", g.components)
+	children, inputs, childErr := bindChildren(probe, shown, g.components)
 
 	return builtin(schema.BuiltinComponent{Grid: &schema.Grid{
 		Visibility:  shown.schema(),
@@ -96,7 +97,7 @@ type Group struct {
 //	form.NewGroup().VisibleWhen(form.Field(&p.Published).IsTrue()).Schema(form.NewDateTimePicker(&p.PublishedAt))
 func NewGroup() *Group {
 	g := &Group{}
-	g.self = g
+	g.self, g.site = g, callsite.Here()
 
 	return g
 }
@@ -204,7 +205,7 @@ type Flex struct {
 //	form.NewFlex().From(schema.ContainerSize4XL).Schema(main, form.NewGroup().WithoutGrow().Schema(aside))
 func NewFlex() *Flex {
 	f := &Flex{}
-	f.self = f
+	f.self, f.site = f, callsite.Here()
 
 	return f
 }
@@ -225,7 +226,7 @@ func (f *Flex) From(size schema.ContainerSize) *Flex {
 
 func (f *Flex) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := f.visibility(probe, outer, "a flex row")
-	children, inputs, childErr := bindChildren(probe, shown, "a flex row", f.components)
+	children, inputs, childErr := bindChildren(probe, shown, f.components)
 
 	return builtin(schema.BuiltinComponent{Flex: &schema.Flex{
 		Visibility:  shown.schema(),
@@ -258,7 +259,7 @@ func NewFusedGroup[T i18n.Words](label T) *FusedGroup {
 	words, key := messages.WordsOf(label)
 	g := &FusedGroup{label: words}
 	g.texts.set("label", key)
-	g.self = g
+	g.self, g.site = g, callsite.Here()
 
 	return g
 }
@@ -289,7 +290,7 @@ func (g *FusedGroup) ResponsiveColumns(columns schema.Responsive[int]) *FusedGro
 func (g *FusedGroup) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q fused group", g.label)
 	shown, err := g.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, g.components)
+	children, inputs, childErr := bindChildren(probe, shown, g.components)
 
 	component, inputs, err := builtin(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
 		Visibility:  shown.schema(),

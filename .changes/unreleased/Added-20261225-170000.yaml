@@ -1,3 +1,0 @@
-kind: Added
-body: '`make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` also write a `CONTRIBUTING.md`, with the steps to test and release the package, and a `SECURITY.md`. If you copied the templates with `halogen:stubs`, run it again with `--force`, then repeat your own changes to them.'
-time: 2026-12-25T17:00:00.000000+07:00

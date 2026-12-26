@@ -15,9 +15,9 @@ To add a search box to your [table](index.md), call :rust[`searchable`]:go[`Sear
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
 
-::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/search/admin/resource.go#tables/search/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/searching.php#tables/search/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Searching/OrderResource.php#tables/search/1]{meta='title="app/Admin/OrderResource.php"'}
 
 The search looks for text anywhere in a value, so "264" finds order 10264. It ignores capital letters and, on most databases, [accents](#accents-and-capital-letters).
 
@@ -53,7 +53,7 @@ The table still searches its own searchable columns.
 
 ### Searching a related record's column [#search-a-related-records-column]
 
-You may also search a field of a related record by passing the relationship and the field:rust[ together]:go[ to `table.NewRelatedSearch`]:php[ together]. In this example, your team can find an order by its customer's email address:
+You may also search a field of a related record:rust[ by passing the relationship and the field together]:go[ by pointing at it through the relationship]:php[ by passing the relationship and the field together]. In this example, your team can find an order by its customer's email address:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/7]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -127,7 +127,7 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
+::include[../../go/examples/shop/database/migrations/create_unaccent_extension.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 ::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 

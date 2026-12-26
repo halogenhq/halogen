@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: a column of a related record is a field pointer through the relationship, as in `table.NewTextColumn(&p.Category.Name)`. Text entries, groups, searches, exports, imports, peeks and the global search take it too. `NewRelationshipGroup`, `imports.NewRelationshipColumn` and `GlobalSearchRelationship` are gone.'
+time: 2026-12-26T15:20:00.000000+07:00

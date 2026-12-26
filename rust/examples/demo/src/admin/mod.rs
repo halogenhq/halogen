@@ -28,13 +28,12 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    Colors, DiscussionReason, EnvironmentIndicator, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
-    NavigationItem, Panel, ResourcePage, SubNavigationPosition, ThemeColor, ability,
+    Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
 use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
-use laravel::config::app::Environment;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 use laravel::time::ToSpan;
@@ -78,14 +77,8 @@ pub fn panel() -> Panel<User> {
         .touch_icon("/apple-touch-icon.png")
         .manifest()
         .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
-        // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
-        // reads that it's the demo.
-        .environment_indicator_with(|environment| {
-            Some(match environment {
-                Environment::Production => EnvironmentIndicator::new("Demo"),
-                _ => EnvironmentIndicator::of(environment),
-            })
-        })
+        // Staff tell a laptop's newsroom from the public one, which wears no badge.
+        .environment_indicator()
         // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
         .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         // The login page tells whoever lands on it that the panel is the staff's. Staff reset their

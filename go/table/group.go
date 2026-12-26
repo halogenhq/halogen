@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -21,13 +22,11 @@ import (
 // belongs-to relationship relates to each, which ?group=name opens and
 // ?group=-name opens in descending order.
 type Group struct {
-	ptr           any
-	relation      any
-	relationship  func(probe *bind.Probe) (bind.Relation, error)
-	relatedColumn string
-	date          bool
-	label         string
-	labelKey      *i18n.Label
+	site     callsite.Site
+	ptr      any
+	date     bool
+	label    string
+	labelKey *i18n.Label
 	// The column whose name labels a group that sets no label, which the
 	// panel's attribute map may word, as the group binds it.
 	attribute   string
@@ -40,30 +39,21 @@ type Group struct {
 // NewGroup returns a group of the records by the values of field's column,
 // a pointer to a field of the probe, in the column's order, each group
 // titled by its value, or by its label once Labels gives the values theirs.
+//
+// A pointer into the record of a belongs-to relationship, as in
+// table.NewGroup(&p.Category.Name), groups the records by their related
+// record, titled by and in the order of its column, and names the group
+// after both, category__name. The records without a related record form the
+// last group, and two related records with one title are two groups.
 func NewGroup[V any](field *V) *Group {
-	return &Group{ptr: field}
+	return &Group{site: callsite.Here(), ptr: field}
 }
 
 // NewDateGroup returns a group of the records by the day of field's column,
 // a time.Time or a date.Date, in the request's time zone: the comments
 // received on one day follow each other.
 func NewDateGroup[V any](field *V) *Group {
-	return &Group{ptr: field, date: true}
-}
-
-// NewRelationshipGroup returns a group of the records by the record that
-// relation, a belongs-to relationship's field of the probe, relates to each,
-// in the order of column, the related model's column that titles each
-// group, as table.NewRelationshipGroup(&p.Category, "name"). The group is
-// named after the relationship and its column, category__name. The records
-// without a related record form the last group, and two related records
-// with one title are two groups.
-func NewRelationshipGroup[R any](relation **R, column string) *Group {
-	return &Group{
-		relation:      relation,
-		relationship:  func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) },
-		relatedColumn: column,
-	}
+	return &Group{site: callsite.Here(), ptr: field, date: true}
 }
 
 // Label sets the group's text in the list's grouping control, its column's
@@ -140,10 +130,6 @@ func (t *Table) DefaultGroup(group *Group) *Table {
 }
 
 func (g *Group) same(other *Group) bool {
-	if g.relation != nil {
-		return g.relation == other.relation && g.relatedColumn == other.relatedColumn
-	}
-
 	return g.ptr == other.ptr
 }
 
@@ -151,24 +137,31 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 	var bound bind.Group
 	var label string
 	var held reflect.Type
-	if g.relationship != nil {
-		relation, err := g.relationship(probe)
+	named, column, err := probe.Related(g.ptr)
+	if err != nil {
+		return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group: %w", err)
+	}
+	if named != nil {
+		if g.date {
+			return schema.TableGroup{}, bind.Group{}, errors.New("the table's date group takes a column of the records themselves: group by the related record with NewGroup")
+		}
+		relation, err := probe.Relation(named)
 		if err != nil {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group: %w", err)
 		}
 		if relation.Kind != "belongs_to" {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship needs a belongs_to relationship, not a %s one", relation.Name, relation.Kind)
 		}
-		related, err := bind.ColumnOf(relation.Related, g.relatedColumn)
+		related, err := bind.ColumnOf(relation.Related, column)
 		if err != nil {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship: %w", relation.Name, err)
 		}
 		bound = bind.Group{
-			Name:   relation.Name + "__" + g.relatedColumn,
+			Name:   relation.Name + "__" + column,
 			Column: relation.ForeignKey,
 			Related: &bind.RelatedColumn{
 				Relation: relation.Name, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
-				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: g.relatedColumn, Text: isText(related.Type),
+				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: column, Text: isText(related.Type),
 			},
 		}
 		label, g.attribute = bind.Field{Column: relation.Name}.Label(), relation.Name
@@ -218,18 +211,18 @@ func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string
 	for _, declared := range t.groups {
 		group, bound, err := declared.bind(probe, table.Nullable)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, declared.site.At(err))
 			continue
 		}
 		if slices.Contains(hidden, bound.Name) || slices.Contains(hidden, bound.Column) {
 			continue
 		}
 		if slices.ContainsFunc(table.Groups, func(other bind.Group) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two groups named %s: keep one", bound.Name))
+			problems = append(problems, declared.site.At(fmt.Errorf("the table has two groups named %s: keep one", bound.Name)))
 			continue
 		}
 		if t.pages == pagingCursor && len(bound.Labels) > 0 {
-			problems = append(problems, fmt.Errorf("the table pages by cursor, which can't order its %s group by labels: drop its Labels or CursorPaginate", bound.Name))
+			problems = append(problems, declared.site.At(fmt.Errorf("the table pages by cursor, which can't order its %s group by labels: drop its Labels or CursorPaginate", bound.Name)))
 		}
 		table.Groups = append(table.Groups, bound)
 		table.Schema.Groups = append(table.Schema.Groups, group)

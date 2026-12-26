@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { colorClass, errorId, isBlankText, trim, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { colorClass, isBlankText, trim, type SplitKey, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/vue/combobox';
 import { computed, ref } from 'vue';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import ValueChips, { CHIPS_BOX } from '@/components/fields/value-chips.vue';
 import {
@@ -14,7 +13,6 @@ import {
     ComboboxList,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
@@ -64,51 +62,46 @@ function onValueChange(next: string[]) {
 </script>
 
 <template>
-    <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
-        <FieldHeading :id="id" :component="component" />
-        <Combobox
-            multiple
-            allow-custom-value
-            :announcement="announcement"
-            :name="component.name"
-            :value="tags"
-            :query="query"
-            :disabled="disabled"
-            :read-only="component.readOnly ?? undefined"
-            @value-change="onValueChange"
-            @query-change="onQueryChange"
-        >
-            <ComboboxChips ref="anchor" :class="cn(CHIPS_BOX, disabled && 'opacity-50')">
-                <ValueChips
-                    v-slot="{ value: tag }"
-                    :name-of="(tag) => tag"
-                    :remove-label="editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined"
-                    :reorderable="editable && !!component.reorderable"
-                    :buttons="!!component.reorderableWithButtons"
-                    :class="component.color ? colorClass(component.color, 'subtle') : undefined"
-                    @reorder="(keys) => emit('change', keys)"
-                    >{{ component.tagPrefix }}{{ tag }}{{ component.tagSuffix }}</ValueChips
-                >
-                <ComboboxChipsInput
-                    :id="id"
-                    :placeholder="editable ? (component.placeholder ?? t('forms.fields.tags.placeholder')) : undefined"
-                    enterkeyhint="enter"
-                    :aria-invalid="!!error"
-                    :aria-describedby="ariaDescribedBy"
-                    class="placeholder:text-muted-foreground max-md:text-base"
-                    @keydown="split"
-                    @blur="emit('blur')"
-                />
-            </ComboboxChips>
-            <ComboboxContent :anchor="anchor">
-                <ComboboxList>
-                    <ComboboxItem v-for="suggestion in component.suggestions" :key="suggestion" :value="suggestion">
-                        {{ suggestion }}
-                    </ComboboxItem>
-                </ComboboxList>
-            </ComboboxContent>
-        </Combobox>
-        <FieldHelperText :id="id" :component="component" :value="value" />
-        <FieldError :id="errorId(id)">{{ error }}</FieldError>
-    </Field>
+    <Combobox
+        multiple
+        allow-custom-value
+        :announcement="announcement"
+        :name="component.name"
+        :value="tags"
+        :query="query"
+        :disabled="disabled"
+        :read-only="component.readOnly ?? undefined"
+        @value-change="onValueChange"
+        @query-change="onQueryChange"
+    >
+        <ComboboxChips ref="anchor" :class="cn(CHIPS_BOX, disabled && 'opacity-50')">
+            <ValueChips
+                v-slot="{ value: tag }"
+                :name-of="(tag) => tag"
+                :remove-label="editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined"
+                :reorderable="editable && !!component.reorderable"
+                :buttons="!!component.reorderableWithButtons"
+                :class="component.color ? colorClass(component.color, 'subtle') : undefined"
+                @reorder="(keys) => emit('change', keys)"
+                >{{ component.tagPrefix }}{{ tag }}{{ component.tagSuffix }}</ValueChips
+            >
+            <ComboboxChipsInput
+                :id="id"
+                :placeholder="editable ? (component.placeholder ?? t('forms.fields.tags.placeholder')) : undefined"
+                enterkeyhint="enter"
+                :aria-invalid="!!error"
+                :aria-describedby="ariaDescribedBy"
+                class="placeholder:text-muted-foreground max-md:text-base"
+                @keydown="split"
+                @blur="emit('blur')"
+            />
+        </ComboboxChips>
+        <ComboboxContent :anchor="anchor">
+            <ComboboxList>
+                <ComboboxItem v-for="suggestion in component.suggestions" :key="suggestion" :value="suggestion">
+                    {{ suggestion }}
+                </ComboboxItem>
+            </ComboboxList>
+        </ComboboxContent>
+    </Combobox>
 </template>

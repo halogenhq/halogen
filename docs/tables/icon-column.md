@@ -20,12 +20,20 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/icon-column/admin/resource.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/IconColumn/OrderResource.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+If your enum derives `HasIcon`, you don't need to list the icons again. The `enum_icons` method reads the icon of each variant. The `enum_colors` and `enum_labels` methods do the same for the color and the label.
+:::
 
 :::go
 If your enum has an `Icon` method, you don't need to list the icons again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the color and the label.
+:::
+
+:::php
+If your model casts the column to an enum that implements `HasIcon`, use `IconColumn::enum` and leave out `icons`, as in `IconColumn::enum($order->status)`. It also shows each case's label beside the icon, and its color if the enum implements `HasColor`. To keep only the icon, add `iconOnly`.
 :::
 
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
@@ -230,10 +238,10 @@ An icon column also has the [methods that columns share](columns.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Value | `IconColumn::new` | `NewIconColumn` | `IconColumn::make` | Read a value from the record, or draw the icon it names. |
-| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Choose an icon for each value. |
-| Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Choose a color for each value. |
-| Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | `labels`, `iconOnly` | Name each icon and choose when to show the label. |
+| Value | `IconColumn::new` | `NewIconColumn` | `IconColumn::make`, `IconColumn::enum` | Read a value from the record, or draw the icon it names. |
+| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Choose an icon for each value. |
+| Colors | `colors`, `enum_colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Choose a color for each value. |
+| Names | `labels`, `enum_labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | `labels`, `iconOnly` | Name each icon and choose when to show the label. |
 | Size | `size` | `Size` | `size` | Change the size of the icons. |
 | Boolean | `boolean` | `Boolean` | `IconColumn::boolean` | Show a check or a cross. |
 | Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | `trueIcon`, `falseIcon` | Replace either symbol. |

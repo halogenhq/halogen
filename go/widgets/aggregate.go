@@ -63,7 +63,7 @@ func columnOf[M, V any](field func(m *M) *V) (string, error) {
 func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
 	probe, m := bind.NewProbe[M]()
 
-	return probe.Resolve(field(m))
+	return bind.Declared(func() (bind.Field, error) { return probe.Resolve(field(m)) })
 }
 
 // StatAggregate is the aggregates of a query's rows that a stat shows,

@@ -32,7 +32,7 @@ type URLAction[M any] struct {
 	labelText string
 }
 
-// NewURLAction returns an action labelled label,, that opens a URL of a record of M, which URLFunc gives:
+// NewURLAction returns an action labelled label, that opens a URL of a record of M, which URLFunc gives:
 //
 //	action.NewURLAction[models.Post]("Open original").URLFunc(func(_ context.Context, p *models.Post) (string, error) {
 //		return p.CanonicalURL, nil
@@ -40,7 +40,7 @@ type URLAction[M any] struct {
 func NewURLAction[M any, L i18n.Words](label L) *URLAction[M] {
 	a := &URLAction[M]{}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self, a.actionBinding = a, a.bindAction
+	a.self, a.actionBinding = a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -150,7 +150,7 @@ type ResourceURLAction struct {
 func NewResourceURLAction[L i18n.Words](label L) *ResourceURLAction {
 	a := &ResourceURLAction{}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self, a.actionBinding = a, a.bindAction
+	a.self, a.actionBinding = a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

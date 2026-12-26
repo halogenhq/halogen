@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createMessageReader, readChunks, requestStream } from './assistant';
-import type { ConversationMessage, MessageChunk } from './contract.gen';
+import type { ConversationMessage, MessageChunk, Proposal } from './contract.gen';
+import { iconNode } from './icon-nodes';
 
 const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' as const };
 const done = { ...metadata, status: 'completed' as const };
@@ -96,6 +97,14 @@ describe('createMessageReader', () => {
         expect(reader.message()).toEqual(whole);
         expect(reader.finished()).toBe(true);
         cutAndFollowed(run, whole);
+    });
+
+    it('keeps the drawings of the icons that a proposal names', () => {
+        const iconNodes = { megaphone: [['path', { d: 'm3 11 18-5v12L3 14v-3z' }]] } satisfies Proposal['iconNodes'];
+        const [open, call] = [run[0], run[10]];
+        const asks = { toolCallId: 't2', approvalId: 'a1', approvalDescriptor: { ...proposal, iconNodes } };
+        build([open, call, { type: 'tool-approval-request', ...asks }]);
+        expect(iconNode('megaphone')).toEqual(iconNodes.megaphone);
     });
 
     it('holds the wait for the provider until the stream goes on, and keeps none of it in the message', () => {

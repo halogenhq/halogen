@@ -19,15 +19,15 @@ A tags input lets your team type several short values into one field. Each value
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Tags input holding the tags wholesale and vip."'}
 
-::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/tags-input/admin/resource.go#forms/tags-input/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/TagsInput/CustomerResource.php#forms/tags-input/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The tags are saved as a JSON list. :rust[The column's type is `Json<Vec<String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[[]string]`, or a pointer to it.]:php[In your model, cast the column to `array`.]
 
 Your team presses Enter to add a tag. If they leave the input with some text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
 
-If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md).
+If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md). The [Tags plugin](https://halogenhq.dev/plugins/tags) has a field for the tags of Spatie's laravel-tags.
 
 Like every field, a tags input has methods for its [label, help and required mark](fields.md).
 

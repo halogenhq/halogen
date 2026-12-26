@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: a query that needs neither the request nor the user goes to `Scope`, as in `table.NewTab("published").Scope(models.Published)`. Resources, lenses, tabs, query filters, relationship selects and filters and relation dialogs have it beside `QueryFunc`, and table and calendar widgets have it in place of their `QueryFunc`.'
+time: 2026-12-26T15:10:00.000000+07:00

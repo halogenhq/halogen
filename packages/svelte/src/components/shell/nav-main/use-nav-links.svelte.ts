@@ -1,5 +1,5 @@
 import {
-    hasActiveChild,
+    activeItem,
     isWriting,
     matches,
     yieldToWrites,
@@ -68,14 +68,16 @@ export function useNavLinks() {
     const root = $derived(panel.current.path || '/');
     const groups = $derived(panel.current.navigation ?? []);
 
+    const current = $derived(activeItem(groups, url));
+
     const link = (item: NavigationItem): NavLink => {
-        const active = matches(item.activePattern, url);
+        const active = item === current;
         return {
             url: item.url,
             label: item.label,
             icon: (active && item.activeIcon) || item.icon,
             active,
-            childActive: hasActiveChild(item, url),
+            childActive: (item.children ?? []).some((child) => child === current),
             badge: badges.current[item.url],
             newTab: item.openUrlInNewTab,
             children: (item.children ?? []).map(link),
@@ -85,6 +87,9 @@ export function useNavLinks() {
     return {
         get url() {
             return url;
+        },
+        get current() {
+            return current;
         },
         get path() {
             return panel.current.path;

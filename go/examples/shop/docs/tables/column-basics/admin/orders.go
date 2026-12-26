@@ -95,7 +95,7 @@ func CardTable(o *models.Order) *table.Table {
 // CustomerTable links each order's customer to their own page.
 func CustomerTable(o *models.Order) *table.Table {
 	return table.New(
-		table.NewRelationshipTextColumn(&o.Customer, "name").
+		table.NewTextColumn(&o.Customer.Name).
 			Label("Customer").
 			URLToRelated().OpenURLInNewTab(),
 	)

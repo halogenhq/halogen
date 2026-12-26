@@ -46,6 +46,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(table: Order, OrderPolicy, tables_columns::text_column::icon_2::table),
         ),
         (
+            "tables/text-column/icon-of-record",
+            preview!(table: Order, OrderPolicy, tables_columns::text_column::icon_of_record::table),
+        ),
+        (
             "tables/text-column/1",
             list_scene::<tables_columns::text_column::usage::OrderResource>(),
         ),

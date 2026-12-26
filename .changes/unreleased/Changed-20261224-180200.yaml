@@ -1,3 +1,0 @@
-kind: Changed
-body: 'When a dangerous action asks you to confirm, the focus starts on Cancel. On a phone, the question opens from the bottom of the screen. It has an icon only if the action sets one.'
-time: 2026-12-24T18:02:00.000000+07:00

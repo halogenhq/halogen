@@ -52,7 +52,7 @@ pub mod add_user_dependent_validation {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((Select::new(Order::status).enum_options().required(),))
+            form.components([Select::new(Order::status).enum_options().required()])
         }
 
         fn rules(user: &User, _order: Option<&Order>) -> Rules<Order> {
@@ -65,7 +65,7 @@ pub mod add_user_dependent_validation {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion users-and-access/authorization/2
@@ -119,7 +119,7 @@ pub mod name_an_ability {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion users-and-access/authorization/named-ability
@@ -254,11 +254,11 @@ pub mod narrow_base_query {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion users-and-access/authorization/scoping-1
@@ -312,10 +312,10 @@ pub mod hide_section {
     }
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Section::new("Shipment").visible_for(sets_status).schema((
+        form.components([Section::new("Shipment").visible_for(sets_status).schema((
             Select::new(Order::status).enum_options(),
             DateTimePicker::new(Order::shipped_at),
-        )),))
+        ))])
     }
     //#endregion users-and-access/authorization/field-authorization-3
 }
@@ -327,9 +327,9 @@ pub mod set_value_user_never {
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Hidden::fill_on_create(Order::placed_at, |_: &User| {
+        form.components([Hidden::fill_on_create(Order::placed_at, |_: &User| {
             laravel::now().timestamp()
-        }),))
+        })])
     }
     //#endregion users-and-access/authorization/field-authorization-4
 }
@@ -389,7 +389,7 @@ pub mod declare_guest_readable_policies {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {

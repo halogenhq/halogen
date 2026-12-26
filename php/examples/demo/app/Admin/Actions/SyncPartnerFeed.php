@@ -8,7 +8,6 @@ use App\Models\Post;
 use App\Models\Publication;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\ResourceAction;
 use Halogen\Tenancy\CurrentTenant;
@@ -21,8 +20,6 @@ use Illuminate\Support\Facades\Http;
 /** @extends ResourceAction<Post, NoInput> */
 final class SyncPartnerFeed extends ResourceAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'syncPartnerFeed';
@@ -37,7 +34,7 @@ final class SyncPartnerFeed extends ResourceAction
             ->modalDescription(__('New articles become drafts. Existing titles and excerpts are overwritten.'));
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         try {
             /** @var list<array{title: string, url: string, excerpt?: string|null}> $articles */

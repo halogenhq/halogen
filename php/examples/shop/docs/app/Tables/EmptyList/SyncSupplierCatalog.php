@@ -8,7 +8,6 @@ namespace Docs\Tables\EmptyList;
 use App\Models\Product;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\ResourceAction;
 use Halogen\Schema\Icon;
@@ -16,8 +15,6 @@ use Halogen\Schema\Icon;
 /** @extends ResourceAction<Product, NoInput> */
 final class SyncSupplierCatalog extends ResourceAction
 {
-    protected string $model = Product::class;
-
     public function __construct(private readonly SupplierCatalog $catalog) {}
 
     public function ability(): string
@@ -30,7 +27,7 @@ final class SyncSupplierCatalog extends ResourceAction
         return $action->label('Sync supplier catalog')->icon(Icon::RefreshCw);
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $synced = $this->catalog->sync();
 

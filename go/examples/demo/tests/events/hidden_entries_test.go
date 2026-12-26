@@ -37,7 +37,9 @@ func TestALayoutsAbilityHidesItsEntriesOnEachWayOutOfARecord(t *testing.T) {
 			return form.New(
 				form.NewTextInput(&m.Title).Required(),
 				form.NewSection("Costs").VisibleFor(adminsAlone).Schema(
-					entries.NewTextEntry(&m.Price).URLFunc(func(m *models.Meetup) string { return "https://example.com/" + strconv.FormatInt(m.ID, 10) }),
+					entries.NewTextEntry(&m.Price).URLFunc(func(_ context.Context, m *models.Meetup) (string, error) {
+						return "https://example.com/" + strconv.FormatInt(m.ID, 10), nil
+					}),
 					form.NewGroup().Schema(entries.NewComputedTextEntry("margin", func(context.Context, *models.Meetup) any { return "40%" })),
 				),
 			)

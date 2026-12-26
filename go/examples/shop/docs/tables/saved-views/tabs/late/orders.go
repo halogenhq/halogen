@@ -4,7 +4,6 @@ package admin
 
 //#region tables/saved-views/tabs-3
 import (
-	"context"
 	"time"
 
 	"go.laravel.com/model"
@@ -18,10 +17,10 @@ import (
 func LateTab(o *models.Order) *table.Tab {
 	return table.NewTab("late").
 		Constraint(&o.ShippedAt, table.IsNull()).
-		QueryFunc(late)
+		Scope(late)
 }
 
-func late(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+func late(query *model.Builder[models.Order]) *model.Builder[models.Order] {
 	return query.WhereLt("placed_at", time.Now().Add(-72*time.Hour))
 }
 

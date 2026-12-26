@@ -102,7 +102,7 @@ final class PageMakeCommand extends GeneratorCommand
             return null;
         }
         $this->components->bulletList([
-            "Add [{$page}::class] to the panel's pages().",
+            ...($this->isDiscovered($this->getPath($page)) ? [] : ["Add [{$page}::class] to the panel's pages()."]),
             "Everyone who may open the panel may open the page. Name a stricter ability in its ability() if they shouldn't.",
         ]);
 
@@ -198,16 +198,6 @@ final class PageMakeCommand extends GeneratorCommand
     private function tenantSlug(): string
     {
         return Str::kebab(class_basename((string) $this->tenant));
-    }
-
-    /** @return class-string<Model>|null */
-    private function user(): ?string
-    {
-        $guard = $this->panel()->guard ?? config('auth.defaults.guard');
-        $provider = is_string($guard) ? config("auth.guards.{$guard}.provider") : null;
-        $model = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
-
-        return is_string($model) && is_a($model, Model::class, true) ? $model : null;
     }
 
     private function dataClass(string $page): string

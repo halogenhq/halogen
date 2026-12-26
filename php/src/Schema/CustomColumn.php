@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class CustomColumn extends WireObject implements Column
 {
     protected const array TAGS = ['custom' => 'column'];

@@ -292,7 +292,7 @@ func eager() *halogen.Panel[models.User] {
 	posts := panels.NewResource[models.Post]().
 		Slug("eager-posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{
@@ -307,8 +307,8 @@ func eager() *halogen.Panel[models.User] {
 		}).
 		Infolist(func(p *models.Post) *infolist.Infolist {
 			return infolist.New(
-				infolist.NewRelationshipTextEntry(&p.User, "name"),
-				form.NewSection("Contact").Lazy().Schema(infolist.NewRelationshipTextEntry(&p.User, "email")),
+				infolist.NewTextEntry(&p.User.Name),
+				form.NewSection("Contact").Lazy().Schema(infolist.NewTextEntry(&p.User.Email)),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {

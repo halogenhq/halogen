@@ -12,19 +12,23 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
 )
 
-type column[C any] struct {
-	self C
+type column[Self any] struct {
+	self Self
+	site callsite.Site
 	ptr  any
 	kind columnKind
 	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
+	relatedBy     bind.RelatedColumns
 	// A computed column's name, the model whose records state receives, the type that it computes, and the function
 	// that computes it, or the one that loads a page's values at once.
 	name     string
@@ -106,15 +110,17 @@ const (
 // As Laravel Go's model tags name them.
 var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
 
-func newColumn[C any](self C, ptr any) column[C] {
-	return column[C]{self: self, ptr: ptr}
+func newColumn[Self any](self Self, ptr any) column[Self] {
+	return column[Self]{self: self, site: callsite.Here(), ptr: ptr}
 }
+
+func (c *column[Self]) declaredAt() callsite.Site { return c.site }
 
 // Label sets the column's header in place of the one its column's name gives,
 // "Created at" for created_at:
 //
 //	table.NewTextColumn(&p.Stock).Label("In stock")
-func (c *column[C]) Label[T i18n.Words](label T) C {
+func (c *column[Self]) Label[T i18n.Words](label T) Self {
 	c.label, c.labelKey = messages.WordsOf(label)
 
 	return c.self
@@ -123,14 +129,14 @@ func (c *column[C]) Label[T i18n.Words](label T) C {
 // Sortable lets the column's header sort the table by it, ?sort=name, or
 // ?sort=-name from the highest value down. Records without a value come
 // last in both directions.
-func (c *column[C]) Sortable() C {
+func (c *column[Self]) Sortable() Self {
 	c.sortable = true
 
 	return c.self
 }
 
 // Searchable makes the table's search, ?search=, look in the column.
-func (c *column[C]) Searchable() C {
+func (c *column[Self]) Searchable() Self {
 	c.searchable = true
 
 	return c.self
@@ -138,7 +144,7 @@ func (c *column[C]) Searchable() C {
 
 // Toggleable lets the user hide and show the column from the table's
 // column manager.
-func (c *column[C]) Toggleable() C {
+func (c *column[Self]) Toggleable() Self {
 	c.toggleable = true
 
 	return c.self
@@ -146,14 +152,14 @@ func (c *column[C]) Toggleable() C {
 
 // ToggleableHiddenByDefault lets the user show the column from the table's
 // column manager, where it starts hidden.
-func (c *column[C]) ToggleableHiddenByDefault() C {
+func (c *column[Self]) ToggleableHiddenByDefault() Self {
 	c.toggleable, c.toggledHiddenByDefault = true, true
 
 	return c.self
 }
 
 // Width sets the column's width, a CSS length such as "40%" or "12rem".
-func (c *column[C]) Width(width string) C {
+func (c *column[Self]) Width(width string) Self {
 	c.width = width
 
 	return c.self
@@ -161,7 +167,7 @@ func (c *column[C]) Width(width string) C {
 
 // VisibleFrom shows the column from the container size size up, and leaves
 // it out of narrower tables.
-func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
+func (c *column[Self]) VisibleFrom(size schema.ContainerSize) Self {
 	c.visibleFrom = size
 
 	return c.self
@@ -169,7 +175,7 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 
 // HeaderTooltip sets a tooltip on the column's header, which says more of what
 // it shows.
-func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
+func (c *column[Self]) HeaderTooltip[T i18n.Words](tooltip T) Self {
 	var key *i18n.Label
 	c.headerTooltip, key = messages.WordsOf(tooltip)
 	c.texts.set("headerTooltip", key)
@@ -179,7 +185,7 @@ func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
 
 // Alignment aligns the column's cells and header, such as
 // schema.AlignmentEnd for numbers.
-func (c *column[C]) Alignment(alignment schema.Alignment) C {
+func (c *column[Self]) Alignment(alignment schema.Alignment) Self {
 	c.alignment = alignment
 
 	return c.self
@@ -191,8 +197,12 @@ type cells struct {
 	color       func(record any) schema.Color
 	icon        func(record any) schema.Icon
 	description func(ctx context.Context, record any) string
-	url         func(record any) string
+	url         func(ctx context.Context, record any) (string, error)
 	problems    []error
+}
+
+func urlOver[M any](url func(ctx context.Context, record *M) (string, error)) func(ctx context.Context, record any) (string, error) {
+	return func(ctx context.Context, record any) (string, error) { return url(ctx, rows.As[M](record)) }
 }
 
 func (c *cells) over(m reflect.Type, setter string) {
@@ -202,7 +212,7 @@ func (c *cells) over(m reflect.Type, setter string) {
 	c.model = m
 }
 
-func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Context, record any) *schema.CellState, error) {
+func (c *cells) state(probe *bind.Probe, column string) (cellState, error) {
 	if c.model == nil {
 		return nil, nil
 	}
@@ -213,7 +223,7 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 		return nil, fmt.Errorf("the %s column: %w", column, err)
 	}
 
-	return func(ctx context.Context, record any) *schema.CellState {
+	return func(ctx context.Context, record any) (*schema.CellState, error) {
 		state := schema.CellState{}
 		if c.tooltip != nil {
 			if tooltip := c.tooltip(ctx, record); tooltip != "" {
@@ -232,19 +242,23 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 			}
 		}
 		if c.url != nil {
-			if url := c.url(record); url != "" && safeurl.IsSafe(url) {
+			url, err := c.url(ctx, record)
+			if err != nil {
+				return nil, fmt.Errorf("the %s column's URL: %w", column, err)
+			}
+			if url != "" && safeurl.IsSafe(url) {
 				state.URL = &url
 			}
 		}
 		if state == (schema.CellState{}) {
-			return nil
+			return nil, nil
 		}
 
-		return &state
+		return &state, nil
 	}, nil
 }
 
-func (c *column[C]) options() columnOptions {
+func (c *column[Self]) options() columnOptions {
 	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, exact: c.exact, collation: c.collation, visibleFor: c.visibleFor}
 }
 
@@ -258,7 +272,7 @@ type columnOptions struct {
 
 // Hidden leaves the column out of the table: out of its schema, the records
 // the page receives, and its search, sorts and filters.
-func (c *column[C]) Hidden() C {
+func (c *column[Self]) Hidden() Self {
 	c.hidden = true
 
 	return c.self
@@ -270,7 +284,7 @@ func (c *column[C]) Hidden() C {
 // records the page receives, and its search, sorts and filters:
 //
 //	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
-func (c *column[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
+func (c *column[Self]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) Self {
 	c.visibleFor = bind.AbilityOf(ability)
 
 	return c.self
@@ -280,7 +294,7 @@ func (c *column[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 // the record where the table's container is too narrow for its rows. Once a
 // column of the table takes a place on the card, the card shows only the
 // columns that take one.
-func (c *column[C]) CardTitle() C {
+func (c *column[Self]) CardTitle() Self {
 	c.card = schema.CardRoleTitle
 
 	return c.self
@@ -288,7 +302,7 @@ func (c *column[C]) CardTitle() C {
 
 // CardDescription shows the column as a line of text under the title of the
 // record's card.
-func (c *column[C]) CardDescription() C {
+func (c *column[Self]) CardDescription() Self {
 	c.card = schema.CardRoleDescription
 
 	return c.self
@@ -296,7 +310,7 @@ func (c *column[C]) CardDescription() C {
 
 // CardBadge shows the column as the badge beside the title of the record's
 // card.
-func (c *column[C]) CardBadge() C {
+func (c *column[Self]) CardBadge() Self {
 	c.card = schema.CardRoleBadge
 
 	return c.self
@@ -304,7 +318,7 @@ func (c *column[C]) CardBadge() C {
 
 // CardMeta shows the column among the short facts at the foot of the
 // record's card.
-func (c *column[C]) CardMeta() C {
+func (c *column[Self]) CardMeta() Self {
 	c.card = schema.CardRoleMeta
 
 	return c.self
@@ -312,7 +326,7 @@ func (c *column[C]) CardMeta() C {
 
 // WrapHeader wraps the header onto more lines rather than widen the column
 // for it, for a long label over short values.
-func (c *column[C]) WrapHeader() C {
+func (c *column[Self]) WrapHeader() Self {
 	c.wrapHeader = true
 
 	return c.self
@@ -321,7 +335,7 @@ func (c *column[C]) WrapHeader() C {
 // VerticalAlignment sets where the cells' content sits within the height of
 // their rows, such as schema.VerticalAlignmentStart for a column beside one
 // of several lines. It defaults to the middle.
-func (c *column[C]) VerticalAlignment(alignment schema.VerticalAlignment) C {
+func (c *column[Self]) VerticalAlignment(alignment schema.VerticalAlignment) Self {
 	c.verticalAlignment = alignment
 
 	return c.self
@@ -329,7 +343,7 @@ func (c *column[C]) VerticalAlignment(alignment schema.VerticalAlignment) C {
 
 // Grow lets the column take the width that the other columns leave, where
 // the others take the width of their content.
-func (c *column[C]) Grow() C {
+func (c *column[Self]) Grow() Self {
 	c.grow = true
 
 	return c.self
@@ -338,7 +352,7 @@ func (c *column[C]) Grow() C {
 // SortNulls puts the records without a value where nulls says when the table
 // is sorted by this column, in both directions. They come last by default,
 // on every database.
-func (c *column[C]) SortNulls(nulls Nulls) C {
+func (c *column[Self]) SortNulls(nulls Nulls) Self {
 	c.nulls = nulls
 
 	return c.self
@@ -346,7 +360,7 @@ func (c *column[C]) SortNulls(nulls Nulls) C {
 
 // The label that the request words: the column's own label, or the
 // one that its column's name gives.
-func (c *column[C]) shownLabel() *i18n.Label {
+func (c *column[Self]) shownLabel() *i18n.Label {
 	if c.labelKey != nil {
 		return c.labelKey
 	}
@@ -354,7 +368,7 @@ func (c *column[C]) shownLabel() *i18n.Label {
 	return c.attributeLabel
 }
 
-func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error) {
+func (c *column[Self]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	shown, err := c.source(probe)
 	if err != nil {
 		return source{}, schema.ColumnBase{}, err
@@ -408,7 +422,25 @@ type source struct {
 	searchBy  []string
 }
 
-func (c *column[C]) source(probe *bind.Probe) (source, error) {
+// The related model's column that the constructor's function names.
+func (c *column[Self]) relates(column bind.RelatedColumns) {
+	c.relatedColumn, c.relatedBy = column.Name(), column
+}
+
+// A pointer into a related record, such as &p.Author.Name, shows the relationship's column.
+func (c *column[Self]) relate(probe *bind.Probe) error {
+	if c.kind != kindField {
+		return nil
+	}
+	relation, column, err := probe.Related(c.ptr)
+	if relation != nil {
+		c.kind, c.ptr, c.relatedColumn = kindRelated, relation, column
+	}
+
+	return err
+}
+
+func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 	switch c.kind {
 	case kindField:
 		field, err := probe.Resolve(c.ptr)
@@ -426,6 +458,9 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 	}
 	if relation.Kind == "morph_to" {
 		return source{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: show a relationship to one", relation.Name)
+	}
+	if err := c.relatedBy.Check(relation.Related); err != nil {
+		return source{}, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 	}
 	switch c.kind {
 	case kindCount:
@@ -459,7 +494,7 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 
 // The list sorts through a belongs-to relationship's foreign key, and searches through the relationships that it can
 // read in a subquery.
-func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (source, error) {
+func (c *column[Self]) relatedSource(probe *bind.Probe, relation bind.Relation) (source, error) {
 	related, err := bind.ColumnOf(relation.Related, c.relatedColumn)
 	if err != nil {
 		return source{}, err
@@ -489,9 +524,9 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	return source{field: bind.Field{Column: name, Type: shown}, related: &column}, nil
 }
 
-func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
+func (c *column[Self]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc", name)
+		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: name its column, as in NewTextColumn(&p.Author.Name), or link with URLFunc", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -504,9 +539,9 @@ func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLi
 	return &bind.RelatedLink{Name: name, Model: relation.Related, Index: relation.Index}, nil
 }
 
-func (c *column[C]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
+func (c *column[Self]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: show one with NewRelationshipTextColumn, or drop Peek", name)
+		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: name its column, as in NewTextColumn(&p.Author.Name), or drop Peek", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -516,7 +551,7 @@ func (c *column[C]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string)
 	return peek.Bind(probe, relation, "the "+name+" column", name)
 }
 
-func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
+func (c *column[Self]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
 	}
@@ -551,12 +586,12 @@ func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	return shown, errors.Join(problems...)
 }
 
-func (c *column[C]) ofJoinRow(row reflect.Type, field func() (any, any)) {
+func (c *column[Self]) ofJoinRow(row reflect.Type, field func() (any, any)) {
 	c.kind, c.joinRow, c.joinField = kindJoinRow, row, field
 }
 
 // The list's query reads the related model's table, which holds none of the join row's columns.
-func (c *column[C]) joinRowSource() (source, error) {
+func (c *column[Self]) joinRowSource() (source, error) {
 	if c.joinRow.Kind() != reflect.Struct {
 		return source{}, fmt.Errorf("its join row is a %s: take a struct with a field for each column of the join table that it shows", c.joinRow)
 	}
@@ -572,12 +607,12 @@ func (c *column[C]) joinRowSource() (source, error) {
 	return source{field: field, joinRow: &bind.JoinRowColumn{Row: c.joinRow, Field: field}}, nil
 }
 
-func (c *column[C]) sortableBy(fields []any) {
+func (c *column[Self]) sortableBy(fields []any) {
 	c.sortable = true
 	c.sortBy = append(c.sortBy, fields...)
 }
 
-func (c *column[C]) searchableBy(fields []any) {
+func (c *column[Self]) searchableBy(fields []any) {
 	c.searchable = true
 	c.searchBy = append(c.searchBy, fields...)
 }
@@ -603,7 +638,7 @@ type bound struct {
 	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
 	// Gives each record's cell its state.
-	cell func(ctx context.Context, record any) *schema.CellState
+	cell func(ctx context.Context, record any) (*schema.CellState, error)
 	// Whether a function gives the cells an icon.
 	cellIcon bool
 	// What fills a progress column's bar, when it is the record's own.
@@ -652,6 +687,6 @@ func checkValues(column string, values ...[]byte) error {
 	return nil
 }
 
-func (c *column[C]) requestTexts() texts {
+func (c *column[Self]) requestTexts() texts {
 	return c.texts
 }

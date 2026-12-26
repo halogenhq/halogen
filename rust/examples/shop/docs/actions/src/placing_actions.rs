@@ -213,11 +213,11 @@ pub mod user_menu {
         fn definition(
             definition: ActionDefinition<(), ChangeMyNameInput>,
         ) -> ActionDefinition<(), ChangeMyNameInput> {
-            definition.icon(Icon::UserPen).schema((TextInput::new(
+            definition.icon(Icon::UserPen).schema([TextInput::new(
                 ChangeMyNameInput::name,
             )
             .required()
-            .max_length(255),))
+            .max_length(255)])
         }
 
         async fn authorize(_user: &User) -> laravel::Result<Access> {

@@ -244,7 +244,7 @@ Import a feature from its own entry, such as `@halogenhq/core/upload`. A page th
 | Actions | `action-link`, `action-run`, `record-modal`, `import` |
 | Layout | `grid`, `heading`, `page-cards`, `chart`, `side-panel`, `screens` |
 | The panel | `assistant`, `assistant-context`, `collaboration`, `database-notifications`, `discussions`, `realtime`, `multi-factor-authentication`, `tenant-menu` |
-| Styles | `tokens.css`, `preset.css`, `fonts.css`, `plugin.css` |
+| Styles | `tokens.css`, `preset.css`, `controls.css`, `fonts.css`, `plugin.css` |
 | Messages | `lang/en.json`, `lang/vi.json` |
 
 A plugin that uses Tailwind classes imports `plugin.css`. [Styling the plugin](../plugins/build-a-plugin.md#styling-the-plugin) shows how.

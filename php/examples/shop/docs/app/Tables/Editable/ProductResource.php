@@ -24,8 +24,6 @@ use Halogen\Table\ToggleColumn;
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
 {
-    protected string $model = Product::class;
-
     public function recordTitle(Columns $product): Column
     {
         return $product->name;

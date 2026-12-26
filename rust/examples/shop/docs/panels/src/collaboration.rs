@@ -43,11 +43,10 @@ pub mod keep_drafts_2 {
 
 pub mod make_field_collaborative {
     //#region panels/collaboration/3
-    use halogen::HasOptions;
     use halogen::form::{Form, RichEditor, TextInput, ToggleButtons, field};
     use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Product, ProductPolicy, ProductStatus};
+    use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(
         model = Product,
@@ -58,7 +57,7 @@ pub mod make_field_collaborative {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
-                ToggleButtons::new(Product::status).options(ProductStatus::options()),
+                ToggleButtons::new(Product::status).enum_options(),
                 // Admins write a description together, until the product is archived.
                 RichEditor::new(Product::description)
                     .collaborative()
@@ -68,7 +67,7 @@ pub mod make_field_collaborative {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion panels/collaboration/3
@@ -136,7 +135,7 @@ pub mod give_resources_records_discussion {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).prefix("#").searchable(),))
+            table.columns([TextColumn::new(Order::number).prefix("#").searchable()])
         }
     }
     //#endregion panels/collaboration/discussions-3
@@ -168,9 +167,9 @@ pub mod give_page_discussion {
     )]
     impl halogen::Page for ShippingDeskPage {
         fn components(form: Form<ShippingDesk>) -> Form<ShippingDesk> {
-            form.components((
-                TextEntry::new(ShippingDesk::to_ship).label("Orders to ship"),
-            ))
+            form.components([
+                TextEntry::new(ShippingDesk::to_ship).label("Orders to ship")
+            ])
         }
 
         async fn mount(user: &User) -> laravel::Result<Option<ShippingDesk>> {

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { cellState, splitList, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-    import { awaitsLazyState, isBlank, valueText } from '@halogenhq/core/table';
+    import { awaitsLazyState, forValue, isBlank, valueText } from '@halogenhq/core/table';
     import CopyIcon from '@lucide/svelte/icons/copy';
     import CellLink, { type CellLinkSnippet } from '@/components/columns/cell-link.svelte';
     import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
@@ -34,13 +34,24 @@
         if (typeof shown === 'string' && column.separator) return splitList(shown, column.separator);
         return Array.isArray(shown) ? shown : [shown];
     });
-    const icon = $derived(cellState(record, column.name)?.icon ?? column.icon);
-    // A badge holds the icon of its one value.
-    const badgeIcon = $derived(column.badge && items.length === 1 ? icon : undefined);
+    const iconOf = (item: unknown) => forValue(column.icons, item)?.icon;
+    const one = $derived(items.length === 1);
+    const icon = $derived(cellState(record, column.name)?.icon ?? (one ? iconOf(items[0]) : undefined) ?? column.icon);
+    // A badge holds the icon of its value.
+    const inBadge = $derived(!!column.badge && one);
 </script>
 
 {#snippet block()}
-    <TextBlock {column} {record} state={shown} {items} {badgeIcon} {truncate} {description} {link} />
+    <TextBlock
+        {column}
+        {record}
+        state={shown}
+        {items}
+        iconOf={one ? () => icon : iconOf}
+        {truncate}
+        {description}
+        {link}
+    />
 {/snippet}
 
 {#if awaitsLazyState(column, record)}
@@ -50,7 +61,7 @@
 {:else}
     <!-- A card's title draws its parts inline, where a space between them would show. -->
     <span class={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
-        {#if icon && !badgeIcon}
+        {#if icon && !inBadge}
             <!-- The text sets the value's baseline, which the icon before it would set at its bottom edge. -->
             <span class={cn('inline-flex items-baseline gap-1.5', truncate && 'min-w-0')}>
                 <Icon name={icon} class="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />

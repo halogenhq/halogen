@@ -19,7 +19,7 @@ import (
 // box narrows.
 func TagsForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewBelongsToManyCheckboxList(&p.Tags, "name").Columns(3).Searchable(),
+		form.NewBelongsToManyCheckboxList(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Columns(3).Searchable(),
 	)
 }
 

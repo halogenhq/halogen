@@ -18,8 +18,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Supplier> */
 final class SupplierResource extends Resource
 {
-    protected string $model = Supplier::class;
-
     public function recordTitle(Columns $supplier): Column
     {
         return $supplier->name;

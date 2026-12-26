@@ -22,7 +22,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/collapsed-group
             ->navigationGroups([NavigationGroup::make('Catalog')->icon(Icon::Store)->collapsed()]);
         // #endregion panels/navigation/collapsed-group
@@ -32,7 +32,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/top-navigation
             ->resources([OrderResource::class, CustomerResource::class])
             ->topNavigation();
@@ -43,7 +43,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/without-topbar
             ->withoutTopbar();
         // #endregion panels/navigation/without-topbar
@@ -53,7 +53,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/without-navigation
             ->withoutNavigation();
         // #endregion panels/navigation/without-navigation
@@ -63,7 +63,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/clusters-5
             ->subNavigationPosition(SubNavigationPosition::Top);
         // #endregion panels/navigation/clusters-5
@@ -73,7 +73,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/plugin-cluster
             ->plugins([LowStock::make()->cluster(CatalogCluster::class)]);
         // #endregion panels/navigation/plugin-cluster
@@ -83,7 +83,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/breadcrumbs-1
             ->withoutBreadcrumbs();
         // #endregion panels/navigation/breadcrumbs-1
@@ -93,7 +93,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/user-menu-position
             ->userMenuPosition(UserMenuPosition::Sidebar);
         // #endregion panels/navigation/user-menu-position
@@ -103,7 +103,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/user-menu-3
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->name})")
             ->userAvatarUsing(fn (User $user): string => "/avatars/{$user->id}.png");

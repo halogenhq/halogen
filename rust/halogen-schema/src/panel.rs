@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AssistantPanel, Color, CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes,
     KeyBinding, MenuItem, NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition,
-    ThemeMode, UserMenu, Width, components, props,
+    UserMenu, Width, components, props,
 };
 
 /// The panel shared with every page.
@@ -75,9 +75,6 @@ pub struct Panel {
     pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
     pub user_menu: Option<UserMenu>,
-    /// The theme of a user who hasn't chosen one, the system's unless set.
-    #[serde(default, skip_serializing_if = "ThemeMode::is_system")]
-    pub default_theme_mode: ThemeMode,
     /// How much room the controls, rows and sections take: `comfortable` unless the panel sets
     /// `compact`.
     #[serde(default)]

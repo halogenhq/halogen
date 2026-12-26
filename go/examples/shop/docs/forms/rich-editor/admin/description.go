@@ -10,15 +10,6 @@ import (
 	"shop/models"
 )
 
-// DescriptionForm writes a product's description.
-func DescriptionForm(p *models.Product) *form.Form {
-	return form.New(
-		//#region forms/rich-editor/1
-		form.NewRichEditor(&p.Description),
-		//#endregion forms/rich-editor/1
-	)
-}
-
 // ShortToolbarForm keeps the description's toolbar to emphasis, links and
 // lists.
 func ShortToolbarForm(p *models.Product) *form.Form {
@@ -171,7 +162,7 @@ func KeptImagesForm(p *models.Product) *form.Form {
 func MentionsForm(o *models.Order) *form.Form {
 	return form.New(
 		//#region forms/rich-editor/12
-		form.NewRichEditor(&o.Notes).Mentions[models.Product]("name", "name", "sku"),
+		form.NewRichEditor(&o.Notes).Mentions(func(p *models.Product) *string { return &p.Name }, func(p *models.Product) []any { return []any{&p.Name, &p.SKU} }),
 		//#endregion forms/rich-editor/12
 	)
 }

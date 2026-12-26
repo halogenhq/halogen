@@ -9,7 +9,6 @@ use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Tenancy\CurrentTenant;
@@ -36,7 +35,7 @@ final class RemoveBouncedReaders extends PageAction
             ->modalDescription(__('Readers with bounced addresses are removed for good'));
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $removed = Subscriber::query()
             ->where('publication_id', app(CurrentTenant::class)->get()?->getKey())

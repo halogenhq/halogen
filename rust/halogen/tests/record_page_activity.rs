@@ -170,6 +170,7 @@ impl halogen::RecordPage for ReviewPage {
     policy = ClippingPolicy,
     user = User,
     slug = "clippings",
+    record_title_attribute = Clipping::note,
     without_create_page,
     without_edit_page
 )]
@@ -203,6 +204,7 @@ impl Log {
             origin: entry.origin.clone(),
             resource: entry.resource.clone(),
             record_key: entry.record_key.clone(),
+            record_title: entry.record_title.clone(),
             event: entry.event.clone(),
             batch: None,
             batch_size: None,
@@ -256,6 +258,10 @@ impl ActivityLogStore<User> for Log {
                 .resource
                 .as_ref()
                 .is_some_and(|resource| query.resources.contains(resource))
+                && query.search.as_ref().is_none_or(|search| {
+                    entry.record_key.as_ref() == Some(search)
+                        || entry.record_title.as_ref().is_some_and(|title| title.contains(search))
+                })
         });
         if let Some(before) = &query.before {
             entries.retain(|entry| entry.id < *before);
@@ -410,5 +416,40 @@ async fn the_activity_page_leaves_out_a_record_whose_history_the_policy_withhold
             .filter(|key| ["dalat.png", "saigon.png"].contains(key))
             .collect();
         assert_eq!(listed, expected, "{}'s page", reader.name);
+    }
+}
+
+#[laravel::test(app = create)]
+async fn an_entry_names_its_record_to_whoever_sees_the_title_alone(app: Application) {
+    let store = app.resolve::<Clippings>().await;
+    store.rows.lock().unwrap().push(Clipping {
+        name: "danang.png".to_owned(),
+        note: "The bridge".to_owned(),
+    });
+    app.patch("/admin/clippings/danang.png/caption")
+        .json(json!({ "note": "The dragon at dusk", "credit": "Lan" }))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+
+    for (reader, search, expected) in [
+        (&EDITOR, "danang.png", vec!["The dragon at dusk"]),
+        (&EDITOR, "dragon", vec!["The dragon at dusk"]),
+        (&WRITER, "danang.png", vec!["danang.png"]),
+        (&WRITER, "dragon", vec![]),
+    ] {
+        let page = app
+            .get(format!("/admin/activity?search={search}"))
+            .acting_as(reader)
+            .await
+            .assert_halogen();
+        let named: Vec<&str> = page
+            .prop("records.data")
+            .and_then(Value::as_array)
+            .expect("the rows")
+            .iter()
+            .filter_map(|row| row["record"].as_str())
+            .collect();
+        assert_eq!(named, expected, "{} searches {search}", reader.name);
     }
 }

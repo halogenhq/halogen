@@ -23,13 +23,19 @@ export function matches(pattern: string, url: string): boolean {
     return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(url.split(end, 1)[0] ?? '');
 }
 
-// A navigation that hides the children shows their activity on the item.
-export function hasActiveChild(item: NavigationItem, url: string): boolean {
-    return (item.children ?? []).some((child) => matches(child.activePattern, url));
-}
-
 export function navigationItems(groups: NavigationGroup[]): NavigationItem[] {
     return groups.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])]));
+}
+
+// The one item that is current. Of several that match, such as a list and a link to its create page, the longest pattern
+// is the closest to the page.
+export function activeItem(groups: NavigationGroup[], url: string): NavigationItem | undefined {
+    return navigationItems(groups)
+        .filter((item) => matches(item.activePattern, url))
+        .reduce<NavigationItem | undefined>(
+            (closest, item) => (closest && closest.activePattern.length >= item.activePattern.length ? closest : item),
+            undefined,
+        );
 }
 
 // The statuses in the order they ask for attention. Primary, gray and no colour ask for none.

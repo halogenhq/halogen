@@ -1,8 +1,8 @@
 import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
-import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
+import { summarizers, summaryTexts, type SummaryText, CELL } from '@halogenhq/core/table';
 import { use, useId, type ComponentProps, type ReactNode } from 'react';
 import { IconValue } from '@/components/columns/icon-column';
-import { CELL } from '@/components/table/data-table-cells';
+
 import { ListCardContext } from '@/components/table/list-frame';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';

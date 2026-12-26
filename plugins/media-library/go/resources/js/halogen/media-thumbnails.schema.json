@@ -1,0 +1,31 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MediaThumbnailsProps",
+    "description": "What the `MediaThumbnails` column and entry receive as their props from the server's `MediaThumbnailsProps`, and under `$defs` the `MediaThumbnailsValue` that they show: a record's media of one collection.",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "$defs": {
+        "MediaThumbnailsValue": {
+            "description": "The media to show, in the collection's order. An entry over the field gets the field's items, whose other keys it ignores.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/MediaThumbnail"
+            }
+        },
+        "MediaThumbnail": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "description": "The thumbnail: the conversion once it exists, else the original for an image that a browser draws, and none for the rest, which show a file's icon.",
+                    "type": ["string", "null"]
+                },
+                "name": {
+                    "description": "The media's name, the thumbnail's alternative text.",
+                    "type": "string"
+                }
+            },
+            "required": ["name"]
+        }
+    }
+}

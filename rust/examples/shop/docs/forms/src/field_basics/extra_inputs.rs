@@ -67,7 +67,7 @@ pub mod add_input_resources_form {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion forms/field-basics/extra-inputs-1
@@ -112,7 +112,7 @@ pub mod confirm_value_typed_twice {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
     //#endregion forms/field-basics/extra-inputs-2

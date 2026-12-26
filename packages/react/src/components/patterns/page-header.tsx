@@ -168,7 +168,7 @@ export function PageHeader({
                         </div>
                     )}
                     {description && (
-                        <p className="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1">
+                        <p className="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1 sm:col-start-1">
                             {description}
                         </p>
                     )}

@@ -17,7 +17,7 @@ func WaitingFirst(o *models.Order) *table.Table {
 		table.NewTextColumn(&o.Number),
 		table.NewTextColumn(&o.ShippedAt).DateTime(),
 	).DefaultSortBy(
-		table.NewNamedSort("waiting_first", table.SortDirectionDesc).QueryFunc(waitingFirst),
+		table.NewNamedSort("waiting_first", table.SortDirectionDesc).OrderFunc(waitingFirst),
 	)
 }
 

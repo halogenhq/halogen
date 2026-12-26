@@ -136,7 +136,7 @@ impl Dashboard for AudienceDashboard {
     }
 
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
-        form.components((days(),))
+        form.components([days()])
     }
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {

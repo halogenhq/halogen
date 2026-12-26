@@ -11,6 +11,8 @@ use App\Models\Post;
 use App\Models\User;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -35,30 +37,17 @@ use SortDirection;
  *
  * @extends \Halogen\Resource<Post>
  */
+#[Navigation(icon: Icon::PenLine, sort: 1)]
+#[Slug('drafts')]
 final class DraftResource extends Resource
 {
     use RefusesTakenSlug;
 
     protected string $model = Post::class;
 
-    public function slug(): string
-    {
-        return 'drafts';
-    }
-
     public function navigationLabel(): string
     {
         return __('My posts');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::PenLine;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function recordTitle(Columns $post): Column

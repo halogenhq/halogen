@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ShippingMethod;
 use App\Models\Order;
+use Docs\Forms\Radio\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Radio;
@@ -13,14 +14,7 @@ use Illuminate\Support\Facades\Auth;
 $order = new Columns(Order::class);
 
 return [
-    'forms/checkbox-list/radio-3' => Form::make([
-        // #region forms/checkbox-list/radio-3
-        Radio::make($order->shipping_method)->options([
-            'standard' => 'Standard, free over $50',
-            'express' => 'Express, $12',
-        ]),
-        // #endregion forms/checkbox-list/radio-3
-    ]),
+    'forms/checkbox-list/radio-3' => (new OrderResource)->form($order),
     'forms/checkbox-list/radio-4' => Form::make([
         // #region forms/checkbox-list/radio-4
         Radio::enum($order->shipping_method),

@@ -623,7 +623,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             impl Bound<'_> {
                 /// The records of the related resource's scope for `user` that the header's `action`, its
                 /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-                /// yet, unless the action allows duplicates, as its `query_with` narrows them.
+                /// yet, unless the action allows duplicates, as its `scope` or `query_with` narrows them.
                 fn linkable_records(
                     &self,
                     user: &#user,
@@ -1082,6 +1082,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     panel,
                     resource: ::std::string::String::from(slug),
                     key,
+                    title: related_title(scope, &record)?,
                     actor,
                     origin,
                     action: ::std::string::String::from(action),
@@ -1492,6 +1493,16 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     ::core::option::Option::Some(before),
                     ::core::option::Option::Some(record),
                 ),
+            }
+        }
+
+        fn related_title(
+            scope: Scope<'_>,
+            record: &::halogen::ErasedRecord<'_>,
+        ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+            match scope.related.writes() {
+                ::core::option::Option::Some(writes) => writes.title(record),
+                ::core::option::Option::None => reported_title(record),
             }
         }
 

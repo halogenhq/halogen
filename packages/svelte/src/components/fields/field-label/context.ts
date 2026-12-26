@@ -1,4 +1,4 @@
-import { showsRequiredMark, type FieldBase } from '@halogenhq/core';
+import { showsRequiredMark, type FieldBase, type FieldComponent, type Select } from '@halogenhq/core';
 import { getContext } from 'svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
@@ -16,6 +16,25 @@ export function useLabelInside(component: () => FieldBase): Current<boolean> {
             const isBare =
                 !hint && !hintHtml && !hintIcon && !hiddenLabel && !hintActions?.length && !afterLabel?.length;
             return isInside && isBare && !showsRequiredMark(field);
+        },
+    };
+}
+
+// A select's chips take the start of its box, and a prefix the place before it.
+export function hasRoomForLabel({ prefix, prefixIcon, suffix, suffixIcon, ...select }: Select): boolean {
+    const hasChips =
+        select.multiple && (select.relationship || select.searchResults || select.searchable || select.reorderable);
+    return !prefix && !prefixIcon && !suffix && !suffixIcon && !hasChips;
+}
+
+// Whether a field that loads its control leaves its label to it.
+export function useControlLabelInside(component: () => FieldComponent): Current<boolean> {
+    const isInside = useLabelInside(component);
+    return {
+        get current() {
+            const field = component();
+            if (field.component === 'Select') return isInside.current && hasRoomForLabel(field);
+            return isInside.current && field.component === 'DateTimePicker' && !field.native;
         },
     };
 }

@@ -3,14 +3,13 @@
     import { chunks } from '@/lib/page-chunks';
 
     const PageHeaderActions = lazyPart(chunks.headerActions, 'PageHeaderActions');
-    const DashboardFilterTrigger = lazyPart(chunks.dashboardFilterTrigger, 'DashboardFilterTrigger');
 </script>
 
 <script lang="ts">
     import type { DashboardProps } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
+    import DashboardFilterTrigger from '@/components/widgets/dashboard-filter-trigger.svelte';
     import { dashboardFilters } from './filters';
 
     // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and measures
@@ -23,10 +22,7 @@
 {#snippet trigger()}
     {#if filters}
         {#key filters.dashboard.url}
-            <Suspense>
-                {#snippet fallback()}<DashboardFilterTriggerLoading values={filters.values} />{/snippet}
-                <DashboardFilterTrigger {...filters} />
-            </Suspense>
+            <DashboardFilterTrigger {...filters} />
         {/key}
     {/if}
 {/snippet}

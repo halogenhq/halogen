@@ -10,8 +10,10 @@ use crate::table::FilterValue;
 /// [`Invalid`](super::ResourceError::Invalid) query.
 #[derive(Debug, Clone, Default)]
 pub struct ListQuery {
-    /// A tab of the list, or one of its lenses, by name.
-    pub read: Option<String>,
+    /// A tab of the list, by name.
+    pub tab: Option<String>,
+    /// A lens of the resource, by name, whose list takes the place of the resource's, so that it goes without a tab.
+    pub lens: Option<String>,
     /// Words that each record matches.
     pub search: Option<String>,
     /// The filters' values, by name.
@@ -37,15 +39,18 @@ pub(super) fn table_query(
 ) -> laravel::Result<TableQuery> {
     let mut invalid = InvalidInput::new();
     let mut query = TableQuery::default();
-    if let Some(read) = request.read {
-        if table.tabs.iter().any(|tab| tab.name == read) {
-            query.tab = Some(read);
-        } else {
-            invalid.add(
-                "read",
-                format!("`{read}` is neither a tab nor a lens of these records' list."),
-            );
+    match (request.tab, request.lens) {
+        (Some(_), Some(_)) => {
+            invalid.add("lens", "A list takes a `tab` or a `lens`, not both.");
         }
+        (None, Some(lens)) => {
+            invalid.add("lens", format!("These records have no lens `{lens}`."));
+        }
+        (Some(tab), None) if table.tabs.iter().any(|offered| offered.name == tab) => query.tab = Some(tab),
+        (Some(tab), None) => {
+            invalid.add("tab", format!("These records' list has no tab `{tab}`."));
+        }
+        (None, None) => {}
     }
     if let Some(group) = request.group {
         let level = crate::table::sort::parse_levels(&group).into_iter().next();
@@ -159,6 +164,24 @@ mod tests {
             ["`fee` isn't a filter of these records."]
         );
         assert_eq!(invalid.errors()["sort"], ["These records can't be sorted by `fee`."]);
+    }
+
+    #[test]
+    fn a_list_takes_a_tab_or_a_lens() {
+        for (tab, lens, refused) in [
+            (Some("archive"), None, "tab"),
+            (None, Some("archive"), "lens"),
+            (Some("archive"), Some("archive"), "lens"),
+        ] {
+            let request = ListQuery {
+                tab: tab.map(str::to_owned),
+                lens: lens.map(str::to_owned),
+                ..ListQuery::default()
+            };
+            let error = table_query(&schema(), &crate::schema::Table::default(), request).unwrap_err();
+            let invalid = error.downcast_ref::<InvalidInput>().unwrap();
+            assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), [refused]);
+        }
     }
 
     #[test]

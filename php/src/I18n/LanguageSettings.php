@@ -8,12 +8,25 @@ use Closure;
 use Illuminate\Http\Request;
 
 /**
- * The languages that a panel offers its users, those of its records, and how it writes numbers.
+ * The language and the time zone of a panel's pages, the languages of its records, and how it writes numbers.
  *
  * @internal
  */
 final class LanguageSettings
 {
+    public ?string $locale = null;
+
+    /** @var (Closure(Request): ?string)|null */
+    public ?Closure $localeUsing = null;
+
+    /** @var array<string, string> The path of each language's messages. */
+    public array $translations = [];
+
+    public ?string $timezone = null;
+
+    /** @var (Closure(Request): ?string)|null */
+    public ?Closure $timezoneUsing = null;
+
     /** @var list<string> Those of the user menu, in order. */
     public array $offered = [];
 

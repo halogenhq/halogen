@@ -12,6 +12,7 @@ use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\ContentLocale;
+use Halogen\Schema\Operation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -33,8 +34,14 @@ final readonly class ActivityProjection
      */
     public function __construct(public string $label, private ShownForm $form, private Model $holder, public array $actions, private RecordValues $values)
     {
-        $fields = $form->fields();
-        $this->fields = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
+        $fields = [];
+        foreach ($form->fields() as $field) {
+            // Of two fields that write one column, each on a page of its own, the edit page's tells of its changes.
+            if (! ($fields[$field->name()] ?? null)?->showsOn(Operation::Edit)) {
+                $fields[$field->name()] = $field;
+            }
+        }
+        $this->fields = $fields;
     }
 
     /**

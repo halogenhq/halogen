@@ -55,7 +55,7 @@ const control = computed(() => ({
         <HostComponent
             v-if="custom"
             :name="custom.component"
-            :props="{ filter: custom, value, onChange: control.onChange, labelId }"
+            :props="{ filter: custom, props: custom.props, value, onChange: control.onChange, labelId }"
         >
             <template #fallback><Skeleton aria-hidden="true" class="h-8 w-full" /></template>
         </HostComponent>

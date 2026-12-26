@@ -13,6 +13,7 @@ use App\Admin\Widgets\WriterFees;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\Subscriber;
+use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
@@ -24,6 +25,7 @@ use Halogen\Form\Select;
  *
  * @extends Dashboard<DashboardFilters>
  */
+#[Slug('')]
 final class AdminDashboard extends Dashboard
 {
     protected string $filters = DashboardFilters::class;
@@ -31,11 +33,6 @@ final class AdminDashboard extends Dashboard
     public function ability(): string
     {
         return 'view-panel';
-    }
-
-    public function slug(): string
-    {
-        return '';
     }
 
     /** They look at the same days and section each morning, from wherever they open the panel. */

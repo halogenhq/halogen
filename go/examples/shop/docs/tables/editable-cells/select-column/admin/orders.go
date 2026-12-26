@@ -4,6 +4,8 @@ package admin
 
 //#region tables/editable-cells/select-column-1
 import (
+	"context"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -57,7 +59,7 @@ func ColoredStatus(o *models.Order) *table.SelectColumn {
 // BeforeDispatch reserves shipping for the action that records the dispatch time.
 func BeforeDispatch(o *models.Order) *table.SelectColumn {
 	return table.NewSelectColumn(&o.Status).EnumOptions(models.OrderStatuses...).
-		DisabledOptionsFunc(func(value string) bool { return value == "shipped" })
+		DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "shipped" })
 }
 
 //#endregion tables/editable-cells/select-column-5
@@ -66,7 +68,7 @@ func BeforeDispatch(o *models.Order) *table.SelectColumn {
 
 // Category offers the store's categories by name.
 func Category(p *models.Product) *table.SelectColumn {
-	return table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").
+	return table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).
 		Label("Category").SearchableOptions()
 }
 

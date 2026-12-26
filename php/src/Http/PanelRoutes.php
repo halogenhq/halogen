@@ -111,6 +111,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
@@ -131,6 +132,8 @@ final readonly class PanelRoutes
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,
         StartSession::class,
+        // Before anything reads the user.
+        PreventStaleDatabaseReads::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
         EndRefusedImpersonation::class,
@@ -184,7 +187,7 @@ final readonly class PanelRoutes
         }
         $this->on($host, function (Router $router) use ($panel): void {
             $router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
-            if ($panel->contentSecurityPolicy->reportsToPanel()) {
+            if ($panel->security->contentSecurityPolicy->reportsToPanel()) {
                 $router->post("{$panel->path}/csp-reports", CspReportController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.csp-reports")
                     ->middleware(ThrottleRequests::using(CspReportController::LIMITER));
             }
@@ -630,7 +633,7 @@ final readonly class PanelRoutes
             $routes += self::discussion($router, "{$slug}/{record}");
         }
         // A form is built when a route reaches it, and never here: the boot of a worker would keep what it reads for the first request.
-        if ($panel->collaborationDrafts !== null) {
+        if ($panel->collaboration->keepsDrafts) {
             $routes['collaboration'] = $router->get("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'show']);
             $routes['collaboration.store'] = $router->post("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'store']);
         }

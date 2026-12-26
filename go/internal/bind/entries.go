@@ -35,7 +35,7 @@ type Entry struct {
 	// receives them, are attributes.
 	State func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error)
 	// URL, when set, returns the URL that it links to on record, or "".
-	URL func(record any) string
+	URL func(ctx context.Context, record any) (string, error)
 	// SuffixAction is the type of the resource's record action that follows
 	// its value, if any.
 	SuffixAction reflect.Type

@@ -1,6 +1,7 @@
 package samples
 
 import (
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -20,8 +21,8 @@ func TestTheOrderNumberCannotShowADate(t *testing.T) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(orders)
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the number column, whose type is string, shows a date, which only a time.Time or a date.Date column holds"
-	if err == nil || err.Error() != want {
+	const want = "halogen: the admin panel's orders resource: its table: the number column, whose type is string, shows a date, which only a time.Time or a date.Date column holds"
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }

@@ -51,7 +51,7 @@ final class RecordsSelect extends Field implements ChoosesRecords
         return new Link(self::NAME, []);
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return $this->listRules();
     }

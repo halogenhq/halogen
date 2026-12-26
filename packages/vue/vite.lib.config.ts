@@ -2,7 +2,6 @@ import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
 import { dts } from 'rolldown-plugin-dts';
 import { defineConfig } from 'vite';
-import { lucideIcons } from './lucide.config.ts';
 import pkg from './package.json' with { type: 'json' };
 
 // The library build of `@halogenhq/vue` for host code, into `dist/`: `src/index.ts`. The panel's own bundle is
@@ -20,7 +19,6 @@ export default defineConfig({
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
             // The registry's components import the package's `cn`, and take the panel's.
             { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
-            { find: 'lucide', replacement: lucideIcons },
         ],
     },
     build: {

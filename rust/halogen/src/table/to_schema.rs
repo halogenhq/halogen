@@ -115,7 +115,7 @@ impl TableSpec {
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
     /// that it can't have, as a page larger than a selection, two tabs of one name, a filter or a
-    /// named sort without its `query_with`, a count limit on a table that doesn't count, a search
+    /// named sort without its `order_with`, a count limit on a table that doesn't count, a search
     /// mode that the table's `search_with` or paging leaves unused, a polling toggle on a table that
     /// doesn't poll, an order kept across pages or groups, a filter's form that its check refuses,
     /// and an entry of the row expansion that can't show there.

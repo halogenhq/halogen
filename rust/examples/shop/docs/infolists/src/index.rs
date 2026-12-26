@@ -5,9 +5,8 @@ pub mod infolist_resource {
     use halogen::entries::{ImageEntry, Infolist, TextEntry};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+    use crate::models::{Category, Product, ProductPolicy};
 
     #[halogen::resource(
         model = Product,
@@ -16,7 +15,7 @@ pub mod infolist_resource {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
@@ -28,8 +27,8 @@ pub mod infolist_resource {
                     .column_span_full(),
                 TextEntry::new(Product::status)
                     .badge()
-                    .labels(ProductStatus::options())
-                    .colors(ProductStatus::colors()),
+                    .enum_labels()
+                    .enum_colors(),
                 TextEntry::relationship(Product::category, Category::name)
                     .label("Category"),
                 TextEntry::new(Product::price).money("USD"),
@@ -38,7 +37,7 @@ pub mod infolist_resource {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion infolists/index/2

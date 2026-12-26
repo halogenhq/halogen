@@ -35,5 +35,5 @@ fn scenes() -> Vec<(&'static str, Scene)> {
 }
 
 fn placed_table(table: Table<Order>) -> Table<Order> {
-    table.columns((panels::languages::override_one_control_column_2::placed(),))
+    table.columns([panels::languages::override_one_control_column_2::placed()])
 }

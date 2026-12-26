@@ -1,3 +1,0 @@
-kind: Added
-body: 'The activity log also records changes to an account: a new password, email address, passkey or recovery codes, two-factor authentication turned on or off, acting as another user, and access tokens and connected apps. Each entry has the user and the IP address, and never a secret.'
-time: 2026-12-23T18:30:00.000000+07:00

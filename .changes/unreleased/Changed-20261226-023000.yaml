@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In Go, `make:halogen-resource` writes the form and the table as functions of their own, such as `productForm` and `productTable`.'
+time: 2026-12-26T02:30:00.000000+07:00

@@ -88,7 +88,7 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 
 ::include[../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
+::include[../../go/examples/shop/database/migrations/create_unaccent_extension.go#reference/databases/1]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 ::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 

@@ -20,6 +20,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\Request;
 use LogicException;
 
 /**
@@ -51,8 +52,16 @@ final class PanelResources
     ) {
         $this->resources = self::build($panel, $container);
         if ($checks && config()->boolean('app.debug')) {
-            $container->make(PanelChecks::class)->run($panel, $this->resources);
+            $container->make(PanelChecks::class)->run($panel, $this->resources, served: self::served($container));
         }
+    }
+
+    /** The key of the resource that the request's route names. A test may count its queries, and has `assertPanelBoots()`. */
+    private static function served(Container $container): ?string
+    {
+        $named = app()->runningUnitTests() ? null : $container->make(Request::class)->route('resource');
+
+        return is_string($named) ? $named : null;
     }
 
     /** @return array<class-string, \Halogen\Resource<Model>> The resources, then the pages. */

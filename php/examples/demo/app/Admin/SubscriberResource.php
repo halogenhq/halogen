@@ -16,6 +16,7 @@ use Halogen\Action\ExportBulkAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -61,10 +62,9 @@ use Illuminate\Support\Str;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Subscriber> */
+#[Navigation(icon: Icon::Mail, group: Desk::Audience, sort: 1)]
 final class SubscriberResource extends Resource
 {
-    protected string $model = Subscriber::class;
-
     public function recordTitle(Columns $subscriber): Column
     {
         return $subscriber->email;
@@ -73,21 +73,6 @@ final class SubscriberResource extends Resource
     public function tenantOwnershipRelationship(Columns $subscriber): Relation
     {
         return $subscriber->publication;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Audience->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Mail;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function globalSearch(Columns $subscriber): GlobalSearch
@@ -155,7 +140,7 @@ final class SubscriberResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($subscriber->email)->icon(Icon::Mail)->inlineLabel()->copyable(),
-            TextEntry::make($subscriber->status)->badge()->labels(SubscriberStatus::options())->colors(self::statusColors()),
+            TextEntry::enum($subscriber->status)->badge()->colors(self::statusColors()),
             TextEntry::computed('editions', fn (Subscriber $subscriber): array => self::editions($subscriber))->list()->bulleted()->placeholder(__('No edition')),
             TextEntry::make($subscriber->locale)->label(__('Language'))->languageName(),
             TextEntry::make($subscriber->source)->label(__('Subscribed from'))->labels(self::sources()),
@@ -176,7 +161,7 @@ final class SubscriberResource extends Resource
                 ->sortableBy($subscriber->first_name, $subscriber->email)
                 ->searchableBy($subscriber->first_name, $subscriber->last_name)
                 ->searchableIndividually(),
-            TextColumn::make($subscriber->status)->badge()->labels(SubscriberStatus::options())->colors(self::statusColors()),
+            TextColumn::enum($subscriber->status)->badge()->colors(self::statusColors()),
             TextColumn::make($subscriber->created_at)->label(__('Subscribed'))->date()->sortable(),
         ])->filters([
             SelectFilter::enum($subscriber->status)->default(SubscriberStatus::Subscribed)->alwaysVisible(),

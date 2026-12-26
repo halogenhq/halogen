@@ -24,7 +24,7 @@ Sam opens `/admin/orders/10263/edit`. Halogen asks these questions in order, and
 2. **May they use the panel?** The rule you gave the [panel](../users/index.md) decides. If it says no, the answer is `403`.
 3. **Is anything still missing?** A panel may ask for a verified email, a [second factor](../users/multi-factor-authentication.md) or the password once more.
 4. **Which tenant is this?** Only a panel with [tenants](../users/tenancy.md) asks. If Sam doesn't belong to the tenant, the answer is `404`.
-5. **Can this order be found?** Halogen looks for it with the resource's :rust[`query`]:go[`QueryFunc`]:php[`query`]. If the query leaves the order out, the answer is `404`.
+5. **Can this order be found?** Halogen looks for it with the resource's :rust[`query`]:go[`Scope` and `QueryFunc`]:php[`query`]. If the query leaves the order out, the answer is `404`.
 6. **May they edit it?** Halogen asks the [policy](../users/policies.md) about this one order. If it says no, the answer is `403`. A policy that hides the order with :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`] makes it a `404`.
 
 Then Halogen sends the form, the order's values and the actions that Sam may run. The menu lists only the resources whose :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] lets him in.
@@ -45,7 +45,7 @@ Here is a small form with a text field and a select:
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/schema-and-renderers/admin/products.go#getting-started/how-it-works/schema-and-renderers-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/how-it-works.php#getting-started/how-it-works/schema-and-renderers-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/HowItWorks/Form/ProductResource.php#getting-started/how-it-works/schema-and-renderers-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Halogen turns this into a **schema**, a description in JSON. It says that there is a text field with a limit of 32 characters, and a select with a search box.
 
@@ -100,9 +100,9 @@ A text input accepts both text and numbers, so the compiler can't check all of i
 :::
 
 :::php
-Your editor and [PHPStan](https://phpstan.org) know the columns of your model, so they point out `$product->skuu` before you run anything. With Larastan installed, `halogen:install` sets this up.
+[PHPStan](https://phpstan.org) knows the columns of your model, so it points out `$product->skuu` before you run anything. This needs Larastan, which `halogen:install` offers to install and sets up.
 
-PHP itself doesn't check the type of a column. If you put a toggle on the product's name, the [test of your panel](#when-the-application-starts) finds it.
+If you put a toggle on the product's name, PHPStan points that out too, since a toggle needs a boolean. PHP itself checks neither, so the [test of your panel](#when-the-application-starts) looks for both again.
 :::
 
 ### When the :rust[application starts]:go[application starts]:php[panel starts] [#when-the-application-starts]
@@ -115,7 +115,7 @@ Some mistakes only show when the whole panel is put together, such as two resour
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/tests/panel_test.go#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_test.go"'}
 
-::include[../../php/examples/shop/tests/Samples/PanelBootsTest.php#getting-started/how-it-works/type-safety-8]{meta='title="tests/Feature/AdminPanelTest.php"'}
+::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#getting-started/how-it-works/type-safety-8]{meta='title="tests/Feature/AdminPanelTest.php"'}
 
 :::rust
 The boot check doesn't look at your database. For that, run the [doctor](../production/health-checks.md), which compares each resource with its table.
@@ -126,7 +126,15 @@ The boot check doesn't look at your database. For that, run the [doctor](../prod
 :::
 
 :::php
-The test also compares each resource with its table and its policy. It finds a required column that the create form may leave empty, for example.
+The test also compares each resource with its table. It finds a required column that the create form may leave empty, for example.
+
+While `APP_DEBUG` is on, each page of a resource looks for misspelled columns in its tables too. If you open the products with `$product->skuu` in the list, you see:
+
+```text
+App\Admin\ProductResource::table(): TextColumn [skuu]: the table [products] has no column [skuu]. Did you mean [sku]?
+```
+
+The page only stops for a name that is close to a column's. If an accessor or your resource's query gives the value, it doesn't stop either.
 :::
 
 ### When a request arrives

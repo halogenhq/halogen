@@ -228,7 +228,7 @@ type Dataset struct {
 	label   i18n.Label
 }
 
-// NewDataset returns the dataset labelled label,, of data, a value for each of
+// NewDataset returns the dataset labelled label, of data, a value for each of
 // the chart's labels.
 func NewDataset[T i18n.Words](label T, data ...float64) *Dataset {
 	return &Dataset{dataset: schema.ChartDataset{Data: data}, label: i18n.LabelOf(label)}

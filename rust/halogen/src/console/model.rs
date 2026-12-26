@@ -1,7 +1,7 @@
 //! Reads the host's models from their source, so that a generator knows each column's exact Rust
 //! type without compiling the host. The models are the `#[model]` structs of the crate's module tree,
 //! from `src/lib.rs` down through its `mod` declarations, which also leads to its resources and
-//! pages. `--generate` also reads each model's table from its database, for what the Rust type
+//! pages. The generators also read each model's table from its database, for what the Rust type
 //! doesn't say: a column's length, its unique index and whether it holds long text.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -88,7 +88,7 @@ pub(super) enum Kind {
 /// a map's location.
 pub(super) const PROSE: [&str; 6] = ["body", "content", "description", "intro", "summary", "bio"];
 
-/// What the database says of a model's table, which `--generate` reads for what the model's Rust
+/// What the database says of a model's table, which the generators read for what the model's Rust
 /// types don't say.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Table {

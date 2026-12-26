@@ -181,8 +181,6 @@ async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_link
         .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
-        .reload_only(&["renderHookProps"])
-        .await
-        .equals("renderHookProps", json!({}));
+        .equals("pageHookProps", json!({}));
     Ok(())
 }

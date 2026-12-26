@@ -1,4 +1,4 @@
-import { breadcrumbItems, type CustomPageProps, type SharedProps } from '@halogenhq/core';
+import { breadcrumbItems, reportFailure, type CustomPageProps, type SharedProps } from '@halogenhq/core';
 import { registeredElement, registeredPage } from '@halogenhq/core/registry';
 import type { Component } from 'svelte';
 import { hostActions } from '@/components/host-page/host-actions.svelte';
@@ -43,8 +43,8 @@ export async function hostPage(name: string): Promise<PageModule> {
         if (!load) return missingPage(name, false);
         try {
             page = (await load()) as CustomPage;
-        } catch (error) {
-            console.error(`halogen: the code of the page ${name} failed to load:`, error);
+        } catch (cause) {
+            reportFailure(new Error(`halogen: the code of the page ${name} failed to load`, { cause }));
             return missingPage(name, true);
         }
     }

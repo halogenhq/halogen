@@ -5,7 +5,6 @@ use laravel::lang;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::models::{Meetup, MeetupPolicy, User};
 
 /// Calls off a meetup that hasn't started, from the list of a venue's meetups, when the venue falls
@@ -19,7 +18,9 @@ pub struct CancelMeetupInput {
     pub reason: String,
 }
 
-impl Action<MeetupsRelationManager> for CancelMeetup {
+impl Action for CancelMeetup {
+    type Model = Meetup;
+    type User = User;
     type Input = CancelMeetupInput;
 
     fn definition(
@@ -31,11 +32,11 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .color(Color::Danger)
             .slide_over()
             .modal_description_with(|meetup| lang::get!("“:title” comes off the calendar", title = meetup.title))
-            .schema((Textarea::new(CancelMeetupInput::reason)
+            .schema([Textarea::new(CancelMeetupInput::reason)
                 .helper_text("The event page tells the registrants")
                 .required()
                 .max_length(500)
-                .rows(4),))
+                .rows(4)])
             .modal_submit_action_label("Cancel meetup")
             .visible_with(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
     }

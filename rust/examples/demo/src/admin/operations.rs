@@ -1,4 +1,4 @@
-//! The magazine's side of the Operations plugin (`halogen-operations`, from a repository of its own): the
+//! The magazine's side of the Operations plugin (`halogen-operations`): the
 //! queue that sends the issues and the exports, the jobs that failed, and the schedule's tasks.
 
 use halogen_operations::spatie_schedule_monitor::{MonitoredTask, ScheduleMonitor};

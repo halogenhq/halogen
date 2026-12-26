@@ -35,7 +35,7 @@ type registrationBinding = accountsession.RegistrationBinding
 // password fields.
 func NewRegistration[D any, U auth.Authenticatable](build func(*D) *form.Form, register func(context.Context, D, string) (*U, error)) *Registration[U] {
 	probe, d := bind.NewProbe[D]()
-	bound, err := build(d).BindForm(probe)
+	bound, err := bind.Declared(func() (bind.Form, error) { return build(d).BindForm(probe) })
 	bound.OneColumn()
 	create := func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error) {
 		values, err := validate.Values(r)

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Product;
+use Docs\Infolists\FileEntry\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\Infolist;
@@ -11,11 +12,7 @@ use Halogen\Files\FileVisibility;
 $product = new Columns(Product::class);
 
 return [
-    'infolists/file-entry/manual' => Infolist::make([
-        // #region infolists/file-entry/manual
-        FileEntry::make($product->manual)->disk('public'),
-        // #endregion infolists/file-entry/manual
-    ]),
+    'infolists/file-entry/manual' => (new ProductResource)->infolist($product),
     'infolists/file-entry/list' => Infolist::make([
         // #region infolists/file-entry/list
         FileEntry::make($product->images)->disk('public'),

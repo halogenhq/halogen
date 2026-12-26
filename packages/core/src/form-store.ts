@@ -172,20 +172,22 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
 export function storeAt(store: FormStore, form: FormSnapshot): FormStore {
     if (form === store.getSnapshot()) return store;
     const getSnapshot = () => form;
-    const isFieldLocked = (name: string) => {
-        const field = form.fields.find((candidate) => candidate.name === name);
-        const state = form.states.get(name);
-        return !field || isLocked(field, form.operation) || !!state?.hidden || !!state?.disabled;
-    };
     return {
         ...store,
         getSnapshot,
         getField: fieldReader(getSnapshot),
         actionState: (action) =>
             action.transform
-                ? transformState(action.transform, form.operation, isFieldLocked)
+                ? transformState(action.transform, form.operation, (name) => isFieldLocked(form, name))
                 : store.actionState(action),
     };
+}
+
+// Whether the user can't change the field, or the form doesn't have it.
+export function isFieldLocked({ fields, states, operation }: FormSnapshot, name: string): boolean {
+    const field = fields.find((candidate) => candidate.name === name);
+    const state = states.get(name);
+    return !field || isLocked(field, operation) || !!state?.hidden || !!state?.disabled;
 }
 
 // As the field would start with its value in that locale, such as an empty text for one that its map lacks.

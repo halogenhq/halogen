@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region test-and-deploy/security/csp-4
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.shop.example.com'])
             ->contentSecurityPolicyReportToPanel();
@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region production/security/report-to
             ->contentSecurityPolicyReportTo('https://reports.example.com/csp');
         // #endregion production/security/report-to
@@ -35,7 +35,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region test-and-deploy/security/csp-5
             ->contentSecurityPolicyReportOnly()
             ->contentSecurityPolicyReportToPanel();
@@ -46,7 +46,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region test-and-deploy/workers/files-5
             ->maxPendingUploadBytes(200 * 1024 * 1024);
         // #endregion test-and-deploy/workers/files-5

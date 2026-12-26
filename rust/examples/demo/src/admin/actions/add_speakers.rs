@@ -5,7 +5,6 @@ use laravel::db::Json;
 use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, Speaker, User};
 
 /// The most speakers a meetup's lineup holds, as its form allows.
@@ -68,7 +67,9 @@ async fn add(meetup: &mut Meetup, speakers: &[Speaker]) -> laravel::Result<()> {
 #[derive(Action)]
 pub struct AddSpeakers;
 
-impl Action<MeetupResource> for AddSpeakers {
+impl Action for AddSpeakers {
+    type Model = Meetup;
+    type User = User;
     type Input = AddSpeakersInput;
 
     fn definition(
@@ -81,7 +82,7 @@ impl Action<MeetupResource> for AddSpeakers {
             .past_label("Added speakers")
             .slide_over()
             .without_closing_by_clicking_away()
-            .schema((speakers(),))
+            .schema([speakers()])
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -101,7 +102,9 @@ impl Action<MeetupResource> for AddSpeakers {
 #[derive(Action)]
 pub struct AddSpeakersToSelected;
 
-impl BulkAction<MeetupResource> for AddSpeakersToSelected {
+impl BulkAction for AddSpeakersToSelected {
+    type Model = Meetup;
+    type User = User;
     type Input = AddSpeakersInput;
 
     fn definition(
@@ -111,7 +114,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
             .label("Add speakers")
             .past_label("Added speakers")
             .slide_over()
-            .schema((speakers(),))
+            .schema([speakers()])
             .atomic()
             .failure_notification_title("Not every meetup got the speakers")
     }

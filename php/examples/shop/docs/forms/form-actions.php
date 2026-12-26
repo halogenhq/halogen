@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\FormActions\ProductResource;
 use Docs\Forms\NormalizeSku;
 use Docs\Forms\UseCustomerCountry;
 use Halogen\Action\ClientAction;
@@ -21,13 +22,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/field-basics/form-actions-5' => Form::make([
-        // #region forms/field-basics/form-actions-5
-        TextInput::make($product->sku)->suffixAction(
-            ClientAction::copy('Copy SKU', $product->sku)->icon(Icon::Copy),
-        ),
-        // #endregion forms/field-basics/form-actions-5
-    ]),
+    'forms/field-basics/form-actions-5' => (new ProductResource)->form($product),
     'forms/field-basics/form-actions-4' => Form::make([
         // #region forms/field-basics/form-actions-4
         TextInput::make($product->name)->required(),

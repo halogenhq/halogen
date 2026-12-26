@@ -34,7 +34,6 @@ use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\RecordClick;
 use Halogen\Schema\Resource as Schema;
-use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
 use Halogen\Schema\TableGroup;
@@ -196,7 +195,6 @@ final readonly class ResourceSchema
             columnGroups: $declared->columnGroups($names) ?: Absent::Property,
             columnsLayout: $layout ?? Absent::Property,
             contentGrid: $declared->contentGrid ?? Absent::Property,
-            withoutSavedViews: $declared->hasSavedViews ? Absent::Property : true,
             countLimit: $declared->countLimit ?? Absent::Property,
             createAnother: $isChoosing || ! $declared->offersCreateAnother ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
@@ -233,7 +231,6 @@ final readonly class ResourceSchema
             reorderable: $table->isReorderable ?: Absent::Property,
             searchDebounce: $declared->searchDebounce ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
-            searchMode: $table->searchMode === SearchMode::Contains ? Absent::Property : $table->searchMode,
             searchOnBlur: $declared->searchesOnBlur ?: Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,
             selectCurrentPageOnly: $declared->selectsCurrentPageOnly ?: Absent::Property,

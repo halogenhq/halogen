@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Product;
+use Docs\Infolists\ImageEntry\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
@@ -12,11 +13,7 @@ $product = new Columns(Product::class);
 $noPhoto = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='168' height='128'><rect width='168' height='128' fill='silver'/><path d='M14 104 62 46 92 78 112 58 154 104Z' fill='gray'/></svg>";
 
 return [
-    'infolists/icon-entry/image-entry-5' => Infolist::make([
-        // #region infolists/icon-entry/image-entry-5
-        ImageEntry::make($product->images)->alt('Photo of the product')->disk('public'),
-        // #endregion infolists/icon-entry/image-entry-5
-    ]),
+    'infolists/icon-entry/image-entry-5' => (new ProductResource)->infolist($product),
     'infolists/icon-entry/image-entry-4' => Infolist::make([
         // #region infolists/icon-entry/image-entry-4
         ImageEntry::make($product->images)->decorative()->disk('public')->limit(1),

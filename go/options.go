@@ -72,7 +72,7 @@ func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
 	for path, input := range bind.FieldsOf(inputs, "") {
 		for _, input := range input.Selects() {
 			if input.NarrowsFor != nil && input.NarrowsFor != user {
-				problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
+				problems = append(problems, input.Site.At(fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name())))
 			}
 		}
 	}

@@ -1,0 +1,3 @@
+kind: Added
+body: 'PHP: `make:halogen-resource` asks who may manage the records of a model without a policy. Nobody is still the default. The other answer writes a policy that lets in everyone who may open the panel.'
+time: 2026-12-26T11:01:00.000000+07:00

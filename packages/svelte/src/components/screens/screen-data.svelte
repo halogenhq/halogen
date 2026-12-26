@@ -41,7 +41,7 @@
 {#if data.type === 'stats'}
     <StatsOverviewWidget data={data.stats} heading={part.heading} headingAs={place === 'page' ? 'h2' : 'h5'} />
 {:else if data.type === 'widget'}
-    <HostComponent name={part.component ?? ''} props={{ widget, data: data.data }} {fallback} />
+    <HostComponent name={part.component ?? ''} props={{ widget, props: data.data }} {fallback} />
 {:else}
     <Suspense {fallback}>
         {#if data.type === 'chart'}

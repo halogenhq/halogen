@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Grouping\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Group;
 use Halogen\Table\Table;
@@ -12,13 +13,6 @@ use Halogen\Table\TextColumn;
 
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
-
-// #region tables/grouping/1
-$choices = Table::make([
-    TextColumn::make($order->number),
-    TextColumn::make($order->total)->money('USD'),
-])->groups([Group::make($order->status), Group::make($order->shipping_country)]);
-// #endregion tables/grouping/1
 
 // #region tables/grouping/default
 $byCountry = Table::make([
@@ -76,7 +70,7 @@ $collapsed = Table::make([
 // #endregion tables/grouping/collapsed
 
 return [
-    'tables/grouping/1' => $choices,
+    'tables/grouping/1' => (new OrderResource)->table($order),
     'tables/grouping/default' => $byCountry,
     'tables/grouping/label' => $byDestination,
     'tables/grouping/labels' => $byStatus,

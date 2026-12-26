@@ -9,9 +9,6 @@ import { useTranslator } from '@/lib/i18n';
 
 const ROWS = 'rows';
 
-// Its tooltip renders after it, which would keep the registry's group from rounding the last segment.
-const SEGMENT = 'w-8 last-of-type:rounded-e-lg!';
-
 const { table, compact = false } = defineProps<{
     table: Pick<Table, 'board' | 'calendar'>;
     // None for the rows.
@@ -50,7 +47,7 @@ const choices = computed(() =>
             <template v-for="choice in choices" :key="choice.value">
                 <NameTip v-if="compact" :name="choice.label">
                     <template #render="{ props, children }">
-                        <Segment :value="choice.value" v-bind="props" :class="SEGMENT">
+                        <Segment :value="choice.value" v-bind="props" class="w-8">
                             <component :is="children" />
                         </Segment>
                     </template>

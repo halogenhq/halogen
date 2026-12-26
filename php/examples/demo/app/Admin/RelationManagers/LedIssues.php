@@ -61,7 +61,7 @@ abstract class LedIssues extends RelationManager
         return Table::make([
             TextColumn::make($issue->number)->prefix('#')->sortable(),
             TextColumn::make($issue->subject)->searchable()->limit(60),
-            TextColumn::make($issue->status)->badge()->labels(IssueStatus::options())->colors([
+            TextColumn::enum($issue->status)->badge()->colors([
                 IssueStatus::Scheduled->value => Color::Warning,
                 IssueStatus::Sent->value => Color::Success,
             ]),

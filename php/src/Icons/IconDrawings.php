@@ -12,6 +12,7 @@ use Halogen\Schema\IconOptions;
 use Halogen\Schema\Map;
 use Halogen\Schema\WireObject;
 use Halogen\Support\JsonFiles;
+use stdClass;
 
 /**
  * Lucide's drawings, from the copy of its `icon-nodes.json` that the package ships.
@@ -51,6 +52,48 @@ final class IconDrawings
         }
 
         return $icons === [] ? null : self::named(array_values($icons));
+    }
+
+    /**
+     * The icons that a decoded response names and draws nowhere, though Lucide or an icon set has their drawings. An
+     * icon is a property named `icon` or `..Icon`, or a value of a map named `icons`.
+     *
+     * @return list<string>
+     */
+    public static function undrawn(mixed $response): array
+    {
+        $names = $drawn = [];
+        self::read($response, $names, $drawn);
+        $undrawn = array_filter(array_map(self::icon(...), array_values(array_diff(array_unique($names), $drawn))));
+        $undrawn = array_keys(self::named(array_values($undrawn))->entries ?? []);
+        sort($undrawn);
+
+        return array_map(strval(...), $undrawn);
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @param  list<string>  $drawn
+     */
+    private static function read(mixed $value, array &$names, array &$drawn): void
+    {
+        foreach ($value instanceof stdClass || is_array($value) ? (array) $value : [] as $name => $held) {
+            $name = (string) $name;
+            $children = $held instanceof stdClass ? (array) $held : [];
+            if (is_string($held) && ($name === 'icon' || str_ends_with($name, 'Icon'))) {
+                $names[] = $held;
+            } elseif ($name === 'icons' && $children !== []) {
+                $names = [...$names, ...array_values(array_filter($children, is_string(...)))];
+            } elseif ($name === 'iconNodes' || $name === 'recordIconNodes') {
+                $drawn = [...$drawn, ...array_map(strval(...), array_keys($children))];
+            } elseif ($name === 'optionLabels') {
+                foreach ($children as $label) {
+                    $drawn = [...$drawn, ...array_map(strval(...), array_keys($label instanceof stdClass ? (array) $label : []))];
+                }
+            } else {
+                self::read($held, $names, $drawn);
+            }
+        }
     }
 
     /**

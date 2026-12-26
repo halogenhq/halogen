@@ -39,7 +39,7 @@ func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInp
 	return d.Label("Change author").PastLabel("Changed the author").
 		Icon(schema.IconUserPen).
 		Schema(func(in *ChangeAuthorInput) []form.Component {
-			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label("New author").Required()}
+			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, &in.User.Name).Label("New author").Required()}
 		}).
 		FillFunc(func(_ context.Context, post *models.Post) (ChangeAuthorInput, error) {
 			return ChangeAuthorInput{UserID: post.UserID}, nil

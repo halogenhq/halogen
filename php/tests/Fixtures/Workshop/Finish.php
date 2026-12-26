@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Workshop;
 
 use Halogen\Action\Action;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Repair, Input> */
 final class Finish extends Action
 {
-    protected string $model = Repair::class;
-
     public function ability(): string
     {
         return 'update';
@@ -25,7 +21,7 @@ final class Finish extends Action
         return $action;
     }
 
-    public function handle(Model $record, Input $input): ?ActionResult
+    public function handle(Repair $record): null
     {
         $record->update(['stage' => Stage::Done]);
 

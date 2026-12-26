@@ -22,18 +22,22 @@ const childAt = (index: number) =>
     (children[index] ??= markRaw(
         () => (index < components.length ? slots.child({ child: components[index] }) : null) as never,
     ));
-const props = computed(() => ({ component, slots: names.value.map((_, index) => childAt(index)) }));
+const given = computed(() => ({
+    component,
+    props: component.props,
+    slots: names.value.map((_, index) => childAt(index)),
+}));
 </script>
 
 <template>
     <HostBoundary v-if="isHydrated && registeredElement(component.component)" :name="component.component">
         <AfterModuleOf :name="component.component">
-            <HostElement :name="component.component" :props="{ component, slotNames: names }">
+            <HostElement :name="component.component" :props="{ component, props: component.props, slotNames: names }">
                 <div v-for="(name, index) in names" :key="name" v-bind="{ slot: name }" class="min-w-0">
                     <slot name="child" :child="components[index]" />
                 </div>
             </HostElement>
         </AfterModuleOf>
     </HostBoundary>
-    <HostComponent v-else :name="component.component" :props="props" />
+    <HostComponent v-else :name="component.component" :props="given" />
 </template>

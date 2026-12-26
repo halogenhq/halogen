@@ -1,16 +1,13 @@
-import {
-    listOf,
-    type Component,
-    type InertiaPage,
-    type Operation,
-    type PageComponent,
-    type Widget,
-} from '@halogenhq/core';
-import { chunks as controls, preload } from '@/components/form/form-chunks';
-import { isHalogenPage } from '@/lib/pages';
+import { BAND_FOLDS_BELOW, pageStarter } from '@halogenhq/core';
+import { chunks as controls } from '@/components/form/form-chunks';
+import { isBelow } from '@/lib/use-breakpoint.svelte';
 
 // What only some of the panel's pages draw, each part from a chunk of its own.
 export const chunks = {
+    // The search and the list of shortcuts, which the layout starts once a page has drawn, so that the first letters typed
+    // find their field.
+    commandPalette: () => import('@/components/shell/command-palette/command-palette.svelte'),
+    shortcutSheet: () => import('@/components/shell/shortcut-sheet/shortcut-sheet.svelte'),
     // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
     statsOverview: () => import('@/components/widgets/stats-overview.svelte'),
     // A stat's range picker, on UI SDK's list box, which an overview without ranges never loads.
@@ -23,8 +20,6 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table.svelte'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.svelte'),
-    dashboardFilters: () => import('@/components/widgets/dashboard-filters.svelte'),
-    dashboardFilterTrigger: () => import('@/components/widgets/dashboard-filter-trigger.svelte'),
     headerActions: () => import('@/components/actions/page-header-actions.svelte'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.svelte'),
@@ -43,121 +38,11 @@ export const chunks = {
     infolistLocaleSwitcher: () => import('@/components/form/infolist-locale-switcher.svelte'),
 };
 
-type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
-type Drawn = { components: Component[] };
-
-const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => void } = {
-    'Halogen/Auth/Login': ({ form }) => startForm(form),
-    'Halogen/Auth/Register': ({ form }) => startForm(form),
-    'Halogen/Auth/RequestPasswordReset': ({ form }) => startForm(form),
-    'Halogen/Auth/ResetPassword': ({ form }) => startForm(form),
-    'Halogen/Dashboard': ({ dashboard }) => {
-        if (!dashboard) return;
-        startWidgets(dashboard.widgets);
-        if (dashboard.headerActions?.length) void chunks.headerActions();
-        if (!dashboard.filters) return;
-        void (dashboard.filtersInModal ? chunks.dashboardFilterTrigger() : chunks.dashboardFilters());
-        startForm(dashboard.filters);
-    },
-    'Halogen/Pages/Show': ({
-        page,
-        record,
-        table,
-        headerWidgets,
-        footerWidgets,
-        discussion,
-        multiFactorAuthentication,
-        accountDeletion,
-    }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
-        if (page.headerActions?.length || discussion) void chunks.headerActions();
-        if (discussion) void chunks.discussionButton();
-        if (multiFactorAuthentication) void chunks.multiFactorAuthentication();
-        if (accountDeletion) void chunks.accountDeletion();
-        startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
-        if (table) void chunks.tableWidget();
-    },
-    'Halogen/Resources/Index': ({ resource, query, recordModal, headerWidgets, footerWidgets }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
-        startLocales(resource?.table);
-        if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();
-        if (query?.layout === 'calendar') void chunks.tableCalendar();
-        if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
-    },
-    'Halogen/Screens/Show': ({ view }) => {
-        const types = new Set(view.parts.map((part) => part.type));
-        if (types.has('chart')) startChart();
-        if (types.has('table')) void chunks.screenTable();
-    },
-    'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
-    'Halogen/Resources/Edit': (props, url) => {
-        startRecordPage(props, url);
-        startForm(props.resource?.form, 'edit');
-    },
-    'Halogen/Resources/View': (props, url) => {
-        startRecordPage(props, url);
-        const infolist = props.resource?.infolist;
-        if (infolist?.locales) void chunks.infolistLocaleSwitcher();
-        if (infolist) void preload(infolist.components, 'view');
-        else startForm(props.resource?.form, 'view');
-        if (props.aiAccess) void controls.AiAccess();
-    },
-};
-
 // Starts the code of the controls, the charts and the tables that the page's props name, as the page's own code starts
 // rather than once each of them is drawn. Nothing waits for it: each part shows its placeholder until it has loaded.
-export function startChunks({ component, url, props }: { component: string; url: string; props: object }) {
-    if (isHalogenPage(component))
-        (starts[component] as ((props: object, url: string) => void) | undefined)?.(props, url);
-}
-
-// A simple resource's form over its list.
-export function startRecordModal(form: Drawn | undefined, operation: Operation) {
-    void chunks.recordModal();
-    startForm(form, operation);
-}
-
-function startRecordPage(
-    {
-        resource,
-        relationManagers,
-        headerWidgets,
-        footerWidgets,
-        discussion,
-    }: Props<'Halogen/Resources/Edit'> | Props<'Halogen/Resources/View'>,
-    url: string,
-) {
-    startWidgets([...headerWidgets, ...footerWidgets]);
-    if (discussion) void chunks.discussionButton();
-    if (listOf(url) !== undefined && !resource?.withoutRecordNavigation) void chunks.recordNeighbours();
-    if (relationManagers.length === 0) return;
-    void chunks.relationManagers();
-    void chunks.relationManager();
-}
-
-function startForm(form: (Drawn & Localized) | undefined, operation: Operation = 'create') {
-    startLocales(form);
-    if (form) void preload(form.components, operation);
-}
-
-type Localized = { locales?: unknown };
-
-// A form, a list or an infolist that names the content locales draws their switcher above it.
-function startLocales(part: Localized | undefined) {
-    if (part?.locales) void chunks.localeSwitcher();
-}
-
-function startChart() {
-    void chunks.chart();
-    void chunks.chartDrawing();
-}
-
-function startWidgets(widgets: Widget[]) {
-    if (widgets.some((widget) => widget.component === 'StatsOverviewWidget')) void chunks.statsOverview();
-    if (widgets.some((widget) => widget.component === 'ChartWidget')) startChart();
-    if (widgets.some((widget) => widget.component === 'TableWidget')) void chunks.tableWidget();
-    if (widgets.some((widget) => widget.component === 'CalendarWidget')) {
-        void chunks.tableWidget();
-        void chunks.tableCalendar();
-    }
-}
+export const { startChunks, startRecordModal } = pageStarter(
+    chunks,
+    controls,
+    // While the window's class isn't known, a chart that may fold waits for its band to draw it.
+    () => isBelow(BAND_FOLDS_BELOW) ?? true,
+);

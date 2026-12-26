@@ -36,6 +36,7 @@ The installer adds no table by itself. Some features need one, and you add its m
 | [Activity log](../resources/activity-log.md) | `halogen_activity_log` |
 | [Saved views](../tables/tabs-and-saved-views.md#saved-views) | `saved_views` |
 | [Discussions and shared drafts](../panels/collaboration.md) | `halogen_discussion_messages`, `halogen_collaboration_drafts` |
+| [Imports](../resources/importing.md) | `halogen_import_rows`, and Laravel's own `job_batches` |
 | [Assistant](../ai-and-api/assistant.md) | `halogen_conversations` and its messages and tokens, `halogen_screens` |
 | [Access tokens](../ai-and-api/access-tokens.md) | `halogen_access_tokens` |
 | [OAuth](../ai-and-api/oauth.md) | Tables that start with `halogen_oauth_` |
@@ -72,6 +73,14 @@ Your users sign in with the email address and the password they already have. Th
 The panel shares the session of your site. A user who is logged in on your site is also logged in to the panel, and a logout in one ends both. This holds as long as both use the same guard. If your team has a guard of its own, name it with the panel's `guard` method.
 
 Being logged in isn't enough to open the panel. Its rule decides [who may](../users/index.md). A column that you have, such as `is_admin`, is a good start.
+
+### Keeping a starter kit's pages
+
+An application from one of [Laravel's starter kits](https://laravel.com/docs/starter-kits) already has pages to log in, to register and to change a profile. They keep working, and the panel adds its own login page under its own address. Your customers use the pages of the site, and your team those of the panel.
+
+If a user turned on two-factor authentication in the starter kit, the panel asks for the same code. It uses the challenge page of Laravel Fortify, as [Multi-Factor Authentication](../users/multi-factor-authentication.md) explains.
+
+The panel has no registration page unless you add one with its `registration` method.
 
 ## Working at the same time
 

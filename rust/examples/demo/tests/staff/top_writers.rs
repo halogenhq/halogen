@@ -175,16 +175,16 @@ async fn an_ai_client_reads_a_lens_by_its_name(app: Application) -> laravel::Res
         .tool(Tool::DescribeResources, json!({ "resource": "staff" }))
         .await
         .structured();
-    let read = &described["resources"][0]["reads"][0];
-    assert_eq!((&read["name"], &read["label"]), (&json!(LENS), &json!("Top writers")));
+    let lens = &described["resources"][0]["lenses"][0];
+    assert_eq!((&lens["name"], &lens["label"]), (&json!(LENS), &json!("Top writers")));
 
-    mcp.tool(Tool::ListRecords, json!({ "resource": "staff", "read": LENS }))
+    mcp.tool(Tool::ListRecords, json!({ "resource": "staff", "lens": LENS }))
         .await
         .assert_ok()
         .assert_structured(json!({ "count": 1, "records": [{ "key": writer.id.to_string(), "title": writer.name }] }));
     mcp.tool(
         Tool::ListRecords,
-        json!({ "resource": "staff", "read": "worst-writers" }),
+        json!({ "resource": "staff", "lens": "worst-writers" }),
     )
     .await
     .assert_tool_error("invalid");

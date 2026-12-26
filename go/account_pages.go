@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/callsite"
 )
 
 // The login and password reset pages as the panel boots them.
@@ -49,7 +50,7 @@ func (p *panel) accountPageProblems() []error {
 	var problems []error
 	problem := func(page string, err error) {
 		if err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s page: %w", p.id, page, err))
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's %s page", p.id, page), err))
 		}
 	}
 	var err error

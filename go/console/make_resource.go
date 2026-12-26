@@ -111,6 +111,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		"Module":   module,
 		"Model":    modelName,
 		"Function": function,
+		"Var":      str.Camel(modelName),
 		"Label":    labels.Model,
 		"Plural":   labels.Plural,
 		"Slug":     labels.Slug,
@@ -194,14 +195,23 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	default:
 		return err
 	}
-	c.Infof("List it with `.Resources(%s())` on the panel.", function)
+	listed, err := registerResource(base, m.dir, function)
+	if err != nil {
+		return err
+	}
+	if !listed {
+		c.Infof("List it with `.Resources(%s())` on the panel.", function)
+		return nil
+	}
+	c.Successf("Listed it in the panel's Resources in `%s`.", filepath.ToSlash(filepath.Join(m.dir, "panel.go")))
 
 	return nil
 }
 
 func recordTitle(models map[string]modelStruct, name, column string) (string, bool) {
 	if column == "" {
-		column = titleColumn(models[name])
+		title, _ := models[name].titleField()
+		column = title.column
 	}
 	for _, field := range models[name].fields {
 		if field.column == column && column != "" && field.relation == "" {

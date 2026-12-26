@@ -53,8 +53,6 @@ use SortDirection;
 /** @extends \Halogen\Resource<Order> */
 class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -101,9 +99,8 @@ class OrderResource extends Resource
                 ->description($order->shipping_country)
                 ->sortable()
                 ->searchable(),
-            TextColumn::make($order->status)
+            TextColumn::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
@@ -159,7 +156,7 @@ class OrderResource extends Resource
                     TextEntry::make($order->notes)->placeholder('No notes')->columnSpanFull(),
                 ]),
                 Section::make('Status')->withoutGrow()->schema([
-                    TextEntry::make($order->status)->badge()->labels(OrderStatus::labels())->colors(OrderStatus::colors()),
+                    TextEntry::enum($order->status)->badge()->colors(OrderStatus::colors()),
                     TextEntry::make($order->shipped_at)->label('Shipped')->since()->placeholder('Not shipped'),
                 ]),
             ]),
@@ -171,7 +168,6 @@ class OrderResource extends Resource
         return [OrderItems::class];
     }
 
-    // #region integrations/resource-access/orders
     public function ai(Columns $order): AiAccess
     {
         return AiAccess::read()
@@ -181,9 +177,9 @@ class OrderResource extends Resource
             ->bulkAction(MarkSelectedAsShipped::class)
             ->withoutFields([$order->notes]);
     }
-    // #endregion integrations/resource-access/orders
 
     // #region forms/field-basics/hidden-1
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return [...$attributes, 'user_id' => Auth::id()];

@@ -7,6 +7,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { use, useState, type ReactNode } from 'react';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
@@ -142,6 +143,15 @@ View.layout = (props: Props & SharedProps): PageLayout => {
             {
                 title: name,
                 maxContentWidth: resource.maxContentWidth,
+                formWidth: formPageWidth(resource.form, 'view', [
+                    resource.infolist,
+                    props.relationManagers,
+                    props.headerWidgets,
+                    props.footerWidgets,
+                    props.subNavigation,
+                    props.hasActivity,
+                    props.aiAccess,
+                ]),
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),
                     { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },

@@ -30,12 +30,6 @@ use function Pest\Laravel\travel;
 
 uses(ArchiveTestCase::class);
 
-/** @param array<string, mixed> $attributes */
-function binder(array $attributes = []): Binder
-{
-    return Binder::query()->create(['name' => 'Accounts', ...$attributes]);
-}
-
 /** @return array<string, mixed> The page's props, as the browser reads them. */
 function shown(string $url): array
 {

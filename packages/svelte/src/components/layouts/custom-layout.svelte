@@ -35,6 +35,7 @@
             })) as SvelteComponent);
     const given = $derived<CustomLayoutProps<unknown, SvelteComponent>>({
         component,
+        props: component.props,
         slots: names.map((_, index) => slotAt(index)),
     });
 </script>
@@ -42,7 +43,7 @@
 {#if hydrated.current && registeredElement(component.component)}
     <HostBoundary name={component.component}>
         <AfterModuleOf name={component.component}>
-            <HostElement name={component.component} props={{ component, slotNames: names }}>
+            <HostElement name={component.component} props={{ component, props: component.props, slotNames: names }}>
                 {#each names as name, index (name)}
                     <div {...{ slot: name }} class="min-w-0">{@render child(components[index])}</div>
                 {/each}

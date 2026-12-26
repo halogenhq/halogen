@@ -35,7 +35,7 @@ const builtin = computed(() => (isCustomEntry(component) ? null : component));
 </script>
 
 <template>
-    <HostComponent v-if="custom" :name="custom.component" :props="{ component: custom, value }" />
+    <HostComponent v-if="custom" :name="custom.component" :props="{ component: custom, props: custom.props, value }" />
     <template v-else-if="builtin">
         <TextEntryContent
             v-if="builtin.component === 'TextEntry'"

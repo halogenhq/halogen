@@ -137,11 +137,11 @@ impl PostPolicy {
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl<U: RedirectsUser> halogen::ResourceHooks for PostResource<U> {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.components((TextInput::new(Post::title).required(),))
+        form.components([TextInput::new(Post::title).required()])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::new(Post::title),))
+        table.columns([TextColumn::new(Post::title)])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -263,8 +263,8 @@ async fn the_banner_of_a_posts_edit_page_lists_its_own_old_links(app: Applicatio
         .find(|hook| hook["component"] == "RedirectsNotice")
         .expect("the writer gets the banner");
     let key = banner["propsKey"].as_str().expect("its props' key").to_owned();
-    edit.reload_only(&["renderHookProps"]).await.equals(
-        &format!("renderHookProps.{key}"),
+    edit.equals(
+        &format!("pageHookProps.{key}"),
         json!({
             "postPath": "/posts/",
             "oldLinks": ["/posts/rust-in-2026"],

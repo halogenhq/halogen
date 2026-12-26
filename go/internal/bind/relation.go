@@ -94,13 +94,20 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 	return Relation{}, fmt.Errorf("a field of type %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
 }
 
+// Any other tag is an aggregate's or a join row's.
+func isRelationship(tag string) bool {
+	kind, _, _ := strings.Cut(tag, ",")
+
+	return kind != "count" && kind != "join" && !strings.Contains(kind, "=")
+}
+
 // relationOf reads the relationship that field of model declares in its
 // model tag, with the defaults that Laravel Go gives what the tag leaves
 // out, and whether field declares one.
 func relationOf(model reflect.Type, field reflect.StructField) (Relation, bool, error) {
 	tag, ok := field.Tag.Lookup("model")
 	kind, options, _ := strings.Cut(tag, ",")
-	if !ok || kind == "count" || strings.Contains(kind, "=") {
+	if !ok || !isRelationship(tag) {
 		return Relation{}, false, nil
 	}
 	relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}

@@ -12,26 +12,6 @@ use function Pest\Laravel\getJson;
 
 uses(WireTestCase::class);
 
-function openApi(string $panel): mixed
-{
-    expect(Artisan::call('halogen:openapi', ['--panel' => $panel]))->toBe(0);
-
-    return json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
-}
-
-function partOf(mixed $document, string|int ...$path): mixed
-{
-    return array_reduce($path, fn (mixed $at, string|int $key): mixed => is_array($at) ? $at[$key] ?? null : null, $document);
-}
-
-/** @return list<string> */
-function membersOf(mixed $document, string|int ...$path): array
-{
-    $part = partOf($document, ...$path);
-
-    return is_array($part) ? array_map(strval(...), array_keys($part)) : [];
-}
-
 it('describes what the panel opens, the same for every token', function () {
     $token = WireTestCase::token(WireTestCase::editor(), 'feed', Grant::make(AiScope::Read)->only(['posts']));
     $document = WireTestCase::wire($token, 'GET', '/feed/api/openapi.json')->assertOk()->json();

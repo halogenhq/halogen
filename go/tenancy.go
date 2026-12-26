@@ -78,10 +78,9 @@ func (p *Panel[U]) Tenant[T any]() *Panel[U] {
 func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] {
 	p.engine.checks.sets("TenantSlugAttribute")
 	p.engine.tenantOptions.attribute = func() (reflect.Type, string, error) {
-		probe, t := bind.NewProbe[T]()
-		resolved, err := probe.Resolve(field(t))
+		column, err := bind.ColumnBy(field)
 
-		return reflect.TypeFor[T](), resolved.Column, err
+		return reflect.TypeFor[T](), column, err
 	}
 
 	return p

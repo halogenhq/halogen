@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { followSession, isVisitingConfirmation } from '@halogenhq/core';
+import { followSession, isLeavingForUpdate, isVisitingConfirmation } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -9,7 +9,11 @@ import { run } from '@/test/render';
 
 vi.mock('@halogenhq/core', async (original) => {
     const core = await original<typeof import('@halogenhq/core')>();
-    return { ...core, isVisitingConfirmation: vi.fn(core.isVisitingConfirmation) };
+    return {
+        ...core,
+        isLeavingForUpdate: vi.fn(core.isLeavingForUpdate),
+        isVisitingConfirmation: vi.fn(core.isVisitingConfirmation),
+    };
 });
 
 const panel = page.props.panel as Record<string, unknown>;
@@ -70,6 +74,13 @@ describe('useUnsavedChanges', () => {
         vi.mocked(isVisitingConfirmation).mockReturnValueOnce(true);
         expect(leave({ method: 'post' })).toBe(false);
         expect(leave({ method: 'post' }), 'another write stays on the form').toBe(true);
+    });
+
+    it("asks nothing as a save's redirect loads another page of an updated panel", () => {
+        form(true);
+        vi.mocked(isLeavingForUpdate).mockReturnValueOnce(true);
+        expect(closeTab()).toBe(true);
+        expect(closeTab()).toBe(false);
     });
 
     it('asks nothing on a panel without the alerts', () => {

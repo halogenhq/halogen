@@ -35,7 +35,7 @@ final class OpenPublication extends FormPage
     {
         return Form::make([
             TextInput::make($publication->name)->required(),
-            TextInput::make($publication->slug)->required()->rule(new ReservedSlug),
+            TextInput::make($publication->slug)->required()->rules([new ReservedSlug]),
         ]);
     }
 

@@ -85,18 +85,6 @@ function seriesPage(Series $series, string $tenant = 'forge'): array
     return wire(propsOf(get("/newsroom/{$tenant}/series/{$series->id}/edit"), 'ResourcesEditProps'));
 }
 
-/** @return array<string, array<string, mixed>> */
-function shownFields(mixed $components): array
-{
-    $fields = [];
-    /** @var list<array{name?: string, children?: mixed}> $components */
-    foreach ($components as $component) {
-        $fields = [...$fields, ...(isset($component['name']) ? [$component['name'] => $component] : shownFields($component['children'] ?? []))];
-    }
-
-    return $fields;
-}
-
 /**
  * @param  array<string, array<string, mixed>>  $fields
  * @return list<string>
@@ -467,4 +455,16 @@ it('draws the icons that it finds, and the one that the form holds', function ()
     getJson('/newsroom/forge/series/fields/icon/options?search=graduation')->assertJsonPath('iconNodes', ['graduation-cap' => $lucide['graduation-cap']]);
     saves($forge->series, ['icon' => 'radio']);
     expect(data_get(seriesPage($forge->series), 'optionLabels.icon'))->toEqual(['radio' => $lucide['radio']]);
+})->skip(! is_file(IconDrawings::FILE), 'CI writes the copy of the drawings.');
+
+it('finds the icons that an answer names without their drawings', function () {
+    expect(IconDrawings::undrawn(json_decode(<<<'JSON'
+        {
+            "table": {"resource": {"icon": "users", "iconNodes": {"users": []}}, "recordIconNodes": {"pin": []}},
+            "cells": [{"icon": "pin"}, {"icon": "scan-eye"}],
+            "optionLabels": {"icon": {"mic": []}, "author": "Mia"},
+            "record": {"icon": "mic", "nextIcon": "a word"},
+            "icons": {"draft": "pencil"}
+        }
+        JSON)))->toBe(['pencil', 'scan-eye']);
 })->skip(! is_file(IconDrawings::FILE), 'CI writes the copy of the drawings.');

@@ -20,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -42,6 +40,7 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function mutateBeforeFill(Model $order, array $attributes): array
     {
         if (in_array($order->status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {

@@ -15,12 +15,13 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\EntryBase;
 use Halogen\Schema\IconEntry as Schema;
 use Halogen\Schema\IconSize;
+use Halogen\Support\ShowsEnum;
 use Halogen\Support\ShowsIcon;
 use Illuminate\Support\Collection;
 
 final class IconEntry extends Entry
 {
-    use ShowsIcon;
+    use ShowsEnum, ShowsIcon;
 
     private ?IconSize $size = null;
 
@@ -34,6 +35,16 @@ final class IconEntry extends Entry
     public static function make(ModelColumn $column): self
     {
         return new self($column);
+    }
+
+    /**
+     * Shows the icon of the case that the column holds, of the enum that the model casts it to, with its label and its color.
+     *
+     * @param  ModelColumn<*, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     */
+    public static function enum(ModelColumn $column): self
+    {
+        return (new self($column))->ofEnum($column->cast());
     }
 
     /**
@@ -81,6 +92,15 @@ final class IconEntry extends Entry
     public function accepts(): array
     {
         return $this->isBoolean ? [ValueKind::Boolean] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Json];
+    }
+
+    public function problems(): array
+    {
+        return [
+            ...parent::problems(),
+            ...$this->enumProblems(),
+            ...($this->isOfEnum && $this->labels !== [] && $this->icons === [] ? ['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'] : []),
+        ];
     }
 
     protected function draw(EntryBase $base, ShownForm $form): Schema

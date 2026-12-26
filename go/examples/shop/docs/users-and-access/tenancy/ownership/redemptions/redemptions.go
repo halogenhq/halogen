@@ -18,7 +18,7 @@ func Redemptions() *halogen.Resource[models.Redemption, models.User] {
 		TenantOwnershipRelationship(func(r *models.Redemption) **models.Coupon { return &r.Coupon }).
 		Form(func(r *models.Redemption) *form.Form {
 			return form.New(
-				form.NewSelect(&r.CouponID).Relationship(&r.Coupon, "code").Required(),
+				form.NewSelect(&r.CouponID).Relationship(&r.Coupon, &r.Coupon.Code).Required(),
 				form.NewTextInput(&r.CustomerEmail).Email().Required(),
 			)
 		}).

@@ -5,11 +5,9 @@
 </script>
 
 <script lang="ts">
-    import { errorId, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+    import { type FieldProps, type ToggleButtons } from '@halogenhq/core';
     import { toKey } from '@halogenhq/core/choices';
     import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import { FieldError, FieldSet } from '@/components/ui/field';
     import { ToggleGroup } from '@/components/ui/toggle-group';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -60,37 +58,30 @@
     }
 </script>
 
-<!-- A fieldset is at least as wide as its content, so without `min-w-0` the joined row would widen the field past its
-column rather than part. -->
-<FieldSet data-invalid={!!error} class="min-w-0">
-    <FieldHeading {id} {component} legendId={`${id}-legend`} />
-    <ToggleGroup
-        {@attach holdGroup}
-        {id}
-        multiple={!!component.multiple}
-        bind:value={() => pressed, (next) => choose(next ?? [])}
-        {disabled}
-        variant="outline"
-        size={sizes[component.size ?? 'md']}
-        {spacing}
-        aria-labelledby={`${id}-legend`}
-        aria-describedby={ariaDescribedBy}
-        class={cn(
-            !joined && 'flex-wrap',
-            columns && 'grid',
-            (component.fullWidth || layout) && 'w-full',
-            // A phone's row fills its field, for the thumb.
-            joined && 'max-sm:w-full',
-            layout?.className,
-            layout && 'gap-2',
-        )}
-        {style}
-        onfocusout={onBlur}
-    >
-        {#each options as option (option.value)}
-            <ToggleOption {component} {option} {joined} invalid={!!error} />
-        {/each}
-    </ToggleGroup>
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</FieldSet>
+<ToggleGroup
+    {@attach holdGroup}
+    {id}
+    multiple={!!component.multiple}
+    bind:value={() => pressed, (next) => choose(next ?? [])}
+    {disabled}
+    variant="outline"
+    size={sizes[component.size ?? 'md']}
+    {spacing}
+    aria-labelledby={`${id}-legend`}
+    aria-describedby={ariaDescribedBy}
+    class={cn(
+        !joined && 'flex-wrap',
+        columns && 'grid',
+        (component.fullWidth || layout) && 'w-full',
+        // A phone's row fills its field, for the thumb.
+        joined && 'max-sm:w-full',
+        layout?.className,
+        layout && 'gap-2',
+    )}
+    {style}
+    onfocusout={onBlur}
+>
+    {#each options as option (option.value)}
+        <ToggleOption {component} {option} {joined} invalid={!!error} />
+    {/each}
+</ToggleGroup>

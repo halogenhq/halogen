@@ -69,7 +69,7 @@ final class TimePicker extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return ['string', 'date_format:H:i:s', function (string $attribute, mixed $value, Closure $fail): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */

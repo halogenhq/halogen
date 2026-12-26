@@ -37,6 +37,11 @@ impl Passwords {
         Held::by(field).is_some()
     }
 
+    /// Whether the field `name` is a password, or a list whose items hold one.
+    pub fn holds(&self, name: &str) -> bool {
+        matches!(self.0.get(name), Some(Held::Whole))
+    }
+
     pub(crate) fn add(&mut self, others: Self) {
         for (name, held) in others.0 {
             self.insert(name, held);
@@ -277,6 +282,7 @@ mod tests {
         ));
         let passwords = Passwords::of_form(&form.into());
         assert_eq!(passwords.0.keys().copied().collect::<Vec<_>>(), ["gateways", "key"]);
+        assert!(passwords.holds("key") && !passwords.holds("name"));
     }
 
     #[test]

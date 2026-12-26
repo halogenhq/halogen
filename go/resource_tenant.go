@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 )
 
@@ -141,7 +142,7 @@ func (r *resource) bootOwnership(probe *bind.Probe) []error {
 	}
 	owner, err := r.owner(probe)
 	if err != nil {
-		return []error{fmt.Errorf("its TenantOwnershipRelationship: %w", err)}
+		return []error{callsite.Within("its TenantOwnershipRelationship", err)}
 	}
 	r.resolved.ownedBy = &owner
 	if owner.by == ownedByColumn {
@@ -151,7 +152,7 @@ func (r *resource) bootOwnership(probe *bind.Probe) []error {
 	if owner.by == ownedByParent {
 		for _, input := range r.resolved.inputs {
 			if input.Unique && input.UniqueWhere == nil {
-				problems = append(problems, fmt.Errorf("it checks that %s is unique across every tenant, since its records are owned through %s: own them by a column of the tenant's key, or narrow the check with UniqueWhere", input.Field.Column, owner.relation.Name))
+				problems = append(problems, input.Site.At(fmt.Errorf("it checks that %s is unique across every tenant, since its records are owned through %s: own them by a column of the tenant's key, or narrow the check with UniqueWhere", input.Field.Column, owner.relation.Name)))
 			}
 		}
 	}
@@ -249,7 +250,7 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	for _, input := range inputs {
 		choosesTenant := slices.ContainsFunc(input.Selects(), func(input bind.Input) bool { return input.Related == tenants })
 		if input.Field.Column == owning || choosesTenant {
-			problems = append(problems, fmt.Errorf("its form field %s writes %s, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field", input.Field.Column, owner.describe()))
+			problems = append(problems, input.Site.At(fmt.Errorf("its form field %s writes %s, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field", input.Field.Column, owner.describe())))
 		}
 	}
 	if _, ok := r.resolved.list.Editable[owning]; ok {
@@ -269,7 +270,7 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	}
 	for _, filter := range r.resolved.list.Filters {
 		if filter.Name == owning || filter.Column == owning || filter.Related == tenants {
-			problems = append(problems, fmt.Errorf("its filter %s filters by %s, which holds the record's tenant: the list already keeps to the request's tenant, so remove the filter", filter.Name, owner.describe()))
+			problems = append(problems, filter.Site.At(fmt.Errorf("its filter %s filters by %s, which holds the record's tenant: the list already keeps to the request's tenant, so remove the filter", filter.Name, owner.describe())))
 		}
 	}
 
@@ -303,7 +304,7 @@ func (p *panel) ownershipProblems(resource *resource, owner string) []error {
 		}
 	}
 	for _, problem := range resource.ownershipFieldProblems(tenants) {
-		problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
+		problems = append(problems, callsite.Within("halogen: "+owner, problem))
 	}
 
 	return problems

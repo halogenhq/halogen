@@ -16,13 +16,14 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\IconColumn as Schema;
 use Halogen\Schema\IconSize;
 use Halogen\Schema\ValueIcon;
+use Halogen\Support\ShowsEnum;
 use Halogen\Support\ShowsIcon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class IconColumn extends Column
 {
-    use ShowsIcon, StatesCells;
+    use ShowsEnum, ShowsIcon, StatesCells;
 
     private ?IconSize $size = null;
 
@@ -36,6 +37,16 @@ final class IconColumn extends Column
     public static function make(ModelColumn $column): self
     {
         return new self($column);
+    }
+
+    /**
+     * Shows the icon of the case that the column holds, of the enum that the model casts it to, with its label and its color.
+     *
+     * @param  ModelColumn<Model, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     */
+    public static function enum(ModelColumn $column): self
+    {
+        return (new self($column))->ofEnum($column->cast());
     }
 
     /**
@@ -102,8 +113,9 @@ final class IconColumn extends Column
 
     public function problems(): array
     {
-        return [...parent::problems(), ...array_keys(array_filter([
+        return [...parent::problems(), ...$this->enumProblems(), ...array_keys(array_filter([
             'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null,
+            'shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().' => $this->isOfEnum && $this->labels !== [] && $this->icons === [] && $this->cellIcon === null,
             'counts icons(), and names none with icons().' => $this->values() === [] && array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
         ]))];
     }

@@ -137,7 +137,6 @@ impl ResourceConfiguration for Shelf {
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = Post::title,
-    max_content_width = Width::Full,
     autosave = Duration::from_secs(5),
     globally_searchable_attributes = [Post::title, Post::excerpt],
     configuration = Shelf
@@ -298,83 +297,13 @@ impl halogen::ResourceHooks for PostResource {
                             .helper_text("Required before the post is ready")
                             .below_content(Slot::character_count())
                             .column_span_full(),
-                        // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
-                        // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
-                        // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
-                        // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
-                        // the writer and the editor write the article together, each seeing the other's caret and the
-                        // images the other attaches, in a draft that reaches the post only when one of them saves. Once
-                        // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
-                        RichEditor::new(Post::content)
-                            .collaborative()
+                        content_editor(RichEditor::new(Post::content)).hidden_on(Operation::Edit),
+                        // Once the editor passes the post as ready, the copy is frozen: changing it takes the post back
+                        // to review.
+                        content_editor(RichEditor::new(Post::content))
+                            .hidden_on(Operation::Create)
                             .disabled_when(field(Post::stage).eq("ready"))
-                            .hint("Locked while the post is Ready")
-                            .toolbar_buttons::<ToolbarItem>(&[
-                                &[
-                                    RichEditorTool::Bold.into(),
-                                    RichEditorTool::Italic.into(),
-                                    RichEditorTool::Strike.into(),
-                                    RichEditorTool::Code.into(),
-                                    RichEditorTool::Highlight.into(),
-                                    RichEditorTool::Small.into(),
-                                    RichEditorTool::Link.into(),
-                                ],
-                                &[
-                                    ToolbarButtonGroup::new(
-                                        "Heading",
-                                        [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
-                                    )
-                                    .textual_buttons()
-                                    .into(),
-                                    RichEditorTool::Lead.into(),
-                                ],
-                                &[
-                                    RichEditorTool::Blockquote.into(),
-                                    RichEditorTool::CodeBlock.into(),
-                                    RichEditorTool::BulletList.into(),
-                                    RichEditorTool::OrderedList.into(),
-                                ],
-                                &[
-                                    RichEditorTool::Table.into(),
-                                    RichEditorTool::Grid.into(),
-                                    RichEditorTool::Details.into(),
-                                    RichEditorTool::AttachFiles.into(),
-                                    RichEditorTool::CustomBlocks.into(),
-                                ],
-                                &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
-                            ])
-                            .floating_toolbars([
-                                (
-                                    RichEditorNode::Table,
-                                    &[
-                                        RichEditorTool::TableAddColumnAfter,
-                                        RichEditorTool::TableDeleteColumn,
-                                        RichEditorTool::TableAddRowAfter,
-                                        RichEditorTool::TableDeleteRow,
-                                        RichEditorTool::TableToggleHeaderRow,
-                                        RichEditorTool::TableDelete,
-                                    ][..],
-                                ),
-                                (
-                                    RichEditorNode::Grid,
-                                    &[
-                                        RichEditorTool::GridAddColumnAfter,
-                                        RichEditorTool::GridDeleteColumn,
-                                        RichEditorTool::GridDelete,
-                                    ][..],
-                                ),
-                            ])
-                            .custom_block::<MeetupCard>()
-                            .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
-                            .min_height("20rem")
-                            .resizable_images()
-                            .file_attachments_disk("local")
-                            .file_attachments_directory("posts")
-                            .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                            .file_attachments_max_size(4_096)
-                            // The Media library keeps an article's images for another one.
-                            .without_deleting_files_with_record()
-                            .column_span_full(),
+                            .hint("Locked while the post is Ready"),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
                         // expire. The website's cover slot is 16:9 and 640 pixels wide.
                         FileUpload::new(Post::cover)
@@ -414,7 +343,7 @@ impl halogen::ResourceHooks for PostResource {
                         Select::relationship(Post::reviewer_id, User::name)
                             .label("Reviewer")
                             .editable_for(ability!(PostPolicy::assign_reviewer))
-                            .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                            .scope(|query| query.filter(User::email_verified_at.is_not_null()))
                             .searchable_columns([User::name, User::email])
                             .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
                             .option_image_with(User::avatar_url)
@@ -449,9 +378,9 @@ impl halogen::ResourceHooks for PostResource {
                         .schema((
                             // Two to a line in the aside, in the order that a post goes through them.
                             ToggleButtons::new(Post::stage)
-                                .options(Stage::options())
-                                .colors(Stage::colors())
-                                .icons(Stage::icons())
+                                .enum_options()
+                                .enum_colors()
+                                .enum_icons()
                                 .default(Stage::Draft)
                                 .columns(Responsive::new(2)),
                             Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
@@ -495,7 +424,7 @@ impl halogen::ResourceHooks for PostResource {
     /// where the post stands, who wrote it and how search engines see it. On a phone, where it stands
     /// comes first. The comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
-        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+        infolist.components([Flex::new().from(ContainerSize::Xl3).schema((
             Group::new().schema((
                 Section::new("Article").schema((
                     TextEntry::new(Post::excerpt)
@@ -525,7 +454,7 @@ impl halogen::ResourceHooks for PostResource {
                 )),
                 Section::new("Comments")
                     .lazy()
-                    .schema((RepeatableEntry::relationship(Post::comments)
+                    .schema([RepeatableEntry::relationship(Post::comments)
                         .label("Comments")
                         .hidden_label()
                         .placeholder("No comments yet")
@@ -540,7 +469,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .color(Color::Gray)
                                 .alignment(Alignment::End),
                         ))
-                        .column_span_full(),)),
+                        .column_span_full()]),
             )),
             Group::new().without_grow().schema((
                 Section::new("Publishing")
@@ -549,14 +478,14 @@ impl halogen::ResourceHooks for PostResource {
                     .schema((
                         TextEntry::new(Post::stage)
                             .badge()
-                            .labels(Stage::options())
-                            .colors(Stage::colors())
-                            .icons(Stage::icons()),
+                            .enum_labels()
+                            .enum_colors()
+                            .enum_icons(),
                         // The lock or the globe beside Private or Public.
                         IconEntry::new(Post::visibility)
-                            .icons(Visibility::icons())
-                            .colors(Visibility::colors())
-                            .labels(Visibility::options())
+                            .enum_icons()
+                            .enum_colors()
+                            .enum_labels()
                             .size(IconSize::Small),
                         IconEntry::new(Post::published).boolean().size(IconSize::Small),
                         TextEntry::new(Post::published_at)
@@ -613,7 +542,7 @@ impl halogen::ResourceHooks for PostResource {
                         .column_span_full(),
                 )),
             )),
-        )),))
+        ))])
     }
 
     /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when
@@ -638,9 +567,9 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::stage)
                     .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors())
-                    .icon_with(|post: &Post| Some(post.stage.icon()))
+                    .enum_labels()
+                    .enum_colors()
+                    .enum_icons()
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
@@ -730,7 +659,7 @@ impl halogen::ResourceHooks for PostResource {
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
                     .label("Author")
-                    .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
+                    .scope(|query| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
                     .option_label_with(|writer: &User| match writer.role {
                         Role::Contributor => lang::get!(":name (freelance)", name = writer.name),
                         _ => writer.name.clone(),
@@ -802,7 +731,7 @@ impl halogen::ResourceHooks for PostResource {
                             Select::relationship(ReviewWait::reviewer_id, User::name)
                                 .label("Reviewer")
                                 .visible_for(ability!(UserPolicy::view_any))
-                                .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                                .scope(|query| query.filter(User::email_verified_at.is_not_null()))
                                 .searchable_columns([User::name, User::email])
                                 .column_span(1),
                             TextInput::new(ReviewWait::days)
@@ -904,9 +833,7 @@ impl halogen::ResourceHooks for PostResource {
                     Tab::new("scheduled")
                         .label("Scheduled")
                         .icon(Icon::Clock)
-                        .query_with(|query: Builder<Post>, _user: &User| {
-                            query.filter(Post::published_at.gt(Timestamp::now()))
-                        })
+                        .scope(|query: Builder<Post>| query.filter(Post::published_at.gt(Timestamp::now())))
                         .badge_count(),
                 ])
                 .empty_state_action::<SyncPartnerFeed>(),
@@ -958,19 +885,22 @@ impl halogen::ResourceHooks for PostResource {
 
     /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().add::<SubmitForReview>().group(
-            ActionGroup::new()
-                .group(
-                    ActionGroup::new()
-                        .label("Editorial")
-                        .add::<Feature>()
-                        .add::<ChangeAuthor>()
-                        .add::<CopyCategoryToSelected>(),
-                )
-                .add_url(open_original())
-                .add::<EditAction>()
-                .add::<DeleteAction>(),
-        )
+        actions
+            .add_with::<Publish>(Publish::or_schedule)
+            .add::<SubmitForReview>()
+            .group(
+                ActionGroup::new()
+                    .group(
+                        ActionGroup::new()
+                            .label("Editorial")
+                            .add::<Feature>()
+                            .add::<ChangeAuthor>()
+                            .add::<CopyCategoryToSelected>(),
+                    )
+                    .add_url(open_original())
+                    .add::<EditAction>()
+                    .add::<DeleteAction>(),
+            )
     }
 
     /// The partners' articles come in from above the whole shelf's list, by their feed or by their
@@ -1051,6 +981,80 @@ impl halogen::ResourceHooks for PostResource {
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<PostIssuesRelationManager>()
     }
+}
+
+// The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its pros and cons
+// side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small print. A meetup's write-up
+// invites readers to the next one with its card, and a writer asks a colleague to check a passage with an
+// @-mention. Images stay on the private disk. During review, the writer and the editor write the article together,
+// each seeing the other's caret and the images the other attaches, in a draft that reaches the post only when one
+// of them saves.
+fn content_editor(editor: RichEditor<Post, Option<String>>) -> RichEditor<Post, Option<String>> {
+    editor
+        .collaborative()
+        .toolbar_buttons::<ToolbarItem>(&[
+            &[
+                RichEditorTool::Bold.into(),
+                RichEditorTool::Italic.into(),
+                RichEditorTool::Strike.into(),
+                RichEditorTool::Code.into(),
+                RichEditorTool::Highlight.into(),
+                RichEditorTool::Small.into(),
+                RichEditorTool::Link.into(),
+            ],
+            &[
+                ToolbarButtonGroup::new("Heading", [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])
+                    .textual_buttons()
+                    .into(),
+                RichEditorTool::Lead.into(),
+            ],
+            &[
+                RichEditorTool::Blockquote.into(),
+                RichEditorTool::CodeBlock.into(),
+                RichEditorTool::BulletList.into(),
+                RichEditorTool::OrderedList.into(),
+            ],
+            &[
+                RichEditorTool::Table.into(),
+                RichEditorTool::Grid.into(),
+                RichEditorTool::Details.into(),
+                RichEditorTool::AttachFiles.into(),
+                RichEditorTool::CustomBlocks.into(),
+            ],
+            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+        ])
+        .floating_toolbars([
+            (
+                RichEditorNode::Table,
+                &[
+                    RichEditorTool::TableAddColumnAfter,
+                    RichEditorTool::TableDeleteColumn,
+                    RichEditorTool::TableAddRowAfter,
+                    RichEditorTool::TableDeleteRow,
+                    RichEditorTool::TableToggleHeaderRow,
+                    RichEditorTool::TableDelete,
+                ][..],
+            ),
+            (
+                RichEditorNode::Grid,
+                &[
+                    RichEditorTool::GridAddColumnAfter,
+                    RichEditorTool::GridDeleteColumn,
+                    RichEditorTool::GridDelete,
+                ][..],
+            ),
+        ])
+        .custom_block::<MeetupCard>()
+        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+        .min_height("20rem")
+        .resizable_images()
+        .file_attachments_disk("local")
+        .file_attachments_directory("posts")
+        .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+        .file_attachments_max_size(4_096)
+        // The Media library keeps an article's images for another one.
+        .without_deleting_files_with_record()
+        .column_span_full()
 }
 
 /// The words of the post's content, without its markup.
@@ -1191,7 +1195,7 @@ impl PostResource {
     /// The actions that the post's edit and View pages both show first.
     fn post_header(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<Publish>()
+            .add_with::<Publish>(Publish::or_schedule)
             .add::<ChangeAuthor>()
             .add_url(open_original())
             .add_url(preview_post())

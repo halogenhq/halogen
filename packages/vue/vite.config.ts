@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 import { compression } from 'vite-plugin-compression2';
 import { VERSION } from '../core/src/version';
-import { lucideIcons } from './lucide.config.ts';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
@@ -48,8 +47,7 @@ const modules = (...paths: string[]) => new RegExp(paths.join('|').replaceAll('/
 // the manifest to preload it, and so does what loads on use: a control, an editor, a dialog. A module that no `test`
 // names goes to the first group that imports it, so a page can come to load a group that it has no other use for.
 const groups = [
-    // Changes with Vue and Lucide alone. The icons' chunks import Lucide's runtime, so they keep their hashes, and the
-    // browser its copies, when the panel's code changes.
+    // Changes with Vue and Lucide alone. The browser keeps its copy when the panel's code changes.
     {
         name: 'vue',
         test: modules(
@@ -75,9 +73,7 @@ const groups = [
             '/vue/src/lib/(clipboard|format|use-snapshot|writes)\\.ts$',
         ),
     },
-    // The other icons that the renderer imports by name, which a guest page never draws. Only the map of every icon
-    // imports the rest, each as a chunk of its own, which `DynamicIcon` loads for a name that no response carries the
-    // drawing of.
+    // The other icons that the renderer imports by name, which a guest page never draws.
     { name: 'icons', test: modules('/@lucide/vue/dist/esm/icons/'), minShareCount: 2 },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
@@ -146,8 +142,8 @@ export default defineConfig({
         vue(),
         tailwindcss(),
         schemaVersion(),
-        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. An
-        // icon, under a kilobyte, gains nothing from one.
+        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. One
+        // under a kilobyte gains nothing from it.
         compression({ algorithms: ['brotliCompress'], include: /\.(js|css)$/, threshold: 1024 }),
     ],
     // The panel's components have no options API of their own, but a host's component may.
@@ -157,7 +153,6 @@ export default defineConfig({
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
             // The registry's components import the package's `cn`, and take the panel's.
             { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
-            { find: 'lucide', replacement: lucideIcons },
         ],
         // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
         conditions: ['@halogenhq/source', ...defaultClientConditions],

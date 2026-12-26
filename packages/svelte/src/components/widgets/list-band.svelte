@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import type { Chart, Widget } from '@halogenhq/core';
+    import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { getContext } from 'svelte';
@@ -27,7 +27,7 @@
 
     const t = useTranslator();
     const phone = useIsBelow(() => 'sm');
-    const fold = useFold();
+    const fold = useFold(BAND_FOLDS_BELOW);
     const shown = $derived(fold.shown);
     let withData = $state(false);
     const id = $props.id();

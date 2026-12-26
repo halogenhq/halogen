@@ -54,7 +54,7 @@ use crate::{PanelId, PolicyAbility};
 ///     type Filters = DashboardFilters;
 ///
 ///     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
-///         form.components((DatePicker::new(DashboardFilters::from),))
+///         form.components([DatePicker::new(DashboardFilters::from)])
 ///     }
 ///
 ///     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {

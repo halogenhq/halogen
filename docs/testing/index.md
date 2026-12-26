@@ -1,5 +1,5 @@
 ---
-title: Getting Started
+title: Testing
 description: Set up a test database, open a page as each role and check your whole panel with a few lines.
 type: how-to
 related:
@@ -72,7 +72,7 @@ Turn on the `contract-checks` feature in your development dependencies:
 
 ```toml
 [dev-dependencies]
-halogen = { version = "0.6", features = ["contract-checks"] }
+halogen = { version = "0.7", features = ["contract-checks"] }
 ```
 
 With this feature, the helpers check that each answer has the shape that the browser expects. They check the pages, their messages and errors, and the JSON of the HTTP API. Your tests run without the feature too, but they skip these checks.

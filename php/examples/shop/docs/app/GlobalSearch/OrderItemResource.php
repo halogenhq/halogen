@@ -19,8 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 /** @extends \Halogen\Resource<OrderItem> */
 final class OrderItemResource extends Resource
 {
-    protected string $model = OrderItem::class;
-
     public function parentRelationship(Columns $item): Relation
     {
         return $item->order;

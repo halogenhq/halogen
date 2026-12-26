@@ -24,7 +24,7 @@ final class Greet extends PageAction
         return $action->requiresPasswordConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         self::$runs++;
 

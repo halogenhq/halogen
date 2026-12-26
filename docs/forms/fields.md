@@ -16,9 +16,9 @@ A field lets your team edit one value. For example, the shop uses a [text input]
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/mod.rs#forms/field-basics/1]{meta='title="src/admin/resources/products.rs" preview="A required SKU input holding AUD-1001."'}
 
-::include[../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/field-basics/admin/resource.go#forms/field-basics/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/fields.php#forms/field-basics/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Fields/ProductResource.php#forms/field-basics/1]{meta='title="app/Admin/ProductResource.php"'}
 
 This page covers the methods that fields share, such as labels, help and defaults. A field only has the methods that make sense for it.
 

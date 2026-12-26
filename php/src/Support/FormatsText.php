@@ -26,6 +26,7 @@ use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\TextFormat;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\ValueColor;
+use Halogen\Schema\ValueIcon;
 use Halogen\Schema\ValueLabel;
 use Halogen\Table\Computed;
 use Halogen\Widgets\RelatedTrend;
@@ -67,6 +68,9 @@ trait FormatsText
 
     /** @var array<Color|CustomColor> */
     private array $colors = [];
+
+    /** @var array<Icon|CustomIcon> */
+    private array $icons = [];
 
     /** @var array<string> */
     private array $labels = [];
@@ -264,6 +268,18 @@ trait FormatsText
         return $this;
     }
 
+    /**
+     * Shows an icon with each value: in its `badge()`, or before a single value shown as text. It wins over `icon()`.
+     *
+     * @param  array<Icon|CustomIcon>  $icons  By value, as in `['draft' => Icon::Pencil]`.
+     */
+    public function icons(array $icons): static
+    {
+        $this->icons = array_replace($this->icons, $icons);
+
+        return $this;
+    }
+
     public function color(Color|CustomColor $color): static
     {
         $this->color = $color;
@@ -442,6 +458,15 @@ trait FormatsText
             $of instanceof RelatedColumn && $of->relationType() !== null => ModelCast::isDay(ModelCast::of($of->holder(), $of->name())),
             default => false,
         };
+    }
+
+    /**
+     * @param  ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $of
+     * @return list<ValueIcon>|Absent
+     */
+    private function shownIcons(ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $of): array|Absent
+    {
+        return ByValue::of($of, $this->icons, fn (mixed $value, Icon|CustomIcon $icon) => new ValueIcon($icon, $value));
     }
 
     /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend $of */

@@ -1,6 +1,5 @@
 import {
     isBlankText,
-    errorId,
     type FieldProps,
     type MarkdownEditor,
     type MarkdownEditorTool,
@@ -31,8 +30,6 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormattingLocale } from '@/lib/format';
@@ -155,8 +152,7 @@ export function MarkdownEditorField(props: Props) {
     };
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <InputGroup className="h-auto">
                 <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
                     <InputGroupAddon align="block-start" className="border-b">
@@ -205,7 +201,7 @@ export function MarkdownEditorField(props: Props) {
                             aria-invalid={!!error}
                             aria-describedby={ariaDescribedBy}
                             spellCheck
-                            className="block min-h-40 w-full resize-y font-mono"
+                            className="block min-h-(--editor-min-height) w-full resize-y font-mono"
                             style={{
                                 minHeight: component.minHeight ?? undefined,
                                 maxHeight: component.maxHeight ?? undefined,
@@ -214,7 +210,7 @@ export function MarkdownEditorField(props: Props) {
                     </TabsContent>
                     <TabsContent
                         value="preview"
-                        className="min-h-40 overflow-y-auto px-2.5 py-2"
+                        className="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2"
                         style={{
                             minHeight: component.minHeight ?? undefined,
                             maxHeight: component.maxHeight ?? undefined,
@@ -248,9 +244,7 @@ export function MarkdownEditorField(props: Props) {
                     {failure}
                 </p>
             )}
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 

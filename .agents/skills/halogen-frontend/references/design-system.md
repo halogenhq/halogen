@@ -29,7 +29,7 @@ A panel's own colours take the same roles. `rust/halogen/src/panel/branding/pale
 `data-halogen-density` sets `--spacing`, which every size and gap of Tailwind's multiplies. A nested region can restate `comfortable`.
 
 - Choose the registry's own size variant, then a class such as `h-8`.
-- On a coarse pointer `app.css` grows the controls to 44 pixels in either density.
+- On a coarse pointer core's `controls.css` grows the controls to 44 pixels in either density.
 - `hit-area` grows a small control's target without moving anything: 24 pixels for a mouse, 44 for a finger.
 - What must hold a control leaves it room at every height.
 
@@ -44,13 +44,14 @@ A pinned part takes `z-10`, a bar over it `z-20`, and the page's own layers more
 - **A choice of one view** is `Segmented` with its `Segment`s, of `components/patterns/segmented.tsx`.
 - **An icon alone** has a `NameTip` of `components/patterns/tip.tsx`, with its name and its shortcut, and no native `title`. `Tip` is for a text that adds to a name.
 - **An edge** says what a control does. `--input` is for one that holds a value, `--control` for a box or a switch that is off, and `--border` for one that acts. A dashed edge is a drop target.
-- **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `app.css`.
+- **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `controls.css`.
 - **A skeleton** holds its room, shows after 200 ms and has no minimum time. `--skeleton-delay` is for one that has waited already.
 - **An empty place** is `EmptyState`, with `size="compact"` in a side panel or a widget.
 
 ## Stylesheets
 
-- **`app.css`** is the renderer's, and the host's entry, such as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, the preset and the tokens, and names the renderer's sources.
+- **`app.css`** is the renderer's, and the host's entry, such as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, core's preset, tokens and controls, and names the renderer's sources. It holds no rule.
+- **`controls.css`** of core is what every renderer adds to the registry's controls: the 44 pixel targets, the states that the registry leaves faint, forced colours and reduced motion. It selects by `data-slot`, and `tokens.css` keeps the values and utilities.
 - **A host's theme** (`Panel::theme`) imports `app.css`, adds its own sources and replaces it in the page, so that one pass orders every utility.
 - **A theme preset** (`Panel::theme_preset`) is a crate's or a Go module's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script, and it keeps to the theme contract (D66).
 - **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copy in `rust/halogen/resources/`, which `theme-contract.test.ts` and the crate's own test hold to core. A rename or a removal starts the next version, with Rust's `theme::CONTRACT` and Go's `bundle.ThemeContract`.

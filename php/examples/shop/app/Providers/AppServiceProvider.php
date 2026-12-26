@@ -15,7 +15,7 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('view-panel', [AdminPolicy::class, 'viewPanel']);
+        Gate::define('open-admin', [AdminPolicy::class, 'viewPanel']);
 
         // What a polymorphic column of the shop stores for each model.
         Relation::morphMap(['product' => Product::class, 'category' => Category::class]);

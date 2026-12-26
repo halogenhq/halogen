@@ -30,9 +30,9 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	bound, err := bindTable(t, func(*story) *table.Table {
 		return table.New().Filters(table.NewCustomFilter[near]("near", "VenueRadius").Label("Near a venue").AlwaysVisible().
 			Props(map[string]int{"zoom": 11}).
-			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, input *near) (*model.Builder[story], error) {
 				narrowed = append(narrowed, *input)
-				return query
+				return query, nil
 			}).
 			IndicatorsFunc(func(_ context.Context, input *near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator("Within the venue's reach").Removing(&input.Km)}
@@ -95,8 +95,8 @@ func TestACustomFilterIgnoresANumberThatJSONCantHold(t *testing.T) {
 	}
 	bound, err := bindTable(t, func(*story) *table.Table {
 		return table.New().Filters(table.NewCustomFilter[within]("near", "VenueRadius").
-			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *within) *model.Builder[story] {
-				return query
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *within) (*model.Builder[story], error) {
+				return query, nil
 			}))
 	})
 	if err != nil {
@@ -118,8 +118,8 @@ func TestACustomColumnsAndFiltersPropsReadACatalogsLabelsInEachRequest(t *testin
 			table.NewCustomColumn(&s.Title, "TagsCell").Props(props),
 			table.NewCustomColumn(&s.Status, "PlainCell").Props(map[string]int{"max": 5}),
 		).Filters(table.NewCustomFilter[near]("near", "TagsFilter").Props(props).
-			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *near) *model.Builder[story] {
-				return query
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *near) (*model.Builder[story], error) {
+				return query, nil
 			}))
 	})
 	if err != nil {

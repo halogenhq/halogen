@@ -6,6 +6,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -33,7 +34,7 @@ type Tabs struct {
 //	form.NewTabs().Tab(form.NewTab("Content").Schema(...)).Tab(form.NewTab("Search").Schema(...))
 func NewTabs() *Tabs {
 	t := &Tabs{}
-	t.self = t
+	t.self, t.site = t, callsite.Here()
 
 	return t
 }
@@ -94,7 +95,7 @@ func (t *Tabs) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 	for _, tab := range t.tabs {
 		child, bound, err := tab.bindTab(probe, shown)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, tab.site.At(err))
 			continue
 		}
 		gate(&child, tab, shown)
@@ -137,13 +138,13 @@ type Tab struct {
 	components []Component
 }
 
-// NewTab returns a tab whose text is label,, and whose key in the tab query
+// NewTab returns a tab whose text is label, and whose key in the tab query
 // string is the slug of its words in en.
 func NewTab[T i18n.Words](label T) *Tab {
 	words, key := messages.WordsOf(label)
 	t := &Tab{label: words}
 	t.texts.set("label", key)
-	t.self = t
+	t.self, t.site = t, callsite.Here()
 
 	return t
 }
@@ -212,7 +213,7 @@ func (t *Tab) key() string {
 func (t *Tab) bindTab(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q tab", t.label)
 	shown, err := t.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, t.components)
+	children, inputs, childErr := bindChildren(probe, shown, t.components)
 	tab := &schema.Tab{
 		Visibility: shown.schema(),
 		Badge:      optional.Of(t.badge),

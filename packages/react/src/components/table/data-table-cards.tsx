@@ -199,7 +199,7 @@ export const RecordCard = memo(
                 <ItemContent className="block min-w-0">
                     <div
                         className={cn(
-                            'float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
+                            'float-end ms-2 -me-1.5 -mt-1 -mb-1.5 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
                             startsWithControl && 'mt-0 pointer-coarse:mt-2',
                         )}
                     >

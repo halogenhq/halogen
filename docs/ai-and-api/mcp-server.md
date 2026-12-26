@@ -22,7 +22,7 @@ MCP is the protocol that AI apps use to work with other software. With an MCP se
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
-::include[../../go/examples/shop/docs/integrations/mcp-server/admin/panel.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
+::include[../../go/examples/shop/docs/integrations/mcp-server/admin/mcp.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
@@ -108,7 +108,7 @@ An app sees your panel as a list of eight tools. Halogen leaves out those the us
 | Tool | Needs | May also take |
 |---|---|---|
 | `describe-resources` | Nothing | `resource` |
-| `list-records` | `resource` | `parent`, `read`, `search`, `filters`, `sort`, `group`, `summaries`, `per_page`, `cursor` |
+| `list-records` | `resource` | `parent`, `tab`, `lens`, `search`, `filters`, `sort`, `group`, `summaries`, `per_page`, `cursor` |
 | `get-record` | `resource`, `key` | `parent`, `field` |
 | `search-records` | `query` | Nothing |
 | `create-record` | `resource`, `values` | `parent` |
@@ -124,9 +124,9 @@ An app asks for the tools and their inputs with `tools/list`, and for what the s
 
 ### Reading records
 
-An app starts with `describe-resources`. It returns the fields, the actions, the relationships and the filters the user may use.
+An app starts with `describe-resources`. It returns the fields, the actions, the relationships, the filters, the tabs and the lenses the user may use.
 
-`list-records` returns up to 50 records at a time. An app may choose a tab or a [lens](../resources/lenses.md) with `read`. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
+`list-records` returns up to 50 records at a time. An app may choose a tab with `tab` or a [lens](../resources/lenses.md) with `lens`, but not both. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
 
 If there are more records, the answer has a `next` value. The app sends it back as `cursor`, along with the `resource` and `parent`. It may ask for `summaries` again, but the other options stay as they were. A cursor works for one hour, and an older one gives the error `expired_cursor`.
 
@@ -155,7 +155,7 @@ For a delete, the version is optional. If a delete is `stale`, the app reads the
 `run-action` takes the action's name and, for an action with a modal, its `input`. The records depend on the kind of action:
 
 - For an action on a record, send one key in `keys`.
-- For a bulk action, send several `keys`, or a `selection` with `all` and optional `read`, `search`, `filters` and `except`.
+- For a bulk action, send several `keys`, or a `selection` with `all` and optional `search`, `filters`, `except` and either `tab` or `lens`.
 - For an action on the whole resource, leave out both.
 - For an action of the panel or a page, leave out `resource` too.
 

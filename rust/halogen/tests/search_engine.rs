@@ -114,7 +114,6 @@ async fn engine_keys_narrow_the_authors_list_export_and_selection(app: Applicati
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("resource.table.searchMode", "engine")
         .assert_count_table_records(1)
         .assert_can_see_table_records([own.id])
         .assert_can_not_see_table_records([other.id, missed.id]);

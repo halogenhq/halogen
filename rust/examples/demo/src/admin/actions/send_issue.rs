@@ -7,7 +7,6 @@ use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
 use super::send_test_issue::email;
-use crate::admin::resources::IssueResource;
 use crate::events::IssueReachedReaders;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
 
@@ -19,7 +18,9 @@ use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatu
 #[derive(Action)]
 pub struct SendIssue;
 
-impl Action<IssueResource> for SendIssue {
+impl Action for SendIssue {
+    type Model = Issue;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {

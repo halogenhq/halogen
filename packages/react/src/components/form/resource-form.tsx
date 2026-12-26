@@ -23,13 +23,14 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
-import { cardsWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
+import { FormCard } from '@/components/patterns/form-card';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
@@ -40,6 +41,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormStatus } from '@/hooks/use-form-status';
+import { HostFormProvider } from '@/hooks/use-form-context';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -188,6 +190,8 @@ function DraftedForm({
     const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
+    const operation = record ? 'edit' : 'create';
+    const oneCard = !wizard && !resource.formActionsAreSticky && isOneCard(resource.form, operation);
 
     useKeyBindings(
         wizard || locked
@@ -206,7 +210,7 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = processing && autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
-    const size = wizard ? 'default' : 'lg';
+    const size = wizard || oneCard ? 'default' : 'lg';
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
@@ -242,6 +246,34 @@ function DraftedForm({
                 store.retry();
             }}
             onNextError={wizard ? undefined : () => form.current && focusError(form.current, focused.current)}
+        />
+    );
+    const buttons = (
+        <>
+            {submit()}
+            {cancel}
+            {statusLine}
+        </>
+    );
+    const controls = (
+        <FormRenderer
+            store={store}
+            resourceUrl={base}
+            optionLabels={optionLabels}
+            entryUrls={entryUrls}
+            columns={resource.form.columns}
+            recordKey={record ? recordKey(resource, record) : undefined}
+            files={{
+                target: {
+                    resource: resource.slug,
+                    record: record && recordKey(resource, record),
+                },
+                urls: fileUrls,
+                downloadUrls,
+                details: fileDetails,
+            }}
+            tableOfContents={resource.form.tableOfContents}
+            fillsPage
         />
     );
 
@@ -302,7 +334,9 @@ function DraftedForm({
                         {t('resources.form.draft_restored')}
                     </Banner>
                 )}
-                <RenderHook hook="formStart" />
+                <HostFormProvider value={store}>
+                    <RenderHook hook="formStart" />
+                </HostFormProvider>
                 <WizardActions
                     value={{
                         submit,
@@ -315,36 +349,24 @@ function DraftedForm({
                     }}
                 >
                     <LiveFieldsContext value={liveFields}>
-                        <FormRenderer
-                            store={store}
-                            resourceUrl={base}
-                            optionLabels={optionLabels}
-                            entryUrls={entryUrls}
-                            columns={resource.form.columns}
-                            recordKey={record ? recordKey(resource, record) : undefined}
-                            files={{
-                                target: {
-                                    resource: resource.slug,
-                                    record: record && recordKey(resource, record),
-                                },
-                                urls: fileUrls,
-                                downloadUrls,
-                                details: fileDetails,
-                            }}
-                            tableOfContents={resource.form.tableOfContents}
-                            fillsPage
-                        />
+                        {oneCard ? (
+                            <div className={cardsWidth(resource.form.components, operation)}>
+                                <FormCard footer={buttons}>{controls}</FormCard>
+                            </div>
+                        ) : (
+                            controls
+                        )}
                     </LiveFieldsContext>
                 </WizardActions>
-                <RenderHook hook="formEnd" />
-                {!wizard && (
+                <HostFormProvider value={store}>
+                    <RenderHook hook="formEnd" />
+                </HostFormProvider>
+                {!wizard && !oneCard && (
                     <FormActionsBar
                         sticky={!!resource.formActionsAreSticky}
-                        className={cardsWidth(resource.form.components, record ? 'edit' : 'create')}
+                        className={cardsWidth(resource.form.components, operation)}
                     >
-                        {submit()}
-                        {cancel}
-                        {statusLine}
+                        {buttons}
                     </FormActionsBar>
                 )}
             </div>

@@ -56,7 +56,9 @@ final class HookComponent
     }
 
     /**
-     * Computes the props for the user on the page, once the component shows there. Guests never see it.
+     * Computes the props for the user on the page. Guests never see it. In a place above the page's content (see
+     * `RenderHook::isAboveContent()`) they come with the page, which waits for them. In any other, the page asks for them once
+     * the component shows.
      *
      *     ->propsUsing(fn (User $user, HookPage $page): array => ['links' => Redirect::to($page->record)->count()])
      *

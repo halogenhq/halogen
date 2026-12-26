@@ -50,12 +50,14 @@ In our store, everyone on the team may read the settings, and admins may change 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/StoreSettings.php#panels/pages/1]{meta='title="app/Admin/Pages/StoreSettings.php"'}
 
 ::::php
-The abilities belong to your [policies and gates](../users/policies.md). The page asks for `view-panel`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
+The abilities belong to your [policies and gates](../users/policies.md). The page asks for `open-admin`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/AppServiceProvider.php#panels/pages/1]{meta='title="app/Providers/AppServiceProvider.php"'}
 ::::
 
-Register the page on the panel with :rust[`page`]:go[`Pages`]:php[`pages`]. It gets an address and an item in the sidebar, both named after the page.
+:rust[Register the page on the panel with `page`.]:go[Register the page on the panel with `Pages`.]:php[A panel that [discovers `app/Admin`](index.md#adding-pages-to-a-panel) finds the page by itself. In any other panel, register it with `pages`.] It gets an address and an item in the sidebar, both named after the page.
+
+For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
 If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
 
@@ -218,11 +220,11 @@ A page may show a list below its form. In this example, the page has no form at 
 ::include[../../php/examples/shop/docs/app/CustomPages/Report/LowStockPage.php#panels/pages/4]{meta='title="app/Admin/Pages/LowStockPage.php"'}
 
 :::rust
-The page uses the table of the product resource. You may choose the `columns`, narrow the records with `query_with` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
+The page uses the table of the product resource. You may choose the `columns`, narrow the records with `scope` and set a `default_sort`. The rows have no actions unless you turn them on with `record_actions`. Users who may not list products don't see it.
 :::
 
 :::go
-The page shows the table of the product resource as a widget below the form. You may choose the `Columns`, narrow the records with `QueryFunc` and set a `DefaultSort`. The rows have no actions unless you turn them on with `RecordActions`. Users who may not list products don't see it.
+The page shows the table of the product resource as a widget below the form. You may choose the `Columns`, narrow the records with `Scope` and set a `DefaultSort`. The rows have no actions unless you turn them on with `RecordActions`. Users who may not list products don't see it.
 :::
 
 :::php
@@ -346,7 +348,7 @@ The definition gives the address, the title, the name of the component, the acce
 :::
 
 :::php
-The page has a component, an access rule and `props`, the data that the component receives. Its address and title come from its name, like those of any page. Register it with `pages`.
+The page has a component, an access rule and `props`, the data that the component receives. Its address and title come from its name, like those of any page. If your panel doesn't [discover it](index.md#adding-pages-to-a-panel), register it with `pages`.
 :::
 
 The sidebar options are the ones above.
@@ -471,8 +473,8 @@ These belong to a page made of fields, tables and widgets:
 | Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Show widgets around the content. |
 | Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
 | Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | `title`, `subheading`, `submitLabel` | Change the title, the line below it and the button. |
-| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `slug`, `title`, `cluster` | Set the path and the name. |
-| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
+| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `#[Slug]`, `slug`, `title`, `cluster` | Set the path and the name. |
+| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `#[Navigation]`, `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Activity log | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave the page out. |
 | Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | `requiresTenantSubscription` | Require one, or make an exception. |
