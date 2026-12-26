@@ -109,3 +109,26 @@ it('opens the panel to the whole team', function () {
 
     expect(Gate::forUser(User::factory()->staff()->create())->allows('open-admin'))->toBeTrue();
 });
+
+it('keeps the total of an order the sum of its items', function () {
+    /** @var TestCase $this */
+    Tutorial::start(samples: [
+        Admin\OrderResource::class => Chapters\OrderPages\OrderResource::class,
+        Admin\RelationManagers\OrderItems::class => Chapters\OrderPages\OrderItems::class,
+    ]);
+    actingAs(User::factory()->staff()->create());
+    $order = Order::factory()->create();
+    $items = $this->panel()->resource(Admin\OrderResource::class)->relationManager(Chapters\OrderPages\OrderItems::class, $order);
+    $line = fn (int $quantity): array => ['product_id' => Product::query()->firstOrFail()->id, 'quantity' => $quantity, 'unit_price' => '20.00'];
+
+    $items->store($line(2))->assertSaved();
+    $items->store($line(1))->assertSaved();
+    expect($order->refresh()->total)->toBe('60.00');
+
+    $item = $order->items()->where('quantity', 2)->firstOrFail();
+    $items->update($item, $line(5))->assertSaved();
+    expect($order->refresh()->total)->toBe('120.00');
+
+    $items->callAction('delete', $item)->assertSaved();
+    expect($order->refresh()->total)->toBe('20.00');
+});
