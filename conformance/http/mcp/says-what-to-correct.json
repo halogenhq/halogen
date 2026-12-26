@@ -1,0 +1,594 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor-in-chief's AI client corrects a call that failed by its error alone: each says what was wrong, then names the values, the names or the resources that the call takes, or the tool that gives them.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Editing assistant",
+                    "scopes": [
+                        "read",
+                        "write",
+                        "actions"
+                    ],
+                    "resources": [
+                        "posts",
+                        "comments"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "agent"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "posts",
+                            "filters": {
+                                "published": "maybe"
+                            }
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "message": "The input isn't valid: filters.published. describe-resources says what `posts` takes.",
+                            "fields": {
+                                "filters.published": [
+                                    "The filter `published` doesn't take this value. The values are `true`, `false`."
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "comments",
+                            "tab": "new"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "message": "The input isn't valid: tab. describe-resources says what `comments` takes.",
+                            "fields": {
+                                "tab": [
+                                    "These records' list has no tab `new`. The tabs are `pending`, `approved`, `spam`."
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "comments",
+                            "filters": {
+                                "mood": "angry"
+                            },
+                            "sort": "mood",
+                            "group": "mood"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "message": "$any",
+                            "fields": {
+                                "filters.mood": [
+                                    "`mood` isn't a filter of these records. The filters are `post`, `created_at`, `trashed`."
+                                ],
+                                "sort": [
+                                    "These records can't be sorted by `mood`. The sorts are `created_at`."
+                                ],
+                                "group": [
+                                    "These records can't be grouped by `mood`. The groups are `created_at`."
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "get-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "get-record",
+                        "arguments": {
+                            "resource": "posts",
+                            "key": "999999"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "message": "No such record, or none that you may read. search-records finds a record by its words, and list-records lists those of `posts`.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "get-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "get-record",
+                        "arguments": {
+                            "resource": "articles",
+                            "key": "1"
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "message": "No resource `articles` is open to you: describe-resources lists those that are. get-record takes `posts`, `comments`.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "action": "approve-selected",
+                            "keys": [
+                                "1"
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "message": "The arguments aren't valid: `approve-selected` is an action of `comments`: name the resource in `resource`.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "action": "approve",
+                            "keys": [
+                                "1"
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "message": "No action `approve` of the admin panel is open to you. There are no actions.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "posts",
+                            "action": "approve",
+                            "keys": [
+                                "1"
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "message": "No action `approve` of `posts` is open to you. The actions are `publish`, `publish-selected`.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "posts",
+                            "action": "publish-selected",
+                            "keys": [
+                                "1"
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "invalid",
+                            "message": "The arguments aren't valid: This action requires the `versions` of its records, as list-records and get-record give them, and has none for 1.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "run-action"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "run-action",
+                        "arguments": {
+                            "resource": "posts",
+                            "relationship": "labels",
+                            "record": "1",
+                            "action": "detach",
+                            "keys": [
+                                "1"
+                            ]
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {
+                                "elicitation": {
+                                    "form": {}
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": {
+                            "error": "not_found",
+                            "message": "No relationship `labels` of `posts` is open to you. The relationships are `tags`.",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

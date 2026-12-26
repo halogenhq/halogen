@@ -82,9 +82,12 @@ func (d *doctorCommand) Run(ctx context.Context, c *console.Console) error {
 		c.Line(string(output))
 	} else {
 		printReports(c, reports.Panels)
-		if reports.Problems == 0 {
+		switch reports.Problems {
+		case 0:
 			c.Success("No problems found.")
-		} else {
+		case 1:
+			c.Warn("1 problem found.")
+		default:
 			c.Warnf("%d problems found.", reports.Problems)
 		}
 	}

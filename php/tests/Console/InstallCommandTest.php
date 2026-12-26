@@ -203,7 +203,7 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
     File::put(base_path('phpstan.neon'), "parameters:\n    level: max\n    parseModelCastsMethod: true\n");
     expect($doctor(0))->not->toContain('PHPStan');
     withoutLarastan();
-    expect($doctor(1))->toContain('composer require --dev larastan/larastan');
+    expect($doctor(1))->toContain('composer require --dev larastan/larastan', '1 problem found.');
     Artisan::call('halogen:doctor', ['--json' => true]);
     $report = json_decode(Artisan::output(), associative: true);
     expect(data_get($report, 'problems'))->toBe(1)->and(data_get($report, 'analysis.0'))->toContain('larastan/larastan');

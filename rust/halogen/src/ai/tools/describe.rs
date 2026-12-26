@@ -11,7 +11,6 @@ use crate::{PanelUser, Resource};
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: Option<String>,
 }
 
@@ -80,7 +79,8 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
 }
 
 async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Refusal> {
-    let schema = toolbox.records(resource).schema().await?;
+    let mut schema = toolbox.records(resource).schema().await?;
+    tell_related(toolbox, resource, &mut schema.filters).await?;
     let exposure = Interface::Ai.exposure(resource);
     let declared = resource.schema().declared();
     let related = toolbox.panel.related_resources(resource);
@@ -187,7 +187,8 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
     let mut lenses = Vec::new();
     for lens in resource.navigation().lenses() {
         if let Some(shown) = resource.lens(lens.name()) {
-            let schema = toolbox.records(&*shown).schema().await?;
+            let mut schema = toolbox.records(&*shown).schema().await?;
+            tell_related(toolbox, &*shown, &mut schema.filters).await?;
             lenses.push(json!({
                 "name": lens.name(),
                 "label": lens.label(),
@@ -254,6 +255,27 @@ async fn relationships<U: PanelUser>(
         }));
     }
     Ok(relationships)
+}
+
+// Says of each filter of a relationship which resource's records its keys are, to a caller who may describe it.
+async fn tell_related<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    resource: &dyn Resource<U>,
+    filters: &mut Value,
+) -> laravel::Result<()> {
+    for (filter, model) in resource.schema().filter_models() {
+        let Some(related) = toolbox.panel.resource_of(model) else {
+            continue;
+        };
+        let identity = related.identity();
+        if identity.record_key_name() != identity.record_route_key_name() || filters["properties"][filter].is_null() {
+            continue;
+        }
+        if let Some(slug) = reached_slug(toolbox, &**related).await? {
+            filters["properties"][filter]["description"] = format!("The key of a `{slug}` record.").into();
+        }
+    }
+    Ok(())
 }
 
 // The slug of `related` to a caller who may describe it, as describe-resources lists it: naming a resource that they

@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncated};
+use super::{Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::records::{ResourceError, StaleRecord};
@@ -10,13 +10,12 @@ use crate::records::{ResourceError, StaleRecord};
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// The record key from list-records, get-record or search-records.
+    /// The record's key.
     key: Key,
-    /// The version from get-record.
+    /// The record's version, as it was read.
     version: Value,
     /// The fields to save, by name.
     values: Map<String, Value>,
@@ -56,15 +55,10 @@ pub(super) async fn call<U: PanelUser>(
         }));
     }
     match records.update(&key, Some(version), values).await {
-        Ok(saved) => Ok(Answer {
-            about: format!("the record of `{slug}` that was saved"),
-            value: super::payload(super::Saved {
-                resource: slug,
-                key: saved.key,
-                title: saved.title.filter(|_| toolbox.reads(&*resource)),
-            }),
+        Ok(saved) => {
+            let about = format!("the record of `{slug}` that was saved");
+            Ok(toolbox.saved(&*resource, slug, about, saved).await?.into())
         }
-        .into()),
         Err(ResourceError::Stale(record)) => Err(stale(*record, toolbox.reads(&*resource))),
         Err(error) => Err(error.into()),
     }

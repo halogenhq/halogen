@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\I18n\Timezone;
 use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
@@ -12,10 +13,16 @@ use Halogen\Schema\FilterValue;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Schema\SearchMode;
+use Halogen\Schema\SelectFilter;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
+use Halogen\Schema\TernaryFilter;
+use Halogen\Schema\TrashedFilter;
+use Halogen\Support\Offered;
+use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\Tab;
 use Halogen\Table\ValueFilter;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -134,10 +141,11 @@ final readonly class ListQuery
      *
      * @param  array<string, mixed>  $asked  With the filters as `filter` and the rest as a page's URL has it.
      * @param  string  $list  What the cursor is for, beside its order.
+     * @param  list<string>  $lenses  The names of those that the resource has.
      *
      * @throws ValidationException Under the name of each part, a filter's as `filters.status`.
      */
-    public static function ofProgram(array $asked, ListTable $table, string $list): self
+    public static function ofProgram(array $asked, ListTable $table, string $list, array $lenses = []): self
     {
         $refused = [];
         $filters = [];
@@ -146,9 +154,9 @@ final readonly class ListQuery
             $value = self::written($value);
             $filter = array_find($table->filters, fn (Filter $filter): bool => $filter->name === (string) $name);
             if ($filter === null) {
-                $refused["filters.{$name}"] = "`{$name}` isn't a filter of these records.";
+                $refused["filters.{$name}"] = "`{$name}` isn't a filter of these records.".Offered::names('filters', array_map(fn (Filter $filter): string => $filter->name, $table->filters));
             } elseif (! self::readsFilter($table, $filter->name, $value)) {
-                $refused["filters.{$name}"] = "The filter `{$name}` doesn't take this value.";
+                $refused["filters.{$name}"] = "The filter `{$name}` doesn't take this value.".Offered::values(self::choices($filter));
             } elseif ($filter instanceof ValueFilter) {
                 $filters[$filter->name] = self::filter($filter, $value);
             }
@@ -171,11 +179,11 @@ final readonly class ListQuery
         $cursor = $sealed === null ? null : self::open($sealed, $order);
         $refused += array_filter([
             'filters' => is_array($values) ? null : 'The filters are an object of values by name.',
-            'tab' => $wantedTab !== null && $tab === null && $lens === null ? "These records' list has no tab `{$wantedTab}`." : null,
+            'tab' => $wantedTab !== null && $tab === null && $lens === null ? "These records' list has no tab `{$wantedTab}`.".Offered::names('tabs', array_map(fn (Tab $tab): string => $tab->name, $table->tabs)) : null,
             'lens' => match (true) {
                 $lens === null => null,
                 $wantedTab !== null => 'A list takes a `tab` or a `lens`, not both.',
-                default => "These records have no lens `{$lens}`.",
+                default => "These records have no lens `{$lens}`.".Offered::names('lenses', $lenses),
             },
             'search' => match (true) {
                 $search === null => null,
@@ -183,20 +191,17 @@ final readonly class ListQuery
                 mb_strlen($search) > self::MAX_SEARCH => 'A search has at most '.self::MAX_SEARCH.' characters.',
                 default => null,
             },
-            'group' => $wantedGroup !== null && $group === null ? "These records can't be grouped by `{$wantedGroup}`." : null,
+            'group' => $wantedGroup !== null && $group === null ? "These records can't be grouped by `{$wantedGroup}`.".Offered::names('groups', array_map(fn (Group $group): string => $group->name(), $table->groups)) : null,
             'cursor' => $sealed !== null && $cursor === null ? 'The cursor reads on another list, or in another order.' : null,
         ], is_string(...));
         if ($refused !== []) {
             throw ValidationException::withMessages($refused);
         }
-        $wanted = min(self::MAX_OF_PROGRAM, self::whole($asked['per_page'] ?? null) ?? $table->declared->defaultPageSize());
-        $offered = $table->declared->pageSizes();
-        $sizes = array_filter($offered, fn (int $size): bool => $size <= $wanted);
 
         /** @var array<string, string|list<string>> $filters */
         return new self(
             page: $isByCursor ? null : self::whole($asked['page'] ?? null),
-            perPage: $sizes === [] ? min(self::MAX_OF_PROGRAM, ...$offered) : max($sizes),
+            perPage: min(self::MAX_OF_PROGRAM, self::whole($asked['per_page'] ?? null) ?? $table->declared->defaultPageSize()),
             search: $search,
             filters: $filters,
             sort: $levels,
@@ -209,6 +214,26 @@ final readonly class ListQuery
             fields: self::fields($table, $values),
             isByRelevance: $isByRelevance,
         );
+    }
+
+    /** @return list<string> The names of the columns that sort the list. */
+    private static function sorts(ListTable $table): array
+    {
+        $names = array_map(fn (Column $column): string => $column->name(), $table->columns);
+
+        return array_values(array_filter($names, fn (string $name): bool => $table->sortOf($name) !== []));
+    }
+
+    /** @return list<string> Every value that the filter takes, or none for one that takes others. */
+    private static function choices(Filter $filter): array
+    {
+        $shown = $filter->toSchema();
+
+        return match (true) {
+            $shown instanceof TernaryFilter, $shown instanceof TrashedFilter => ['true', 'false'],
+            ! $shown instanceof SelectFilter || $shown->options instanceof Absent || $filter->column instanceof RelatedColumn => [],
+            default => [...array_map(strval(...), array_keys($shown->options->entries)), ...($shown->emptyOption === true ? ['__empty'] : [])],
+        };
     }
 
     /**
@@ -537,7 +562,7 @@ final readonly class ListQuery
             if ($table->sortOf($name) !== []) {
                 $levels[$name] ??= new SortLevel(str_starts_with($level, '-'), $name);
             } elseif ($name !== '' && $refused !== null) {
-                $refused['sort'] ??= "These records can't be sorted by `{$name}`.";
+                $refused['sort'] ??= "These records can't be sorted by `{$name}`.".Offered::names('sorts', self::sorts($table));
             }
         }
 

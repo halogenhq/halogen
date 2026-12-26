@@ -389,6 +389,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.table().for_access(&answer.access).unread_filters(query)
     }
 
+    fn filter_models(&self) -> Vec<(&'static str, TypeId)> {
+        self.table().filter_models()
+    }
+
     fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource {
         let mut table = self.table_schema_for(&answer.table);
         if let Some(actions) = &answer.actions {

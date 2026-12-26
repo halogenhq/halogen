@@ -2,9 +2,11 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 
@@ -45,6 +47,53 @@ func (r *resource) reaches(ctx context.Context, record any) (bool, error) {
 	}
 
 	return isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record))
+}
+
+// pageOf is the URL of the page where the user on ctx opens record, or nil for none.
+func (e exposed) pageOf(ctx context.Context, record any) (*string, error) {
+	// Without its parent's record, a nested resource has no pages.
+	if record == nil || !e.resource.hasPages() || e.resource.isNested() && e.resource.nested.key == "" {
+		return nil, nil
+	}
+	location, err := e.resource.openURL(ctx, record)
+	if err != nil || location == "" {
+		return nil, err
+	}
+
+	return &location, nil
+}
+
+// withPages puts into each of shown, the outcomes as the model reads them, the URL of the page of its record in keys, null
+// for none.
+func (e exposed) withPages(r *web.Request, keys []string, shown []map[string]jsontext.Value) error {
+	records := map[string]any{}
+	if e.resource.isStored() {
+		for _, key := range keys {
+			record, err := e.resource.find(r, key)
+			if err != nil && web.StatusOf(err) != http.StatusNotFound {
+				return err
+			}
+			if err == nil {
+				records[key] = record
+			}
+		}
+	} else {
+		var err error
+		if records, err = e.resource.selection(r, keys); err != nil {
+			return err
+		}
+	}
+	for i, key := range keys {
+		location, err := e.pageOf(r, records[key])
+		if err != nil {
+			return err
+		}
+		if shown[i]["url"], err = json.Marshal(location); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // What gives the user on ctx a URL of record, or "" for none.

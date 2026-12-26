@@ -877,6 +877,7 @@ pub(crate) async fn doctor(
         print(console, &checkups.panels);
         match checkups.problems {
             0 => console.success("No problems found."),
+            1 => console.warn("1 problem found."),
             count => console.warn(format!("{count} problems found.")),
         }
     }

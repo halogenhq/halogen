@@ -11,13 +11,12 @@ use crate::records::ResourceError;
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// The record key from list-records, get-record or search-records.
+    /// The record's key.
     key: Key,
-    /// The version from get-record: the record is deleted only while it is at it.
+    /// The record's version, as it was read. A change since then refuses the delete.
     version: Option<Value>,
 }
 

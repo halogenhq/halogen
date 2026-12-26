@@ -15,6 +15,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
+use Halogen\Http\RelatedCells;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\Undos;
 use Halogen\Notification;
@@ -27,6 +28,7 @@ use Halogen\Records\ShownRun;
 use Halogen\Records\StaleVersion;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Status;
+use Halogen\Support\Offered;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -52,6 +54,7 @@ final readonly class RecordTools
         private RecordForm $form,
         private RecordEntries $entries,
         private PanelPages $pages,
+        private RelatedCells $urls,
         private Questions $questions,
         private Palette $palette,
         private WriteCards $cards,
@@ -63,9 +66,9 @@ final readonly class RecordTools
         $at = $this->reach->target($asked, ProgramOperation::ViewAny);
         $query = $this->query($asked, $at->resource->path());
         try {
-            $listed = $this->records->listed($at, [...$query, 'summaries' => $asked->isOn('summaries')], $at->resource->path());
+            $listed = $this->records->listed($at, [...$query, 'summaries' => $asked->isOn('summaries')], $at->resource->path(), isCounted: true);
         } catch (ValidationException $invalid) {
-            throw ToolError::ofInput($invalid, 'filters');
+            throw ToolError::ofInput($invalid, 'list');
         }
         $columns = $listed->table->columns;
         $labels = $at->representation() === null
@@ -77,13 +80,12 @@ final readonly class RecordTools
             $records[] = [
                 'key' => ProgramRecords::key($record),
                 'title' => $this->records->title($at, $record),
+                'url' => $this->urls->page($at->resource, $record),
                 'attributes' => (object) array_map(ShownComponents::cut(...), $labels->labelled($attributes)),
                 ...($isVersioned ? ['version' => $this->records->version($at, $record)] : []),
             ];
         }
         $page = $listed->pagination;
-        $limit = $listed->table->declared->countLimit;
-        $isCapped = $limit !== null && ($page['total'] ?? 0) > $limit;
         $next = match (true) {
             isset($page['next_cursor']) => ['cursor' => $page['next_cursor']],
             isset($page['next_page_url']) => ['page' => (is_int($page['current_page'] ?? null) ? $page['current_page'] : 1) + 1],
@@ -93,8 +95,8 @@ final readonly class RecordTools
         return ToolReply::of("a page of the records of `{$at->resource->slug()}`", [
             'resource' => $at->resource->slug(),
             'records' => $records,
-            'count' => $isCapped ? $limit : $page['total'] ?? null,
-            'countIsCapped' => $isCapped,
+            'count' => $listed->count[0],
+            'countIsCapped' => $listed->count[1],
             'next' => $next === null ? null : $this->seals->seal('cursor', ['list' => $at->resource->path(), 'query' => [...array_diff_key($query, ['page' => true, 'cursor' => true]), ...$next]], self::CURSOR_SECONDS),
             'groups' => $listed->groups,
             'summaries' => $listed->summaries,
@@ -112,13 +114,14 @@ final readonly class RecordTools
         if ($field !== null) {
             return array_key_exists($field, $attributes)
                 ? ToolReply::of($about, ['resource' => $slug, 'key' => $key, 'field' => $field, 'value' => $labels->value($field, $attributes[$field])])
-                : throw new ToolError('invalid', "The record has no attribute `{$field}` that you may read: get-record without `field` lists them.");
+                : throw new ToolError('invalid', "The record has no attribute `{$field}` that you may read.".Offered::names('attributes', array_keys($attributes)));
         }
 
         return ToolReply::of($about, [
             'resource' => $slug,
             'key' => $key,
             'title' => $this->records->title($at, $record),
+            'url' => $this->urls->page($at->resource, $record),
             'attributes' => (object) array_map(ShownComponents::cut(...), $labels->labelled($attributes)),
             'version' => $this->records->version($at, $record),
             'related' => $this->related($at, $record),
@@ -138,6 +141,7 @@ final readonly class RecordTools
                 'resource' => $at->resource->slug(),
                 'key' => ProgramRecords::key($record),
                 'title' => $isWhole && $declared->title !== null ? ($declared->title)($record) : $this->records->title($at, $record),
+                'url' => $this->urls->page($at->resource, $record),
                 'details' => (object) ($isWhole && $declared->details !== null ? ($declared->details)($record) : []),
             ], $records);
         }, $this->reach->searched()));
@@ -292,7 +296,14 @@ final readonly class RecordTools
 
     private function saved(Exposed $at, Model $record, string $about): ToolReply
     {
-        return ToolReply::of($about, ['resource' => $at->resource->slug(), 'key' => ProgramRecords::key($record), 'title' => $this->records->title($at, $record)]);
+        return ToolReply::of($about, [
+            'resource' => $at->resource->slug(),
+            'key' => ProgramRecords::key($record),
+            'title' => $this->records->title($at, $record),
+            'url' => $this->urls->page($at->resource, $record),
+            'saved' => true,
+            'version' => $this->records->version($at, $record),
+        ]);
     }
 
     private function stale(StaleVersion $stale): ToolError

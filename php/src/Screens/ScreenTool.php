@@ -19,6 +19,8 @@ final readonly class ScreenTool
 {
     public const string NAME = 'show-screen';
 
+    public const string DESCRIPTION = 'Shows the user a screen of tables, figures, charts, records, texts and the panel\'s widgets. A part carries a query, never data: a `resource` with what its list takes, as describe-resources gives it. The panel reads each part as the user and answers with the figures that the screen shows, which you quote as they are. `column` is what every `aggregate` but `count` computes over. A stat with a `date` column covers its last `days`. A chart takes either a `date` column, with an `interval` and how many of them in `last`, or a column to group `by`. A record takes its `key`, and a text its Markdown in `text`. A fault names its path, such as `parts[1].date`: correct that part and show the screen again.';
+
     /** @param string $conversation Its ID, empty before its first message. */
     public function __construct(private ScreenReader $reader, private PanelResources $resources, private string $conversation) {}
 
@@ -26,7 +28,7 @@ final readonly class ScreenTool
     {
         return new ModelTool(
             self::NAME,
-            'Shows the user a screen of up to 12 parts: tables, figures, charts, records, the widgets that the panel offers, and text. A part names a resource and a query as list-records takes them, never data: the panel reads each part as the user, and answers with the figures that the screen shows, which your answer quotes as they are. A fault names its path, such as `parts[1].date`: correct that part and show the screen again.',
+            self::DESCRIPTION,
             ScreenSchema::input($this->reader->widgets()),
         );
     }
