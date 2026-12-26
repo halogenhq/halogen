@@ -9,6 +9,9 @@ import { test } from "node:test";
 import { frontmatter } from "fumadocs-core/content/md/frontmatter";
 import { remarkGfm } from "fumadocs-core/mdx-plugins/remark-gfm";
 import { remarkHeading } from "fumadocs-core/mdx-plugins/remark-heading";
+import { remarkInclude } from "fumadocs-core/mdx-plugins/remark-include";
+import { remarkLLMs } from "fumadocs-core/mdx-plugins/remark-llms";
+import { replaceSource } from "fumadocs-core/mdx-plugins/stringifier";
 import { toString } from "mdast-util-to-string";
 import { remark } from "remark";
 import remarkDirective from "remark-directive";
@@ -27,7 +30,9 @@ import {
   languages,
   meta,
   pages,
+  parse,
   read,
+  remarkPhpImports,
   render,
   renderers,
   rendererSample,
@@ -1055,6 +1060,59 @@ test("a rendering leaves out what the language waits for", () => {
     ["labels", "last"],
   );
   assert.equal(render(page, "go", file, missing), page);
+});
+
+test("a PHP sample shows the imports that its section hasn’t shown, by the reader’s names", async () => {
+  const processor = remark()
+    .use(remarkDirective)
+    .use(remarkInclude)
+    .use(remarkPhpImports, { replaceSource })
+    .use(remarkLLMs, { _data: true })
+    .use(function () {
+      this.compiler = (_tree, file) => file.data.markdown;
+    });
+  const samples = async (value, path) => {
+    const found = [];
+    walk(parse(String(await processor.process({ path, value }))), (node) => {
+      if (node.type === "code" && node.lang === "php") found.push(node.value);
+    });
+    return found;
+  };
+  const include = (path, region, title) =>
+    `::include[../../php/examples/shop/docs/${path}#${region}]{meta='title="${title}"'}`;
+  const found = await samples(
+    [
+      "## Defining options",
+      include("forms/select.php", "forms/select/4", "app/Admin/OrderResource.php"),
+      include("forms/select.php", "forms/select/9", "app/Admin/CustomerResource.php"),
+      "## Grouping",
+      include("forms/select.php", "forms/select/4", "app/Admin/OrderResource.php"),
+      include("app/Actions/Menu/Stock.php", "actions/placing-actions/4", "app/Admin/Stock.php"),
+      include("app/Tables/EmptyList/ProductResource.php", "tables/layout/empty-state-2", "app/Admin/ProductResource.php"),
+      include("app/Nested/OrderResource.php", "resources/nested-resources/sub-navigation", "app/Admin/OrderResource.php"),
+    ].join("\n\n"),
+    join(docs, "forms", "x.md"),
+  );
+  const imports = found.map((code) => code.match(/^use .*;$/gm) ?? []);
+
+  assert.equal(found[0], "use Halogen\\Form\\Select;\n\nSelect::enum($order->status),");
+  assert.deepEqual(imports[1], ["use App\\Enums\\Newsletter;"]);
+  assert.equal(found[2], found[0]);
+  // The Shop has these classes in its own `Docs`, and the pages show them in files of the reader’s.
+  assert.ok(imports[3].includes("use App\\Admin\\Actions\\ArchiveSoldOut;"));
+  assert.ok(imports[4].includes("use App\\Admin\\Actions\\SyncSupplierCatalog;"));
+  // The reader’s resources share a namespace.
+  assert.ok(found[5].includes("OrderItemResource::class"));
+  assert.ok(!imports[5].some((line) => line.includes("OrderItemResource")));
+
+  const problems = [];
+  for (const [page, { body, file }] of renderings.get("php")) {
+    const lines = (await samples(body, file)).flatMap((code) => code.match(/^use Docs\\.*/gm) ?? []);
+    for (const line of lines) {
+      problems.push(`${page}: no page shows the class of \`${line}\`. Move it to a folder that autoloads as \`App\``);
+    }
+  }
+  assert.deepEqual(problems, []);
 });
 
 test("anchors follow Fumadocs and custom IDs", () => {

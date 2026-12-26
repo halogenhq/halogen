@@ -12,6 +12,7 @@ use App\Admin\TagResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
+use App\Jobs\RequestPickup;
 use App\Mail\Announcement;
 use App\Mail\OrderConfirmation;
 use App\Models\Category;
@@ -263,7 +264,7 @@ it('sends what a sample sends', function () {
 
     Mail::assertQueued(OrderConfirmation::class);
     Mail::assertQueued(Announcement::class, fn (Announcement $mail): bool => count($mail->bcc) === 2);
-    Queue::assertPushed(Actions\RequestPickup::class);
+    Queue::assertPushed(RequestPickup::class);
 });
 
 it('writes the packing slip of an order', function () {

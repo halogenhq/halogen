@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\Tenancy;
+namespace App\Admin\Actions;
 
 use App\Models\Store;
 use Halogen\Action\ActionResult;

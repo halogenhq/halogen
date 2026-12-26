@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Docs\Actions\Menu;
 
+use App\Admin\Actions\ReorderLowStock;
 use Docs\Actions\ArchiveSoldOut;
-use Docs\Actions\ReorderLowStock;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\NoInput;
 use Halogen\Eloquent\Columns;
