@@ -110,7 +110,7 @@ async function renderTable(
 }
 
 beforeEach(() => {
-    showPage('/admin/posts', { panel: { path: '/admin' } });
+    showPage('/admin/posts', { panel: { path: '/admin', navigation: [] } });
     vi.spyOn(router, 'get').mockImplementation(() => {});
 });
 
@@ -1488,6 +1488,39 @@ describe('the summaries of a group', () => {
 });
 
 describe('the empty state', () => {
+    it('is one New button without a search or Display for a resource with no record yet, however it is created', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const table = { searchable: true, columns: [{ ...column('title', 'Title'), sortable: true }] };
+        const filters = [{ component: 'SelectFilter', name: 'status', label: 'Status', options: {} }];
+        const searched = { ...table, filters } as unknown as Partial<Resource['table']>;
+        await renderTable(undefined, searched, { records: none, canCreate: true });
+        expect(await screen.findByText('No posts yet')).toBeTruthy();
+        expect(screen.getByText('Posts you add are listed here.')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'New post' }).getAttribute('href')).toBe('/admin/posts/create');
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Display' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
+        cleanup();
+        const editInModal = { url: () => '?edit=1', only: ['recordModal'] };
+        await renderTable(undefined, searched, { records: none, canCreate: true, editInModal });
+        const create = await screen.findByRole('link', { name: 'New post' });
+        expect(create.getAttribute('href')).toContain('create=1');
+        cleanup();
+        await renderTable(undefined, searched, { records: none });
+        expect(await screen.findByText('No posts yet')).toBeTruthy();
+        expect(screen.queryByText('Posts you add are listed here.')).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('keeps its tools, and leaves the New button to the header, after a search that found nothing', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const asked = { ...query, search: 'nothing' };
+        await renderTable(undefined, { searchable: true }, { records: none, canCreate: true, query: asked });
+        expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+    });
+
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
         const tabs = {

@@ -35,6 +35,7 @@
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        isBlankList,
         isNarrowed,
         isSelecting,
         listsTableOrder,
@@ -44,6 +45,7 @@
         showsCards,
         shownTab,
         shownView,
+        withoutTools,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
     import { getContext, setContext, untrack } from 'svelte';
@@ -429,6 +431,8 @@
     );
 
     const narrowed = $derived(toolbar && isNarrowed(query, schema));
+    const isBlank = $derived(!embedded && isBlankList(resource.current, records, query));
+    const toolbarResource = $derived(isBlank ? withoutTools(resource.current) : resource.current);
     const shown = $derived(shownTab(schema, query));
     const emptyTab = $derived(
         shown === shownTab(schema, { ...query, tab: null })
@@ -445,7 +449,7 @@
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
     // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
     const filtersLayout = $derived(schema.filtersLayout);
-    const hasFilters = $derived(toolbar && schema.filters.length > 0);
+    const hasFilters = $derived(toolbar && !isBlank && schema.filters.length > 0);
     const beside = $derived(hasFilters ? besideFrom(filtersLayout) : null);
     const side = $derived(beside ? sidebarSide(filtersLayout) : null);
     const filters = $derived({
@@ -460,7 +464,7 @@
     });
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = $derived(beside !== '3xl');
-    const hasChips = $derived(toolbar && filtered);
+    const hasChips = $derived(toolbar && !isBlank && filtered);
     const chips = $derived({
         filters: schema.filters,
         values: query.filters,
@@ -485,18 +489,19 @@
     });
     const hasTabs = $derived(!!schema.tabs?.length);
     const viewsMenu = $derived(
-        views && {
-            views,
-            shown: shownSaved,
-            url,
-            base: listBase,
-            layout: tableLayout.layout,
-            onApply: session.open,
-            onLayout: setLayout,
-            variant: narrow ? ('outline' as const) : ('ghost' as const),
-            // Its label ends at the edge of the tabs' row, which nothing follows it in.
-            class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
-        },
+        !isBlank &&
+            views && {
+                views,
+                shown: shownSaved,
+                url,
+                base: listBase,
+                layout: tableLayout.layout,
+                onApply: session.open,
+                onLayout: setLayout,
+                variant: narrow ? ('outline' as const) : ('ghost' as const),
+                // Its label ends at the edge of the tabs' row, which nothing follows it in.
+                class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
+            },
     );
 
     const createUrl = $derived(canCreate && !embedded && !editInModal ? `${base}/create` : null);
@@ -524,7 +529,9 @@
         emptyState: {
             narrowed,
             tab: emptyTab?.label,
-            createUrl,
+            isBlank,
+            canCreate: !!canCreate,
+            isSimple: !!editInModal,
             headerActions,
             states: toolbarStates,
         },
@@ -610,7 +617,7 @@
         {/if}
         {#if toolbar}
             <ListToolbar
-                resource={resource.current}
+                resource={toolbarResource}
                 base={listBase}
                 {embedded}
                 {infinite}
@@ -622,10 +629,10 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable ? { reordering, inTableOrder } : undefined}
+                reorder={reorderable && !isBlank ? { reordering, inTableOrder } : undefined}
                 filters={hasFilters ? filters : undefined}
                 {beside}
-                shownColumns={tableLayout.columns.shown}
+                shownColumns={isBlank ? [] : tableLayout.columns.shown}
                 layout={tableLayout.layout}
                 measure={tableLayout.widthOf}
                 title={tableLayout.columns.title}

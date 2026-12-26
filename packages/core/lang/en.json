@@ -936,6 +936,8 @@
     "table.actions.open_for": "Open actions for :title",
     "table.actions.open_bulk": "Bulk actions",
     "table.empty_state.heading": "No :label",
+    "table.empty_state.heading_blank": "No :label yet",
+    "table.empty_state.description_blank": ":label you add are listed here.",
     "table.empty_state.heading_in_tab": "No :label in :tab",
     "table.no_results.heading": "No :label match",
     "table.no_results.description": "Try another search or other filters",

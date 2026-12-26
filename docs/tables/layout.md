@@ -247,23 +247,23 @@ The ability covers the table, not the record's own pages. If the edit page offer
 
 ## Wording an empty table
 
-By default, an empty table reads "No products". On the resource's list, users who may open its create page also see a button for it.
+Before the first product, the resource's list reads "No products yet". Users who may add one see a **New product** button there, and the search, the filters and **Display** come with the first record. In any other table, such as one on a record's page, the words are "No products".
 
 You may explain what belongs in the list using :rust[`empty_state_heading`, `empty_state_description` and `empty_state_icon`]:go[`EmptyStateHeading`, `EmptyStateDescription` and `EmptyStateIcon`]:php[`emptyStateHeading`, `emptyStateDescription` and `emptyStateIcon`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-1]{meta='title="src/admin/resources/products.rs" preview="An empty product list under its Name header, with a package icon, No products in the catalog and Products show here once an admin adds them."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-1]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a package icon, No products in the catalog and Products show here once an admin adds them."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/empty-state/admin/products.go#tables/layout/empty-state-1]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/empty-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
-When a search or a filter finds nothing, Halogen shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values) shows the empty table's own words until someone searches or changes a filter.
+When a search or a filter finds nothing, Halogen keeps the tools, and shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values), with [tabs](tabs-and-saved-views.md) or with a filter for deleted records keeps its tools too, as it may have records that the page doesn't show. It reads "No products" until someone searches or changes a filter.
 
 ### Offering an action
 
 You may offer an action that fills the list using :rust[`empty_state_action`]:go[`EmptyStateAction`]:php[`emptyStateActions`]. The action must be one of the list page's header actions:
 
-::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-2]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a Sync supplier catalog button at the top of the page and another under No products."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-2]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a Sync supplier catalog button at the top of the page and another under No products yet."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/empty-state/action/products.go#tables/layout/empty-state-2]{meta='title="admin/products.go"'}
 
