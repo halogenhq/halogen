@@ -1,0 +1,3 @@
+kind: Added
+body: '`make:halogen-widget --model` may be repeated, as in `--model Order --model Customer`, to count each model side by side. A count is for the users who may list the records.'
+time: 2026-12-26T16:14:00.000000+07:00

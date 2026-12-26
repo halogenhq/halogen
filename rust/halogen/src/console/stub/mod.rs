@@ -264,6 +264,17 @@ impl Uses {
         self.0.entry(module.to_owned()).or_default().insert(item.to_owned());
     }
 
+    /// How the file names `item` of `module`: as it imports it, or by its path when `taken` or another
+    /// module's import has its name.
+    pub(super) fn name(&mut self, module: &str, item: &str, taken: &[&str]) -> String {
+        let is_imported = |(other, items): (&String, &BTreeSet<String>)| other != module && items.contains(item);
+        if taken.contains(&item) || self.0.iter().any(is_imported) {
+            return format!("{module}::{item}");
+        }
+        self.add(module, item);
+        item.to_owned()
+    }
+
     /// The lines of the other crates, then those of the application.
     pub(super) fn lines(&self) -> String {
         let (own, others): (Vec<_>, Vec<_>) = self.0.iter().partition(|(module, _)| module.starts_with("crate::"));

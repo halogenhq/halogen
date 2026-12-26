@@ -1,34 +1,25 @@
 package {{.Package}}
 
 import (
-	"context"
-
-	"go.laravel.com/auth"
-
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
 	"{{.Module}}/models"
+	"{{.Module}}/policies"
 )
 
 // {{.Function}} is the {{.Label}} resource: the list that searches and sorts
 // them, and the form that writes them.
 func {{.Function}}() *Resource[models.{{.Model}}] {
-	everyone := func(context.Context, *models.User) error { return nil }
-	each := func(*models.{{.Model}}) auth.Ability[models.User] { return everyone }
-
 	return panels.NewResource[models.{{.Model}}]().{{if .Simple}}
 		Simple().{{end}}{{if .Title}}
 		RecordTitleAttribute({{.Title}}).{{end}}
-		// Every user whom the panel lets in may view, create, edit and delete
-		// every {{.Label}}: narrow each ability to the application's rules
-		// before deploying.
 		Policy(Policy[models.{{.Model}}]{
-			ViewAny: func() auth.Ability[models.User] { return everyone },
-			Create:  func() auth.Ability[models.User] { return everyone },{{if .View}}
-			View:    each,{{end}}
-			Update:  each,
-			Delete:  each,
+			ViewAny: policies.ViewAny{{.Model}},
+			Create:  policies.Create{{.Model}},{{if .View}}
+			View:    policies.View{{.Model}},{{end}}
+			Update:  policies.Update{{.Model}},
+			Delete:  policies.Delete{{.Model}},
 		}).
 		Form({{.Var}}Form).
 		Table({{.Var}}Table){{if .Managers}}.

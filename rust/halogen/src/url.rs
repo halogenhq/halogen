@@ -35,9 +35,52 @@ fn origin_of(url: &str, domain: Option<&str>) -> String {
     parsed.origin().ascii_serialization()
 }
 
+// Where a person opens `path`: below `APP_URL` with its base path, on `domain` in place of its host if one is given, and
+// without the user, the query and the fragment that it may hold. Without a host in `APP_URL`, it is `path` alone.
+pub(crate) fn app_address(domain: Option<&str>, path: &str) -> String {
+    address_of(&laravel::config().app.url, domain, path)
+}
+
+fn address_of(url: &str, domain: Option<&str>, path: &str) -> String {
+    let Some(mut parsed) = Url::parse(url).ok().filter(Url::has_host) else {
+        return path.to_owned();
+    };
+    // Only a URL without a host refuses these.
+    let _ = parsed.set_username("");
+    let _ = parsed.set_password(None);
+    let _ = domain.map(|domain| parsed.set_host(Some(domain)));
+    parsed.set_query(None);
+    parsed.set_fragment(None);
+    parsed.set_path(&format!("{}{path}", parsed.path().trim_end_matches('/')));
+    parsed.as_str().trim_end_matches('/').to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_address_keeps_the_base_path_and_drops_what_isnt_an_address() {
+        for (url, domain, path, address) in [
+            ("http://localhost:8000/", None, "/admin", "http://localhost:8000/admin"),
+            (
+                "https://ann:secret@example.com/shop/?theme=dark#top",
+                None,
+                "/admin",
+                "https://example.com/shop/admin",
+            ),
+            (
+                "https://example.com:8443/shop",
+                Some("desk.example.com"),
+                "",
+                "https://desk.example.com:8443/shop",
+            ),
+            ("https://ann:secret@example.com:port", None, "/admin", "/admin"),
+            ("", None, "/admin", "/admin"),
+        ] {
+            assert_eq!(address_of(url, domain, path), address, "{url}");
+        }
+    }
 
     #[test]
     fn an_origin_is_written_one_way_without_a_path() {

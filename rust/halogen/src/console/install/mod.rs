@@ -14,11 +14,9 @@ use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 
 use self::features::{Feature, UserKey};
-use super::model::Model;
 use super::project::{Note, PANEL, Project, report};
 use crate::renderer::PanelRenderer;
 
-pub(super) const DASHBOARD: &str = "src/admin/dashboard.rs";
 const RESOURCES: &str = "src/admin/resources/mod.rs";
 const POLICY: &str = "src/policies/admin.rs";
 const POLICIES: &str = "src/policies/mod.rs";
@@ -30,17 +28,15 @@ const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
-const NEXT_STEPS: &str =
-    "Add a resource with `make:halogen-resource User`, create a user with `make:halogen-user`, then open /admin.";
+const QUICKSTART: &str = "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart";
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");
 /// What starts the development server, which the developer registers in their agent's own configuration.
 const SERVER_COMMAND: &str = "cargo run --features halogen/dev-mcp -- halogen:mcp";
 
-/// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, its
-/// dashboard, the test that it boots and the `make:halogen-user` command, and register the panel in
-/// `src/app.rs`.
+/// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, the
+/// test that it boots and the `make:halogen-user` command, and register the panel in `src/app.rs`.
 #[command("halogen:install")]
 pub(super) async fn install(
     renderer: Inject<PanelRenderer>,
@@ -95,9 +91,29 @@ pub(super) async fn install(
         if console.is_interactive() {
             star::offer(console).await;
         }
-        console.success(NEXT_STEPS);
+        let address = crate::url::app_address(None, "/admin");
+        console.success(next_steps(&Project { base: &base }, &address));
     }
     code
+}
+
+/// The commands that lead from the installed panel to a login in it, and its `address`.
+fn next_steps(project: &Project<'_>, address: &str) -> String {
+    let mut steps = vec!["laravel migrate"];
+    if project.exists(USER_COMMAND) {
+        steps.push(if project.has_verified_users() {
+            "laravel make:halogen-user --verified"
+        } else {
+            "laravel make:halogen-user"
+        });
+    }
+    steps.push("laravel dev");
+    let steps: String = steps
+        .iter()
+        .enumerate()
+        .map(|(at, step)| format!("  {}. {step}\n", at + 1))
+        .collect();
+    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}")
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -130,11 +146,7 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     let mut notes = Vec::new();
 
     let user = project.read(USER_MODEL).ok();
-    let verified = user
-        .as_deref()
-        .and_then(|source| Model::parse(source, "User").ok())
-        .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
-    project.admin_policy(verified, &mut notes)?;
+    project.admin_policy(project.has_verified_users(), &mut notes)?;
     project.panel(renderer, &mut notes)?;
     project.panel_test(&mut notes)?;
     for module in ["admin", "policies"] {

@@ -1,16 +1,17 @@
 package widgets
 
 import (
-	"context"
-
+	"context"{{if .Sort}}
+	"time"{{end}}
+{{if .Sort}}
+	"halogenhq.dev/halogen/table"{{end}}
 	"halogenhq.dev/halogen/widgets"
 
 	"{{.Module}}/models"
 )
 
-// {{.Widget}} is the {{.Plural}} that the user may list, in their resource's
-// own table, which the resource's policy lets them reach. Place it with
-// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+// {{.Widget}} is the {{if .Sort}}latest {{end}}{{.Plural}} that the user may list, in the
+// columns of their resource's table.
 type {{.Widget}} struct{}
 
 // Heading returns the table's heading.
@@ -18,8 +19,10 @@ func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct
 	return "{{.Label}}"
 }
 
-// Content returns the table, which its setters narrow, sort and page, such
-// as Limit(5) for the first five records.
+// Content returns the table.
 func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.{{.Model}}], error) {
-	return widgets.NewTableWidget[models.{{.Model}}](), nil
+	return widgets.NewTableWidget[models.{{.Model}}]().{{if .Sort}}
+		DefaultSort(func(m *models.{{.Model}}) *{{.Date}} { return &m.{{.Sort}} }, table.SortDirectionDesc).{{end}}
+		WithoutSearch().
+		Limit(5), nil
 }

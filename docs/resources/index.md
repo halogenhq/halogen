@@ -145,7 +145,7 @@ If the model has no policy, the command writes one that lets everyone in your pa
 :::
 
 :::go
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
+If the model has no policy, the command writes one in the `policies` package that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
 :::
 
 :::php

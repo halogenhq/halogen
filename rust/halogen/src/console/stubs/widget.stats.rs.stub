@@ -1,4 +1,4 @@
-use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
+use halogen::widgets::{Context, EmptyState, StatsOverviewWidget, Widget};
 
 use crate::models::User;
 
@@ -13,6 +13,6 @@ impl Widget for {{ widget }} {
     type Content = StatsOverviewWidget;
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-        Ok(StatsOverviewWidget::new([Stat::new("{{ label }}", 0)]))
+        Ok(StatsOverviewWidget::new([]).empty_state(EmptyState::new("No data yet")))
     }
 }

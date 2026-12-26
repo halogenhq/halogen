@@ -110,6 +110,18 @@ it('lists the records of a resource, within its query and as its policy lets', f
         ->and(data_get($data, "can.{$old->id}"))->toBe(['view', 'update', 'delete']);
 });
 
+it('searches no table of a widget that leaves the search out', function () {
+    actingAs(user('admin'));
+    $own = article();
+    article(['title' => 'Rust', 'published_at' => '2026-12-02']);
+
+    $data = widget("/desk/stories/{$own->id}?latest-stories[search]=Go&latest-stories[search_columns][title]=Go", 'View', 'latest-stories', 'TableWidgetData');
+    expect(data_get($data, 'records.data.*.title'))->toBe(['Rust'])
+        ->and(data_get($data, 'query.search'))->toBeNull()
+        ->and(data_get($data, 'resource.table'))->not->toHaveKey('searchable')
+        ->and(data_get($data, 'resource.table.columns.0.searchable'))->toBeFalse();
+});
+
 it('hides a table of records that the user may not list', function () {
     $post = article();
     actingAs(user('admin'));

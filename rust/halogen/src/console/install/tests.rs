@@ -3,7 +3,7 @@
 use super::user::{unset_columns, user_command};
 use super::*;
 use crate::Renderer;
-use crate::console::model::Crate;
+use crate::console::model::{Crate, Model};
 use crate::console::scratch::Scratch;
 use crate::renderer::fixture::Fixture;
 
@@ -121,11 +121,8 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
             .contains(".renderer::<support::renderer::Fixture>()")
     );
     assert_eq!(project.read(RESOURCES), "");
-    // The dashboard, which `make:halogen-widget` adds its widgets to.
-    assert_eq!(
-        project.read(DASHBOARD),
-        project.project().render("dashboard.rs.stub", &[])
-    );
+    // The panel's own home shows until the application has a dashboard.
+    assert!(!project.exists("src/admin/dashboard.rs"));
     assert_eq!(
         project.read(PANEL_TEST),
         project.project().render("panel.test.rs.stub", &[])
@@ -138,7 +135,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     assert!(command.contains("#[command(\"make:halogen-user\")]"), "{command}");
     assert!(
         command.contains(
-            "            name: &name,\n            email: &email,\n            password: &password,\n            \
+            "                name: &name,\n                email: &email,\n                password: &password,\n                \
                  email_verified_at: verified.then(laravel::now),\n"
         ),
         "{command}"
@@ -263,6 +260,22 @@ fn prints_what_it_cannot_add() {
 }
 
 #[test]
+fn the_next_steps_lead_to_a_login() {
+    let project = skeleton();
+    install(&project, Options::default());
+    assert_eq!(
+        next_steps(&project.project(), "http://localhost:8000/admin"),
+        "Your panel is ready. Next:\n\n  1. laravel migrate\n  2. laravel make:halogen-user --verified\n  \
+         3. laravel dev\n\nThen open http://localhost:8000/admin\n\
+         Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
+    );
+
+    let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
+    project.write(USER_MODEL, &unverified);
+    assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
+}
+
+#[test]
 fn the_user_command_fills_what_the_user_model_has() {
     let user = |fields: &str| Model::parse(&format!("struct User {{ {fields} }}"), "User").unwrap();
 
@@ -274,6 +287,16 @@ fn the_user_command_fills_what_the_user_model_has() {
     assert!(!bare.contains("name") && !bare.contains("verified"), "{bare}");
     assert!(!bare.contains("{{"), "{bare}");
     assert!(command("id: i64, username: String, password: PasswordHash").is_err());
+
+    let mut staff = user("id: i64, email: String, password: PasswordHash");
+    staff.connection = Some("staff".into());
+    let elsewhere = user_command(&project.project(), &staff, &krate).unwrap();
+    assert_eq!(elsewhere.matches("db::").count(), 1, "{elsewhere}");
+    assert!(
+        elsewhere.contains("let connection = db::connection(\"staff\")?;"),
+        "{elsewhere}"
+    );
+    assert!(elsewhere.contains("connection.transaction(async |_| {"), "{elsewhere}");
 
     let staff = user(
         "id: i64, name: String, email: String, password: PasswordHash, role: Role, \
@@ -309,8 +332,8 @@ fn the_user_command_takes_the_columns_that_an_access_rule_may_read() {
         "    role: Option<String>,\n",
         "    is_owner: bool,\n",
         "console.choice(\"Role\", labels)",
-        "            role,\n            is_owner,\n",
-        "halogen::can_open_a_panel(&user)",
+        "                role,\n                is_owner,\n",
+        "halogen::panel_url_for(&user)",
     ] {
         assert!(command.contains(expected), "{expected} isn't in {command}");
     }

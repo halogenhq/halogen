@@ -53,6 +53,9 @@ final class WidgetTable
     public private(set) bool $isPaginated = true;
 
     /** @internal */
+    public private(set) bool $isSearchable = true;
+
+    /** @internal */
     public private(set) bool $hasRecordActions = false;
 
     /** @internal */
@@ -137,6 +140,18 @@ final class WidgetTable
         $this->limit = $records;
 
         return $this->withoutPagination();
+    }
+
+    /**
+     * Leaves out the table's search and those of its columns.
+     *
+     * @return $this
+     */
+    public function withoutSearch(): self
+    {
+        $this->isSearchable = false;
+
+        return $this;
     }
 
     /**

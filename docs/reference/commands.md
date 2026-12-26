@@ -85,7 +85,7 @@ This command adds a panel to your application:
 laravel halogen:install
 ```
 
-It writes the panel, its first dashboard and a test in `src/admin`, `src/policies` and `tests`. It also adds the panel to `src/app.rs`.
+It writes the panel, its policy and a test in `src/admin`, `src/policies` and `tests`. It also writes the [`make:halogen-user`](#makehalogen-user) command and adds the panel to `src/app.rs`.
 
 Your tests also check each response against the format that the frontend expects. The installer turns this on with the `contract-checks` feature, under your dev-dependencies. If it can't change your `Cargo.toml`, it prints this command to run:
 
@@ -96,18 +96,22 @@ cargo add --dev halogen --features contract-checks
 
 :::go
 ```sh
-laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
+laravel halogen:install --renderer {renderer}
 ```
 
-It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. `--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel, and you need it only the first time.
+It writes `admin/panel.go` and its test, and lists the panel in `bootstrap/app.go`. Then run `go mod tidy`.
+
+`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel: `react`, `vue` or `svelte`. If you leave it out, the command asks. For a renderer of your own, pass the import path of its package. You need the option only the first time.
 :::
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install --renderer={renderer}
 ```
 
-`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
+`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel: `react`, `vue` or `svelte`. If you leave it out, the command asks. For a renderer of your own, pass its class.
+
+The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::
@@ -155,7 +159,7 @@ The panel is called `admin` unless you pass another name, as in `php artisan hal
 | `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
 :::
 
-Follow the steps it prints, then run your migrations. The [installation guide](../getting-started/installation.md) goes through them one by one.
+The command ends with the steps that are left and the address of your panel. The [installation guide](../getting-started/installation.md) goes through them one by one.
 
 :::warning
 While you develop and test, the first panel lets in every user who is signed in:rust[ and, if your users table has `email_verified_at`, has a verified email address]. In production, it lets nobody in. [Choose who may open it](../getting-started/installation.md#choosing-who-may-open-the-panel) before you deploy.
@@ -222,6 +226,8 @@ The command also asks for each column that your model casts to an enum, and for 
 :::
 
 Before it keeps the user, the command asks your panels' [access rules](../users/index.md) whether one of them lets the user in. If none does, it creates nothing and tells you so. You would otherwise have an account that can't log in.
+
+When the user is created, the command prints the address of the first panel that lets them in. If your database has no users table yet, it asks you to run the migrations and stops.
 
 :::rust
 The installer writes this command into your application, so you may change it. If you add a role to your user later, add it to the command too, or delete the file and run `halogen:install` again.
@@ -440,6 +446,10 @@ php artisan make:halogen-action MarkAsShipped --model=Order --test
 
 :php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
 
+:::go
+The action asks the `Update` function of the model's policy, such as `policies.UpdateOrder`. If you have none, the command writes one that refuses everyone, for you to change.
+:::
+
 ### make:halogen-page
 
 This command writes a [page of your own](../panels/custom-pages.md):
@@ -483,9 +493,62 @@ The two store pages read the model from the page's name. To name it yourself, ad
 
 :::php
 The two store pages use the tenant of your panel. If the panel has none yet, name the model with `--model`.
-
-To write another dashboard, run `php artisan make:halogen-dashboard Sales`. Add `--home` to make it the first page of the panel.
 :::
+
+### make:halogen-dashboard
+
+This command writes a [dashboard](../widgets/dashboards.md):
+
+:::rust
+```sh
+laravel make:halogen-dashboard Sales
+```
+
+It writes `src/admin/dashboards/sales.rs` and adds the dashboard to your panel.
+:::
+
+:::go
+```sh
+laravel make:halogen-dashboard Sales
+```
+
+It writes `admin/sales_dashboard.go` and adds the dashboard to your panel.
+:::
+
+:::php
+```sh
+php artisan make:halogen-dashboard Sales
+```
+
+It writes `app/Admin/Dashboards/SalesDashboard.php`, where your panel finds it.
+:::
+
+:::rust
+| Option | Does |
+|---|---|
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--force`, `-F` | Replace the file of the same dashboard. |
+
+A home goes to `src/admin/dashboard.rs`, where `make:halogen-widget` adds the widgets you write later.
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--dir` | Name the package of the panel. The default is `admin`. |
+| `--force`, `-F` | Replace the file of the same dashboard. |
+:::
+
+:::php
+| Option | Does |
+|---|---|
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--panel` | Name the panel by its ID. The default is `admin`. |
+| `--force`, `-f` | Replace the file of the same dashboard. |
+:::
+
+A panel without a home of your own shows Halogen's.
 
 ### make:halogen-widget
 
@@ -500,9 +563,11 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | Write a table. It needs `--resource`, and takes no model. |
-| `--model` | Count the records of this model, for figures and charts. |
+| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
+| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
+
+If your panel has a home in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
 :::
 
 :::go
@@ -514,8 +579,10 @@ laravel make:halogen-widget RecentOrders --table --model Order
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | Write a table. |
-| `--model` | Use the records of this model. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if it has a `created_at` time. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+
+The command prints the line that adds the widget to a dashboard.
 :::
 
 :::php
@@ -527,10 +594,16 @@ php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List the records of the resource that you name with `--resource`. |
+| `--table` | List five records of the resource that you name with `--resource`: the latest, if its model has timestamps. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
-| `--model` | Count the records of this model, for figures and charts. |
+| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+
+The command prints the line that adds the widget to a dashboard.
 :::
+
+If a resource of your panel lists the model, only users who may list its records see the count or the chart. If none does, everyone who opens the page sees it.
+
+Without a model, a widget says "No data yet" until you give it your own figures.
 
 ### make:halogen-panel
 
@@ -546,7 +619,7 @@ It writes `src/wholesale/mod.rs` and adds the panel to `src/app.rs`.
 
 :::go
 ```sh
-laravel make:halogen-panel Wholesale --renderer halogenhq.dev/halogen/{renderer}
+laravel make:halogen-panel Wholesale --renderer {renderer}
 ```
 
 It writes `wholesale/panel.go` and its test.
@@ -554,7 +627,7 @@ It writes `wholesale/panel.go` and its test.
 
 :::php
 ```sh
-php artisan halogen:install wholesale --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install wholesale --renderer={renderer}
 ```
 
 It writes `app/Providers/WholesalePanelProvider.php` and its test.
@@ -782,9 +855,9 @@ The first part of a name tells you what the template is for:
 :::rust
 | Name | Written by |
 |---|---|
-| `panel.*`, `dashboard`, `model.*`, `migration.*`, `user-command.*` | `halogen:install` |
+| `panel.*`, `model.*`, `migration.*`, `user-command.*` | `halogen:install` |
 | `resource.*`, `policy.*`, `relation-manager.*` | The commands for a resource and a relation manager |
-| `action.*`, `page.*`, `widget.*`, `cluster` | The command of that name |
+| `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*`, `elements`, `extensions.*` | The command for a component |
 | `plugin.*`, `plugin/`, `theme.*`, `icon-set.*` | The commands for a plugin, a theme and an icon set |
 :::
@@ -793,8 +866,8 @@ The first part of a name tells you what the template is for:
 | Name | Written by |
 |---|---|
 | `panel.*`, `*_migration` | `halogen:install` and the command for a panel |
-| `resource.*`, `relation_manager`, `exporter`, `importer` | The commands for a resource and its parts |
-| `action.*`, `page.*`, `widget.*`, `cluster` | The command of that name |
+| `resource.*`, `policy`, `relation_manager`, `exporter`, `importer` | The commands for a resource and its parts. An action writes a `policy` too. |
+| `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*` | The command for a component |
 | `plugin.*`, `plugin/`, `theme.*`, `icon_set.*` | The commands for a plugin, a theme and an icon set |
 :::

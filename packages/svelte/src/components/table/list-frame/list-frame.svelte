@@ -90,7 +90,7 @@
         level: headingLevel,
     });
     const isHeaded = $derived(!!(resource.table.heading || resource.table.description));
-    // An embedded card's heading is in it, on the line of its tabs where it has the room.
+    // An embedded card's heading is in it, of a widget's size, on the line of its tabs where it has the room.
     const headsCard = $derived(embedded && isCard);
 </script>
 
@@ -131,8 +131,8 @@
                         )}
                     >
                         {#if headsCard && isHeaded}
-                            <div class="flex shrink-0 flex-col gap-0.5 pt-3 @max-2xl/list:basis-full @2xl/list:py-3">
-                                <ListHeading {...heading} />
+                            <div class="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5">
+                                <ListHeading {...heading} inCard />
                             </div>
                         {/if}
                         <div class="min-w-0 flex-1">
@@ -157,8 +157,8 @@
             </Tabs>
         {:else}
             {#if headsCard && isHeaded}
-                <div class="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
-                    <ListHeading {...heading} />
+                <div class="flex flex-col gap-0.5 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
+                    <ListHeading {...heading} inCard />
                 </div>
             {/if}
             {#if !embedded}

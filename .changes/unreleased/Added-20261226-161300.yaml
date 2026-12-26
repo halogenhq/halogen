@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Rust and Go, `make:halogen-dashboard` writes a dashboard and adds it to your panel. With `--home` it is the panel''s first page.'
+time: 2026-12-26T16:13:00.000000+07:00

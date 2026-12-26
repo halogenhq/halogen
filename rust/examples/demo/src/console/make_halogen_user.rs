@@ -33,6 +33,10 @@ pub async fn make_halogen_user(
     force: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
+    if !db::default_connection()?.schema().has_table("users").await? {
+        console.error("The database has no users table. Run laravel migrate first.");
+        return Ok(1);
+    }
     let name = match name {
         Some(name) => name,
         None => console.ask("Name").required(true).await?,
@@ -85,7 +89,7 @@ pub async fn make_halogen_user(
     };
 
     // The panel's access rule may read the user from the database, so it answers before the commit.
-    db::transaction(async |_| {
+    let (user, url) = db::transaction(async |_| {
         let user = create!(User {
             name: &name,
             email: &email,
@@ -94,8 +98,11 @@ pub async fn make_halogen_user(
             role,
         })
         .await?;
-        if force || halogen::can_open_a_panel(&user).await? {
-            return Ok(());
+        if force {
+            return Ok((user, None));
+        }
+        if let Some(url) = halogen::panel_url_for(&user).await? {
+            return Ok((user, Some(url)));
         }
         Err(laravel::Error::msg(
             "No panel lets this user in, so the user wasn't created. A panel's access rule decides, such as \
@@ -103,6 +110,14 @@ pub async fn make_halogen_user(
         ))
     })
     .await?;
-    console.success(format!("Created {email}."));
+    // With `--force` the user stays, whatever an access rule fails on.
+    let url = match url {
+        None => halogen::panel_url_for(&user).await.unwrap_or_default(),
+        url => url,
+    };
+    console.success(match url {
+        Some(url) => format!("User {email} created. Log in at {url}"),
+        None => format!("User {email} created."),
+    });
     Ok(0)
 }
