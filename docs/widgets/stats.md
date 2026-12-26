@@ -123,11 +123,11 @@ There are four ways to show a moment:
 - :rust[`Formatted::date`]:go[`widgets.Date`]:php[`Formatted::date`] shows the day.
 - :rust[`Formatted::date_time`]:go[`widgets.DateTime`]:php[`Formatted::dateTime`] shows the day and the time.
 - :rust[`Formatted::time`]:go[`widgets.Time`]:php[`Formatted::time`] shows only the time.
-- :rust[`Formatted::since`]:go[`widgets.Since`]:php[`Formatted::since`] shows how long ago it was, such as "2 hours ago".
+- :rust[`Formatted::since`]:go[`widgets.Since`]:php[`Formatted::since`] shows how long ago it was, such as "2 hours ago". If the moment is more than 30 days away, it shows the day.
 
 For example, you may show when the last order came in:
 
-::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/since]{meta='preview="A stat card labelled Last order showing how long ago the order was placed."'}
+::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/since]{meta='preview="A stat card labelled Last order showing when the order was placed."'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/since]{meta='title="admin/widgets/stats.go"'}
 

@@ -159,7 +159,8 @@ func (r *resource) filterPreloads(filter string) bool {
 	return false
 }
 
-func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
+// The labels of the choices that operation's page of record shows.
+func (r *resource) optionLabels(ctx context.Context, operation schema.Operation, record any) (schema.OptionLabels, error) {
 	access, err := r.accessOn(ctx, pageReader, record)
 	if err != nil {
 		return nil, err
@@ -170,7 +171,7 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	}
 	access.Hide(attributes)
 
-	return formLabels(ctx, recordInputs(r.resolved.inputs), attributes)
+	return formLabels(ctx, recordInputs(r.resolved.inputs), operation, attributes)
 }
 
 // The create form starts on fill, from the URL, or else on each field's default.
@@ -198,11 +199,12 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 		}
 	}
 
-	return formLabels(ctx, recordInputs(r.resolved.inputs), start)
+	return formLabels(ctx, recordInputs(r.resolved.inputs), schema.OperationCreate, start)
 }
 
-// formLabels names the choices that values, those of a form of inputs by column, make.
-func formLabels(ctx context.Context, inputs []bind.Input, values schema.ResourceRecord) (schema.OptionLabels, error) {
+// formLabels names the choices that values, those by column of a form of inputs on operation's page, make.
+func formLabels(ctx context.Context, inputs []bind.Input, operation schema.Operation, values schema.ResourceRecord) (schema.OptionLabels, error) {
+	inputs = bind.On(inputs, operation)
 	labels, err := itemOptionLabels(ctx, inputs, values)
 	if err != nil {
 		return nil, err
@@ -395,10 +397,15 @@ func itemsHolding(inputs []bind.Input, record schema.ResourceRecord, path string
 func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record, Limit: query.Limit}
 	if query.Related != nil {
-		bound.Base = query.Related.scoped(ctx)
+		bound.Base, bound.Trigrams = query.Related.scoped(ctx), query.Related.resolved.list.Trigrams()
 	}
 
 	return bound
+}
+
+// offered returns what a list's cell or board asks of r's records as its options.
+func (r *resource) offered(ctx context.Context, search string) bind.OptionsQuery {
+	return bind.OptionsQuery{Search: search, Base: r.scoped(ctx), Trigrams: r.resolved.list.Trigrams()}
 }
 
 // A locked select is a 403: the page's option labels already show its choice, and nothing is searched.

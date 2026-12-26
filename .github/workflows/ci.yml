@@ -328,6 +328,11 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
+      # The plugins' tests write SQL of their own, so they run on a second engine too, one at a time as `nightly.yml` says.
+      - if: ${{ !cancelled() && matrix.name == 'the crates' }}
+        run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast --test-threads 1 -E 'binary(plugin)'
+        env:
+          DATABASE_URL: sqlite:///tmp/halogen.sqlite?mode=rwc
       - if: ${{ !cancelled() && matrix.name == 'the crates' }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Together Shop's docs crates outgrow the runner. The previews' crate reads the others, so it runs last.

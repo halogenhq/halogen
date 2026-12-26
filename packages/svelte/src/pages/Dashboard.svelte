@@ -21,13 +21,12 @@
 </script>
 
 <script lang="ts">
-    import NavigationCards from '@/components/navigation-cards.svelte';
+    import Home from '@/components/home/home.svelte';
     import SubNavigation from '@/components/sub-navigation.svelte';
     import { Widgets } from '@/components/widgets/widget';
     import { useRememberedFilters } from '@/lib/use-remembered-filters.svelte';
 
-    // The panel's home page without a dashboard shows an item for each page of its navigation instead.
-    let { dashboard, filterErrors, subNavigation }: DashboardProps = $props();
+    let { dashboard, filterErrors, guide, hiddenResources, subNavigation }: DashboardProps = $props();
     useRememberedFilters(() => ({ dashboard, filterErrors }));
 </script>
 
@@ -39,5 +38,5 @@
         <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
     </SubNavigation>
 {:else}
-    <NavigationCards />
+    <Home {guide} {hiddenResources} />
 {/if}

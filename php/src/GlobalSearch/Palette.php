@@ -200,7 +200,7 @@ final readonly class Palette
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
 
-        return array_values(ListSearch::within($resource, $query, $columns, $terms)
+        return array_values(ListSearch::within($resource, $query, $columns, $terms, ListSearch::inTrigrams($resource->resolveTable()))
             ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
     }
 

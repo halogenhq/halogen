@@ -14,17 +14,18 @@ import {
     awaitingLazyStates,
     LAZY,
     countsBandChart,
+    emptyStateCreates,
     LIST_PROPS,
     withAskedLazyStates,
     withLazyStates,
     type LazyStateRows,
 } from '@halogenhq/core/table';
-import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
+import { Deferred, router, usePage, WhenVisible } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
-import { CreateLink } from '@/components/create-link';
+import { CreateButton } from '@/components/create-button';
 import { DataTable } from '@/components/table/data-table';
 import { DataTableLoading } from '@/components/table/data-table-loading';
 import { RenderHook } from '@/components/render-hook';
@@ -32,14 +33,11 @@ import { CountsSlotContext } from '@/components/table/late-props';
 import { SubNavigation } from '@/components/sub-navigation';
 import { ListBand } from '@/components/widgets/list-band';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
-import { Button } from '@/components/patterns/button';
 import { useSlot } from '@/hooks/use-slot';
 import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';
-import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks, startRecordModal } from '@/lib/page-chunks';
-import { usePanel } from '@/lib/panel-context';
 import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
@@ -244,16 +242,6 @@ function modalAction(resource: Props['resource'], name: 'create' | 'edit') {
     return actionsOf(items).find((action) => builtinName(action) === name);
 }
 
-function CreateInModal({ label }: { label: string }) {
-    const { url } = usePage();
-    return (
-        <Button size="lg" render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>
-            <PlusIcon data-icon="inline-start" />
-            {label}
-        </Button>
-    );
-}
-
 type PageActionsProps = Pick<Props, 'resource' | 'headerActions' | 'actionStates' | 'canCreate' | 'simple'>;
 
 // Inertia builds the layout's props with each answer, so a memo keeps the actions as they are until their own change.
@@ -264,9 +252,6 @@ const PageActions = memo(function PageActions({
     canCreate,
     simple,
 }: PageActionsProps) {
-    const t = useTranslator();
-    const panel = usePanel();
-    const label = t('resources.actions.new', { label: resource.modelLabel });
     return (
         <ResourceHeaderActions
             resource={resource}
@@ -274,21 +259,29 @@ const PageActions = memo(function PageActions({
             states={actionStates}
             deepLinks
             primary={
-                canCreate &&
-                (simple ? (
-                    <CreateInModal label={label} />
-                ) : (
-                    <Button size="lg" render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
-                        <PlusIcon data-icon="inline-start" />
-                        {label}
-                    </Button>
-                ))
+                canCreate && (
+                    <CreateButton
+                        size="lg"
+                        resource={resource}
+                        isSimple={!!simple}
+                        icon={<PlusIcon data-icon="inline-start" />}
+                    />
+                )
             }
         />
     );
 });
 
-Index.layout = ({ resource, headerActions, actionStates, canCreate, simple, heading }: Props): PageLayout => {
+Index.layout = ({
+    resource,
+    records,
+    query,
+    headerActions,
+    actionStates,
+    canCreate,
+    simple,
+    heading,
+}: Props): PageLayout => {
     // A nested resource's list is a page of its parent record, under the parent's list and record, a resource of a
     // cluster's under the cluster, and a lens under the resource's list.
     const parents = breadcrumbItems(resource.breadcrumbs);
@@ -305,7 +298,7 @@ Index.layout = ({ resource, headerActions, actionStates, canCreate, simple, head
                         resource={resource}
                         headerActions={headerActions}
                         actionStates={actionStates}
-                        canCreate={canCreate}
+                        canCreate={canCreate && !emptyStateCreates(resource, records, query)}
                         simple={simple}
                     />
                 ),

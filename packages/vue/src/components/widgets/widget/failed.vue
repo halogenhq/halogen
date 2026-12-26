@@ -11,7 +11,7 @@ const t = useTranslator();
 
 <template>
     <div class="flex flex-col gap-4">
-        <h2 v-if="heading" class="text-base font-medium">{{ heading }}</h2>
+        <h2 v-if="heading" class="text-sm font-medium">{{ heading }}</h2>
         <Alert>
             <AlertDescription>{{ t('widgets.failed') }}</AlertDescription>
             <AlertAction>

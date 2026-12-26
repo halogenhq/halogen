@@ -22,7 +22,7 @@ func TestConfirmPassword(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmationFailed) bool {
 		return e.Actor == user.AuthIdentifier()
 	})
-	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
+	halogentest.ConfirmPassword(browser, "/admin", "password").AssertCreated()
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool {
 		return e.Actor == user.AuthIdentifier()
 	})

@@ -14,6 +14,7 @@ use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\PanelServices;
 use Halogen\Relations\ManagerAccess;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
@@ -130,7 +131,7 @@ final readonly class PanelSession
         $this->tenant->set($tenant);
         // A policy may answer by the tenant.
         $this->answers->begin(isRead: false);
-        $this->app->forgetInstance(PanelResources::class);
+        PanelServices::forget($this->app);
         try {
             return $run();
         } finally {
@@ -138,7 +139,7 @@ final readonly class PanelSession
             CurrentPanel::carry($before?->id);
             $this->answers->begin(isRead: false);
             $before === null ? $this->app->forgetInstance(PanelDefinition::class) : $this->app->instance(PanelDefinition::class, $before);
-            $this->app->forgetInstance(PanelResources::class);
+            PanelServices::forget($this->app);
         }
     }
 }

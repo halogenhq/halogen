@@ -87,6 +87,8 @@ A guest sees the login, the registration and the two pages for a forgotten passw
 
 On the challenge, `isLoggedIn` says whether to offer **Log out** or a link back to `loginUrl`. On the confirmation, `hasPassword` says whether to ask for a password when there is no second factor. If the user has neither, offer to log in again. `cancelUrl` leads back to the page they came from.
 
+The dialog over an action asks the same question with the same props. The [renderer contract](renderer-contract.md#confirming-the-user) says how it reads them.
+
 ## Pages of the panel [#page-components]
 
 The names in this table start with `Halogen/`:

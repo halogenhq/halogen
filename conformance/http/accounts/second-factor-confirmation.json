@@ -96,7 +96,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/confirm-password",
-                "json": { "recovery_code": "forgeadmin-singlecode" }
+                "form": { "recovery_code": "forgeadmin-singlecode" }
             },
             "response": { "status": 302, "redirect": "/admin/forge/profile" }
         },

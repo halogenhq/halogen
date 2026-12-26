@@ -57,6 +57,7 @@ final readonly class WidgetTables
         }
 
         $table = $shown->columns === null ? $table : $table->only($shown->columns);
+        $table = $shown->isSearchable ? $table : $table->withoutSearch();
         $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();
         $list = new RecordList(
@@ -108,6 +109,7 @@ final readonly class WidgetTables
     private function shown(Resource $resource, ListTable $table, RecordList $list, BoundActions $rows, bool $isPaginated): array
     {
         $icons = $list->iconNodes();
+        $urls = $resource instanceof SourceResource && $table->declared->recordUrl === null ? null : $list->urlsOutsideTheList();
 
         return [
             'resource' => $this->schema->inWidget($resource, $table, $rows),
@@ -118,6 +120,7 @@ final readonly class WidgetTables
             'recordActions' => $resource instanceof SourceResource ? new Map : $list->actions(),
             'paginated' => $isPaginated,
             ...($icons->entries === [] ? [] : ['recordIconNodes' => $icons]),
+            ...($urls === null || $urls->entries === [] ? [] : ['recordUrls' => $urls]),
         ];
     }
 }

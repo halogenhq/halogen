@@ -24,13 +24,14 @@ make:halogen-widget UsersOverview --model=User
 make:halogen-widget UsersChart --chart --model=User
 make:halogen-widget RecentUsers --table --resource=UserResource
 make:halogen-dashboard Sales
+make:halogen-dashboard Home --home
 make:halogen-page Reports
 make:halogen-page Newsletter --form
 make:halogen-page Usage --read-only
 make:halogen-cluster Website
 make:halogen-component MapPicker
 make:halogen-plugin Notices --element
-halogen:install write --renderer=Halogen\React\React
+halogen:install write --renderer=react
 COMMANDS
 
 # What the commands print to add, for the tests that they write, and a policy that lets the action run.

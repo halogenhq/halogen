@@ -35,10 +35,9 @@ func (*makePanelCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The panel, such as Write, whose kebab case is its ID and path", Required: true}}
 }
 
-// Flags declares --renderer, the import path of the renderer's package, and
-// --force, and -F for short, which replaces the panel's file.
+// Flags declares --renderer, which names the renderer, and --force, and -F for short, which replaces the panel's file.
 func (m *makePanelCommand) Flags(flags *flag.FlagSet) {
-	flags.StringVar(&m.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
+	flags.StringVar(&m.renderer, "renderer", "", rendererUsage)
 	flags.BoolVar(&m.force, "force", false, "Replace the existing panel file")
 	flags.BoolVar(&m.force, "F", false, "Replace the existing panel file")
 }
@@ -53,9 +52,9 @@ func (m *makePanelCommand) Run(ctx context.Context, c *console.Console) error {
 	if pkg == panelDir {
 		return console.Usagef("%q can't name another panel: halogen:install writes the admin panel", c.Args[0])
 	}
-	renderer := path.Base(m.renderer)
-	if m.renderer == "" || !token.IsIdentifier(renderer) || token.IsKeyword(renderer) {
-		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with")
+	renderer, err := rendererPackage(ctx, c, m.renderer)
+	if err != nil {
+		return err
 	}
 	base := config.From(ctx).App.BasePath
 	module, err := modulePath(base)
@@ -68,8 +67,8 @@ func (m *makePanelCommand) Run(ctx context.Context, c *console.Console) error {
 		"ID":           id,
 		"Title":        str.Headline(name),
 		"Module":       module,
-		"Renderer":     m.renderer,
-		"RendererName": renderer,
+		"Renderer":     renderer,
+		"RendererName": path.Base(renderer),
 	}
 	source, err := render(base, "panel.go.stub", data)
 	if err != nil {
@@ -90,7 +89,7 @@ func (m *makePanelCommand) Run(ctx context.Context, c *console.Console) error {
 	c.Successf("Created the %s panel in `%s`.", str.Headline(name), filepath.ToSlash(file))
 	test := filepath.Join(pkg, "panel_test.go")
 	if err := write(base, test, "panel_test.go.stub", data); err == nil {
-		c.Successf("Created `%s`, whose TestThePanelBoots fails on what would stop the panel from booting.", filepath.ToSlash(test))
+		c.Successf("Test created at `%s`.", filepath.ToSlash(test))
 	} else if !exists(err) {
 		return err
 	}

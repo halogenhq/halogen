@@ -261,6 +261,15 @@ describe('StatsOverviewWidget', () => {
         expect(screen.queryByRole('combobox')).toBeNull();
     });
 
+    it('keeps the ring of a range picker inside its narrow cell', async () => {
+        await render(StatsOverviewWidget, {
+            name: 'audience',
+            prop: 'widget:audience',
+            data: { stats: [{ label: 'Orders', value: 12, range: '30d', ranges: ['30d', 'mtd'] }] },
+        });
+        expect((await screen.findByRole('combobox')).closest('.-me-1')).toBeTruthy();
+    });
+
     it('shares one card among its figures, with its heading over them', async () => {
         const stats = [
             { label: 'Fees', value: 3 },

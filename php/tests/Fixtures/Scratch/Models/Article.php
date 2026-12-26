@@ -33,6 +33,18 @@ class Article extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Form, $this> */
+    public function form(): BelongsTo
+    {
+        return $this->belongsTo(Form::class);
+    }
+
     /** @return MorphTo<Model, $this> */
     public function source(): MorphTo
     {

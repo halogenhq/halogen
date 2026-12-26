@@ -52,6 +52,8 @@ Give the form and the table a function each, and pass their names to `Form` and 
 A `CustomerResource` manages `App\Models\Customer`. If the names don't match, name the model in `$model`, as in `protected string $model = User::class;`. A plugin always does, since its models are its own. Laravel finds the [policy](../users/policies.md) of the model as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
 
 Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan which model it is, so it can report a column that doesn't exist or a field that can't hold its type.
+
+Halogen may call these methods once or many times in a request. Only describe the form or table in them, and don't write a record or send an email there.
 :::
 
 If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
@@ -87,7 +89,7 @@ Halogen reads the model and its database table to choose the fields, columns and
 :::rust
 Halogen looks for your model in the modules of `src/lib.rs`. If it lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model`, or answer the prompt.
 
-The command writes tests too, so review them with the resource. Files that already exist are only overwritten if you pass `--force` (`-F`).
+The command writes tests too, so review them with the resource. The resource goes in `src/admin`, for the admin panel. You may name another panel with `--panel`, as in `--panel Wholesale`. Files that already exist are only overwritten if you pass `--force` (`-F`).
 :::
 
 :::go
@@ -145,7 +147,7 @@ If the model has no policy, the command writes one that lets everyone in your pa
 :::
 
 :::go
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
+If the model has no policy, the command writes one in the `policies` package that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
 :::
 
 :::php

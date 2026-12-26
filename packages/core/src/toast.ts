@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/core';
 import { translator, type Translator } from './i18n';
-import type { NotificationsPosition, SharedProps } from './contract.gen';
+import type { NotificationsPosition, Panel, SharedProps } from './contract.gen';
 
 // The renderer's toaster loads with the first toast instead of with the shell, which keeps it out of the first page
 // load: `requestToaster` tells the renderer to mount it, and the renderer keeps each toast until it has.
@@ -47,6 +47,11 @@ export function hasToasts(): boolean {
 
 export function toastTranslator(): Translator {
     return translator(props);
+}
+
+// What renders beside the page, such as the dialog that confirms it's the user, reads its panel here.
+export function shownPanel(): Panel | undefined {
+    return props.panel;
 }
 
 // A toast's actions resolve their URLs against the path of the panel shown.

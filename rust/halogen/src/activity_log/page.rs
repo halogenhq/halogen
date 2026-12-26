@@ -404,6 +404,8 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 .chain(pages.iter().map(|page| page.slug().to_owned()))
                 .collect(),
             without_record: true,
+            tenant: crate::tenancy::current_key(),
+            shared_resources: crate::tenancy::shared_resources(&self.panel),
             search: asked.search.clone(),
             limit: CHUNK,
             ..ActivityQuery::default()
@@ -427,7 +429,6 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.actors = chosen.into_iter().map(|actor| actor.value).collect();
         }
 
-        let tenant = crate::tenancy::current_key();
         let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
         let (mut skipped, mut rows) = (0, Vec::new());
         loop {
@@ -441,7 +442,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     Some(actor) if entry.resource.is_none() && entry.tenant.is_none() => {
                         self.members.has(&self.panel, actor).await?
                     }
-                    _ => is_shown(&entry, reach.as_ref(), tenant.as_deref()),
+                    _ => is_shown(&entry, reach.as_ref(), query.tenant.as_deref()),
                 };
                 if !is_shown {
                     continue;

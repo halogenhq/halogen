@@ -120,6 +120,10 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         Box::pin(async move { Ok(self.parts.facts.creates && self.policy()?.create(user).await?.allowed()) })
     }
 
+    fn authorize_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, ()> {
+        Box::pin(async move { DeclaredResource::authorize_create(self, Trace::new(self.slug(), "create"), user).await })
+    }
+
     fn creates_records(&self) -> bool {
         self.parts.facts.creates
     }

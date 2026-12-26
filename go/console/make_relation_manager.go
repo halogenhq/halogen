@@ -139,21 +139,24 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 }
 
 func (m *relationManagerStub) write(c *console.Console, base, module, dir string) error {
-	source, err := render(base, "relation_manager.go.stub", m.data(module, dir))
+	file, err := m.draft(base, module, dir)
 	if err != nil {
 		return err
 	}
-	file := str.Snake(m.function) + ".go"
-	display := filepath.ToSlash(filepath.Join(dir, file))
-	err = create(filepath.Join(base, dir, file), source)
-	if exists(err) {
-		return fmt.Errorf("a relation manager is at `%s` already", display)
-	}
-	if err != nil {
+
+	return m.create(c, base, file)
+}
+
+func (m *relationManagerStub) draft(base, module, dir string) (draft, error) {
+	return drafted(base, filepath.Join(dir, fileStem(m.function, "manager")+".go"), "relation_manager.go.stub", m.data(module, dir))
+}
+
+func (m *relationManagerStub) create(c *console.Console, base string, file draft) error {
+	if err := file.create(base); err != nil {
 		return err
 	}
 	m.body.report(c, m.related)
-	c.Successf("Relation manager created at `%s`.", display)
+	c.Successf("Relation manager created at `%s`.", filepath.ToSlash(file.file))
 	if m.title == "" {
 		c.Warnf("%s has no name or title column to show its records by: name one with RecordTitleAttribute before adding an attach or an associate.", m.related)
 	}

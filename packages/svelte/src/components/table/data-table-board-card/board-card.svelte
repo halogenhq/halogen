@@ -61,7 +61,7 @@
     const facts = $derived.by(() => {
         const { badge, meta } = places;
         const kinds = columns
-            .filter((column) => column.card === 'meta' && column !== lead)
+            .filter((column) => (column.card === 'meta' || meta.includes(column)) && column !== lead)
             .map((column) => factKind(column, record));
         const isLabelled = (column: Column) => {
             const kind = factKind(column, record);

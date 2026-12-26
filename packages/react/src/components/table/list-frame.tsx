@@ -121,7 +121,7 @@ export function ListFrame({
     const described = resource.table.description && (
         <p className="text-sm text-muted-foreground">{resource.table.description}</p>
     );
-    // An embedded card's heading is in it, on the line of its tabs where it has the room.
+    // An embedded card's heading is in it, of a widget's size, on the line of its tabs where it has the room.
     const headsCard = embedded && isCard;
     return (
         <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
@@ -166,8 +166,8 @@ export function ListFrame({
                                 )}
                             >
                                 {headsCard && (heading || described) && (
-                                    <div className="flex shrink-0 flex-col gap-0.5 pt-3 @max-2xl/list:basis-full @2xl/list:py-3">
-                                        {heading && <Heading className="text-base font-medium">{heading}</Heading>}
+                                    <div className="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5">
+                                        {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
                                         {described}
                                     </div>
                                 )}
@@ -194,8 +194,8 @@ export function ListFrame({
                     <>
                         {/* The toolbar follows at once where it shows, and the rows otherwise. */}
                         {headsCard && (heading || described) && (
-                            <div className="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
-                                {heading && <Heading className="text-base font-medium">{heading}</Heading>}
+                            <div className="flex flex-col gap-0.5 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
+                                {heading && <Heading className="text-sm font-medium">{heading}</Heading>}
                                 {described}
                             </div>
                         )}

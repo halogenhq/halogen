@@ -30,7 +30,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
 | `halogen:mcp` | Serves the docs, the declarations and the doctor to a coding agent over stdio, where `APP_ENV` is `local` or `testing` |
-| `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name |
+| `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name, and prints the steps that are left |
 | `halogen:stubs` | Copies Halogen's and the renderer's templates to `stubs/halogen` |
 | `make:halogen-*` | One per `console/make_*.rs` |
 

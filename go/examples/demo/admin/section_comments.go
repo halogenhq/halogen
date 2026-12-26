@@ -15,8 +15,10 @@ import (
 // SectionComments is the readers' comments on a section's posts, on the
 // section's Comments page, where the section's editor moderates the whole
 // section at once. The comments belong to the posts, so the page creates
-// none: a has_many_through relation only reads, and its header stays empty.
-func SectionComments() *halogen.RelationManager[models.Category, models.Comment, models.User] {
+// none: a has_many_through relation only reads, and its header stays empty. A
+// row leads to the page of its comment among comments, where the rest of its
+// thread is.
+func SectionComments(comments *Resource[models.Comment]) *halogen.RelationManager[models.Category, models.Comment, models.User] {
 	return panels.NewRelationManager(func(c *models.Category) *[]models.Comment { return &c.Comments }).
 		Title("Comments").
 		Icon(schema.IconMessageSquare).
@@ -35,7 +37,8 @@ func SectionComments() *halogen.RelationManager[models.Category, models.Comment,
 				table.NewTextColumn(&c.Status).Badge().EnumLabels(moderation...).EnumColors(moderation...),
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...)).
-				DefaultSort(&c.CreatedAt, table.SortDirectionDesc)
+				DefaultSort(&c.CreatedAt, table.SortDirectionDesc).
+				RecordURLFunc(comments.ViewURL)
 		}).
 		RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction())
 }
@@ -43,8 +46,8 @@ func SectionComments() *halogen.RelationManager[models.Category, models.Comment,
 // withSectionComments gives each section its Comments page, beside its own,
 // and a row action that leads there. A panel that lists no comments takes
 // Categories alone.
-func withSectionComments(categories *Resource[models.Category]) *Resource[models.Category] {
-	comments := SectionComments()
+func withSectionComments(categories *Resource[models.Category], comments *Resource[models.Comment]) *Resource[models.Category] {
+	sectionComments := SectionComments(comments)
 
 	return categories.
 		RecordActions(action.NewActionGroup(
@@ -52,10 +55,10 @@ func withSectionComments(categories *Resource[models.Category]) *Resource[models
 			action.NewURLAction[models.Category]("Comments").
 				Icon(schema.IconMessageSquare).
 				URLFunc(func(ctx context.Context, c *models.Category) (string, error) {
-					return categories.RelationURL(ctx, c, comments)
+					return categories.RelationURL(ctx, c, sectionComments)
 				}),
 			action.NewEditAction(),
 			action.NewDeleteAction(),
 		)).
-		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(comments))
+		RecordSubNavigation(panels.NewSubNavigation[models.Category]().View().Relation(sectionComments))
 }

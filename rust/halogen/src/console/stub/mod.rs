@@ -22,7 +22,7 @@ const DIRECTORY: &str = "stubs/halogen";
 const TEMPLATES: Embedded = laravel::embed!("src/console/stubs");
 
 /// The names of [`TEMPLATES`], which an [`Embedded`] doesn't list.
-const NAMES: [&str; 156] = [
+const NAMES: [&str; 157] = [
     "action.bulk.rs.stub",
     "action.bulk.test.rs.stub",
     "action.input.rs.stub",
@@ -159,6 +159,7 @@ const NAMES: [&str; 156] = [
     "relation-manager.rs.stub",
     "resource.export.rs.stub",
     "resource.import.rs.stub",
+    "resource.panel.test.rs.stub",
     "resource.relation-managers.rs.stub",
     "resource.rs.stub",
     "resource.test.rs.stub",
@@ -262,6 +263,17 @@ pub(super) struct Uses(BTreeMap<String, BTreeSet<String>>);
 impl Uses {
     pub(super) fn add(&mut self, module: &str, item: &str) {
         self.0.entry(module.to_owned()).or_default().insert(item.to_owned());
+    }
+
+    /// How the file names `item` of `module`: as it imports it, or by its path when `taken` or another
+    /// module's import has its name.
+    pub(super) fn name(&mut self, module: &str, item: &str, taken: &[&str]) -> String {
+        let is_imported = |(other, items): (&String, &BTreeSet<String>)| other != module && items.contains(item);
+        if taken.contains(&item) || self.0.iter().any(is_imported) {
+            return format!("{module}::{item}");
+        }
+        self.add(module, item);
+        item.to_owned()
     }
 
     /// The lines of the other crates, then those of the application.

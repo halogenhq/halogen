@@ -1,0 +1,94 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The dialog over an action reads whether the admin confirmed it's them lately and what the confirm page offers. Its right answer leaves them where they are, and keeps the page that a visit to the confirm page returns to. The run then goes through, though it carries nothing of the confirmation. An Inertia visit gets the page, though it accepts JSON.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password/status", "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "json": { "confirmed": false } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/change-role",
+                "from": "/admin/forge/staff",
+                "inertia": true,
+                "json": { "role": "editor" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 303, "redirect": "/admin/confirm-password" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password", "headers": { "Accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "url": "http://localhost/admin/confirm-password",
+                    "providers": [{ "id": "app", "label": "Authenticator app", "input": { "type": "code", "length": 6 } }],
+                    "provider": "app",
+                    "resendUrl": null,
+                    "cancelUrl": "http://localhost/admin/forge/staff?action=change-role&record=3",
+                    "hasPassword": true,
+                    "hasRecovery": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password", "inertia": true, "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "component": "Halogen/Auth/ConfirmPassword" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "code": "000000" } },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "code": ["Wrong or expired code. Try again."] } } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "recovery_code": "" } },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "recovery_code": ["Wrong or used code. Try another one."] } }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password/codes", "json": { "provider": "app" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "recovery_code": "forgeadmin-singlecode" } },
+            "response": { "status": 201, "body": "" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password/status", "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "json": { "confirmed": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password", "headers": { "Accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "url": "http://localhost/admin/confirm-password",
+                    "providers": [{ "id": "app", "label": "Authenticator app", "input": { "type": "code", "length": 6 } }],
+                    "provider": "app",
+                    "resendUrl": null,
+                    "cancelUrl": "http://localhost/admin/forge/staff?action=change-role&record=3",
+                    "hasPassword": true,
+                    "hasRecovery": false
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/change-role",
+                "from": "/admin/forge/staff",
+                "inertia": true,
+                "json": { "role": "editor" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff" }
+        }
+    ]
+}

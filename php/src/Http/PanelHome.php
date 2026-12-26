@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Dashboard;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Schema\Absent;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -18,7 +20,16 @@ use LogicException;
  */
 final readonly class PanelHome
 {
-    public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant) {}
+    public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant, private PanelResources $resources) {}
+
+    /** What the sidebar calls the home dashboard, unless the catalog names it. */
+    public function label(): string|Absent
+    {
+        $home = array_find($this->resources->pages(), fn (PageResource $resource): bool => $resource->page instanceof Dashboard && $resource->page->isHome());
+        $label = $home?->page->navigationLabel();
+
+        return $label === null || $label === '' || $label === Catalog::current()->message('pages.dashboard.title') ? Absent::Property : $label;
+    }
 
     /** Null where the user has none, such as outside every tenant. */
     public function urlOf(Authenticatable $user): ?string

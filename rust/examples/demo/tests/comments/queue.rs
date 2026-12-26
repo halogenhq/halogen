@@ -451,8 +451,7 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
         .assert_halogen()
         .equals("resource.table.recordClick", "select")
         .equals("resource.table.expandSingle", true)
-        .equals("resource.table.expansion.components.0.name", "body")
-        .equals(&format!("recordUrls.{}", comment.id), json!(null));
+        .equals("resource.table.expansion.components.0.name", "body");
 
     // The row reads its entries as it expands.
     let expanded = app

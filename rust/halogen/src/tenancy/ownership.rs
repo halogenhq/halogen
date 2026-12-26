@@ -274,8 +274,8 @@ pub(crate) struct PanelResource<'a> {
     pub(crate) ownership: TenantOwnership,
 }
 
-pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
-    let resources: Vec<PanelResource<'_>> = panel
+fn panel_resources<U>(panel: &AnyPanel<U>) -> Vec<PanelResource<'_>> {
+    panel
         .resources
         .iter()
         .map(|resource| PanelResource {
@@ -285,8 +285,43 @@ pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
                 .tenancy()
                 .map_or(TenantOwnership::Undeclared, |tenancy| tenancy.tenant_ownership()),
         })
-        .collect();
-    problems(panel.tenancy.model(), &resources)
+        .collect()
+}
+
+pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
+    problems(panel.tenancy.model(), &panel_resources(panel))
+}
+
+/// The resources of `panel`, by slug, whose records more than one tenant may reach.
+pub(crate) fn shared_resources<U>(panel: &AnyPanel<U>) -> Vec<String> {
+    let resources = panel_resources(panel);
+    resources
+        .iter()
+        .filter(|resource| spans_tenants(resource.ownership, &resources))
+        .map(|resource| resource.slug.to_owned())
+        .collect()
+}
+
+// A store alone knows whose its records are, so it counts as shared.
+fn spans_tenants(mut ownership: TenantOwnership, resources: &[PanelResource<'_>]) -> bool {
+    for _ in resources {
+        let TenantOwnership::Owned { by, .. } = ownership else {
+            return true;
+        };
+        let model = match by {
+            Ownership::Column(_) => return false,
+            Ownership::Pivot(_) => return true,
+            Ownership::Parent { model, .. } => model,
+        };
+        let parent = resources
+            .iter()
+            .find(|parent| parent.model == model && matches!(parent.ownership, TenantOwnership::Owned { .. }));
+        match parent {
+            Some(parent) => ownership = parent.ownership,
+            None => return true,
+        }
+    }
+    true
 }
 
 fn problems(tenants: Option<(TypeId, &'static str)>, resources: &[PanelResource<'_>]) -> Vec<String> {
@@ -437,6 +472,36 @@ mod tests {
             ],
         );
         assert!(owned_posts.is_empty(), "{owned_posts:?}");
+    }
+
+    #[test]
+    fn a_record_that_a_column_or_its_parents_column_owns_is_of_one_tenant() {
+        let through = |model| {
+            owned_by(Ownership::Parent {
+                relation: "parent",
+                model,
+                model_name: "Parent",
+            })
+        };
+        let (post, team, comment) = (POST_ID, TypeId::of::<Team>(), TypeId::of::<Comment>());
+        let column = owned_by(Ownership::Column("publication_id"));
+        let pivot = owned_by(Ownership::Pivot("publications"));
+        let resources = [
+            resource("posts", post, column),
+            resource("teams", team, pivot),
+            resource("comments", comment, through(comment)),
+        ];
+        for (ownership, spans) in [
+            (column, false),
+            (through(post), false),
+            (pivot, true),
+            (through(team), true),
+            (through(comment), true),
+            (TenantOwnership::Shared, true),
+            (TenantOwnership::Store, true),
+        ] {
+            assert_eq!(spans_tenants(ownership, &resources), spans, "{ownership:?}");
+        }
     }
 
     #[test]

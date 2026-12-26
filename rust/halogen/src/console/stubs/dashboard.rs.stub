@@ -1,18 +1,17 @@
 use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
+use halogen::{Dashboard, PanelPage{{ label_import }}};
 
 use crate::models::User;
 
-/// The panel's home page, at the panel's own path, which shows each widget that `make:halogen-widget`
-/// writes.
-pub struct AdminDashboard;
+/// {{ about }}
+pub struct {{ dashboard }};
 
-impl PanelPage for AdminDashboard {
+impl PanelPage for {{ dashboard }} {
     type User = User;
-    const SLUG: &'static str = "";
-}
+    const SLUG: &'static str = "{{ slug }}";
+{{ title }}}
 
-impl Dashboard for AdminDashboard {
+impl Dashboard for {{ dashboard }} {
     type Filters = ();
 
     fn widgets(widgets: Widgets<User>) -> Widgets<User> {

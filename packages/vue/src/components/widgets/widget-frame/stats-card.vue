@@ -11,8 +11,8 @@ const { headingAs = 'h2' } = defineProps<{
 
 <template>
     <Card data-halogen-card="" class="gap-0 overflow-clip py-0">
-        <CardHeader v-if="heading" class="py-2.5">
-            <CardTitle>
+        <CardHeader v-if="heading" class="py-4">
+            <CardTitle class="text-sm">
                 <component :is="headingAs">{{ heading }}</component>
             </CardTitle>
             <CardDescription v-if="description">{{ description }}</CardDescription>

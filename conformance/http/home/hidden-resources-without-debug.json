@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Outside debug mode, the home says nothing of what a policy hides.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/catalog" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [{ "items": [{ "label": "Categories", "url": "/catalog/categories", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

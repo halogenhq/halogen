@@ -1,6 +1,7 @@
 import { isBuiltinName } from './components';
 import type { AssetModule, RenderHookComponent } from './contract.gen';
 import type { Translator } from './i18n';
+import { loadShown } from './part-load-error';
 import { placeOf, renderHooksAt } from './render-hooks';
 import { reportFailure } from './report-failure';
 
@@ -41,13 +42,13 @@ function assertAvailable(name: string) {
 // when it belongs to a built-in, starts with `Halogen/` or is already registered.
 export function registerHalogenComponent<C>(name: string, load: Loader<C>): void {
     assertAvailable(name);
-    components.set(name, load);
+    components.set(name, () => loadShown(load));
 }
 
 // `name` is the custom page's `COMPONENT`. Throws as `registerHalogenComponent` does.
 export function registerHalogenPage<C>(name: string, load: Loader<C>): void {
     assertAvailable(name);
-    pages.set(name, load);
+    pages.set(name, () => loadShown(load));
 }
 
 // Every renderer hosts a custom element, and gives it the component's props as properties (`HalogenFieldElement` and
@@ -76,7 +77,7 @@ export function registerHalogenIcon(name: string, icon: IconNode): void {
 // copy. Throws when `name` is already registered.
 export function registerHalogenEditorExtensions(name: string, load: Loader<unknown[]>): void {
     if (editorExtensions.has(name)) throw duplicate(`the editor extensions ${name}`);
-    editorExtensions.set(name, load);
+    editorExtensions.set(name, () => loadShown(load));
 }
 
 export function registeredEditorExtensions(name: string): Loader<unknown[]> | undefined {
@@ -109,7 +110,7 @@ export function defineHalogenElement(name: string): Promise<string | undefined> 
     if (!tag) {
         const element = elements.get(name);
         tag = element
-            ? element.load().then(
+            ? loadShown(element.load).then(
                   () => {
                       if (customElements.get(element.tag)) return element.tag;
                       reportFailure(
@@ -191,7 +192,7 @@ function loadModule({ url, stylesheets = [] }: AssetModule): Promise<void> {
     let module = loaded.get(url);
     if (!module) {
         module = Promise.all([
-            import(/* @vite-ignore */ url).then(
+            loadShown(() => import(/* @vite-ignore */ url)).then(
                 () => undefined,
                 (cause: unknown) => {
                     failed.add(url);

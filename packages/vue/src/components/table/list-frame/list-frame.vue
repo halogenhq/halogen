@@ -69,7 +69,7 @@ const heading = computed(() => ({
     level: headingLevel,
 }));
 const isHeaded = computed(() => !!(resource.table.heading || resource.table.description));
-// An embedded card's heading is in it, on the line of its tabs where it has the room.
+// An embedded card's heading is in it, of a widget's size, on the line of its tabs where it has the room.
 const headsCard = computed(() => embedded && isCard);
 </script>
 
@@ -106,9 +106,9 @@ const headsCard = computed(() => embedded && isCard);
                 >
                     <div
                         v-if="headsCard && isHeaded"
-                        class="flex shrink-0 flex-col gap-0.5 pt-3 @max-2xl/list:basis-full @2xl/list:py-3"
+                        class="flex shrink-0 flex-col gap-0.5 pt-4 @max-2xl/list:basis-full @2xl/list:py-3.5"
                     >
-                        <ListHeading v-bind="heading" />
+                        <ListHeading v-bind="heading" in-card />
                     </div>
                     <div class="min-w-0 flex-1">
                         <PartSuspense>
@@ -133,9 +133,9 @@ const headsCard = computed(() => embedded && isCard);
             <template v-else>
                 <div
                     v-if="headsCard && isHeaded"
-                    class="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0"
+                    class="flex flex-col gap-0.5 p-4 [&+*_[data-slot=list-card-band]:first-child]:pt-0"
                 >
-                    <ListHeading v-bind="heading" />
+                    <ListHeading v-bind="heading" in-card />
                 </div>
                 <RenderHook v-if="!embedded" hook="listRecordsTabsEnd" />
                 <ListBody :is-card="isCard" :side="side">

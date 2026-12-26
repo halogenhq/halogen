@@ -49,3 +49,9 @@ harness = false
 name = "samples"
 path = "tests/samples.rs"
 harness = false
+
+# The cases of a panel's own home, `conformance/http/home`, on the same harness.
+[[test]]
+name = "home"
+path = "tests/home.rs"
+harness = false

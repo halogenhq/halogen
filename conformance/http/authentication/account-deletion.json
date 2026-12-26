@@ -61,7 +61,7 @@
         },
         {
             "request": { "method": "POST", "path": "/write/confirm-password", "json": { "password": "password" } },
-            "response": { "status": 302 }
+            "response": { "status": 201 }
         },
         {
             "request": { "method": "DELETE", "path": "/write/forge/profile", "inertia": true, "from": "/write/forge/profile" },

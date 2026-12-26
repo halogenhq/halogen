@@ -166,7 +166,7 @@ final class ListRecords
             self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending, $table->orderingOf($group->name()));
         }
         // The records that are as relevant, such as those found by a related column, follow the list's own order.
-        $levels = $asked->isByRelevance ? $table->defaultSort() : $asked->sort;
+        $levels = self::levels($table, $asked);
         if ($asked->isByRelevance) {
             [$words] = Dialect::fullTextWords($query, ListSearch::terms($asked->search ?? ''));
             Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
@@ -179,6 +179,34 @@ final class ListRecords
 
         // Without a last level that no two records share, an engine may show a record on two pages and another on none.
         return $query->orderBy($query->getModel()->getQualifiedKeyName(), self::lastDirection($levels, $asked));
+    }
+
+    /**
+     * The keys alone in the order of `sorted()`. Null for a query or an order of the host's own, which may read what else is
+     * selected.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>|null
+     */
+    public static function sortedKeys(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): ?Builder
+    {
+        // With what the model's global scopes add.
+        $base = $query->toBase();
+        $columns = array_merge([], ...array_map(fn (SortLevel $level): array => $table->sortOf($level->name, $asked->locale), self::levels($table, $asked)));
+        $isPlain = $base->distinct === false && array_filter([$base->columns, $base->joins, $base->groups, $base->havings, $base->unions, $base->orders]) === [];
+        if (! $isPlain || array_any($columns, fn (mixed $column): bool => $column instanceof Closure)) {
+            return null;
+        }
+        $query->select($query->getModel()->getQualifiedKeyName());
+
+        return self::sorted($resource, self::load($resource, $query, array_filter($columns, fn (mixed $column): bool => $column instanceof Aggregate)), $table, $asked);
+    }
+
+    /** @return list<SortLevel> */
+    private static function levels(ListTable $table, ListQuery $asked): array
+    {
+        return $asked->isByRelevance ? $table->defaultSort() : $asked->sort;
     }
 
     /**

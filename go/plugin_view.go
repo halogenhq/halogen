@@ -8,8 +8,10 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -63,6 +65,11 @@ func (info PanelInfo) HasPlugin(id string) bool {
 // with its locales once Check has resolved them.
 func (p *Panel[U]) Info() PanelInfo {
 	return p.engine.Info()
+}
+
+// URL returns the panel's address, as make:halogen-user prints it.
+func (p *panel) URL(ctx context.Context) string {
+	return safeurl.Address(config.From(ctx).App.URL, p.serving.domain, p.basePath())
 }
 
 func (p *panel) Info() PanelInfo {

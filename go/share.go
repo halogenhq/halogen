@@ -79,6 +79,9 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if logged == nil {
 		shared["loginUrl"] = p.loginURL(r)
 	}
+	if label := p.homeLabel(r); member && label != "" {
+		shared["homeLabel"] = label
+	}
 	home, err := p.homeURLFor(r, admitted, inside)
 	if err != nil {
 		return nil, err
@@ -256,6 +259,13 @@ func creatable(r *web.Request, base string, resources []*resource) ([]schema.Cre
 		creates, err := isAllowed(resource.authorizeCreate(r))
 		if err != nil {
 			return nil, err
+		}
+		if creates && resource.isSimple() {
+			// The list draws the modal that a simple resource creates in.
+			creates, err = isAllowed(resource.authorizeViewAny(r))
+			if err != nil {
+				return nil, err
+			}
 		}
 		if !creates {
 			continue
@@ -472,6 +482,10 @@ func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) iner
 	}
 	if member && p.broadcasting.isConnected() {
 		panel["broadcasting"] = p.broadcasting.connectionAt(base)
+	}
+	// A session on a tenant's domain doesn't reach the confirm page's, so a run there leads to it.
+	if member && (p.tenancy == nil || p.tenantOptions.domain == "") {
+		panel["passwordConfirmationUrl"] = p.ownURL(r, p.basePath()+"/confirm-password")
 	}
 	if palette := p.paletteOptions(); member && opens && palette != nil {
 		panel["globalSearch"] = palette

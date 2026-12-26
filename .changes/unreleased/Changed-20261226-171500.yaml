@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** A right answer to `POST confirm-password` that asks for JSON gets a `201` in place of a redirect, and `POST confirm-password/codes` a `202`. A form still gets the redirect.'
+time: 2026-12-26T17:15:00.000000+07:00

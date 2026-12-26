@@ -25,6 +25,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -113,6 +114,7 @@ func (a *Accounts) Mount(route, guest, signedIn, challenged, member *routing.Rou
 		signedIn.Delete("/impersonation", a.stop).Name("impersonation.stop")
 	}
 	challenged.Get("/confirm-password", a.showConfirmation).Name("confirm-password")
+	challenged.Without(panelsession.Write{}).Get("/confirm-password/status", a.confirmationStatus).Name("confirm-password.status")
 	challenged.Post("/confirm-password", a.confirm)
 	challenged.Post("/confirm-password/codes", a.resend).Name("confirm-password.codes")
 }

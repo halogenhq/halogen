@@ -101,9 +101,15 @@ pub(super) fn user_command(project: &Project, user: &Model, krate: &Crate) -> Re
             }
         }
     }
+    let connection = match &user.connection {
+        Some(name) => format!("db::connection(\"{name}\")?"),
+        None => "db::default_connection()?".to_owned(),
+    };
     Ok(project.render(
         "user-command.rs.stub",
         &[
+            ("connection", &connection),
+            ("table", &user.table),
             ("uses", &uses.lines()),
             ("name_argument", &name_argument),
             ("verified_argument", &verified_argument),

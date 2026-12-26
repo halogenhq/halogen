@@ -1092,6 +1092,10 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
+    /// Refuses `user` whom the policy's `create` doesn't let create a record, with the status and the message of the
+    /// policy's denial.
+    fn authorize_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, ()>;
+
     /// Whether the resource creates records, on a page or in its list's modal. One that leaves that out
     /// with `without_create_page` answers a create with a `404`.
     fn creates_records(&self) -> bool {

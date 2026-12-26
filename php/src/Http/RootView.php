@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Appearance\BrandIcon;
 use Halogen\PanelDefinition;
 use Halogen\Theme;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ final readonly class RootView
             'hasModulesToCome' => $this->modules->hasOnDemand(),
             'presets' => array_map(fn (Theme $theme): string => PublicFile::versionedUrl("/vendor/{$theme->id}/".Theme::STYLESHEET, "{$theme->directory}/".Theme::STYLESHEET), array_values($look->presets)),
             'look' => $look,
+            'favicon' => $look->favicon ?? BrandIcon::url($this->panel->brand()),
             'css' => $look->css(),
             'manifest' => $look->hasManifest ? route("halogen.{$this->panel->id}.manifest", absolute: false) : null,
             // The app draws no page before it has its messages.

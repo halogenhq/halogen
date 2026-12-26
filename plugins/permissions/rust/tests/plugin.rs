@@ -186,19 +186,19 @@ fn configure<U: PanelUser>(panel: Panel<U>) -> ApplicationBuilder {
     on_database(panel, "")
 }
 
-/// The application of `panel` with Spatie's teams, whose migration gives the tables team columns. On a database server
-/// its tests take copies of a database of their own, since `refresh_database` reuses a copy across the tests of one
-/// database, and a copy with team columns fails a test without teams, and the other way round.
+/// The application of `panel` with Spatie's teams, whose migration gives the tables team columns. Its tests take copies
+/// of a database of their own, since `refresh_database` reuses a copy across the tests of one database, and a copy with
+/// team columns fails a test without teams, and the other way round.
 fn configure_with_teams(panel: Panel<Member>) -> ApplicationBuilder {
     on_database(panel, "_teams").with_env("PERMISSION_TEAMS", "true")
 }
 
 /// The application of `panel` on SQLite in memory, or on the database that `DATABASE_URL` names, with `suffix` after
-/// a server database's name.
+/// its name.
 fn on_database<U: PanelUser>(panel: Panel<U>, suffix: &str) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
-        Ok(url) if url.starts_with("sqlite") => app.with_env("DATABASE_URL", url),
+        Ok(url) if url.contains(":memory:") => app,
         Ok(url) => {
             let (database, options) = url
                 .split_once('?')

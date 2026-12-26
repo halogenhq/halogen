@@ -11,7 +11,13 @@
         describedBy,
         children,
         ...props
-    }: { path: string; item: NavLink; describedBy?: string; children?: Snippet; [prop: string]: unknown } = $props();
+    }: {
+        path: string;
+        item: Pick<NavLink, 'url' | 'newTab' | 'active'>;
+        describedBy?: string;
+        children?: Snippet;
+        [prop: string]: unknown;
+    } = $props();
     const bound = $derived({
         ...props,
         href: item.url,

@@ -99,7 +99,14 @@ export function TriggerContent({
 }) {
     const text =
         view === 'iconButton' ? null : (
-            <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>{label}</span>
+            <span
+                className={cn(
+                    view === 'button' && 'truncate',
+                    style.labeledFrom && icon && LABELED_FROM[style.labeledFrom],
+                )}
+            >
+                {label}
+            </span>
         );
     return (
         <>

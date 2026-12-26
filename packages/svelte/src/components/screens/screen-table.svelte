@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-    import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+    import { listUrl as listAddress, recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
     import type { ListParams } from '@halogenhq/core/table';
     import { Link } from '@inertiajs/svelte';
     import { Button } from '@/components/patterns/button';
@@ -64,9 +64,10 @@
         withoutToolbar: inAnswer,
         isOnCard: inAnswer,
         isNarrow: inAnswer && isNarrow,
+        rows: 'page',
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => NO_RUNNER,
-        url: base,
+        url: listAddress(panel.current.path, resource),
         runner: NO_RUNNER,
         source,
         // An answer's parts sit under its screen's title, as the other parts' headings do.
@@ -88,6 +89,7 @@
         {resource}
         records={data.records}
         can={data.can}
+        recordUrls={data.recordUrls}
         query={data.query}
         summaries={data.summaries}
         {embedded}

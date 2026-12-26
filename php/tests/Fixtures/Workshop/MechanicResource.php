@@ -20,7 +20,21 @@ final class MechanicResource extends Resource
     /** @var (Closure(Columns<Mechanic>): Table)|null */
     public static ?Closure $table = null;
 
+    public static bool $isInModals = false;
+
+    public static bool $isEdited = true;
+
     protected string $model = Mechanic::class;
+
+    public function isSimple(): bool
+    {
+        return self::$isInModals;
+    }
+
+    public function hasEditPage(): bool
+    {
+        return self::$isEdited;
+    }
 
     public function recordTitle(Columns $mechanic): Column
     {

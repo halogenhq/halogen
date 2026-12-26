@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
@@ -12,9 +13,12 @@ use Halogen\Eloquent\Trash;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Resource;
 use Halogen\Schema\SearchMode;
+use Halogen\Table\Column;
+use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -56,14 +60,22 @@ final readonly class ListSearch
      * @param  Builder<Model>  $query
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
      * @param  array<string>  $words
+     * @param  list<string>  $inTrigrams  The model's columns that have a trigram index.
      * @return Builder<Model>
      */
-    public static function within(Resource $resource, Builder $query, array $columns, array $words, bool $byTrigrams = false): Builder
+    public static function within(Resource $resource, Builder $query, array $columns, array $words, array $inTrigrams = []): Builder
     {
+        // An index of each table finds the word, and no index an or across the tables.
+        $isAcrossTables = $inTrigrams !== [] && array_any($columns, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn) && Dialect::hasTrigrams($query->getModel());
         foreach ($words as $word) {
-            $query->where(function (Builder $query) use ($resource, $columns, $word, $byTrigrams): void {
+            if ($isAcrossTables) {
+                self::keepAny($query, self::ways($resource, $columns, $word, $inTrigrams));
+
+                continue;
+            }
+            $query->where(function (Builder $query) use ($resource, $columns, $word, $inTrigrams): void {
                 foreach ($columns as $column) {
-                    self::orContains($resource, $query, $column, $word, $byTrigrams);
+                    self::orContains($resource, $query, $column, $word, $inTrigrams);
                 }
             });
         }
@@ -82,6 +94,18 @@ final readonly class ListSearch
         $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ! $column->isExact && ! str_contains($column->name(), '->') && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
 
         return array_values(array_unique(array_map(fn (ModelColumn|RelatedColumn $column): string => $column->name(), $texts)));
+    }
+
+    /**
+     * The model's columns that a table in trigram mode searches, each through an index of its own.
+     *
+     * @return list<string>
+     */
+    public static function inTrigrams(Table $table): array
+    {
+        return $table->searchMode === SearchMode::Trigram
+            ? self::indexed(array_merge($table->searchable, ...array_map(fn (Column $column): array => $column->searchColumns(), $table->columns)))
+            : [];
     }
 
     /**
@@ -127,14 +151,16 @@ final readonly class ListSearch
         $others = array_values(array_filter($this->searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn || ! in_array($column->name(), $index, true)));
         $declared = $this->table->declared;
         [$found, $unindexed] = Dialect::fullTextWords($this->query, $words);
+        $inIndex = fn (array $words): Closure => function (Builder $query) use ($index, $declared, $words): void {
+            /** @var list<string> $words */
+            Dialect::whereFullText($query, $index, $words, $declared->searchLanguage, $declared->searchVector?->name());
+        };
         // The index alone finds all the words at once. Beside other columns, each word may be in either.
-        foreach ($others === [] ? array_filter([$found]) : array_map(fn (string $word): array => [$word], $found) as $group) {
-            $this->query->where(function (Builder $query) use ($index, $declared, $group, $others, $found): void {
-                Dialect::whereFullText($query, $index, $group, $declared->searchLanguage, $declared->searchVector?->name(), $others === [] ? [] : $found);
-                foreach ($others as $column) {
-                    self::orContains($this->resource, $query, $column, $group[0]);
-                }
-            });
+        if ($others === [] && $found !== []) {
+            $this->query->where($inIndex($found));
+        }
+        foreach ($others === [] ? [] : Dialect::withoutStopWords($this->query, $found, $declared->searchLanguage) as $word) {
+            self::keepAny($this->query, [$inIndex([$word]), ...self::ways($this->resource, $others, $word)]);
         }
         $this->contains($unindexed, $this->searched);
     }
@@ -145,7 +171,57 @@ final readonly class ListSearch
      */
     private function contains(array $words, array $columns): void
     {
-        self::within($this->resource, $this->query, $columns, $words, $this->table->searchMode === SearchMode::Trigram);
+        self::within($this->resource, $this->query, $columns, $words, $this->table->searchMode === SearchMode::Trigram ? self::inTrigrams($this->table->declared) : []);
+    }
+
+    /**
+     * The ways that a record has the word: in a column of its own, or in one of a related record.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  list<string>  $inTrigrams
+     * @return list<Closure(Builder<Model>): void>
+     */
+    private static function ways(Resource $resource, array $columns, string $word, array $inTrigrams = []): array
+    {
+        // No index finds a part of an integer, and no integer holds a letter.
+        $mayBeInteger = preg_match('/^[\d-]+$/D', $word) === 1;
+        $own = array_values(array_filter($columns, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ($mayBeInteger || ! in_array($column->cast(), ['int', 'integer'], true))));
+        $related = array_values(array_filter($columns, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn));
+
+        return array_map(fn (array $columns): Closure => function (Builder $query) use ($resource, $columns, $word, $inTrigrams): void {
+            foreach ($columns as $column) {
+                self::orContains($resource, $query, $column, $word, $inTrigrams);
+            }
+        }, array_values(array_filter([$own, ...array_map(fn (ModelColumn|RelatedColumn $column): array => [$column], $related)])));
+    }
+
+    /**
+     * Keeps the records that one of the ways finds. No engine reads an index for each side of an or, where each query of a
+     * union reads its own. The union is a table of the subquery, since MySQL joins the keys of a single select alone.
+     *
+     * @param  Builder<Model>  $query
+     * @param  list<Closure(Builder<Model>): void>  $ways
+     */
+    private static function keepAny(Builder $query, array $ways): void
+    {
+        if (count($ways) < 2) {
+            $ways === [] ? $query->whereRaw('1 = 0') : $query->where($ways[0]);
+
+            return;
+        }
+        $model = $query->getModel();
+        $found = array_map(function (Closure $way) use ($model): Query {
+            $keys = $model->newModelQuery()->select("{$model->getQualifiedKeyName()} as halogen_key");
+            $way($keys);
+
+            return $keys->toBase();
+        }, $ways);
+        $union = array_shift($found);
+        foreach ($found as $keys) {
+            $union->union($keys);
+        }
+        $query->whereIn($model->getQualifiedKeyName(), $model->getConnection()->query()->fromSub($union, 'halogen_found')->select('halogen_found.halogen_key'));
     }
 
     /** @return list<string> */
@@ -158,11 +234,12 @@ final readonly class ListSearch
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<Model>  $query
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
+     * @param  list<string>  $inTrigrams
      */
-    private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $word, bool $byTrigrams = false): void
+    private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $word, array $inTrigrams = []): void
     {
         if (! $column instanceof RelatedColumn) {
-            $column->isExact ? Dialect::whereContainsExactly($query, $column->name(), $word, 'or') : Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: $byTrigrams && self::indexed([$column]) !== []);
+            $column->isExact ? Dialect::whereContainsExactly($query, $column->name(), $word, 'or') : Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: in_array($column->name(), $inTrigrams, true));
 
             return;
         }

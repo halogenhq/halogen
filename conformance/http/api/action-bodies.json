@@ -12,7 +12,7 @@
                 }
             },
             "response": {
-                "status": 302
+                "status": 201
             }
         },
         {

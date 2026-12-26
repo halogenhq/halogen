@@ -146,21 +146,42 @@ final class Dialect
      * @param  list<string>  $columns  Those of the index, in its order.
      * @param  list<string>  $words  Those that the index finds.
      * @param  string|null  $vector  The column that keeps PostgreSQL's `tsvector` of the others.
-     * @param  list<string>  $beside  All the words of a search that looks for each on its own. One that PostgreSQL leaves out keeps every row, unless it leaves out all.
      */
-    public static function whereFullText(Builder $query, array $columns, array $words, ?string $language, ?string $vector, array $beside = []): void
+    public static function whereFullText(Builder $query, array $columns, array $words, ?string $language, ?string $vector): void
     {
         [$document, $search, $terms] = self::fullText($query, $columns, $words, $language, $vector);
-        if (self::engine($query) !== 'pgsql') {
-            $query->whereRaw(new Sql("{$document} {$search}"), [$terms]);
+        $query->whereRaw(new Sql($document.(self::engine($query) === 'pgsql' ? ' @@ ' : ' ').$search), [$terms]);
+    }
 
-            return;
+    /**
+     * The words but those that PostgreSQL's language leaves out of its index, or all where it leaves out each.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    public static function withoutStopWords(Builder $query, array $words, ?string $language): array
+    {
+        if (count($words) < 2 || self::engine($query) !== 'pgsql') {
+            return $words;
         }
-        $query->whereRaw(new Sql("{$document} @@ {$search}"), [$terms]);
-        if ($beside !== []) {
-            [, , $all] = self::fullText($query, $columns, $beside, $language, $vector);
-            $query->whereRaw(new Sql("numnode({$search}) = 0 and numnode({$search}) > 0"), [$terms, $all], 'or');
+        $language ??= 'english';
+        $nodes = $query->getModel()->getConnection()->query();
+        foreach ($words as $at => $word) {
+            $nodes->addSelect(new Sql("numnode(websearch_to_tsquery('{$language}', ?)) as word_{$at}"))->addBinding('"'.$word.'"', 'select');
         }
+        $counts = (array) $nodes->first();
+        $kept = array_values(array_filter($words, fn (int $at): bool => (int) (is_numeric($counts["word_{$at}"] ?? null) ? $counts["word_{$at}"] : 0) > 0, ARRAY_FILTER_USE_KEY));
+
+        return $kept === [] ? $words : $kept;
+    }
+
+    /** Whether an index of trigrams finds a part of a text. */
+    public static function hasTrigrams(Model $model): bool
+    {
+        return self::engine($model->newQuery()) === 'pgsql';
     }
 
     /**
@@ -273,6 +294,20 @@ final class Dialect
         } else {
             self::orderByValue($query, $sql, $direction);
         }
+    }
+
+    /**
+     * The value of a column as text, such as a key to find in a column that keeps the keys of any model.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function text(Builder $query, string $column): Sql
+    {
+        $sql = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+
+        return new Sql(in_array(self::engine($query), ['mysql', 'mariadb'], true) ? "cast({$sql} as char)" : "cast({$sql} as text)");
     }
 
     /**
@@ -391,6 +426,12 @@ final class Dialect
         }
     }
 
+    /** Whether `orderBy()` orders the rows without a value apart from the others, which an index holds as an expression. */
+    public static function placesNulls(Model $model, string $column, SortDirection $direction): bool
+    {
+        return TableColumns::takesNull($model, $column) && self::putsNullsFirst($model->newQuery(), $direction);
+    }
+
     private static function escaped(string $term): string
     {
         return strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']);
@@ -413,7 +454,7 @@ final class Dialect
      *
      * @param  Builder<TModel>  $query
      */
-    private static function engine(Builder $query): string
+    public static function engine(Builder $query): string
     {
         $connection = $query->getModel()->getConnection();
 

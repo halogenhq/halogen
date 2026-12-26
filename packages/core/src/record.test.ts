@@ -106,9 +106,16 @@ describe('rowTarget', () => {
         });
     });
 
-    it("leads nowhere from an embedded table's rows or a table whose rows do something else", () => {
-        expect(target({ can: { '7': ['update'] }, embedded: true })).toBeNull();
+    it('leads nowhere from a table whose rows do something else, but in a widget of it', () => {
+        const can = { '7': ['update' as const] };
         const selecting = { ...resource, table: { recordClick: 'select' } } as Resource;
-        expect(target({ resource: selecting, can: { '7': ['update'] } })).toBeNull();
+        expect(target({ resource: selecting, can })).toBeNull();
+        expect(target({ resource: selecting, can, embedded: 'page' })?.url).toBe('/admin/posts/7/edit');
+    });
+
+    it("leads from a relation manager's rows where the table's record URL says alone", () => {
+        const can = { '7': ['update' as const] };
+        expect(target({ can, embedded: 'action' })).toBeNull();
+        expect(target({ can, embedded: 'action', recordUrls: { '7': '/blog/hello' } })?.url).toBe('/blog/hello');
     });
 });

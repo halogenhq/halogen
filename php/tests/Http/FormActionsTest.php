@@ -38,6 +38,7 @@ it('asks for the password before an action that requires it', function () {
     $body = ['action' => 'update', 'key' => $post->id, 'state' => ['fee' => '79.6']];
     actingAs(user('admin'));
 
+    expect(get("/desk/dossiers/{$post->id}/edit")->assertOk()->inertiaProps('resource.form.components.1.suffixActions.0.requiresPasswordConfirmation'))->toBeTrue();
     from("http://localhost/desk/dossiers/{$post->id}/edit")->postJson($url, $body)->assertStatus(423);
     post('/desk/confirm-password', ['password' => 'secret-password'])->assertRedirect("http://localhost/desk/dossiers/{$post->id}/edit");
     postJson($url, $body)->assertOk()->assertJsonPath('state.fee', '80.00');

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use BackedEnum;
+use Halogen\Ai\ServerAddress;
 use Halogen\Http\Answers;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
@@ -51,6 +52,11 @@ final class UserMakeCommand extends Command
         if ($user === null) {
             return self::FAILURE;
         }
+        if (! $user->getConnection()->getSchemaBuilder()->hasTable($user->getTable())) {
+            $this->components->error("The database has no [{$user->getTable()}] table. Run [php artisan migrate] first.");
+
+            return self::FAILURE;
+        }
         // Another guard's panel takes other users.
         $panels = array_filter($panels, fn (PanelDefinition $panel): bool => $this->user($panel)?->getTable() === $user->getTable());
 
@@ -59,15 +65,18 @@ final class UserMakeCommand extends Command
             return self::FAILURE;
         }
         try {
-            $user->getConnection()->transaction(function () use ($user, $values, $panels, $answers): void {
+            $panel = $user->getConnection()->transaction(function () use ($user, $values, $panels, $answers): ?PanelDefinition {
                 $user->forceFill($values)->saveOrFail();
                 // The ability may read a default that only the database knows.
                 $user->refresh();
-                $isIn = $user instanceof Authenticatable
-                    && array_any($panels, fn (PanelDefinition $panel): bool => (new PanelAccess($panel, $answers))->admits($user));
-                if (! $isIn && ! $this->option('force')) {
+                $panel = $user instanceof Authenticatable
+                    ? array_find($panels, fn (PanelDefinition $panel): bool => (new PanelAccess($panel, $answers))->admits($user))
+                    : null;
+                if ($panel === null && ! $this->option('force')) {
                     throw new UserRefused;
                 }
+
+                return $panel;
             });
         } catch (UserRefused) {
             $this->components->error('No panel lets this user in, so none was created. The ability that a panel\'s accessFor() names decides. Give the columns that it reads with --set, such as --set=role=admin, or create the user anyway with --force.');
@@ -75,6 +84,10 @@ final class UserMakeCommand extends Command
             return self::FAILURE;
         }
         $this->components->info("User [{$this->text($values['email'])}] created.");
+        if ($panel !== null) {
+            $this->line('  Log in at '.ServerAddress::opened($panel->path, $panel->serving->domain));
+            $this->newLine();
+        }
 
         return self::SUCCESS;
     }

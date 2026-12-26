@@ -1,0 +1,3 @@
+kind: Fixed
+body: '"Send a new code" on the confirm page and on the login''s second step sends a code again. Its request left out the provider, and the server refused it.'
+time: 2026-12-26T17:14:00.000000+07:00

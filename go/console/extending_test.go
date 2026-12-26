@@ -54,7 +54,10 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	client.Command("make:halogen-component NextMeetup --widget --element").AssertSuccessful().
 		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, \"/halogen/elements.js\").Components(\"NextMeetup\"))`")
 	assertHolds(t, read(t, base, "admin/next_meetup.go"), `func (NextMeetupProps) Component() string { return "NextMeetup" }`)
-	assertHolds(t, read(t, base, "public/halogen/components/next-meetup.js"), "customElements.define('app-next-meetup', NextMeetup);", "import('../../../resources/js/halogen/next-meetup.schema')")
+	assertHolds(t, read(t, base, "public/halogen/components/next-meetup.js"), "customElements.define('app-next-meetup', NextMeetup);", "import('../../../resources/js/halogen/next-meetup.schema')", "text.textContent = 'Next Meetup';")
+	if source := read(t, base, "public/halogen/components/next-meetup.js"); strings.Contains(source, "{{") {
+		t.Errorf("the component keeps a placeholder:\n%s", source)
+	}
 	client.Command("make:halogen-component DeadlineBanner --hook --element").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/deadline_banner.go"), "func DeadlineBanner(hook schema.RenderHook) *halogen.RenderHook[models.User] {")
 	assertHolds(t, read(t, base, "public/halogen/elements.js"),
@@ -391,28 +394,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 // A renamed call of the model package may keep its text valid and stop compiling in the host.
 func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 	client, base := application(t)
-	write := func(path, source string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(base, path), []byte(source), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	requireHalogen(t, base, "app")
-	write("models/user.go", `package models
-
-import "strconv"
-
-type User struct {
-	ID int64
-}
-
-func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
-func (User) AuthPassword() string      { return "" }
-func (User) AuthRememberToken() string { return "" }
-`)
+	write := hostOf(t, base)
 	write("models/team.go", `package models
 
 type Team struct {
@@ -443,6 +425,67 @@ func UpdateTeam(*models.Team) auth.Ability[models.User] {
 
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful()
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
+
+	compiles(t, base)
+}
+
+// hostOf makes a module of base with the users' model, and returns what writes another file of it.
+func hostOf(t *testing.T, base string) func(path, source string) {
+	t.Helper()
+	write := func(path, source string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, path), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	requireHalogen(t, base, "app")
+	write("models/user.go", `package models
+
+import "strconv"
+
+type User struct {
+	ID int64
+}
+
+func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
+func (User) AuthPassword() string      { return "" }
+func (User) AuthRememberToken() string { return "" }
+`)
+
+	return write
+}
+
+func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
+	client, base := application(t)
+	write := hostOf(t, base)
+	write("models/tag.go", "package models\n\ntype TagID uint64\n\ntype Tag struct {\n\tID TagID\n\tTitle string\n}\n")
+	write("policies/tag.go", "package policies\n\nimport \"app/models\"\n\nfunc IsPinned(tag *models.Tag) bool { return tag.ID == 1 }\n")
+	write("models/experiment.go", "package models\n\ntype ABTest struct {\n\tID uint64\n}\n\ntype PostMeta struct {\n\tID uint64\n}\n\ntype Post_Meta struct {\n\tID uint64\n}\n")
+	write("models/blog_post.go", "package models\n\nimport \"time\"\n\ntype BlogPost struct {\n\tID uint64\n\tTitle string\n\tCreatedAt time.Time\n}\n")
+
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
+		AssertErrorOutputContains("`UpdateBlogPost` lets nobody in yet: write its rule.")
+	assertHolds(t, read(t, base, "policies/blog_post.go"), `return auth.Deny("Nobody may change blog posts yet.")`)
+	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk --input").AssertSuccessful().
+		AssertErrorOutputMissing("policies/")
+	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful()
+	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
+		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` let every panel user in")
+	client.Command("make:halogen-resource Tag").AssertSuccessful().
+		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
+	client.Command("make:halogen-resource ABTest").AssertSuccessful().
+		AssertErrorOutputContains("Policy written to `policies/ab_test_policy.go`.")
+	client.Command("make:halogen-dashboard Home --home").AssertSuccessful()
+	client.Command("make:halogen-dashboard Reports").AssertSuccessful()
+	for _, widget := range []string{"Figures", "Counted --model BlogPost --model Tag --model PostMeta --model Post_Meta", "Trend --chart", "Latest --table --model BlogPost", "NewestTags --table --model Tag"} {
+		client.Command("make:halogen-widget " + widget).AssertSuccessful()
+	}
+	client.Command("make:halogen-widget PostsPerDay --chart --model BlogPost").AssertSuccessful()
+	client.Command("make:halogen-widget Both --chart --model BlogPost --model Tag").AssertFailed()
 
 	compiles(t, base)
 }

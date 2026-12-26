@@ -4,30 +4,24 @@
 package admin
 
 import (
-	"context"
-
-	"go.laravel.com/auth"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
 	"shop/docs/getting-started/tutorial/quickstart/models"
+	"shop/docs/getting-started/tutorial/quickstart/policies"
 )
 
 // Products is the product resource: the list that searches and sorts them,
 // and the form that writes them.
 func Products() *Resource[models.Product] {
-	everyone := func(context.Context, *models.User) error { return nil }
-	each := func(*models.Product) auth.Ability[models.User] { return everyone }
-
 	return panels.NewResource[models.Product]().
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Policy(Policy[models.Product]{
-			ViewAny: func() auth.Ability[models.User] { return everyone },
-			Create:  func() auth.Ability[models.User] { return everyone },
-			Update:  each,
-			Delete:  deleteProduct,
+			ViewAny: policies.ViewAnyProduct,
+			Create:  policies.CreateProduct,
+			Update:  policies.UpdateProduct,
+			Delete:  policies.DeleteProduct,
 		}).
 		Form(productForm).
 		Table(productTable)
@@ -57,21 +51,6 @@ func productTable(p *models.Product) *table.Table {
 }
 
 //#endregion getting-started/quickstart/table
-
-//#region getting-started/quickstart/policy
-
-// deleteProduct lets the team delete a product once it has sold out.
-func deleteProduct(product *models.Product) auth.Ability[models.User] {
-	return func(context.Context, *models.User) error {
-		if product.Stock == 0 {
-			return nil
-		}
-
-		return auth.Deny("Sell out a product before you delete it.")
-	}
-}
-
-//#endregion getting-started/quickstart/policy
 
 // The panel's package declares these in panel.go, as halogen:install writes it.
 var panels = halogen.For[models.User]()

@@ -14,7 +14,7 @@ filament: getGloballySearchableAttributes
 
 Global search finds a record from any page of the panel. Your team opens the [command palette](../panels/command-palette.md) with `Cmd+K` or `Ctrl+K`, types part of a customer's name and opens the customer. The results are grouped by resource.
 
-A resource only appears there once you choose the columns to search, using :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
+If `make:halogen-resource` finds a text column that names the records, the resource it writes searches that column. For any other resource, choose the columns to search, using :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 

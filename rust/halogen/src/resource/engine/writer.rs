@@ -42,6 +42,7 @@ pub trait Writer: Send + Sync {
         form: &'a FormSpec,
         record: Option<&'a Map<String, Value>>,
         except: Option<&'a str>,
+        operation: Operation,
     ) -> BoxFuture<'a, ()>;
 
     /// Stops a Precognition request once `input` is valid, as [`FormInput::stop_precognition`] does.
@@ -136,8 +137,9 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
         form: &'a FormSpec,
         record: Option<&'a Map<String, Value>>,
         except: Option<&'a str>,
+        operation: Operation,
     ) -> BoxFuture<'a, ()> {
-        Box::pin(input.check_relationships(form, self.user, self.related, record, except))
+        Box::pin(input.check_relationships(form, self.user, self.related, record, except, operation))
     }
 
     fn stop_precognition<'a>(

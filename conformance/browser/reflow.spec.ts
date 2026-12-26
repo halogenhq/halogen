@@ -47,23 +47,18 @@ const SHARED = [
     ...['/subscribers', '/subscribers/create', '/subscribers/{record}/edit'],
     ...['/issues', '/issues/create', '/issues/{record}/edit'],
     ...['/screens', '/screens/{record}'],
-    ...(forge.hasPlugins ? ['/topics', '/media-library', '/operations'] : []),
+    ...['/topics', '/media-library', '/operations'],
 ];
+const has = (page: string) => !forge.missingPages.includes(page);
 const PAGES = {
     admin: [
         ...SHARED,
         ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
         ...['/website/settings', '/website/redirects', '/website/check-link'],
-        ...(forge.hasPlugins
-            ? [
-                  ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
-                  ...['queues', 'failed-jobs', 'batches', 'workflow-runs', 'schedule'].map(
-                      (page) => `/operations/${page}`,
-                  ),
-              ]
-            : []),
-    ],
-    editor: [...SHARED, '/staff/{record}'],
+        ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
+        ...['queues', 'failed-jobs', 'batches', 'workflow-runs', 'schedule'].map((page) => `/operations/${page}`),
+    ].filter(has),
+    editor: [...SHARED, '/staff/{record}'].filter(has),
 };
 /** Reports every page and width that breaks, rather than the first. */
 const soft = expect.configure({ soft: true, timeout: 2_000 });
@@ -519,9 +514,10 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
-    const rows = [['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview']];
-    if (forge.hasPlugins) rows.push(['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule']);
-    for (const [start, tab, end] of rows) {
+    for (const [start, tab, end] of [
+        ['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview'],
+        ['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule'],
+    ]) {
         await page.goto(start);
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
         await row.getByRole('tab', { name: tab }).tap();

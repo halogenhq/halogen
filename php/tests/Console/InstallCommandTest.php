@@ -5,11 +5,16 @@ declare(strict_types=1);
 use App\Models\User;
 use Halogen\Panel;
 use Halogen\Panels;
+use Halogen\React\React;
+use Halogen\Svelte\Svelte;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\MigratedTables;
+use Halogen\Vue\Vue;
 use Illuminate\Support\Composer;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Mockery\MockInterface;
 
@@ -22,8 +27,11 @@ it('writes a panel that serves its login, and that every user enters in developm
     /** @var ScratchTestCase $this */
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
         ->expectsOutputToContain('[app/Providers/AdminPanelProvider.php] created.')
-        ->expectsOutputToContain('Admin is at [/admin].')
-        ->expectsOutputToContain('open-admin')
+        ->expectsOutputToContain('Your panel is ready. Next:')
+        ->expectsOutputToContain('1. php artisan make:halogen-user')
+        ->expectsOutputToContain('2. php artisan serve')
+        ->expectsOutputToContain('Then open http://localhost:8000/admin')
+        ->doesntExpectOutputToContain('artisan migrate')
         ->assertSuccessful();
     expect(require base_path('bootstrap/providers.php'))->toBe(['App\Providers\AdminPanelProvider']);
 
@@ -39,7 +47,8 @@ it('writes a panel that serves its login, and that every user enters in developm
 });
 
 it('writes a second panel, with its test and the setting that analysis needs', function () {
-    ScratchTestCase::command('halogen:install', ['panel' => 'back-office', '--renderer' => '\\'.PlainRenderer::class])->assertSuccessful();
+    config(['app.url' => 'https://ann:secret@example.com/shop/?theme=dark']);
+    ScratchTestCase::command('halogen:install', ['panel' => 'back-office', '--renderer' => '\\'.PlainRenderer::class])->expectsOutputToContain('1. php artisan make:halogen-user --panel=back-office')->expectsOutputToContain('Then open https://example.com/shop/back-office')->assertSuccessful();
 
     expect(File::get(app_path('Providers/BackOfficePanelProvider.php')))
         ->toContain('class BackOfficePanelProvider extends PanelProvider', "Panel::make('back-office')", "->accessFor('open-back-office')")
@@ -172,7 +181,7 @@ it('goes on when Composer fails', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
         ->expectsConfirmation('Install Larastan, so that PHPStan checks the name and the type of each column?', 'yes')
         ->expectsOutputToContain('composer require --dev larastan/larastan')
-        ->expectsOutputToContain('Admin is at [/admin].')
+        ->expectsOutputToContain('Your panel is ready.')
         ->assertSuccessful();
 
     expect(File::exists(base_path('phpstan.neon')))->toBeFalse();
@@ -201,11 +210,35 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
     app()->detectEnvironment(fn (): string => 'testing');
 });
 
-it('asks for the renderer, and refuses what is none', function () {
-    ScratchTestCase::command('halogen:install')->expectsQuestion('Which class draws the panel?', PlainRenderer::class)->assertSuccessful();
-    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => Panels::class])->expectsOutputToContain('is no class that implements')->assertFailed();
-    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--no-interaction' => true])->expectsOutputToContain('with --renderer')->assertFailed();
+it('asks for the renderer by its name', function (string $id, string $name, string $class) {
+    ScratchTestCase::command('halogen:install')
+        ->expectsChoice('Which renderer draws the panel?', $id, ['react' => 'React', 'vue' => 'Vue', 'svelte' => 'Svelte'])
+        ->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => $id, '--no-interaction' => true])->assertSuccessful();
+
+    foreach (['Admin', 'Desk'] as $panel) {
+        expect(File::get(app_path("Providers/{$panel}PanelProvider.php")))->toContain("use {$class};", "->renderer({$name}::class)");
+    }
+})->with([
+    ['react', 'React', React::class],
+    ['vue', 'Vue', Vue::class],
+    ['svelte', 'Svelte', Svelte::class],
+]);
+
+it('refuses what is no renderer', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => Panels::class])->expectsOutputToContain('is no renderer: pass react, vue or svelte')->assertFailed();
+    ScratchTestCase::command('halogen:install', ['--no-interaction' => true])->expectsOutputToContain('with --renderer: react, vue or svelte')->assertFailed();
     ScratchTestCase::command('halogen:install', ['panel' => 'Back Office', '--renderer' => PlainRenderer::class])->expectsOutputToContain('kebab case')->assertFailed();
+});
+
+it('starts with the migrations where the users have no table, or where it wrote one', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('1. php artisan migrate')->assertSuccessful();
+    MigratedTables::$paths = [];
+    Schema::rename('users', 'former_users');
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class])
+        ->expectsOutputToContain('1. php artisan migrate')
+        ->expectsOutputToContain('2. php artisan make:halogen-user')
+        ->assertSuccessful();
 });
 
 it('writes from the application\'s own stubs', function () {

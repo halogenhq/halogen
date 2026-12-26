@@ -20,6 +20,7 @@ use Halogen\PanelDefinition;
 use Halogen\RelatedValues\Change as RelatedChange;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Support\JsonOrder;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
@@ -101,7 +102,7 @@ final readonly class ActivityRecorder
         foreach ($fields as $field) {
             $name = $field->name();
             [$old, $new] = [self::plain($before[$name] ?? null), self::plain($after[$name] ?? null)];
-            if ($old === $new || RecordForm::isCurrentPassword($field) || $field instanceof FileUpload) {
+            if (JsonOrder::same($old, $new) || RecordForm::isCurrentPassword($field) || $field instanceof FileUpload) {
                 continue;
             }
             $changes[] = $field->isWriteOnly() ? self::masked($name) : ['field' => $name, 'old' => $old, 'new' => $new];
@@ -206,7 +207,7 @@ final readonly class ActivityRecorder
             }
             $list = $lists[$name] ?? null;
             $change = ['field' => $name, 'old' => self::plain(self::withoutSecrets($list, $old[$name] ?? null)), 'new' => self::plain(self::withoutSecrets($list, $new[$name] ?? null))];
-            if ($change['old'] !== $change['new']) {
+            if (! JsonOrder::same($change['old'], $change['new'])) {
                 $changes[] = $change;
             }
         }

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'When a select creates an option in a modal, the modal labels the choices that its form starts with, in Rust and Go. The create page in Rust also labels a default that is the same for every user.'
+time: 2026-12-26T17:28:00.000000+07:00

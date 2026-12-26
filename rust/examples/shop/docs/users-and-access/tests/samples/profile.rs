@@ -65,7 +65,7 @@ mod test_requirement {
             .acting_as(&olivia)
             .json(json!({ "password": "password" }))
             .await
-            .assert_redirect_to("/admin");
+            .assert_status(201);
 
         assert_security_event::<PasswordConfirmed>(&events, |event| {
             event.actor == json!(olivia.id)

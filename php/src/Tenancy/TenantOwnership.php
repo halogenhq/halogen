@@ -8,6 +8,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use LogicException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class TenantOwnership
 {
     public function __construct(private CurrentTenant $current, private Container $container) {}
@@ -110,6 +112,30 @@ final readonly class TenantOwnership
             // One that declares nothing goes on in a panel with tenants, where `path()` refuses it.
             default => $panel->tenant !== null || $resource->namesTenant(),
         };
+    }
+
+    /**
+     * Whether no two tenants reach one of the resource's records. A store alone knows whose its records are.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function isOfOneTenant(Resource $resource): bool
+    {
+        $tenant = $this->current->get();
+        if ($tenant === null || ! $this->keepsToTenant($resource)) {
+            return false;
+        }
+        $record = new ($resource->model());
+        foreach (self::path($resource, $tenant::class, $this->container->make(PanelResources::class)->all()) as $name) {
+            $relation = $record->{$name}();
+            if ($relation instanceof BelongsToMany) {
+                return false;
+            }
+            /** @var BelongsTo<Model, Model> $relation */
+            $record = $relation->getRelated();
+        }
+
+        return true;
     }
 
     /**

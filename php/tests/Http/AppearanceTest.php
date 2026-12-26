@@ -49,6 +49,7 @@ it('paints the look of the panel into its first page', function () {
         '.custom-color-teal{--tone:var(--custom-teal);',
         '<link rel="stylesheet" href="http://localhost/vendor/soft/theme.css?id=',
     )
+        ->and(substr_count($html, '<link rel="icon"'))->toBe(1)
         ->and((int) strpos($html, 'vendor/halogen-plain/app.css'))->toBeLessThan((int) strpos($html, 'vendor/soft/theme.css'))
         ->and((int) strpos($html, 'vendor/soft/theme.css'))->toBeLessThan((int) strpos($html, '<style'))
         ->and($props)->toMatchArray([

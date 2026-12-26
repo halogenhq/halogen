@@ -134,7 +134,7 @@ export function Toolbar({
                 </DropdownMenu>
             </div>
             {primary && (
-                <div data-toolbar-primary="" className="flex flex-none">
+                <div data-toolbar-primary="" className="flex max-w-(--primary-width) flex-none *:max-w-full">
                     {primary}
                 </div>
             )}

@@ -702,6 +702,8 @@ struct Expected {
     #[serde(skip_serializing_if = "Option::is_none")]
     json: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     stream: Option<Value>,
     #[serde(rename = "resetLink", skip_serializing_if = "Option::is_none")]
     reset_link: Option<Value>,
@@ -792,6 +794,11 @@ impl Expected {
                 }
                 Err(_) => problems.push(format!("the body isn't JSON: {}", response.text())),
             }
+        }
+        if let Some(body) = &self.body
+            && response.text() != *body
+        {
+            problems.push(format!("the body is {:?}, not {body:?}", response.text()));
         }
         if let Some(want) = &self.stream {
             match read_stream(&response.text()) {

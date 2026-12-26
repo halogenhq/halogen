@@ -90,7 +90,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	assertHolds(t, read(t, base, "admin/authors.go"),
 		"Simple().",
 		"RecordTitleAttribute(func(p *models.Author) *string { return &p.Name }).",
-		"View:    each,",
+		"View:    policies.ViewAuthor,",
 		"form.NewTextInput(&p.Email).Email()",
 		"Required().Unique(),",
 		"RelationManagers(AuthorPosts())",

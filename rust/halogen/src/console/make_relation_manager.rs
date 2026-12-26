@@ -6,7 +6,7 @@ use laravel::str::Str;
 use super::edit::{self, RESOURCE_HOOKS};
 use super::make_resource::{Tables, read_tables};
 use super::model::{self, Crate};
-use super::project::{Edit, Flags, Note, PANEL, Project, report};
+use super::project::{Edit, Flags, Note, PanelModule, Project, report};
 use super::stub::resource::{RelationManager, relation_managers_method};
 
 /// Create a relation manager of a model's relation, under its resource's edit page.
@@ -29,7 +29,7 @@ pub(super) async fn make_relation_manager(
         .into_iter()
         .collect();
     let (tables, mut notes) = read_tables(&base, &related, None).await;
-    let made = make(&base, &owner, &relation, &flags, Some(&tables)).map(|made| {
+    let made = make(&base, &PanelModule::of(None), &owner, &relation, &flags, Some(&tables)).map(|made| {
         notes.extend(made);
         notes
     });
@@ -59,11 +59,12 @@ pub(crate) fn related_model(base: &Path, model: &str, relation: &str, path: Opti
     field.relation.as_ref()?.related.clone()
 }
 
-/// Writes `src/admin/relation_managers/<relation>.rs` for `model`'s `relation` under the project at
+/// Writes `relation_managers/<relation>.rs` of `panel` for `model`'s `relation` under the project at
 /// `base`, and adds it to the model's resource. `tables` holds the related model's table that
 /// [`read_tables`] read, which sizes and checks the generated fields.
 pub(crate) fn make(
     base: &Path,
+    panel: &PanelModule,
     model: &str,
     relation: &str,
     flags: &Flags,
@@ -97,7 +98,7 @@ pub(crate) fn make(
         .ok_or_else(|| format!("Can't tell the model that `{owner}::{relation}` relates to."))?;
 
     let manager = RelationManager::name(&relation);
-    let file = format!("src/admin/relation_managers/{relation}.rs");
+    let file = panel.file(&format!("relation_managers/{relation}.rs"));
     project.refuse_existing(&file, flags.force)?;
     let related = model::find(base, &krate, &related_name, None)?;
 
@@ -129,25 +130,26 @@ pub(crate) fn make(
     .render(&project);
     project.write(&file, &code)?;
     notes.push(Note::Done(format!("Created {file}.")));
-    register(&project, &owner, &relation, &manager, &mut notes)?;
+    register(&project, panel, &owner, &relation, &manager, &mut notes)?;
     Ok(notes)
 }
 
-/// Exports the manager from `src/admin/relation_managers/mod.rs`, and adds it to the owner's
+/// Exports the manager from `relation_managers/mod.rs` of `panel`, and adds it to the owner's
 /// resource's `relation_managers`, or says how to.
 fn register(
     project: &Project,
+    panel: &PanelModule,
     owner: &str,
     relation: &str,
     manager: &str,
     notes: &mut Vec<Note>,
 ) -> Result<(), String> {
-    project.export("src/admin/relation_managers/mod.rs", relation, &[manager], notes)?;
-    project.declare(PANEL, "relation_managers", notes)?;
+    project.export(&panel.file("relation_managers/mod.rs"), relation, &[manager], notes)?;
+    project.declare(&panel.file("mod.rs"), "relation_managers", notes)?;
 
     let resource = format!("{owner}Resource");
-    let file = format!("src/admin/resources/{}.rs", owner.plural().snake());
-    match project.edit(&file, |source| add_manager(project, source, &resource, manager))? {
+    let file = panel.file(&format!("resources/{}.rs", owner.plural().snake()));
+    match project.edit(&file, |source| add_manager(project, panel, source, &resource, manager))? {
         Edit::Written => notes.push(Note::Done(format!("Added {manager} to {resource} in {file}."))),
         Edit::Unchanged => {}
         Edit::Unplaced => notes.push(Note::Snippet(
@@ -160,7 +162,7 @@ fn register(
 
 /// Adds `manager` to the `fn relation_managers` of `resource`'s hooks, which it writes when they have
 /// none, with the imports it needs.
-fn add_manager(project: &Project, source: &str, resource: &str, manager: &str) -> Option<String> {
+fn add_manager(project: &Project, panel: &PanelModule, source: &str, resource: &str, manager: &str) -> Option<String> {
     let name = "relation_managers";
     let file = edit::parse(source)?;
     let hooks = edit::implementation(&file, RESOURCE_HOOKS, Some(resource))?;
@@ -180,7 +182,7 @@ fn add_manager(project: &Project, source: &str, resource: &str, manager: &str) -
     if edited == source {
         return Some(edited);
     }
-    edit::add_uses(&edited, "crate::admin::relation_managers", &[manager])
+    edit::add_uses(&edited, &panel.path("relation_managers"), &[manager])
 }
 
 #[cfg(test)]
@@ -225,7 +227,15 @@ mod tests {
     fn generates_and_registers_a_manager_of_a_has_many_relation() {
         let project = blog();
 
-        let notes = make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
+        let notes = make(
+            &project.0,
+            &PanelModule::of(None),
+            "User",
+            "posts",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let manager = project.read("src/admin/relation_managers/posts.rs");
         assert!(
@@ -258,7 +268,15 @@ mod tests {
         )));
 
         // Making it again leaves the resource as it is.
-        make(&project.0, "User", "posts", &Flags::forced(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "User",
+            "posts",
+            &Flags::forced(),
+            None,
+        )
+        .unwrap();
         let again = project.read("src/admin/resources/users.rs");
         assert_eq!(again.matches("PostsRelationManager>()").count(), 1);
     }
@@ -273,7 +291,15 @@ mod tests {
              RelationManagers<Self> {\n        managers.add::<OrdersRelationManager>()\n    }\n}\n",
         );
 
-        make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "User",
+            "posts",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let resource = project.read("src/admin/resources/users.rs");
         assert!(resource.contains(".add::<OrdersRelationManager>()"), "{resource}");
@@ -290,7 +316,15 @@ mod tests {
                       managers.add::<OrdersRelationManager>();\n        managers\n    }\n}\n";
         project.write("src/admin/resources/users.rs", source);
 
-        let notes = make(&project.0, "User", "posts", &Flags::default(), None).unwrap();
+        let notes = make(
+            &project.0,
+            &PanelModule::of(None),
+            "User",
+            "posts",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         assert_eq!(project.read("src/admin/resources/users.rs"), source);
         assert!(
@@ -308,7 +342,15 @@ mod tests {
     fn a_belongs_to_many_manager_attaches_and_detaches() {
         let project = blog();
 
-        make(&project.0, "Post", "tags", &Flags::default(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "Post",
+            "tags",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let manager = project.read("src/admin/relation_managers/tags.rs");
         assert!(
@@ -355,7 +397,15 @@ mod tests {
     fn a_morph_many_manager_leaves_the_morphs_type_and_key_to_the_relation() {
         let project = newsletter();
 
-        make(&project.0, "Post", "issues", &Flags::default(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "Post",
+            "issues",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let manager = project.read("src/admin/relation_managers/issues.rs");
         assert!(
@@ -379,7 +429,15 @@ mod tests {
     fn a_has_many_through_manager_keeps_the_header_that_creates_nothing() {
         let project = newsletter();
 
-        make(&project.0, "User", "issues", &Flags::default(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "User",
+            "issues",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let manager = project.read("src/admin/relation_managers/issues.rs");
         assert!(manager.contains("relationship = User::issues"), "{manager}");
@@ -390,7 +448,15 @@ mod tests {
     fn a_morph_to_many_manager_attaches_and_detaches() {
         let project = newsletter();
 
-        make(&project.0, "Post", "labels", &Flags::default(), None).unwrap();
+        make(
+            &project.0,
+            &PanelModule::of(None),
+            "Post",
+            "labels",
+            &Flags::default(),
+            None,
+        )
+        .unwrap();
 
         let manager = project.read("src/admin/relation_managers/labels.rs");
         assert!(
@@ -411,17 +477,41 @@ mod tests {
     fn a_field_that_isnt_a_managed_relation_is_an_error() {
         let project = blog();
         assert_eq!(
-            make(&project.0, "User", "name", &Flags::default(), None).unwrap_err(),
+            make(
+                &project.0,
+                &PanelModule::of(None),
+                "User",
+                "name",
+                &Flags::default(),
+                None
+            )
+            .unwrap_err(),
             "`User::name` isn't a `#[has_many]`, `#[has_one]`, `#[has_many_through]`, `#[morph_many]`, \
              `#[belongs_to_many]`, `#[morph_to_many]` or `#[morphed_by_many]` relation."
         );
         assert_eq!(
-            make(&project.0, "User", "comments", &Flags::default(), None).unwrap_err(),
+            make(
+                &project.0,
+                &PanelModule::of(None),
+                "User",
+                "comments",
+                &Flags::default(),
+                None
+            )
+            .unwrap_err(),
             "`User` has no field `comments`."
         );
         project.write("src/admin/relation_managers/posts.rs", "// mine\n");
         assert_eq!(
-            make(&project.0, "User", "posts", &Flags::default(), None).unwrap_err(),
+            make(
+                &project.0,
+                &PanelModule::of(None),
+                "User",
+                "posts",
+                &Flags::default(),
+                None
+            )
+            .unwrap_err(),
             "src/admin/relation_managers/posts.rs already exists. Pass --force to overwrite it."
         );
     }

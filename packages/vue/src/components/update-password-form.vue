@@ -53,9 +53,7 @@ const t = useTranslator();
                 </Field>
             </FieldGroup>
             <template #footer>
-                <SubmitButton variant="outline" :pending="processing">
-                    {{ t('auth.profile.password.action') }}
-                </SubmitButton>
+                <SubmitButton :pending="processing">{{ t('auth.profile.password.action') }}</SubmitButton>
             </template>
         </Section>
     </Form>

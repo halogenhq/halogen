@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SavedScreen, ScreenPartData, ScreenView as View, TableWidgetData } from '@halogenhq/core';
+import type { SavedScreen, ScreenPartData, ScreenView as View, SelectOption, TableWidgetData } from '@halogenhq/core';
 import { http, router } from '@inertiajs/svelte';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { tick, type Snippet } from 'svelte';
@@ -72,13 +72,28 @@ function featured(params: Record<string, unknown>): TableWidgetData {
     return data;
 }
 
-const answers: Record<string, (params: Record<string, unknown>) => ScreenPartData> = {
+// The same posts under a lens, whose filter the resource's own list may lack.
+function lens(params: Record<string, unknown>): TableWidgetData {
+    const data = table(params);
+    data.resource.lens = 'stale';
+    const relationship = { titleAttribute: 'name' };
+    data.resource.table.filters = [
+        { component: 'SelectFilter', name: 'author', label: 'Author', options: {}, relationship, searchable: true },
+    ];
+    data.resource.table.filtersLayout = 'dropdown';
+    data.query.filters = { author: '8' };
+    return data;
+}
+
+const answers: Record<string, (params: Record<string, unknown>) => ScreenPartData | SelectOption[]> = {
     '/admin/screens/s1/0': () => ({
         type: 'stats',
         stats: { stats: [{ label: 'Waiting for a reviewer', value: 4 }] },
     }),
     '/admin/screens/s1/2': (params) => ({ type: 'table', table: table(params) }),
     '/admin/screens/s1/4': (params) => ({ type: 'table', table: featured(params) }),
+    '/admin/screens/s1/5': (params) => ({ type: 'table', table: lens(params) }),
+    '/admin/posts/lenses/stale/filters/author/options': () => [{ value: '8', label: 'Lan' }],
 };
 
 const request = vi.fn(async ({ url, params }: { url: string; method: string; params: Record<string, unknown> }) => {
@@ -176,6 +191,13 @@ describe('a screen', () => {
         expect(visit).not.toHaveBeenCalled();
         // The part's query names its tab, so the list's tabs stay on the list.
         expect(screen.queryByRole('tablist')).toBeNull();
+    });
+
+    it("names the choice of a lens's filter at the lens's address", async () => {
+        const shown = { type: 'table' as const, heading: 'Stale', dataUrl: '/admin/screens/s1/5' };
+        await render(() => part(ScreenView, { view: { ...view, parts: [shown] }, place: 'page' }));
+        expect((await screen.findAllByText(/Lan/)).length).toBeGreaterThan(0);
+        expect(request.mock.lastCall?.[0].url).toBe('/admin/posts/lenses/stale/filters/author/options');
     });
 
     it('names the pager of each table after its table, beside a page that has its own', async () => {

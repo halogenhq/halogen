@@ -282,7 +282,7 @@ func newsroomResources(posts *Resource[models.Post], comments *Resource[models.C
 		comments,
 		Media(),
 		archivedPosts(posts),
-		withSectionComments(Categories()).NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		withSectionComments(Categories(), comments).NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		tags,
 		meetups,
 		agenda,

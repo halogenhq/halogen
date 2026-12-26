@@ -7,6 +7,7 @@ namespace Halogen\Collaboration;
 use Halogen\Collaboration\Yjs\InvalidUpdate;
 use Halogen\Collaboration\Yjs\Nesting;
 use Halogen\Collaboration\Yjs\Update;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Date;
@@ -18,6 +19,7 @@ use RuntimeException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class Drafts
 {
     public const string TABLE = 'halogen_collaboration_drafts';

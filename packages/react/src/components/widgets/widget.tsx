@@ -289,7 +289,7 @@ export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; cha
     const lines = (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
             {showsTable(widget) && widget.heading ? (
-                <h2 className="text-base font-medium">{widget.heading}</h2>
+                <h2 className="text-sm font-medium">{widget.heading}</h2>
             ) : (
                 <Skeleton className="h-6 w-1/3" />
             )}
@@ -310,7 +310,7 @@ export function Failed({ prop, heading }: { prop: string; heading?: string | nul
     const t = useTranslator();
     return (
         <div className="flex flex-col gap-4">
-            {heading && <h2 className="text-base font-medium">{heading}</h2>}
+            {heading && <h2 className="text-sm font-medium">{heading}</h2>}
             <Alert>
                 <AlertDescription>{t('widgets.failed')}</AlertDescription>
                 <AlertAction>

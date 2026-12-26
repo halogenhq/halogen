@@ -17,9 +17,10 @@ interface Forge {
     reverb: Record<string, string>;
     // The variable that has it ask for the panel's pages from Node.
     ssr: string;
+    // The scenarios that it doesn't serve. A pattern reads the project, the file, the run's E2E_TAG and then the title.
     missing: RegExp[];
-    // Whether it runs the official plugins beside Redirects.
-    hasPlugins: boolean;
+    // The pages of `reflow.spec.ts` that it doesn't have.
+    missingPages: string[];
 }
 
 const compiled = (binary: string) => ({
@@ -44,15 +45,14 @@ const forges: Record<string, Forge> = {
             ),
         ),
         missing: [],
-        hasPlugins: true,
+        missingPages: [],
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
         // `go build` names the binary after the module.
         ...compiled(fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url))),
-        // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [],
-        hasPlugins: true,
+        missingPages: [],
     },
     php: {
         app: fileURLToPath(new URL('../../php/examples/demo', import.meta.url)),
@@ -74,7 +74,7 @@ const forges: Record<string, Forge> = {
         reverb: { CACHE_STORE: 'array' },
         ssr: 'INERTIA_SSR_ENABLED',
         missing: [/roles\.spec/],
-        hasPlugins: true,
+        missingPages: ['/roles', '/roles/create', '/roles/{record}/edit', '/operations/workflow-runs'],
     },
 };
 

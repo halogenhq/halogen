@@ -3,8 +3,8 @@
 // halogentest's runner: each case on The Forge's seed in a database of its
 // own with the environment it names, acting as the persona that the case
 // names, the seeded staff member who first took that Role. Shop runs the
-// cases of smoke/ and samples/. A case that known-missing.json lists is skipped with the
-// phase that passes it, and fails the run once it passes.
+// cases of home/, smoke/ and samples/. A case that known-missing.json lists is
+// skipped with the phase that passes it, and fails the run once it passes.
 package conformance
 
 import (
@@ -26,7 +26,7 @@ var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 func TestTheForgeAnswersEveryCase(t *testing.T) {
 	all := conformance.ReadHTTPCases(t, cases)
 	forge := slices.DeleteFunc(all.Names(), func(name string) bool {
-		return strings.HasPrefix(name, "smoke/") || strings.HasPrefix(name, "samples/")
+		return strings.HasPrefix(name, "home/") || strings.HasPrefix(name, "smoke/") || strings.HasPrefix(name, "samples/")
 	})
 	missing := conformance.ReadKnownMissing(t, "known-missing.json")
 	all.RunEach(t, forge, missing, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {

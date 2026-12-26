@@ -71,12 +71,13 @@ final readonly class RelationManagerController
         abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
         $fields = $this->form->fields($this->resource, $found);
         $form = $this->resource->resolveForm();
-        $entries = $this->entries->form($this->resource, $form->entries(), $found, $isViewing ? Operation::View : Operation::Edit);
+        $operation = $isViewing ? Operation::View : Operation::Edit;
+        $entries = $this->entries->form($this->resource, $form->entries(), $found, $operation);
         $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
 
         return response()->json([
             'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
-            'optionLabels' => $this->form->optionLabels($fields, $found),
+            'optionLabels' => $this->form->optionLabels($fields, $found, $operation),
             ...($shown?->isLocked === true ? ['lockedForm' => $form->toSchema($shown)] : []),
         ])->header('Cache-Control', 'no-store');
     }

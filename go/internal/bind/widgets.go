@@ -117,6 +117,8 @@ type TableDefaults struct {
 	Limit int
 	// WithoutPagination shows the first page alone, without a pager.
 	WithoutPagination bool
+	// WithoutSearch leaves out the table's search and those of its columns.
+	WithoutSearch bool
 	// RecordActions offers the table's record actions on each row.
 	RecordActions bool
 	// Filters are the table's filters' values, by name, unless the query

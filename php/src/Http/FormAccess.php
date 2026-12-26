@@ -9,6 +9,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Resource;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
+#[Scoped]
 final readonly class FormAccess
 {
     public function __construct(private ResourceAccess $access, private RelatedItems $items) {}

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Go, `make:halogen-action` writes the policy that its code calls when you have none. The code didn''t compile before. `make:halogen-resource` writes its policy in the `policies` package too.'
+time: 2026-12-26T16:10:00.000000+07:00

@@ -43,6 +43,9 @@ func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 			t.Errorf("the page doesn't hold %s:\n%s", want, body)
 		}
 	}
+	if icons := strings.Count(body, `<link rel="icon"`); icons != 1 {
+		t.Errorf("the page links %d icons, not the panel's own alone", icons)
+	}
 	client.SetCookie("appearance", "dark")
 	dark := client.Get("/admin/login").AssertOK()
 	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#10110f"`) {

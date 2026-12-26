@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"net/url"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -63,6 +64,6 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 	guest.Get("/public/contact").AssertRedirect("/public/login")
 	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	author.Get("/public/contact").AssertRedirect("/public/confirm-password")
-	halogentest.ConfirmPassword(author, "/public", "password").AssertRedirect("/public/contact")
+	author.Post("/public/confirm-password", url.Values{"password": {"password"}}).AssertRedirect("/public/contact")
 	author.Get("/public/contact").AssertOK().AssertProp("record.email", "author@example.com")
 }

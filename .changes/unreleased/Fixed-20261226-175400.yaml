@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An error page keeps the sidebar and the top bar for a user whose menu is empty, as in a panel without a resource.'
+time: 2026-12-26T17:54:00.000000+07:00

@@ -10,13 +10,15 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { promotedFilters } from '@halogenhq/core/filters';
+import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
     RECORD_PROPS,
     searchDebounce,
     searchPlaceholder,
+    headingsSort,
+    showsCards,
     type Selection,
 } from '@halogenhq/core/table';
 import {
@@ -188,12 +190,25 @@ export function ListToolbar({
         );
     const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
     const displaysMore =
-        (!inCalendar && shownColumns.some((column) => column.sortable)) ||
-        (!query.layout && !!resource.table.groups?.length) ||
-        managesColumns ||
-        (narrow && !!viewsMenu);
+        (!query.layout && !!resource.table.groups?.length) || managesColumns || (narrow && !!viewsMenu);
+    const sorts = !inCalendar && shownColumns.some((column) => column.sortable);
+    const promoted = promotedFilters(resource.table);
+    const inlineFrom = filtersInlineFrom(resource.table, beside);
+    const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
+    const controls =
+        resource.table.searchable ||
+        !!live ||
+        (!!polling && !!resource.table.pollingToggle) ||
+        !!reorder ||
+        !!viewsMenu ||
+        !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd') ||
+        // Behind their button at every width, or with a filter or a chip on the row.
+        (!!filters && (!beside || promoted.length > 0 || !!chips));
+    // Where the headings give each order, a Display with nothing but the sort takes no row of its own.
     const display =
-        hasLayouts || displaysMore
+        hasLayouts ||
+        displaysMore ||
+        (sorts && (controls || showsCards(resource, narrow) || !headingsSort(resource.table, shownColumns)))
             ? {
                   table: resource.table,
                   columns: shownColumns,
@@ -207,18 +222,7 @@ export function ListToolbar({
                   viewsMenu: narrow ? viewsMenu : undefined,
               }
             : undefined;
-    const promoted = promotedFilters(resource.table);
-    const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
-    const hasControls =
-        resource.table.searchable ||
-        !!live ||
-        (!!polling && !!resource.table.pollingToggle) ||
-        !!reorder ||
-        !!display ||
-        !!viewsMenu ||
-        !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd') ||
-        // Behind their button at every width, or with a filter or a chip on the row.
-        (!!filters && (!beside || promoted.length > 0 || !!chips));
+    const hasControls = controls || !!display;
     // Where the row has something to show: an embedded table's actions stand above a narrow one, and filters laid out
     // beside the list leave their button on a narrow one alone.
     const until = hasControls || embedded?.actions || !filters ? undefined : beside;
@@ -258,7 +262,7 @@ export function ListToolbar({
                         </div>
                     )}
                     {filters && (
-                        <div className={cn('flex flex-none', beside && HIDDEN_FROM[beside])}>
+                        <div className={cn('flex flex-none', inlineFrom && HIDDEN_FROM[inlineFrom])}>
                             <FiltersTrigger {...filters} sheet={narrow} />
                         </div>
                     )}
@@ -347,7 +351,7 @@ export function ListToolbar({
                             {...display}
                             sheet={narrow}
                             // The toolbar's own switch leaves a button that holds nothing else empty.
-                            className={cn(!displaysMore && '@2xl/list:hidden')}
+                            className={cn(!displaysMore && !sorts && '@2xl/list:hidden')}
                         />
                     )}
                     <RenderHook hook="tableToolbarEnd" />

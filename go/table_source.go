@@ -213,15 +213,19 @@ func (t *sourceTable) query(list *bind.Table, hidden []string, q schema.TableQue
 	return asked
 }
 
-func (t *sourceTable) read(r *web.Request, seen *userTable, query schema.TableQuery, name string) (recordList, error) {
+// read is the page that query asks for, or the first limit rows where it isn't 0.
+func (t *sourceTable) read(r *web.Request, seen *userTable, query schema.TableQuery, limit int) (recordList, error) {
 	list := seen.list
 	asked := t.query(list, seen.hidden, query)
+	if limit > 0 {
+		asked.Page, asked.PerPage = 1, limit
+	}
 	rows, total, err := t.records(r, asked)
 	if err != nil {
 		return recordList{}, err
 	}
 	columns := indexColumns(t.key, "", seen.settings)
-	page := r.PageNamed(name, asked.PerPage)
+	page := listPage(r, asked.PerPage, "page")
 	page.Number = asked.Page
 	blank := make([]schema.ResourceRecord, len(rows))
 	var paginator json.Marshaler = pagination.NewSimple(blank, page).WithQueryString()
@@ -265,9 +269,10 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
-	query := bind.ParseQuery(namespaced(r, "table").URL.RawQuery, &pg.table.list)
+	asked := namespaced(r, "table")
+	query := bind.ParseQuery(asked.URL.RawQuery, &pg.table.list)
 	declared.IconNodes = icons.Of(declared)
-	listing, err := pg.table.read(r, seen, query, "table[page]")
+	listing, err := pg.table.read(asked, seen, query, 0)
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
@@ -275,6 +280,14 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 		return schema.TableWidgetData{}, err
 	}
 	data := schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}
+	if link := seen.list.RecordURL; link != nil && len(listing.Rows) > 0 {
+		data.RecordURLs = schema.RecordURLs{}
+		for i, row := range recordRows(listing.Records) {
+			if data.RecordURLs[keyOf(row[pg.table.key])], err = safeLink(r, link, listing.Rows[i]); err != nil {
+				return schema.TableWidgetData{}, err
+			}
+		}
+	}
 	if len(seen.list.Summaries) > 0 {
 		data.Summaries, err = sourceSummaries(seen.list, listing)
 	}

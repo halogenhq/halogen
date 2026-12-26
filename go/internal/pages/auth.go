@@ -11,14 +11,7 @@ import (
 // AuthConfirmPassword is the props of the confirm page,
 // Halogen/Auth/ConfirmPassword.
 type AuthConfirmPassword struct {
-	CancelURL      string                                `json:"cancelUrl"`
-	HasPassword    bool                                  `json:"hasPassword"`
-	HasRecovery    bool                                  `json:"hasRecovery"`
-	PasskeyOptions jsontext.Value                        `json:"passkeyOptions,omitzero"`
-	Provider       schema.Nullable[string]               `json:"provider,omitzero"`
-	Providers      []schema.MultiFactorChallengeProvider `json:"providers"`
-	ResendURL      schema.Nullable[string]               `json:"resendUrl,omitzero"`
-	URL            string                                `json:"url"`
+	schema.PasswordConfirmation
 }
 
 // Component returns the page's Inertia component.
