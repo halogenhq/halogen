@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankListIcon, emptyStateCreates, isBlankList, withoutTools } from './blank-list';
-import type { Filter, Records, Resource, Table, TableQuery } from './contract.gen';
+import type { Filter, NavigationGroup, Records, Resource, Table, TableQuery } from './contract.gen';
 
 const table = { columns: [], filters: [], searchable: true } as unknown as Table;
 const resource = { slug: 'products', table } as unknown as Resource;
@@ -42,7 +42,7 @@ describe('a blank list', () => {
         ['tabs', { tabs: [{ name: 'all', label: 'All' }] as Table['tabs'] }],
         ['a filter of the trashed', { filters: [{ component: 'TrashedFilter', name: 'trashed' }] as Filter[] }],
     ])('is none in a table with %s', (what, part) => {
-        const filters = what === 'a filter at its default' ? { status: 'open' } : {};
+        const filters: TableQuery['filters'] = what === 'a filter at its default' ? { status: 'open' } : {};
         expect(isBlankList({ table: { ...table, ...part } }, none, { ...query, filters })).toBe(false);
     });
 
@@ -71,10 +71,15 @@ describe('a blank list', () => {
     });
 
     it('shows the icon that the menu gives the resource, unless the table sets its own', () => {
-        const item = { label: 'Products', url: '/admin/products', activePattern: '/admin/products*', icon: 'package' };
-        const menu = [{ items: [item] }];
+        const menu: NavigationGroup[] = [
+            {
+                items: [
+                    { label: 'Products', url: '/admin/products', activePattern: '/admin/products*', icon: 'package' },
+                ],
+            },
+        ];
         expect(blankListIcon(resource, menu, '/admin/products?sort=-name')).toBe('package');
         expect(blankListIcon({ table: { ...table, emptyStateIcon: 'store' } }, menu, '/admin/products')).toBe('store');
-        expect(blankListIcon(resource, [], '/admin/products')).toBeUndefined();
+        expect(blankListIcon(resource, undefined, '/admin/products')).toBeUndefined();
     });
 });

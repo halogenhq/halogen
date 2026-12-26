@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { http, router, usePage, type Page } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login';
@@ -62,7 +62,7 @@ describe('the login page', () => {
         vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
         const wrong = 'Your login details are wrong. Check them and try again.';
         vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
-            options?.onError?.({ email: wrong }, {} as Page);
+            options?.onError?.({ email: wrong }, {});
         });
         render(<Login {...props} />);
         fireEvent.change(screen.getByLabelText(/^Email address/), { target: { value: 'ada@example.com' } });

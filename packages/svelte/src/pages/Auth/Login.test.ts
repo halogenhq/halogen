@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { router, type Page } from '@inertiajs/svelte';
+import { router } from '@inertiajs/svelte';
 import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login.svelte';
@@ -53,7 +53,7 @@ describe('the login page', () => {
         });
         const wrong = 'Your login details are wrong. Check them and try again.';
         vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
-            options?.onError?.({ email: wrong }, {} as Page);
+            options?.onError?.({ email: wrong }, {});
         });
         render(Login, props);
         await fireEvent.input(screen.getByLabelText(/^Email address/), { target: { value: 'ada@example.com' } });

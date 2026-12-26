@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { http, router, type Page } from '@inertiajs/vue3';
+import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ describe('the login page', () => {
         });
         const wrong = 'Your login details are wrong. Check them and try again.';
         vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
-            options?.onError?.({ email: wrong }, {} as Page);
+            options?.onError?.({ email: wrong }, {});
         });
         await render(() => h(Login, props));
         await fireEvent.update(screen.getByLabelText(/^Email address/), 'ada@example.com');
