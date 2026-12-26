@@ -12,6 +12,7 @@ use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Events\PasswordConfirmationFailed;
 use Halogen\Events\PasswordConfirmed;
 use Halogen\Http\Catalog;
+use Halogen\Http\SessionUse;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Halogen\Support\Dispatch;
@@ -21,6 +22,7 @@ use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as EmptyResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -48,12 +50,12 @@ final readonly class ConfirmPasswordController
             'hasRecovery' => $this->factors->hasRecovery($user),
         ];
 
-        return $request->expectsJson()
+        return SessionUse::isFetch($request)
             ? new JsonResponse($props, headers: ['Cache-Control' => 'no-store'])
             : Inertia::render(PageComponent::AuthConfirmPassword->value, $props);
     }
 
-    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher): RedirectResponse|JsonResponse
+    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher): RedirectResponse|EmptyResponse
     {
         $user = Auth::user() ?? throw new AuthorizationException;
         $id = Auth::id();
@@ -79,17 +81,26 @@ final readonly class ConfirmPasswordController
         $this->confirmation->confirm($request);
         $this->session->forget($request);
         Dispatch::event(new PasswordConfirmed($this->panel->id, $id, $request->ip()));
+        // The page to return to stays for a visit that waits on the confirm page, in another tab.
+        if (SessionUse::isFetch($request)) {
+            return response()->noContent(EmptyResponse::HTTP_CREATED);
+        }
         $page = $this->confirmation->returnUrl($request);
         $this->confirmation->forget($request);
 
-        return $request->expectsJson() ? new JsonResponse('', 201) : redirect($page);
+        return redirect($page);
     }
 
-    public function resend(Request $request): RedirectResponse|JsonResponse
+    public function resend(Request $request): RedirectResponse|EmptyResponse
     {
         $this->factors->resend($request, Auth::user() ?? throw new AuthorizationException);
+        // The dialog tells it itself, where a flashed toast would wait for the next page.
+        if (SessionUse::isFetch($request)) {
+            return response()->noContent(EmptyResponse::HTTP_ACCEPTED);
+        }
+        SecondFactors::tellSent();
 
-        return $request->expectsJson() ? new JsonResponse('', 202) : redirect()->back(fallback: $this->confirmation->url());
+        return redirect()->back(fallback: $this->confirmation->url());
     }
 
     private static function isPassword(#[SensitiveParameter] mixed $password, Authenticatable $user, Hasher $hasher): bool

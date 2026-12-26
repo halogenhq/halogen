@@ -69,7 +69,7 @@ final readonly class Failure
         if ($exception instanceof PasswordConfirmationRequired) {
             $this->confirmation->keep($request, $exception->returnTo);
 
-            return $request->expectsJson() ? $response : redirect($this->confirmation->url(), Response::HTTP_SEE_OTHER);
+            return SessionUse::isFetch($request) ? $response : redirect($this->confirmation->url(), Response::HTTP_SEE_OTHER);
         }
         $isDenied = $exception instanceof AuthorizationException || $status === Response::HTTP_FORBIDDEN;
         if ($isDenied && ! $response->headers->has('X-CSRF-Error')) {

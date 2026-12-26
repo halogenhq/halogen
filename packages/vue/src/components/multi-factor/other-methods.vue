@@ -16,13 +16,8 @@ import { Button } from '@/components/patterns/button';
 import { FieldSeparator } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
-const { url, providers, inPlace } = defineProps<{
-    url: string;
-    providers: { id: string; label: string }[];
-    // Whether the page that shows them takes the choice, in place of a visit to `url`.
-    inPlace?: boolean;
-}>();
-const emit = defineEmits<{ choose: [provider: string] }>();
+const { url, providers } = defineProps<{ url: string; providers: { id: string; label: string }[] }>();
+const emit = defineEmits<{ choose: [] }>();
 const t = useTranslator();
 const methodUrl = (id: string) => `${url}?${new URLSearchParams({ provider: id })}`;
 </script>
@@ -36,9 +31,9 @@ const methodUrl = (id: string) => `${url}?${new URLSearchParams({ provider: id }
                 :key="id"
                 variant="outline"
                 :class="WRAPS"
-                @click="emit('choose', id)"
+                @click="emit('choose')"
             >
-                <template v-if="!inPlace" #render="{ props, children }">
+                <template #render="{ props, children }">
                     <Link :href="methodUrl(id)" replace v-bind="props">
                         <component :is="children" />
                     </Link>

@@ -213,6 +213,23 @@ describe('codes by email', function () {
         assertAuthenticatedAs($ada);
     });
 
+    it('tell of a later code with a toast at the login, whatever the request accepts, and to a script with the status alone', function () {
+        Notification::fake();
+        $ada = Keeper::join(with: ['has_email_authentication' => true]);
+        passesPassword();
+        get('/vault/multi-factor-authentication/challenge');
+        answers('multi-factor-authentication/challenge/codes', ['provider' => 'email'])->assertInertiaFlash('toasts.0.title', 'New code sent');
+        $sent = Notification::sent($ada, EmailAuthenticationCode::class)->last();
+        assert($sent instanceof EmailAuthenticationCode);
+        post('/vault/multi-factor-authentication/challenge', ['code' => $sent->code])->assertRedirect('/vault');
+        Session::forget('inertia.flash_data');
+
+        travel(1)->hours();
+        answers('confirm-password/codes', ['provider' => 'email'])->assertAccepted()->assertContent('');
+        expect(Session::has('inertia.flash_data.toasts'))->toBeFalse();
+        post('/vault/confirm-password/codes', ['provider' => 'email'])->assertInertiaFlash('toasts.0.title', 'New code sent');
+    });
+
     it('work once, for four minutes, in the browser that asked, and the last one alone', function (Closure $change) {
         Notification::fake();
         $ada = Keeper::join(with: ['has_email_authentication' => true]);
@@ -335,6 +352,17 @@ describe('a confirmation', function () {
         deleteJson('/vault/multi-factor-authentication/app')->assertStatus(423);
         answers('confirm-password', ['code' => appCode($ada)])->assertCreated();
         deleteJson('/vault/multi-factor-authentication/app')->assertRedirect();
+    });
+
+    it('answers a script without a body, and leads an Inertia visit to a page though it accepts JSON', function () {
+        $ada = keeper();
+        actsAs($ada);
+        $visit = ['X-Inertia' => 'true'];
+        deleteJson('/vault/multi-factor-authentication/app', [], $visit)->assertRedirect('/vault/confirm-password');
+        answers('confirm-password', ['recovery_code' => ''])->assertJsonValidationErrors('recovery_code')->assertJsonMissingValidationErrors('code');
+        answers('confirm-password', ['code' => appCode($ada)])->assertCreated()->assertContent('');
+        travel(31)->seconds();
+        postJson('/vault/confirm-password', ['code' => appCode($ada)], $visit)->assertRedirect();
     });
 
     it('stands on the login of a user who has nothing else to show', function () {

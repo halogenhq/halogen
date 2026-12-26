@@ -15,10 +15,12 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/turn"
@@ -291,10 +293,10 @@ var confirmationsByUser = rate.Per(20, 10*time.Minute)
 
 func (a *Accounts) confirm(r *web.Request) *web.Response {
 	var answer struct {
-		Password string `json:"password"`
-		Provider string `json:"provider"`
-		Code     string `json:"code"`
-		Recovery string `json:"recovery_code"`
+		Password string                        `json:"password"`
+		Provider string                        `json:"provider"`
+		Code     string                        `json:"code"`
+		Recovery validation.Sometimes[*string] `json:"recovery_code"`
 	}
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
@@ -303,9 +305,11 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	user := a.users.Current(r)
 	enabled := a.enabled(user)
 	field, key := "password", "auth.password_confirmation.invalid"
-	recovery := strings.TrimSpace(answer.Recovery)
+	sent, isRecovery := answer.Recovery.Get()
+	recovery := optional.Value(sent)
 	switch {
-	case len(enabled) > 0 && recovery != "":
+	// The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
+	case len(enabled) > 0 && isRecovery:
 		field, key = "recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"
 	case len(enabled) > 0:
 		field, key = "code", "auth.multi_factor.challenge.invalid"
@@ -328,10 +332,10 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 			return err
 		}
 		var err error
-		switch field {
-		case "password":
+		switch {
+		case field == "password":
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-		case "recovery_code":
+		case recovery != "":
 			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
 		default:
 			valid, err = a.services.Factors.Verify(r, panel, user, answer.Provider, answer.Code)
@@ -356,10 +360,11 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	r.Session().Forget(preparedKey)
 	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 
-	returns, _ := r.Session().Pull[string](confirmationReturnKey)
+	// The page to return to stays for a visit that waits on the confirm page, in another tab.
 	if isFetch(r) {
 		return web.NoContent().WithStatus(http.StatusCreated)
 	}
+	returns, _ := r.Session().Pull[string](confirmationReturnKey)
 
 	return web.Redirect(cmp.Or(returns, urls.To(r, panel)))
 }

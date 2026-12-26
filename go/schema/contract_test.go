@@ -220,6 +220,7 @@ func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 		"AuthSetUpRequiredMultiFactorAuthenticationProps": roundTrip[schema.AuthSetUpRequiredMultiFactorAuthenticationProps],
 		"DashboardProps":                                  roundTrip[schema.DashboardProps],
 		"PagesShowProps":                                  roundTrip[schema.PagesShowProps],
+		"PasswordConfirmation":                            roundTrip[schema.PasswordConfirmation],
 		"ResourcesEditProps":                              roundTrip[schema.ResourcesEditProps],
 		"ResourcesIndexProps":                             roundTrip[schema.ResourcesIndexProps],
 		"ResourcesViewProps":                              roundTrip[schema.ResourcesViewProps],
@@ -309,6 +310,7 @@ var pageProps = map[string]reflect.Type{
 }
 
 type definition struct {
+	Ref        string                    `json:"$ref"`
 	Properties map[string]jsontext.Value `json:"properties"`
 	AllOf      []definition              `json:"allOf"`
 }
@@ -329,12 +331,16 @@ func definitions(t *testing.T, name string) map[string]definition {
 	return file.Defs
 }
 
-// Without those of an embedded struct or of an embedded fallback.
+// Without the shared props and those of an embedded fallback.
 func jsonNames(t reflect.Type) []string {
 	var names []string
 	for field := range t.Fields() {
 		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if field.Anonymous || options == "embed" || name == "-" {
+		switch {
+		case field.Type == reflect.TypeFor[schema.SharedProps](), options == "embed", name == "-":
+			continue
+		case field.Anonymous:
+			names = append(names, jsonNames(field.Type)...)
 			continue
 		}
 		names = append(names, cmp.Or(name, field.Name))
@@ -359,9 +365,16 @@ func TestEveryPagesPropsHasAGoTypeWithTheSharedPropsAndItsOwn(t *testing.T) {
 		if shared := props.Field(0); !shared.Anonymous || shared.Type != reflect.TypeFor[schema.SharedProps]() {
 			failures = append(failures, fmt.Sprintf("%s doesn't embed the shared props", props))
 		}
-		if all := pages[name].AllOf; len(all) != 2 {
+		all := pages[name].AllOf
+		if len(all) != 2 {
 			failures = append(failures, name+" isn't all of the shared props and its own")
-		} else if own := slices.Sorted(maps.Keys(all[1].Properties)); !slices.Equal(jsonNames(props), own) {
+			continue
+		}
+		properties := all[1].Properties
+		if ref := all[1].Ref; ref != "" {
+			properties = pages[strings.TrimPrefix(ref, "#/$defs/")].Properties
+		}
+		if own := slices.Sorted(maps.Keys(properties)); !slices.Equal(jsonNames(props), own) {
 			failures = append(failures, fmt.Sprintf("%s has the props %v, not %v", props, jsonNames(props), own))
 		}
 	}

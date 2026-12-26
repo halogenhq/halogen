@@ -162,10 +162,11 @@ final class SecondFactors
         $factor = $this->of($user)[$id] ?? abort(404);
         abort_unless($this->sendCode($request, $user, $factor), 404);
         $this->session->prepare($request, $user, $id, true);
-        // A dialog tells it itself, where a flashed toast would wait for the next page.
-        if (! $request->expectsJson()) {
-            Notification::make(Catalog::current()->message('auth.multi_factor.challenge.code_sent'))->status(Status::Success)->send();
-        }
+    }
+
+    public static function tellSent(): void
+    {
+        Notification::make(Catalog::current()->message('auth.multi_factor.challenge.code_sent'))->status(Status::Success)->send();
     }
 
     public function verify(Request $request, Authenticatable $user, FactorAnswer $answer): bool

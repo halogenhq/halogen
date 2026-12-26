@@ -7,7 +7,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 
 use crate::PanelId;
 use crate::accounts::confirmation::{self, PATH};
@@ -52,7 +52,7 @@ pub(crate) struct ConfirmAnswer {
     password: Option<Password>,
     provider: Option<String>,
     code: Option<String>,
-    recovery_code: Option<String>,
+    recovery_code: Sometimes<Option<String>>,
 }
 
 #[laravel::input]
@@ -168,11 +168,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let answer: ConfirmAnswer = request.validate().await?;
     let session = request.session()?;
     let enabled = second_factors(&panel, &user);
-    let recovery_code = answer.recovery_code.as_deref().map(str::trim).unwrap_or_default();
-    let field = match (enabled.is_empty(), recovery_code) {
+    // The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
+    let field = match (enabled.is_empty(), &answer.recovery_code) {
         (true, _) => "password",
-        (false, "") => "code",
-        (false, _) => "recovery_code",
+        (false, Sometimes::Missing) => "code",
+        (false, Sometimes::Present(_)) => "recovery_code",
     };
 
     let ip = request.ip().to_string();
@@ -230,10 +230,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         ip,
     })
     .await;
-    let page = session.pull::<String>(confirmation::RETURN);
+    // The page to return to stays for a visit that waits on the confirm page, in another tab.
     if is_fetch(&request) {
         return Ok(StatusCode::CREATED.into_response());
     }
+    let page = session.pull::<String>(confirmation::RETURN);
     Ok(Redirect::to(page.unwrap_or_else(|| panel.url(""))).into_response())
 }
 
@@ -251,9 +252,8 @@ async fn verify<U: PanelUser>(
             _ => false,
         });
     }
-    let recovery_code = answer.recovery_code.as_deref().map(str::trim).unwrap_or_default();
     if let Some(mfa) = &panel.auth.multi_factor_authentication
-        && !recovery_code.is_empty()
+        && let Sometimes::Present(Some(recovery_code)) = &answer.recovery_code
     {
         return mfa.verify_recovery_code(user, recovery_code).await;
     }

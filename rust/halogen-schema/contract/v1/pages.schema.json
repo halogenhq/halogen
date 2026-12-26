@@ -2372,7 +2372,7 @@
             "unevaluatedProperties": false
         },
         "PasswordConfirmation": {
-            "description": "How a user confirms it's them: with their password, or with their second factor when they turned one\non. The confirm page has it among its props, and answers it alone to a request that expects JSON,\nwhich the dialog over an action that asks for a confirmation makes.",
+            "description": "How a user confirms it's them: with their password, or with their second factor when they turned one\non. The confirm page has it among its props, and answers it alone to a request that expects JSON and\nisn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.",
             "type": "object",
             "properties": {
                 "cancelUrl": {
@@ -2406,14 +2406,14 @@
                     "type": "array"
                 },
                 "resendUrl": {
-                    "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does.",
+                    "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does. It\nanswers as `url` does, with a `202`.",
                     "type": [
                         "string",
                         "null"
                     ]
                 },
                 "url": {
-                    "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor.",
+                    "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor. A wrong one's error names the field that it sent. A right one gets a `201` without a\nbody when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.",
                     "type": "string"
                 }
             },

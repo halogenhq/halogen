@@ -5576,8 +5576,8 @@ export interface AppAuthenticationState {
 }
 /**
  * How a user confirms it's them: with their password, or with their second factor when they turned one
- * on. The confirm page has it among its props, and answers it alone to a request that expects JSON,
- * which the dialog over an action that asks for a confirmation makes.
+ * on. The confirm page has it among its props, and answers it alone to a request that expects JSON and
+ * isn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "PasswordConfirmation".
@@ -5612,12 +5612,14 @@ export interface PasswordConfirmation {
      */
     providers: MultiFactorChallengeProvider[];
     /**
-     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does. It
+     * answers as `url` does, with a `202`.
      */
     resendUrl?: string | null;
     /**
      * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
-     * second factor.
+     * second factor. A wrong one's error names the field that it sent. A right one gets a `201` without a
+     * body when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.
      */
     url: string;
 }

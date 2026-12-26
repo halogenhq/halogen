@@ -783,9 +783,11 @@ type PagesShowProps struct {
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
 
-// PasswordConfirmation is how a user confirms it's them: with their password, or with their second
-// factor when they turned one on. The confirm page has it among its props, and answers it alone to a
-// request that expects JSON, which the dialog over an action that asks for a confirmation makes.
+// PasswordConfirmation is how a user confirms it's them: with their password,
+// or with their second factor when they turned one on. The confirm page has it
+// among its props, and answers it alone to a request that expects JSON and
+// isn't an Inertia visit, which the dialog over an action that asks for a
+// confirmation makes.
 type PasswordConfirmation struct {
 	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
 	CancelURL string `json:"cancelUrl"`
@@ -804,11 +806,15 @@ type PasswordConfirmation struct {
 	// asks for instead of the password, and offers a choice between when there are several. None asks
 	// for the password.
 	Providers []MultiFactorChallengeProvider `json:"providers"`
-	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
-	// authentication does.
+	// ResendURL is where "Send a new code" posts, when the provider sends its
+	// codes, as email authentication does. It answers as `url` does, with a
+	// `202`.
 	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
-	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }`
-	// for a second factor.
+	// URL is where the answer posts, as `{ password }`, or `{ provider, code }`
+	// or `{ recovery_code }` for a second factor. A wrong one's error names the
+	// field that it sent. A right one gets a `201` without a body when the
+	// request expects JSON and isn't an Inertia visit, and a redirect
+	// otherwise.
 	URL string `json:"url"`
 }
 

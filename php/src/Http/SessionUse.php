@@ -42,6 +42,12 @@ final class SessionUse
         return $route instanceof Route && in_array($route->getControllerClass(), $controllers, true);
     }
 
+    /** @internal Whether a script reads the answer, where a visit follows it to a page. */
+    public static function isFetch(Request $request): bool
+    {
+        return $request->expectsJson() && ! $request->hasHeader(Header::INERTIA);
+    }
+
     // What a field reads beside its page, such as its options. A factor's set-up may ask who it is first, and keeps the page to
     // return to. The confirmation keeps the passkey's challenge and that it sent a code.
     private static function isJson(Request $request): bool

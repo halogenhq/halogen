@@ -199,15 +199,17 @@ pub struct AuthConfirmPasswordProps {
     pub confirmation: PasswordConfirmation,
 }
 
-/// How a user confirms it's them: with their password, or with their second factor when they turned
-/// one on. The confirm page has it among its props, and answers it alone to a request that expects
-/// JSON, which the dialog over an action that asks for a confirmation makes.
+/// How a user confirms it's them: with their password, or with their second factor when they turned one
+/// on. The confirm page has it among its props, and answers it alone to a request that expects JSON and
+/// isn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PasswordConfirmation {
     /// Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
-    /// second factor.
+    /// second factor. A wrong one's error names the field that it sent. A right one gets a `201`
+    /// without a body when the request expects JSON and isn't an Inertia visit, and a redirect
+    /// otherwise.
     #[serde(default)]
     pub url: String,
     /// The second factors that the user turned on, in the panel's order, which the page asks for
@@ -223,6 +225,7 @@ pub struct PasswordConfirmation {
     )]
     pub provider: Option<Option<String>>,
     /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+    /// It answers as `url` does, with a `202`.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
