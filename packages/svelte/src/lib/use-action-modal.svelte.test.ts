@@ -31,7 +31,13 @@ describe("a record's modal", () => {
     it("reads the record's action modal for the action, each time the modal opens", async () => {
         const request = client('{"heading":"Publish “Hello”?"}');
         const { options, result } = modalOf({ action: 'publish' });
-        await waitFor(() => expect(result.current).toEqual({ loading: false, modal: { heading: 'Publish “Hello”?' } }));
+        await waitFor(() =>
+            expect(result.current).toEqual({
+                loading: false,
+                modal: { heading: 'Publish “Hello”?' },
+                signal: expect.any(AbortSignal),
+            }),
+        );
         expect(request).toHaveBeenCalledWith(
             expect.objectContaining({
                 method: 'get',
@@ -50,7 +56,7 @@ describe("a record's modal", () => {
         const request = client('{}');
         const { result } = modalOf({ action: 'archive', loads: false });
         await tick();
-        expect(result.current).toEqual({ loading: false });
+        expect(result.current).toEqual({ loading: false, signal: expect.any(AbortSignal) });
         expect(request).not.toHaveBeenCalled();
     });
 
@@ -60,6 +66,6 @@ describe("a record's modal", () => {
         await waitFor(() => expect(result.current.modal).toBeDefined());
         Object.assign(options, { action: 'archive', loads: false });
         await tick();
-        expect(result.current).toEqual({ loading: false });
+        expect(result.current).toEqual({ loading: false, signal: expect.any(AbortSignal) });
     });
 });
