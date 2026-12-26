@@ -404,7 +404,7 @@ const body = computed(() => ({
         narrowed: narrowed.value,
         tab: emptyTab.value?.label,
         isBlank: isBlank.value,
-        canCreate: props.canCreate,
+        canCreate: !!props.canCreate,
         isSimple: !!props.editInModal,
         headerActions: props.headerActions,
         states: props.toolbarStates,

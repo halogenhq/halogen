@@ -65,7 +65,7 @@ describe('a blank list', () => {
         expect(withoutTools(live as Resource).table).toMatchObject({
             live: { auto: true },
             pollingInterval: 5000,
-            pollingToggle: false,
+            pollingToggle: true,
             searchable: false,
         });
     });

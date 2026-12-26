@@ -4,7 +4,7 @@ import { activeItem } from './navigation';
 import { isNarrowed } from './table-query';
 
 // Whether the resource has no record yet, as far as the page knows without asking the server: whatever may leave records
-// out, such as a tab, a filter at its default, a lens or a filter of the trashed records, says no.
+// out, such as a tab, a filter at its default, a lens or a filter of the trashed records, says no. A board or a calendar may hold records that it doesn't show.
 export function isBlankList(
     { lens, table }: Pick<Resource, 'lens' | 'table'>,
     records?: Records | null,
@@ -16,7 +16,7 @@ export function isBlankList(
         isFirstPage &&
         !lens &&
         !table.tabs?.length &&
-        query.layout !== 'calendar' &&
+        !query.layout &&
         Object.keys(query.filters).length === 0 &&
         !isNarrowed(query, table) &&
         !table.filters.some((filter) => filter.component === 'TrashedFilter')
@@ -40,7 +40,6 @@ export function withoutTools(resource: Resource): Resource {
             ...resource.table,
             columns: [],
             searchable: false,
-            pollingToggle: false,
             groups: undefined,
             board: undefined,
             calendar: undefined,

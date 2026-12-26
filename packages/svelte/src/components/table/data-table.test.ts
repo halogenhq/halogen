@@ -11,12 +11,13 @@ import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { box, cleanup, render, showPage } from '@/test/draw.svelte';
 import { pathOf, textOf } from '@/test/events';
 import { part } from '@/test/parts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import ListActions from '@/components/list-actions.svelte';
 import DataTable from '@/components/table/data-table.svelte';
 import type { DataTableProps } from '@/components/table/data-table-props';
 
@@ -1512,13 +1513,48 @@ describe('the empty state', () => {
         expect(screen.queryByRole('link')).toBeNull();
     });
 
-    it('keeps its tools, and leaves the New button to the header, after a search that found nothing', async () => {
+    it('moves its one New button between the empty state and the header, and keeps a paused refresh, as records come and go', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
-        const asked = { ...query, search: 'nothing' };
-        await renderTable(undefined, { searchable: true }, { records: none, canCreate: true, query: asked });
+        const table = { searchable: true, pollingInterval: 60_000, pollingToggle: true };
+        const page = { resource: resource(undefined, table), canCreate: true };
+        const list = box({ records: none, query });
+        const show = async (shown: Records, asked: TableQuery) => {
+            list.current = { records: shown, query: asked };
+            const states = { headerActions: [], actionStates: {} };
+            showPage('/admin/posts', {
+                panel: { path: '/admin', navigation: [] },
+                ...page,
+                ...states,
+                ...list.current,
+            });
+            await tick();
+        };
+        await show(none, query);
+        const header = document.body.appendChild(document.createElement('header'));
+        onTestFinished(() => header.remove());
+        header.append((await render(() => part(ListActions))).container);
+        await render(() => part(DataTable, { ...page, ...list.current, can: {}, recordActions: {}, bulkActions: {} }));
+        const inHeader = () =>
+            screen.getAllByRole('link', { name: 'New post' }).map((link) => !!link.closest('header'));
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        await fireEvent.click(await screen.findByRole('button', { name: 'Pause live updates' }));
+
+        await show(records, query);
+        expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(inHeader()).toEqual([true]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+
+        await show(none, { ...query, search: 'nothing' });
         expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeTruthy();
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+        expect(inHeader()).toEqual([true]);
+
+        await show(none, query);
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
     });
 
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {

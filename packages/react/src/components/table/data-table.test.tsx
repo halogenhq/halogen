@@ -8,6 +8,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
+import Index from '@/pages/Resources/Index';
 import { english } from '@/test/catalog';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
@@ -1479,13 +1480,42 @@ describe('the empty state', () => {
         expect(screen.queryByRole('link')).toBeNull();
     });
 
-    it('keeps its tools, and leaves the New button to the header, after a search that found nothing', async () => {
+    it('moves its one New button between the empty state and the header, and keeps a paused refresh, as records come and go', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
-        const asked = { ...query, search: 'nothing' };
-        renderTable(undefined, { searchable: true }, { records: none, canCreate: true, query: asked });
+        const table = { searchable: true, pollingInterval: 60_000, pollingToggle: true };
+        const list = (shown: Records, asked: TableQuery) => {
+            const page = { resource: resource(undefined, table), records: shown, query: asked, canCreate: true };
+            const states = { headerActions: [], actionStates: {} };
+            const [, layout] = Index.layout({ ...page, ...states } as unknown as Parameters<typeof Index.layout>[0]);
+            return (
+                <>
+                    <header>{layout.actions}</header>
+                    <DataTable {...page} can={{}} recordActions={{}} bulkActions={{}} />
+                </>
+            );
+        };
+        const inHeader = () =>
+            screen.getAllByRole('link', { name: 'New post' }).map((link) => !!link.closest('header'));
+        const { rerender } = render(list(none, query));
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: 'Pause live updates' }));
+
+        rerender(list(records, query));
+        expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(inHeader()).toEqual([true]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+
+        rerender(list(none, { ...query, search: 'nothing' }));
         expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeTruthy();
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+        expect(inHeader()).toEqual([true]);
+
+        rerender(list(none, query));
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
     });
 
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {

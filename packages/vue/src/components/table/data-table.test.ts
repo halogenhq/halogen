@@ -12,10 +12,12 @@ import { ROW_PROPS } from '@halogenhq/core/table';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { cleanup, render, showPage } from '@/test/draw';
-import { h, nextTick, ref, type SetupContext } from 'vue';
+import { h, nextTick, ref, shallowRef, type SetupContext } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
+import Index from '@/pages/Resources/Index.vue';
+import { layoutOf } from '@/test/layout';
 import type { DataTableProps, DataTableSlots } from '@/components/table/data-table-props';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
@@ -1506,13 +1508,44 @@ describe('the empty state', () => {
         expect(screen.queryByRole('link')).toBeNull();
     });
 
-    it('keeps its tools, and leaves the New button to the header, after a search that found nothing', async () => {
+    it('moves its one New button between the empty state and the header, and keeps a paused refresh, as records come and go', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
-        const asked = { ...query, search: 'nothing' };
-        await renderTable(undefined, { searchable: true }, { records: none, canCreate: true, query: asked });
+        const table = { searchable: true, pollingInterval: 60_000, pollingToggle: true };
+        const list = shallowRef({ records: none, query });
+        await render(() => {
+            const page = { resource: resource(undefined, table), canCreate: true, ...list.value };
+            const header = layoutOf(Index, { ...page, headerActions: [], actionStates: {} });
+            return [
+                h('header', [header.actions]),
+                h(DataTable, { ...page, can: {}, recordActions: {}, bulkActions: {} }),
+            ];
+        });
+        const show = async (shown: Records, asked: TableQuery) => {
+            list.value = { records: shown, query: asked };
+            await nextTick();
+        };
+        const inHeader = () =>
+            screen.getAllByRole('link', { name: 'New post' }).map((link) => !!link.closest('header'));
+        await show(none, query);
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        await fireEvent.click(await screen.findByRole('button', { name: 'Pause live updates' }));
+
+        await show(records, query);
+        expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(inHeader()).toEqual([true]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+
+        await show(none, { ...query, search: 'nothing' });
         expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeTruthy();
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+        expect(inHeader()).toEqual([true]);
+
+        await show(none, query);
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
     });
 
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
