@@ -1,7 +1,8 @@
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, quote_spanned};
 
 use super::Declaration;
+use super::projection::column_name;
 
 pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStream> {
     let own_title = match declaration
@@ -17,10 +18,39 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
             ::core::option::Option::None
         }),
     };
+    let has_own_title = declaration.manager.is_none() && declaration.function("record_title").is_some();
+    let attribute = match &declaration.args.record_title_attribute {
+        Some(column) => {
+            let name = column_name(column);
+            quote_spanned! {column.span()=>
+                if (&Mask(ResourceModel::#column)).is_masked() || passwords().holds(#name) {
+                    ::core::option::Option::None
+                } else {
+                    ::halogen::macro_support::option_text(&::halogen::macro_support::attribute_of(record, #name)?)
+                }
+            }
+        }
+        None => quote!(::core::option::Option::None),
+    };
     Ok(quote! {
+        const HAS_OWN_TITLE: bool = #has_own_title;
+
         /// The title that the resource's `record_title` gives `record`, which its pages' records carry.
         fn own_title(record: &ResourceModel) -> ::core::option::Option<::std::string::String> {
             #own_title
+        }
+
+        /// The title of `record` as its write events carry it, without the value of a secret column or of a password.
+        fn reported_title(
+            record: &::halogen::ErasedRecord<'_>,
+        ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
+            let record = record.downcast_ref::<ResourceModel>()?;
+            ::core::result::Result::Ok(match own_title(record) {
+                ::core::option::Option::Some(title) => ::core::option::Option::Some(title),
+                ::core::option::Option::None => #attribute,
+            })
         }
     })
 }

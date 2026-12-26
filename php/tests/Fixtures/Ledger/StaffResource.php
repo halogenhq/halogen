@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Ledger;
 
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -21,6 +22,11 @@ final class StaffResource extends Resource
     public function slug(): string
     {
         return 'staff';
+    }
+
+    public function recordTitle(Columns $user): Column
+    {
+        return $user->name;
     }
 
     public function isRestorable(): bool

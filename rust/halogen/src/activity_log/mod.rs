@@ -14,6 +14,7 @@
 //!     pub panel: String,
 //!     pub resource: Option<String>,
 //!     pub record_key: Option<String>,
+//!     pub record_title: Option<String>,
 //!     pub event: String,
 //!     pub batch: Option<String>,
 //!     pub tenant: Option<String>,
@@ -33,7 +34,9 @@
 //!
 //! The panel listens at dispatch to its own write events (D25): [`RecordCreated`], [`RecordUpdated`],
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], so that each entry is written inside the
-//! write's transaction, and commits or rolls back with it. [`FilesNotDeleted`] follows a delete that
+//! write's transaction, and commits or rolls back with it. It keeps the record's title as the write left it, which
+//! the page shows and searches once the record is gone. A title column whose value is secret leaves no title, and a
+//! resource's `record_title` hook leaves what it returns. [`FilesNotDeleted`] follows a delete that
 //! committed. The entries of one bulk run share a batch, and each entry keeps its event's [`Origin`],
 //! which the column leaves empty for the panel's own pages.
 //! A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.

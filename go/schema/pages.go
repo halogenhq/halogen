@@ -96,8 +96,9 @@ type ActivityEntry struct {
 }
 
 // ActivityIndexProps is the props of the panel's activity log, `Halogen/Activity/Index`: its entries
-// in a table, newest first, which filters them by actor, resource, event and date, searches them by
-// record key, and expands each to its changes.
+// in a table, newest first, which filters them by actor, resource, event and
+// date, leaves out the logins until a filter asks for them, searches them by the
+// record's title or key, and expands each to its changes.
 type ActivityIndexProps struct {
 	SharedProps
 

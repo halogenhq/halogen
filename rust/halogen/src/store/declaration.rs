@@ -15,6 +15,7 @@ use crate::cluster::ClusterInfo;
 use crate::entries::InfolistSpec;
 use crate::events::RecordDeleted;
 use crate::form::FormSpec;
+use crate::form::passwords::Passwords;
 use crate::i18n::Label;
 use crate::macro_support::{dispatch_write, written_by};
 use crate::navigation::NavigationParent;
@@ -34,7 +35,7 @@ use crate::resource::{
     ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Sealed,
 };
 use crate::schema::{BuiltinActionName, Icon, Width};
-use crate::table::{Row, TableSpec};
+use crate::table::{Row, TableSpec, option_text};
 use crate::tenancy::TenantOwnership;
 use crate::trace::Trace;
 use crate::widgets::Widgets;
@@ -57,6 +58,9 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
     /// Whether the list's modals create and edit the records, as `simple` declares, in place of a
     /// create and an edit page.
     const SIMPLE: bool = false;
+
+    /// The attribute that titles a record, if the resource names one.
+    fn title_attribute() -> Option<&'static str>;
 
     /// The hooks that the resource's `impl StoreHooks` writes. None by default.
     fn hooks() -> WrittenHooks<Self> {
@@ -617,6 +621,19 @@ impl<R: StoreResource> ResourceCapabilities<R::User> for R {
     }
 }
 
+pub(super) fn title_of<R: StoreResource>(record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+    if let Some(title) = R::hooks().record_title {
+        return Ok(Some(title(record.downcast_ref()?)));
+    }
+    let Some(name) = R::title_attribute() else {
+        return Ok(None);
+    };
+    if Passwords::of_form(&R::form()).holds(name) {
+        return Ok(None);
+    }
+    Ok(option_text(&RecordFacts::row::<R::Model>().attribute(record, name)?))
+}
+
 /// Deletes `record` of the store-backed resource `R` for `user`, through the replaced write when an action
 /// replaces the delete, or else the store, and dispatches `RecordDeleted` with the values that the
 /// form's fields had, as `R`'s [`ModelResource::delete`] does.
@@ -636,6 +653,7 @@ pub async fn delete_record<R: StoreResource>(
     let erased = ErasedRecord::new(&slug, &record);
     let key = facts.key_of(&erased)?;
     let changes = field_changes(&facts, &R::form(), Some(&erased), None)?;
+    let title = title_of::<R>(&erased)?;
     match using {
         Some(using) => {
             in_use(trace.write(using.call(ErasedRecord::owned(&slug, record), user)).await).await?;
@@ -653,6 +671,7 @@ pub async fn delete_record<R: StoreResource>(
         panel,
         resource: slug,
         key,
+        title,
         actor,
         origin,
         changes,

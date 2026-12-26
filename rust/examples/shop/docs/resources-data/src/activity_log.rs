@@ -18,6 +18,7 @@ pub mod define_log_storage {
         pub panel: String,
         pub resource: Option<String>,
         pub record_key: Option<String>,
+        pub record_title: Option<String>,
         pub event: String,
         pub batch: Option<String>,
         pub tenant: Option<String>,

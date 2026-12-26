@@ -736,6 +736,7 @@ type ActionRan struct {
 	Panel         string
 	Resource      string
 	Key           any
+	Title         string
 	// Action is the action's name, such as "publish".
 	Action string
 	Actor  string
@@ -752,6 +753,7 @@ type BulkActionRan struct {
 	Panel         string
 	Resource      string
 	Key           any
+	Title         string
 	Action        string
 	Actor         string
 	Origin        Origin

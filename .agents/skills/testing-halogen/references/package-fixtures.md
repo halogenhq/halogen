@@ -42,7 +42,7 @@ The session provider of these applications finds nobody, so a signed-in request 
 | `plugin_providers.rs` | A second factor and a global search provider that a plugin supplies |
 | `plugin_service_providers.rs` | The service providers that plugins bring, registered once whichever panels add them |
 | `plugin_settings.rs` | A plugin's additions beside the host's settings, and their conflicts |
-| `record_page_activity.rs` | A record page's save as one entry of the activity log, and what its reader sees |
+| `record_page_activity.rs` | A record page's save as one entry of the activity log, and what its reader sees, the record's title included |
 | `related_fields.rs` | A related value that searches its options, behind the gates of a select's |
 | `related_search.rs` | A list's search through a relation that reaches its records through others |
 | `renderer.rs` | The renderer contract: the bundle and its compressed copies, the import map, the preloads, the prefetches and the boot's refusals |

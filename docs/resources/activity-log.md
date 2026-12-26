@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-The activity log keeps a history of what your team does in the panel. Each entry says who changed a record, when, and which values they changed. An order shows its history on its View page, so your team can answer "who changed this total?" without asking around.
+The activity log keeps a history of what your team does in the panel. Each entry says who changed which record, when, and which values they changed. An order shows its history on its View page, so your team can answer "who changed this total?" without asking around.
 
 The log covers these events:
 
@@ -24,6 +24,8 @@ The log covers these events:
 - signing in and out, and every [change to how a user signs in](#changes-to-an-account)
 
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
+
+An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
 If a write is inside a database transaction that is undone, it leaves no entry.
 
@@ -91,7 +93,7 @@ Then turn it on for the panel using the :rust[`activity_log`]:go[`ActivityLog`]:
 
 The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), and the other [deletes old entries](#deleting-old-entries). :rust[Call them after `activity_log`.]:go[Call them after `ActivityLog`.]:php[`activityLogPageFor` takes the name of an ability, which you [define as a gate](../users/authorization.md).]
 
-Several panels may share one table. Each panel only shows its own entries.:rust[ If the table is missing, `laravel halogen:doctor` tells you.]:go[ If the table is missing, `laravel halogen:doctor` tells you.]:php[ To keep the entries elsewhere, such as in another database, extend the `ActivityLogEntry` model and pass your class to `activityLog`.]
+Several panels may share one table. Each panel only shows its own entries.:rust[ If the table or its `record_title` column is missing, `laravel halogen:doctor` tells you.]:go[ If the table or its `record_title` column is missing, `laravel halogen:doctor` tells you.]:php[ To keep the entries elsewhere, such as in another database, extend the `ActivityLogEntry` model and pass your class to `activityLog`.]
 
 ### Leaving a resource out
 
@@ -120,6 +122,8 @@ Then add it to the resource's `Policy` as `ViewActivity: policies.ViewOrderActiv
 :::
 
 If a field is hidden from the reader, the history hides its changes too. This also covers entries from before you hid the field.
+
+The same rule covers the title of the record. If the title is a column that the reader can't see, they see the record's ID instead, and the search doesn't find the title for them. If you compose the title yourself with :rust[`record_title`]:go[`RecordTitleFunc`]:php[`recordTitleUsing`], Halogen can't tell which columns you read. A reader from whom any field is hidden then sees the ID.
 
 ## Recording more changes
 
@@ -168,6 +172,12 @@ Halogen can't tell whether a change you report is private. Mark it using `secret
 Everyone who can read the history can read a reported value that isn't marked as a secret. The same goes for a column that holds one. If the column isn't hidden, encrypted or hashed, add it to the model's `#[Hidden]`.
 :::
 ::::
+
+A title is kept in the same way. If the title comes from one secret column, the entry has no title.
+
+:::warning
+The log saves a title that you compose yourself as you return it. Never put a secret in it.
+:::
 
 ### Recording work outside the panel
 
@@ -232,6 +242,18 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
+A row says what happened, such as "Marked as spam". It names the record, such as "Comment by Arjun Mehta", with its kind under it, then the person and the time. A click on the row opens the record, as long as it exists and the user may view it.
+
+### Finding an entry
+
+The search looks for a record by its title or its ID. The title is the one that the record had when the entry was written, so you can still find a record that is gone. After a rename, each entry keeps the title of its time.
+
+The filters narrow the list by person, by resource, by event and by date.
+
+Your team signs in every day, and these entries would hide the others. By default, the page opens with the **Logins** filter on **Hidden**. To see the logins too, remove the filter. To see nothing else, choose **Only logins**. A [link to one person's entries](#linking-to-one-persons-entries) sets a filter of its own, so it includes their logins.
+
+### Deciding who sees which entries
+
 Someone who opens the page doesn't see every entry:
 
 - For a record, they must be able to list the resource, view that record and [read its history](#deciding-who-can-read-a-records-history).
@@ -293,6 +315,7 @@ If you read the table yourself, each entry has these parts:
 | Part | Holds |
 |---|---|
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
+| Record title | What the record was called when the entry was written. It is empty for an entry without a record, and for a title that is secret. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
 | Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
 | Batch | A key shared by the entries of one bulk action. |

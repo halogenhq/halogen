@@ -652,7 +652,7 @@ it("paints, logs in and logs in one language on a tenant's host", function () {
 
     get('http://forge.press.test/desk/issues')->assertOk()->assertSee(['<html lang="vi"', '<div class="tenant">The Forge</div>'], escape: false);
     patchJson("http://forge.press.test/desk/issues/{$issue->id}", ['title' => 'Summer'])->assertRedirect();
-    $log = wire(propsOf(get('http://forge.press.test/desk/activity'), 'ActivityIndexProps'));
+    $log = wire(propsOf(get('http://forge.press.test/desk/activity?filter%5Blogins%5D='), 'ActivityIndexProps'));
     expect(data_get($log, 'records.data.*.event'))->toBe(['updated', 'logged_in'])
         ->and(array_values((array) data_get($log, 'recordUrls')))->toBe(["/desk/issues/{$issue->id}", null]);
 });

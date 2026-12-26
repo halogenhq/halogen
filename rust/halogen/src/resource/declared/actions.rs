@@ -200,7 +200,8 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             match record {
                 Some(record) => {
                     let key = self.parts.record.key_of(record)?;
-                    ran_on_record(user, self.slug(), action, key, is_bulk).await
+                    let title = self.reported_title(record)?;
+                    ran_on_record(user, self.slug(), action, (key, title), is_bulk).await
                 }
                 None => ran_on_resource(user, self.slug(), action).await,
             }
@@ -232,6 +233,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 panel,
                 resource: self.slug().to_owned(),
                 key: self.parts.record.key_of(after)?,
+                title: engine.reported_title(after)?,
                 actor,
                 origin,
                 changes,

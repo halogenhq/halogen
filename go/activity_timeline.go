@@ -118,10 +118,12 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 type activityProjection struct {
 	label string
 	// The form's inputs, whose passwords an entry of an earlier release may hold.
-	inputs  []bind.Input
-	fields  []schema.Component
-	hide    func(schema.ResourceRecord)
-	actions map[string]runLabel
+	inputs []bind.Input
+	fields []schema.Component
+	access bind.Access
+	// Whether the reader may see the titles that the entries keep of the records.
+	showsTitles bool
+	actions     map[string]runLabel
 	// The fields that a record page alone shows, each with its page.
 	pageFields []pageField
 	// The panel's content locales, a translatable field's change showing for each.
@@ -159,12 +161,12 @@ type pageField struct {
 type openPages func(page *recordPage) bool
 
 func (r *resource) activityProjection(ctx context.Context) (*activityProjection, error) {
-	declared, hide, err := r.activitySchema(ctx)
+	declared, access, err := r.activitySchema(ctx)
 	if err != nil {
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, inputs: r.resolved.inputs, hide: hide, actions: map[string]runLabel{}, locales: locales.Available}
+	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, inputs: r.resolved.inputs, access: access, actions: map[string]runLabel{}, locales: locales.Available}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
@@ -177,21 +179,27 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 		pr.labels(actions)
 	}
 	pr.formLabels(ctx, r.boundFormActions())
-	return pr, pr.collectPages(ctx, r.recordPages())
+	if err := pr.collectPages(ctx, r.recordPages()); err != nil {
+		return nil, err
+	}
+	// A title that the resource words may read any field, so one that is hidden hides it.
+	if column := r.resolved.titleColumn; r.titleFunc == nil && column != "" {
+		pr.showsTitles = !pr.access.IsHidden(column)
+	} else {
+		pr.showsTitles = !pr.access.HidesAny()
+	}
+
+	return pr, nil
 }
 
 // A field that one of the record's pages hides from the reader stays out, whichever shows it.
 func (pr *activityProjection) collectPages(ctx context.Context, pages []*recordPage) error {
 	for _, page := range pages {
-		form, hide, err := page.activityForm(ctx)
+		form, access, err := page.activityForm(ctx)
 		if err != nil {
 			return err
 		}
-		resourceHide := pr.hide
-		pr.hide = func(record schema.ResourceRecord) {
-			resourceHide(record)
-			hide(record)
-		}
+		pr.access = pr.access.Hiding(access)
 		pr.inputs = append(slices.Clip(pr.inputs), page.inputs...)
 		own := &activityProjection{}
 		own.collect(form.Components)
@@ -209,12 +217,12 @@ func (pr *activityProjection) collectPages(ctx context.Context, pages []*recordP
 }
 
 func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjection, error) {
-	form, hide, err := pg.activityForm(ctx)
+	form, access, err := pg.activityForm(ctx)
 	if err != nil {
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: pg.pageTitle(ctx), inputs: pg.inputs, hide: hide, actions: map[string]runLabel{}, locales: locales.Available}
+	pr := &activityProjection{label: pg.pageTitle(ctx), inputs: pg.inputs, access: access, actions: map[string]runLabel{}, locales: locales.Available}
 	pr.collect(form.Components)
 	actions, err := actionSchema(ctx, pg.boundHeader)
 	pr.labels(actions)
@@ -228,7 +236,7 @@ func actionsProjection(ctx context.Context, title string, header []bind.ActionIt
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: title, hide: func(schema.ResourceRecord) {}, actions: map[string]runLabel{}}
+	pr := &activityProjection{label: title, actions: map[string]runLabel{}}
 	pr.labels(actions)
 	return pr, nil
 }
@@ -352,8 +360,8 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 		old[change.Field] = change.Old
 		current[change.Field] = change.New
 	}
-	pr.hide(old)
-	pr.hide(current)
+	pr.access.Hide(old)
+	pr.access.Hide(current)
 	fields := pr.fields
 	for _, field := range pr.pageFields {
 		if opens != nil && opens(field.page) {
@@ -377,43 +385,43 @@ func (r *resource) openPages(ctx context.Context, record any) (openPages, error)
 	return func(page *recordPage) bool { return page.opens(ctx, record) }, nil
 }
 
-func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
+func (r *resource) activitySchema(ctx context.Context) (schema.Resource, bind.Access, error) {
 	access, err := r.readerAccess(ctx, logReader)
 	if err != nil {
-		return schema.Resource{}, nil, err
+		return schema.Resource{}, bind.Access{}, err
 	}
 	declared := r.resolved.declared
 	if declared.Table.RecordActions, err = actionSchema(ctx, r.resolved.actions.bound[placeRecord]); err != nil {
-		return schema.Resource{}, nil, err
+		return schema.Resource{}, bind.Access{}, err
 	}
 	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.resolved.actions.bound[placeToolbar]); err != nil {
-		return schema.Resource{}, nil, err
+		return schema.Resource{}, bind.Access{}, err
 	}
 	added, err := r.additions(ctx)
 	if err != nil {
-		return schema.Resource{}, nil, err
+		return schema.Resource{}, bind.Access{}, err
 	}
 	declared.Table.RecordActions = append(declared.Table.RecordActions, added.RecordActions...)
 	declared.Table.ToolbarActions = append(declared.Table.ToolbarActions, added.ToolbarActions...)
 	declared.Table.Columns = slices.Concat(declared.Table.Columns, added.Columns)
 	form, err := bind.Adjust(ctx, r.resolved.adjustments, declared.Form)
 	declared.Form = access.Form(form)
-	return declared, access.Hide, err
+	return declared, access, err
 }
 
-func (pg *schemaPage) activityForm(ctx context.Context) (schema.Form, func(schema.ResourceRecord), error) {
+func (pg *schemaPage) activityForm(ctx context.Context) (schema.Form, bind.Access, error) {
 	access, err := bind.ResolveAccess(ctx, pg.inputs)
 	if err != nil {
-		return schema.Form{}, nil, err
+		return schema.Form{}, bind.Access{}, err
 	}
 	entries, err := bind.ResolveEntryAccess(ctx, pg.entries)
 	if err != nil {
-		return schema.Form{}, nil, err
+		return schema.Form{}, bind.Access{}, err
 	}
 	access = access.Hiding(entries)
 	form, err := bind.Adjust(ctx, pg.adjustments, pg.declared)
 
-	return access.Form(form), access.Hide, err
+	return access.Form(form), access, err
 }
 
 func activityChanges(fields []schema.Component, old, current schema.ResourceRecord, locales []schema.ContentLocale) []schema.ActivityChange {

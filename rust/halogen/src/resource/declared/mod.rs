@@ -35,7 +35,7 @@ use super::capabilities::{
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
-use super::{LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
+use super::{ErasedRecord, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::action::RecordAction;
 use crate::schema::{Breadcrumb, BuiltinActionName};
@@ -153,6 +153,11 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             join_row: self.typed.join_row(),
             versions: self.typed.versions(),
         }
+    }
+
+    /// The title of `record` as its write events carry it.
+    pub fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        self.typed.reported_title(record)
     }
 
     /// The resource nested under `parent`, whose records are those of the parent record.
