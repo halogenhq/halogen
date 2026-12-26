@@ -88,6 +88,7 @@ it('tells whether the list reads all that a query narrows it by', function (stri
     ['', true],
     ['filter[]=&filter[status]=&sort=-unknown&group=unknown&page=9&utm=x', true],
     ['search=rust&tab=drafts&filter[featured]=true&filter[mine]=1&filter[published_at]=2026-01-01..', true],
+    ['filter[published_at]=last_7_days', true],
     ['filter[status][]=draft&filter[status][]=in_review&filter[status][]=draft&filter[status][]=', true],
     ['tab=archive', false],
     ['search='.str_repeat('a', 1001), false],
