@@ -5,6 +5,7 @@ export {
     type PlainColumn,
     WITHOUT_TEXT,
     cardImage,
+    actsOnTitleLine,
     cardPlaces,
     factKind,
     factTip,
@@ -72,7 +73,15 @@ export {
 export { countsBandChart } from './counts-band';
 export { RECORD_PROPS } from './record-props';
 export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, isNarrowed, listsTableOrder } from './table-query';
-export { blankListDescription, blankListIcon, emptyStateCreates, isBlankList, withoutTools } from './blank-list';
+export {
+    blankListDescription,
+    blankListIcon,
+    emptyStateCreates,
+    isBareList,
+    isBlankList,
+    withoutTools,
+} from './blank-list';
+export { focusList, takeBackFocus } from './list-focus';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';

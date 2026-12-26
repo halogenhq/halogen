@@ -25,4 +25,10 @@ final class Binder extends Model
     {
         return $this->hasMany(self::class);
     }
+
+    /** @return HasMany<Paper, $this> */
+    public function papers(): HasMany
+    {
+        return $this->hasMany(Paper::class);
+    }
 }

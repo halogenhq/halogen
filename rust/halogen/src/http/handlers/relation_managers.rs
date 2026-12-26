@@ -18,6 +18,7 @@ use crate::action::run::RunInput;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
 use crate::form::options::FieldOptions;
+use crate::form::{download_urls, file_details, file_urls};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -294,7 +295,7 @@ fn modal_toast<U: PanelUser>(panel: &AnyPanel<U>, saved: &SavedRecord, message: 
 }
 
 // A manager's endpoints only run the actions it lists.
-fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
+pub(super) fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
     actions
         .iter()
         .flat_map(schema::ActionItem::actions)
@@ -302,7 +303,7 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 }
 
 // Edit and View run nothing of their own, so their modals' requests check here what the record's row offers.
-async fn check_row_action<U: PanelUser>(
+pub(super) async fn check_row_action<U: PanelUser>(
     manager: &dyn Resource<U>,
     user: &U,
     key: &str,
@@ -343,7 +344,19 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     }
     let record = seen.take_values();
     let option_labels = option_labels(&panel, Some(&user), &*manager, &record, page).await?;
-    let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
+    let fields = manager.schema().form_fields();
+    let file_urls = file_urls(fields.iter().copied(), &record, seen.can_view()).await?;
+    let download_urls = download_urls(fields.iter().copied(), &record, seen.can_view()).await?;
+    let file_details = file_details(fields, &record, seen.can_view()).await?;
+    let mut modal = serde_json::json!({
+        "record": record,
+        "optionLabels": option_labels,
+        "fileUrls": file_urls,
+        "downloadUrls": download_urls,
+    });
+    if let Some(details) = file_details {
+        modal["fileDetails"] = serde_json::to_value(details)?;
+    }
     if let Some(form) = seen.own_form().filter(|_| !viewing) {
         modal["lockedForm"] = serde_json::to_value(form)?;
     }

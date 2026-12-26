@@ -26,6 +26,7 @@ describe('headerSlots', () => {
             destructive: [destroy, purge],
         });
         expect(headerSlots(items, shown, 'auto').primary).toBe(publish);
+        expect(headerSlots(items, shown, 'outlined').primary, 'one place on every page of the record').toBe(publish);
         expect(headerSlots(items, shown, 'none')).toEqual({
             primary: undefined,
             rest: [publish, archive, edit],

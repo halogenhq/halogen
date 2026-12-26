@@ -158,6 +158,56 @@ pub mod fill_items_fields {
     //#endregion forms/expressions/live-fields-3
 }
 
+pub mod add_up_a_repeater {
+    //#region forms/expressions/running-total
+    use std::time::Duration;
+
+    use halogen::form::{Form, FormState, Repeater, Select, TableColumn, TextInput};
+    use laravel::numeric::Decimal;
+
+    use crate::models::{Order, OrderItem, Product, User};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            Repeater::has_many(Order::items)
+                .schema(|item: Form<OrderItem>| {
+                    item.components((
+                        Select::relationship(OrderItem::product_id, Product::name)
+                            .label("Product")
+                            .required(),
+                        TextInput::new(OrderItem::quantity).required().min_value(1),
+                        TextInput::new(OrderItem::unit_price).prefix("$").required(),
+                    ))
+                })
+                .table([
+                    TableColumn::new("Product"),
+                    TableColumn::new("Quantity"),
+                    TableColumn::new("Unit price"),
+                ])
+                .live_debounced(Duration::from_millis(500))
+                .after_state_updated(add_up),
+            TextInput::new(Order::total)
+                .prefix("$")
+                .default(Decimal::from(0))
+                .read_only(),
+        ))
+    }
+
+    async fn add_up(state: &mut FormState<Order>, _user: &User) -> laravel::Result<()> {
+        let items = state.items(Order::items);
+        let total: Decimal = items
+            .iter()
+            .filter_map(|item| {
+                let quantity = item.get(OrderItem::quantity)?;
+                Some(item.get(OrderItem::unit_price)? * Decimal::from(quantity))
+            })
+            .sum();
+        state.set(Order::total, total);
+        Ok(())
+    }
+    //#endregion forms/expressions/running-total
+}
+
 pub mod use_live_fields_in_a_modal {
     //#region forms/expressions/live-fields-4
     use halogen::form::{FormState, Select, TextInput};

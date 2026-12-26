@@ -365,6 +365,12 @@ final class Repeater extends ListField
         return is_array($item) && ($item === [] || ! array_is_list($item)) ? $this->itemForms()[0] : null;
     }
 
+    /** @internal What an item holds its related record's key under, or null for the items of a column. */
+    public function keyName(): ?string
+    {
+        return $this->relation?->keyName();
+    }
+
     /** @internal The related records' column of their order. */
     public function order(): ?string
     {

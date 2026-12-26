@@ -62,6 +62,9 @@ type CheckboxList struct {
 
 	// BulkToggleable is whether the list offers to check or uncheck every option at once.
 	BulkToggleable *bool `json:"bulkToggleable,omitzero"`
+	// Cards is whether each option is drawn as a card, with its icon beside its label and its
+	// description under it.
+	Cards *bool `json:"cards,omitzero"`
 	// Columns is how many columns the checkboxes are laid out in at each size of their container.
 	Columns *Responsive[int] `json:"columns,omitzero"`
 	// Descriptions is the text shown under an option's label, keyed by the option's value.
@@ -71,6 +74,8 @@ type CheckboxList struct {
 	DisabledOptions []string `json:"disabledOptions,omitzero"`
 	// GridDirection is the order the options fill the columns in. It defaults to across, row by row.
 	GridDirection GridDirection `json:"gridDirection,omitzero"`
+	// Icons is the icon on an option's card, keyed by the option's value.
+	Icons map[string]Icon `json:"icons,omitzero"`
 	// MaxItems is the most options that may be checked.
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest options to check. An empty list falls short of it
@@ -644,6 +649,9 @@ type Radio struct {
 	// Boolean is whether the options are `true` and `false`, which the renderer sends as booleans
 	// rather than as the text of their values.
 	Boolean *bool `json:"boolean,omitzero"`
+	// Cards is whether each option is drawn as a card, with its icon beside its label and its
+	// description under it.
+	Cards *bool `json:"cards,omitzero"`
 	// Columns is how many columns the options are laid out in at each size of their container.
 	Columns *Responsive[int] `json:"columns,omitzero"`
 	// Descriptions is the text shown under an option's label, keyed by the option's value.
@@ -653,6 +661,8 @@ type Radio struct {
 	DisabledOptions []string `json:"disabledOptions,omitzero"`
 	// GridDirection is the order the options fill the columns in. It defaults to across, row by row.
 	GridDirection GridDirection `json:"gridDirection,omitzero"`
+	// Icons is the icon on an option's card, keyed by the option's value.
+	Icons map[string]Icon `json:"icons,omitzero"`
 	// Inline is whether the options are laid out in a row rather than stacked.
 	Inline *bool `json:"inline,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends when no option is chosen.

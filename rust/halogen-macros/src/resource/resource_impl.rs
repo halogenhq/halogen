@@ -175,6 +175,10 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 HAS_OWN_TITLE
             }
 
+            fn narrows_query(&self) -> bool {
+                NARROWS_QUERY
+            }
+
             fn view_record<'a>(
                 &'a self,
                 resource: ::halogen::macro_support::Declared<'a, #user>,

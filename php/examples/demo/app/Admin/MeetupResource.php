@@ -25,6 +25,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -131,6 +132,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 __('Venue') => $meetup->venue->name ?? __('Online'),
                 __('Date') => $meetup->starts_at->setTimezone(Timezone::current())->translatedFormat('j M Y, H:i'),
             ]);
+    }
+
+    public function ai(Columns $meetup): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $meetup): Form
@@ -505,7 +511,25 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             ->orderColumn(fn (Columns $item) => $item->position)
             ->maxItems(12)
             ->cloneable()
-            ->columnSpanFull();
+            ->columnSpanFull()
+            ->afterStateUpdated(fn (FormState $state) => $this->extendEnd($meetup, $state));
+    }
+
+    /**
+     * An agenda that runs past the meetup's end moves it, to the quarter hour that the venue is booked by.
+     *
+     * @param  Columns<Meetup>  $meetup
+     */
+    private function extendEnd(Columns $meetup, FormState $state): void
+    {
+        $day = $state->get($meetup->starts_at)?->setTimezone(self::TIMEZONE);
+        $last = $day === null ? null : $state->items($meetup->agendaItems)
+            ->whereNotNull('starts_at')
+            ->map(fn (AgendaItem $slot) => $day->copy()->setTimeFromTimeString($slot->starts_at)->addMinutes($slot->minutes ?? 0)->ceilMinutes(15))
+            ->max();
+        if ($last !== null && $last->greaterThan($state->get($meetup->ends_at) ?? $day->copy()->startOfDay())) {
+            $state->set($meetup->ends_at, $last->utc());
+        }
     }
 
     private function nextMonth(): ReplicateAction

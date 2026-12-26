@@ -712,6 +712,7 @@ final class Panel
     {
         $this->resources = [...$this->resources, ...$resources];
         $this->members = [...$this->members, ...$resources];
+        $this->plugins->offers($resources);
 
         return $this;
     }
@@ -955,14 +956,14 @@ final class Panel
     }
 
     /**
-     * Adds the same actions, columns or filters to several resources. The closure runs for each resource of the panel,
+     * Adds the same actions, columns or filters to several resources, or opens them to AI. The closure runs for each resource of the panel,
      * whenever its list or a page of its records needs them, and tells them apart by class, by `model()` or by `slug()`.
      *
      * @param  Closure(\Halogen\Resource<*>, ResourceAdditions): mixed  $add
      */
     public function resourcesUsing(Closure $add): self
     {
-        $this->extensions->additions[] = $add;
+        $this->extensions->additions[] = new ResourcesUsing($add, $this->plugins->current);
 
         return $this;
     }

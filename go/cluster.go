@@ -318,6 +318,7 @@ func (p *panel) clusterTarget(c *Cluster, base string) navigationTarget {
 			ActivePattern: url + "*",
 			Icon:          c.icon,
 			Sort:          c.sort,
+			IsCluster:     new(true),
 		}}, true, nil
 	}}
 }

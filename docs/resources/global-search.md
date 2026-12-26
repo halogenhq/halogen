@@ -22,7 +22,7 @@ If `make:halogen-resource` finds a text column that names the records, the resou
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/CustomerResource.php#resources/global-search/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the View page if the user may view the record, or the Edit page if they may only update it. If a resource has neither page, its records are results once you give them [a link of your own](#changing-the-title-and-link).
+Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the page that the record's row in the list opens: the Edit page, or the View page if the user may only view the record. If a resource has neither page, its records are results once you give them [a link of your own](#changing-the-title-and-link).
 
 Users only find records they could reach from the list. They need permission to list the resource, and to view or update the record. The [resource's scope](../users/authorization.md) applies too.
 

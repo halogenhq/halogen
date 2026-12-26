@@ -84,6 +84,14 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 links(r#"rel="prefetch" as="script" crossorigin"#, &chunks.prefetches),
             )
             .with_html("script", url("app.js"))
+            // Laravel's script that reloads the page once the application restarts.
+            .with_html(
+                "reload",
+                match crate::csp::dev_server() {
+                    Some(_) => laravel::view::vite(std::iter::empty::<&str>()),
+                    None => Html::raw(""),
+                },
+            )
             .render()
     }
 

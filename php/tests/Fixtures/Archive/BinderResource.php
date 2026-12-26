@@ -63,6 +63,6 @@ final class BinderResource extends Resource
 
     public function relationManagers(): array
     {
-        return [InnerBinders::class];
+        return [InnerBinders::class, BinderPapers::class];
     }
 }

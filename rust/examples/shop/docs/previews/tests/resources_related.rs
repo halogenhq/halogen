@@ -31,7 +31,7 @@ use resources_structure::record_pages::{
 use resources_structure::relation_managers::{
     attach_existing_records_2 as suppliers, create_in_a_slide_over,
     declare_parent_relationship, declare_register_manager, list_through_another_relation,
-    store_details_about_a_link,
+    store_details_about_a_link, take_a_file,
 };
 use serde_json::Value;
 
@@ -63,6 +63,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             manager(SUPPLIER, "products", |panel| {
                 panel
                     .resource::<DeliveriesResource>()
+                    .resource::<register_destinations::ProductResource>()
+            }),
+        ),
+        (
+            "resources/managing-relationships/files",
+            page(SUPPLIER, "relationManager:products".to_owned(), "form", |panel| {
+                panel
+                    .resource::<ManualsResource>()
                     .resource::<register_destinations::ProductResource>()
             }),
         ),
@@ -225,7 +233,7 @@ async fn answer(
     let prop = page.prop(prop).cloned().unwrap_or(Value::Null);
     let resource = prop.get("resource").unwrap_or(&prop);
     let mut value = match part {
-        "form" => prop["form"].clone(),
+        "form" => resource["form"].clone(),
         "table" => resource["table"].clone(),
         _ => resource.clone(),
     };
@@ -307,6 +315,21 @@ impl halogen::ResourceHooks for DeliveriesResource {
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<store_details_about_a_link::ProductsRelationManager>()
+    }
+}
+
+#[halogen::resource(model = suppliers::Supplier, policy = suppliers::SupplierPolicy, record_title_attribute = suppliers::Supplier::name)]
+impl halogen::ResourceHooks for ManualsResource {
+    fn form(form: Form<suppliers::Supplier>) -> Form<suppliers::Supplier> {
+        form.components([TextInput::new(suppliers::Supplier::name).required()])
+    }
+
+    fn table(table: Table<suppliers::Supplier>) -> Table<suppliers::Supplier> {
+        table.columns([TextColumn::new(suppliers::Supplier::name)])
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<take_a_file::ProductsRelationManager>()
     }
 }
 

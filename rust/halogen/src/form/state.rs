@@ -6,9 +6,11 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, FormSpec, FormValue, IntoInput, Operation, fields_of_page, item_form_fields};
+use super::{
+    Field, FieldAccess, FormSpec, FormValue, IntoInput, Operation, fields_of_page, item_form_fields, relation_name,
+};
 use crate::icon_nodes;
-use crate::model_column::ModelColumn;
+use crate::model_column::{HasRelation, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
 use crate::table::option_text;
@@ -53,6 +55,36 @@ impl<M> FormState<M> {
         C::Value: FormValue,
     {
         <C::Value as FormValue>::decode(self.values.get(column.name())?.clone())
+    }
+
+    /// The items of the [`Repeater::has_many`](crate::form::Repeater::has_many) over `relation`, in
+    /// their order and after what their own hooks set, each the state of its own fields, as in a
+    /// repeater's hook that sums them:
+    ///
+    /// ```ignore
+    /// Repeater::has_many(Order::items).schema(order_item).after_state_updated(
+    ///     async |state: &mut FormState<Order>, _: &User| {
+    ///         let prices = state.items(Order::items).into_iter().filter_map(|item| item.get(OrderItem::price));
+    ///         state.set(Order::total, prices.sum::<Decimal>());
+    ///         Ok(())
+    ///     },
+    /// )
+    /// ```
+    ///
+    /// They are read only: an item's own hook sets its fields. Empty where the user may not see the
+    /// repeater.
+    pub fn items<R, Q>(&self, _relation: R) -> Vec<FormState<M::Related>>
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        let items = self.values.get(relation_name::<R>()).and_then(Value::as_array);
+        items
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_object)
+            .map(|values| FormState::new(self.operation, values.clone()))
+            .collect()
     }
 
     /// Sets the value of `column`'s field, of the type its field writes, as in
@@ -239,6 +271,14 @@ impl<'a> Reach<'a> {
                 .any(|field| field.name() == name && field.is_writable_on(self.operation))
     }
 
+    // A read-only field shows what a hook sets, though no save writes it.
+    fn is_settable(&self, name: &str) -> bool {
+        !self.access.is_locked(name)
+            && self.fields.iter().any(|field| {
+                field.name() == name && !field.is_hidden_on(self.operation) && !field.is_disabled_on(self.operation)
+            })
+    }
+
     pub(crate) fn state(&self, input: Map<String, Value>) -> FormState<()> {
         let values = input.into_iter().filter(|(name, _)| self.is_shown(name)).collect();
         FormState::new(self.operation, values)
@@ -246,7 +286,7 @@ impl<'a> Reach<'a> {
 
     pub(crate) fn patch(&self, state: FormState<()>) -> FormStatePatch {
         let mut patch = state.patch;
-        patch.state.retain(|name, _| self.is_writable(name));
+        patch.state.retain(|name, _| self.is_settable(name));
         patch.fields.retain(|name, _| self.is_shown(name));
         let options = patch.fields.values().filter_map(|field| field.options.as_ref());
         patch.icon_nodes = icon_nodes::of_icons(options.flatten().filter_map(|option| option.icon));
@@ -259,9 +299,10 @@ pub(crate) async fn update_state(
     access: &FieldAccess,
     operation: Operation,
     field: &str,
-    input: Map<String, Value>,
+    mut input: Map<String, Value>,
     user: &(dyn Any + Send + Sync),
 ) -> laravel::Result<FormStatePatch> {
+    access.unseen().leave_out_of(&mut input);
     update_in(fields, access, operation, field, input, user, false).await
 }
 
@@ -305,7 +346,8 @@ fn update_in<'a>(
             hook.run(&mut state, user).await?;
             return Ok(reach.patch(state));
         };
-        let items = shown(list)?.items().ok_or_else(|| laravel::abort(404))?;
+        let field = shown(list)?;
+        let items = field.items().ok_or_else(|| laravel::abort(404))?;
         let value = input.get(list).ok_or_else(|| laravel::abort(404))?;
         let (item, name) = items
             .item_at(list, value, path, access)
@@ -322,8 +364,38 @@ fn update_in<'a>(
             locked,
         )
         .await?;
-        Ok(within(&item.path, patch))
+        let mut patch = within(&item.path, patch);
+        // The change of an item is one of its list too.
+        if let Some(hook) = field.state_hook() {
+            let mut state = reach.state(with_items_set(input, &patch.state));
+            hook.run(&mut state, user).await?;
+            let of_list = reach.patch(state);
+            patch.state.extend(of_list.state);
+            patch.fields.extend(of_list.fields);
+            patch.icon_nodes.extend(of_list.icon_nodes);
+        }
+        Ok(patch)
     })
+}
+
+// `set` is by the paths of the items' fields, as `sections.1.data.title`.
+fn with_items_set(input: Map<String, Value>, set: &Map<String, Value>) -> Map<String, Value> {
+    let mut input = Value::Object(input);
+    for (path, value) in set {
+        let item = path.rsplit_once('.').and_then(|(item, name)| {
+            let values = input
+                .pointer_mut(&format!("/{}", item.replace('.', "/")))?
+                .as_object_mut()?;
+            Some((values, name))
+        });
+        if let Some((values, name)) = item {
+            values.insert(name.to_owned(), value.clone());
+        }
+    }
+    match input {
+        Value::Object(input) => input,
+        _ => Map::new(),
+    }
 }
 
 fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
@@ -407,7 +479,7 @@ mod tests {
     use super::*;
     use crate::action::{Input, InputField};
     use crate::form::{Form, FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Comment, Post};
     use crate::ready::ready;
 
     fn object(value: Value) -> Map<String, Value> {
@@ -421,7 +493,7 @@ mod tests {
         let title = state.get(Post::TITLE).unwrap_or_default();
         let views = state.get(Post::VIEWS).unwrap_or_default();
         state.set(Post::VIEWS, views + i32::try_from(title.len()).unwrap());
-        state.set(Post::BODY, "leaked");
+        state.set(Post::BODY, "Filled in");
         state.set_hidden(Post::PUBLISHED, true);
         state.set_required(Post::BODY, true);
         state.set_options(Post::ID, [(1, "One"), (2, "Two")])?;
@@ -476,14 +548,14 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&patch).unwrap(),
             json!({
-                "state": { "views": 7 },
+                "state": { "body": "Filled in", "views": 7 },
                 "fields": {
                     "body": { "required": true },
                     "published": { "hidden": true },
                     "id": { "options": [{ "value": "1", "label": "One" }, { "value": "2", "label": "Two" }] },
                 },
             }),
-            "a read-only field's value can't change"
+            "a read-only field shows what the hook set"
         );
 
         let access = FieldAccess {
@@ -491,10 +563,12 @@ mod tests {
             ..FieldAccess::default()
         };
         let patch = update(&form, &access, "title", json!({ "title": "Hello", "views": 2 })).unwrap();
-        assert!(
-            patch.state.is_empty() && !patch.fields.contains_key("published"),
-            "a field hidden from the user is neither read, set nor shown"
+        assert_eq!(
+            Value::Object(patch.state),
+            json!({ "body": "Filled in" }),
+            "a field hidden from the user is neither read nor set"
         );
+        assert!(!patch.fields.contains_key("published"), "nor shown");
     }
 
     #[test]
@@ -587,7 +661,7 @@ mod tests {
     async fn fill_role(state: &mut FormState<Speaker>, _: &Editor) -> laravel::Result<()> {
         let name = state.get(Speaker::NAME).unwrap_or_default();
         state.set(Speaker::ROLE, Some(format!("{name} speaks")));
-        state.set(Speaker::BIO, Some("leaked".to_owned()));
+        state.set(Speaker::BIO, Some("written".to_owned()));
         state.set_hidden(Speaker::BIO, true);
         Ok(())
     }
@@ -619,10 +693,56 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&patch).unwrap(),
             json!({
-                "state": { "speakers.1.role": "Grace speaks" },
+                "state": { "speakers.1.role": "Grace speaks", "speakers.1.bio": "written" },
                 "fields": { "speakers.1.bio": { "hidden": true } },
             }),
-            "the item's read-only field keeps its value, and the patch is keyed by the item's path"
+            "the patch is keyed by the item's path"
+        );
+    }
+
+    async fn shout(state: &mut FormState<Comment>, _: &Editor) -> laravel::Result<()> {
+        let pin = state.get(Comment::PIN).unwrap_or_default();
+        state.set(Comment::PIN, pin.to_uppercase());
+        Ok(())
+    }
+
+    async fn sum_up(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        let pins = state.items(Post::comments).into_iter();
+        let pins: Vec<String> = pins.filter_map(|comment| comment.get(Comment::PIN)).collect();
+        state.set(Post::VIEWS, i32::try_from(pins.len()).unwrap());
+        state.set(Post::TITLE, pins.join(" "));
+        Ok(())
+    }
+
+    #[test]
+    fn a_lists_hook_reads_its_items_after_their_own_hooks() {
+        let form: Form<Post> = Form::new().components((
+            TextInput::new(Post::TITLE).read_only(),
+            TextInput::new(Post::VIEWS),
+            Repeater::has_many(Post::comments)
+                .schema(|comment| comment.components((TextInput::new(Comment::PIN).after_state_updated(shout),)))
+                .after_state_updated(sum_up),
+        ));
+        let state = json!({ "title": "", "comments": [{ "pin": "one" }, { "pin": null }, { "pin": "two" }] });
+        let of_list = update(&form, &FieldAccess::default(), "comments", state.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_list).unwrap(),
+            json!({ "state": { "title": "one two", "views": 2 } }),
+            "a value that isn't the column's is blank, and a read-only field shows what the hook set"
+        );
+        let of_item = update(&form, &FieldAccess::default(), "comments.0.pin", state.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_item).unwrap(),
+            json!({ "state": { "comments.0.pin": "ONE", "title": "ONE two", "views": 2 } }),
+        );
+        let access = FieldAccess {
+            read_only: vec!["title"],
+            ..FieldAccess::hiding_item_fields(&["comments"], &["pin"])
+        };
+        assert_eq!(
+            serde_json::to_value(update(&form, &access, "comments", state).unwrap()).unwrap(),
+            json!({ "state": { "views": 0 } }),
+            "an item's field that the user may not see is no value, and one that they may not change keeps its own"
         );
     }
 

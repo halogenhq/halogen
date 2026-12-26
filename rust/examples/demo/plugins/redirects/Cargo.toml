@@ -35,7 +35,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-halogen = { path = "../../../../halogen", version = "0.8.0-dev.0", default-features = false, features = ["contract-checks"] }
 halogen-react = { path = "../../../../halogen-react", version = "0.8.0-dev.0" }
 # The drivers of the tests, which run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL`
 # names: an application gives the plugin its own driver.

@@ -167,11 +167,16 @@ export function FormRenderer({
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+        <div
+            ref={root}
+            data-halogen-form=""
+            data-operation={context.operation}
+            className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2"
+        >
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
-        <GridLayout ref={root} columns={context.columns} data-halogen-form="">
+        <GridLayout ref={root} columns={context.columns} data-halogen-form="" data-operation={context.operation}>
             {fillsPage ? (
                 <Cards components={components} context={context} />
             ) : (

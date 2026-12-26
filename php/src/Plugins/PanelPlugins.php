@@ -25,6 +25,9 @@ final class PanelPlugins
     /** The ID of the one that registers. */
     public private(set) ?string $current = null;
 
+    /** @var array<class-string, true> The resources that a plugin brought. */
+    public private(set) array $resources = [];
+
     /** @var array<string, ?string> Who set each setting that holds one value: a plugin, or null for the application. */
     private array $settings = [];
 
@@ -51,6 +54,14 @@ final class PanelPlugins
             $plugin->register($panel);
         } finally {
             $this->current = $outer;
+        }
+    }
+
+    /** @param list<class-string> $resources */
+    public function offers(array $resources): void
+    {
+        if ($this->current !== null) {
+            $this->resources += array_fill_keys($resources, true);
         }
     }
 

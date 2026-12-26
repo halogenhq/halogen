@@ -103,7 +103,7 @@ async fn the_editors_keep_the_photos_page_which_the_community_team_reads(app: Ap
             .assert_halogen()
             .assert_count_table_records(1)
             .equals("records.data.0.name", "stage")
-            .equals("records.data.0.owner_type", "meetup")
+            .equals("records.data.0.owner", "Rust Hanoi")
             .equals("records.data.0.collection", "photos");
     }
     for member in [&masthead.author, &masthead.contributor, &masthead.viewer] {

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -29,6 +30,7 @@ func Categories() *Resource[models.Category] {
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
+		AI(func(*models.Category) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Category]{
 			Owner:   "CategoryPolicy",
 			ViewAny: policies.ViewAnyCategories,

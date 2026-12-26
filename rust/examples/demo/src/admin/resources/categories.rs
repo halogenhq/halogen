@@ -1,4 +1,5 @@
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, UrlAction, ViewAction};
+use halogen::ai::AiAccess;
 use halogen::form::{ColorPicker, Derive, Form, IconPicker, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, IconColumn, SortDirection, SparklineColumn, Table, TextColumn};
 use halogen::widgets::Interval;
@@ -114,5 +115,9 @@ impl halogen::ResourceHooks for CategoryResource {
     /// A section's page and the readers' comments on its posts, which its editor moderates there.
     fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
         pages.view().relation::<SectionCommentsRelationManager>()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

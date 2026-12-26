@@ -45,6 +45,13 @@ final readonly class LiveForm
         }
         $state = new FormState($operation, $this->form, $resource, $levels);
         $hook($state);
+        // The change of an item is one of its list too.
+        foreach (array_reverse(array_slice($chain, 0, -1)) as $list) {
+            $state->leaveItem();
+            if ($list->afterStateUpdated !== null) {
+                ($list->afterStateUpdated)($state);
+            }
+        }
 
         return response()->json($state->patch());
     }

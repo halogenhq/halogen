@@ -7,7 +7,7 @@ export const SEARCH_DEBOUNCE = 500;
 // More would be cut off in the field.
 const NAMED_COLUMNS = 2;
 
-// Without a placeholder of the table's own, names what the search looks in, as "Search Title or Author", while that is
+// Without a placeholder of the table's own, names what the search looks in, as "Search by Title or Author", while that is
 // two columns at most: the table's `searchLabels` when the server sends them, or else its searchable columns.
 export function searchPlaceholder(table: Table, t: Translator, locale: string): string {
     if (table.searchPlaceholder) return table.searchPlaceholder;

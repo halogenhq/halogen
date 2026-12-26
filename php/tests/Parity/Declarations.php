@@ -29,6 +29,7 @@ use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess as OpenedToAi;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
@@ -389,6 +390,11 @@ final class Declarations
                         ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.']),
                     Radio::boolean($post->sponsored)->inline(),
                 ]),
+                Form::make([
+                    Radio::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->default('draft')
+                        ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.'])
+                        ->cards()->icons(['draft' => Icon::Pencil, 'published' => Icon::Globe])->columns(2),
+                ]),
             ],
             'checkbox-list' => [
                 Form::make([
@@ -400,6 +406,10 @@ final class Declarations
                         'Email' => ['newsletter' => 'Newsletter', 'digest' => 'Weekly digest'],
                         'Paper' => ['print' => 'Print'],
                     ])->disabledOptions('print'),
+                ]),
+                Form::make([
+                    CheckboxList::make($post->channels)->options(['web' => 'Website', 'newsletter' => 'Newsletter'])
+                        ->descriptions(['newsletter' => 'Every Friday.'])->cards()->icons(['newsletter' => Icon::Mail]),
                 ]),
             ],
             'toggle-buttons' => [
@@ -1003,6 +1013,35 @@ final class Declarations
             public function hasRecordNavigation(): bool
             {
                 return false;
+            }
+        };
+    }
+
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function open(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+
+            public function ai(Columns $columns): OpenedToAi
+            {
+                return OpenedToAi::read();
             }
         };
     }

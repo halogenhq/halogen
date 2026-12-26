@@ -40,7 +40,11 @@ const primary = computed(
         :running="running"
         choice="none"
         :label="t('table.actions.label')"
-        :class="headed ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'"
+        :class="
+            headed && create
+                ? 'max-sm:basis-full sm:flex-1 sm:justify-end'
+                : 'min-w-9 flex-1 justify-end pointer-coarse:min-w-11'
+        "
         @run="(action, trigger) => emit('run', action, trigger)"
     >
         <template v-if="primary" #primary>

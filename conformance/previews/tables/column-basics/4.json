@@ -31,6 +31,7 @@
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
+                    "alignment": "end",
                     "width": "1%",
                     "wrapHeader": true,
                     "card": "meta"

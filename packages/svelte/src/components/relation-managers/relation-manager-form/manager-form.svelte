@@ -28,6 +28,7 @@
     import Suspense from '@/components/suspense.svelte';
     import { FieldGroup } from '@/components/ui/field';
     import { useTranslator } from '@/lib/i18n';
+    import { usePanel } from '@/lib/panel-context.svelte';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
     import { useUnsavedChanges } from '@/lib/use-unsaved-changes.svelte';
     import type { ManagerFormProps } from './props';
@@ -68,6 +69,7 @@
 
     const t = useTranslator();
     const page = usePage();
+    const panel = usePanel();
     const endpoint = $derived<FormEndpoint>(
         record
             ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
@@ -99,14 +101,15 @@
     useUnsavedChanges(() => changed.current && !readOnly);
     export const formStore = () => store;
 
-    const files = $derived(
-        fileUrls && {
-            target: { resource: resource.slug, record: record && recordKey(resource, record) },
-            urls: fileUrls,
-            downloadUrls,
-            details: fileDetails,
+    const files = $derived({
+        target: {
+            resource: managerUrl.slice(panel.current.path.length + 1),
+            record: record && recordKey(resource, record),
         },
-    );
+        urls: fileUrls ?? {},
+        downloadUrls,
+        details: fileDetails,
+    });
 
     function send(event: SubmitEvent) {
         event.preventDefault();

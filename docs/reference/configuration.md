@@ -232,10 +232,9 @@ Each is a Cargo feature of the `halogen` crate:
 | `passkeys` | On | [Passkeys](../users/multi-factor-authentication.md#offering-passkeys). |
 | `search` | Off | Searching a table [through your search engine](../tables/searching.md#engine). |
 | `dev-mcp` | Off | The server for [coding agents](../getting-started/ai-coding-agents.md). |
-| `contract-checks` | Off | A check of each response in your tests. |
 | `testing` | Off | `FakeIdentityProvider` for your tests, and `FakeAuthenticator` if `passkeys` is on too. |
 
-To leave out one that is on, set `default-features = false` and list the others. Put `contract-checks` and `testing` under your dev-dependencies, since only tests need them.
+To leave out one that is on, set `default-features = false` and list the others. Put `testing` under your dev-dependencies, since only tests need it.
 
 The crates of the renderers, `halogen-react`, `halogen-vue` and `halogen-svelte`, have one feature, `ssr`, which is off. It adds the script for [drawing pages on the server](../production/performance.md#server-rendering).
 :::

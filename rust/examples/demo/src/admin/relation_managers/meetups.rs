@@ -1,5 +1,5 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
-use halogen::form::{DateTimePicker, Form, Select, TextInput};
+use halogen::form::{DateTimePicker, FileUpload, Form, Hidden, Operation, Select, TextInput};
 use halogen::table::{IconColumn, ProgressColumn, SortDirection, Table, TextColumn};
 use halogen::{Color, Icon};
 
@@ -23,6 +23,17 @@ impl halogen::RelationManagerHooks for MeetupsRelationManager {
             DateTimePicker::new(Meetup::starts_at)
                 .required()
                 .timezone("Asia/Ho_Chi_Minh"),
+            // After an evening there, its decks join it from the venue's page.
+            FileUpload::new(Meetup::slides)
+                .disk("public")
+                .directory("slides")
+                .accepted_file_types(["application/pdf"])
+                .max_size(20_480)
+                .store_file_names_in(Meetup::slide_names)
+                .downloadable()
+                .openable()
+                .hidden_on(Operation::Create),
+            Hidden::new(Meetup::slide_names).hidden_on(Operation::Create),
         ))
     }
 

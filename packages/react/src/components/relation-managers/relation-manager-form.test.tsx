@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
+import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
@@ -11,7 +11,7 @@ afterEach(cleanup);
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/staff/1/edit',
-        props: { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
 });
 
@@ -78,7 +78,7 @@ describe('RelationManagerForm', () => {
     it("opens on the content locale that the page's address names", async () => {
         vi.mocked(usePage).mockReturnValue({
             url: '/admin/staff/1?locale=vi',
-            props: { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } },
+            props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: null } },
         } as unknown as ReturnType<typeof usePage>);
         const locales = {
             available: [
@@ -138,6 +138,36 @@ describe('RelationManagerForm', () => {
         rerender(<RelationManagerForm {...props} record={{ ...record, note: null }} />);
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' })));
         expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false);
+    });
+
+    it("uploads a file for the manager's form, by its path under the panel", async () => {
+        const request = vi.fn<(config: { url: string }) => Promise<unknown>>(async () => ({
+            status: 200,
+            data: '{"token":"t-1"}',
+            headers: {},
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const cover = { component: 'FileUpload', name: 'cover', label: 'Cover', required: false } as Component;
+        render(
+            <RelationManagerForm
+                resource={{ ...resource, form: { components: [cover] } } as Resource}
+                managerUrl="/admin/staff/1/relations/posts"
+                record={{ ...record, cover: null }}
+                only={['relationManagers.posts']}
+                onClosed={() => {}}
+            />,
+        );
+        await waitFor(() => expect(document.querySelector('input[type=file]')).not.toBeNull());
+        const files = [new File(['pdf'], 'talk.pdf', { type: 'application/pdf' })];
+        await fireEvent.change(document.querySelector('input[type=file]')!, { target: { files } });
+        await waitFor(() => expect(request).toHaveBeenCalledOnce());
+        const sent = new URL(request.mock.calls[0][0].url, 'https://forge.test');
+        expect(sent.pathname).toBe('/admin/uploads');
+        expect(Object.fromEntries(sent.searchParams)).toEqual({
+            resource: 'staff/1/relations/posts',
+            record: '7',
+            field: 'cover',
+        });
     });
 
     it('closes once its record failed to load', async () => {

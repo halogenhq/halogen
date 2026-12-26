@@ -12,16 +12,16 @@
                         "resource": "subscribers",
                         "label": "Subscribers",
                         "results": [
-                            { "title": "yen.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/20" },
-                            { "title": "viet.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/19" },
-                            { "title": "trang.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/18" },
-                            { "title": "thao.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/17" },
-                            { "title": "tam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/16" },
-                            { "title": "quynh.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/15" },
-                            { "title": "phuc.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/14" },
-                            { "title": "nhung.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/13" },
-                            { "title": "nam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/12" },
-                            { "title": "mai.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/11" }
+                            { "title": "yen.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/20/edit" },
+                            { "title": "viet.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/19/edit" },
+                            { "title": "trang.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/18/edit" },
+                            { "title": "thao.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/17/edit" },
+                            { "title": "tam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/16/edit" },
+                            { "title": "quynh.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/15/edit" },
+                            { "title": "phuc.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/14/edit" },
+                            { "title": "nhung.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/13/edit" },
+                            { "title": "nam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/12/edit" },
+                            { "title": "mai.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/11/edit" }
                         ]
                     }
                 ]

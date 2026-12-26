@@ -226,6 +226,7 @@ type schemaAnswer struct {
 	RecordActions  []actionAnswer      `json:"recordActions,omitempty"`
 	ToolbarActions []actionAnswer      `json:"toolbarActions,omitempty"`
 	Added          shownAdditions      `json:"added"`
+	OpenToAI       bool                `json:"openToAi,omitzero"`
 	// UnshownSearch labels what the search looks in that no column shows.
 	UnshownSearch []string `json:"unshownSearch,omitempty"`
 	// Whether the user may export and import.
@@ -318,6 +319,8 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && d.namesLocales() {
 		answer.Locales = &locales
 	}
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	answer.OpenToAI = view.resource.exposure(panel, bind.InterfaceAI).Reads
 	answer.UnshownSearch = bind.SearchNames(ctx, d.unshownSearch)
 	answer.built = sync.OnceValues(func() (schema.Resource, error) { return d.build(answer) })
 	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
@@ -417,6 +420,9 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	declared := *d.schema
 	declared.Slug, declared.Breadcrumbs = answer.Slug, answer.Breadcrumbs
 	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = answer.ModelLabel, answer.PluralModelLabel, answer.NavigationLabel
+	if answer.OpenToAI {
+		declared.OpenToAI = new(true)
+	}
 	table := declared.Table
 	var err error
 	if !answer.Guest {

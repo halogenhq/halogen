@@ -19,6 +19,8 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
         }),
     };
     let has_own_title = declaration.manager.is_none() && declaration.function("record_title").is_some();
+    let narrows_query =
+        declaration.manager.is_some() || declaration.args.parent.is_some() || declaration.function("query").is_some();
     let attribute = match &declaration.args.record_title_attribute {
         Some(column) => {
             let name = column_name(column);
@@ -35,6 +37,7 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     };
     Ok(quote! {
         const HAS_OWN_TITLE: bool = #has_own_title;
+        const NARROWS_QUERY: bool = #narrows_query;
 
         /// The title that the resource's `record_title` gives `record`, which its pages' records carry.
         fn own_title(record: &ResourceModel) -> ::core::option::Option<::std::string::String> {

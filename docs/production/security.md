@@ -102,7 +102,7 @@ The token remembers the tenant itself, not its address. If another store takes o
 
 ## Limiting the assistant
 
-The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only what the user may read.
+The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only the [resources you open](../ai-and-api/resource-access.md), and there only what the user may read. A page of any other resource shares nothing with it.
 
 :rust[By default, everyone uses the provider in your environment. To choose one in code, use `provider` for the whole panel.]:go[By default, everyone uses the provider in your environment. To choose one in code, use `Provider` for the whole panel.]:php[Everyone uses the provider that you name with `provider`.] If each tenant has a key of its own, use :rust[`provider_with`]:go[`ProviderFunc`]:php[`providerUsing`], which [chooses for each user](../ai-and-api/assistant.md#choosing-a-provider-for-each-user).
 

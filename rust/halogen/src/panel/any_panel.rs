@@ -601,6 +601,13 @@ impl<U: PanelUser> AnyPanel<U> {
             .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
     }
 
+    // As `unnested_resource_of`, of the model whose morph name is `morph`.
+    pub(crate) fn unnested_resource_named(&self, morph: &str) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.identity().morph_name() == Some(morph) && r.identity().parent_model().is_none())
+    }
+
     pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()

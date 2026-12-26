@@ -5,6 +5,8 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type FileDetailsByPath,
+    type FileUrls,
     type Form,
     type OptionLabels,
     type RecordView,
@@ -38,6 +40,10 @@ type Opened = {
     lockedForm?: Form;
     // The related record as its View page shows it, in place of the manager's form.
     view?: RecordView;
+    // Of the record's files.
+    fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
@@ -89,7 +95,7 @@ async function open(action: Action, related: ResourceRecord, viewing: boolean, t
     reading = controller;
     opened.value = opening;
     try {
-        const answer = await getJson<RecordView | Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(
+        const answer = await getJson<RecordView | Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger' | 'view'>>(
             relatedUrl(related),
             {
                 params: viewing ? { operation: 'view' } : {},
@@ -140,6 +146,7 @@ const embedded = computed(() => ({
     url: url.value,
     runner,
     isCard: true,
+    actionsAbove: header.value.some((item) => !('group' in item) && builtinName(item) === 'create'),
 }));
 const actions = computed(() => ({
     items: header.value,
@@ -198,6 +205,9 @@ function closed() {
         :read-only="opened.readOnly"
         :locked-form="opened.lockedForm"
         :view="opened.view"
+        :file-urls="opened.fileUrls"
+        :download-urls="opened.downloadUrls"
+        :file-details="opened.fileDetails"
         :status="opened.status"
         :final-focus="finalFocus"
         @closed="closed"

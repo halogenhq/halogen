@@ -814,14 +814,12 @@ fn the_submitted_values_are_what_the_edit_form_sends_with_the_records_version() 
     );
 }
 
-#[cfg(feature = "contract-checks")]
 fn visit(component: &str, props: Value, is_partial: bool) -> AssertableHalogenPage {
     let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
     AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK, is_partial)
 }
 
 #[test]
-#[cfg(feature = "contract-checks")]
 #[should_panic(
     expected = "the props of the page `Halogen/Dashboard` (a full visit: read a partial reload's response with"
 )]
@@ -830,7 +828,6 @@ fn a_full_visit_without_the_shared_props_fails_the_contract() {
 }
 
 #[test]
-#[cfg(feature = "contract-checks")]
 fn a_partial_reload_carries_the_props_it_asked_for() {
     visit("Halogen/Dashboard", json!({ "filterErrors": {} }), true);
 }

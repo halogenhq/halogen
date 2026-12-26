@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Admin\Items\AddressLabel as Address;
 use App\Enums\Newsletter;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Forms\Select\Address;
 use Docs\Forms\Select\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;

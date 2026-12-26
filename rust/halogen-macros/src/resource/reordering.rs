@@ -182,6 +182,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                                     label: ::core::option::Option::None,
                                     old,
                                     new: ::halogen::json::to_value(position)?,
+                                    ..::core::default::Default::default()
                                 }],
                             })
                             .await?;

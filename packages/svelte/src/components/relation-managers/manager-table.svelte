@@ -5,6 +5,8 @@
         recordKey,
         recordUrl,
         type Action,
+        type FileDetailsByPath,
+        type FileUrls,
         type Form,
         type OptionLabels,
         type RecordView,
@@ -38,6 +40,10 @@
         lockedForm?: Form;
         // The related record as its View page shows it, in place of the manager's form.
         view?: RecordView;
+        // Of the record's files.
+        fileUrls?: FileUrls;
+        downloadUrls?: FileUrls;
+        fileDetails?: FileDetailsByPath;
         // Until the server answers the record, `record` is the table's row.
         status?: 'loading' | 'failed';
         trigger: HTMLElement | null;
@@ -98,13 +104,12 @@
         reading = controller;
         opened = opening;
         try {
-            const answer = await getJson<RecordView | Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(
-                relatedUrl(related),
-                {
-                    params: viewing ? { operation: 'view' } : {},
-                    signal: controller.signal,
-                },
-            );
+            const answer = await getJson<
+                RecordView | Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger' | 'view'>
+            >(relatedUrl(related), {
+                params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
+            });
             opened = { ...opening, ...('resource' in answer ? { view: answer } : answer), status: undefined };
         } catch {
             if (controller.signal.aborted) return;
@@ -151,6 +156,7 @@
         url,
         runner,
         isCard: true,
+        actionsAbove: header.some((item) => !('group' in item) && builtinName(item) === 'create'),
     });
     const actions = $derived({
         items: header,
@@ -208,6 +214,9 @@
         readOnly={opened.readOnly}
         lockedForm={opened.lockedForm}
         view={opened.view}
+        fileUrls={opened.fileUrls}
+        downloadUrls={opened.downloadUrls}
+        fileDetails={opened.fileDetails}
         status={opened.status}
         {finalFocus}
         onClosed={closed}

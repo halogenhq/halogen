@@ -12,6 +12,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ExportAction;
 use Halogen\Action\Page;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
@@ -71,6 +72,11 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
     public function api(Columns $item): ApiAccess
     {
         return ApiAccess::read();
+    }
+
+    public function ai(Columns $item): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $item): Form

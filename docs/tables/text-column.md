@@ -562,7 +562,7 @@ In both cases, the server removes any HTML that the [rich editor](../forms/rich-
 
 You may include a name in the table's [search](searching.md) using :rust[`searchable`]:go[`Searchable`]:php[`searchable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search by Name box."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/5]{meta='title="admin/columns.go"'}
 
@@ -578,7 +578,7 @@ By default, the search [ignores case and accents](searching.md#accents-and-capit
 
 To give a column a search box of its own, use :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]. The column still takes part in the table's search:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search Email box of its own."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search by Email box of its own."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/7]{meta='title="admin/columns.go"'}
 

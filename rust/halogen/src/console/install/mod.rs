@@ -20,7 +20,6 @@ use crate::renderer::PanelRenderer;
 const RESOURCES: &str = "src/admin/resources/mod.rs";
 const POLICY: &str = "src/policies/admin.rs";
 const POLICIES: &str = "src/policies/mod.rs";
-const MANIFEST: &str = "Cargo.toml";
 const USER_MODEL: &str = "src/models/user.rs";
 const MODELS: &str = "src/models/mod.rs";
 const MIGRATIONS: &str = "database/migrations";
@@ -153,7 +152,6 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
         project.declare_in_lib(module, &mut notes)?;
     }
     project.register_panel("admin", &mut notes)?;
-    project.contract_checks(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
 
     let features: Vec<&Feature> = options.features().collect();

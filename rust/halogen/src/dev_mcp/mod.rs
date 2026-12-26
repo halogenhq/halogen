@@ -14,5 +14,4 @@ pub use self::declaration::{
 };
 pub(crate) use self::panel::DevelopmentPanel;
 pub(crate) use self::server::DevServer;
-#[cfg(feature = "contract-checks")]
 pub(crate) use self::tools::find;

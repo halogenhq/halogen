@@ -375,6 +375,10 @@
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The icon before the link's text."
                 },
+                "isCluster": {
+                    "description": "Whether the link is a cluster's, which opens the first of its members that the user may open.",
+                    "type": "boolean"
+                },
                 "label": {
                     "description": "The link's text.",
                     "type": "string"

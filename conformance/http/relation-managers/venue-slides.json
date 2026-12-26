@@ -1,0 +1,95 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator adds a deck to an evening from its venue's page: the upload names the manager by its path under the panel, the save keeps the deck beside the one that the meetup holds, and the modal answers a URL for each. The manager's form has no field for the meetup's price, a meetup held elsewhere isn't reached, and a viewer, whom the policy keeps from both, sends no file.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "venues/1/relations/meetups", "record": "1", "field": "slides" },
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n1 0 obj << >> endobj\n%%EOF\n" } }
+            },
+            "response": { "status": 200, "json": { "token": { "$capture": "deck" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1/relations/meetups/1",
+                "from": "/admin/forge/venues/1/edit",
+                "json": {
+                    "title": "Rust in production",
+                    "kind": "talk",
+                    "starts_at": "2026-08-20T18:30:00+07:00",
+                    "slides": ["slides/shipping-rust.pdf", "{deck}"],
+                    "slide_names": { "slides/shipping-rust.pdf": "Shipping Rust - Rust in production.pdf" }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1/relations/meetups/1", "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "record": {
+                        "id": 1,
+                        "title": "Rust in production",
+                        "slides": ["slides/shipping-rust.pdf", "$any"],
+                        "$etc": true
+                    },
+                    "fileUrls": { "slides": { "slides/shipping-rust.pdf": "$any", "$etc": true } },
+                    "downloadUrls": { "slides": { "slides/shipping-rust.pdf": "$any", "$etc": true } },
+                    "fileDetails": {
+                        "slides": {
+                            "slides/shipping-rust.pdf": {
+                                "name": "Shipping Rust - Rust in production.pdf",
+                                "type": "application/pdf",
+                                "viewer": "pdf",
+                                "$etc": true
+                            },
+                            "$etc": true
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "venues/1/relations/meetups", "record": "1", "field": "price" },
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "venues/1/relations/meetups", "record": "2", "field": "slides" },
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/uploads",
+                "query": { "resource": "venues/1/relations/meetups", "record": "1", "field": "slides" },
+                "headers": { "accept": "application/json" },
+                "files": { "file": { "name": "Async Rust.pdf", "content": "%PDF-1.4\n%%EOF\n" } },
+                "persona": "viewer"
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

@@ -165,7 +165,33 @@ Ask in your own words, and the agent chooses the tool. For example, ask who can 
 The tools name a policy's method in snake case. For example, `ProductPolicy::view_any` is your policy's `viewAny` method.
 :::
 
-After the agent changes your code, the server has to start again before it sees the change. Ask the agent to run `doctor` and your [tests](../testing/index.md) before it finishes.
+### After a change
+
+:::rust
+The server answers for the code that it was built from. After a change, start it again, or call one tool from the shell. This builds your code first:
+
+```sh
+npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- cargo run --features halogen/dev-mcp -- halogen:mcp
+```
+
+Name another tool with `--tool-name`, and give it a value with `--tool-arg`, as in `--tool-arg panel=admin`.
+:::
+
+:::go
+The server answers for the code that it was built from. After a change, start it again, or call one tool from the shell. This builds your code first:
+
+```sh
+npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- go run -tags halogen_dev_mcp . halogen:mcp
+```
+
+Name another tool with `--tool-name`, and give it a value with `--tool-arg`, as in `--tool-arg panel=admin`.
+:::
+
+:::php
+Each tool reads your panels again, so the agent sees what it changed. The server keeps running.
+:::
+
+Ask the agent to run `doctor` and your [tests](../testing/index.md) before it finishes.
 
 ## What the server shares
 

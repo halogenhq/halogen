@@ -2768,6 +2768,10 @@
                             "description": "Whether the list offers to check or uncheck every option at once.",
                             "type": "boolean"
                         },
+                        "cards": {
+                            "description": "Whether each option is drawn as a card, with its icon beside its label and its description under it.",
+                            "type": "boolean"
+                        },
                         "columns": {
                             "$ref": "#/$defs/ResponsiveCount",
                             "description": "How many columns the checkboxes are laid out in at each size of their container. One below the first."
@@ -2789,6 +2793,13 @@
                         "gridDirection": {
                             "$ref": "#/$defs/GridDirection",
                             "description": "The order the options fill the columns in. It defaults to across, row by row."
+                        },
+                        "icons": {
+                            "additionalProperties": {
+                                "$ref": "./icons.schema.json#/$defs/Icon"
+                            },
+                            "description": "The icon on an option's card, keyed by the option's value.",
+                            "type": "object"
                         },
                         "maxItems": {
                             "description": "The most options that may be checked. The renderer stops offering more once they are.",
@@ -7796,6 +7807,10 @@
                             "description": "Whether the options are `true` and `false`, which the renderer sends as booleans rather than\nas the text of their values.",
                             "type": "boolean"
                         },
+                        "cards": {
+                            "description": "Whether each option is drawn as a card, with its icon beside its label and its description under it.",
+                            "type": "boolean"
+                        },
                         "columns": {
                             "$ref": "#/$defs/ResponsiveCount",
                             "description": "How many columns the options are laid out in at each size of their container. One below the first."
@@ -7817,6 +7832,13 @@
                         "gridDirection": {
                             "$ref": "#/$defs/GridDirection",
                             "description": "The order the options fill the columns in. It defaults to across, row by row."
+                        },
+                        "icons": {
+                            "additionalProperties": {
+                                "$ref": "./icons.schema.json#/$defs/Icon"
+                            },
+                            "description": "The icon on an option's card, keyed by the option's value.",
+                            "type": "object"
                         },
                         "inline": {
                             "description": "Whether the options are laid out in a row rather than stacked.",
@@ -8263,6 +8285,10 @@
                 "navigationLabel": {
                     "description": "The label of the resource's link in the sidebar, such as \"Blog Posts\".",
                     "type": "string"
+                },
+                "openToAi": {
+                    "description": "Whether the assistant may read the resource's records, so that its pages offer themselves to a\nmessage.",
+                    "type": "boolean"
                 },
                 "pluralModelLabel": {
                     "description": "What the records are called, such as \"blog posts\".",

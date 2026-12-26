@@ -374,6 +374,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
             label: None,
             old: json!(MASKED),
             new: json!(MASKED),
+            ..FieldChange::default()
         })
     });
     Ok(())

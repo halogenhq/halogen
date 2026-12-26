@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import type { Column } from '@halogenhq/core';
-import { WITHOUT_TEXT, cardPlaces, cellDescription, hasSwatch, isDateColumn, showsMark } from '@halogenhq/core/table';
+import {
+    WITHOUT_TEXT,
+    actsOnTitleLine,
+    hasSwatch,
+    type cardPlaces,
+    isDateColumn,
+    showsMark,
+} from '@halogenhq/core/table';
 import { computed } from 'vue';
 import { ActionsCell, useRows, type RowState } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
@@ -14,24 +20,20 @@ const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-
 // Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
 const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
 
-const { columns, linkColumn, state, isBrief } = defineProps<{
-    columns: Column[];
-    linkColumn: string | undefined;
+const { places, state, isBrief } = defineProps<{
+    places: ReturnType<typeof cardPlaces>;
     state: RowState;
     isBrief?: boolean;
 }>();
 const rows = useRows();
 const record = computed(() => state.record);
-const places = computed(() => cardPlaces(columns, linkColumn, rows.linkColumns, record.value));
-const under = computed(() => places.value.title && cellDescription(places.value.title, record.value));
 // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line it
 // stays with the facts.
 const lead = computed(() =>
-    under.value || places.value.description
-        ? places.value.meta.find((column) => hasSwatch(column, record.value))
-        : undefined,
+    actsOnTitleLine(places) ? undefined : places.meta.find((column) => hasSwatch(column, record.value)),
 );
-const facts = computed(() => places.value.meta.filter((column) => column !== lead.value));
+const facts = computed(() => places.meta.filter((column) => column !== lead.value));
+const hasAction = computed(() => rows.reserved.primary && !actsOnTitleLine(places));
 </script>
 
 <template>
@@ -57,7 +59,7 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
         </div>
         <!-- The room around it keeps a lead's target clear of the title's and the facts' own. -->
         <div
-            v-if="under || places.description"
+            v-if="places.under || places.description"
             :class="
                 cn(
                     'mt-1 clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
@@ -75,36 +77,34 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
                 <span class="sr-only">{{ `${lead.label}: ` }}</span>
                 <CardCell :column="lead" :record="record" truncate />
             </div>
-            <span v-if="under" :data-column="places.title!.name" data-cell-description="" class="truncate">{{
-                under
+            <span v-if="places.under" :data-column="places.title!.name" data-cell-description="" class="truncate">{{
+                places.under
             }}</span>
             <DescriptionCell v-else-if="places.description" :column="places.description" :record="record" />
         </div>
-        <div v-if="places.description && under" class="mt-1 flex min-w-0 text-muted-foreground">
+        <div v-if="places.description && places.under" class="mt-1 flex min-w-0 text-muted-foreground">
             <DescriptionCell :column="places.description" :record="record" />
         </div>
-        <!-- The facts flow as text around the action's float, so that only their first line makes room for it. Right under
-             the title, its target starts where the menu's ends. -->
+        <!-- The facts flow as text around the action's float, so that only their first line makes room for it. -->
         <div
             :class="
                 cn(
-                    'flow-root min-w-0 text-sm empty:hidden',
+                    'min-w-0 text-sm empty:hidden',
                     (places.title || places.description) && 'mt-1 pt-1',
-                    rows.reserved.primary &&
-                        (under || places.description ? 'pointer-coarse:pt-2' : 'clear-end pointer-coarse:pt-5'),
+                    hasAction && 'flow-root pointer-coarse:pt-2',
                 )
             "
         >
             <!-- As high as the line whose middle it stands on, however high its button is. -->
-            <div
-                v-if="rows.reserved.primary"
-                class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3"
-            >
+            <div v-if="hasAction" class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                 <ActionsCell place="primary" />
             </div>
             <!-- The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as the
                  row's controls can be right under it, on a line that stays as high as its text. -->
-            <dl v-if="places.badge || facts.length > 0" class="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
+            <dl
+                v-if="places.badge || facts.length > 0"
+                class="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6"
+            >
                 <!-- First, so that the badges of a list's cards line up. -->
                 <div v-if="places.badge" :class="FACT">
                     <dt class="sr-only">{{ places.badge.label }}</dt>
@@ -118,7 +118,7 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
                     :class="
                         cn(
                             FACT,
-                            !places.badge && index === 0 && rows.reserved.primary && BESIDE_ACTION,
+                            !places.badge && index === 0 && hasAction && BESIDE_ACTION,
                             WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                         )
                     "

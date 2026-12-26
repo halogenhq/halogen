@@ -147,7 +147,7 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 
 | Term | Meaning | Never |
 |---|---|---|
-| AI access | What a resource opens to the assistant and MCP clients through `fn ai()` or `AI` | API access, policy |
+| AI access | What a resource opens to the assistant and MCP clients through `fn ai()` or `AI`: nothing until it, or the host, says so | API access, policy |
 | assistant | The panel's AI acting as the signed-in user | chat, bot, agent, copilot |
 | provider | The service that runs the model | driver, vendor, LLM |
 | conversation | A user's messages with the assistant under one panel and tenant | chat, thread, session |
@@ -291,6 +291,7 @@ Rust checks typed paths and trait bounds at compile time. Go checks probe addres
 | Ability names | `ability!(ProductPolicy::view_cost)` takes the last two path segments. A resource's or page's `policy` and `#[derive(Action)]` name their checks. A custom page, dashboard or handler supplies `const OWNER` for `authorize` | `ability.New[U]` and `ability.NewRecord[U, R]` take owner and method strings because function names aren't stable. `halogen.Policy.Owner` defaults to `<Model>Policy` |
 | AI access | `ResourceHooks::ai` returns `AiAccess<Self>`, as in `AiAccess::read().update().without_fields([Post::fee])` | `AI` passes the probe `p *models.Post` to the callback that returns `ai.NewReadAccess().Update().WithoutFields(&p.Fee)` |
 | AI actions | `action::<Publish>()` and `bulk_action::<PublishSelected>()` open individual operations | `Action[Publish]()` and `BulkAction[PublishSelected]()` name the same action types |
+| Opening to AI | `ResourceAdditions::open_to_ai()` in the host's `resources_with` opens what a resource's `ai` declares, or its reads without one. A plugin that calls it fails the boot | `ResourceAdditions.OpenToAI()` in the host's `ResourcesFunc` |
 | AI relation managers | `AiAccess::relation_manager::<TagsRelationManager>()` exposes the manager's supported attach, detach, associate and dissociate operations through `run-action` with `relationship`, `record` and `keys` | `ai.Access.RelationManager(&p.Tags)` takes the probe's relationship field, as `api.Access.RelationManager` does for the HTTP API |
 | Action tool | `AiAccess::action_with::<Publish>(..)` configures `ActionTool::description` and optionally `input::<T>()`. `T: Input + Into<I>` converts to the modal input before its rules run | `ActionWith[Publish](ai.NewActionTool().Description(..).Input(convert))` takes a configured tool. `Input` takes a function from the tool's type to the modal's input, which boot compares with the action's because Go has no conversion trait |
 | Assistant widgets | `widget::<PostsPerWeek>()` or `widget_with::<WriterFees>(..)` with dashboard options | `Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))` takes configured dashboard items because Go widgets are values |

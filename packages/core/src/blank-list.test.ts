@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankListIcon, emptyStateCreates, isBlankList, withoutTools } from './blank-list';
+import { blankListIcon, emptyStateCreates, isBareList, isBlankList, withoutTools } from './blank-list';
 import type { Filter, NavigationGroup, Records, Resource, Table, TableQuery } from './contract.gen';
 
 const table = { columns: [], filters: [], searchable: true } as unknown as Table;
@@ -46,6 +46,19 @@ describe('a blank list', () => {
         expect(isBlankList({ table: { ...table, ...part } }, none, { ...query, filters })).toBe(false);
     });
 
+    it('is bare with another tab or the trash to look in, unless the reader chose one', () => {
+        const tabs = [
+            { name: 'all', label: 'All' },
+            { name: 'drafts', label: 'Drafts' },
+        ] as Table['tabs'];
+        const filters = [{ component: 'TrashedFilter', name: 'trashed' }] as Filter[];
+        const list = { table: { ...table, tabs, filters } };
+        expect(isBareList(list, none, query)).toBe(true);
+        expect(isBareList(list, none, { ...query, tab: 'all' })).toBe(true);
+        expect(isBareList(list, none, { ...query, tab: 'drafts' })).toBe(false);
+        expect(isBareList(list, none, { ...query, filters: { trashed: 'only' } })).toBe(false);
+    });
+
     it('is none on a page past the first, or in a lens', () => {
         expect(isBlankList(resource, { ...none, current_page: 2 } as Records, query)).toBe(false);
         expect(isBlankList({ ...resource, lens: 'top-sellers' }, none, query)).toBe(false);
@@ -57,17 +70,23 @@ describe('a blank list', () => {
         expect(emptyStateCreates({ table: drawn }, none, query)).toBe(false);
     });
 
-    it('keeps what refreshes the list in its toolbar, and nothing to search or lay out', () => {
+    it('keeps the trash and what refreshes the list in its toolbar, and nothing to search or lay out', () => {
+        const filters = [
+            { component: 'SelectFilter', name: 'status' },
+            { component: 'TrashedFilter', name: 'trashed' },
+        ];
         const live = {
             ...resource,
-            table: { ...table, live: { auto: true }, pollingInterval: 5000, pollingToggle: true },
+            table: { ...table, filters, live: { auto: false }, pollingInterval: 5000, pollingToggle: true },
         };
-        expect(withoutTools(live as Resource).table).toMatchObject({
+        expect(withoutTools(live as unknown as Resource).table).toMatchObject({
+            filters: [{ name: 'trashed' }],
             live: { auto: true },
             pollingInterval: 5000,
             pollingToggle: true,
             searchable: false,
         });
+        expect(withoutTools(resource).table.live).toBeUndefined();
     });
 
     it('shows the icon that the menu gives the resource, unless the table sets its own', () => {

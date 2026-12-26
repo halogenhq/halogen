@@ -86,12 +86,6 @@ laravel halogen:install
 ```
 
 It writes the panel, its policy and a test in `src/admin`, `src/policies` and `tests`. It also writes the [`make:halogen-user`](#makehalogen-user) command and adds the panel to `src/app.rs`.
-
-Your tests also check each response against the format that the frontend expects. The installer turns this on with the `contract-checks` feature, under your dev-dependencies. If it can't change your `Cargo.toml`, it prints this command to run:
-
-```sh
-cargo add --dev halogen --features contract-checks
-```
 :::
 
 :::go
@@ -568,8 +562,9 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 | `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
 | `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 
-If your panel has a home in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
+If your panel has a home of your own, as in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
 :::
 
 :::go

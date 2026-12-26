@@ -112,7 +112,7 @@ final readonly class ActivityRestoreController
         $after = clone $found;
         $after->forceFill(Translations::current()->write($after, $this->resource->resolveForm()->fields, $this->form->validate($values, $this->resource, $found)));
 
-        return $this->reader->projection($this->resource, $found)->changes($this->recorder->changes($this->resource, $found, $after));
+        return $this->reader->changes($this->resource, $this->reader->projection($this->resource, $found), $this->recorder->changes($this->resource, $found, $after));
     }
 
     private function back(Model $found, string $message, Status $status): RedirectResponse

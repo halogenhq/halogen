@@ -4,7 +4,6 @@ import {
     WITHOUT_TEXT,
     cardImage,
     cardPlaces,
-    cellDescription,
     factKind,
     factTip,
     hasSwatch,
@@ -45,9 +44,8 @@ export const BoardCard = memo(
     function BoardCard({ state, factsId, columns, linkColumn, menu, handle }: Props) {
         const rows = use(RowsContext)!;
         const { record } = state;
-        const { title, badge, description, meta } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
+        const { title, badge, description, meta, under } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
         // As on the cards of a phone, a swatch leads the line under the title.
-        const under = title && cellDescription(title, record);
         const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
         const facts = meta.filter((column) => column !== lead);
         const image = cardImage(columns, linkColumn);
@@ -95,7 +93,7 @@ export const BoardCard = memo(
                                     {cardCell(lead, record, { truncate: true })}
                                 </div>
                             )}
-                            {under && (
+                            {title && under && (
                                 <span data-column={title.name} data-cell-description="" className="truncate">
                                     {under}
                                 </span>

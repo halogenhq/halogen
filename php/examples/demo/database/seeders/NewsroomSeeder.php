@@ -194,12 +194,12 @@ final class NewsroomSeeder extends Seeder
         $this->comments(150, collect($published));
         $this->thread(Post::query()->where('title', 'WebAssembly components in practice')->sole(), $editor, $admin);
 
-        // Three published posts were retitled once they ran, and the website's feed moved.
+        // Three published posts were retitled once they ran, and the writers' guide became the style guide.
         foreach (array_slice($published, 0, 3) as $post) {
             $link = "/read/{$forge->slug}/{$post->slug}";
             Redirect::query()->create(['post_id' => $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
         }
-        Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
+        Redirect::query()->create(['from_path' => '/writers-guide', 'to_path' => '/style-guide', 'status' => Status::PermanentRedirect]);
 
         $this->views($forge, $editor, $sections['Tutorials']);
 

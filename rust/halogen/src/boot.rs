@@ -32,6 +32,8 @@ pub(crate) struct BootChecks {
     settings: Vec<(&'static str, Option<&'static str>)>,
     pub(crate) colors: Vec<(String, String)>,
     pub(crate) live_channels: Vec<(String, &'static str)>,
+    // The slugs of the resources that the plugins add.
+    pub(crate) plugin_resources: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +58,9 @@ impl BootChecks {
     pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
         self.slugs
             .push((self.owner(name), resource.identity().slug().to_owned()));
+        if self.plugin.is_some() {
+            self.plugin_resources.push(resource.identity().slug().to_owned());
+        }
         self.problems.extend_from_slice(resource.schema().problems());
         let infolist = resource
             .schema()
@@ -252,6 +257,10 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
+    pub(crate) fn plugin_id(&self) -> Option<&'static str> {
+        self.plugin.as_ref().map(|plugin| plugin.id)
+    }
+
     // A security setting that a plugin turned off would weaken every host that installs it, set or not.
     pub(crate) fn host_only(&mut self, setting: &'static str) {
         if self.plugin.is_some() {
@@ -423,7 +432,6 @@ impl BootChecks {
         }
     }
 
-    #[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
     pub(crate) fn props_of<'a>(&'a self, component: &'a str) -> impl Iterator<Item = (&'a str, &'a Value)> {
         self.props
             .iter()

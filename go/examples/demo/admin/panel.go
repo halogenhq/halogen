@@ -252,7 +252,15 @@ func Panel() *halogen.Panel[models.User] {
 			// as the rest of the newsroom's code reads them.
 			translatable.New[models.User](),
 			staffRoles(),
-		)
+		).
+		// The editor-in-chief's assistant and AI clients say who may do what.
+		// Every other plugin's records stay closed to AI.
+		ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+			if resource.Labels().Slug == "roles" {
+				return additions.OpenToAI()
+			}
+			return additions
+		})
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out. A passkey also signs

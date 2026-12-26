@@ -9,7 +9,7 @@ use Halogen\Resource;
 const NOT_MANAGED = [
     'its order is that of its own list' => ['beforeReorder', 'afterReorder'],
     'its records open in modals over the page of the owner' => [
-        'autosave', 'createHeaderActions', 'createPageRedirect', 'editHeaderActions', 'editPageRedirect', 'footerWidgets', 'hasCombinedRelationManagers', 'hasEditPage', 'hasRecordNavigation',
+        'autosave', 'createHeaderActions', 'createPageRedirect', 'editHeaderActions', 'editPageRedirect', 'footerWidgets', 'hasCombinedRelationManagers', 'hasRecordNavigation',
         'hasViewPage', 'headerWidgets', 'lenses', 'maxContentWidth', 'pageHeading', 'recordHeading', 'recordSubNavigation', 'relationManagers', 'viewHeaderActions',
     ],
     'the pages of the related resource show it' => ['hasDiscussions', 'infolist', 'isRestorable'],

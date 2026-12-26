@@ -212,14 +212,14 @@ describe("A page header's actions (U8)", () => {
         it('puts several actions in the menu, with none of them docked', async () => {
             render(<PageDockProvider>{header([archive, edit], 'none')}</PageDockProvider>);
             expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
-            expect(controls()).toEqual(['More', 'Discussion']);
+            expect(controls()).toEqual(['Discussion', 'More']);
             expect(await menuItems()).toEqual(['Archive', 'Edit']);
         });
 
         it("puts them all in the menu of the form's bar, whose Save is the main one", async () => {
             render(
                 <PageDockProvider>
-                    {header([publish, archive, remove], 'none')}
+                    {header([publish, archive, remove], 'outlined')}
                     <FormActionsBar sticky>
                         <button type="button">Save</button>
                     </FormActionsBar>
@@ -248,24 +248,32 @@ describe("A page header's actions (U8)", () => {
         });
     });
 
-    it("sits the page's own controls in the actions' row, before the primary action", () => {
-        render(
-            <HeaderActions
-                resource={resource}
-                record={{ id: 1, title: 'Hello' }}
-                actions={[archive, edit]}
-                states={{ edit: { url: '/admin/posts/1/edit' }, archive: {} }}
-                choice="edit"
-                controls={<button type="button">Discussion</button>}
-            />,
+    it('gives the controls, the menu and the main action one place on every page of a record', () => {
+        const order = () =>
+            [...screen.getByRole('group', { name: 'Page actions' }).querySelectorAll('button, a')]
+                .filter((control) => !control.closest('[inert]'))
+                .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+        const page = (choice: PrimaryChoice) => (
+            <PageHeader
+                title="Hello"
+                actions={
+                    <HeaderActions
+                        resource={resource}
+                        record={{ id: 1, title: 'Hello' }}
+                        actions={[publish, archive, remove]}
+                        states={{ publish: {}, archive: {}, delete: {} }}
+                        choice={choice}
+                        controls={<button type="button">Discussion</button>}
+                    />
+                }
+            />
         );
-        const row = screen.getByRole('group', { name: 'Page actions' });
-        const discussion = within(row).getByRole('button', { name: 'Discussion' });
-        const editLink = within(row).getByRole('link', { name: 'Edit' });
-        expect(discussion.compareDocumentPosition(editLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(discussion.parentElement?.contains(editLink)).toBe(true);
-        expect(discussion.parentElement?.className).toContain('gap-2');
-        expect(row.lastElementChild?.contains(discussion)).toBe(true);
+        const { rerender } = render(page('edit'));
+        expect(order()).toEqual(['Archive', 'Discussion', 'More', 'Publish']);
+        expect(screen.getByRole('button', { name: 'Publish' }).dataset.halogenColor).toBe('primary');
+        rerender(page('outlined'));
+        expect(order()).toEqual(['Archive', 'Discussion', 'More', 'Publish']);
+        expect(screen.getByRole('button', { name: 'Publish' }).dataset.halogenColor).toBeUndefined();
     });
 
     it("ends a list's header with its New button, after the resource's own actions", () => {

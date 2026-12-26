@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -640,7 +641,27 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	modal := map[string]any{"record": attributes, "optionLabels": labels}
+	canView, err := isAllowed(mp.resource.authorize(r, schema.RecordAbilityView, record))
+	if err != nil {
+		return web.Fail(err)
+	}
+	inputs := mp.resource.formInputs()
+	fileURLs, err := upload.FileURLs(r, inputs, attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
+	downloadURLs, err := upload.DownloadURLs(r, inputs, attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
+	fileDetails, err := upload.FileDetails(r, inputs, attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
+	modal := map[string]any{"record": attributes, "optionLabels": labels, "fileUrls": fileURLs, "downloadUrls": downloadURLs}
+	if fileDetails != nil {
+		modal["fileDetails"] = fileDetails
+	}
 	if !viewing {
 		locked, err := mp.resource.lockedForm(r, record)
 		if err != nil {

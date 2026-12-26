@@ -1,3 +1,4 @@
+use halogen::ai::AiAccess;
 use halogen::table::{Calendar, SortDirection, Table, TextColumn};
 use halogen::{Badge, Icon};
 
@@ -34,5 +35,9 @@ impl halogen::ResourceHooks for MeetupResource {
             ))
             .default_sort(Meetup::starts_at, SortDirection::Desc)
             .calendar(Calendar::new(Meetup::starts_at).end(Meetup::ends_at).without_moves())
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

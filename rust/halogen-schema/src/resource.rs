@@ -39,6 +39,10 @@ pub struct Resource {
     /// leaves out the list's query.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_record_navigation: bool,
+    /// Whether the assistant may read the resource's records, so that its pages offer themselves to a
+    /// message.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub open_to_ai: bool,
     /// How many milliseconds the edit page waits after the user's last change before it saves the
     /// form on its own, when the resource autosaves.
     pub autosave: Option<u32>,

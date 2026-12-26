@@ -545,6 +545,46 @@ pub mod run_application_actions {
     //#endregion resources/relation-managers/7
 }
 
+pub mod take_a_file {
+    use halogen::action::{Actions, AttachAction, EditAction};
+    use halogen::form::{FileUpload, Form, TextInput};
+    use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
+
+    use super::attach_existing_records_2::Supplier;
+    use crate::models::Product;
+
+    #[halogen::relation_manager(
+        relationship = Supplier::products,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::RelationManagerHooks for ProductsRelationManager {
+        //#region resources/managing-relationships/files
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((
+                TextInput::new(Product::name).required().max_length(255),
+                FileUpload::new(Product::manual)
+                    .disk("public")
+                    .directory("manuals")
+                    .accepted_file_types(["application/pdf"]),
+            ))
+        }
+        //#endregion resources/managing-relationships/files
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name).searchable()])
+        }
+
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions.add::<AttachAction>()
+        }
+
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<EditAction>()
+        }
+    }
+}
+
 pub mod create_in_a_slide_over {
     use halogen::Width;
     use halogen::action::CreateAction;

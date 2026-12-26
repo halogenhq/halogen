@@ -195,6 +195,12 @@ final class ManagedResource extends Resource
         return ! $this->isNested() || $this->related->hasCreatePage();
     }
 
+    /** As a nested resource says of its own. A manager of the host's edits where its rows offer it. */
+    public function hasEditPage(): bool
+    {
+        return ! $this->isNested() || $this->related->hasEditPage();
+    }
+
     /** Its records open in modals over the owner's page. */
     public function isSimple(): bool
     {

@@ -356,7 +356,7 @@ func (rp *recordPage) saved(r *web.Request, before actionSnapshot, changes []Fie
 		return err
 	}
 
-	return dispatchWrite(r, RecordUpdated{Panel: panelOf(r), Resource: res.Labels().Slug, Key: before.id, Title: title, Actor: auth.ID(r), Changes: written})
+	return dispatchWrite(withWritten(r, current), RecordUpdated{Panel: panelOf(r), Resource: res.Labels().Slug, Key: before.id, Title: title, Actor: auth.ID(r), Changes: written})
 }
 
 // opens reports whether the user may open the page on record, of which the resource's policy lets them view.

@@ -140,6 +140,10 @@ it('builds the tables that the previews show', function () {
     $shows('resources/relation-managers/customer-items', ordered(Relations\CustomerItems::class), Relations\CustomerItems::class, buyer());
     $supplier = supplied(Relations\Terms\SupplierProducts::class);
     $shows('resources/managing-relationships/join-row', Relations\SupplierResource::class, Relations\Terms\SupplierProducts::class, $supplier);
+    $supplier = supplied(Relations\Files\SupplierProducts::class);
+    /** @var array{form: array<string, mixed>} $scene */
+    $scene = decoded(json_decode((string) file_get_contents(scene('resources/managing-relationships/files'))));
+    expect(decoded($this->panel()->resource(Relations\SupplierResource::class)->relationManager(Relations\Files\SupplierProducts::class, $supplier)->table()->prop('resource.form')))->toEqual($scene['form']);
     $supplier = supplied(Relations\SupplierProducts::class);
     $shows('resources/relation-managers/5', Relations\SupplierResource::class, Relations\SupplierProducts::class, $supplier);
 });

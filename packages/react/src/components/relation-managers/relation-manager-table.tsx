@@ -3,6 +3,8 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type FileDetailsByPath,
+    type FileUrls,
     type Form,
     type OptionLabels,
     type RecordView,
@@ -45,6 +47,10 @@ type Opened = {
     lockedForm?: Form;
     // The related record as its View page shows it, in place of the manager's form.
     view?: RecordView;
+    // Of the record's files.
+    fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
@@ -92,13 +98,12 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
         reading.current = controller;
         setOpened(opening);
         try {
-            const answer = await getJson<RecordView | Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(
-                relatedUrl(related),
-                {
-                    params: viewing ? { operation: 'view' } : {},
-                    signal: controller.signal,
-                },
-            );
+            const answer = await getJson<
+                RecordView | Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger' | 'view'>
+            >(relatedUrl(related), {
+                params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
+            });
             setOpened({ ...opening, ...('resource' in answer ? { view: answer } : answer), status: undefined });
         } catch {
             if (controller.signal.aborted) return;
@@ -156,7 +161,11 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                 )
             }
             label={t('table.actions.label')}
-            className={heading ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'}
+            className={
+                heading && create
+                    ? 'max-sm:basis-full sm:flex-1 sm:justify-end'
+                    : 'min-w-9 flex-1 justify-end pointer-coarse:min-w-11'
+            }
         />
     );
 
@@ -184,6 +193,7 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                     url,
                     runner,
                     isCard: true,
+                    actionsAbove: !!create,
                     header: heading && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                             {heading}
@@ -207,6 +217,9 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                     readOnly={opened.readOnly}
                     lockedForm={opened.lockedForm}
                     view={opened.view}
+                    fileUrls={opened.fileUrls}
+                    downloadUrls={opened.downloadUrls}
+                    fileDetails={opened.fileDetails}
                     status={opened.status}
                     finalFocus={() => (opened.trigger?.isConnected ? opened.trigger : null)}
                     onClosed={() => {

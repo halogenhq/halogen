@@ -656,9 +656,20 @@ abstract class Field
         return ! $this->isLocked && $this->takesOn($operation);
     }
 
+    /** @internal Whether the page shows what a hook sets in the field, which a save of a read-only one leaves out. */
+    public function isSetOn(Operation $operation): bool
+    {
+        return ! $this->isLocked && $this->isEnabledOn($operation);
+    }
+
     private function takesOn(Operation $operation): bool
     {
-        return ! $this->isDisabled && ! $this->isReadOnly && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
+        return ! $this->isReadOnly && $this->isEnabledOn($operation);
+    }
+
+    private function isEnabledOn(Operation $operation): bool
+    {
+        return ! $this->isDisabled && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
     }
 
     /** @internal */

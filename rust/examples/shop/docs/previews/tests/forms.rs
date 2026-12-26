@@ -733,6 +733,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::checkbox_list::descriptions::form(Form::new())),
         ),
         (
+            "forms/checkbox-list/cards",
+            form_scene(forms_fields::checkbox_list::cards::form(Form::new())),
+        ),
+        (
             "forms/checkbox-list/7",
             seen_form_scene(forms_fields::checkbox_list::disabled_options::form(
                 Form::new(),
@@ -813,6 +817,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(
                 forms::expressions::live_fields::run_hook_field_changes::form(Form::new()),
             ),
+        ),
+        (
+            "forms/expressions/running-total",
+            form_scene(forms::expressions::live_fields::add_up_a_repeater::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/fields/guidance",
@@ -1005,6 +1015,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/checkbox-list/radio-7",
             form_scene(forms_fields::checkbox_list::radio::descriptions::form(
+                Form::new(),
+            )),
+        ),
+        (
+            "forms/checkbox-list/radio-cards",
+            form_scene(forms_fields::checkbox_list::radio::cards::form(
                 Form::new(),
             )),
         ),

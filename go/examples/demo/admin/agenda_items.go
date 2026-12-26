@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -40,6 +41,7 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
 		// The venue's screen shows the evening's programme as the editors
 		// confirm it, read under its meetup with a staff member's token.
+		AI(func(*models.AgendaItem) *ai.Access { return ai.NewReadAccess() }).
 		API(func(*models.AgendaItem) *api.Access { return api.NewReadAccess() }).
 		Policy(Policy[models.AgendaItem]{
 			Owner:   "AgendaItemPolicy",

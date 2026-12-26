@@ -5195,6 +5195,12 @@ export interface ActivityChange {
      */
     field: string;
     /**
+     * What the items of a list of related records hold their record's key under, by the list's path, as `slots.cues`. Two items with one key are the same item before and after the write. A related record that the write left as it was may hold its key alone. A list that a column holds has no entry here.
+     */
+    itemKeys?: {
+        [k: string]: string;
+    };
+    /**
      * The field's label, or the one that the action gave what it reported.
      */
     label: string;
@@ -5210,6 +5216,10 @@ export interface ActivityChange {
      * The value before the write, `null` for a create.
      */
     old: unknown;
+    /**
+     * The titles of the records that either value names, by the field or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows.
+     */
+    optionLabels?: OptionLabels;
     /**
      * Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.
      */
@@ -8575,6 +8585,10 @@ export type Radio = FieldBase & {
      */
     boolean?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the options are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -8592,6 +8606,12 @@ export type Radio = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * Whether the options are laid out in a row rather than stacked.
      */
@@ -9059,6 +9079,10 @@ export type CheckboxList = FieldBase & {
      */
     bulkToggleable?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the checkboxes are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -9076,6 +9100,12 @@ export type CheckboxList = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * The most options that may be checked. The renderer stops offering more once they are.
      */
@@ -14631,6 +14661,11 @@ export interface Resource {
      */
     navigationLabel: string;
     /**
+     * Whether the assistant may read the resource's records, so that its pages offer themselves to a
+     * message.
+     */
+    openToAi?: boolean;
+    /**
      * What the records are called, such as "blog posts".
      */
     pluralModelLabel: string;
@@ -16356,6 +16391,10 @@ export interface NavigationItem {
      */
     icon?: Icon;
     /**
+     * Whether the link is a cluster's, which opens the first of its members that the user may open.
+     */
+    isCluster?: boolean;
+    /**
      * The link's text.
      */
     label: string;
@@ -16928,7 +16967,7 @@ export type UploadRequest = UploadTarget & {
     field: string;
 };
 /**
- * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
+ * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; the form of a relation manager, which is a `resource` by its path, with the related `record` that it edits; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadTarget".
@@ -16936,7 +16975,7 @@ export type UploadRequest = UploadTarget & {
 export type UploadTarget =
     | {
           /**
-           * The resource's slug.
+           * The resource's slug, or a relation manager's path under the panel, as `customers/12/relations/documents`.
            */
           resource: string;
           /**

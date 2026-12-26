@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use laravel::inertia::{self, Props};
@@ -22,7 +23,7 @@ use crate::page::{
 };
 use crate::panel::AnyPanel;
 use crate::render_hook;
-use crate::resource::{Write, WriteKind};
+use crate::resource::{Write, WriteKind, starting_values};
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, props};
@@ -78,11 +79,14 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         }
         None => (None, MountedRecord::default()),
     };
-    let option_labels = match &record {
-        Some(record) if has_option_labels(page.form()) => {
-            Some(form_option_labels(Some(&panel), &user, page.form(), record, operation).await?)
-        }
-        _ => None,
+    let option_labels = if has_option_labels(page.form()) {
+        let start = match &record {
+            Some(record) => Cow::Borrowed(record),
+            None => Cow::Owned(starting_values(page.form().fields(), operation, &access)),
+        };
+        Some(form_option_labels(Some(&panel), &user, page.form(), &start, operation).await?)
+    } else {
+        None
     };
     let filters = Arc::new(());
     let (header, header_data) = props(

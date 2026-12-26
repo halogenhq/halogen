@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\Link;
+use Halogen\RelatedValues\Change;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
@@ -68,14 +69,20 @@ final class Links
      * Links the record to these keys alone.
      *
      * @param  list<string>  $keys
-     * @return bool Whether the links changed.
+     * @return Change|null The keys before and after, or null where the links stayed as they were.
      */
-    public static function sync(Model $record, Link $link, array $keys): bool
+    public static function sync(Model $record, Link $link, array $keys): ?Change
     {
         $changes = self::relation($record, $link)->sync($link->pivot === [] ? $keys : array_fill_keys($keys, $link->pivot));
         $record->unsetRelation($link->relation);
 
-        return $changes['attached'] !== [] || $changes['detached'] !== [];
+        [$attached, $detached] = [collect($changes['attached'])->map(RelatedItems::text(...)), collect($changes['detached'])->map(RelatedItems::text(...))];
+        if ($attached->isEmpty() && $detached->isEmpty()) {
+            return null;
+        }
+        $new = collect($keys);
+
+        return new Change($new->diff($attached)->concat($detached)->sort(SORT_NATURAL)->values()->all(), $new->sort(SORT_NATURAL)->values()->all());
     }
 
     /** @return BelongsToMany<Model, Model> */

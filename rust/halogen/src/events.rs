@@ -87,6 +87,8 @@
 //! - Starting and stopping an impersonation dispatch `LoggedIn`, as any use of Laravel's guard does.
 //!   The hidden context holds [`ACTOR`] then, and at no other login of the panel's.
 
+use std::collections::BTreeMap;
+
 use laravel::context::Context;
 use laravel::event::Event;
 use laravel::queue::Queueable;
@@ -97,6 +99,7 @@ use serde_json::Value;
 use crate::ai::Grant;
 use crate::i18n::Label;
 use crate::macro_support::dispatch;
+use crate::schema::SelectOption;
 
 /// The hidden [context](laravel::context) value that holds the key of the user a panel request is
 /// for, as JSON. `Authenticate` adds it, so the jobs and workflows that a resource's hooks start
@@ -180,7 +183,7 @@ pub const MASKED: &str = "[redacted]";
 /// `null`. A `#[belongs_to_many]` field's values are the keys of the records it links, as text.
 ///
 /// The activity log keeps an action's [`ActionChange`] as one too, under the change's name and with its label.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
     /// The field's name.
     pub field: String,
@@ -192,6 +195,10 @@ pub struct FieldChange {
     pub old: Value,
     /// The value after the write.
     pub new: Value,
+    /// The titles of the records that either value names, as the writer's form showed them, by the field or by the path
+    /// of a select in a list's items. The activity log keeps them, and an event has none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, Vec<SelectOption>>,
 }
 
 /// What an action changed beyond its record's columns, such as the roles that it gave a user through another

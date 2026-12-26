@@ -147,6 +147,9 @@ pub struct SchemaAnswer {
     /// The links of the pages above the resource's: its cluster's, its parent's list and record.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<schema::Breadcrumb>,
+    /// Whether the panel or the resource opens the records' reads to AI.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub open_to_ai: bool,
     /// The table.
     pub table: TableAnswer,
     /// The modals of the table's actions, or none for a guest, whom the table offers no action.

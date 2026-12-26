@@ -360,8 +360,8 @@ export function runTable({ mount }: TableOptions): void {
                 const one = { ...status, searchableIndividually: true };
                 const searched = { searchable: true, searchLabels: ['Title', 'Status'], searchDebounce: 100 };
                 await show({ ...searched, columns: [title, one] }, queried({ search: 'rust' }));
-                expect((await search()).placeholder).toBe('Search Title or Status');
-                await type(await get('textbox', 'Search Status'), 'draft');
+                expect((await search()).placeholder).toBe('Search by Title or Status');
+                await type(await get('textbox', 'Search by Status'), 'draft');
                 expect(visits).toEqual([]);
                 await waitFor(() =>
                     expect(query()).toMatchObject({ search: 'rust', 'search_columns[status]': 'draft' }),

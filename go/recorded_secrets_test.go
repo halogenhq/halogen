@@ -50,10 +50,10 @@ func TestARecordedListIsMaskedWhereverItHoldsAPassword(t *testing.T) {
 		want := []FieldChange{{Field: c.input.Field.Column, Old: jsontext.Value(c.oldTo), New: jsontext.Value(c.currentTo)}}
 		once := recordedChanges([]bind.Input{c.input}, changes)
 		if !reflect.DeepEqual(once, want) {
-			t.Errorf("%s reads %s, want %s", label, once, want)
+			t.Errorf("%+v reads %+v, want %+v", label, once, want)
 		}
 		if again := recordedChanges([]bind.Input{c.input}, once); !reflect.DeepEqual(again, want) {
-			t.Errorf("%s read again is %s, want %s", label, again, want)
+			t.Errorf("%+v read again is %+v, want %+v", label, again, want)
 		}
 	}
 }

@@ -429,6 +429,7 @@
         "sortable": false,
         "searchable": false,
         "toggleable": false,
+        "alignment": "end",
         "card": "meta"
       },
       {
@@ -735,5 +736,6 @@
     },
     "filtersFormWidth": "sm"
   },
-  "formActionsAreSticky": true
+  "formActionsAreSticky": true,
+  "openToAi": true
 }

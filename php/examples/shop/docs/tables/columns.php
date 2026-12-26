@@ -71,7 +71,7 @@ return [
     'tables/column-basics/12' => Table::make([
         TextColumn::make($customer->name),
         // #region tables/column-basics/12
-        TextColumn::count($customer->orders)->alignment(Alignment::End),
+        TextColumn::make($customer->country)->alignment(Alignment::End),
         // #endregion tables/column-basics/12
     ]),
     'tables/column-basics/18' => Table::make([

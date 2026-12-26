@@ -75,6 +75,20 @@ func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 	editor.From("/admin/clippings/hue.png/edit").PatchJSON("/admin/clippings/hue.png", map[string]any{"note": "Moon/Base"}).AssertOK().AssertPropMissing("errors.note")
 }
 
+func TestAPageThatMountsNothingLabelsItsDefaults(t *testing.T) {
+	anyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := halogen.NewPage[tourStop]("Calls", anyone).
+		Form(func(s *tourStop) *form.Form {
+			return form.New(form.NewSelect(&s.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels).Default("Asia/Ho_Chi_Minh"))
+		})
+	panel := halogen.NewPanel("admin", anyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	client.ActingAs(&staffer{ID: 1}).Get("/admin/calls").AssertOK().
+		AssertPropMissing("record").
+		AssertProp("optionLabels.timezone", "Ho Chi Minh City")
+}
+
 type tour struct {
 	Name string             `json:"name"`
 	Days db.JSON[[]tourDay] `json:"days"`

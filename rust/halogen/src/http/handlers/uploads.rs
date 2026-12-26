@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use laravel::http::{Middleware, Next, UploadedFile};
@@ -5,6 +6,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 
+use super::relation_managers::{check_row_action, offers};
 use super::relation_pages::find_record_page;
 use crate::cache_lock::locked;
 use crate::export::{owner, owner_key};
@@ -13,8 +15,9 @@ use crate::hash::cache_key;
 use crate::http::middleware::request_user;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
+use crate::relation_manager::{ManagerAction, bind_for};
 use crate::resource::RunsOn;
-use crate::schema::UploadToken;
+use crate::schema::{BuiltinActionName, UploadToken};
 use crate::{Panel, collaboration};
 use crate::{PanelId, PanelUser};
 
@@ -98,6 +101,11 @@ async fn authorize<U: PanelUser>(
 ) -> laravel::Result<(Authorized, FileRules)> {
     let mut document = None;
     let (target, rules) = match (&upload.resource, &upload.page) {
+        (Some(path), None) if let Some((owner, relation)) = path.rsplit_once("/relations/") => {
+            // The actions of a manager take no file.
+            laravel::abort_if(upload.action.is_some(), 404)?;
+            manager_upload(panel, user, (owner, relation), upload.record.as_deref(), &upload.field).await?
+        }
         (Some(slug), None) => {
             let resource = panel.resource_at(user, slug).await?;
             let rules = match &upload.action {
@@ -157,6 +165,41 @@ async fn authorize<U: PanelUser>(
         document,
     };
     Ok((authorized, rules))
+}
+
+// Checks what the Create or the Edit of the manager's row would, whose save looks for the token under the related
+// resource's slug.
+async fn manager_upload<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    (owner, relation): (&str, &str),
+    record: Option<&str>,
+    field: &str,
+) -> laravel::Result<(UploadTarget, FileRules)> {
+    let (slug, key) = owner.rsplit_once('/').ok_or_else(|| laravel::abort(404))?;
+    let decode = |segment: &str| {
+        percent_encoding::percent_decode_str(segment)
+            .decode_utf8()
+            .map(Cow::into_owned)
+            .map_err(|_| laravel::abort(404))
+    };
+    let (key, relation) = (decode(key)?, decode(relation)?);
+    let action = match record {
+        Some(_) => BuiltinActionName::Edit.as_str(),
+        None => ManagerAction::Create.name(),
+    };
+    let manager = bind_for(panel, user, slug, (&key, &relation), action).await?;
+    let operation = if let Some(record) = record {
+        check_row_action(&*manager, user, record, BuiltinActionName::Edit).await?;
+        manager.reads().edit_record(user, record).await?;
+        Operation::Edit
+    } else {
+        laravel::abort_unless(offers(&manager.header_actions_for(user).await?, action), 403)?;
+        Operation::Create
+    };
+    let access = manager.schema().form_access(user).await?;
+    let rules = upload_rules(&manager.schema().form_fields(), &access, field, operation)?;
+    Ok((UploadTarget::Resource(manager.identity().slug().to_owned()), rules))
 }
 
 async fn record_page_upload<U: PanelUser>(

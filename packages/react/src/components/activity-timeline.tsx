@@ -1,32 +1,27 @@
 import {
-    type ActivityChange,
     type ActivityEntry,
     type ActivityPage,
     type ActivityRestorePreview,
     errorMessage,
-    type FieldComponent,
-    isPresented,
     type PanelUser,
     avatarClass,
     initials,
     previewRestore,
     restorableFields,
 } from '@halogenhq/core';
-import { activityLabel, actorName, isLongChange } from '@halogenhq/core/activity';
+import { activityLabel, actorName } from '@halogenhq/core/activity';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
-import { FieldValue } from '@/components/entries/field-value';
+import { ActivityChanges } from '@/components/activity/activity-changes';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia } from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -166,90 +161,6 @@ function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
             </AvatarFallback>
         </Avatar>
     );
-}
-
-// Each value is formatted as the record's View page formats the field. One that the model keeps secret reads "changed".
-export function ActivityChanges({
-    changes,
-    className,
-    onRestore,
-}: {
-    changes: ActivityChange[];
-    className?: string;
-    // Restores one change, which the timeline offers on each that the viewer may restore.
-    onRestore?: (field: string) => void;
-}) {
-    const t = useTranslator();
-    if (changes.length === 0) return null;
-    return (
-        <dl className={cn('grid gap-2 text-sm', className)}>
-            {changes.map((change) => (
-                // The gap keeps a value clear of the restore button above it, as WCAG 2.5.8 asks of a small target.
-                <div key={change.field} className={cn('min-w-0', onRestore && 'grid gap-1')}>
-                    <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                        {change.label}
-                        {onRestore && change.restorable && (
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={t('activity.restore.field', {
-                                    label: change.label,
-                                })}
-                                title={t('activity.restore.field', { label: change.label })}
-                                onClick={() => onRestore(change.field)}
-                            >
-                                <RotateCcwIcon aria-hidden="true" />
-                            </Button>
-                        )}
-                    </dt>
-                    <dd className="min-w-0">
-                        {change.masked ? (
-                            <span className="text-muted-foreground italic">{t('activity.changed')}</span>
-                        ) : isLongChange(change) ? (
-                            <Collapsible>
-                                <CollapsibleTrigger render={<Button variant="link" size="sm" className="h-auto p-0" />}>
-                                    {t('activity.show_change')}
-                                </CollapsibleTrigger>
-                                <CollapsibleContent className="mt-1 grid gap-1">
-                                    <Value change={change} value={change.old} old />
-                                    <Value change={change} value={change.new} />
-                                </CollapsibleContent>
-                            </Collapsible>
-                        ) : (
-                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <Value change={change} value={change.old} old />
-                                <ArrowRightIcon
-                                    aria-hidden="true"
-                                    className="size-3.5 text-muted-foreground rtl:rotate-180"
-                                />
-                                <Value change={change} value={change.new} />
-                            </span>
-                        )}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    );
-}
-
-function Value({ change, value, old = false }: { change: ActivityChange; value: unknown; old?: boolean }) {
-    const shown = <ChangeValue change={change} value={value} />;
-    return old ? (
-        <del className="min-w-0 text-muted-foreground decoration-muted-foreground/60">{shown}</del>
-    ) : (
-        <ins className="min-w-0 no-underline">{shown}</ins>
-    );
-}
-
-// A value of a change, as the record's View page formats its field.
-export function ChangeValue({ change, value }: { change: ActivityChange; value: unknown }) {
-    const t = useTranslator();
-    const field = change.component as FieldComponent | undefined;
-    if (value === null || value === undefined || value === '') {
-        return <span className="text-muted-foreground italic">{t('activity.empty_value')}</span>;
-    }
-    if (field && isPresented(field)) return <FieldValue component={{ ...field, hiddenLabel: true }} value={value} />;
-    return <span className="wrap-anywhere">{typeof value === 'string' ? value : JSON.stringify(value)}</span>;
 }
 
 function Loading() {

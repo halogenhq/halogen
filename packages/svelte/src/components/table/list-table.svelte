@@ -35,7 +35,10 @@
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        focusList,
+        isBareList,
         isBlankList,
+        takeBackFocus,
         isNarrowed,
         isSelecting,
         listsTableOrder,
@@ -48,7 +51,7 @@
         withoutTools,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
-    import { getContext, setContext, untrack } from 'svelte';
+    import { getContext, setContext, tick, untrack } from 'svelte';
     import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
     import { RowMenuItems } from '@/components/actions/record-actions';
@@ -411,13 +414,6 @@
         },
     });
 
-    // A board has no caption, so one of its cards takes the focus.
-    function focusList(key?: string) {
-        const drawn = [...(list?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
-        const card = drawn.find((row) => row.getAttribute('data-record-row') === key) ?? drawn[0];
-        const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
-        (tableLayout.table?.caption ?? control)?.focus();
-    }
     // The focus stays where it is, but in the bar, which goes with the selection.
     function clearSelection(fromBar: boolean) {
         if (!isSelecting(selection.getSnapshot())) return;
@@ -427,7 +423,7 @@
         if (!fromBar) return;
         const checkbox = list?.querySelector<HTMLElement>('[data-select-page]');
         if (checkbox) checkbox.focus();
-        else focusList(selected);
+        else focusList(list, selected);
     }
     useClearOnEscape(
         () => list,
@@ -437,7 +433,13 @@
 
     const narrowed = $derived(toolbar && isNarrowed(query, schema));
     const isBlank = $derived(!embedded && isBlankList(resource.current, records, query));
-    const toolbarResource = $derived(isBlank ? withoutTools(resource.current) : resource.current);
+    const isBare = $derived(isBareList(resource.current, records, query));
+    const toolbarResource = $derived(isBare ? withoutTools(resource.current) : resource.current);
+    $effect.pre(() => {
+        void isBare;
+        const held = document.activeElement;
+        if (untrack(() => list)?.contains(held)) void tick().then(() => takeBackFocus(list, held));
+    });
     const shown = $derived(shownTab(schema, query));
     const emptyTab = $derived(
         shown === shownTab(schema, { ...query, tab: null })
@@ -454,11 +456,11 @@
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
     // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
     const filtersLayout = $derived(schema.filtersLayout);
-    const hasFilters = $derived(toolbar && !isBlank && schema.filters.length > 0);
+    const hasFilters = $derived(toolbar && toolbarResource.table.filters.length > 0);
     const beside = $derived(hasFilters ? besideFrom(filtersLayout) : null);
     const side = $derived(beside ? sidebarSide(filtersLayout) : null);
     const filters = $derived({
-        table: schema,
+        table: toolbarResource.table,
         layout: filtersLayout,
         values: query.filters,
         labels: labels.current,
@@ -469,7 +471,7 @@
     });
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = $derived(beside !== '3xl');
-    const hasChips = $derived(toolbar && !isBlank && filtered);
+    const hasChips = $derived(toolbar && !isBare && filtered);
     const chips = $derived({
         filters: schema.filters,
         values: query.filters,
@@ -494,8 +496,8 @@
     });
     const hasTabs = $derived(!!schema.tabs?.length);
     const viewsMenu = $derived(
-        !isBlank &&
-            views && {
+        views &&
+            (!isBare || views.views.length > 0) && {
                 views,
                 shown: shownSaved,
                 url,
@@ -635,10 +637,10 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable && !isBlank ? { reordering, inTableOrder } : undefined}
+                reorder={reorderable && !isBare ? { reordering, inTableOrder } : undefined}
                 filters={hasFilters ? filters : undefined}
                 {beside}
-                shownColumns={isBlank ? [] : tableLayout.columns.shown}
+                shownColumns={isBare ? [] : tableLayout.columns.shown}
                 layout={tableLayout.layout}
                 measure={tableLayout.widthOf}
                 title={tableLayout.columns.title}
@@ -650,7 +652,7 @@
                 onLayout={setLayout}
                 onReorder={(on) => (reorderingOn = on)}
                 onClear={() => clearSelection(true)}
-                onDeselected={() => focusList()}
+                onDeselected={() => focusList(list)}
                 {actions}
                 viewsMenu={(narrow || !hasTabs) && viewsMenu ? savedViewsMenu : undefined}
                 chips={chipsInToolbar && hasChips ? filterChips : undefined}

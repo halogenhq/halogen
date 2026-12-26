@@ -606,6 +606,11 @@ async fn the_visibility_is_one_of_three_described_choices(app: Application) -> l
             "private": "Only the staff",
         })
     );
+    assert_eq!(visibility["cards"], true);
+    assert_eq!(
+        visibility["icons"],
+        json!({ "public": "globe", "members": "users", "private": "lock" })
+    );
     assert_eq!(visibility["default"], "public");
     assert!(visibility.get("nullable").is_none());
 

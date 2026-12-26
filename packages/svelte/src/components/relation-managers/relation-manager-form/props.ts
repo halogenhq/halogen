@@ -17,7 +17,7 @@ export type ManagerFormProps = {
     // None to create one.
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
-    // A simple resource's form uploads files.
+    // Of the record's files. A create has none.
     fileUrls?: FileUrls;
     downloadUrls?: FileUrls;
     fileDetails?: FileDetailsByPath;

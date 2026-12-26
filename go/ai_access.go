@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -39,7 +40,9 @@ type panelAI struct {
 	declared *ai.OAuthServer
 	oauth    *oauth.Server
 	mcp      *bind.MCP
-	api      *bind.API
+	// What the panel opens to AI of the resources whose own access doesn't say it.
+	exposures map[*resource]bind.Exposure
+	api       *bind.API
 	// The panel's own actions, which no menu and no page shows.
 	actions []PanelAction
 
@@ -241,15 +244,17 @@ func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
 	return r
 }
 
-// AI sets what the resource opens to AI, such as the clients of the panel's
-// MCP server, its reads alone unless set:
+// AI sets what the resource opens to AI, the panel's assistant and the clients
+// of its MCP server, nothing unless set:
 //
 //	resource.AI(func(p *models.Product) *ai.Access {
 //		return ai.NewReadAccess().Update().Action[actions.Publish]()
 //	})
 //
 // It only narrows: a call still needs the credential's scope and the policy's
-// ability. The panel fails to boot when access opens an action that the
+// ability. A plugin's resource opens nothing until the host opens it with
+// ResourceAdditions.OpenToAI, which opens the reads of a resource that
+// declares no access. The panel fails to boot when access opens an action that the
 // resource doesn't run, or a relation manager that it doesn't have.
 func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 	r.engine.accesses[bind.InterfaceAI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
@@ -263,9 +268,8 @@ func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 	return r
 }
 
-// The API opens nothing unless it is told to.
 func (r *resource) bootExposures(probe *bind.Probe) []error {
-	r.resolved.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
+	r.resolved.exposures = [bind.Interfaces]bind.Exposure{}
 	var problems []error
 	for i, access := range r.accesses {
 		if access == nil {
@@ -285,6 +289,39 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 	}
 
 	return problems
+}
+
+// What the panel p opens of the resource to the interface.
+func (r *resource) exposure(p *panel, at bind.Interface) bind.Exposure {
+	if at != bind.InterfaceAI {
+		return r.resolved.exposures[at]
+	}
+	own := cmp.Or(r.resolved.lensOf, r.resolved.self, r)
+	if p != nil {
+		if decided, ok := p.ai.exposures[own]; ok {
+			return decided
+		}
+	}
+
+	return own.resolved.exposures[at]
+}
+
+// openToAI opens to AI the resources that the host's ResourcesFunc opens, whose access is its reads where the resource
+// declares none, and closes the others of a plugin.
+func (p *panel) openToAI(resource *resource, opened, offered bool) []error {
+	declared := resource.accesses[bind.InterfaceAI] != nil
+	switch {
+	case opened && !declared:
+		exposure := bind.Exposure{Reads: true}
+		problems := resource.pagelessExposure(bind.InterfaceAI, &exposure)
+		p.ai.exposures[resource] = exposure
+
+		return problems
+	case offered && !opened && declared:
+		p.ai.exposures[resource] = bind.Exposure{}
+	}
+
+	return nil
 }
 
 // An action takes the name that the resource runs it under, which its Definition may set.

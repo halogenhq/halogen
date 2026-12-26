@@ -2,6 +2,7 @@ use halogen::action::{
     ActionGroup, Actions, Attribute, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
     ReplicateAction,
 };
+use halogen::ai::AiAccess;
 use halogen::custom::CustomField;
 use halogen::entries::{FileEntry, IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
@@ -19,7 +20,8 @@ use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigatio
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
-use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::time::tz::TimeZone;
+use laravel::time::{Dates, RoundMode, Timestamp, ToSpan, Unit, ZonedDateTimeRound};
 use laravel::validation::Rule;
 use serde::{Deserialize, Serialize};
 
@@ -283,6 +285,7 @@ impl halogen::ResourceHooks for MeetupResource {
                             .item_label(AgendaItem::title)
                             .add_action_label("Add slot")
                             .order_column(AgendaItem::position)
+                            .after_state_updated(extend_end)
                             .max_items(12)
                             .cloneable(),
                     )),
@@ -641,10 +644,38 @@ impl halogen::ResourceHooks for MeetupResource {
             .resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))
             .add::<MeetupIssuesRelationManager>()
     }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
+    }
 }
 
 /// A meetup fills the room it's held in: choosing a venue sets the capacity to the room's, which the
 /// organiser can still lower for a smaller event.
+/// An agenda that runs past the meetup's end moves it, to the quarter hour that the venue is booked by.
+async fn extend_end(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
+    let Some(starts_at) = state.get(Meetup::starts_at) else {
+        return Ok(());
+    };
+    let day = starts_at.to_zoned_datetime(TimeZone::get(TIMEZONE)?).start_of_day()?;
+    let quarter = ZonedDateTimeRound::new()
+        .smallest(Unit::Minute)
+        .increment(15)
+        .mode(RoundMode::Ceil);
+    let mut last = None;
+    for slot in state.items(Meetup::agenda_items) {
+        if let Some(at) = slot.get(AgendaItem::starts_at) {
+            let minutes = slot.get(AgendaItem::minutes).flatten().unwrap_or_default();
+            let ends_at = day.with().time(at).build()?.checked_add(minutes.minutes())?;
+            last = last.max(Some(ends_at.round(quarter)?.timestamp()));
+        }
+    }
+    if last > state.get(Meetup::ends_at).flatten() {
+        state.set(Meetup::ends_at, last);
+    }
+    Ok(())
+}
+
 async fn fill_capacity(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
     if let Some(venue) = state.get(Meetup::venue_id).flatten()
         && let Some(venue) = Venue::find(venue).await?

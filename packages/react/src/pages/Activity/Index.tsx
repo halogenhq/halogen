@@ -1,5 +1,5 @@
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
-import { ActivityChanges } from '@/components/activity-timeline';
+import { ActivityChanges } from '@/components/activity/activity-changes';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
 import { EmptyState } from '@/components/patterns/empty-state';

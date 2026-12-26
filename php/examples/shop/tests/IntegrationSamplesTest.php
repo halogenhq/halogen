@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Redemption;
 use App\Models\Store;
+use App\Models\Supplier;
 use App\Models\Tag;
 use Docs\Integrations\CategoryResource;
 use Docs\Integrations\Coupons;
@@ -25,6 +26,8 @@ use Docs\Integrations\Snippets;
 use Docs\Integrations\UserPolicy;
 use Docs\Modals\Destructive;
 use Docs\Policies;
+use Docs\Policies\StorePolicy;
+use Docs\Relations\SupplierResource;
 use Docs\Results\Data\BookPickup;
 use Docs\Tenancy;
 use Halogen\Ai\AccessTokens;
@@ -129,6 +132,26 @@ it('lets AI add and edit a category, and keeps the customers from it', function 
     $client->tool('list-records', ['resource' => 'customers'])->assertJsonPath('result.structuredContent.error', 'not_found');
 });
 
+it('opens every resource but the closed ones', function () {
+    /** @var TestCase $this */
+    ServesPanel::serve(Snippets::openPanel(Snippets::mcp())->resources([CustomerResource::class, Admin\CategoryResource::class]));
+    $client = $this->panel()->mcp(granted(Role::Admin, AiScope::Read));
+
+    $client->tool('list-records', ['resource' => 'categories'])->assertJsonPath('result.isError', false);
+    $client->tool('list-records', ['resource' => 'customers'])->assertJsonPath('result.structuredContent.error', 'not_found');
+});
+
+it("opens a plugin's resource alone", function () {
+    /** @var TestCase $this */
+    Gate::policy(Supplier::class, StorePolicy::class);
+    app()->instance(SupplierResource::class, new SupplierResource([]));
+    ServesPanel::serve(Snippets::openPlugin(Snippets::mcp())->resources([SupplierResource::class, Admin\CategoryResource::class]));
+    $client = $this->panel()->mcp(granted(Role::Admin, AiScope::Read));
+
+    $client->tool('list-records', ['resource' => 'suppliers'])->assertJsonPath('result.isError', false);
+    $client->tool('list-records', ['resource' => 'categories'])->assertJsonPath('result.structuredContent.error', 'not_found');
+});
+
 it('keeps the notes of an order from AI', function () {
     /** @var TestCase $this */
     servesPrograms(Snippets::mcp(), Opened\OrderResource::class);
@@ -150,7 +173,7 @@ it('serves the panel of the scripts, and no page', function () {
 
 it('keeps the coupons of a store, and the redemptions of them', function () {
     foreach ([Coupon::class, Redemption::class] as $model) {
-        Gate::policy($model, Policies\StorePolicy::class);
+        Gate::policy($model, StorePolicy::class);
     }
     Gate::before(fn (Authenticatable $user): bool => true);
     /** @var TestCase $this */

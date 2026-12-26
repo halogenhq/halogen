@@ -240,6 +240,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             slug: self.slug().to_owned(),
             lens: self.shown_lens().map(|lens| lens.name().to_owned()),
             breadcrumbs: self.breadcrumbs(),
+            open_to_ai: self.ai_access().reads,
             ..self.parts.declared_schema_of(self.table())
         };
         self.without_undone_confirmations(&mut declared.table);
@@ -344,6 +345,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 slug: self.slug().to_owned(),
                 lens: self.shown_lens().map(|lens| lens.name().to_owned()),
                 breadcrumbs: self.breadcrumbs(),
+                open_to_ai: self.ai_access().reads,
                 table: self.table_answer(user).await?,
                 actions,
                 infolist: match &self.parts.infolist {
@@ -401,6 +403,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             slug: answer.slug.clone(),
             lens: answer.lens.clone(),
             breadcrumbs: answer.breadcrumbs.clone(),
+            open_to_ai: answer.open_to_ai,
             infolist: self
                 .parts
                 .infolist
@@ -624,7 +627,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn ai_access(&self) -> &Exposure {
-        &self.parts.ai
+        match self.related_resource() {
+            Some(related) => related.schema().ai_access(),
+            None => self.ai.as_deref().unwrap_or(&self.parts.ai),
+        }
     }
 
     fn api_access(&self) -> &Exposure {

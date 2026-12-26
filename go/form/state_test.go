@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"reflect"
 	"testing"
 	"time"
 
@@ -99,6 +100,44 @@ func TestAHookThatNamesNoFieldOfTheFormFails(t *testing.T) {
 	}
 	if _, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationCreate, map[string]jsontext.Value{}); err == nil {
 		t.Error("a hook that sets a value outside the form succeeds")
+	}
+}
+
+func TestAHookReadsTheItemsOfARelationship(t *testing.T) {
+	var read []stage
+	probe, j := journeys()
+	bound, err := form.New(
+		form.NewHasManyRepeater(&j.Stages).
+			Schema(func(s *stage) []form.Component {
+				return []form.Component{form.NewTextInput(&s.Title), form.NewTextInput(&s.Place)}
+			}).
+			AfterStateUpdated(func(_ context.Context, state *form.State) error {
+				read = state.Items(&j.Stages)
+				return nil
+			}),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for values, want := range map[string]string{
+		`{"stages":[{"id":4,"title":"Coast","place":"2"},{"title":"Pass","place":"far"},{"title":null,"unknown":1}]}`: `[{"id":4,"title":"Coast","place":2},{"title":"Pass"},{}]`,
+		`{"stages":null}`: `[]`,
+		`{}`:              `[]`,
+	} {
+		var state map[string]jsontext.Value
+		if err := json.Unmarshal([]byte(values), &state); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationEdit, state); err != nil {
+			t.Fatal(err)
+		}
+		var stages []stage
+		if err := json.Unmarshal([]byte(want), &stages); err != nil {
+			t.Fatal(err)
+		}
+		if len(read) != len(stages) || len(stages) > 0 && !reflect.DeepEqual(read, stages) {
+			t.Errorf("%s holds %+v, not %+v", values, read, stages)
+		}
 	}
 }
 

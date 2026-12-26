@@ -1,7 +1,7 @@
 import { type ActivityEntry, type ActivityRestorePreview, restoreWrite } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import { ChangeValue } from '@/components/activity-timeline';
+import { ChangeValue } from '@/components/activity/activity-changes';
 import { MergeDialog } from '@/components/form/merge-dialog';
 import { useTranslator } from '@/lib/i18n';
 
