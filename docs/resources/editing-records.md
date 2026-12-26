@@ -54,6 +54,10 @@ If your team often changes one part of a long form, you may give that section it
 
 The button only saves the fields in its section. Halogen validates them, runs the [save hooks](lifecycle-hooks.md) and checks for [conflicting edits](#stale-saves). The page stays open and keeps what the user typed in the other sections.
 
+## Adding your own buttons
+
+You may add a button that saves the form with some fields set, such as **Publish** beside **Save**. See [drafts and publishing](drafts-and-publishing.md).
+
 ## Adjusting the form width
 
 By default, a form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form). You may change this using the :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`] method:

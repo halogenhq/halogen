@@ -296,4 +296,16 @@ return [
         TextInput::make($order->total)->prefix('$')->default(0)->readOnly(),
         // #endregion forms/expressions/running-total
     ]),
+    'forms/expressions/fill-items' => Form::make([
+        // #region forms/expressions/fill-items
+        TextInput::make($customer->country)->required()->afterStateUpdated(
+            fn (FormState $state) => $state->eachItem(
+                $customer->addresses,
+                fn (FormState $item, Columns $address) => $item->get($address->country)
+                    ?? $item->set($address->country, $state->get($customer->country)),
+            ),
+        )->liveOnBlur(),
+        Repeater::make($customer->addresses, Address::class, Address::fields(...)),
+        // #endregion forms/expressions/fill-items
+    ]),
 ];

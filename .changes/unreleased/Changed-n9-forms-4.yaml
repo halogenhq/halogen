@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In PHP, the `afterStateUpdated` function of a field inside an item or a related record has the fields beside it alone.'
+time: 2026-12-27T02:44:00.000000+07:00

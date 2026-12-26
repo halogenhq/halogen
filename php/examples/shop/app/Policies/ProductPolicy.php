@@ -44,6 +44,13 @@ final class ProductPolicy
     }
     // #endregion infolists/entry-basics/9
 
+    // #region resources/drafts-and-publishing/ability
+    public function publish(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+    // #endregion resources/drafts-and-publishing/ability
+
     // #region actions/placing-actions/3
     public function archiveSoldOut(User $user): Response
     {

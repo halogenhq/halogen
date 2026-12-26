@@ -1,0 +1,72 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "maxLength": 255
+            },
+            {
+                "component": "Textarea",
+                "name": "description",
+                "label": "Description",
+                "required": false,
+                "requiredWhen": {
+                    "op": "eq",
+                    "field": "status",
+                    "value": "active"
+                },
+                "nullable": true
+            },
+            {
+                "component": "ToggleButtons",
+                "name": "status",
+                "label": "Status",
+                "required": false,
+                "grouped": true,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "active",
+                        "label": "Active"
+                    },
+                    {
+                        "value": "archived",
+                        "label": "Archived"
+                    }
+                ],
+                "default": "draft"
+            }
+        ],
+        "saveButtons": [
+            {
+                "name": "publish",
+                "label": "Publish",
+                "values": {
+                    "status": "active"
+                }
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Pulse Sport Earbuds",
+        "slug": "pulse-sport-earbuds",
+        "status": "draft",
+        "description": "Sweat-proof earbuds that stay put on a run."
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -99,6 +99,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | length of time | How long a setting waits, polls, keeps or lasts, with its unit in the value | interval in seconds, timeout number |
 | operation | What a form does with a record, one of Create, Edit and View | context, mode, page |
 | write | A create, update, delete or action run that changes a record | save, mutation |
+| save button | A button beside a form's own save, which saves the form with some of its fields set | submit action, form action |
 | replaced write | A model operation supplied by a resource or action inside the resource's write path | override, custom write |
 | version | What a write carries to detect a stale record | revision, lock |
 | join row | The row linking two records in a many-to-many relation | pivot, pivot row, link |
@@ -355,6 +356,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | State that a save changes | `dehydrate_state_with`, `mutate_dehydrated_state_with` | `dehydrateStateUsing()`, before validation, and `mutateDehydratedStateUsing()`, after it |
 | A form's input without a column | `TextInput::new(StaffInput::password_confirmation)`, a struct of inputs | `TextInput::make($user->input('password_confirmation'))`. `mutateBeforeCreate()` and `mutateBeforeSave()` read it among the values, and nothing stores it |
 | A live field | A field with `after_state_updated` | The same: `afterStateUpdated()` makes it live, and `liveOnBlur()` or `liveDebounced()` says when it sends |
+| The items that a hook changes | `state.items_mut(Order::items)`, a guard over each item's own `FormState` | `$state->eachItem($order->items, ..)`, which runs a closure on each |
 | Dashboard | `dashboard::<SalesDashboard>()` on the panel | One of the panel's `pages()`, since a dashboard is a page. An empty `slug()` makes it the home |
 | A stat over a query | `Stat::of(query).label("Fees").sum(Post::fee)` | `Stat::sum(__('Fees'), $query, $post->fee)`. The constructor takes the column, so analysis checks it and nothing runs until the widget shows |
 | A chart's filter | An enum that `Context::chart_filter` reads | `filters()` of the widget, an array by value, and `$context->filter` |
