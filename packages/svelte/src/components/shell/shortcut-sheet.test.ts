@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
+import { screen, within } from '@testing-library/svelte';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyBindings } from '@/lib/use-key-bindings.svelte';
@@ -50,25 +50,5 @@ describe('ShortcutSheet', () => {
         const cards = within(sheet).getByRole('region', { name: 'Cards of the board' });
         expect(within(cards).getByText('Move to the column on the left')).toBeTruthy();
         expect(within(sheet).queryByRole('region', { name: 'Rows of the table' })).toBeNull();
-    });
-
-    it('opens with the focus on itself, so a Space read as scrolling turns no setting off', async () => {
-        const sheet = await openSheet();
-        await waitFor(() => expect(document.activeElement).toBe(sheet));
-    });
-
-    it('closes on Escape', async () => {
-        const sheet = await openSheet();
-        await waitFor(() => expect(document.activeElement).toBe(sheet));
-        await fireEvent.keyDown(sheet, { key: 'Escape' });
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    });
-
-    it('turns single keys off', async () => {
-        const toggle = within(await openSheet()).getByRole('switch', { name: 'Single-key shortcuts' });
-        expect(toggle.getAttribute('aria-checked')).toBe('true');
-        await fireEvent.click(toggle);
-        expect(toggle.getAttribute('aria-checked')).toBe('false');
-        expect(localStorage.getItem('halogen:single-key-shortcuts')).toBe('off');
     });
 });

@@ -9,9 +9,10 @@ const { badge } = defineProps<{ badge: NavigationBadge }>();
 <template>
     <template v-if="!badge.tooltip">{{ badge.label }}</template>
     <Tooltip v-else>
-        <TooltipTrigger>
+        <!-- An image, which may have a name: a plain element may not. -->
+        <TooltipTrigger :aria-label="`${badge.label} ${badge.tooltip}`">
             <template #render="{ props, children }">
-                <span v-bind="props" class="pointer-events-auto"><component :is="children" /></span>
+                <span v-bind="props" role="img" class="pointer-events-auto"><component :is="children" /></span>
             </template>
             {{ badge.label }}<span class="sr-only">{{ badge.tooltip }}</span>
         </TooltipTrigger>

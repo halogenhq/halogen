@@ -355,7 +355,7 @@ mod tests {
 
     use super::*;
     use crate::ErasedRecord;
-    use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, SelectModals, TextInput};
+    use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, Operation, SelectModals, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {

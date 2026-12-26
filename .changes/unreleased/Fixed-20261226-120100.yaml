@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Ctrl+B or Cmd+B in a text editor makes the text bold and leaves the sidebar as it is. It also collapsed the sidebar.'
+time: 2026-12-26T12:01:00.000000+07:00

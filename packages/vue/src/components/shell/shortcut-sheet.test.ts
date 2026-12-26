@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { setPlatform } from '@ui-sdk/core/testing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
+import { screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, type VNode } from 'vue';
 import { cleanup, render } from '@/test/draw';
@@ -73,19 +73,5 @@ describe('ShortcutSheet', () => {
         const cards = within(sheet).getByRole('region', { name: 'Cards of the board' });
         expect(within(cards).getByText('Move to the column on the left')).toBeTruthy();
         expect(within(sheet).queryByRole('region', { name: 'Rows of the table' })).toBeNull();
-    });
-
-    it('opens with the focus on itself, so a Space read as scrolling turns no setting off', async () => {
-        const sheet = await openSheet();
-        await waitFor(() => expect(document.activeElement).toBe(sheet));
-    });
-
-    it('turns single keys off', async () => {
-        const sheet = await openSheet();
-        const toggle = within(sheet).getByRole('switch', { name: 'Single-key shortcuts' });
-        expect(toggle.getAttribute('aria-checked')).toBe('true');
-        await fireEvent.click(toggle);
-        expect(toggle.getAttribute('aria-checked')).toBe('false');
-        expect(window.localStorage.getItem('halogen:single-key-shortcuts')).toBe('off');
     });
 });

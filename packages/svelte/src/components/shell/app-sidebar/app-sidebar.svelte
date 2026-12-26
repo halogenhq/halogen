@@ -7,7 +7,7 @@
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useCloseOnVisit } from '@/lib/use-close-on-visit.svelte';
     import { useCoversWindowBottom } from '@/lib/use-covers-window-bottom.svelte';
-    import { useShellSidebar, useShortcutOverPage } from '@/lib/use-shell-sidebar.svelte';
+    import { useShellSidebar, useSidebarShortcut } from '@/lib/use-shell-sidebar.svelte';
     import SidebarBody from './sidebar-body.svelte';
     import { SIDEBAR_ID } from './sidebar-id';
 
@@ -17,7 +17,7 @@
     const t = useTranslator();
     const shell = useShellSidebar();
     const direction = useDirection();
-    useShortcutOverPage();
+    useSidebarShortcut();
     useCoversWindowBottom(() => shell.overPage && shell.openOverPage);
     useCloseOnVisit(
         () => shell.overPage && shell.openOverPage,

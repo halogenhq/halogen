@@ -11,6 +11,7 @@ Start from who observes the behaviour. What every implementation owes the user i
 |---|---|
 | The fixtures of `rust/halogen/tests` and what each file covers | [references/package-fixtures.md](references/package-fixtures.md) |
 | The docs' samples, the frozen previews and the preview frame | [references/samples-and-previews.md](references/samples-and-previews.md) |
+| The scenarios that every renderer passes, and how to write one | [references/renderer-scenarios.md](references/renderer-scenarios.md) |
 | Playwright: projects, sessions, layout, accessibility | [references/browser.md](references/browser.md) |
 | Where a feature belongs in The Forge | `halogen-components` |
 | The bundle's build, the copies and the frontend's lints | `halogen-frontend` |
@@ -38,7 +39,8 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | An accepted program | `tests/compiles/` of both crates | `cargo test -p halogen-macros --test compiles` |
 | A macro's own error | Unit tests in `rust/halogen-macros/src/` | `cargo test -p halogen-macros --lib` |
 | A panel that The Forge has no place for | `rust/halogen/tests/`, Go's `_test.go` beside the package | `cargo test -p halogen --test <file>`, `go test .` |
-| A renderer | `runCorpus`, `runElements`, each backend's assertion | `npm test --workspace @halogenhq/react -- corpus`, `cargo test -p halogen-react --test conforms`, `go test ./react`, `vendor/bin/pest react/tests` |
+| What every renderer does | `packages/conformance/src/`, one suite for each area | `npm test --workspace @halogenhq/react -- src/conformance/<area>`, then Vue's and Svelte's |
+| A renderer's bundle | Each backend's assertion | `cargo test -p halogen-react --test conforms`, `go test ./react`, `vendor/bin/pest react/tests` |
 | The magazine's behaviour | `tests/<area>` of each Forge | `cargo test -p halogen-demo --test posts`, `go test ./tests/posts` in the Go Forge |
 | The docs' pages and samples | Shop, its docs crates and Go Shop's `docs/` | [references/samples-and-previews.md](references/samples-and-previews.md) |
 | What only a browser shows | `conformance/browser/` | [references/browser.md](references/browser.md) |
@@ -198,10 +200,10 @@ Write a case from the provider's documented wire, never from what an implementat
 ## Renderers
 
 - `halogen::testing::assert_renderer_conforms::<R>()`, `halogentest.AssertRendererConforms(t, renderer)` and `assertRendererConforms($renderer)` of `InteractsWithPanels` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
-- `runCorpus` and `runElements` of `@halogenhq/conformance` mount every scene with the renderer's own components. `packages/react/src/corpus.test.tsx` binds them through `preview/scene.tsx`. A console error, an axe violation, a missing CSS hook or a broken grid fails.
+- The suites of `@halogenhq/conformance` run every scenario in each renderer. A behaviour that a user sees goes there, written once. [references/renderer-scenarios.md](references/renderer-scenarios.md) lists the suites, the helpers and the rules.
 - `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `nightly.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
-- What one renderer alone does stays in its own Vitest tests, whose setup `halogen-frontend` describes.
+- A renderer's own Vitest tests hold what its framework alone does: a hook, a store, a chunk, a count of renders or a class name. `halogen-frontend` describes their setup.
 - Query by role, label and text. Use a `data-halogen-*` hook only to test the hook.
 - Wait for lazy chunks before you query: `vi.dynamicImportSettled()` in `act`.
 

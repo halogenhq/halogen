@@ -1,11 +1,10 @@
 <script lang="ts">
-    import type { CustomPageScene } from '@halogenhq/conformance/scene';
+    import { allowed, type CustomPageScene } from '@halogenhq/conformance/scene';
     import type { HalogenLayoutDetail } from '@halogenhq/core';
     import PageHeaderActions from '@/components/actions/page-header-actions.svelte';
     import HostElement from '@/components/host-element.svelte';
     import Suspense from '@/components/suspense.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
-    import { allowed } from './scene-page';
 
     // The page takes its title from the element's `halogen-layout`.
     let { scene }: { scene: CustomPageScene } = $props();

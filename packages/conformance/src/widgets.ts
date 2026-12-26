@@ -1,0 +1,221 @@
+import type { Chart, Widget } from '@halogenhq/core';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose, click, find, get, recordVisits, said, settle, stage } from './harness';
+import { posts, records } from './posts';
+import type { Mount } from './scene';
+
+const chart = (heading: string, more: object = {}) => ({ name: heading, component: 'ChartWidget', heading, ...more });
+const weekly: Chart = {
+    type: 'bar',
+    labels: ['2026-11-23', '2026-11-30'],
+    datasets: [{ label: 'Posts', data: [3, 5] }],
+    interval: 'week',
+    partial: true,
+};
+
+export type WidgetsOptions = {
+    // Renders each case's scene.
+    mount: Mount;
+};
+
+// Registers a Vitest test for what a dashboard's figures and charts say, and how the user narrows, folds and hides
+// them. The suite reads the reloads that the panel asks Inertia's router for, and fails as `runCorpus` does, on a
+// console error or an axe violation.
+export function runWidgets({ mount }: WidgetsOptions): void {
+    describe('a widget', { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const reloads = () => visits.map(({ options }) => ({ only: options.only, data: options.data }));
+        const send = async (name: string) => {
+            document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'patch' } } }));
+            await settle();
+        };
+        afterEach(() => localStorage.clear());
+
+        const show = async (widget: object, data: object) => {
+            await scene.clear();
+            const shown = { name: 'numbers', component: 'StatsOverviewWidget', ...widget } as Widget;
+            await scene.show({ widgets: [shown], data: { [shown.name]: data } });
+        };
+
+        describe('of figures', () => {
+            const stats = (...figures: object[]) => show({}, { stats: figures });
+            // What the figure `label` says.
+            const figure = async (label: string) => {
+                await find({ text: label });
+                const terms = screen.getAllByRole('term').map(said);
+                return said(screen.getAllByRole('definition')[terms.indexOf(label)]);
+            };
+
+            it('writes a figure as its format says, and a missing one as a dash', async () => {
+                await stats(
+                    { label: 'Fees', value: null, numeric: { currency: 'VND' } },
+                    { label: 'Revenue', value: '19523.00', numeric: { currency: 'USD' } },
+                    { label: 'Margin', value: '12345678901234567.25', numeric: {} },
+                    { label: 'Bounce rate', value: '21%' },
+                    { label: 'Backups', value: 1_250_000_000, valueFormat: { type: 'bytes' } },
+                );
+                expect(await figure('Fees')).toBe('—');
+                expect(await figure('Revenue')).toBe('$19,523.00');
+                expect(await figure('Margin')).toBe('12,345,678,901,234,567.25');
+                expect(await figure('Bounce rate')).toBe('21%');
+                expect(await figure('Backups')).toBe('1.3 GB');
+                await scene.audit();
+            });
+
+            it('fills a bar toward its target', async () => {
+                const sales = { label: 'Sales', value: '52.50', numeric: { currency: 'EUR' } };
+                await stats({ ...sales, progress: { maxValue: '80' } });
+                expect((await get('progressbar', 'Sales')).getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
+                await stats({ ...sales, progress: { maxValue: 0 } });
+                await find({ text: 'Sales' });
+                expect(screen.queryByRole('progressbar')).toBeNull();
+            });
+
+            it('compares itself with its previous period, and links to the records it counts', async () => {
+                const comparison = { change: 0.12, days: 30 };
+                await stats(
+                    { label: 'Published', value: 112, url: '/admin/posts?tab=published', comparison },
+                    { label: 'Pending', value: 4, comparison: { change: null, days: 30 } },
+                    { label: 'This month', value: 12, comparison, range: 'mtd' },
+                );
+                const link = await get('link', 'Published');
+                expect(link.getAttribute('href')).toMatch(/\/admin\/posts\?tab=published$/);
+                await find({ text: '+12% vs the previous 30 days' });
+                await find({ text: '+12% vs the same period last month' });
+                expect(screen.getAllByText(/ vs the /)).toHaveLength(2);
+                expect(screen.queryByRole('link', { name: 'Pending' })).toBeNull();
+            });
+
+            it('reloads itself alone with the range that the user picks, once the save in flight has finished', async () => {
+                const ranges = ['7d', '30d', 'mtd'];
+                const comparison = { change: 0.12, days: 30 };
+                await stats({
+                    label: 'Subscribers',
+                    value: 38,
+                    url: '/admin/subscribers',
+                    comparison,
+                    range: '30d',
+                    ranges,
+                });
+                const name = 'Range of Subscribers';
+                expect(said(await get('combobox', name))).toBe('Last 30 days');
+                expect((await get('link', 'Subscribers')).contains(await get('combobox', name))).toBe(false);
+                await send('start');
+                await choose(name, 'Month to date');
+                await settle();
+                expect(reloads()).toEqual([]);
+                await send('finish');
+                await waitFor(() =>
+                    expect(reloads()).toEqual([{ only: ['widget:numbers'], data: { numbers: { range: 'mtd' } } }]),
+                );
+            });
+
+            it('shows its empty state, or nothing, without figures, and its heading over them', async () => {
+                await show({}, { stats: [], emptyState: { heading: 'Nothing to count yet' } });
+                await find({ text: 'Nothing to count yet' });
+                await show({ heading: 'Writer fees' }, { stats: [{ label: 'Fees', value: 3 }] });
+                await get('heading', 'Writer fees');
+            });
+        });
+
+        describe('of a chart', () => {
+            const draw = (data: object = {}, widget: object = {}) =>
+                show(chart('Posts', widget), { ...weekly, ...data });
+
+            it('names its drawing and its legend, which one series goes without', async () => {
+                await draw({ datasets: [...weekly.datasets, { label: 'Drafts', data: [1, 2] }] });
+                await get('application', 'Posts');
+                const legend = async () =>
+                    within(await get('list', 'Posts legend'))
+                        .getAllByRole('listitem')
+                        .map(said);
+                expect(await legend()).toEqual(['Posts', 'Drafts']);
+                await scene.audit();
+                await draw({ type: 'pie', labels: ['Zebra', 'Ant'] });
+                expect(await legend()).toEqual(['Zebra', 'Ant']);
+                await draw();
+                await get('application', 'Posts');
+                expect(screen.queryByRole('list')).toBeNull();
+            });
+
+            it('shows its data in a table, each bucket in full and the last one as unfinished', async () => {
+                await draw();
+                await get('application', 'Posts');
+                expect(screen.queryByRole('table')).toBeNull();
+                await click(await get('button', 'Show the data'));
+                const table = within(await get('group', 'Data of Posts'));
+                expect(table.getAllByRole('rowheader').map(said)).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
+                expect((await get('button', 'Hide the data')).getAttribute('aria-expanded')).toBe('true');
+                await scene.audit();
+            });
+
+            it('hides its drawing under its title, and shows it again', async () => {
+                await draw({ collapsible: true });
+                await get('application', 'Posts');
+                await click(await get('button', 'Hide Posts'));
+                expect(screen.queryByRole('application')).toBeNull();
+                await get('heading', 'Posts');
+                await click(await get('button', 'Show Posts'));
+                await get('application', 'Posts');
+            });
+
+            it('links to where its data comes from while it has none', async () => {
+                const action = { label: 'Write a post', url: '/admin/posts/create' };
+                await draw({ labels: [], datasets: [], emptyState: { heading: 'No posts yet', action } });
+                await find({ text: 'No posts yet' });
+                expect((await get('link', 'Write a post')).getAttribute('href')).toMatch(/\/admin\/posts\/create$/);
+                expect(screen.queryByRole('application')).toBeNull();
+            });
+
+            it('reloads itself alone with the filter that the user picks', async () => {
+                const options = [
+                    { value: 'week', label: 'Last 12 weeks' },
+                    { value: 'year', label: 'This year' },
+                ];
+                await draw({ filter: { value: 'week', options } });
+                await choose('Filter Posts', 'This year');
+                await waitFor(() =>
+                    expect(reloads()).toEqual([{ only: ['widget:Posts'], data: { Posts: { filter: 'year' } } }]),
+                );
+            });
+        });
+
+        describe('over a list', () => {
+            const over = async (...headings: string[]) => {
+                await scene.clear();
+                const data = Object.fromEntries(headings.map((heading) => [`widget:${heading}`, weekly]));
+                const page = { headerWidgets: headings.map((heading) => chart(heading)), ...data };
+                await scene.show({
+                    resourcePage: 'index',
+                    resource: posts,
+                    records,
+                    headerActions: [],
+                    props: { page },
+                });
+            };
+
+            it('waits behind a button on a phone, which names it', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                await over('Published per week', 'Readers');
+                const button = await get('button', 'Show Published per week and Readers');
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(screen.queryByRole('application')).toBeNull();
+                await click(button);
+                await get('application', 'Readers');
+                await click(await get('button', 'Hide Published per week and Readers'));
+                expect(screen.queryByRole('application')).toBeNull();
+            });
+
+            it('stays hidden once the user hides it, which the browser remembers', async () => {
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1600);
+                await over('Published per week', 'Readers');
+                await click(await get('button', 'Hide Published per week and Readers'));
+                await over('Published per week', 'Readers');
+                const button = await get('button', 'Show Published per week and Readers');
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+            });
+        });
+    });
+}

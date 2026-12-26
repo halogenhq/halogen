@@ -2,7 +2,7 @@
 import { chartColor, type Widget } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
@@ -110,36 +110,6 @@ describe('Widgets', () => {
         expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
     });
 
-    it("keeps a list's header widgets behind a button on a phone, named by their headings, which hides them again", () => {
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        const charts = ['Published per week', 'Readers'].map((heading) => ({
-            name: heading,
-            component: 'ChartWidget',
-            heading,
-        }));
-        const { container } = render(<Widgets widgets={charts} aboveList />);
-        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
-        const show = screen.getByRole('button', { name: 'Show Published per week and Readers' });
-        expect(show.getAttribute('aria-expanded')).toBe('false');
-        fireEvent.click(show);
-        expect(container.querySelectorAll('[data-halogen-widget]')).toHaveLength(2);
-        const hide = screen.getByRole('button', { name: 'Hide Published per week and Readers' });
-        expect(hide.getAttribute('aria-expanded')).toBe('true');
-        expect(document.getElementById(hide.getAttribute('aria-controls')!)).not.toBeNull();
-        fireEvent.click(hide);
-        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
-    });
-
-    it("shows a list's header widgets on a wide screen until the user hides them, which the browser remembers", () => {
-        const list = <Widgets widgets={[{ name: 'week', component: 'ChartWidget', heading: 'This week' }]} aboveList />;
-        const { container } = render(list);
-        expect(container.querySelector('[data-halogen-widget]')).not.toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Hide This week' }));
-        cleanup();
-        render(list);
-        expect(screen.getByRole('button', { name: 'Show This week' }).getAttribute('aria-expanded')).toBe('false');
-    });
-
     it("folds a list's band until its chart has room beside the counts, and remembers the user's choice", () => {
         const widget: Widget = { name: 'posts', component: 'ChartWidget', heading: 'Posts per week' };
         const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
@@ -162,19 +132,6 @@ describe('Widgets', () => {
         expect(isOpen()).toBe(true);
     });
 
-    it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {
-        const chart = { type: 'bar', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }], collapsible: true };
-        data['widget:posts'] = chart;
-        render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }]} />);
-        const hide = await screen.findByRole('button', { name: 'Hide Posts' });
-        expect(hide.closest('[data-halogen-card]')?.querySelector('h2')?.textContent).toBe('Posts');
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-        fireEvent.click(hide);
-        expect(screen.queryByRole('application')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Show Posts' }));
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-    });
-
     it('holds the height that a widget sets for its placeholder while its data loads', () => {
         render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }]} />);
         const status = screen.getByRole('status');
@@ -187,40 +144,6 @@ const figureOf = (label: string) =>
 const shown = (label: string) => figureOf(label).textContent;
 
 describe('StatsOverviewWidget', () => {
-    it('shows an amount of money in its currency, and a missing figure as a dash', () => {
-        render(
-            <StatsOverviewWidget
-                data={{
-                    stats: [
-                        { label: 'Fees', value: 0, numeric: { currency: 'VND' } },
-                        { label: 'Highest fee', value: null, numeric: { currency: 'VND' } },
-                    ],
-                }}
-            />,
-        );
-        expect(shown('Fees')).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0));
-        expect(shown('Highest fee')).toBe('—');
-    });
-
-    it('formats the text of an exact decimal under its number format, and shows other text as it is', () => {
-        render(
-            <StatsOverviewWidget
-                data={{
-                    stats: [
-                        { label: 'Revenue', value: '19523.00', numeric: { currency: 'USD' } },
-                        { label: 'Margin', value: '12345678901234567.25', numeric: {} },
-                        { label: 'Bounce rate', value: '21%' },
-                        { label: 'Year', value: '2026' },
-                    ],
-                }}
-            />,
-        );
-        expect(shown('Revenue')).toBe('$19,523.00');
-        expect(shown('Margin')).toBe('12,345,678,901,234,567.25');
-        expect(shown('Bounce rate')).toBe('21%');
-        expect(shown('Year')).toBe('2026');
-    });
-
     it('writes a size, a length of time and the values of a description as their formats say', () => {
         render(
             <StatsOverviewWidget
@@ -241,49 +164,6 @@ describe('StatsOverviewWidget', () => {
         const took = new Intl.DurationFormat(undefined, { style: 'short' }).format({ minutes: 2, seconds: 5 });
         expect(shown('Backups')).toBe(size.format(1.25));
         expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
-    });
-
-    it('fills a bar toward its target, which it writes as the value', () => {
-        const stat = {
-            label: 'Sales',
-            value: '52.50',
-            numeric: { currency: 'EUR' },
-            progress: { maxValue: '80', thresholds: [{ from: 50, color: 'warning' as const }] },
-        };
-        render(<StatsOverviewWidget data={{ stats: [stat] }} />);
-        const bar = screen.getByRole('progressbar', { name: 'Sales' });
-        expect(bar.getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
-        expect(screen.getByText('of €80.00')).toBeTruthy();
-        cleanup();
-        render(<StatsOverviewWidget data={{ stats: [{ ...stat, progress: { maxValue: 0 } }] }} />);
-        expect(screen.queryByRole('progressbar')).toBeNull();
-        expect(screen.queryByText(/^of /)).toBeNull();
-    });
-
-    it('compares a figure with its previous period, and links to the records it counts', () => {
-        render(
-            <StatsOverviewWidget
-                data={{
-                    stats: [
-                        {
-                            label: 'Published',
-                            value: 112,
-                            icon: 'newspaper',
-                            url: '/admin/posts?tab=published',
-                            comparison: { change: 0.12, days: 30 },
-                        },
-                        { label: 'Pending comments', value: 4, comparison: { change: null, days: 30 } },
-                    ],
-                }}
-            />,
-        );
-        const published = screen.getByRole('link', { name: 'Published' });
-        expect(published.getAttribute('href')).toBe('/admin/posts?tab=published');
-        const tile = published.closest('[data-halogen-stat]')!;
-        expect(tile.querySelector('[role="term"] svg')).toBeTruthy();
-        expect(within(tile as HTMLElement).getByText('+12% vs the previous 30 days')).toBeTruthy();
-        expect(screen.getByText('Pending comments').closest('a')).toBeNull();
-        expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
     });
 
     it("draws a compared figure's line in its comparison's colour, unless the stat names one", () => {
@@ -339,41 +219,6 @@ describe('StatsOverviewWidget', () => {
         expect(directions('$1,119,523.00')).toEqual([true, true]);
     });
 
-    it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        const stat = {
-            label: 'New subscribers',
-            value: 38,
-            comparison: { change: 0.12, days: 30 },
-            range: '30d',
-            ranges: ['7d', '30d', '90d', 'mtd'] as [string, ...string[]],
-        };
-        render(
-            <StatsOverviewWidget data={{ stats: [stat] }} name="audience-overview" prop="widget:audience-overview" />,
-        );
-        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
-        expect(picker.textContent).toBe('Last 30 days');
-        expect(screen.getByText('+12% vs the previous 30 days')).toBeTruthy();
-        fire('start', 'patch');
-        fireEvent.keyDown(picker, { key: 'ArrowDown' });
-        expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-            'Last 7 days',
-            'Last 30 days',
-            'Last 90 days',
-            'Month to date',
-        ]);
-        fireEvent.click(screen.getByRole('option', { name: 'Month to date' }));
-        await act(async () => {});
-        expect(reload).not.toHaveBeenCalled();
-
-        fire('finish', 'patch');
-        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-        expect(reload.mock.calls[0][0]).toMatchObject({
-            only: ['widget:audience-overview'],
-            data: { 'audience-overview': { range: 'mtd' } },
-        });
-    });
-
     it("compares the month or the year so far with the same stretch of the one before, and a screen's figure offers no picker", () => {
         const ranged = (range: string, label: string) => ({
             label,
@@ -386,32 +231,6 @@ describe('StatsOverviewWidget', () => {
         expect(screen.getByText('+50% vs the same period last month')).toBeTruthy();
         expect(screen.getByText('+50% vs the same period last year')).toBeTruthy();
         expect(screen.queryByRole('combobox')).toBeNull();
-    });
-
-    it('stretches the link of a figure that picks a range over its tile, with the picker outside the link', async () => {
-        const stat = {
-            label: 'New subscribers',
-            value: 38,
-            url: '/admin/forge/subscribers',
-            comparison: { change: null, days: 7 },
-            range: '7d',
-            ranges: ['7d', '30d'] as [string, ...string[]],
-        };
-        render(
-            <StatsOverviewWidget data={{ stats: [stat] }} name="audience-overview" prop="widget:audience-overview" />,
-        );
-        const link = screen.getByRole('link', { name: 'New subscribers' });
-        expect(link.getAttribute('href')).toBe('/admin/forge/subscribers');
-        const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
-        expect(link.contains(picker)).toBe(false);
-    });
-
-    it('shows its empty state when it has no figures, with no heading of its own', () => {
-        render(<StatsOverviewWidget data={{ stats: [], emptyState: { heading: 'Nothing to count yet' } }} />);
-        const title = screen.getByText('Nothing to count yet');
-        expect(title.tagName).toBe('P');
-        const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
-        expect(state.querySelector('svg')).not.toBeNull();
     });
 
     it('shares one card among its figures, with its heading over them', () => {

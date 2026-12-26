@@ -1679,7 +1679,7 @@ mod tests {
         }
 
         let values = input(json!({ "members": [member("Ann"), { "name": "Bo", "photo": "a.png" }] }));
-        let found: Vec<(String, String)> = item_fields(fields.iter().copied(), &values)
+        let found: Vec<(String, String)> = item_fields(form.fields(), &values)
             .into_iter()
             .map(|item| (item.path, item.item))
             .collect();

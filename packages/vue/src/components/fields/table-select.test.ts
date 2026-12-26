@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import type { Select, SelectTable } from '@halogenhq/core';
-import type { FormDataConvertible } from '@inertiajs/core';
-import { http, router } from '@inertiajs/vue3';
-import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
+import { http } from '@inertiajs/vue3';
+import { fireEvent, screen } from '@testing-library/vue';
 import { cleanup, showPage } from '@/test/draw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
@@ -13,15 +12,6 @@ import { controlled, framed } from '@/test/fields';
 const SelectField = framed(BareSelectField);
 
 const url = '/admin/comments';
-const post: Select = {
-    name: 'post_id',
-    label: 'Post',
-    required: true,
-    searchable: true,
-    tableSelect: true,
-    relationship: { resource: 'posts', titleAttribute: 'title' },
-} as unknown as Select;
-
 const titles = ['Ownership in practice', 'Lifetimes in practice', 'Async traits'];
 
 // Two records a page. The select writes the posts' IDs, and the table tells its rows by their slugs.
@@ -94,47 +84,7 @@ describe('a select that chooses from a table', () => {
         vi.restoreAllMocks();
     });
 
-    async function open(initial: FormDataConvertible, component: Select = post) {
-        const field = controlled(initial, (props) => h(SelectField, { component, optionsUrl: url, ...props }), {
-            id: component.name,
-        });
-        await fireEvent.click(screen.getByRole('button', { name: `Choose ${component.label} from a table` }));
-        return field;
-    }
     const row = async (title: string) => (await screen.findByRole('rowheader', { name: title })).closest('tr')!;
-    const choose = () => fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
-
-    it('writes the value of the row that the user clicks, and shows its label', async () => {
-        const visit = vi.spyOn(router, 'get');
-        const { onChange } = await open(null);
-        expect(await screen.findByRole('dialog', { name: 'Choose Post from a table' })).toBeTruthy();
-        await fireEvent.click(within(await row('Lifetimes in practice')).getByText('Lifetimes in practice'));
-        // A single choice replaces the one before.
-        await fireEvent.click(within(await row('Ownership in practice')).getByRole('checkbox'));
-        expect(screen.queryByRole('checkbox', { name: 'Select page' })).toBeNull();
-        expect(onChange).not.toHaveBeenCalled();
-        await choose();
-        expect(onChange).toHaveBeenLastCalledWith('1');
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Ownership in practice');
-        expect(request.mock.lastCall?.[0].url).toBe('/admin/comments/fields/post_id/table');
-        expect(visit).not.toHaveBeenCalled();
-    });
-
-    it('keeps the choices of a multiple select as the table moves on, up to its limit', async () => {
-        const posts = { ...post, name: 'posts', label: 'Posts', multiple: true, maxItems: 2 } as Select;
-        const { onChange } = await open([], posts);
-        await fireEvent.click(within(await row('Ownership in practice')).getByRole('checkbox'));
-        await fireEvent.input(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'traits' } });
-        await fireEvent.click(within(await row('Async traits')).getByRole('checkbox'));
-        expect(screen.getByText('2 of 2 selected')).toBeTruthy();
-        await fireEvent.input(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'Lifetimes' } });
-        await fireEvent.click(within(await row('Lifetimes in practice')).getByRole('checkbox'));
-        expect(screen.getByText('2 of 2 selected')).toBeTruthy();
-        await choose();
-        expect(onChange).toHaveBeenLastCalledWith(['1', '3']);
-    });
-
     it("offers the table of the type that a polymorphic relation's type field holds, and asks for it", async () => {
         const lead = {
             name: 'lead_id',
@@ -164,33 +114,5 @@ describe('a select that chooses from a table', () => {
             url: '/admin/comments/fields/lead_id/table',
             params: expect.objectContaining({ parent: 'post' }),
         });
-    });
-
-    it('links no cell away from the form, and changes nothing on Cancel', async () => {
-        const { onChange } = await open('1');
-        const shown = await row('Ownership in practice');
-        expect(within(shown).getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
-        expect(within(shown).getByText('Ada')).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Ada' })).toBeNull();
-        await fireEvent.click(within(await row('Lifetimes in practice')).getByRole('checkbox'));
-        await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        expect(onChange).not.toHaveBeenCalled();
-    });
-
-    it('says that the table failed to load', async () => {
-        request.mockRejectedValueOnce(new Error('offline'));
-        await open(null);
-        expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load the table. Try again.");
-    });
-
-    it('has no button where the select is locked or opens no table', () => {
-        controlled(null, (props) =>
-            h(SelectField, { component: { ...post, readOnly: true }, optionsUrl: url, ...props }),
-        );
-        controlled(null, (props) =>
-            h(SelectField, { component: { ...post, tableSelect: undefined }, optionsUrl: url, ...props }),
-        );
-        expect(screen.queryByRole('button', { name: 'Choose Post from a table' })).toBeNull();
     });
 });
