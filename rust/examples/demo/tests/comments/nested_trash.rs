@@ -141,7 +141,7 @@ async fn a_nested_resource_keeps_its_trash_under_the_parent_record(app: Applicat
     };
 
     let events = laravel::event::fake();
-    let undo = thread()
+    let restore = thread()
         .call_action::<ReplyResource, DeleteAction>(comment.id, ())
         .acting_as(&admin)
         .from(&list)
@@ -150,8 +150,11 @@ async fn a_nested_resource_keeps_its_trash_under_the_parent_record(app: Applicat
         .assert_halogen()
         .assert_can_not_see_table_records([comment.id])
         .assert_can_see_table_records([kept.id])
-        .undo_url();
-    assert!(undo.contains(&format!("{list}/undo/")), "{undo}");
+        .toast_action_url("restore");
+    assert!(
+        restore.ends_with(&format!("{list}/{}/actions/restore", comment.id)),
+        "{restore}"
+    );
     let slug = format!("threads/{}/replies", post.id);
     assert_write_event::<RecordDeleted>(&events, |event| event.resource == slug);
     let trashed = |which: &'static str| {
@@ -165,7 +168,12 @@ async fn a_nested_resource_keeps_its_trash_under_the_parent_record(app: Applicat
         .assert_halogen()
         .assert_can_see_table_records([comment.id])
         .assert_can_not_see_table_records([kept.id, other.id]);
-    app.post(&undo).acting_as(&admin).from(&list).await.assert_redirect();
+    app.post(&restore)
+        .json(json!({}))
+        .acting_as(&admin)
+        .from(&list)
+        .await
+        .assert_redirect();
     assert!(!is_deleted(&comment).await?);
 
     // A moderator deletes, an editor restores and an admin alone deletes for good.
@@ -176,7 +184,7 @@ async fn a_nested_resource_keeps_its_trash_under_the_parent_record(app: Applicat
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_no_toast_action("undo");
+        .assert_no_toast_action("restore");
     thread()
         .call_action::<ReplyResource, RestoreAction>(comment.id, ())
         .acting_as(&moderator)
