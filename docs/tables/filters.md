@@ -24,7 +24,7 @@ By default, Halogen names each filter after its column. You may choose another n
 
 Each active filter appears above the table as a chip. Your team may click a chip to change its filter, or remove it with the button at its end. **Add filter** after the last chip turns on another one. These changes apply at once.
 
-The filters are part of the URL, so your team may share a filtered table as a link.
+The filters are part of the URL, so your team may share a filtered table as a link. If a link holds a filter that Halogen can't read, the table opens without it and names it in a notice.
 
 If a policy hides a column from a user, its filters are hidden too.
 
@@ -200,7 +200,9 @@ A date filter keeps the records between two days:
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/date-filter-1]{meta='title="app/Admin/OrderResource.php"'}
 
-Both days are included. Your team may leave either one empty, or pick a common range such as the last seven days.
+Both days are included, and your team may leave either one empty.
+
+The calendar also lists ranges that move with today, such as **Last 7 days**, **This month** and **Before today**. The URL and a saved view keep the range by its name, as in `filter[placed_at]=last_7_days`, so they show the last seven days whenever your team opens them. The [HTTP API](../ai-and-api/http-api.md) and AI take the same names.
 
 If the column holds a time, you may let your team choose the hour and minute too, using :rust[`time`]:go[`Time`]:php[`time`]. An end time of 17:30 includes that whole minute:
 
@@ -317,6 +319,14 @@ A ternary filter takes `true` for yes or `false` for no:
 ::include[../../go/examples/shop/docs/tables/filters/ternary-filter/admin/products.go#tables/filters/ternary-filter-default]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/ternary-filter-default]{meta='title="app/Admin/ProductResource.php"'}
+
+A date filter takes a :rust[`DateRange`]:go[`schema.DateRange`]:php[`DateRange`], such as the last seven days:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-default]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-default]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/date-filter-default]{meta='title="app/Admin/OrderResource.php"'}
 
 On a query filter, :rust[`default`]:go[`Default`]:php[`default`] takes no value and checks the box:
 
@@ -488,6 +498,7 @@ These methods go on a filter:
 | Answers | `true_label`, `false_label` | `TrueLabel`, `FalseLabel` | `trueLabel`, `falseLabel` | Rename **Yes** and **No** in a ternary filter. |
 | Your own question | `TernaryFilter::query` | `NewQueryTernaryFilter` | `TernaryFilter::query` | Ask a yes or no question with a query you write. |
 | Time | `time` | `Time` | `time` | Add hours and minutes to a date filter. |
+| Ranges | `DateRange` | `schema.DateRange` | `DateRange` | Name the range that a date filter opens on. |
 | Query | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |
 | Form | `schema` | `NewFormQueryFilter` | `FormFilter::make` | Give a query filter several inputs. |
