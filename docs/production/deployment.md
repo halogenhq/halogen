@@ -474,6 +474,18 @@ For the queue, use a managed queue through the `cloud` connection, or run a work
 For the queue, use a managed queue or run a worker. Add `php artisan optimize` to your build commands, and `php artisan migrate --force` to your deploy commands.
 :::
 
+## Backing up
+
+A backup of your panel has three parts:
+
+- **The database**, which holds your records and the tables of the panel.
+- **The disks with uploads**, both the public one and the [private one](queues-and-files.md#files). Exports and imports are on the private disk too. You may leave them out, because the panel deletes them after a week.
+- **`APP_KEY`**, with the keys in `APP_PREVIOUS_KEYS`. Without it you can't read encrypted columns, such as the assistant's conversations. Keep it somewhere other than the backup, so that nobody gets both at once.
+
+Take the database and the disks at the same time, since a record names its files. Restore a backup to a test server now and then, open the panel there and look at a record with a file. Somebody should also hear when a backup fails. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
+
+A backup also keeps the [personal data](personal-data.md#what-stays-outside-the-panel) of people you have removed since.
+
 ## Production checklist [#checklist]
 
 Before your team uses the panel, check that:
@@ -488,7 +500,7 @@ Before your team uses the panel, check that:
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
 :php[- `php artisan optimize` runs in each release, and Octane's workers reload after it.]
 - `halogen:doctor --strict` finds nothing.
-- You can restore the database from a backup, and somebody hears about errors. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
+- You have [restored a backup](#backing-up) once, and an [error tracker](health-checks.md#error-tracker) tells somebody about errors.
 
 ## Available methods
 

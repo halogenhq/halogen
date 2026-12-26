@@ -292,6 +292,24 @@ You may group them by `halogen.resource` and `halogen.action` to find the slowes
 Each route has a name, so you can tell the pages apart. The list of products is `halogen.admin.products.index`, and its edit page is `halogen.admin.products.edit`. To see all of them, run `php artisan route:list --name=halogen`.
 :::
 
+## Sending errors to a tracker [#error-tracker]
+
+When something fails on the server, the user sees a short message, and Laravel writes the error to your log. Halogen reports the errors of the panel, its queued work and the assistant through Laravel too, so an error tracker that you set up for your application gets them all.
+
+:::rust
+For Sentry, follow Laravel's guide on [logging](https://laravel.com/rust/docs/0.x/logging#sentry). For another service, pass a closure to `report_all`, as the guide on [errors](https://laravel.com/rust/docs/0.x/errors#reporting-errors) shows.
+:::
+
+:::go
+For Sentry, follow Laravel's guide on [logging](https://laravel.com/go/docs/0.x/logging#sentry). For another service, set the `Report` function, as the guide on [errors](https://laravel.com/go/docs/0.x/errors#reporting-errors) shows.
+:::
+
+:::php
+For Sentry, install its [package for Laravel](https://docs.sentry.io/platforms/php/guides/laravel/). For another service, pass a closure to `report` in `bootstrap/app.php`, as Laravel's guide on [errors](https://laravel.com/docs/13.x/errors#reporting-exceptions) shows.
+:::
+
+A refused request or a wrong value in a form isn't an error, so the tracker doesn't get it. Errors in the browser, such as one in a component of your own, need the [tracker's script in the page](../customization/custom-components.md#when-a-component-fails).
+
 ## Watching for security events
 
 The panel sends an [event](../reference/events.md) for each of these:

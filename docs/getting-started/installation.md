@@ -414,3 +414,32 @@ If `--generate` fails, check that the model is exported from `models` and that i
 :::
 
 While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave it off in production.
+
+## Removing Halogen [#removing-halogen]
+
+Your models, their tables and your policies are plain Laravel, and stay as they are. To remove the panel, delete what Halogen and you added for it:
+
+:::rust
+1. The panel in `src/admin`, its line in `src/app.rs`, its test, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
+2. The crates. Run `cargo remove halogen halogen-{renderer}`, with your plugins.
+3. The `halogen:prune` task in your schedule.
+4. The tables of the features you turned on. Write a migration that drops them, and delete their models. They are `activity_log`, `saved_views`, `imported_rows` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+:::
+
+:::go
+1. The panel in `admin`, and in `bootstrap/app.go` the lines with `admin.Panel()` and `console.New`. The compiler then finds what is left, such as a method of an enum that returns `schema.Color`.
+2. The module. Run `go mod tidy`, which removes Halogen and your plugins once nothing imports them.
+3. The tables of the features you turned on. Write a migration that drops them. They are `activity_log`, `saved_views`, `imported_rows` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+:::
+
+:::php
+1. The provider in `app/Providers`, its line in `bootstrap/providers.php`, its test, and the resources in `app/Admin`.
+2. Every other use of `Halogen\` in `app`, such as a color of an enum. Search for it before the next step.
+3. The package. Run `composer remove halogen/halogen`, with your plugins.
+4. The `halogen:prune` task in `routes/console.php`, and the folders that start with `halogen-` in `public/vendor`.
+5. The tables of the features you turned on. Write a migration that drops them. They are `saved_views` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+:::
+
+In every language, also remove the `@halogenhq` packages from your `package.json`, your theme and components for the panel, and Halogen's skill in `.agents/skills`.
+
+Export the activity log before you drop its table, if you have to keep the history of your records. The files that users uploaded stay on their disk, because your records still name them.
