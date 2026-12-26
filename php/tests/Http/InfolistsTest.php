@@ -64,7 +64,7 @@ it('leaves out an entry that the policy or the record hides, with its value', fu
 
 it('shows a callout while its condition holds on the record', function () {
     actingAs(user('admin'));
-    $callouts = fn (Post $post): array => array_values(array_filter((array) get("/desk/dossiers/{$post->id}")->assertOk()->inertiaProps('resource.infolist.components'), fn (array $component): bool => $component['component'] === 'Callout'));
+    $callouts = fn (Post $post): array => array_values(array_filter((array) get("/desk/dossiers/{$post->id}")->assertOk()->inertiaProps('resource.infolist.components'), fn (mixed $component): bool => data_get($component, 'component') === 'Callout'));
 
     expect($callouts(dossier()))->toBe([['component' => 'Callout', 'heading' => 'Nobody featured it']])
         ->and($callouts(dossier(['featured' => true])))->toBe([]);
