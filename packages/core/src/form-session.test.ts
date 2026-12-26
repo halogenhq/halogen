@@ -529,7 +529,9 @@ describe("a session's live fields", () => {
         session.setValue('venue', 'Toong');
         session.updateState('venue', 500);
         session.updateState('capacity');
-        expect(asked.map(({ config }) => config.data)).toMatchObject([{ field: 'capacity', state: { venue: 'Toong' } }]);
+        expect(asked.map(({ config }) => config.data)).toMatchObject([
+            { field: 'capacity', state: { venue: 'Toong' } },
+        ]);
         await asked[0].answer({});
         vi.advanceTimersByTime(500);
         expect(asked[1].config.data).toMatchObject({ field: 'venue' });
