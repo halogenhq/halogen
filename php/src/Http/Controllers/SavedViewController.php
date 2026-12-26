@@ -6,7 +6,6 @@ namespace Halogen\Http\Controllers;
 
 use Closure;
 use Halogen\Http\Catalog;
-use Halogen\Http\ClosureRule;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\ListViews;
@@ -67,7 +66,7 @@ final readonly class SavedViewController
         $sent = is_string($sent['name'] ?? null) ? ['name' => trim($sent['name'])] + $sent : $sent;
 
         /** @var array<string, mixed> */
-        return Validator::make($sent, ClosureRule::in([
+        return Validator::make($sent, [
             'name' => [$presence, 'string', 'max:255'],
             'query' => ['nullable', 'string', 'max:'.ListViews::MAX_QUERY],
             'layout' => ['nullable', /** @param Closure(string): PotentiallyTranslatedString $fail */ function (string $attribute, mixed $value, Closure $fail): void {
@@ -77,7 +76,7 @@ final readonly class SavedViewController
             }],
             'shared' => ['boolean:strict'],
             'isDefault' => ['boolean:strict'],
-        ]))->validate();
+        ])->validate();
     }
 
     /**

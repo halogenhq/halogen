@@ -26,7 +26,7 @@ final readonly class PanelValidator
      */
     public function make(array $data, array $rules, array $messages = [], array $attributes = []): Validator
     {
-        $validator = $this->factory->make($data, ClosureRule::in($rules), $messages, $attributes);
+        $validator = $this->factory->make($data, $rules, $messages, $attributes);
         if ($validator instanceof LaravelValidator) {
             $validator->setTranslator(new PanelTranslator($validator->getTranslator()));
         }

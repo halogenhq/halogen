@@ -24,10 +24,8 @@ use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Parity\Corpus;
-use Illuminate\Translation\PotentiallyTranslatedString;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Validation\Validator;
 
 use function Pest\Laravel\travelTo;
 
@@ -108,18 +106,6 @@ it('checks a text', function (Closure $rule, string $valid, string $invalid, str
     [fn (TextInput $field) => $field->rules(['ascii', Rule::notIn(['admin'])])->rules([['starts_with', 'a']]), 'abc', 'admin', 'The selected title is invalid.'],
     [fn (TextInput $field) => $field->maxLength(2)->validationMessage(RuleKind::Max, 'Shorten the :attribute.'), 'ab', 'abc', 'Shorten the title.'],
 ]);
-
-it('gives a closure its key to translate, and the validator as a fourth parameter', function () use ($booking) {
-    $translate = function (string $attribute, mixed $value, Closure $fail): void {
-        /** @var Closure(string): PotentiallyTranslatedString $fail */
-        $fail('validation.in')->translate();
-    };
-    $translated = TextInput::make($booking->title)->rules([$translate]);
-    $validated = TextInput::make($booking->title)->rules([fn (string $attribute, mixed $value, Closure $fail, Validator $validator) => $fail((string) json_encode($validator->getData()))]);
-
-    expect(errorsOf([$translated], ['title' => 'a']))->toBe(['title' => ['The selected title is invalid.']])
-        ->and(errorsOf([$validated], ['title' => 'a']))->toBe(['title' => ['{"title":"a"}']]);
-});
 
 it('checks a field beside another', function (Closure $rule, mixed $value, mixed $other, ?string $message) use ($booking) {
     $field = $rule(TextInput::make($booking->title));

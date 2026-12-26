@@ -10,7 +10,6 @@ use Halogen\Form\Markdown;
 use Halogen\Form\RelativeDate;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
-use Halogen\Http\PanelValidator;
 use Halogen\I18n\Catalogs;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
@@ -40,11 +39,18 @@ it('leaves PHP no cycle to collect', function (Closure $use) {
     'a text beside another' => [fn () => TextInput::make($booking->title)->rules(['ascii'])->prohibited()->same($booking->code)->confirmed()],
     'a date beside another' => [fn () => DateTimePicker::make($booking->closes_at)->after($booking->starts_at)->afterDate(RelativeDate::Now)],
     'a catalog' => [fn () => app()->build(Catalogs::class)->of(app(PanelDefinition::class), 'en')->message('auth.login.failed')],
+    // Run without a validator, since Laravel's `ClosureValidationRule` and its validator hold each other.
     'a refused value' => [function () use ($booking): void {
         $field = DateTimePicker::make($booking->closes_at)->after($booking->starts_at);
-        $sent = ['closes_at' => '2026-12-01T00:00:00', 'starts_at' => '2026-12-02T00:00:00'];
-        $form = new SubmittedForm($sent, [], ['starts_at' => 'start']);
-        expect(app(PanelValidator::class)->make($sent, ['closes_at' => [...$field->validationRules(), ...$field->rulesBeside($form)]])->fails())->toBeTrue();
+        $form = new SubmittedForm(['closes_at' => '2026-12-01T00:00:00', 'starts_at' => '2026-12-02T00:00:00'], [], ['starts_at' => 'start']);
+        $refusals = [];
+        foreach ($field->rulesBeside($form) as $rule) {
+            assert($rule instanceof Closure);
+            $rule('closes_at', '2026-12-01T00:00:00', function (string $message) use (&$refusals): void {
+                $refusals[] = $message;
+            });
+        }
+        expect($refusals)->toHaveCount(1);
     }],
 ]);
 

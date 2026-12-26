@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\Tools;
 
-use Halogen\Http\ClosureRule;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -29,7 +28,7 @@ final readonly class Arguments
         if ($unknown !== []) {
             throw ToolError::invalidArguments('the tool takes no `'.implode('`, `', $unknown).'`.');
         }
-        $validator = Validator::make($sent, ClosureRule::in(array_map(fn (Argument $argument): array => $argument->rules(), $arguments)));
+        $validator = Validator::make($sent, array_map(fn (Argument $argument): array => $argument->rules(), $arguments));
         if ($validator->fails()) {
             throw ToolError::invalidArguments(implode(' ', $validator->errors()->all()));
         }
