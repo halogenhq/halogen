@@ -61,7 +61,7 @@ describe('homeRecords', () => {
     const owner = {
         auth: { user: { id: 1 } },
         panel: { path: '/admin', navigation: [{ items: [{ ...item('Orders', '/admin/orders'), icon: 'package' }] }] },
-    };
+    } satisfies Parameters<typeof homeRecords>[0];
     const open = (key: string, component = 'Halogen/Resources/Edit') =>
         rememberRecord({
             component,

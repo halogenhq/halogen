@@ -14,7 +14,7 @@ const t = useTranslator();
 
 <template>
     <Item
-        role="listitem"
+        v-bind="{ role: 'listitem' }"
         variant="outline"
         data-halogen-card=""
         class="relative flex-nowrap rounded-xl bg-card px-4 has-[a:hover]:bg-muted/50"
