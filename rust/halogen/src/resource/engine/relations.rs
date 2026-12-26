@@ -8,7 +8,7 @@ use laravel::model::{
 };
 use serde_json::Value;
 
-use super::columns::{ColumnFact, Decoded};
+use super::columns::{ColumnFact, Decoded, DescribedAs};
 use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::entries::PeekSpec;
@@ -120,6 +120,8 @@ pub struct RelationColumn {
     pub(super) relation: &'static str,
     pub(crate) value: RelationValue,
     pub(super) column: Option<ColumnFact>,
+    // The type of the related column that an aggregate picks its value from.
+    pub(super) described: Option<DescribedAs>,
     // The table doesn't show it, so it neither sorts by it nor searches in it.
     pub(super) only_exported: bool,
     load: Box<dyn Fn(ModelQuery, Option<Condition>) -> ModelQuery + Send + Sync>,
@@ -156,6 +158,7 @@ impl RelationColumn {
             relation: relation_name,
             value: RelationValue::Column(name),
             column: Some(column),
+            described: None,
             only_exported: false,
             load: Box::new(move |query, untrashed| {
                 let query = query.downcast::<M>();
@@ -275,6 +278,70 @@ impl RelationColumn {
         )
     }
 
+    /// The largest value of `column` over the records that `relation` relates, under `key`, with the JSON Schema of the
+    /// column's type.
+    pub fn max<M, N, T, R>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        column: Column<N, T>,
+        described: Option<DescribedAs>,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self
+    where
+        M: Model,
+        N: Model,
+        T: Ordered + 'static,
+        R: Relation<M, Related = N> + IntoAggregate<M, Related = N>,
+    {
+        let value = RelationValue::Max(column.name());
+        let aggregate = Self::aggregate(
+            key,
+            relation_name,
+            value,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => {
+                    query.with_max(Relation::query(relation, |related| related.filter(untrashed)), column)
+                }
+                None => query.with_max(relation, column),
+            },
+        );
+        Self { described, ..aggregate }
+    }
+
+    /// The smallest value of `column` over the records that `relation` relates, under `key`, with the JSON Schema of the
+    /// column's type.
+    pub fn min<M, N, T, R>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        column: Column<N, T>,
+        described: Option<DescribedAs>,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self
+    where
+        M: Model,
+        N: Model,
+        T: Ordered + 'static,
+        R: Relation<M, Related = N> + IntoAggregate<M, Related = N>,
+    {
+        let value = RelationValue::Min(column.name());
+        let aggregate = Self::aggregate(
+            key,
+            relation_name,
+            value,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => {
+                    query.with_min(Relation::query(relation, |related| related.filter(untrashed)), column)
+                }
+                None => query.with_min(relation, column),
+            },
+        );
+        Self { described, ..aggregate }
+    }
+
     fn aggregate<M: Model>(
         key: &'static str,
         relation: &'static str,
@@ -287,6 +354,7 @@ impl RelationColumn {
             relation,
             value,
             column: None,
+            described: None,
             only_exported: false,
             load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
             read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
