@@ -88,6 +88,57 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 	}
 }
 
+// Find returns the field at path among inputs, such as cover, a repeater
+// item's speakers.headshot or a builder block's sections.sponsor.logo, and
+// the field of inputs that holds it, which is itself at a path of one column.
+// It chooses between two that share a column as [InputAt] does.
+func Find(inputs []Input, path string, prefers ...func(Input) bool) (owner, field Input, found bool) {
+	head, rest, nested := strings.Cut(path, ".")
+	owner, found = InputAt(inputs, head, prefers...)
+	field = owner
+	for found && nested {
+		if field.Items == nil {
+			return owner, field, false
+		}
+		block := ""
+		if field.Items.Blocks {
+			if block, rest, nested = strings.Cut(rest, "."); !nested {
+				return owner, field, false
+			}
+		}
+		kind, ok := field.Items.Kind(block)
+		if !ok {
+			return owner, field, false
+		}
+		head, rest, nested = strings.Cut(rest, ".")
+		field, found = InputAt(kind.Inputs, head, prefers...)
+	}
+
+	return owner, field, found
+}
+
+// InputAt returns the field of inputs whose column is column. Of two that
+// share it, it returns the one that prefers hold for, the first of them
+// before the next.
+func InputAt(inputs []Input, column string, prefers ...func(Input) bool) (Input, bool) {
+	var on []Input
+	for _, input := range inputs {
+		if input.Field.Column == column {
+			on = append(on, input)
+		}
+	}
+	if len(on) == 0 {
+		return Input{}, false
+	}
+	for _, prefer := range prefers {
+		if of := slices.DeleteFunc(slices.Clone(on), func(input Input) bool { return !prefer(input) }); len(of) > 0 {
+			on = of
+		}
+	}
+
+	return on[0], true
+}
+
 // Input is a form field that writes its column from the request's value
 // under the column's name.
 type Input struct {
@@ -400,6 +451,12 @@ func (i Input) WireType() reflect.Type {
 	}
 
 	return i.Field.Type
+}
+
+// ShownOn returns whether operation's page shows a field, by which [Find]
+// chooses between two of one column.
+func ShownOn(operation schema.Operation) func(Input) bool {
+	return func(input Input) bool { return !slices.Contains(input.HiddenOn, operation) }
 }
 
 // Writes reports whether the input writes its column on operation.

@@ -1,0 +1,73 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A request of a form's field names the record that the form edits, as the edit page sends it, and names none on the create page. The answer of a field that serves both pages is the same: the options of a post's category, with the one that the post has, those of an item of a relation manager's form, the table and the short form that a select opens, and the mentions of an editor and the form of its block.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/options",
+                "query": { "search": "News", "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "label": "News", "$etc": true }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/fields/category_id/options",
+                "query": { "search": "News", "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "label": "News", "$etc": true }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/fields/post_id/table",
+                "query": { "search": "property practice", "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "options": [{ "value": "9", "label": "Property-based testing in practice" }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/tags/option-form",
+                "query": { "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "resource": "tags", "record": "$absent", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "Minh Nguyen" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "2", "label": "Minh Nguyen", "$etc": true }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/mentions",
+                "query": { "search": "Minh Nguyen", "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "2", "label": "Minh Nguyen", "$etc": true }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/content/blocks/meetup-card",
+                "query": { "record": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "form": { "components": "$any", "$etc": true }, "$etc": true } }
+        }
+    ]
+}

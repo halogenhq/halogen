@@ -113,6 +113,7 @@ function ReadOnlyForm({
 }: View & Place) {
     const panel = usePanel();
     const { url } = usePage();
+    const key = recordKey(resource, record);
     const store = useFormStore({
         components: resource.form.components,
         operation: 'view',
@@ -125,10 +126,11 @@ function ReadOnlyForm({
             store={store}
             resourceUrl={`${panel.path}/${resource.slug}`}
             optionLabels={optionLabels}
+            recordKey={key}
             entryUrls={entryUrls}
             columns={resource.form.columns}
             files={{
-                target: { resource: resource.slug, record: recordKey(resource, record) },
+                target: { resource: resource.slug, record: key },
                 urls: fileUrls,
                 downloadUrls,
                 details: fileDetails,

@@ -231,7 +231,7 @@ export function runEntries({ mount }: EntriesOptions): void {
                 await find({ text: 'Hi' });
                 await waitFor(() =>
                     expect(requests.map(({ url }) => url)).toEqual([
-                        '/admin/posts/fields/value/blocks/meetup-card/preview',
+                        '/admin/posts/fields/value/blocks/meetup-card/preview?record=1',
                     ]),
                 );
             });

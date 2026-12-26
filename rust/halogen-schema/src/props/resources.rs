@@ -639,6 +639,10 @@ pub struct RelationManagerTable {
     /// the records that they choose. A value that the form's rules refuse has none. None for a table
     /// without such a filter.
     pub filter_forms: Option<BTreeMap<String, FilterForm>>,
+    /// What the custom filters that the query sets keep, by filter name, as their `indicators`
+    /// say: none for a filter without them, whose chip shows its label. Absent when no filter has any.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
     /// The drawings of the icons that the records' cells and record actions name, from the closures of

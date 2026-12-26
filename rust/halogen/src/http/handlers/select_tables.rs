@@ -1,8 +1,7 @@
 use laravel::prelude::*;
 
-use crate::form::Field;
 use crate::form::options::OptionsQuery;
-use crate::http::handlers::field_options::{OfType, morph_type};
+use crate::http::handlers::field_options::{morph_type, relationship};
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind;
 use crate::resource::Narrowing;
@@ -31,10 +30,10 @@ async fn of_field<U: PanelUser>(
 ) -> laravel::Result<Json<SelectTable>> {
     let access = resource.schema().form_access(user).await?;
     let query = OptionsQuery::of(request);
-    let of = OfType::of(query.parent.as_str());
-    let (related, mut options) = match morph_type(resource, field, &of) {
+    let kind = query.parent.as_str().unwrap_or_default();
+    let (related, mut options) = match morph_type(resource, field, kind, query.operation()) {
         Some(options) => {
-            if !access.type_modals(field, of.kind()).table_select {
+            if !access.type_modals(field, kind).table_select {
                 return Err(laravel::abort(403));
             }
             let related = options
@@ -51,12 +50,7 @@ async fn of_field<U: PanelUser>(
                 .related(Some(user), resource, field)
                 .await?
                 .ok_or_else(|| laravel::abort(403))?;
-            let options = resource
-                .schema()
-                .form_fields()
-                .into_iter()
-                .filter(|candidate| candidate.name() == field)
-                .find_map(Field::relationship)
+            let options = relationship(resource, field, query.operation())
                 .cloned()
                 .ok_or_else(|| laravel::abort(404))?;
             (related, options)

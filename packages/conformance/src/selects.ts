@@ -50,7 +50,7 @@ export type SelectsOptions = {
 export function runSelects({ mount }: SelectsOptions): void {
     describe('a select', { timeout: 20_000 }, () => {
         const form = formPage(mount);
-        const optionRequests = () => form.requests.filter(({ url }) => url.endsWith('/options'));
+        const optionRequests = () => form.requests.filter(({ url }) => url.includes('/options'));
         const fieldOf = (field: Field, { value, page }: ReturnType<typeof held>) => form.field(field, value, page);
 
         describe('of the options that it holds', () => {
@@ -294,7 +294,7 @@ export function runSelects({ mount }: SelectsOptions): void {
                 await press(await select(), 'ArrowDown');
                 await pick('Ann');
                 expect(await form.written()).toEqual(['7', '1']);
-                expect(optionRequests()[0].url).toBe('/admin/posts/fields/title/options');
+                expect(optionRequests()[0].url).toBe('/admin/posts/fields/title/options?record=1');
                 await form.audit();
             });
 
@@ -302,7 +302,9 @@ export function runSelects({ mount }: SelectsOptions): void {
                 const parent = { titleAttribute: 'name', preload: true, ignoreRecord: true };
                 await form.field({ ...author, relationship: parent });
                 await waitFor(() =>
-                    expect(optionRequests().map(({ params }) => params)).toEqual([{ record: '1', page: 1 }]),
+                    expect(optionRequests().map(({ url, params }) => [url, params])).toEqual([
+                        ['/admin/posts/fields/title/options?record=1', { page: 1 }],
+                    ]),
                 );
             });
 
@@ -382,7 +384,7 @@ export function runSelects({ mount }: SelectsOptions): void {
                     fileUrls: {},
                     downloadUrls: {},
                 };
-                form.answers(({ url }) => (url.endsWith('/option-form') ? tag : []));
+                form.answers(({ url }) => (url.includes('/option-form') ? tag : []));
                 await form.field({ ...author, multiple: true, createOptionForm: true }, []);
                 const input = await select();
                 await type(input, 'WebAssembly');
@@ -538,7 +540,7 @@ export function runSelects({ mount }: SelectsOptions): void {
             await get('treeitem', 'Rust');
             expect(screen.getAllByRole('treeitem')).toHaveLength(3);
             expect(screen.queryByRole('treeitem', { name: 'Async' })).toBeNull();
-            expect(optionRequests().map(({ params }) => params)).toEqual([{ record: '1' }]);
+            expect(optionRequests().map(({ url }) => url)).toEqual(['/admin/posts/fields/title/options?record=1']);
             await form.audit();
             await click(await get('treeitem', 'Culture'));
             expect(await form.written()).toBe('4');
@@ -599,7 +601,7 @@ export function runSelects({ mount }: SelectsOptions): void {
                 };
             };
             const open = async (field: object = {}, value: unknown = null) => {
-                form.answers(({ url, params }) => (url.endsWith('/table') ? answer(params) : []));
+                form.answers(({ url, params }) => (url.includes('/table') ? answer(params) : []));
                 await form.field({ ...table, ...field }, value);
                 await click(await get('button', 'Choose Title from a table'));
             };
@@ -618,7 +620,7 @@ export function runSelects({ mount }: SelectsOptions): void {
                 await click(await get('button', 'Choose'));
                 await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
                 expect((await select()).value).toBe(titles[0]);
-                expect(form.requests.at(-1)?.url).toBe('/admin/posts/fields/title/table');
+                expect(form.requests.at(-1)?.url).toBe('/admin/posts/fields/title/table?record=1');
                 expect(form.visits).toEqual([]);
                 expect(await form.written()).toBe('1');
             });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\RelationManagers;
 
 use App\Admin\Actions\Publish;
+use App\Admin\Filters\ReadingTime;
 use App\Admin\RefusesTakenSlug;
 use App\Enums\Stage;
 use App\Models\Post;
@@ -22,6 +23,7 @@ use Halogen\RelationManager;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
@@ -82,7 +84,12 @@ final class StaffPosts extends RelationManager
             IconColumn::boolean($post->published),
             TextColumn::make($post->published_at)->date()->sortable(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee'),
-        ])->simplePaginate()->recordActions([EditAction::make(), Publish::class, DeleteAction::make()])->toolbarActions([]);
+        ])
+            ->filters([
+                SelectFilter::relationship($post->category->name)->label(__('Category')),
+                ReadingTime::filter(),
+            ])
+            ->simplePaginate()->recordActions([EditAction::make(), Publish::class, DeleteAction::make()])->toolbarActions([]);
     }
 
     /** The fee is among its columns for those who see it. */

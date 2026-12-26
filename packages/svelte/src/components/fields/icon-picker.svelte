@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { iconLabel, type FieldProps, type Icon as IconName, type IconPicker } from '@halogenhq/core';
+    import { fieldUrl, iconLabel, type FieldProps, type Icon as IconName, type IconPicker } from '@halogenhq/core';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { ClearButton } from '@/components/fields/select-parts';
     import Icon from '@/components/icon.svelte';
@@ -21,7 +21,8 @@
         ariaDescribedBy,
         optionsUrl,
         path,
-    }: FieldProps<IconPicker> & { optionsUrl: string; path: string } = $props();
+        recordKey,
+    }: FieldProps<IconPicker> & { optionsUrl: string; path: string; recordKey?: string } = $props();
     const t = useTranslator();
     let box: HTMLElement;
     let open = $state(false);
@@ -71,7 +72,7 @@
         </PopoverTrigger>
         <PopoverContent align="start" class="w-auto max-w-(--available-width) gap-2 p-2">
             <IconOptions
-                url={`${optionsUrl}/fields/${encodeURIComponent(path)}/options`}
+                url={fieldUrl(optionsUrl, path, 'options', recordKey)}
                 label={component.label}
                 {chosen}
                 onSelect={choose}

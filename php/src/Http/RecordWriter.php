@@ -185,6 +185,10 @@ final readonly class RecordWriter
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
+            $overtaken = $this->overtaken($resource, $record, $sent['version'] ?? null);
+            if ($overtaken !== null) {
+                throw $overtaken;
+            }
             $values = $sent;
             $seen = [];
             if ($cell !== null) {
@@ -193,7 +197,6 @@ final readonly class RecordWriter
             }
             $this->refuseOvertaken($resource, $record, $values);
             $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole);
-            $this->refuseStale($resource, $record, $sent['version'] ?? null);
             $cell?->refuse($record, $attributes);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);
@@ -617,12 +620,17 @@ final readonly class RecordWriter
         }
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    private function refuseStale(Resource $resource, Model $record, mixed $sent): void
+    /**
+     * The conflict of a save whose version another save overtook.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  mixed  $sent  The version that the save carries.
+     */
+    public function overtaken(Resource $resource, Model $record, mixed $sent): ?StaleRecord
     {
-        if ($sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')) {
-            throw $this->conflict($resource, $record);
-        }
+        return $sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')
+            ? $this->conflict($resource, $record)
+            : null;
     }
 
     /**

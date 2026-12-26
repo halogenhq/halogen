@@ -276,6 +276,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
 		part.Get("/actions/{action}/fields/{field}/table", handle((*resourcePages).relationLinkTable)).Name("links.table")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
+		part.Get("/filters/{filter}/options", handle((*resourcePages).relationFilterOptions)).Name("filters.options")
 		part.Get("/filters/{filter}/fields/{field}/options", handle((*resourcePages).relationFilterFieldOptions)).Name("filters.fields.options")
 		part.Get("/fields/{field}/table", handle((*resourcePages).relationFieldTable)).Name("fields.table")
 		p.relationTransferRoutes(route, pages)
