@@ -10,6 +10,7 @@ import {
     cards,
     compactDensity,
     expect,
+    nextMeetup,
     openDashboard,
     records,
     type Role,
@@ -497,7 +498,8 @@ test("the meetups' calendar holds a phone's width with its month and its views",
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
-    await page.goto('/admin/forge/meetups?layout=calendar');
+    // A phone opens on the agenda, which has the days with a meetup alone.
+    await page.goto(`/admin/forge/meetups?layout=calendar&date=${nextMeetup()}`);
     const main = page.getByRole('main');
     await main.locator('[data-date]').first().waitFor();
     for (const [name, what] of [
