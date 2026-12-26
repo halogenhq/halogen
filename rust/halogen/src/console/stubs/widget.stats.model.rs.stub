@@ -1,8 +1,6 @@
-use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
-
 {{ imports }}
 
-/// Counts the {{ plural }} that the user may list.
+/// Counts the {{ plural }}{{ listed }}.
 #[derive(Widget)]
 pub struct {{ widget }};
 
@@ -12,6 +10,6 @@ impl Widget for {{ widget }} {
     type Content = StatsOverviewWidget;
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-        Ok(StatsOverviewWidget::new([{{ counts }}]))
+        {{ body }}
     }
 }

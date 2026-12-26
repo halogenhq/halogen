@@ -3,7 +3,8 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::make_widget::{self, DASHBOARD, Kind, Options, add_to_dashboard};
+use super::edit;
+use super::make_widget::{self, DASHBOARD, Draft, Kind, Options, add_to_dashboard};
 use super::model::Crate;
 use super::project::{Flags, Note, PANEL, Project, report};
 
@@ -37,6 +38,7 @@ pub(crate) fn make(base: &Path, name: &str, home: bool, force: bool) -> Result<V
     let (dashboard, snake, title) = (format!("{base_name}Dashboard"), base_name.snake(), base_name.headline());
     let project = Project { base };
     let file = if home {
+        refuse_another_home(&project, &dashboard)?;
         DASHBOARD.to_owned()
     } else {
         format!("src/admin/dashboards/{snake}.rs")
@@ -62,12 +64,24 @@ pub(crate) fn make(base: &Path, name: &str, home: bool, force: bool) -> Result<V
         ("title", &title),
         ("label_import", if home { "" } else { ", i18n::Label" }),
     ];
-    project.write(&file, &project.render("dashboard.rs.stub", &values))?;
+    let mut code = project.render("dashboard.rs.stub", &values);
     let mut notes = vec![Note::Done(format!("Created {file}."))];
     let module = if home {
-        write_stats(&project, &format!("{base_name}Stats"), &mut notes)?;
+        let stats = format!("{base_name}Stats");
+        // The figures that the application has stay.
+        let draft = (!project.exists(&format!("src/admin/widgets/{}.rs", stats.snake())))
+            .then(|| draft_stats(&project, &stats))
+            .transpose()?;
+        code = add_to_dashboard(&code, &stats, &format!(".add::<{stats}>()"), None).ok_or(
+            "stubs/halogen/dashboard.rs.stub has no `fn widgets` that returns its `widgets`, which a home needs.",
+        )?;
+        project.write(&file, &code)?;
+        if let Some(draft) = draft {
+            notes.extend(draft.write(&project)?);
+        }
         "dashboard"
     } else {
+        project.write(&file, &code)?;
         project.export("src/admin/dashboards/mod.rs", &snake, &[&dashboard], &mut notes)?;
         "dashboards"
     };
@@ -79,33 +93,48 @@ pub(crate) fn make(base: &Path, name: &str, home: bool, force: bool) -> Result<V
     Ok(notes)
 }
 
-/// Writes the figures of a home and adds them to it, so that it isn't blank before the first widget of the
-/// application's own.
-fn write_stats(project: &Project<'_>, widget: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-    if !project.exists(&format!("src/admin/widgets/{}.rs", widget.snake())) {
-        let krate = Crate::read(project.base);
-        let mut models = krate.resource_models("src/admin/");
-        models.truncate(4);
-        // The users of a tenant's panel belong to other tenants too.
-        let has_tenants = project.read(PANEL).unwrap_or_default().contains(".tenant::<");
-        if models.is_empty() && !has_tenants && krate.find("User").is_some_and(|user| user.is_model) {
-            models.push("User");
-        }
-        let options = Options {
-            kind: Kind::Stats,
-            models: models.into_iter().map(Into::into).collect(),
-            path: None,
-            dashboard: true,
-            force: false,
-        };
-        notes.extend(make_widget::write(project, widget, &options)?);
+/// Fails when a dashboard other than `dashboard` is the panel's home, or [`DASHBOARD`] holds something else.
+fn refuse_another_home(project: &Project<'_>, dashboard: &str) -> Result<(), String> {
+    if let Some((home, declared)) = Crate::read(project.base).home("src/admin/")
+        && home != dashboard
+    {
+        return Err(format!(
+            "The panel has a home, {home} in {}, and a panel has one. Change it, or remove it from the panel first.",
+            declared.file
+        ));
     }
-    project.edit(DASHBOARD, |source| add_to_dashboard(source, widget, false))?;
-    Ok(())
+    match project.read(DASHBOARD) {
+        Ok(source) if !edit::declares_struct(&source, dashboard) => Err(format!(
+            "{DASHBOARD} holds something other than {dashboard}. Move it first."
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The figures of a home, so that it isn't blank before the first widget of the application's own.
+fn draft_stats(project: &Project<'_>, widget: &str) -> Result<Draft, String> {
+    let krate = Crate::read(project.base);
+    let mut models = krate.resource_models("src/admin/");
+    models.truncate(4);
+    // The users of a tenant's panel belong to other tenants too.
+    let has_tenants = project.read(PANEL).unwrap_or_default().contains(".tenant::<");
+    if models.is_empty() && !has_tenants && krate.find("User").is_some_and(|user| user.is_model) {
+        models.push("User");
+    }
+    let options = Options {
+        kind: Kind::Stats,
+        models: models.into_iter().map(Into::into).collect(),
+        path: None,
+        dashboard: true,
+        force: false,
+    };
+    make_widget::draft(project, widget, &options)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::console::scratch::Scratch;
 
@@ -192,9 +221,56 @@ mod tests {
         assert_eq!(project.read("src/admin/widgets/home_stats.rs"), stats);
         assert!(project.read(DASHBOARD).contains("widgets.add::<HomeStats>()"));
 
-        make(&project.0, "Start", true, true).unwrap();
-        let stats = project.read("src/admin/widgets/start_stats.rs");
+        fs::remove_file(project.0.join("src/admin/widgets/home_stats.rs")).unwrap();
+        make(&project.0, "Home", true, true).unwrap();
+        let stats = project.read("src/admin/widgets/home_stats.rs");
         assert!(stats.contains("context.scope::<Order>(Order::query())"), "{stats}");
+        assert!(stats.contains("Ability::check(OrderPolicy::view_any"), "{stats}");
         assert!(!stats.contains("scope::<User>"), "{stats}");
+    }
+
+    #[test]
+    fn a_panel_has_one_home() {
+        let project = panel();
+        make(&project.0, "Home", true, false).unwrap();
+        let (home, panel) = (project.read(DASHBOARD), project.read(PANEL));
+
+        for force in [false, true] {
+            assert_eq!(
+                make(&project.0, "Start", true, force).unwrap_err(),
+                "The panel has a home, HomeDashboard in src/admin/dashboard.rs, and a panel has one. Change it, or \
+                 remove it from the panel first."
+            );
+        }
+        assert!(make(&project.0, "Home", true, false).is_err());
+        assert_eq!((project.read(DASHBOARD), project.read(PANEL)), (home, panel));
+        assert!(!project.exists("src/admin/widgets/start_stats.rs"));
+
+        // A dashboard that the command didn't write.
+        let project = self::panel();
+        project.write(
+            "src/admin/dashboards.rs",
+            "impl PanelPage for Desk {\n    const SLUG: &'static str = \"\";\n}\n",
+        );
+        project.write(PANEL, "pub mod dashboards;\n");
+        let error = make(&project.0, "Home", true, false).unwrap_err();
+        assert!(error.contains("Desk in src/admin/dashboards.rs"), "{error}");
+        project.write("src/admin/dashboards.rs", "");
+        project.write(DASHBOARD, "pub fn dashboard() {}\n");
+        let error = make(&project.0, "Home", true, true).unwrap_err();
+        assert!(error.contains("holds something other than HomeDashboard"), "{error}");
+    }
+
+    #[test]
+    fn a_home_that_cannot_be_written_leaves_no_file() {
+        let project = panel();
+        project.write("src/admin/resources/mod.rs", "");
+        project.write("src/models/mod.rs", "mod user;\n\npub use user::User;\n");
+        project.write("src/models/user.rs", "#[model]\npub struct User(i64);\n");
+
+        assert!(make(&project.0, "Home", true, false).is_err());
+
+        assert!(!project.exists(DASHBOARD));
+        assert!(!project.read(PANEL).contains("dashboard"));
     }
 }

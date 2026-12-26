@@ -178,6 +178,36 @@ pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     ))
 }
 
+/// Whether the table in `source` can sort by `column` of `model`: a column of it is `sortable`, or its default
+/// sort is by it. The panel ignores any other sort.
+pub(super) fn sorts_by(source: &str, model: &str, column: &str) -> bool {
+    let mut sorts = Sorts {
+        column: [model, column],
+        found: false,
+    };
+    if let Some(file) = parse(source) {
+        sorts.visit_file(&file);
+    }
+    sorts.found
+}
+
+struct Sorts<'a> {
+    column: [&'a str; 2],
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for Sorts<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        let column = match (call.method.to_string().as_str(), chain(&call.receiver).0) {
+            ("default_sort", _) => call.args.first(),
+            ("sortable", Expr::Call(new)) => new.args.first(),
+            _ => None,
+        };
+        self.found |= column.is_some_and(|column| is_path(column, &self.column));
+        visit::visit_expr_method_call(self, call);
+    }
+}
+
 /// Finds a call of the same method with the same type as `call`.
 struct Registrations<'a> {
     call: &'a ExprMethodCall,

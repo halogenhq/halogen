@@ -4,6 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
+use super::make_action::Named;
 use super::model::{self, Crate, Found, Kind as FieldKind};
 use super::project::{Edit, Note, PANEL, Project, report};
 use super::stub::Uses;
@@ -124,43 +125,72 @@ fn check(options: &Options<'_>) -> Result<(), String> {
 /// Writes `src/admin/widgets/<name>.rs` under the project at `base`, exports it from the `widgets`
 /// module of the panel, and adds it to the dashboard.
 pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec<Note>, String> {
-    let widget = name.studly();
     let project = Project { base };
-    let mut notes = write(&project, &widget, options)?;
-    // A table and an overview take the whole row, which one figure and five records leave mostly blank.
-    let narrow = match options.kind {
-        Kind::Table(_) => true,
-        Kind::Stats => options.models.len() == 1,
-        Kind::Chart => false,
-    };
+    let draft = draft(&project, &name.studly(), options)?;
+    let mut notes = draft.write(&project)?;
     let added = if options.dashboard {
-        project.edit(DASHBOARD, |source| add_to_dashboard(source, &widget, narrow))?
+        project.edit(DASHBOARD, |source| draft.add_to(source))?
     } else {
         Edit::Unplaced
     };
     match added {
-        Edit::Written => notes.push(Note::Done(format!("Added {widget} to the dashboard in {DASHBOARD}."))),
+        Edit::Written => notes.push(Note::Done(format!(
+            "Added {} to the dashboard in {DASHBOARD}.",
+            draft.widget
+        ))),
         Edit::Unchanged => {}
-        Edit::Unplaced => {
-            let path = format!("crate::admin::widgets::{widget}");
-            notes.push(Note::Snippet(
-                "Add it to a dashboard's `fn widgets`, or a resource's `fn header_widgets`".into(),
-                format!("widgets{}", placed(&path, narrow)),
-            ));
-        }
+        Edit::Unplaced => notes.push(draft.snippet()),
     }
     Ok(notes)
 }
 
-/// Writes the widget's file and exports it, which leaves the widget for a page to show.
-pub(super) fn write(project: &Project<'_>, widget: &str, options: &Options<'_>) -> Result<Vec<Note>, String> {
-    let snake = widget.snake();
-    let file = format!("src/admin/widgets/{snake}.rs");
+/// The names that the code of a widget has of its own, which a widget can't take and a model or a resource
+/// goes by its path beside.
+const NAMES: [&str; 16] = [
+    "Ability",
+    "ChartWidget",
+    "Context",
+    "EmptyState",
+    "Err",
+    "Interval",
+    "None",
+    "Ok",
+    "Option",
+    "SortDirection",
+    "Some",
+    "Stat",
+    "StatsOverviewWidget",
+    "TableWidget",
+    "Trend",
+    "Widget",
+];
+
+/// A widget as the command is about to write it, and how a page shows it.
+pub(super) struct Draft {
+    widget: String,
+    file: String,
+    code: String,
+    /// Whether it takes one of the page's columns. A table and an overview take the whole row, which one
+    /// figure and five records leave mostly blank.
+    is_narrow: bool,
+    /// The policy that says who may list the records of a chart, and so who sees it.
+    policy: Option<Named>,
+}
+
+/// Reads what the widget shows and renders its code, before anything is written.
+pub(super) fn draft(project: &Project<'_>, widget: &str, options: &Options<'_>) -> Result<Draft, String> {
+    if widget == "User" || NAMES.contains(&widget) {
+        return Err(format!(
+            "The code of a widget has a `{widget}` already: give yours another name, such as `{widget}Overview`."
+        ));
+    }
+    let file = format!("src/admin/widgets/{}.rs", widget.snake());
     project.refuse_existing(&file, options.force)?;
 
     let krate = Crate::read(project.base);
     let label = widget.headline().to_lowercase().upper_first();
     let values = [("widget", widget), ("label", label.as_str())];
+    let mut policy = None;
     let code = match (options.kind, options.models.as_slice()) {
         (Kind::Stats, []) => project.render("widget.stats.rs.stub", &values),
         (Kind::Chart, []) => project.render("widget.chart.rs.stub", &values),
@@ -172,59 +202,168 @@ pub(super) fn write(project: &Project<'_>, widget: &str, options: &Options<'_>) 
                     found.push(model);
                 }
             }
-            stats_of(project, &found, &values)
+            stats_of(project, &krate, &found, widget)
         }
         (Kind::Chart, [model, ..]) => {
             let found = model::find(project.base, &krate, &model.studly(), options.path.as_deref())?;
-            chart_of(project, &found, &values)?
+            policy = list_policy(&krate, &found.model.name);
+            chart_of(project, &found, widget, &values)?
         }
-        (Kind::Table(resource), _) => table_of(project, &krate, &resource.studly(), &values),
+        (Kind::Table(resource), _) => table_of(project, &krate, &resource.studly(), widget),
     };
-    project.write(&file, &code)?;
-    let mut notes = vec![Note::Done(format!("Created {file}."))];
-    project.export("src/admin/widgets/mod.rs", &snake, &[widget], &mut notes)?;
-    project.declare(PANEL, "widgets", &mut notes)?;
-    Ok(notes)
+    Ok(Draft {
+        widget: widget.to_owned(),
+        file,
+        code,
+        is_narrow: match options.kind {
+            Kind::Table(_) => true,
+            Kind::Stats => options.models.len() == 1,
+            Kind::Chart => false,
+        },
+        policy,
+    })
 }
 
-/// The code of a stats overview that counts the records of each of `models`.
-fn stats_of(project: &Project<'_>, models: &[Found], values: &[(&str, &str)]) -> String {
-    let mut imports = Uses::default();
-    imports.add("crate::models", "User");
-    let (mut plurals, mut counts) = (Vec::new(), String::new());
-    for found in models {
-        let model = found.model.name.as_str();
-        if model != "User" {
-            imports.add(&found.module, model);
-        }
-        plurals.push(model.headline().plural().to_lowercase());
-        counts.push_str(&format!(
-            "Stat::of(context.scope::<{model}>({model}::query())).count().await?,"
-        ));
+impl Draft {
+    /// Writes the widget's file and exports it, which leaves the widget for a page to show.
+    pub(super) fn write(&self, project: &Project<'_>) -> Result<Vec<Note>, String> {
+        project.write(&self.file, &self.code)?;
+        let mut notes = vec![Note::Done(format!("Created {}.", self.file))];
+        let module = self.widget.snake();
+        project.export("src/admin/widgets/mod.rs", &module, &[&self.widget], &mut notes)?;
+        project.declare(PANEL, "widgets", &mut notes)?;
+        Ok(notes)
     }
-    let imports = imports.lines();
+
+    /// Adds the widget to the `fn widgets` of the dashboard in `source`, with its imports, unless the dashboard
+    /// adds it already, with options or without.
+    fn add_to(&self, source: &str) -> Option<String> {
+        let policy = self.policy.as_ref();
+        add_to_dashboard(
+            source,
+            &self.widget,
+            &self.placed(&self.widget, policy.map(|policy| policy.name.clone())),
+            policy,
+        )
+    }
+
+    /// The call for the user to add, which names what it takes by its path.
+    fn snippet(&self) -> Note {
+        let policy = self.policy.as_ref();
+        let call = self.placed(
+            &format!("crate::admin::widgets::{}", self.widget),
+            policy.map(|policy| format!("{}::{}", policy.module, policy.name)),
+        );
+        Note::Snippet(
+            "Add it to a dashboard's `fn widgets`, or a resource's `fn header_widgets`".into(),
+            format!("widgets{call}"),
+        )
+    }
+
+    /// The call that adds the widget, which its code names `widget`, for the users whom `policy` lets list the
+    /// records.
+    fn placed(&self, widget: &str, policy: Option<String>) -> String {
+        let mut options = String::new();
+        if self.is_narrow {
+            options.push_str(".column_span(1)");
+        }
+        if let Some(policy) = policy {
+            options.push_str(&format!(".visible_for({policy}::view_any)"));
+        }
+        if options.is_empty() {
+            format!(".add::<{widget}>()")
+        } else {
+            format!(".add_with::<{widget}>(|widget| widget{options})")
+        }
+    }
+}
+
+/// Adds `call`, which adds `widget`, to the `fn widgets` of the dashboard in `source`, with the imports of the
+/// widget and of the `policy` that the call names.
+pub(super) fn add_to_dashboard(source: &str, widget: &str, call: &str, policy: Option<&Named>) -> Option<String> {
+    let add = |call: &str| edit::add_to_method(source, "Dashboard", None, "widgets", call);
+    for has in [
+        format!(".add::<{widget}>()"),
+        format!(".add_with::<{widget}>(|widget| widget)"),
+    ] {
+        if add(&has)? == source {
+            return Some(source.to_owned());
+        }
+    }
+    let edited = edit::add_uses(&add(call)?, "crate::admin::widgets", &[widget])?;
+    match policy {
+        Some(policy) => edit::add_uses(&edited, &policy.module, &[&policy.name]),
+        None => Some(edited),
+    }
+}
+
+/// The policy of the panel's resource of `model`, whose `view_any` says who may list its records.
+fn list_policy(krate: &Crate, model: &str) -> Option<Named> {
+    let (_, resource) = krate.resource_under("src/admin/", model)?;
+    Some(Named::new(krate, resource.argument("policy")?, "crate::policies"))
+}
+
+/// The code of a stats overview that counts the records of each of `models`, for a user who may list them.
+fn stats_of(project: &Project<'_>, krate: &Crate, models: &[Found], widget: &str) -> String {
+    let taken = [&NAMES[..], &[widget]].concat();
+    let mut uses = Uses::default();
+    for item in ["Context", "Stat", "StatsOverviewWidget", "Widget"] {
+        uses.add("halogen::widgets", item);
+    }
+    uses.add("crate::models", "User");
+    let (mut plurals, mut counts) = (Vec::new(), Vec::new());
+    for found in models {
+        let name = found.model.name.as_str();
+        plurals.push(name.headline().plural().to_lowercase());
+        let model = uses.name(&found.module, name, &taken);
+        let policy = list_policy(krate, name).map(|policy| uses.name(&policy.module, &policy.name, &taken));
+        let count = format!("Stat::of(context.scope::<{model}>({model}::query())).count().await?");
+        counts.push((policy, count));
+    }
     let plural = match plurals.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => plurals.concat(),
     };
-    let more = [
-        ("imports", imports.as_str()),
-        ("plural", plural.as_str()),
-        ("counts", counts.as_str()),
+    let is_listed = counts.iter().all(|(policy, _)| policy.is_some());
+    let first = counts.iter().take_while(|(policy, _)| policy.is_none()).count();
+    let (always, rest) = counts.split_at(first);
+    let always: Vec<&str> = always.iter().map(|(_, count)| count.as_str()).collect();
+    let body = if rest.is_empty() {
+        format!("Ok(StatsOverviewWidget::new([{}]))", always.join(", "))
+    } else {
+        let pushed: String = rest
+            .iter()
+            .map(|(policy, count)| match policy {
+                Some(policy) => format!(
+                    "if Ability::check({policy}::view_any, Some(context.user()), ()).await?.allowed() {{ \
+                     stats.push({count}); }}\n"
+                ),
+                None => format!("stats.push({count});\n"),
+            })
+            .collect();
+        uses.add("laravel::auth", "Ability");
+        format!(
+            "let mut stats = vec![{}];\n{pushed}Ok(StatsOverviewWidget::new(stats))",
+            always.join(", ")
+        )
+    };
+    let values = [
+        ("widget", widget),
+        ("imports", &uses.lines()),
+        ("plural", &plural),
+        ("listed", if is_listed { " that the user may list" } else { "" }),
+        ("body", &body),
     ];
-    project.render("widget.stats.model.rs.stub", &[values, more.as_slice()].concat())
+    project.render("widget.stats.model.rs.stub", &values)
 }
 
 /// The code of a chart of the model that `found` holds: its records created each day, by `created_at`,
 /// or else by its first timestamp.
-fn chart_of(project: &Project<'_>, found: &Found, values: &[(&str, &str)]) -> Result<String, String> {
-    let model = found.model.name.as_str();
-    let mut imports = Uses::default();
-    imports.add("crate::models", "User");
-    if model != "User" {
-        imports.add(&found.module, model);
-    }
-    let imports = imports.lines();
+fn chart_of(project: &Project<'_>, found: &Found, widget: &str, values: &[(&str, &str)]) -> Result<String, String> {
+    let name = found.model.name.as_str();
+    let mut uses = Uses::default();
+    uses.add("crate::models", "User");
+    let model = uses.name(&found.module, name, &[&NAMES[..], &[widget]].concat());
     let timestamps = || {
         found
             .model
@@ -235,76 +374,59 @@ fn chart_of(project: &Project<'_>, found: &Found, values: &[(&str, &str)]) -> Re
     let date = timestamps()
         .find(|field| field.name == "created_at")
         .or_else(|| timestamps().next())
-        .ok_or_else(|| format!("`{model}` has no timestamp to chart its records by."))?;
-    let headline = model.headline().plural();
-    let plural = headline.to_lowercase();
-    let variable = model.plural().snake();
+        .ok_or_else(|| format!("`{name}` has no timestamp to chart its records by."))?;
+    let headline = name.headline().plural();
     let more = [
-        ("model", model),
-        ("imports", imports.as_str()),
-        ("plural", plural.as_str()),
-        ("headline", headline.as_str()),
-        ("variable", variable.as_str()),
-        ("date", date.name.as_str()),
+        ("model", model.as_str()),
+        ("imports", &uses.lines()),
+        ("plural", &headline.to_lowercase()),
+        ("headline", &headline),
+        ("variable", &name.plural().snake()),
+        ("date", &date.name),
     ];
     Ok(project.render("widget.chart.model.rs.stub", &[values, more.as_slice()].concat()))
 }
 
-/// The code of a table of the records of `resource`: the newest by `created_at`, which the resource's table
-/// sorts by, or else the first of the table's own sort.
-fn table_of(project: &Project<'_>, krate: &Crate, resource: &str, values: &[(&str, &str)]) -> String {
-    let newest = krate
-        .find(resource)
-        .and_then(|declared| declared.argument("model"))
-        .and_then(|model| model::find(project.base, krate, model, None).ok())
+/// The code of a table of the records of `resource`: the latest by `created_at`, when the resource's table can
+/// sort by it, or else the first of the table's own sort.
+fn table_of(project: &Project<'_>, krate: &Crate, resource: &str, widget: &str) -> String {
+    let declared = krate.find(resource);
+    let model = declared.and_then(|declared| declared.argument("model"));
+    let latest = declared
+        .and_then(|declared| project.read(&declared.file).ok())
+        .zip(model)
+        .filter(|(source, model)| edit::sorts_by(source, model, "created_at"))
+        .and_then(|(_, model)| model::find(project.base, krate, model, None).ok())
         .filter(|found| {
             let created = |field: &model::Field| field.name == "created_at" && field.kind == FieldKind::Timestamp;
             found.model.fields.iter().any(created)
         });
-    let mut imports = Uses::default();
+    let taken = [&NAMES[..], &[widget]].concat();
+    let mut uses = Uses::default();
     for item in ["Context", "TableWidget", "Widget"] {
-        imports.add("halogen::widgets", item);
+        uses.add("halogen::widgets", item);
     }
-    imports.add("crate::admin::resources", resource);
-    imports.add("crate::models", "User");
-    let (mut order, mut sort) = ("", String::new());
-    if let Some(found) = &newest {
-        let model = found.model.name.as_str();
-        imports.add("halogen::table", "SortDirection");
-        if model != "User" {
-            imports.add(&found.module, model);
-        }
-        order = "newest ";
+    uses.add("crate::models", "User");
+    let name = uses.name("crate::admin::resources", resource, &taken);
+    let words = model.unwrap_or_else(|| resource.strip_suffix("Resource").unwrap_or(resource));
+    let plural = words.headline().plural().to_lowercase();
+    let (mut order, mut sort, mut label) = ("", String::new(), plural.upper_first());
+    if let Some(found) = &latest {
+        uses.add("halogen::table", "SortDirection");
+        let model = uses.name(&found.module, &found.model.name, &taken);
+        order = "latest ";
         sort = format!(".default_sort({model}::created_at, SortDirection::Desc)");
+        label = format!("Latest {plural}");
     }
-    let imports = imports.lines();
-    let more = [
-        ("resource", resource),
-        ("imports", imports.as_str()),
+    let values = [
+        ("widget", widget),
+        ("label", &label),
+        ("resource", &name),
+        ("imports", &uses.lines()),
         ("order", order),
-        ("sort", sort.as_str()),
+        ("sort", &sort),
     ];
-    project.render("widget.table.rs.stub", &[values, more.as_slice()].concat())
-}
-
-/// The call that adds `widget`, in one of the page's columns when it is `narrow`.
-fn placed(widget: &str, narrow: bool) -> String {
-    if narrow {
-        format!(".add_with::<{widget}>(|widget| widget.column_span(1))")
-    } else {
-        format!(".add::<{widget}>()")
-    }
-}
-
-/// Adds `widget` to the `fn widgets` of the dashboard in `source`, with its import, unless the dashboard adds it
-/// already, with options or without.
-pub(super) fn add_to_dashboard(source: &str, widget: &str, narrow: bool) -> Option<String> {
-    let add = |narrow| edit::add_to_method(source, "Dashboard", None, "widgets", &placed(widget, narrow));
-    let edited = add(narrow)?;
-    if edited == source || add(!narrow)? == source {
-        return Some(source.to_owned());
-    }
-    edit::add_uses(&edited, "crate::admin::widgets", &[widget])
+    project.render("widget.table.rs.stub", &values)
 }
 
 #[cfg(test)]
@@ -391,21 +513,23 @@ mod tests {
             "{dashboard}"
         );
         assert!(!dashboard.contains("PostsByAuthor"), "{dashboard}");
-        assert_eq!(
-            add_to_dashboard(&dashboard, "PostsChart", false).as_deref(),
-            Some(dashboard.as_str())
-        );
-        assert_eq!(
-            add_to_dashboard(&dashboard, "PostsChart", true).as_deref(),
-            Some(dashboard.as_str())
-        );
+        for call in [
+            ".add::<PostsChart>()",
+            ".add_with::<PostsChart>(|widget| widget.column_span(1))",
+        ] {
+            assert_eq!(
+                add_to_dashboard(&dashboard, "PostsChart", call, None).as_deref(),
+                Some(dashboard.as_str())
+            );
+        }
         // A dashboard that builds its widgets otherwise is left to the user.
         assert_eq!(
             add_to_dashboard(
                 "impl Dashboard for AdminDashboard {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
                  let w = widgets;\n        w\n    }\n}\n",
                 "A",
-                false
+                ".add::<A>()",
+                None
             ),
             None
         );
@@ -446,11 +570,9 @@ mod tests {
         make(&project.0, "Totals", &both).unwrap();
         let totals = project.read("src/admin/widgets/totals.rs");
         assert!(totals.contains("use crate::models::{Post, Tag, User};"), "{totals}");
-        assert!(
-            totals.contains("/// Counts the posts and tags that the user may list."),
-            "{totals}"
-        );
+        assert!(totals.contains("/// Counts the posts and tags.\n"), "{totals}");
         assert_eq!(totals.matches("Stat::of(").count(), 2, "{totals}");
+        assert!(!totals.contains("Ability"), "{totals}");
         let chart = project.read("src/admin/widgets/new_posts.rs");
         assert!(chart.contains("Trend::of(posts, Post::created_at)"), "{chart}");
         assert!(
@@ -460,9 +582,103 @@ mod tests {
     }
 
     #[test]
-    fn a_table_opens_on_the_newest_records() {
+    fn a_count_is_for_the_users_who_may_list_the_records() {
+        let project = blog("table");
+        project.write(DASHBOARD, HOME);
+        project.write(
+            "src/models/mod.rs",
+            "mod post;\nmod tag;\n\npub use post::Post;\npub use tag::Tag;\n",
+        );
+        project.write(
+            "src/models/tag.rs",
+            "#[model]\npub struct Tag {\n    pub id: i64,\n    pub created_at: Timestamp,\n}\n",
+        );
+        let of = |kind, models: &[&str]| Options {
+            models: models.iter().map(|model| (*model).to_owned()).collect(),
+            ..Options::of(kind)
+        };
+
+        make(&project.0, "Totals", &of(Kind::Stats, &["Tag", "Post"])).unwrap();
+        make(&project.0, "Posts", &of(Kind::Stats, &["Post"])).unwrap();
+        make(&project.0, "PostsPerDay", &of(Kind::Chart, &["Post"])).unwrap();
+        make(&project.0, "TagsPerDay", &of(Kind::Chart, &["Tag"])).unwrap();
+
+        // Tags have no resource, and so no policy to ask.
+        let totals = project.read("src/admin/widgets/totals.rs");
+        assert!(
+            totals.contains("let mut stats = vec![Stat::of(context.scope::<Tag>(Tag::query())).count().await?];"),
+            "{totals}"
+        );
+        for file in ["totals", "posts"] {
+            let stats = project.read(&format!("src/admin/widgets/{file}.rs"));
+            assert!(stats.contains("use laravel::auth::Ability;"), "{stats}");
+            assert!(stats.contains("use crate::policies::PostPolicy;"), "{stats}");
+            assert!(
+                stats.contains("if Ability::check(PostPolicy::view_any, Some(context.user()), ())"),
+                "{stats}"
+            );
+        }
+        assert!(
+            project
+                .read("src/admin/widgets/posts.rs")
+                .contains("/// Counts the posts that the user may list.")
+        );
+        let home = project.read(DASHBOARD);
+        assert!(home.contains("use crate::policies::PostPolicy;"), "{home}");
+        assert!(
+            home.contains(".add_with::<PostsPerDay>(|widget| widget.visible_for(PostPolicy::view_any))"),
+            "{home}"
+        );
+        assert!(home.contains(".add::<TagsPerDay>()"), "{home}");
+    }
+
+    #[test]
+    fn a_model_that_has_the_name_of_what_the_widget_imports_goes_by_its_path() {
+        let project = blog("table");
+        project.write(
+            "src/models/mod.rs",
+            "mod stat;\nmod trend;\n\npub use stat::Stat;\npub use trend::Trend;\n",
+        );
+        for (file, model) in [("stat", "Stat"), ("trend", "Trend")] {
+            project.write(
+                &format!("src/models/{file}.rs"),
+                &format!("#[model]\npub struct {model} {{\n    pub id: i64,\n    pub created_at: Timestamp,\n}}\n"),
+            );
+        }
+        let of = |kind, model: &str| Options {
+            models: vec![model.to_owned()],
+            ..Options::of(kind)
+        };
+
+        make(&project.0, "Figures", &of(Kind::Stats, "Stat")).unwrap();
+        make(&project.0, "Days", &of(Kind::Chart, "Trend")).unwrap();
+        let error = make(&project.0, "Stat", &of(Kind::Stats, "Stat")).unwrap_err();
+
+        let figures = project.read("src/admin/widgets/figures.rs");
+        assert!(figures.contains("use crate::models::User;"), "{figures}");
+        assert!(
+            figures.contains("context.scope::<crate::models::Stat>(crate::models::Stat::query())"),
+            "{figures}"
+        );
+        let days = project.read("src/admin/widgets/days.rs");
+        assert!(days.contains("crate::models::Trend::created_at"), "{days}");
+        assert!(
+            error.starts_with("The code of a widget has a `Stat` already"),
+            "{error}"
+        );
+        assert!(!project.exists("src/admin/widgets/stat.rs"));
+    }
+
+    const HOME: &str = "use halogen::widgets::Widgets;\n\nuse crate::models::User;\n\nimpl Dashboard for \
+                        HomeDashboard {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
+                        widgets\n    }\n}\n";
+
+    /// Posts with a resource, whose `fn table` returns `table`, and a policy.
+    fn blog(table: &str) -> Scratch {
         let project = panel();
-        project.write("src/lib.rs", "pub mod admin;\npub mod models;\n");
+        project.write("rustfmt.toml", "max_width = 120\n");
+        project.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
+        project.write("src/policies.rs", "pub struct PostPolicy;\n");
         project.write("src/admin/mod.rs", "pub mod resources;\n");
         project.write(
             "src/admin/resources/mod.rs",
@@ -470,24 +686,44 @@ mod tests {
         );
         project.write(
             "src/admin/resources/post.rs",
-            "pub struct PostResource;\n\n#[halogen::resource(model = Post, policy = PostPolicy)]\nimpl ResourceHooks for PostResource {}\n",
+            &format!(
+                "pub struct PostResource;\n\n#[halogen::resource(model = Post, policy = PostPolicy)]\nimpl \
+                 ResourceHooks for PostResource {{\n    fn table(table: Table<Post>) -> Table<Post> {{\n        \
+                 {table}\n    }}\n}}\n"
+            ),
         );
         project.write("src/models/mod.rs", "mod post;\n\npub use post::Post;\n");
         project.write(
             "src/models/post.rs",
             "#[model]\npub struct Post {\n    pub id: i64,\n    pub created_at: Timestamp,\n}\n",
         );
+        project
+    }
 
+    #[test]
+    fn a_table_is_of_the_latest_records_when_its_resource_can_sort_by_them() {
+        for table in [
+            "table.columns((TextColumn::new(Post::id), TextColumn::new(Post::created_at).date_time().sortable()))",
+            "table.default_sort(Post::created_at, SortDirection::Asc)",
+        ] {
+            let project = blog(table);
+            make(&project.0, "RecentPosts", &Options::of(Kind::Table("PostResource"))).unwrap();
+            let widget = project.read("src/admin/widgets/recent_posts.rs");
+            assert!(widget.contains("/// The latest records of `PostResource`"), "{widget}");
+            assert!(
+                widget.contains(".default_sort(Post::created_at, SortDirection::Desc)"),
+                "{widget}"
+            );
+            assert!(widget.contains("use crate::models::{Post, User};"), "{widget}");
+            assert!(widget.contains(r#"Some("Latest posts")"#), "{widget}");
+        }
+
+        let project = blog("table.columns((TextColumn::new(Post::id).sortable(), TextColumn::new(Post::created_at)))");
         make(&project.0, "LatestPosts", &Options::of(Kind::Table("PostResource"))).unwrap();
-
-        let table = project.read("src/admin/widgets/latest_posts.rs");
-        assert!(table.contains("/// The newest records of `PostResource`"), "{table}");
-        assert!(
-            table.contains(".default_sort(Post::created_at, SortDirection::Desc)"),
-            "{table}"
-        );
-        assert!(table.contains("use crate::models::{Post, User};"), "{table}");
-        assert!(table.contains(r#"Some("Latest posts")"#), "{table}");
+        let widget = project.read("src/admin/widgets/latest_posts.rs");
+        assert!(widget.contains(r#"Some("Posts")"#), "{widget}");
+        assert!(!widget.contains("sort"), "{widget}");
+        assert!(widget.contains("/// The records of `PostResource`"), "{widget}");
     }
 
     #[test]
