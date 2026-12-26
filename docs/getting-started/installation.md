@@ -417,29 +417,60 @@ While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave i
 
 ## Removing Halogen [#removing-halogen]
 
-Your models, their tables and your policies are plain Laravel, and stay as they are. To remove the panel, delete what Halogen and you added for it:
+Your models, their tables and your policies are plain Laravel, and stay as they are. The history of your records goes with the panel, so first [back up](../production/deployment.md#backing-up) your database. If you have to keep the activity log, export it too.
+
+Then delete what Halogen and you added for the panel:
 
 :::rust
 1. The panel in `src/admin`, its line in `src/app.rs`, its test, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
-2. The crates. Run `cargo remove halogen halogen-{renderer}`, with your plugins.
-3. The `halogen:prune` task in your schedule.
-4. The tables of the features you turned on. Write a migration that drops them, and delete their models. They are `activity_log`, `saved_views`, `imported_rows` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+2. The `halogen:prune` task in your schedule.
+3. The models of the [panel's tables](#dropping-the-tables), such as your `ActivityEntry`.
+4. The crates, with your plugins:
+
+```sh
+cargo remove halogen halogen-{renderer}
+```
 :::
 
 :::go
 1. The panel in `admin`, and in `bootstrap/app.go` the lines with `admin.Panel()` and `console.New`. The compiler then finds what is left, such as a method of an enum that returns `schema.Color`.
-2. The module. Run `go mod tidy`, which removes Halogen and your plugins once nothing imports them.
-3. The tables of the features you turned on. Write a migration that drops them. They are `activity_log`, `saved_views`, `imported_rows` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+2. The module. This command removes Halogen and your plugins once nothing imports them:
+
+```sh
+go mod tidy
+```
 :::
 
 :::php
 1. The provider in `app/Providers`, its line in `bootstrap/providers.php`, its test, and the resources in `app/Admin`.
-2. Every other use of `Halogen\` in `app`, such as a color of an enum. Search for it before the next step.
-3. The package. Run `composer remove halogen/halogen`, with your plugins.
-4. The `halogen:prune` task in `routes/console.php`, and the folders that start with `halogen-` in `public/vendor`.
-5. The tables of the features you turned on. Write a migration that drops them. They are `saved_views` and the ones that start with `halogen_`. Drop `notifications` too, if only the panel uses it.
+2. Every other use of `Halogen\` in `app`, such as a color of an enum. Search for it before you remove the package.
+3. The `halogen:prune` task in `routes/console.php`, and the folders that start with `halogen-` in `public/vendor`.
+4. The package, with your plugins:
+
+```sh
+composer remove halogen/halogen
+```
 :::
 
 In every language, also remove the `@halogenhq` packages from your `package.json`, your theme and components for the panel, and Halogen's skill in `.agents/skills`.
 
-Export the activity log before you drop its table, if you have to keep the history of your records. The files that users uploaded stay on their disk, because your records still name them.
+The files that users uploaded stay on their disk, because your records still name them.
+
+### Dropping the tables
+
+Write a migration that drops the tables of the features you turned on:
+
+| Feature | Tables |
+|---|---|
+| Activity log | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] |
+| Saved views | `saved_views` |
+| Imports | :rust[`imported_rows`]:go[`imported_rows`]:php[`halogen_import_rows`] |
+| Discussions | `halogen_discussion_messages` |
+| Shared drafts | `halogen_collaboration_drafts` |
+| Assistant | `halogen_screens`, `halogen_conversation_tokens`, `halogen_conversation_messages`, `halogen_conversations` |
+| Access tokens | `halogen_access_tokens` |
+| Connected apps | :rust[`halogen_oauth_tokens`, `halogen_oauth_authorization_codes`]:go[`halogen_oauth_tokens`, `halogen_oauth_authorization_codes`]:php[`halogen_oauth_tokens`, `halogen_oauth_codes`], `halogen_oauth_consents`, `halogen_oauth_identities`, `halogen_oauth_clients` |
+
+Drop them in this order, since a message belongs to a conversation and a token to an app. Drop `notifications` too, if only the panel uses it.
+
+Look at any other table before you drop it, even if its name starts with `halogen_`. It may belong to a plugin and hold data that your application needs. The Settings plugin, for example, keeps your application's settings in `halogen_settings`.
