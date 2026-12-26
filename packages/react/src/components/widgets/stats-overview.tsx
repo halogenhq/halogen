@@ -175,7 +175,7 @@ function StatCell({
                             stat.label
                         )}
                     </div>
-                    {picker && <div className="relative z-1 ms-auto -me-2.5 shrink-0">{picker}</div>}
+                    {picker && <div className="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">{picker}</div>}
                 </div>
                 {/* A sparkline beside its figure takes the room that the figure leaves. */}
                 <div

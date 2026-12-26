@@ -71,7 +71,7 @@ const lineColor = computed(
                     </Link>
                     <template v-else>{{ stat.label }}</template>
                 </div>
-                <div v-if="reload && stat.ranges && stat.range" class="relative z-1 ms-auto -me-2.5 shrink-0">
+                <div v-if="reload && stat.ranges && stat.range" class="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">
                     <RangePicker :label="stat.label" :range="stat.range" :ranges="stat.ranges" :reload="reload" />
                 </div>
             </div>

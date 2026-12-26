@@ -74,7 +74,7 @@
                 {/if}
             </div>
             {#if reload && stat.ranges && stat.range}
-                <div class="relative z-1 ms-auto -me-2.5 shrink-0">
+                <div class="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">
                     <RangePicker label={stat.label} range={stat.range} ranges={stat.ranges} {reload} />
                 </div>
             {/if}
