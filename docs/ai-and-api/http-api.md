@@ -140,7 +140,7 @@ These parameters shape a list:
 | `filter[name]` | Applies one of the table's filters. |
 | `sort` | Sorts by up to five columns. Put `-` before a column to reverse it. |
 | `group`, `summaries=true` | Groups the records and adds the totals of the table. |
-| `per_page` | Asks for the size of a page, up to 50. You get the largest size your table offers within that number, or its smallest one. |
+| `per_page` | Sets the size of a page, from 1 to 50. By default, it is your table's own. |
 | `page`, `cursor` | Chooses the page. Follow `next_page_url` to read on. |
 | `locale` | Shows [translatable columns](../forms/translatable-fields.md) in one of the languages you write in. |
 

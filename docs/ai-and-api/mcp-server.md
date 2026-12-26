@@ -126,11 +126,11 @@ An app asks for the tools and their inputs with `tools/list`, and for what the s
 
 An app starts with `describe-resources`. It returns the fields, the actions, the relationships, the filters, the tabs and the lenses the user may use.
 
-`list-records` returns up to 50 records at a time. An app may choose a tab with `tab` or a [lens](../resources/lenses.md) with `lens`, but not both. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
+`list-records` returns up to 50 records at a time, or as many as `per_page` asks for. `count` says how many records match, even if the table loads more as you scroll. It stops at 10,000 there, or at the [limit your table sets](../tables/sorting-and-pagination.md), and `countIsCapped` is then `true`. An app may choose a tab with `tab` or a [lens](../resources/lenses.md) with `lens`, but not both. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
 
 If there are more records, the answer has a `next` value. The app sends it back as `cursor`, along with the `resource` and `parent`. It may ask for `summaries` again, but the other options stay as they were. A cursor works for one hour, and an older one gives the error `expired_cursor`.
 
-`get-record` returns the values of the View page and the version of the record. A text longer than 2,000 characters is cut off. To read all of it, the app names the `field`.
+`get-record` returns the values of the View page and the version of the record. Each record that a tool names also has the `url` of its page in the panel, or `null` if the user can't open one. A text longer than 2,000 characters is cut off. To read all of it, the app names the `field`.
 
 If a resource is missing, there are three possible reasons. You closed it to AI, the token doesn't include it, or the policy refuses the user.
 
@@ -145,6 +145,8 @@ If the items of a JSON list have a password, `get-record` leaves the password ou
 :::go
 If the items of a JSON list have a password, `get-record` leaves the password out and gives each item a `_key`. To keep the passwords, the app sends the list back with these keys.
 :::
+
+The answer to a save has `saved: true` with the record's `key`, `title`, `url` and `version`.
 
 An update must include the `version` the app read. If someone changed the record in between, nothing is written and the app gets the error `stale`. The error holds the current version, and the current values if the token may read them.
 
@@ -222,7 +224,7 @@ To receive tasks, include `io.modelcontextprotocol/tasks` in the client's capabi
 
 ### Errors
 
-An error comes back as the result of a tool, with one of these codes:
+An error comes back as the result of a tool. Its `message` says what was wrong and what the call takes instead, such as the names of the filters, so a model can correct the call by itself. Its `error` is one of these codes:
 
 | Code | What to do |
 |---|---|

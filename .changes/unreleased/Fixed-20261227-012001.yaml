@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'When a call of the assistant or of an MCP client fails, the error names what it may send instead, such as the filters of the list or the resource that has the action.'
+time: 2026-12-27T01:20:01.000000+07:00
