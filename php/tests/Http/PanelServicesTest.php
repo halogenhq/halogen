@@ -10,6 +10,8 @@ use Halogen\Form\TextInput;
 use Halogen\Http\FormAccess;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceAccess;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Imports;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -217,4 +219,12 @@ it('locks the fields of one record, and opens those of an import, in no form of 
         ->and($locked(...$issues->resolveForm()->fields))->toBe([false, false])
         ->and($form->fields($issues, null, imported: ['note'])[1]->writesOn(Operation::Create))->toBeTrue()
         ->and($issues->resolveForm()->fields[1]->writesOn(Operation::Create))->toBeFalse();
+});
+
+it('imports into a disabled field that only an edit page shows, and leaves it disabled', function () {
+    $issues = countedIssues();
+    $note = $issues->resolveForm()->fields[1]->visibleOn(Operation::Edit);
+
+    expect(Imports::field($issues, ImportColumn::make((new Columns(Issue::class))->note)))->toBe($note)
+        ->and($note->writesOn(Operation::Edit))->toBeFalse();
 });
