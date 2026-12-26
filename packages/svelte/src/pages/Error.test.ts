@@ -65,6 +65,12 @@ describe('the error page', () => {
         expect(container.textContent.trim()).toBe('Go to Dashboard');
     });
 
+    it("keeps a member's empty menu inside the panel, as on a panel without a resource", () => {
+        const { container } = renderError({ navigation: [] }, { id: 1, name: 'Ada' });
+        expect(container.querySelector('main')).toBeNull();
+        expect(linkTo('Go to Dashboard')).toBe('/admin');
+    });
+
     it("says a guest's message on a page of its own, and offers the login", () => {
         renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
