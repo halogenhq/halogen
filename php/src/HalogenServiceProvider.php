@@ -23,6 +23,7 @@ use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\McpCommand;
+use Halogen\Console\McpToolCommand;
 use Halogen\Console\OpenApiCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PluginMakeCommand;
@@ -117,7 +118,7 @@ final class HalogenServiceProvider extends ServiceProvider
     {
         if (class_exists(Mcp::class) && DevServer::isOpen()) {
             Mcp::local(DevServer::HANDLE, DevServer::class);
-            $this->commands([McpCommand::class]);
+            $this->commands([McpCommand::class, McpToolCommand::class]);
         }
     }
 

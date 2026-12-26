@@ -1,7 +1,6 @@
 mod actions;
 mod entries;
 mod form;
-#[cfg(feature = "contract-checks")]
 mod render_hooks;
 mod table;
 #[cfg(test)]

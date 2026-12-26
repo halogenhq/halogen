@@ -14,10 +14,8 @@
         "examples/forge/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
-        // `scripts/copies.json` copies `lucide-static`'s drawings into every backend, and the conformance package's
-        // contract test checks the icons' names against them.
         // `json-schema-to-typescript` generates the props types of The Forge, its plugin and Shop (`props:types`).
-        ".": { "project": ["scripts/*.mjs"], "ignoreDependencies": ["lucide-static"] },
+        ".": { "project": ["scripts/*.mjs"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host
         // reads.
         "packages/core": { "includeEntryExports": true },

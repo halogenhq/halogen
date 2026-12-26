@@ -264,6 +264,7 @@ type Ship struct {
 	SailsAt   string
 	Docked    bool
 	Leased    bool ` + "`db:\",default\"`" + `
+	Crewed    bool ` + "`db:\",default\"`" + `
 	Insured   *bool
 	Length    float64
 	Decks     int32
@@ -304,7 +305,13 @@ func tableOf(model modelStruct, kinds map[string]string) tableInfo {
 
 func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	read := readShip(t)
-	out := generate(read, read["Ship"], tableOf(read["Ship"], map[string]string{"sails_at": "time(0) without time zone"}), "p", "")
+	ships := tableOf(read["Ship"], map[string]string{"sails_at": "time(0) without time zone"})
+	for name, value := range map[string]string{"docked": "false", "leased": "0", "crewed": "true"} {
+		column := ships.columns[name]
+		column.Default = &value
+		ships.columns[name] = column
+	}
+	out := generate(read, read["Ship"], ships, "p", "")
 
 	if want := []string{
 		`form.NewSelect(&p.PortID).Relationship(&p.Port, &p.Port.Name).Searchable().Required()`,
@@ -319,6 +326,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 		"form.NewTimePicker(&p.SailsAt).Required()",
 		"form.NewCheckbox(&p.Docked).Default(false)",
 		"form.NewCheckbox(&p.Leased)",
+		"form.NewCheckbox(&p.Crewed).Default(true)",
 		"form.NewSelect(&p.Insured).Boolean()",
 		"form.NewTextInput(&p.Length).Required()",
 		"form.NewTextInput(&p.Decks).Required()",
@@ -327,12 +335,14 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	}
 	if want := []string{
 		`table.NewTextColumn(&p.ID).Label("ID").Sortable()`,
+		`table.NewTextColumn(&p.Port.Name).Label("Port")`,
 		"table.NewTextColumn(&p.Status).Badge().Sortable().EnumLabels(models.StatusDraft, models.StatusInTransit)",
 		`table.NewTextColumn(&p.Size).Badge().Sortable().Labels(table.ValueLabel(models.SizeSmall, "Small"))`,
 		"table.NewTextColumn(&p.Tags).Badge()",
 		"table.NewTextColumn(&p.SailsAt).Sortable()",
 		"table.NewIconColumn(&p.Docked).Boolean().Sortable()",
 		"table.NewIconColumn(&p.Leased).Boolean().Sortable()",
+		"table.NewIconColumn(&p.Crewed).Boolean().Sortable()",
 		"table.NewIconColumn(&p.Insured).Boolean().Sortable()",
 		"table.NewTextColumn(&p.Length).Numeric(2).Sortable()",
 		"table.NewTextColumn(&p.Decks).Numeric(0).Sortable()",
@@ -345,6 +355,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 		`table.NewSelectFilter(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
 		"table.NewTernaryFilter(&p.Docked)",
 		"table.NewTernaryFilter(&p.Leased)",
+		"table.NewTernaryFilter(&p.Crewed)",
 	}; !slices.Equal(out.filters, want) {
 		t.Errorf("the table's filters are\n%s", strings.Join(out.filters, "\n"))
 	}

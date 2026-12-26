@@ -184,7 +184,7 @@ const columnSearches = computed(() => shownColumns.filter((column) => column.sea
 const controls = computed(
     () =>
         resource.table.searchable ||
-        (!!live.value && !live.value.auto) ||
+        (!!live.value && !live.value.auto && !!panel.value.broadcasting) ||
         (!!polling.value && !!resource.table.pollingToggle) ||
         !!on.reorder ||
         on.hasViewsMenu ||

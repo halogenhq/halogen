@@ -3,8 +3,11 @@ package halogen
 import (
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
+	"go.laravel.com/config"
 	"go.laravel.com/urls"
 	"go.laravel.com/vite"
 	"go.laravel.com/web"
@@ -159,6 +162,15 @@ func (p *Panel[U]) ContentSecurityPolicyReportOnly() *Panel[U] {
 	return p
 }
 
+// The URL of the application's running Vite development server, which serves no page outside of debug mode.
+func devServer(r *web.Request) (string, bool) {
+	if !config.From(r).App.Debug {
+		return "", false
+	}
+
+	return vite.From(r).HotURL()
+}
+
 // The policy is appended, so that a page that forbids more keeps its own too.
 func (p *panel) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Response {
 	nonce := rand.Text()
@@ -171,7 +183,20 @@ func (p *panel) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Re
 	if p.served.reportOnly {
 		name = "Content-Security-Policy-Report-Only"
 	}
-	res.Header.Add(name, csp.Header(p.served.sources, nonce, reportURL))
+	sources := p.served.sources
+	if url, isRunning := devServer(r); isRunning {
+		// The socket of Vite's client. A policy can't name [::1], which Vite may listen on.
+		socket := "ws:"
+		if strings.HasPrefix(url, "https:") {
+			socket = "wss:"
+		}
+		sources = maps.Clone(sources)
+		if sources == nil {
+			sources = map[string][]string{}
+		}
+		sources[string(DirectiveConnectSrc)] = append(slices.Clone(sources[string(DirectiveConnectSrc)]), socket)
+	}
+	res.Header.Add(name, csp.Header(sources, nonce, reportURL))
 	if reportURL != "" {
 		res.Header.Set("Reporting-Endpoints", csp.ReportGroup+`="`+reportURL+`"`)
 	}

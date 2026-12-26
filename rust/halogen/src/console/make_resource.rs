@@ -828,6 +828,7 @@ mod tests {
                 ("notes".to_owned(), "text".to_owned()),
             ]),
             unique: ["name".to_owned()].into(),
+            ..Table::default()
         };
         let tables = Tables::from([("Tag".to_owned(), table)]);
         let options = Options {
@@ -894,6 +895,7 @@ mod tests {
             "Select::new(Post::stage).enum_options(),",
             "TextColumn::new(Post::stage).badge().enum_labels().sortable(),",
             "SelectFilter::new(Post::stage).enum_options(),",
+            "TextColumn::relationship(Post::user, User::name).label(\"User\"),",
             "SelectFilter::relationship(Post::user, User::name).label(\"User\"),",
             "managers.add::<TagsRelationManager>()",
             "use crate::admin::relation_managers::TagsRelationManager;",

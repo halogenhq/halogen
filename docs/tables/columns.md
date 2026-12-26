@@ -155,9 +155,9 @@ To give a column the space the others leave, use :rust[`grow`]:go[`Grow`]:php[`g
 
 ### Aligning the values
 
-You may line up counts along the end of the column using :rust[`alignment`]:go[`Alignment`]:php[`alignment`]. The heading follows the values:
+Text starts at the start of its column. Counts, sums and averages of related records line up at the end, as do numbers that you [format](text-column.md#text-formatting). To move the values of a column, use :rust[`alignment`]:go[`Alignment`]:php[`alignment`]. The heading follows them:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="Customer names beside an Orders count column, with 7 and 1 at the end of their cells."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="Customer names beside a Country column, whose values line up at the end of their cells."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/12]{meta='title="admin/customers.go"'}
 

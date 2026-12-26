@@ -16351,6 +16351,10 @@ export interface NavigationItem {
      */
     icon?: Icon;
     /**
+     * Whether the link is a cluster's, which opens the first of its members that the user may open.
+     */
+    isCluster?: boolean;
+    /**
      * The link's text.
      */
     label: string;

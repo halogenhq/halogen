@@ -423,7 +423,6 @@ impl BootChecks {
         }
     }
 
-    #[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
     pub(crate) fn props_of<'a>(&'a self, component: &'a str) -> impl Iterator<Item = (&'a str, &'a Value)> {
         self.props
             .iter()

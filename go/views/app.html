@@ -81,6 +81,10 @@
         {{- range call .Data.prefetches .Component}}
         <link rel="prefetch" as="script" crossorigin href="{{.}}" nonce="{{cspNonce}}">
         {{- end}}
+        {{- if .Data.reloads}}
+        {{- /* Laravel's script that reloads the page once the application restarts. */}}
+        {{vite}}
+        {{- end}}
         {{.Head}}
     </head>
     <body class="h-full antialiased">

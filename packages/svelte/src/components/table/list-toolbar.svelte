@@ -199,7 +199,7 @@
     const columnSearches = $derived(shownColumns.filter((column) => column.searchableIndividually));
     const controls = $derived(
         resource.table.searchable ||
-            (!!live && !live.auto) ||
+            (!!live && !live.auto && !!panel.current.broadcasting) ||
             (!!polling && !!resource.table.pollingToggle) ||
             !!reorder ||
             !!viewsMenu ||

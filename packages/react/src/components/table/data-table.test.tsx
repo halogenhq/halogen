@@ -745,6 +745,27 @@ describe('the toolbar', () => {
         expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
     });
 
+    it('takes no room for the live updates that show no button', async () => {
+        const isHidden = async (live: Resource['table']['live'], broadcasting?: object) => {
+            const page = vi.mocked(usePage)() as unknown as { props: { panel: object } };
+            vi.mocked(usePage).mockReturnValue({
+                ...page,
+                props: { ...page.props, panel: { ...page.props.panel, broadcasting } },
+            } as unknown as ReturnType<typeof usePage>);
+            await act(async () => {
+                renderTable(undefined, { live });
+                await vi.dynamicImportSettled();
+            });
+            const row = document.querySelector<HTMLElement>('.group\\/toolbar')!;
+            const hidden = row.classList.contains('hidden');
+            cleanup();
+            return hidden;
+        };
+        expect(await isHidden({ auto: true }, { key: 'forge' })).toBe(true);
+        expect(await isHidden({ auto: false })).toBe(true);
+        expect(await isHidden({ auto: false }, { key: 'forge' })).toBe(false);
+    });
+
     it('keeps the search and a Display button on one row, which holds the sort, the group and the columns', async () => {
         renderTable(undefined, {
             searchable: true,

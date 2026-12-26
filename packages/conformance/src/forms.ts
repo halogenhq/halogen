@@ -187,6 +187,22 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(screen.queryByText('*')).toBeNull();
             });
 
+            it('nothing of what it requires on the View page, which takes no input', async () => {
+                const items = {
+                    component: 'Repeater',
+                    name: 'items',
+                    label: 'Items',
+                    required: true,
+                    default: [],
+                    columns: {},
+                    table: [{ label: 'Product', required: true }],
+                    children: [text('product', 'Product', { required: true })],
+                };
+                await form.show([items], { page: 'view', record: { items: [{ product: 'Desk lamp' }] } });
+                await get('columnheader', 'Product');
+                expect(screen.queryAllByText('*')).toEqual([]);
+            });
+
             it("the server's HTML for a Markdown hint and helper text", async () => {
                 await form.show([
                     text('title', 'Title', {

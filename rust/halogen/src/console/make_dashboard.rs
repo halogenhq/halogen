@@ -51,10 +51,11 @@ pub(crate) fn make(base: &Path, name: &str, panel: &PanelModule, home: bool, for
 
     let slug = if home { String::new() } else { base_name.kebab() };
     let about = if home {
-        match &panel.id {
-            None => "The panel's home, which shows each widget that `make:halogen-widget` writes.".to_owned(),
-            Some(id) => format!("The home of the {} panel.", id.headline()),
-        }
+        let home = match &panel.id {
+            None => "The panel's home".to_owned(),
+            Some(id) => format!("The home of the {} panel", id.headline()),
+        };
+        format!("{home}, which shows each widget that `make:halogen-widget` writes.")
     } else {
         format!("The {title} dashboard, at `/{slug}`.")
     };
@@ -186,7 +187,7 @@ mod tests {
         make(&project.0, "Desk", &PanelModule::of(Some("write")), true, false).unwrap();
 
         let home = project.read("src/write/dashboard.rs");
-        assert!(home.contains("/// The home of the Write panel."), "{home}");
+        assert!(home.contains("/// The home of the Write panel, which"), "{home}");
         assert!(home.contains("use crate::write::widgets::DeskStats;"), "{home}");
         assert!(project.exists("src/write/widgets/desk_stats.rs"));
         let panel = project.read("src/write/mod.rs");

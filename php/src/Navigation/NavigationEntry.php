@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Navigation;
 
 use Closure;
+use Halogen\Cluster;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
@@ -48,6 +49,7 @@ final readonly class NavigationEntry
             activeIcon: $this->activeIcon ?? Absent::Property,
             children: $children === [] ? Absent::Property : array_map(fn (self $child): Schema => $child->toSchema(), $children),
             icon: $this->icon ?? Absent::Property,
+            isCluster: $this->target !== null && is_a($this->target, Cluster::class, true) ?: Absent::Property,
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             sort: $this->sort ?? Absent::Property,
         );

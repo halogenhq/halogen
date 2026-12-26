@@ -6,8 +6,10 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\Broadcasting\ReverbServer;
+use Halogen\Http\DevServer;
 use Halogen\PanelDefinition;
 use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\Directive;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Vite;
@@ -32,6 +34,10 @@ final readonly class SendContentSecurityPolicy
         // Inertia shows that page in a frame, which takes the policy of the page around it.
         if ($isDebugged && App::environment('local')) {
             $policy = $policy->reportOnly();
+        }
+        // The socket of Vite's client. A policy can't name `[::1]`, which Vite may listen on.
+        if (($devServer = DevServer::url()) !== null) {
+            $policy = $policy->allow(Directive::ConnectSrc, [str_starts_with($devServer, 'https:') ? 'wss:' : 'ws:']);
         }
         $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
         // Beside the one of a page that forbids more, whose browser follows both.

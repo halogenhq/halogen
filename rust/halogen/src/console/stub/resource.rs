@@ -204,7 +204,8 @@ impl Body {
         }) {
             let name = &field.name;
             let column = format!("{model_name}::{name}");
-            let required = if field.nullable || field.has_default {
+            // A checkbox always sends its state.
+            let required = if field.nullable || field.has_default || field.kind == Kind::Boolean {
                 ""
             } else {
                 ".required()"
@@ -238,6 +239,9 @@ impl Body {
                 if let Some(length) = table.max_length(name).filter(|_| field.kind == Kind::Text) {
                     checks += &format!(".max_length({length})");
                 }
+                if field.kind == Kind::Boolean && table.is_checked(name) {
+                    checks += ".default(true)";
+                }
                 if table.is_unique(name) && matches!(field.kind, Kind::Text | Kind::Integer | Kind::Float) {
                     checks += ".unique()";
                 }
@@ -266,8 +270,8 @@ impl Body {
         }
     }
 
-    /// A select of the related model's records, which writes the key, and a filter through the
-    /// relation.
+    /// A select of the related model's records, which writes the key, and a column and a filter through
+    /// the relation.
     fn relationship(&mut self, model: &str, relation: &Relation, column: &str, required: &str) {
         let Relation {
             name,
@@ -281,6 +285,10 @@ impl Body {
         self.uses.add(FORM, "Select");
         self.fields.push(format!(
             "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
+        ));
+        self.uses.add(TABLE, "TextColumn");
+        self.columns.push(format!(
+            "TextColumn::relationship({model}::{name}, {related}::{title}).label(\"{label}\")"
         ));
         self.uses.add(TABLE, "SelectFilter");
         self.filters.push(format!(
@@ -344,7 +352,7 @@ impl Body {
                 uses.add(TABLE, "TernaryFilter");
                 if writable {
                     uses.add(FORM, "Checkbox");
-                    fields.push(format!("Checkbox::new({column})"));
+                    fields.push(format!("Checkbox::new({column}){required}"));
                 }
                 columns.push(format!("IconColumn::new({column}).boolean()"));
                 filters.push(format!("TernaryFilter::new({column})"));
@@ -634,6 +642,7 @@ impl halogen::ResourceHooks for TagResource {
         table
             .columns((
                 TextColumn::new(Tag::id).label("ID").sortable(),
+                TextColumn::relationship(Tag::user, User::name).label("User"),
                 TextColumn::new(Tag::name).sortable().searchable(),
                 TextColumn::new(Tag::description).sortable().searchable(),
                 IconColumn::new(Tag::featured).boolean(),
@@ -790,7 +799,8 @@ impl halogen::ResourceHooks for TagResource {
     #[test]
     fn the_table_gives_lengths_unique_checks_and_textareas() {
         let model = Model::parse(
-            "struct Tag { id: i64, name: String, email: String, code: Option<String>, rank: i32, notes: String }",
+            "struct Tag { id: i64, name: String, email: String, code: Option<String>, rank: i32, notes: String, \
+             #[default] listed: bool, #[default] pinned: bool }",
             "Tag",
         )
         .unwrap();
@@ -803,6 +813,7 @@ impl halogen::ResourceHooks for TagResource {
                 ("notes".to_owned(), "text".to_owned()),
             ]),
             unique: ["email".to_owned(), "rank".to_owned(), "id".to_owned()].into(),
+            checked: ["listed".to_owned()].into(),
         };
         let resource = Resource {
             model: &model,
@@ -822,6 +833,8 @@ impl halogen::ResourceHooks for TagResource {
             "TextInput::new(Tag::code),",
             "TextInput::new(Tag::rank).required().unique(),",
             "Textarea::new(Tag::notes).required(),",
+            "Checkbox::new(Tag::listed).default(true),",
+            "Checkbox::new(Tag::pinned),",
             "TextColumn::new(Tag::id).label(\"ID\").sortable(),",
         ] {
             assert!(code.contains(line), "{line} in {code}");

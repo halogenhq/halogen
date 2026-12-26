@@ -48,6 +48,7 @@ final readonly class RootView
             'manifest' => $look->hasManifest ? route("halogen.{$this->panel->id}.manifest", absolute: false) : null,
             // The app draws no page before it has its messages.
             'preloads' => [SharedPanel::catalogUrl($this->panel, $catalog), ...$this->bundle->preloads($page['component']), ...$this->modules->preloads($shown)],
+            'reloads' => DevServer::url() !== null,
             'prefetches' => $this->bundle->prefetches($page['component']),
         ]);
     }

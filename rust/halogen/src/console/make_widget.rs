@@ -42,6 +42,10 @@ pub(super) async fn make_widget(
     /// The model's file, relative to the application, when the modules of `src/lib.rs` don't lead to it.
     #[arg(long, value_name = "FILE")]
     path: Option<PathBuf>,
+    /// The panel that the widget joins, by its ID type, such as `Write`: the widget goes in its module,
+    /// `src/write/`. The admin panel by default.
+    #[arg(long, value_name = "PANEL")]
+    panel: Option<String>,
     /// Overwrite the widget, when it exists.
     #[arg(short = 'F', long)]
     force: bool,
@@ -55,7 +59,7 @@ pub(super) async fn make_widget(
             path,
             dashboard: !without_dashboard,
             force,
-            panel: PanelModule::of(None),
+            panel: PanelModule::of(panel.as_deref()),
         })
         .and_then(|options| {
             check(&options)?;
@@ -550,6 +554,36 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn a_widget_joins_the_home_of_the_panel_that_it_names() {
+        let project = panel();
+        project.write("src/wholesale/mod.rs", "use halogen::Panel;\n");
+        let home = "impl Dashboard for Home {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
+                    widgets\n    }\n}\n";
+        project.write(DASHBOARD, home);
+        project.write("src/wholesale/dashboard.rs", home);
+
+        let options = Options {
+            panel: PanelModule::of(Some("wholesale")),
+            ..Options::of(Kind::Table("OrderResource"))
+        };
+        make(&project.0, "RecentOrders", &options).unwrap();
+
+        let widget = project.read("src/wholesale/widgets/recent_orders.rs");
+        assert!(
+            widget.contains("use crate::wholesale::resources::OrderResource;"),
+            "{widget}"
+        );
+        assert!(project.read("src/wholesale/mod.rs").contains("pub mod widgets;"));
+        let dashboard = project.read("src/wholesale/dashboard.rs");
+        assert!(
+            dashboard.contains("use crate::wholesale::widgets::RecentOrders;"),
+            "{dashboard}"
+        );
+        assert_eq!(project.read(DASHBOARD), home);
+        assert!(!project.exists("src/admin/widgets/recent_orders.rs"));
     }
 
     #[test]

@@ -197,7 +197,7 @@ export function ListToolbar({
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     const controls =
         resource.table.searchable ||
-        (!!live && !live.auto) ||
+        (!!live && !live.auto && !!panel.broadcasting) ||
         (!!polling && !!resource.table.pollingToggle) ||
         !!reorder ||
         !!viewsMenu ||
