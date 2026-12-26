@@ -14,7 +14,7 @@ namespace {{ namespace }};
     public function widgets(): array
     {
         return [
-            //
+            {{ widgets }}
         ];
     }
 }

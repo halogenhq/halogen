@@ -6,11 +6,12 @@ namespace Halogen\Console;
 
 use Halogen\Eloquent\Columns;
 use Halogen\Resource;
+use Halogen\Support\Name;
 use Halogen\Widgets\Chart;
 use Halogen\Widgets\ChartWidget;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\CustomWidget;
-use Halogen\Widgets\Dataset;
+use Halogen\Widgets\EmptyState;
 use Halogen\Widgets\Stat;
 use Halogen\Widgets\StatsOverview;
 use Halogen\Widgets\StatsOverviewWidget;
@@ -20,6 +21,7 @@ use Halogen\Widgets\WidgetTable;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use SortDirection;
 
 /** @internal */
 final class WidgetMakeCommand extends GeneratorCommand
@@ -32,7 +34,7 @@ final class WidgetMakeCommand extends GeneratorCommand
     {--chart : Draw a chart}
     {--table : List the records of the resource that --resource names}
     {--element : Write a custom element of your own that draws the widget}
-    {--model= : The model whose records the figures or the chart count, such as Post}
+    {--model= : The model whose records the figures or the chart count, such as Post. The figures count several, as in Post,Comment}
     {--resource= : The resource of a table, such as PostResource}
     {--panel=admin : The ID of the panel whose directory the widget goes to}
     {--f|force : Replace the widget if it exists}';
@@ -41,7 +43,8 @@ final class WidgetMakeCommand extends GeneratorCommand
 
     protected $type = 'Widget';
 
-    private ?Model $model = null;
+    /** @var list<Model> */
+    private array $models = [];
 
     /** @var \Halogen\Resource<Model>|null */
     private ?Resource $resource = null;
@@ -54,10 +57,25 @@ final class WidgetMakeCommand extends GeneratorCommand
 
             return false;
         }
+        // Artisan keeps the command for its next call.
+        [$this->models, $this->resource] = [[], null];
         $model = $this->textOption('model');
         if ($model !== null && ! $this->isOf('table', 'element')) {
-            $this->model = $this->modelOf($model);
-            if ($this->model === null) {
+            foreach (explode(',', $model) as $name) {
+                $found = $this->modelOf(trim($name));
+                if ($found === null) {
+                    return false;
+                }
+                $this->models[] = $found;
+            }
+            if ($this->isOf('chart') && count($this->models) > 1) {
+                $this->components->error('A chart counts the records of one model.');
+
+                return false;
+            }
+            if ($this->isOf('chart') && $this->newest($this->models[0]) === null) {
+                $this->components->error('['.$this->models[0]::class.'] keeps no time of creation to chart its records by.');
+
                 return false;
             }
         }
@@ -66,6 +84,7 @@ final class WidgetMakeCommand extends GeneratorCommand
             if ($this->resource === null) {
                 return false;
             }
+            $this->models = [new ($this->resource->model())];
         }
         $name = class_basename($this->qualifyClass($this->getNameInput()));
         if ($this->isOf('element') && $this->refusesExisting($this->componentFiles($name)) || parent::handle() === false) {
@@ -75,7 +94,9 @@ final class WidgetMakeCommand extends GeneratorCommand
             $this->writeComponent($name, 'widget');
         }
         $widget = $this->qualifyClass($this->getNameInput());
-        $this->components->bulletList(["Add [{$widget}::class] to the widgets() of a dashboard, or to the headerWidgets() or the footerWidgets() of a resource or a page."]);
+        // A table and an overview take the whole row, which one figure and five records leave mostly blank.
+        $placed = $this->isOf('table') || count($this->models) === 1 && ! $this->isOf('chart') ? "{$widget}::make()->columnSpan(1)" : "{$widget}::class";
+        $this->components->bulletList(["Add [{$placed}] to the widgets() of a dashboard, or to the headerWidgets() or the footerWidgets() of a resource or a page."]);
 
         return null;
     }
@@ -98,28 +119,38 @@ final class WidgetMakeCommand extends GeneratorCommand
     protected function buildClass($name): string
     {
         $class = class_basename($name);
-        [$parent, $signature, $lines, $imports] = match (true) {
-            $this->isOf('chart') => [ChartWidget::class, 'Context $context): Chart', $this->chart(Str::headline($class)), [Chart::class, ...($this->model === null ? [Dataset::class] : [Columns::class, Trend::class])]],
-            $this->isOf('table') => [TableWidget::class, 'Context $context, WidgetTable $table, Columns $columns): WidgetTable', 'return $table->limit(5);', [Columns::class, WidgetTable::class]],
-            $this->isOf('element') => [CustomWidget::class, 'Context $context): array', "return [\n            //\n        ];", []],
-            default => [StatsOverviewWidget::class, 'Context $context): StatsOverview', $this->stats(Str::headline($class)), [Stat::class, StatsOverview::class]],
+        [$parent, $signature, $imports] = match (true) {
+            $this->isOf('chart') => [ChartWidget::class, 'Context $context): Chart', [Chart::class, ...($this->models === [] ? [EmptyState::class] : [Columns::class, Trend::class])]],
+            $this->isOf('table') => [TableWidget::class, 'Context $context, WidgetTable $table, Columns $columns): WidgetTable', [Columns::class, SortDirection::class, WidgetTable::class]],
+            $this->isOf('element') => [CustomWidget::class, 'Context $context): array', []],
+            default => [StatsOverviewWidget::class, 'Context $context): StatsOverview', [StatsOverview::class, $this->models === [] ? EmptyState::class : Stat::class]],
         };
         $imports = [Context::class, $parent, ...$imports, ...($this->resource === null ? [] : [$this->resource::class])];
-        $subject = $this->model ?? $this->resource?->model();
-        $subject = is_string($subject) ? new $subject : $subject;
-        [$type, $uses] = $subject === null ? ['', implode("\n", array_map(fn (string $import): string => "use {$import};", $imports))] : $this->importing($subject, $imports);
+        $types = [];
+        $uses = array_map(fn (string $import): string => "use {$import};", $imports);
+        foreach ($this->models as $model) {
+            [$types[], $lines] = $this->importing($model, $imports);
+            $uses = [...$uses, ...explode("\n", $lines)];
+            $imports[] = $model::class;
+        }
+        $lines = match (true) {
+            $this->isOf('chart') => $this->chart($types[0] ?? ''),
+            $this->isOf('table') => $this->records(),
+            $this->isOf('element') => "return [\n            //\n        ];",
+            default => $this->stats($types),
+        };
         $method = fn (string $signature, string $lines): string => "    public function {$signature}\n    {\n        {$lines}\n    }";
 
         return strtr(parent::buildClass($name), [
-            '{{ imports }}' => $uses,
+            '{{ imports }}' => implode("\n", array_unique($uses)),
             '{{ parent }}' => class_basename($parent),
-            '{{ generic }}' => $this->resource === null ? '' : "/** @extends TableWidget<{$type}> */\n",
-            '{{ body }}' => strtr(implode("\n\n", array_filter([
+            '{{ generic }}' => $this->resource === null ? '' : "/** @extends TableWidget<{$types[0]}> */\n",
+            '{{ body }}' => implode("\n\n", array_filter([
                 $this->resource === null ? null : '    protected string $resource = '.class_basename($this->resource).'::class;',
-                $this->isOf('chart') ? $method('heading(Context $context): string', "return __('".Str::headline($class)."');") : null,
+                $this->isOf('chart', 'table') ? $method('heading(Context $context): string', "return __('".(new Name($class))->label()."');") : null,
                 $this->isOf('element') ? $method('component(): string', "return '{$class}';") : null,
                 $method("content({$signature}", $lines),
-            ])), ['{{ model }}' => $type]),
+            ])),
         ]);
     }
 
@@ -134,24 +165,42 @@ final class WidgetMakeCommand extends GeneratorCommand
         return array_any($kinds, fn (string $kind): bool => (bool) $this->option($kind));
     }
 
-    private function stats(string $label): string
+    /** @param list<string> $types */
+    private function stats(array $types): string
     {
-        $stat = $this->model === null
-            ? "Stat::make(__('{$label}'), 0)"
-            : "Stat::count(__('".Str::headline(Str::plural(class_basename($this->model)))."'), \$context->scope({{ model }}::query()))";
+        if ($types === []) {
+            return "return StatsOverview::make([\n            //\n        ])->emptyState(EmptyState::make(__('No data yet')));";
+        }
+        $stats = array_map(fn (Model $model, string $type): string => "\n            Stat::count(__('{$this->counted($model)}'), \$context->scope({$type}::query())),", $this->models, $types);
 
-        return "return StatsOverview::make([\n            {$stat},\n        ]);";
+        return 'return StatsOverview::make(['.implode('', $stats)."\n        ]);";
     }
 
-    private function chart(string $label): string
+    private function chart(string $type): string
     {
-        $created = $this->model?->getCreatedAtColumn();
-        if ($this->model === null || $created === null) {
-            return "return Chart::line()->labels(['Mon', 'Tue', 'Wed'])->dataset(Dataset::make(__('{$label}'), [1, 3, 2]));";
+        if ($this->models === []) {
+            return "return Chart::line()->emptyState(EmptyState::make(__('No data yet')));";
         }
 
-        return "\$days = Trend::of(\$context->scope({{ model }}::query()), (new Columns({{ model }}::class))->{$created})->last(30)->count();\n\n"
-            ."        return Chart::line()->trend(__('".Str::headline(Str::plural(class_basename($this->model)))."'), \$days);";
+        return "\$days = Trend::of(\$context->scope({$type}::query()), (new Columns({$type}::class))->{$this->newest($this->models[0])})->last(30)->count();\n\n"
+            ."        return Chart::line()->trend(__('{$this->counted($this->models[0])}'), \$days);";
+    }
+
+    private function records(): string
+    {
+        $newest = $this->newest($this->models[0]) ?? $this->models[0]->getKeyName();
+
+        return "return \$table->defaultSort(\$columns->{$newest}, SortDirection::Descending)->limit(5);";
+    }
+
+    private function newest(Model $model): ?string
+    {
+        return $model->usesTimestamps() ? $model->getCreatedAtColumn() : null;
+    }
+
+    private function counted(Model $model): string
+    {
+        return Str::ucfirst((new Name(class_basename($model)))->pluralModelLabel());
     }
 
     /** @return \Halogen\Resource<Model>|null */
