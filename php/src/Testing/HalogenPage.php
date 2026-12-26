@@ -146,7 +146,7 @@ final readonly class HalogenPage
 
     public function assertNotified(Status $status, ?string $title = null): self
     {
-        Toasts::assertHas($this->arrayOf($this->flash), $status, $title);
+        Toasts::assertHas($this->arrayOf($this->flash), $status, $title, $this->cause());
 
         return $this;
     }

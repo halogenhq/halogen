@@ -120,4 +120,6 @@ it('says which exception is behind an answer', function () {
 
     Post::retrieved(fn () => throw new RuntimeException('The archive is shut.'));
     expect(fn () => $stories->show($post)->assertFormFieldExists('title'))->toThrow(ExpectationFailedException::class, 'RuntimeException: The archive is shut.');
+    config(['app.debug' => false]);
+    expect(fn () => $stories->show($post)->assertNotified(ToastStatus::Success))->toThrow(ExpectationFailedException::class, "among [].\n\nThe last exception of the application:\n\nRuntimeException: The archive is shut.");
 });
