@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A table outside its resource's list shows the records of a store as it shows a model's: a screen's part lists the ten images of the library, whose records are files. Its rows lead to their records: an image to its edit page, which needs no address of its own, and a section, which has no page, to the list that opens its modal.",
+    "description": "A table outside its resource's list shows the records of a store as it shows a model's: a screen's part lists the images of the library, whose records are files, on a page of a size that their table offers. Its rows lead to their records: an image to its edit page, which needs no address of its own, and a section, which has no page, to the list that opens its modal.",
     "persona": "editor",
     "steps": [
         {
@@ -28,7 +28,7 @@
                         "toolName": "show-screen",
                         "input": "$any",
                         "dynamic": true,
-                        "title": "Show a screen"
+                        "title": "Hiện một màn hình"
                     },
                     {
                         "type": "tool-output-available",
@@ -103,7 +103,7 @@
                         },
                         "records": {
                             "data": "$any",
-                            "per_page": 10,
+                            "per_page": 25,
                             "$etc": true
                         },
                         "can": {
@@ -134,7 +134,7 @@
                             "$etc": true
                         },
                         "recordUrls": {
-                            "news": "/admin/forge/categories?edit=news",
+                            "news": "http://localhost/admin/forge/categories?edit=news",
                             "$etc": true
                         },
                         "$etc": true

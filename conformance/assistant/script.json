@@ -291,7 +291,7 @@
         {
             "ask": "What does the library hold?",
             "persona": "editor",
-            "roles": [],
+            "roles": ["admin", "editor"],
             "steps": [
                 {
                     "calls": [

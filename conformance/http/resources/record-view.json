@@ -38,7 +38,7 @@
                 "status": 200,
                 "json": {
                     "resource": { "slug": "comments", "$etc": true },
-                    "record": { "$title": "Comment by Thu Ha Nguyen on Rust 1.92 in practice", "$etc": true },
+                    "record": { "$title": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "$etc": true },
                     "$etc": true
                 }
             }
