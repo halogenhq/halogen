@@ -122,7 +122,7 @@ final readonly class OptionFormController
      */
     private function opened(Request $request, string $field, string $modal): array
     {
-        return $this->choices->opened($this->resource, $field, $modal, ListQuery::text($request->query('parent')));
+        return $this->choices->opened($this->resource, $field, FormChoices::operation($request), $modal, ListQuery::text($request->query('parent')));
     }
 
     private function choose(OptionSave $save, Model $record): Response

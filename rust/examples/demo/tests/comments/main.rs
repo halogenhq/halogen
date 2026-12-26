@@ -11,6 +11,7 @@ mod form;
 mod inline_status;
 mod mcp;
 mod moderation;
+mod nested_trash;
 mod queue;
 mod realtime;
 mod related_trash;

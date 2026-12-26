@@ -71,7 +71,7 @@ export type FormContext = {
     // By the entry's name.
     entryUrls: Record<string, string>;
     columns: PerSize<number>;
-    // A relationship select that ignores the record being edited leaves it out.
+    // The record that the form edits, which every request of a field names.
     recordKey?: string;
     files?: FormFiles;
     // Starts the ids of the controls: a repeater item's path, such as `members.0.`.
@@ -266,7 +266,13 @@ function Control({ component, field, context }: BuiltinFieldProps) {
     // A View page without an infolist shows each field's value as an entry would, with no control.
     if (operation === 'view' && isPresented(component)) {
         return (
-            <FieldValue component={component} value={field.value} optionLabel={optionLabel} resourceUrl={resourceUrl} />
+            <FieldValue
+                component={component}
+                value={field.value}
+                optionLabel={optionLabel}
+                resourceUrl={resourceUrl}
+                recordKey={recordKey}
+            />
         );
     }
     // A control with a read-only state shows the value as it is, and any other control disabled.
@@ -323,7 +329,15 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'ColorPicker':
             return <ColorPickerField component={component} {...props} />;
         case 'IconPicker':
-            return <IconPickerField component={component} {...props} optionsUrl={optionsUrl} path={path} />;
+            return (
+                <IconPickerField
+                    component={component}
+                    {...props}
+                    optionsUrl={optionsUrl}
+                    path={path}
+                    recordKey={recordKey}
+                />
+            );
         case 'PhoneInput':
             return <PhoneInputField component={component} {...props} />;
         case 'OneTimeCodeInput':
@@ -346,6 +360,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
                     urls={files?.urls?.[path]}
                     trackUpload={store.trackUpload}
                     resourceUrl={resourceUrl}
+                    recordKey={recordKey}
                 />
             );
         case 'MarkdownEditor':
@@ -468,7 +483,8 @@ export function HostField({
 }) {
     const panel = usePanel();
     const path = (context.fieldPath ?? '') + component.name;
-    const options = useMemo(() => fieldOptions(context.optionsUrl, path), [context.optionsUrl, path]);
+    const { optionsUrl, recordKey } = context;
+    const options = useMemo(() => fieldOptions(optionsUrl, path, recordKey), [optionsUrl, path, recordKey]);
     const target = context.files?.target;
     const track = context.store.trackUpload;
     const upload = useMemo(

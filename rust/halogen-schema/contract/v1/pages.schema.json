@@ -2577,6 +2577,16 @@
                     "description": "The values of the filters with a form that the query sets, by filter name, with the labels of\nthe records that they choose. A value that the form's rules refuse has none.\nAbsent for a table without such a filter.",
                     "type": "object"
                 },
+                "filterIndicators": {
+                    "additionalProperties": {
+                        "items": {
+                            "$ref": "./schema.schema.json#/$defs/FilterIndicator"
+                        },
+                        "type": "array"
+                    },
+                    "description": "What the custom filters that the query sets keep, by filter name, as their `indicators`\nsay: none for a filter without them, whose chip shows its label. Absent when no filter has any.",
+                    "type": "object"
+                },
                 "groups": {
                     "description": "The groups of the page's records, in order, when the query groups them.",
                     "items": {

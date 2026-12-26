@@ -828,18 +828,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// The options of the records of `related` whose keys are `values`, the values of the relationship
-    /// field `field`, among those that the field offers to `user`, or to a guest, which one `in (..)` query reads: for
-    /// each value, in order, its record's option, or none when there is no such record. Each is none when `field` isn't
-    /// a relationship field.
-    fn relationship_options_for<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        values: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
-
     /// The related records that the table's relationship filter of the relation `relation` offers,
     /// at most [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them, as the filter narrows and
     /// labels them. None by default, when the filter offers the related records by their title.
@@ -866,16 +854,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     fn relationship_column_options(&self, _column: &str) -> Option<RecordOptions> {
         None
     }
-
-    /// The options of the select on `field` whose options depend on other fields, for `parent`,
-    /// the value of the one field or a list of the fields' values in order (see
-    /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a
-    /// select.
-    fn dependent_options<'a>(
-        &'a self,
-        field: &'a str,
-        parent: Value,
-    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
     /// The options that the related value of the field `field` offers `user` for the record whose route key is
     /// `record`, or for a new record without one, as a [`CheckboxList::related`](crate::form::CheckboxList::related)

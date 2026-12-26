@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust and Go, a nested resource can keep a trash: soft deletes, the trash filter, restore and permanent delete work under its parent.'
+time: 2026-12-26T14:05:13.000000+07:00

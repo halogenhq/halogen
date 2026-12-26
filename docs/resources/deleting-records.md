@@ -132,17 +132,9 @@ An order still shows the name of a deleted customer, so your team knows who plac
 
 Relationship selects, relation managers and [columns that list several related records](../tables/relationship-columns.md) leave out deleted records. So do columns that count, check, total or average them: :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`], :rust[`TextColumn::exists` or `IconColumn::exists`]:go[`NewExistsTextColumn` or `NewExistsIconColumn`]:php[`IconColumn::exists`], :rust[`TextColumn::sum`]:go[`NewSumTextColumn`]:php[`TextColumn::sum`] and :rust[`TextColumn::avg`]:go[`NewAvgTextColumn`]:php[`TextColumn::avg`]. To get the same result in your own code, use the [scoped query](../users/authorization.md).
 
-:::rust
-A [nested resource](nested-resources.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
+A [nested resource](nested-resources.md) keeps a trash for each parent record. Its trash filter finds the deleted records of the parent you opened.:php[ If the parent itself is deleted, its nested pages answer `404` until you restore it.]
 
-:::go
-A [nested resource](nested-resources.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
-
-:::php
-If a deleted record has [nested pages](nested-resources.md), they answer `404` until you restore it. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
+A [record store](custom-data-sources.md) decides how to delete its own records.
 
 ## Available methods
 

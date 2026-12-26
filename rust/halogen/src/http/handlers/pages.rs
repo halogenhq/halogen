@@ -272,8 +272,8 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     page::authorize::<P>(&user).await?.authorize()?;
     page::authorize_submit::<P>(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
+    let operation = Registered::<P>::operation(P::mount(&user).await?.is_some(), true);
     let query = OptionsQuery::of(&request);
-    Ok(Json(
-        form_options(&panel, &user, page.form(), &access, &field, query).await?,
-    ))
+    let found = form_options(&panel, &user, page.form(), (&access, operation), &field, query).await?;
+    Ok(Json(found))
 }

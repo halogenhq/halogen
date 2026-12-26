@@ -35,7 +35,7 @@ export type FormContext = {
     // By the entry's name.
     entryUrls: Record<string, string>;
     columns: PerSize<number>;
-    // A relationship select that ignores the record being edited leaves it out.
+    // The record that the form edits, which every request of a field names.
     recordKey?: string;
     files?: FormFiles;
     // Starts the ids of the controls: a repeater item's path, such as `members.0.`.

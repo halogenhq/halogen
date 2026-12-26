@@ -85,7 +85,7 @@ final readonly class RelationManagerController
     {
         try {
             $edit = ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null;
-            $record = $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request->all(), write: $edit?->write, isWhole: true);
+            $record = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: true);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

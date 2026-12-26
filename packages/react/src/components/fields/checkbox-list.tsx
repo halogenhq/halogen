@@ -2,6 +2,7 @@ import {
     trim,
     descriptionId,
     errorId,
+    fieldUrl,
     type CheckboxList,
     type CheckboxListOptions,
     type FieldProps,
@@ -177,9 +178,8 @@ type LoadedChoices = { choices: Choices; loaded: boolean; failed: boolean };
 // the disabled ones.
 function useLoadedChoices(component: CheckboxList, optionsUrl: string, recordKey?: string): LoadedChoices | null {
     const loads = component.relationship !== undefined || component.recordOptions === true;
-    const url = loads ? `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options` : null;
-    const params = component.recordOptions && recordKey !== undefined ? { record: recordKey } : undefined;
-    const { data, error, loading } = useJson<SelectOption[] | CheckboxListOptions>(url, { params });
+    const url = loads ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null;
+    const { data, error, loading } = useJson<SelectOption[] | CheckboxListOptions>(url);
     if (url === null) return null;
     const answer = Array.isArray(data) ? { options: data } : (data ?? {});
     return {

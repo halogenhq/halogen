@@ -1,0 +1,78 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A writer clears the title of a post and saves it from the version that the editor's save overtook. The save shows the conflict alone, and the error waits for the merge: the same save from the current version shows it. A live validation from the old version shows the error too, since it saves nothing.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "title": "TypeScript 6 in practice", "version": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "persona": "editor",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6, in practice", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "headers": { "precognition": "true", "precognition-validate-only": "title" },
+                "json": { "title": "", "version": 0 }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": { "message": "$any", "errors": { "title": ["$any"] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": {},
+                "flash": { "conflict": { "version": 1, "theirs": { "title": "TypeScript 6, in practice", "$etc": true } } },
+                "props": { "record": { "id": 5, "title": "TypeScript 6, in practice", "version": 1, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "", "version": 1 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "errors": { "title": "$any" },
+                "props": { "record": { "title": "TypeScript 6, in practice", "version": 1, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -572,6 +572,7 @@ impl<U: PanelUser> AnyPanel<U> {
             record: owner,
             path,
             breadcrumbs: breadcrumbs.collect(),
+            is_managed: false,
         })
     }
 

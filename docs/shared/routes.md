@@ -163,11 +163,13 @@ A field of a form may need the server while the user types. These paths start wi
 | `GET`, `POST blocks/{block}` | Shows the form of a block in a rich text, and draws its preview. |
 | `POST blocks/{block}/preview` | Draws a block that is already in the text. |
 
+On an edit page, add the key of the record to the query, as in `fields/customer_id/options?record=42`. The panel then answers for the field that the edit page shows. Without `record`, it answers for the create page.
+
 `POST form-state` works out the whole form after a change, for fields that depend on each other.
 
 ### Related records
 
-A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, imports and exports work as they do above.
+A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, filters, imports and exports work as they do above.
 
 ### Discussions and shared editing
 
@@ -240,6 +242,8 @@ A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or
 ### A save that comes too late
 
 If someone else saved the record while the user was typing, nothing is written. `conflict.theirs` holds the current values, and `conflict.version` the current version. Show the user both, and send that version when they save again.
+
+The conflict comes first. If a value was refused too, its error comes with the next save.
 
 ## Errors
 
