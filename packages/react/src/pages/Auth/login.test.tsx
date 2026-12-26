@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { http, router, usePage } from '@inertiajs/react';
+import { http, router, usePage, type Page } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login';
@@ -55,6 +55,23 @@ describe('the login page', () => {
         const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
         expect(password.value).toBe('secret');
         expect(document.activeElement).toBe(password);
+    });
+
+    it('takes the error of wrong details away as the user types the password again', () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
+        const wrong = 'Your login details are wrong. Check them and try again.';
+        vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+            options?.onError?.({ email: wrong }, {} as Page);
+        });
+        render(<Login {...props} />);
+        fireEvent.change(screen.getByLabelText(/^Email address/), { target: { value: 'ada@example.com' } });
+        fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'wrong' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+        expect(screen.getByText(wrong)).toBeTruthy();
+
+        fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'right' } });
+        expect(screen.queryByText(wrong)).toBeNull();
     });
 
     it("offers the user's passkeys in the login field's autofill, and a ceremony of its own on the button", async () => {
