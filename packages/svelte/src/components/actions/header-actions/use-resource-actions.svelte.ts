@@ -35,14 +35,13 @@ export function useResourceActions(
     let exporting = $state.raw<ExportSelection>();
     // Each opening draws its dialog anew, so that one whose code didn't load tries again.
     let opening = $state(0);
-    const opens = () => {
+    const opens = (next: { importing?: Action; exporting?: ExportSelection }) => {
         resetFailedParts();
         opening++;
+        importing = next.importing && { action: next.importing, open: true };
+        exporting = next.exporting;
     };
-    const exportSelection = (selection: ExportSelection) => {
-        opens();
-        exporting = selection;
-    };
+    const exportSelection = (selection: ExportSelection) => opens({ exporting: selection });
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     return {
         run: (action, trigger) => {
@@ -51,8 +50,7 @@ export function useResourceActions(
                     exportSelection({ action });
                     return;
                 case 'import':
-                    opens();
-                    importing = { action, open: true };
+                    opens({ importing: action });
                     return;
                 default:
                     options().runner.run(action, actionUrl(action), trigger);

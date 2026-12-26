@@ -321,14 +321,13 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const [exporting, setExporting] = useState<ExportSelection | null>();
     // Each opening draws its dialog anew, so that one whose code didn't load tries again.
     const [opening, setOpening] = useState(0);
-    const opens = () => {
+    const opens = (next: { importing?: Action; exporting?: ExportSelection }) => {
         resetFailedParts();
         setOpening((count) => count + 1);
+        setImporting(next.importing && { action: next.importing, open: true });
+        setExporting(next.exporting);
     };
-    const exportSelection = (selection: ExportSelection) => {
-        opens();
-        setExporting(selection);
-    };
+    const exportSelection = (selection: ExportSelection) => opens({ exporting: selection });
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
@@ -336,8 +335,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                 exportSelection({ action });
                 return;
             case 'import':
-                opens();
-                setImporting({ action, open: true });
+                opens({ importing: action });
                 return;
             default:
                 runner.run(action, actionUrl(action), trigger);

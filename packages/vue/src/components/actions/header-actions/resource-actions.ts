@@ -32,14 +32,13 @@ export function useResourceActions(
     const exporting = shallowRef<ExportSelection>();
     // Each opening draws its dialog anew, so that one whose code didn't load tries again.
     const opening = shallowRef(0);
-    const opens = () => {
+    const opens = (next: { importing?: Action; exporting?: ExportSelection }) => {
         resetFailedParts();
         opening.value++;
+        importing.value = next.importing && { action: next.importing, open: true };
+        exporting.value = next.exporting;
     };
-    const exportSelection = (selection: ExportSelection) => {
-        opens();
-        exporting.value = selection;
-    };
+    const exportSelection = (selection: ExportSelection) => opens({ exporting: selection });
     const actionUrl = (action: Action) => `${base.value}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
@@ -47,8 +46,7 @@ export function useResourceActions(
                 exportSelection({ action });
                 return;
             case 'import':
-                opens();
-                importing.value = { action, open: true };
+                opens({ importing: action });
                 return;
             default:
                 toValue(runner).run(action, actionUrl(action), trigger);

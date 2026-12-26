@@ -24,6 +24,7 @@
     import {
         colorClass,
         failed,
+        resetFailedParts,
         resourceCacheTag,
         type Action,
         type FormStore,
@@ -155,6 +156,7 @@
         );
     }
 
+    // Each opening draws the modal anew, also where the last one's code didn't load, which left it open.
     let stacked = $state.raw<{ action: Action; input: FormValues; trigger: HTMLElement }>();
     let stackedOpen = $state(false);
 
@@ -163,6 +165,7 @@
         if (denial) return void toast({ status: 'danger', title: denial });
         const { fields, submitted: input } = store.getSnapshot();
         const opened = () => {
+            resetFailedParts();
             stacked = { action: footerAction, input, trigger };
             stackedOpen = true;
         };
@@ -304,18 +307,20 @@
     </Footer>
 </form>
 {#if stacked}
-    <ActionModal
-        bind:open={stackedOpen}
-        action={stacked.action}
-        url={`${url}.${encodeURIComponent(stacked.action.name)}`}
-        name={`${name}.${stacked.action.name}`}
-        {resourceUrl}
-        {slug}
-        {uploads}
-        options={{ only: options.only, key: options.key, onSuccess: succeeded }}
-        parentInput={stacked.input}
-        finalFocus={stackedFocus}
-        onInvalid={(errors) => store.setErrors(errors)}
-        onClosed={() => (stacked = undefined)}
-    />
+    {#key stacked}
+        <ActionModal
+            bind:open={stackedOpen}
+            action={stacked.action}
+            url={`${url}.${encodeURIComponent(stacked.action.name)}`}
+            name={`${name}.${stacked.action.name}`}
+            {resourceUrl}
+            {slug}
+            {uploads}
+            options={{ only: options.only, key: options.key, onSuccess: succeeded }}
+            parentInput={stacked.input}
+            finalFocus={stackedFocus}
+            onInvalid={(errors) => store.setErrors(errors)}
+            onClosed={() => (stacked = undefined)}
+        />
+    {/key}
 {/if}
