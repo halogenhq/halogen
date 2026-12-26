@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 
 	"go.laravel.com/web"
@@ -111,7 +110,7 @@ func onlyChoosing(table schema.Table) schema.Table {
 	table.Board, table.Calendar, table.Groups, table.DefaultGroup, table.Expansion = nil, nil, nil, nil, nil
 	table.Importer, table.Exporter = nil, nil
 	table.Live, table.PollingInterval, table.PollingToggle, table.Reorderable = nil, nil, nil, nil
-	table.Filters = slices.DeleteFunc(slices.Clone(table.Filters), func(filter schema.Filter) bool { return filter.Component == "TrashedFilter" })
+	table.Filters = withoutTrashedFilters(table.Filters)
 
 	return table
 }

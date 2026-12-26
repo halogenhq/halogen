@@ -43,9 +43,6 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		if r.policy.restore == nil || r.policy.forceDelete == nil {
 			problems = append(problems, errors.New("SoftDeletes needs both Restore and ForceDelete on its policy"))
 		}
-		if r.nested != nil {
-			problems = append(problems, errors.New("a nested resource cannot use SoftDeletes"))
-		}
 	}
 	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
@@ -71,6 +68,17 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		}
 	}
 	return problems
+}
+
+// A relation manager lists none of the trash, which stays on the nested resource's own list.
+func (r *resource) withoutTrashedFilter() {
+	name := r.trash.filter
+	r.trash.filter = ""
+	r.resolved.list.Filters = slices.DeleteFunc(slices.Clone(r.resolved.list.Filters), func(filter bind.Filter) bool { return filter.Name == name })
+}
+
+func withoutTrashedFilters(filters []schema.Filter) []schema.Filter {
+	return slices.DeleteFunc(slices.Clone(filters), func(filter schema.Filter) bool { return filter.Component == "TrashedFilter" })
 }
 
 func (r *resource) hasSoftDeletes() bool { return r.trash.field != nil }

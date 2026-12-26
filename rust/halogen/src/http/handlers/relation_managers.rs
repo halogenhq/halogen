@@ -548,8 +548,12 @@ pub(crate) mod bulk_actions {
     }
 }
 
-// None for a related resource nested under another, whose undo's URL would name it without its parent record.
-fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
+// The resource whose URL undoes a run of the manager: itself for one over a nested resource, which its owner binds, and
+// none for a related resource nested under another, whose URL would name no parent record.
+fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &'a dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
+    if manager.identity().parent_model().is_some() {
+        return Some(manager);
+    }
     let related = panel.resource_of(manager.identity().model())?;
     related.identity().parent_model().is_none().then_some(&**related)
 }

@@ -270,6 +270,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	declared.Table.Filters = withoutTrashedFilters(declared.Table.Filters)
 	readOnly := page == recordView
 	declared.Table.HeaderActions = []schema.ActionItem{}
 	if !readOnly {

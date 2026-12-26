@@ -82,7 +82,7 @@ You may also show the items below the order's form, without writing a second for
 
 ::include[../../php/examples/shop/docs/app/Nested/Manager/OrderResource.php#resources/relation-managers/nested-resources-relation-manager]{meta='title="app/Admin/OrderResource.php"'}
 
-The manager uses the nested resource's table, buttons and policy. Its tab shows the resource's navigation label and icon.:php[ Deleted items stay on the nested list, under its trash filter.]
+The manager uses the nested resource's table, buttons and policy. Its tab shows the resource's navigation label and icon. If the resource keeps a [trash](deleting-records.md), deleted items stay on the nested list, under its trash filter.
 
 You may load it with the page or leave it out of one page, as with [any manager](managing-relationships.md#loading-a-table-with-the-page). :rust[Use `resource_with` in place of `resource` to change these options:]:go[Call these methods on the manager:]:php[Call these methods on the manager:]
 
@@ -103,7 +103,7 @@ The nested resource's own policy decides what the user can do with an item. An i
 A nested resource depends on one parent record, so some options don't apply:
 
 - You can nest one level deep. A nested resource can't be the parent of another.
-- It can't have :rust[soft deletes, ]:go[soft deletes, ][lenses](lenses.md) or a [cluster](../panels/navigation.md).:php[ It can't have [record pages](record-pages.md) of its own either.]
+- It can't have [lenses](lenses.md) or a [cluster](../panels/navigation.md).:php[ It can't have [record pages](record-pages.md) of its own either.]
 - It can't be a [simple resource](listing-records.md#simple-resources), since its records have their own pages.
 - It needs a slug that no other resource under the same parent uses. The slug can't be a word that a record's address already uses, such as `edit` or `create`.
 

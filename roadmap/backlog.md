@@ -4,9 +4,7 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 ## Bugs
 
-| Bug | Who meets it and how |
-|---|---|
-| Rust and Go refuse `soft_deletes` on a nested resource | A host whose child model has a trash. PHP allows it |
+None.
 
 ## Features
 
