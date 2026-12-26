@@ -124,6 +124,7 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
     release();
     await expect(page.getByRole('table', { name: 'Categories', exact: true }), 'the next page lands').toBeVisible();
     await expect(skeleton).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 }), 'and its heading takes the focus').toBeFocused();
     await expect.poll(() => busyAncestors(page.locator('[data-halogen-page-header]'))).toBe(0);
 });
 
