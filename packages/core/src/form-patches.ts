@@ -2,7 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import { inLocale, resolveFields } from './expr';
 import { translatableNames } from './form-locales';
-import { initialValue, isLocked, type FormValues } from './form-values';
+import { givenValue, isLocked, type FormValues } from './form-values';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import type { Component, FieldPatch, FormStatePatch, Operation } from './contract.gen';
@@ -46,7 +46,7 @@ export function resolveForm(
 
 // `path` is a field's name, or the path of a field of a list's item, as `speakers.1.role` or a block's
 // `sections.2.data.title`, deeper for a list in the items, or of a related record's, as `customer.email`. The field
-// takes the value as it would start with it, and a path that names no field gives `undefined`.
+// takes the value as it would its default, and a path that names no field gives `undefined`.
 export function withStateValue(
     fields: FormField[],
     values: FormValues,
@@ -57,7 +57,7 @@ export function withStateValue(
     const field = fields.find((candidate) => candidate.name === name);
     if (!field) return undefined;
     if (rest.length === 0) {
-        const shown = initialValue(field, value);
+        const shown = givenValue(field, value);
         return shown === undefined ? undefined : { ...values, [name]: shown };
     }
     if (isRelatedRecord(field)) {
