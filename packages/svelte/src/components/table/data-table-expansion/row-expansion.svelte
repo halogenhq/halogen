@@ -24,7 +24,11 @@
     const answer = useJson<EntryStates>(() => `${url}/${encodeURIComponent(recordKey)}/expansion`);
 </script>
 
-<div class="px-3 py-4 whitespace-normal" {id} data-without-click="">
+<div
+    class="px-4 py-4 whitespace-normal group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1"
+    {id}
+    data-without-click=""
+>
     {#if answer.data}
         <InfolistRenderer {infolist} record={answer.data.values} entryUrls={answer.data.urls} />
     {:else if answer.error !== undefined}
