@@ -53,13 +53,13 @@ pub(crate) enum Target {
 
 /// A type of the application, and the module that exports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Named {
-    name: String,
-    module: String,
+pub(super) struct Named {
+    pub(super) name: String,
+    pub(super) module: String,
 }
 
 impl Named {
-    fn new(krate: &Crate, name: &str, otherwise: &str) -> Self {
+    pub(super) fn new(krate: &Crate, name: &str, otherwise: &str) -> Self {
         let module = krate.find(name).map_or(otherwise, |declared| declared.module.as_str());
         Self {
             name: name.to_owned(),

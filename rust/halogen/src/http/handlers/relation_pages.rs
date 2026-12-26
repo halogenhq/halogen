@@ -6,7 +6,6 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_page;
 use super::resources::{self, list_answer, schema_prop};
-use crate::form::Operation;
 use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::http::partial;
 use crate::http::precognition::{self, Precognition};
@@ -18,7 +17,7 @@ use crate::page::{
 use crate::panel::AnyPanel;
 use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
-use crate::render_hook::{self, HookPage};
+use crate::render_hook;
 use crate::resource::decisions::reading_erased;
 use crate::resource::{Write, WriteKind};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
@@ -177,7 +176,7 @@ async fn relation_page<U: PanelUser>(
             &table_user,
             &*bound,
             &scoped_query(&query_string, name),
-            Operation::Edit,
+            false,
         )
         .await
     });
@@ -223,10 +222,5 @@ async fn owner<U: PanelUser>(
 }
 
 fn enter_record_page<U>(component: PageComponent, resource: &dyn Resource<U>, record: &ErasedRecord<'_>) {
-    let slug = resource.identity().slug();
-    let page = match resource.identity().record_key(record) {
-        Ok(key) => HookPage::record(slug, key),
-        Err(_) => HookPage::resource(slug),
-    };
-    render_hook::enter(component, page);
+    render_hook::enter_resource(component, resource, resource.identity().record_key(record).ok());
 }

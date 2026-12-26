@@ -3,7 +3,7 @@ import type { ActivityEntry } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ActivityChanges } from '@/components/activity-timeline';
+import { ActivityChanges } from '@/components/activity/activity-changes';
 import { RestoreDialog } from '@/components/activity/restore-dialog';
 
 afterEach(() => {

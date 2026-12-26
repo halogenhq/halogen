@@ -276,7 +276,7 @@ it('streams a file of a disk that is not local, without a file of its own', func
     expect(get($url)->assertOk()->assertHeader('Content-Type', 'image/png')->streamedContent())->toBe(png());
 
     Session::regenerateToken();
-    Pest\Laravel\patchJson("/archive/papers/{$paper->id}", ['cover' => token(sent(png()))])->assertRedirect();
+    Pest\Laravel\patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => token(sent(png()))])->assertRedirect();
     Storage::disk('local')->assertMissing($path);
 });
 

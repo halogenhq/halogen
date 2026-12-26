@@ -168,11 +168,16 @@ export function FormRenderer({
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+        <div
+            ref={root}
+            data-halogen-form=""
+            data-operation={context.operation}
+            className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2"
+        >
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
-        <GridLayout ref={root} columns={context.columns} data-halogen-form="">
+        <GridLayout ref={root} columns={context.columns} data-halogen-form="" data-operation={context.operation}>
             {fillsPage ? (
                 <Cards components={components} context={context} />
             ) : (
@@ -183,7 +188,7 @@ export function FormRenderer({
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
         <div className="flex flex-col gap-3 sm:gap-5">
-            <Suspense fallback={<Skeleton className="h-8 w-48" />}>
+            <Suspense fallback={<Skeleton className="h-7 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}

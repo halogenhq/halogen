@@ -8,7 +8,7 @@ use App\Enums\Visibility;
 use App\Events\CommentPosted;
 use App\Models\Comment;
 use App\Models\Post;
-use App\Models\PublicationSettings;
+use App\Settings\PublicationSettings;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 
@@ -79,10 +79,10 @@ it('finds no post under a key that is no number', function () {
 
 it("carries the publisher's JSON-LD, which no value breaks out of", function () {
     published();
-    $settings = PublicationSettings::current();
-    $settings->forceFill(['structured_data' => null])->save();
+    $settings = app(PublicationSettings::class);
+    $settings->fill(['structured_data' => null])->save();
     get('/read/forge/async-rust-in-production')->assertDontSee('application/ld+json', false);
-    $settings->forceFill(['structured_data' => '{"@type":"NewsMediaOrganization","name":"The Forge</script><script>alert(1)</script>"}'])->save();
+    $settings->fill(['structured_data' => '{"@type":"NewsMediaOrganization","name":"The Forge</script><script>alert(1)</script>"}'])->save();
     get('/read/forge/async-rust-in-production')
         ->assertSee('<script type="application/ld+json">{"@type":"NewsMediaOrganization","name":"The Forge\u003C/script\u003E\u003Cscript\u003Ealert(1)\u003C/script\u003E"}</script>', false)
         ->assertDontSee('<script>alert(1)', false);

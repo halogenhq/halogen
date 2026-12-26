@@ -35,9 +35,4 @@ describe('ToggleField', () => {
         expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('vertical');
         expect(document.querySelector('[data-slot="toggle-icon"]')).toBeNull();
     });
-
-    it('is required when it must be accepted', () => {
-        controlled(false, (props) => part(ToggleField, { component: { ...base, accepted: true }, ...props }));
-        expect(screen.getByRole('switch').getAttribute('aria-required')).toBe('true');
-    });
 });

@@ -9,6 +9,10 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
+                "php": {
+                    "replace": { "/props/records/data/0/job": "App\\Jobs\\SendIssueEmail" },
+                    "note": "Laravel queues a job by its class in PHP, and by a declared name in the others."
+                },
                 "props": {
                     "records": {
                         "total": 1,
@@ -42,6 +46,10 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
+                "php": {
+                    "replace": { "/status": 404, "/component": "Halogen/Error", "/props": { "error": { "status": 404, "$etc": true }, "$etc": true } },
+                    "note": "Laravel has no durable workflows in PHP, so the plugin has no page for their runs."
+                },
                 "props": {
                     "records": {
                         "total": 1,

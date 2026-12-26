@@ -37,16 +37,23 @@ func (large) Content(context.Context, *widgets.Context[models.User, struct{}]) (
 	return samples.LargeOrders(), nil
 }
 
+// last shows five orders without a search.
+type last struct{}
+
+func (last) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.Order], error) {
+	return samples.Last(), nil
+}
+
 // serve returns a client of Shop whose panel has a packing dashboard, at
-// /admin/packing, of the orders to pack, the latest orders and the large
-// ones.
+// /admin/packing, of the orders to pack, the latest orders, the large ones
+// and the last ones.
 func serve(t *testing.T) *laraveltest.Client {
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		packing := halogen.For[models.User]().NewDashboard[struct{}]("packing").
 			Title("Packing").
-			Widgets(widgets.New(samples.OrdersToPack{}), widgets.New(latest{}), widgets.New(large{}))
+			Widgets(widgets.New(samples.OrdersToPack{}), widgets.New(latest{}), widgets.New(large{}), widgets.New(last{}))
 		options.Packages = []laravel.Package{admin.Panel().Dashboards(packing)}
 	}))
 }
@@ -136,6 +143,25 @@ func TestTheLargeOrdersAreOfFiveHundredDollarsOrMore(t *testing.T) {
 		}
 		if total.Cmp(numeric.FromInt(500)) < 0 {
 			t.Errorf("a large order totals %s", total)
+		}
+	}
+}
+
+func TestTheLastOrdersIgnoreASearch(t *testing.T) {
+	client := serve(t)
+	staff := client.Create(factories.User.State(factories.Staff))
+
+	orders := halogentest.TableWidgetData[last](t, client.ActingAs(&staff).Get("/admin/packing?last%5Bsearch%5D=nothing"))
+
+	if orders.Records.Simple == nil || len(orders.Records.Simple.Data) != 5 || orders.Query.Search != nil {
+		t.Errorf("the last orders are searched: %+v, %+v", orders.Records, orders.Query)
+	}
+	if table := orders.Resource.Table; table.Searchable != nil || table.SearchLabels != nil {
+		t.Errorf("the last orders offer a search over %v", table.SearchLabels)
+	}
+	for _, column := range orders.Resource.Table.Columns {
+		if string(column.Props["searchable"]) != "false" || column.Props["searchableIndividually"] != nil {
+			t.Errorf("a column of the last orders is searched: %v", column.Props)
 		}
 	}
 }

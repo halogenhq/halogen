@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Rust, `make:halogen-widget` takes `--panel`, as the other generators do, and writes the widget for that panel.'
+time: 2026-12-26T21:54:00.000000+07:00

@@ -174,7 +174,7 @@ func (p *panel) listRoutes(route *routing.Router, pages *resourcePages) {
 	route.Patch("/{record}/columns/{column}", handle((*resourcePages).updateColumn)).Name("columns.update")
 	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
 	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
-	exports := pages.transferHandler(false)
+	exports := pages.transferHandler(false, bind.BuiltinExport)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
 		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), exports((*resource).storeExport))).Name("store")
 		route.Get("/exports/streams/{token}", exports((*resource).streamExport)).Name("stream")
@@ -276,6 +276,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
 		part.Get("/actions/{action}/fields/{field}/table", handle((*resourcePages).relationLinkTable)).Name("links.table")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
+		part.Get("/filters/{filter}/options", handle((*resourcePages).relationFilterOptions)).Name("filters.options")
 		part.Get("/filters/{filter}/fields/{field}/options", handle((*resourcePages).relationFilterFieldOptions)).Name("filters.fields.options")
 		part.Get("/fields/{field}/table", handle((*resourcePages).relationFieldTable)).Name("fields.table")
 		p.relationTransferRoutes(route, pages)

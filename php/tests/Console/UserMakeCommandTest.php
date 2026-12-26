@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use Halogen\Panel;
 use Halogen\PanelProvider;
+use Halogen\Panels;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\MigratedTables;
@@ -45,6 +46,7 @@ it('asks for the user, with the password hidden, and for the columns that a pane
         ->expectsConfirmation('Is the user admin?', 'yes')
         ->doesntExpectOutputToContain('history')
         ->expectsOutputToContain('User [ada@example.com] created.')
+        ->expectsOutputToContain('Log in at http://localhost:8000/admin')
         ->assertSuccessful();
 
     $user = User::query()->sole();
@@ -54,11 +56,12 @@ it('asks for the user, with the password hidden, and for the columns that a pane
 });
 
 it('takes the user from its options, and says where the password stays', function () {
+    config(['app.url' => 'https://ann:secret@example.com/shop?theme=dark']);
     openPanelTo(fn (User $user): bool => $user->getAttribute('role') === Role::ChiefEditor);
 
     ScratchTestCase::command('make:halogen-user', [
         '--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--set' => ['role=chief-editor', 'is_admin=false'], '--verified' => true, '--no-interaction' => true,
-    ])->expectsOutputToContain('Your shell keeps --password in its history')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
+    ])->expectsOutputToContain('Your shell keeps --password in its history')->expectsOutputToContain('Log in at https://example.com/shop/admin')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
 
     expect(User::query()->sole()->getAttribute('email_verified_at'))->not->toBeNull();
 });
@@ -80,7 +83,7 @@ it('creates no user whom no panel lets in, unless forced', function () {
 
     ScratchTestCase::command('make:halogen-user', $options)->expectsOutputToContain('No panel lets this user in')->assertFailed();
     expect(User::query()->count())->toBe(0);
-    ScratchTestCase::command('make:halogen-user', [...$options, '--force' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-user', [...$options, '--force' => true])->doesntExpectOutputToContain('Log in at')->assertSuccessful();
     expect(User::query()->count())->toBe(1);
 });
 
@@ -99,6 +102,24 @@ it('refuses what the application\'s rules refuse', function (string $option, mix
     ['--set', ['rank=1'], '--set takes a column'],
     ['--set', ['password=plain'], '--set takes a column'],
 ]);
+
+it('names the first panel that lets the user in', function () {
+    openPanelTo(fn (): bool => false);
+    Gate::define('open-desk', fn (): bool => true);
+    app(Panels::class)->add(Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->definition());
+
+    ScratchTestCase::command('make:halogen-user', ['--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--no-interaction' => true])
+        ->expectsOutputToContain('Log in at http://localhost:8000/desk')
+        ->assertSuccessful();
+});
+
+it('says what to run before it asks anything, where the users have no table', function () {
+    MigratedTables::$paths = [];
+    Schema::rename('users', 'former_users');
+    openPanelTo(fn (): bool => true);
+
+    ScratchTestCase::command('make:halogen-user')->expectsOutputToContain('The database has no [users] table. Run [php artisan migrate] first.')->assertFailed();
+});
 
 it('needs a panel', function () {
     ScratchTestCase::command('make:halogen-user')->expectsOutputToContain('halogen:install')->assertFailed();

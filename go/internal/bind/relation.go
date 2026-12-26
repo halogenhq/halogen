@@ -190,18 +190,18 @@ func RelationNamed(model reflect.Type, name string) (Relation, error) {
 func (r Relation) MorphType(owner reflect.Type) TypeColumn {
 	switch r.Kind {
 	case "morph_one", "morph_many", "morph_to_many":
-		return TypeColumn{Column: r.Morph + "_type", Name: morphName(owner)}
+		return TypeColumn{Column: r.Morph + "_type", Name: MorphName(owner)}
 	case "morphed_by_many":
-		return TypeColumn{Column: r.Morph + "_type", Name: morphName(r.Related)}
+		return TypeColumn{Column: r.Morph + "_type", Name: MorphName(r.Related)}
 	}
 
 	return TypeColumn{}
 }
 
-// morphName is what a polymorphic relationship's type column holds for a
+// MorphName is what a polymorphic relationship's type column holds for a
 // record of the model t, as Laravel Go's model.MorphName gives it: its
 // MorphName method's name, or its type's name in snake case.
-func morphName(t reflect.Type) string {
+func MorphName(t reflect.Type) string {
 	if named, ok := reflect.New(t).Interface().(interface{ MorphName() string }); ok {
 		return named.MorphName()
 	}
@@ -235,11 +235,11 @@ func (p *Probe) Count(relation Relation) (Field, error) {
 
 // Aggregate returns the attribute that holds fn, an aggregate of the
 // records that relation relates to each record, of the related model's
-// column, which Laravel Go's WithExists, WithSum and WithAvg load into
-// the model's field tagged model:"fn=relation.column", or model:"exists=
-// relation" for exists. Its name is the relationship's, then fn, then the
-// column: author_exists, comments_sum_votes. It fails when the model has no
-// such field, naming the field to add.
+// column, which Laravel Go's WithExists, WithSum, WithAvg, WithMax and
+// WithMin load into the model's field tagged model:"fn=relation.column", or
+// model:"exists=relation" for exists. Its name is the relationship's, then
+// fn, then the column: author_exists, comments_sum_votes. It fails when the
+// model has no such field, naming the field to add.
 func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
 	model := p.value.Elem().Type()
 	tag, name := fn+"="+relation.Name, relation.Name+"_"+fn
@@ -257,9 +257,12 @@ func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
 		return Field{Column: name, Index: field.Index, Type: field.Type}, nil
 	}
 	kind := map[string]string{"exists": "*bool", "sum": "*int64", "avg": "*float64"}[fn]
-	if fn == "sum" {
-		if summed, err := ColumnOf(relation.Related, column); err == nil {
-			kind = "*" + sumType(ValueType(summed.Type))
+	if of, err := ColumnOf(relation.Related, column); err == nil {
+		switch fn {
+		case "sum":
+			kind = "*" + sumType(ValueType(of.Type))
+		case "max", "min":
+			kind = "*" + ValueType(of.Type).String()
 		}
 	}
 

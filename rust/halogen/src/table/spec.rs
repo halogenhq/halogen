@@ -50,6 +50,11 @@ pub trait ColumnSpec: Send + Sync + 'static {
         None
     }
 
+    /// The currency of `record`'s own amount, for a text column with `money_with`.
+    fn currency_of(&self, _record: &ErasedRecord<'_>) -> Option<String> {
+        None
+    }
+
     /// The value that fills the bar of `record`'s cell, for a column whose maximum is the record's own,
     /// unless `is_withheld` keeps the column that holds it from the user.
     fn max_value(&self, _record: &ErasedRecord<'_>, _is_withheld: &dyn Fn(&str) -> bool) -> Option<Value> {

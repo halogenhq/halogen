@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Declarations;
+use Halogen\Doctor\Checkup;
+use Halogen\Doctor\Finding;
 use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AiGrantRefused;
@@ -26,6 +28,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -80,7 +83,9 @@ describe('the policy of the pages', function () {
             ->contentSecurityPolicy(Directive::StyleSrc, ['https://maps.example.com'])
             ->contentSecurityPolicy(Directive::FrameSrc, ['https://player.example.com']));
 
-        $policy = explode('; ', (string) get('/vault/login')->headers->get('Content-Security-Policy'));
+        // The tab's icon of a panel that sets none is a `data:` image.
+        $page = get('/vault/login')->assertSee('<link rel="icon" href="data:image/svg+xml;base64,', false);
+        $policy = explode('; ', (string) $page->headers->get('Content-Security-Policy'));
 
         expect($policy)->toContain("img-src 'self' data: blob: https://a.example.com https://b.example.com")
             ->toContain("frame-src 'self' https://player.example.com")
@@ -111,6 +116,54 @@ describe('the policy of the pages', function () {
 
         expect(fn () => Panel::make('vault')->contentSecurityPolicyReportTo('https://a.example.com; script-src *'))->toThrow(InvalidArgumentException::class);
     });
+
+    it("leaves out Laravel's page of an error, whose style and script have no nonce, only where that page shows", function () {
+        app()->instance('fail', new class
+        {
+            public function handle(): never
+            {
+                throw new RuntimeException('The request ends here.');
+            }
+        });
+        vault(fn (Panel $panel) => $panel->middleware(['fail']));
+        $sent = fn (string $path): ?string => get($path)->headers->get('Content-Security-Policy');
+
+        expect($sent('/vault/login'))->toStartWith("default-src 'self'; script-src 'nonce-");
+        config(['app.debug' => true]);
+        get('/vault/login')->assertServerError()->assertHeaderMissing('Content-Security-Policy')->assertSee('The request ends here.');
+        expect($sent('/archive/login'))->toStartWith("default-src 'self'; script-src 'nonce-");
+    });
+
+    it("only reports in the local environment under debug, where Inertia shows Laravel's page of an error in a frame of the page", function (string $environment, bool $debugs, string $header) {
+        app()->instance('env', $environment);
+        config(['app.debug' => $debugs]);
+
+        $headers = get('/archive/login')->assertOk()->headers;
+
+        expect(array_values(array_filter(['Content-Security-Policy', 'Content-Security-Policy-Report-Only'], $headers->has(...))))->toBe([$header]);
+    })->with([
+        ['local', true, 'Content-Security-Policy-Report-Only'],
+        ['local', false, 'Content-Security-Policy'],
+        ['production', true, 'Content-Security-Policy'],
+        ['production', false, 'Content-Security-Policy'],
+    ]);
+
+    it('loads the client of a running Vite dev server under debug, which reloads the page', function (bool $debugs, string $url, string $socket) {
+        $hot = tempnam(sys_get_temp_dir(), 'hot');
+        file_put_contents($hot, $url);
+        Vite::useHotFile($hot);
+        config(['app.debug' => $debugs]);
+
+        $page = get('/archive/login')->assertOk();
+
+        expect(str_contains((string) $page->getContent(), "src=\"{$url}/@vite/client\""))->toBe($debugs)
+            ->and($page->headers->get('Content-Security-Policy'))->toContain($socket);
+        unlink($hot);
+    })->with([
+        [true, 'http://[::1]:5173', "connect-src 'self' ws:;"],
+        [true, 'https://forge.test:5173', "connect-src 'self' wss:;"],
+        [false, 'http://[::1]:5173', "connect-src 'self';"],
+    ]);
 
     it('takes no report where a service does', function () {
         vault(fn (Panel $panel) => $panel->contentSecurityPolicyReportToPanel()->contentSecurityPolicyReportTo('https://reports.example.com/csp'));
@@ -252,6 +305,14 @@ it('encrypts the history of the browser, unless the panel says otherwise', funct
     $encrypts = fn (string $panel): mixed => getJson("/{$panel}/login", ['X-Inertia' => 'true', 'X-Inertia-Version' => version($panel)])->json('encryptHistory');
 
     expect($encrypts('archive'))->toBeTrue()->and($encrypts('vault'))->not->toBeTrue();
+});
+
+it('tells the doctor of a history that is readable after a logout', function () {
+    vault(fn (Panel $panel) => $panel->withoutHistoryEncryption());
+    $findings = array_column(app(Checkup::class)->reports()['panels'], 'findings', 'id');
+    $told = fn (string $panel): bool => array_any($findings[$panel], fn (Finding $finding): bool => str_contains($finding->text, 'withoutHistoryEncryption()'));
+
+    expect($told('vault'))->toBeTrue()->and($told('archive'))->toBeFalse();
 });
 
 it('logs who came and who was refused, and never a password', function () {

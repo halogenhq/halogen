@@ -7,6 +7,7 @@ namespace Halogen\Table;
 use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\BulkAction;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\DeleteAction;
@@ -645,6 +646,17 @@ final class Table
         return $table;
     }
 
+    /** @internal The table without the built-in actions that write, as a relation manager has it on its owner's View page. */
+    public function withoutBuiltinWrites(): self
+    {
+        $table = clone $this;
+        $table->recordActions = ActionGroup::filter($this->recordActions, BuiltinAction::isOnReadOnly(...));
+        $table->toolbarActions = ActionGroup::filter($this->toolbarActions, BuiltinAction::isOnReadOnly(...));
+        $table->hasOwnRecordActions = $table->hasOwnToolbarActions = true;
+
+        return $table;
+    }
+
     /** @internal The table with nothing that runs, that is kept for a user, or that offers the records of a relation. */
     public function forGuests(): self
     {
@@ -970,7 +982,7 @@ final class Table
     /** Leaves the rows without a link. Their actions still lead to the record's pages. */
     public function withoutRecordUrl(): self
     {
-        $this->recordUrl = fn (): null => null;
+        $this->recordUrl = static fn (): null => null;
 
         return $this;
     }

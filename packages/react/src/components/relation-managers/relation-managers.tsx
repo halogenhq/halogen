@@ -34,7 +34,6 @@ type Props = {
     resource: Resource;
     record: ResourceRecord;
     // As on the View page.
-    readOnly?: boolean;
     // The record's own form or infolist, as the first tab.
     content?: { label: string; children: ReactNode };
 };
@@ -42,7 +41,7 @@ type Props = {
 // A manager's table loads when it first shows, and one in a tab that the user opens at once, wherever the page is
 // scrolled: a short tab that replaces a long one at the bottom of the page shortens it, which can leave the tab's panel
 // below the fold.
-export function RelationManagers({ tabs, resource, record, readOnly = false, content }: Props) {
+export function RelationManagers({ tabs, resource, record, content }: Props) {
     const t = useTranslator();
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
     const keys = [...(content ? [CONTENT] : []), ...tabs.map((tab) => tab.name)];
@@ -63,7 +62,6 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
             wait={wait}
             resource={resource}
             record={record}
-            readOnly={readOnly}
         />
     );
 
@@ -136,10 +134,9 @@ type SectionProps = {
     wait: boolean;
     resource: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
 };
 
-function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
+function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record }: SectionProps) {
     const id = useId();
     const title = heading && (
         <h2 id={id} className="flex min-w-0 items-center gap-2 text-base font-semibold">
@@ -152,13 +149,7 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
     const table = (
         <WhenShown prop={managerProp(tab.name)} eager={eager && !wait} wait={wait} fallback={loading}>
             <Suspense fallback={loading}>
-                <RelationManagerTable
-                    name={tab.name}
-                    owner={resource}
-                    record={record}
-                    readOnly={readOnly}
-                    heading={title || undefined}
-                />
+                <RelationManagerTable name={tab.name} owner={resource} record={record} heading={title || undefined} />
             </Suspense>
         </WhenShown>
     );

@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use super::features::{Feature, IMPORTED_ROWS, Migration, UserKey, WORKFLOWS};
 use super::user::{unset_columns, user_command};
 use super::{
-    CONSOLE, DASHBOARD, MANIFEST, MIGRATIONS, MODELS, PANEL, PANEL_TEST, POLICIES, POLICY, RESOURCES, SKILL,
-    SKILL_SOURCE, USER_COMMAND, USER_MODEL,
+    CONSOLE, MIGRATIONS, MODELS, PANEL, PANEL_TEST, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE, USER_COMMAND,
+    USER_MODEL,
 };
 use crate::console::edit;
 use crate::console::model::{Crate, Model};
@@ -17,27 +17,11 @@ use crate::console::project::{Edit, Note, Project};
 use crate::renderer::PanelRenderer;
 
 impl Project<'_> {
-    /// Enables halogen's `contract-checks` in the application's dev-dependencies, so that its feature
-    /// tests validate every page, flash and JSON response against Halogen's contract.
-    pub(super) fn contract_checks(&self, notes: &mut Vec<Note>) -> Result<(), String> {
-        let manifest = self.read(MANIFEST).unwrap_or_default();
-        if manifest.contains("contract-checks") {
-            return Ok(());
-        }
-        match dev_dependency_with_contract_checks(&manifest) {
-            Some(edited) => {
-                self.write(MANIFEST, &edited)?;
-                notes.push(Note::Done(format!(
-                    "Enabled halogen's `contract-checks` in the dev-dependencies of {MANIFEST}, so that the feature \
-                     tests check every page against Halogen's contract."
-                )));
-            }
-            None => notes.push(Note::Snippet(
-                "Check every page of the feature tests against Halogen's contract".to_owned(),
-                "cargo add --dev halogen --features contract-checks".to_owned(),
-            )),
-        }
-        Ok(())
+    /// Whether `User` keeps when its email address was verified, which the panel's policy asks for.
+    pub(super) fn has_verified_users(&self) -> bool {
+        self.read(USER_MODEL)
+            .and_then(|source| Model::parse(&source, "User"))
+            .is_ok_and(|user| user.fields.iter().any(|field| field.name == "email_verified_at"))
     }
 
     /// Writes `src/policies/admin.rs`, which lets in users whose email address is verified when
@@ -64,8 +48,7 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module and
-    /// a dashboard without widgets, which `make:halogen-widget` adds to.
+    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module.
     pub(super) fn panel(&self, renderer: &PanelRenderer, notes: &mut Vec<Note>) -> Result<(), String> {
         let panel = self.render("panel.admin.rs.stub", &[("renderer", renderer.path)]);
         if !self.exists(PANEL) {
@@ -73,10 +56,6 @@ impl Project<'_> {
             notes.push(Note::Done(format!("Created the panel in {PANEL}.")));
         } else if !self.read(PANEL)?.contains("fn panel(") {
             notes.push(Note::Snippet(format!("Add the panel to {PANEL}"), panel));
-        }
-        if !self.exists(DASHBOARD) {
-            self.write(DASHBOARD, &self.render("dashboard.rs.stub", &[]))?;
-            notes.push(Note::Done(format!("Created the dashboard in {DASHBOARD}.")));
         }
         if !self.exists(RESOURCES) {
             self.write(RESOURCES, "")?;
@@ -245,69 +224,4 @@ impl Project<'_> {
         )));
         Ok(())
     }
-}
-
-/// `manifest` with halogen in its `[dev-dependencies]`, from the same source as in its
-/// `[dependencies]` and with the `contract-checks` feature. None when its halogen isn't one line that
-/// this reads (a version, or an inline table without features, with no comment or trailing comma), or
-/// when its dev-dependencies already name halogen, whose declaration `cargo add --dev` merges the
-/// feature into instead.
-pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<String> {
-    let mut table = "";
-    let mut spec = None;
-    let mut dev_table_end = None;
-    let mut end = 0;
-    for raw in manifest.split_inclusive('\n') {
-        end += raw.len();
-        let line = raw.trim();
-        if line.starts_with('[') {
-            table = line.split('#').next().unwrap_or_default().trim();
-            match table {
-                "[dev-dependencies]" => dev_table_end = Some(end),
-                "[dev-dependencies.halogen]" => return None,
-                _ => {}
-            }
-        } else if let Some((name, value)) = line.split_once('=')
-            && let name = name.trim()
-            && (name == "halogen" || name.starts_with("halogen."))
-        {
-            match table {
-                "[dependencies]" if name == "halogen" => spec = Some(value.trim()),
-                "[dev-dependencies]" => return None,
-                _ => {}
-            }
-        }
-    }
-    let spec = spec?;
-    // Anything past a plain line, such as a comment, a trailing comma or a nested table, goes to `cargo add`.
-    if spec.contains('#') {
-        return None;
-    }
-    let dev = match spec.strip_prefix('{').and_then(|spec| spec.strip_suffix('}')) {
-        Some(table) if table.contains(['{', '}', '[']) || table.contains("features") => return None,
-        Some(table) if table.trim().is_empty() || table.trim().ends_with(',') => return None,
-        Some(table) => format!("{{ {}, features = [\"contract-checks\"] }}", table.trim()),
-        None if spec.len() > 1 && spec.starts_with('"') && spec.ends_with('"') && spec.matches('"').count() == 2 => {
-            format!("{{ version = {spec}, features = [\"contract-checks\"] }}")
-        }
-        None => return None,
-    };
-    let line = format!("halogen = {dev}\n");
-    let mut edited = String::with_capacity(manifest.len() + line.len() + 20);
-    match dev_table_end {
-        Some(after) => {
-            edited.push_str(&manifest[..after]);
-            if !edited.ends_with('\n') {
-                edited.push('\n');
-            }
-            edited.push_str(&line);
-            edited.push_str(&manifest[after..]);
-        }
-        None => {
-            edited.push_str(manifest.trim_end());
-            edited.push_str("\n\n[dev-dependencies]\n");
-            edited.push_str(&line);
-        }
-    }
-    Some(edited)
 }

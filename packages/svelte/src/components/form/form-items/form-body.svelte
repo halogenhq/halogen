@@ -23,7 +23,7 @@
     <div class="flex flex-col gap-3 sm:gap-5">
         <Suspense>
             <LocaleSwitcher {store} inAddress={props.fillsPage} />
-            {#snippet fallback()}<Skeleton class="h-8 w-48" />{/snippet}
+            {#snippet fallback()}<Skeleton class="h-7 w-48" />{/snippet}
         </Suspense>
         <FormFields {...props} />
     </div>

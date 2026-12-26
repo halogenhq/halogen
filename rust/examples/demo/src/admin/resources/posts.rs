@@ -62,6 +62,46 @@ pub struct ReadingTime {
     pub max: Option<i32>,
 }
 
+/// The "Reading time" filter, which a writer's posts have too.
+pub(crate) fn reading_time_filter() -> QueryFilter<Post, ReadingTime> {
+    QueryFilter::new("reading_time")
+        .label("Reading time")
+        // Two narrow number fields fit side by side at every width, a filter's column included.
+        .schema(|form: Form<ReadingTime>| {
+            form.columns(Responsive::new(2)).components((
+                TextInput::new(ReadingTime::min)
+                    .label("From")
+                    .integer()
+                    .min_value(1)
+                    .suffix("min")
+                    .column_span(1),
+                TextInput::new(ReadingTime::max)
+                    .label("To")
+                    .integer()
+                    .min_value(1)
+                    .suffix("min")
+                    .column_span(1),
+            ))
+        })
+        .query_with(|query: Builder<Post>, _user: &User, input: &ReadingTime| {
+            query
+                .when_some(input.min, |query, min| query.filter(Post::reading_time.ge(min)))
+                .when_some(input.max, |query, max| query.filter(Post::reading_time.le(max)))
+        })
+        .indicators_with(|input: &ReadingTime| {
+            let mut chips = Vec::new();
+            if let Some(min) = input.min {
+                let reads = lang::get!("Reads in :minutes min or more", minutes = min);
+                chips.push(Indicator::new(reads).removing(ReadingTime::min));
+            }
+            if let Some(max) = input.max {
+                let reads = lang::get!("Reads in :minutes min or less", minutes = max);
+                chips.push(Indicator::new(reads).removing(ReadingTime::max));
+            }
+            chips
+        })
+}
+
 /// The "Waiting for review" filter's form: whose review the posts wait for and for how long, by which the
 /// desk finds what to remind a reviewer of or to hand to another.
 #[derive(halogen::Input, Serialize, Deserialize)]
@@ -392,6 +432,8 @@ impl halogen::ResourceHooks for PostResource {
                             Radio::new(Post::visibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
+                                .cards()
+                                .enum_icons()
                                 .default(Visibility::Public),
                             Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
@@ -521,6 +563,11 @@ impl halogen::ResourceHooks for PostResource {
                     TextEntry::computed("word_count", word_count)
                         .label("Words")
                         .tooltip("Counted from the content"),
+                    // Whether readers still talk about it, which the Comments section doesn't single out.
+                    TextEntry::max(Post::comments, Comment::created_at)
+                        .label("Last comment")
+                        .since()
+                        .placeholder("No comments yet"),
                     TextEntry::new(Post::created_at).label("Created").since(),
                     TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 )),
@@ -686,42 +733,7 @@ impl halogen::ResourceHooks for PostResource {
                         }
                     },
                 ),
-                QueryFilter::new("reading_time")
-                    .label("Reading time")
-                    // Two narrow number fields fit side by side at every width, a filter's column included.
-                    .schema(|form: Form<ReadingTime>| {
-                        form.columns(Responsive::new(2)).components((
-                            TextInput::new(ReadingTime::min)
-                                .label("From")
-                                .integer()
-                                .min_value(1)
-                                .suffix("min")
-                                .column_span(1),
-                            TextInput::new(ReadingTime::max)
-                                .label("To")
-                                .integer()
-                                .min_value(1)
-                                .suffix("min")
-                                .column_span(1),
-                        ))
-                    })
-                    .query_with(|query: Builder<Post>, _user: &User, input: &ReadingTime| {
-                        query
-                            .when_some(input.min, |query, min| query.filter(Post::reading_time.ge(min)))
-                            .when_some(input.max, |query, max| query.filter(Post::reading_time.le(max)))
-                    })
-                    .indicators_with(|input: &ReadingTime| {
-                        let mut chips = Vec::new();
-                        if let Some(min) = input.min {
-                            let reads = lang::get!("Reads in :minutes min or more", minutes = min);
-                            chips.push(Indicator::new(reads).removing(ReadingTime::min));
-                        }
-                        if let Some(max) = input.max {
-                            let reads = lang::get!("Reads in :minutes min or less", minutes = max);
-                            chips.push(Indicator::new(reads).removing(ReadingTime::max));
-                        }
-                        chips
-                    }),
+                reading_time_filter(),
                 QueryFilter::new("review")
                     .label("Waiting for review")
                     // Only verified staff review, found by name or email, as the post's form offers them. Moderators

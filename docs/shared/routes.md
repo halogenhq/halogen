@@ -60,7 +60,8 @@ A panel only has the endpoints of the features that it turns on:
 | `GET reset-password/{token}`, `POST reset-password` | Sets another password with the link. |
 | `GET`, `POST verify-email` | Asks the user to verify their address, and sends the link again. |
 | `GET verify-email/verify` | Verifies the address, from the link in the email. |
-| `GET`, `POST confirm-password` | Asks who the user is before an important action. |
+| `GET`, `POST confirm-password` | Asks who the user is before an important action. A `GET` that asks for JSON gets the props of the page, and a right answer that asks for JSON gets `201`. |
+| `GET confirm-password/status` | Says whether the user confirmed recently, as `{ "confirmed": true }`. |
 | `POST confirm-password/codes` | Sends another code for that page. |
 | `GET auth/{provider}/redirect`, `GET auth/{provider}/callback` | Logs in with another service, such as GitHub. |
 | `GET email-change/verify`, `GET email-change/revert` | Confirms or cancels a change of address, from a link in an email. |
@@ -163,11 +164,13 @@ A field of a form may need the server while the user types. These paths start wi
 | `GET`, `POST blocks/{block}` | Shows the form of a block in a rich text, and draws its preview. |
 | `POST blocks/{block}/preview` | Draws a block that is already in the text. |
 
+On an edit page, add the key of the record to the query, as in `fields/customer_id/options?record=42`. The panel then answers for the field that the edit page shows. Without `record`, it answers for the create page.
+
 `POST form-state` works out the whole form after a change, for fields that depend on each other.
 
 ### Related records
 
-A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, imports and exports work as they do above.
+A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, filters, imports and exports work as they do above.
 
 ### Discussions and shared editing
 
@@ -240,6 +243,8 @@ A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or
 ### A save that comes too late
 
 If someone else saved the record while the user was typing, nothing is written. `conflict.theirs` holds the current values, and `conflict.version` the current version. Show the user both, and send that version when they save again.
+
+The conflict comes first. If a value was refused too, its error comes with the next save.
 
 ## Errors
 

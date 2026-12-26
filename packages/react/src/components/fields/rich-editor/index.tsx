@@ -56,8 +56,9 @@ type Props = FieldProps<RichEditor> & {
     urls?: Record<string, string>;
     // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
-    // The editor searches mentions and previews blocks under it.
+    // The editor searches mentions and previews blocks under it, for the record that the form edits.
     resourceUrl?: string;
+    recordKey?: string;
 };
 
 // File Input holds no file of its own: each goes to the upload as it is chosen.
@@ -89,6 +90,7 @@ function EditorField({
     urls,
     trackUpload,
     resourceUrl,
+    recordKey,
     registered,
 }: Props & { registered: AnyExtension[] }) {
     const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
@@ -141,7 +143,7 @@ function EditorField({
         resizableImages: !!component.resizableImages,
         expand: t('forms.fields.editor.details_expand'),
         collapse: t('forms.fields.editor.details_collapse'),
-        url: resourceUrl ? editorUrl(resourceUrl, name) : '',
+        url: resourceUrl ? editorUrl(resourceUrl, name, recordKey) : '',
         blocks: component.customBlocks ?? [],
         mentions: !!component.mentions,
         mergeTags: component.mergeTags ?? [],
@@ -271,11 +273,11 @@ function EditorField({
     const triggers = useMemo(
         () =>
             editorTriggers({
-                url: resourceUrl ? editorUrl(resourceUrl, name) : '',
+                url: resourceUrl ? editorUrl(resourceUrl, name, recordKey) : '',
                 mentions: !!component.mentions,
                 mergeTags: component.mergeTags ?? [],
             }),
-        [resourceUrl, name, component.mentions, component.mergeTags],
+        [resourceUrl, name, recordKey, component.mentions, component.mergeTags],
     );
     const adapter = useMemo(
         () => (editor && triggers.length > 0 ? editorAdapter(editor) : undefined),
@@ -332,7 +334,7 @@ function EditorField({
             {editor && blockEdit && resourceUrl && (
                 <Suspense>
                     <BlockDialog
-                        url={editorUrl(resourceUrl, name)}
+                        url={editorUrl(resourceUrl, name, recordKey)}
                         resourceUrl={resourceUrl}
                         edit={blockEdit}
                         onSaved={(config) => {

@@ -7,6 +7,25 @@ import (
 	"shop/models"
 )
 
+// OwnCurrencyTable shows each total in the currency of the order's country.
+func OwnCurrencyTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		//#region tables/text-column/text-formatting-money-with
+		table.NewTextColumn(&o.Total).MoneyFunc(func(o *models.Order) string {
+			switch o.ShippingCountry {
+			case "United Kingdom":
+				return "GBP"
+			case "France":
+				return "EUR"
+			default:
+				return "USD"
+			}
+		}),
+		//#endregion tables/text-column/text-formatting-money-with
+	)
+}
+
 // PlacedTable shows the day and the time each order was placed.
 func PlacedTable(o *models.Order) *table.Table {
 	return table.New(

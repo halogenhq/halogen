@@ -39,6 +39,10 @@ pub struct Resource {
     /// leaves out the list's query.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_record_navigation: bool,
+    /// Whether the assistant may read the resource's records, so that its pages offer themselves to a
+    /// message.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub open_to_ai: bool,
     /// How many milliseconds the edit page waits after the user's last change before it saves the
     /// form on its own, when the resource autosaves.
     pub autosave: Option<u32>,
@@ -70,6 +74,10 @@ pub const RECORD_LOCALES: &str = "$locales";
 /// The key under which a record, a list's row or an infolist's entry states carry the value that fills
 /// the bar of each progress column or entry whose maximum is the record's own, by name.
 pub const MAX_VALUES: &str = "$maxValues";
+
+/// The key under which a record or an infolist's entry states carry the ISO 4217 code of the currency
+/// of each entry whose amount is in the record's own, by name.
+pub const CURRENCIES: &str = "$currencies";
 
 /// The key under which a record or an infolist's entry states carry the URL that answers the
 /// [`RecordPeek`](crate::props::RecordPeek) of the related record of each entry that peeks at it, by

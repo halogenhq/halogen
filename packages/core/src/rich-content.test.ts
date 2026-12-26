@@ -21,6 +21,15 @@ afterEach(() => {
 });
 
 describe('searchMentions', () => {
+    it('names the record that the form edits after the path', async () => {
+        const request = vi.fn(async () => ({ status: 200, data: '[]', headers: {} }));
+        client(request);
+        await searchMentions(editorUrl('/admin/posts', 'content', '7'), 'an');
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({ url: '/admin/posts/fields/content/mentions?record=7', params: { search: 'an' } }),
+        );
+    });
+
     it('searches by what the user typed', async () => {
         const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
         client(request);

@@ -56,7 +56,7 @@ function driftFrom(string $file, string $part, array $built): array
 }
 
 it('builds each corpus file, or lists the phase that will', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'record-navigation' => [], 'dashboards' => [], 'tables' => []]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'record-navigation' => [], 'open-to-ai' => [], 'dashboards' => [], 'tables' => []]);
     $missing = array_column(Corpus::missing(), 'file');
 
     expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
@@ -73,7 +73,7 @@ it('builds the forms of the corpus', function (string $file) {
     $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
 
     expect(driftFrom($file, 'form', $forms))->toBe([]);
-})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'record-navigation', 'dashboards', 'tables', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
+})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'record-navigation', 'open-to-ai', 'dashboards', 'tables', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
 
 it('builds the forms of a file that holds lists or infolists too', function (string $file) {
     foreach (Declarations::partialForms()[$file] as $case => $form) {
@@ -154,11 +154,15 @@ it('builds the lists of the corpus', function (string $file) {
 })->with(array_keys([...Declarations::resources(), ...Declarations::managers()]));
 
 it('builds a resource of the corpus as it stands', function (string $file) {
-    $declared = $file === 'resource-names' ? Declarations::named() : Declarations::apart();
+    $declared = match ($file) {
+        'resource-names' => Declarations::named(),
+        'record-navigation' => Declarations::apart(),
+        default => Declarations::open(),
+    };
     $resource = Corpus::decode(app(ResourceSchema::class)->of($declared, new ShownForm([], fn (): bool => true), app(ListTables::class)->of($declared)));
 
     expect(driftFrom($file, 'resource', [array_diff_key($resource, ['iconNodes' => true])]))->toBe([]);
-})->with(['resource-names', 'record-navigation']);
+})->with(['resource-names', 'record-navigation', 'open-to-ai']);
 
 it('builds the lists that count, poll and refresh, and that export and import', function () {
     Gate::before(fn (GenericUser $user): bool => true);

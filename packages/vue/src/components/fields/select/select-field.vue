@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import { fieldQuery, fieldUrl, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import { toKey, toKeys, toList } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
@@ -53,8 +53,8 @@ const language = useLanguage();
 
 // A relationship select's records, and a search-results select's options, come from the server as the user types.
 const remote = computed(() => !!component.relationship || !!component.searchResults);
-const fieldUrl = computed(() => `${optionsUrl}/fields/${encodeURIComponent(path ?? component.name)}`);
-const url = computed(() => `${fieldUrl.value}/options`);
+const ask = (asked: string, record?: string) => fieldUrl(optionsUrl, path ?? component.name, asked, record);
+const url = computed(() => ask('options', recordKey));
 // A boolean select sends `true` and `false` rather than their keys.
 const change = (next: FormDataConvertible) =>
     emit('change', component.boolean && typeof next === 'string' ? next === 'true' : next);
@@ -145,24 +145,22 @@ const related = computed<Related>(() => {
     // A polymorphic relation's record select opens the modals of the type that its type field holds.
     const kind = typeModals && typeof held === 'string' ? held : null;
     const modals = typeModals ? (kind === null ? undefined : typeModals[kind]) : component;
+    const asked: Related['params'] = remote.value && optionsFrom && held !== null ? { parent: held } : {};
     return {
         url: url.value,
         preload: !!relationship?.preload,
-        params: {
-            ...(relationship?.ignoreRecord && recordKey !== undefined ? { record: recordKey } : {}),
-            ...(remote.value && optionsFrom && held !== null ? { parent: held } : {}),
-        },
+        params: asked,
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
-            url: `${fieldUrl.value}/option-form`,
-            query: kind === null ? '' : `?${new URLSearchParams({ parent: kind }).toString()}`,
+            url: ask('option-form'),
+            query: fieldQuery({ record: recordKey, parent: kind ?? undefined }),
             create: !!modals?.createOptionForm && editable,
             edit: !!modals?.editOptionForm && editable,
             label: component.label,
             titleAttribute: relationship?.titleAttribute,
         },
         table: {
-            url: `${fieldUrl.value}/table`,
+            url: ask('table', recordKey),
             show: !!modals?.tableSelect && editable,
             label: component.label,
         },

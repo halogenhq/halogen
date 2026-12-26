@@ -130,6 +130,27 @@ async fn a_queued_booking_runs_on_the_venues_meetup(app: Application) -> laravel
     Ok(())
 }
 
+#[laravel::test(app = with_seasons)]
+async fn the_view_page_of_a_venue_takes_no_season(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let organiser = staff(Role::Moderator).await?;
+    let loft = Venue::factory().create().await?;
+    let panel = app.halogen::<User>().tenant(&forge);
+    for (page, takes) in [
+        (panel.edit_url::<SeasonVenueResource>(loft.id), true),
+        (panel.show_url::<SeasonVenueResource>(loft.id), false),
+    ] {
+        let page = app
+            .get(format!("{page}?relation=meetups"))
+            .acting_as_past_challenge(&organiser)
+            .await
+            .assert_halogen();
+        let importer = page.prop("relationManager:meetups.resource.table.importer");
+        assert_eq!(importer.is_some_and(|importer| !importer.is_null()), takes);
+    }
+    Ok(())
+}
+
 /// Moves `organiser` to the newsroom until `run` has stopped, which books no meetup for an author.
 async fn stop(app: &Application, run: &TestRun, organiser: &mut User) -> laravel::Result<()> {
     organiser.update().role(Role::Author).await?;

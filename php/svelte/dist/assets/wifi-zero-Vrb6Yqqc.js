@@ -1,1 +1,0 @@
-import"./svelte-BsVf1Cz3.js";var e={name:`wifi-zero`,size:24,node:[[`path`,{d:`M12 20h.01`}]]};e.node;export{e as __iconData};

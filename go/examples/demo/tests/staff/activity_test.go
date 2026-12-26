@@ -149,7 +149,8 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	chief := tests.As(t, c, models.RoleAdmin)
 
 	var ids []string
-	for number, size := range map[string]int{"1": 100, "2": 30} {
+	// Below the 130 is the seed's week, 19 entries of it in The Forge.
+	for number, size := range map[string]int{"1": 100, "2": 49} {
 		page := chief.Get("/admin/forge/activity?per_page=100&page=" + number).AssertOK()
 		rows := page.Prop[[]map[string]any]("records.data")
 		if len(rows) != size {
@@ -160,8 +161,38 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 		}
 	}
 	slices.Sort(ids)
-	if distinct := len(slices.Compact(ids)); distinct != 130 {
-		t.Errorf("the pages list %d of the 130 entries", distinct)
+	if distinct := len(slices.Compact(ids)); distinct != 149 {
+		t.Errorf("the pages list %d of the 149 entries", distinct)
+	}
+}
+
+func TestATitlesActivityPageReadsItsOwnEntriesOnly(t *testing.T) {
+	var reads atomic.Int32
+	c := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
+			if strings.Contains(query.SQL, "activity_log") && strings.Contains(query.SQL, "order by") {
+				reads.Add(1)
+			}
+		}
+	}))
+	record := func(tenant, resource string) {
+		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Resource: resource, RecordKey: "1", RecordTitle: "Counted", Event: "indexed", Tenant: tenant}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A venue is every title's, and a tag one's.
+	record("1", "venues")
+	for range 250 {
+		record("1", "tags")
+	}
+	chief := tests.As(t, c, models.RoleAdmin)
+
+	page := chief.Get("/admin/anvil/activity?search=counted").AssertOK()
+	if rows := page.Prop[[]map[string]any]("records.data"); len(rows) != 1 || rows[0]["resource"] != "venues" {
+		t.Errorf("The Anvil shows %+v", rows)
+	}
+	if count := reads.Load(); count != 1 {
+		t.Errorf("The Anvil reads the log %d times", count)
 	}
 }
 
@@ -177,6 +208,8 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 	ctx := c.Context()
 	// The editor serves both titles, and the author The Forge alone.
 	editor, author := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleAuthor)
+	// The two who serve both titles too, one of whose logins and one of whose logouts the seed holds.
+	linh, chi := tests.Staff(t, ctx, models.RoleAdmin).AuthIdentifier(), tests.Staff(t, ctx, models.RoleModerator).AuthIdentifier()
 	login := func(actor string, times int) {
 		// The entries' IDs hold the time to the millisecond, so a later login has a greater one.
 		time.Sleep(2 * time.Millisecond)
@@ -198,8 +231,8 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 		checks []int32
 		actors []string
 	}{
-		"forge": {[]int{25, 25, 6}, []int32{1, 2, 2}, []string{editor.AuthIdentifier(), author.AuthIdentifier()}},
-		"anvil": {[]int{25, 1, 0}, []int32{2, 2, 2}, []string{editor.AuthIdentifier()}},
+		"forge": {[]int{25, 25, 8}, []int32{1, 2, 3}, []string{linh, chi, editor.AuthIdentifier(), author.AuthIdentifier()}},
+		"anvil": {[]int{25, 3, 0}, []int32{2, 3, 3}, []string{linh, chi, editor.AuthIdentifier()}},
 	} {
 		slices.Sort(want.actors)
 		var actors []string
@@ -225,10 +258,11 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 			t.Errorf("%s shows the logins of %q, not %q", title, actors, want.actors)
 		}
 
+		chosen := slices.DeleteFunc([]string{editor.AuthIdentifier(), author.AuthIdentifier()}, func(actor string) bool { return !slices.Contains(want.actors, actor) })
 		path := "/admin/" + title + "/activity"
 		for query, offers := range map[string][]string{
 			"": want.actors, "search=nobody-has-this-name": nil,
-			"values[]=" + author.AuthIdentifier() + "&values[]=" + editor.AuthIdentifier(): want.actors,
+			"values[]=" + author.AuthIdentifier() + "&values[]=" + editor.AuthIdentifier(): chosen,
 		} {
 			var offered []string
 			for _, option := range chief.GetJSON(path + "/filters/user_id/options?" + query).AssertOK().JSON[[]schema.SelectOption]() {
@@ -304,7 +338,7 @@ func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 	c := tests.New(t)
 	chief := tests.As(t, c, models.RoleAdmin)
-	chief.Get("/admin/forge/activity").AssertOK().AssertProp("records.data", []any{})
+	chief.Get("/admin/forge/activity?filter[resource][]=agenda-items").AssertOK().AssertProp("records.data", []any{})
 	chief.WithoutRedirects().PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
 		"title": "Production observability", "starts_at": "20:30:00", "minutes": 20,
 	}).AssertFound()
@@ -423,4 +457,90 @@ func TestAnEditThroughClaudeReadsViaClaude(t *testing.T) {
 	}
 
 	assertActedThrough(t, c, "2", claude, editor.Name+" (Editor) via Claude")
+}
+
+// titlesOf returns the titles that the newest update of the first post shows of the records that field names.
+func titlesOf(t *testing.T, reader *webtest.Client, field string) []string {
+	t.Helper()
+	entries := reader.Get("/admin/forge/posts/1").AssertOK().ReloadOnly("activity").AssertOK().Prop[[]schema.ActivityEntry]("activity.data")
+	at := slices.IndexFunc(entries, func(e schema.ActivityEntry) bool { return e.Event == "updated" })
+	if at < 0 {
+		t.Fatalf("no update shows among %+v", entries)
+	}
+	var titles []string
+	for _, change := range entries[at].Changes {
+		for _, option := range change.OptionLabels[field].Options {
+			titles = append(titles, option.Label)
+		}
+	}
+
+	return titles
+}
+
+func TestADeletedTagIsNamedInTheHistoryOfItsOwnTitleAlone(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	chief := tests.As(t, c, models.RoleAdmin)
+	record := func(tenant string) {
+		t.Helper()
+		if err := admin.Activity.Record(ctx, halogen.Activity{
+			Actor: "1", Panel: "/admin", Resource: "posts", RecordKey: "1", Event: "updated", Tenant: tenant,
+			Changes: []halogen.FieldChange{{
+				Field: "tags", Old: []byte(`["1"]`), New: []byte(`["1","987654"]`),
+				Labels: map[string][]schema.SelectOption{"tags": {{Value: "987654", Label: "Gone"}}},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("1")
+	if titles := titlesOf(t, chief, "tags"); !slices.Equal(titles, []string{"Gone"}) {
+		t.Errorf("the title's own history names the tag %q", titles)
+	}
+	record("2")
+	if titles := titlesOf(t, chief, "tags"); len(titles) > 0 {
+		t.Errorf("the history of another title names the tag %q", titles)
+	}
+}
+
+func TestADeletedColleagueIsNamedToNobodySinceTheStaffListKeepsThemFromSome(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	chief := tests.As(t, c, models.RoleAdmin)
+	reviewer := tests.Hire(t, ctx, models.RoleEditor, "grace@example.com")
+	chief.WithoutRedirects().PatchJSON("/admin/forge/posts/1", map[string]any{
+		"title": "Rust 1.92 in practice", "excerpt": "What changes when Rust 1.92 meets a real codebase.", "cover_licensed": true, "reviewer_id": reviewer.ID,
+	}).AssertFound()
+	named := func() bool {
+		return slices.ContainsFunc(titlesOf(t, chief, "reviewer_id"), func(title string) bool { return strings.HasPrefix(title, reviewer.Name) })
+	}
+	if !named() {
+		t.Error("the history doesn't name the reviewer")
+	}
+	if err := model.Delete(ctx, reviewer); err != nil {
+		t.Fatal(err)
+	}
+	if named() {
+		t.Error("the history names a colleague who is gone")
+	}
+}
+
+func TestAnEntryOfAFieldThatHeldTextStillReads(t *testing.T) {
+	c := tests.New(t)
+	chief := tests.As(t, c, models.RoleAdmin)
+	if err := admin.Activity.Record(c.Context(), halogen.Activity{
+		Actor: "1", Panel: "/admin", Resource: "posts", RecordKey: "1", Event: "updated", Tenant: "1",
+		Changes: []halogen.FieldChange{
+			{Field: "reviewer_id", Old: []byte(`"draft"`), New: []byte(`"published"`)},
+			{Field: "tags", Old: []byte(`["rust","1"]`), New: []byte(`["2.5"]`)},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if titles := titlesOf(t, chief, "reviewer_id"); len(titles) > 0 {
+		t.Errorf("the entry names %q", titles)
+	}
+	if titles := titlesOf(t, chief, "tags"); !slices.Equal(titles, []string{"Rust"}) {
+		t.Errorf("the entry names the tags %q", titles)
+	}
 }

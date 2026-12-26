@@ -186,7 +186,9 @@ type resource struct {
 // What a resource's boot resolves of what its host declared, which only the
 // boot and the panel's checks after it write.
 type resolution struct {
-	booted       bool
+	booted bool
+	// The resource that booted, which its copies under a parent's record keep, or the one that a relation manager lists.
+	self         *resource
 	bootErr      error
 	keyColumn    string
 	routeKey     string
@@ -203,6 +205,7 @@ type resolution struct {
 	ownerField   *bind.Field
 	ownedBy      *tenantOwner
 	parentKeys   func(key any) *db.Query
+	ownerParent  *resource
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      boundActions
@@ -210,9 +213,9 @@ type resolution struct {
 	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
 	imports      *bind.Importer
-	// createForms are, by a select's column, the related resources that
-	// create its records through the select's CreateOptionFormWith.
-	createForms map[string]*resource
+	// createForms are the related resources that create a select's records
+	// through its CreateOptionFormWith, by that form.
+	createForms map[*bind.Form]*resource
 	lensLists   []*resource
 	// lensOf is the resource that a lens lists, whose own list has none.
 	lensOf *resource
@@ -1018,7 +1021,7 @@ func (r *resource) boot() error {
 		return r.resolved.bootErr
 	}
 	declared := *r
-	r.resolved.booted = true
+	r.resolved.booted, r.resolved.self = true, cmp.Or(r.resolved.self, r)
 	problems := r.bootProblems()
 	// The problems may hold nil, of the checks that found none.
 	if errors.Join(problems...) == nil {
@@ -1534,6 +1537,16 @@ func (tableRecords) listRecords(req *web.Request, r *resource, query schema.Tabl
 	return r.index(req, r.listScope(req, query), query, 0)
 }
 
+func (tableRecords) widgetRecords(req *web.Request, r *resource, scope *bind.Narrowing, query schema.TableQuery, limit int) (recordList, func() (*schema.TableSummaries, error), error) {
+	scoped := r.withinParents(req, r.scoped(req))
+	if scope != nil {
+		scoped = scope.Apply(req, scoped)
+	}
+	listing, err := r.index(req, scoped, query, limit)
+
+	return listing, func() (*schema.TableSummaries, error) { return r.widgetSummaries(req, scoped, query, listing) }, err
+}
+
 func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQuery, limit int) (recordList, error) {
 	seen, err := r.tableFor(req)
 	if err != nil {
@@ -1706,7 +1719,7 @@ func (r *resource) filterForms(ctx context.Context, list *bind.Table, query sche
 			return nil, err
 		}
 		access.Hide(values)
-		labels, err := formLabels(ctx, filter.Inputs, values)
+		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, values)
 		if err != nil {
 			return nil, err
 		}

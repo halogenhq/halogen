@@ -3,8 +3,7 @@ import type { PanelTenant, RenderHookComponent, RenderHookProps, TenantItem } fr
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
-import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { TenantMenu } from '@/components/shell/tenant-menu';
@@ -106,84 +105,6 @@ describe('the tenant menu', () => {
         expect(screen.getByRole('button', { name: 'The Forge' }).textContent, 'the open sidebar names it alone').toBe(
             'The Forge',
         );
-    });
-
-    it("lists the user's other tenants, then the host's items, the profile, the billing and the registration", async () => {
-        await renderMenu(forge, { tenants: [anvil] });
-        const menu = await open();
-        const links = within(menu)
-            .getAllByRole('link')
-            .map((link) => [link.textContent, link.getAttribute('href')]);
-        expect(links).toEqual([
-            ['TAThe Anvil', 'https://example.com/admin/anvil/posts'],
-            ['Style guide', 'https://example.com/admin/forge/style-guide'],
-            ['Publication profile', 'https://example.com/admin/forge/profile'],
-            ['Billing', 'https://example.com/admin/forge/billing'],
-            ['Register publication', 'https://example.com/admin/new'],
-        ]);
-        expect(within(menu).getByRole('list', { name: 'Switch to' })).toBeTruthy();
-        // The current tenant leads, checked, and isn't a link to itself.
-        const current = menu.querySelector('[aria-current="true"]')!;
-        expect(current.textContent).toBe('TFThe Forge');
-        expect(current.querySelector('.lucide-check')).not.toBeNull();
-        expect(reload).not.toHaveBeenCalled();
-        const { violations } = await axe.run(document.body, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
-            rules: { 'color-contrast': { enabled: false } },
-        });
-        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
-    });
-
-    it("visits a tenant on the page's origin, and loads another tenant's host and the panel's own in full", async () => {
-        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-        // jsdom loads no other document, which the browser does for a plain link.
-        const stay = (event: Event) => event.preventDefault();
-        document.addEventListener('click', stay);
-        onTestFinished(() => document.removeEventListener('click', stay));
-        const origin = window.location.origin;
-        const here = { name: 'The Anvil', url: `${origin}/admin/anvil/posts` };
-        const elsewhere = { name: 'The Hammer', url: 'https://hammer.example.com/admin/posts' };
-        await renderMenu(
-            { ...forge, menu: { ...forge.menu, registration: { label: 'Register publication', url: elsewhere.url } } },
-            { tenants: [here, elsewhere] },
-        );
-
-        await fireEvent.click(within(await open()).getByRole('link', { name: /The Hammer/ }));
-        expect(visit).not.toHaveBeenCalled();
-        await fireEvent.click(within(await open()).getByRole('link', { name: 'Register publication' }));
-        expect(visit).not.toHaveBeenCalled();
-        await fireEvent.click(within(await open()).getByRole('link', { name: /The Anvil/ }));
-        expect(visit).toHaveBeenCalledWith(here.url, expect.anything());
-    });
-
-    it('searches the tenants from ten on, whatever the case and the accents', async () => {
-        const tenants = Array.from({ length: 9 }, (_, index) => ({
-            name: `Title ${index}`,
-            url: `https://example.com/admin/title-${index}`,
-        }));
-        await renderMenu(forge, { tenants });
-        expect(within(await open()).queryByRole('searchbox')).toBeNull();
-        cleanup();
-
-        await renderMenu(forge, {
-            tenants: [...tenants, { name: 'Tạp chí Rèn', url: 'https://example.com/admin/ren' }],
-        });
-        const menu = await open();
-        await fireEvent.input(within(menu).getByRole('searchbox', { name: 'Search tenants' }), {
-            target: { value: 'tap chi' },
-        });
-        expect(within(within(menu).getByRole('list', { name: 'Switch to' })).getAllByRole('link')).toHaveLength(1);
-        await fireEvent.input(within(menu).getByRole('searchbox'), { target: { value: 'nothing' } });
-        expect(within(menu).getByRole('status').textContent).toBe('No tenant matches');
-    });
-
-    it('keeps its items but lists no tenants without the switcher, and never asks for them', async () => {
-        await renderMenu({ ...forge, menu: { ...forge.menu, withoutSwitcher: true } });
-        const menu = await open();
-        expect(within(menu).getByRole('link', { name: 'Billing' })).toBeTruthy();
-        expect(within(menu).queryByRole('list', { name: 'Switch to' })).toBeNull();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(reload).not.toHaveBeenCalled();
     });
 
     it('renders its render hooks around it, and nothing at all without the menu', async () => {

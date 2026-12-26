@@ -21,6 +21,7 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\OptionForm;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -69,7 +70,7 @@ final readonly class OptionFormController
             ...$this->files->ofForm($related, null, $fields, []),
             form: $schema,
             heading: $this->heading('resources.pages.create.title', ['label' => $related->modelLabel()]),
-            optionLabels: $this->form->optionLabels($fields, null),
+            optionLabels: $this->form->optionLabels($fields, null, Operation::Create),
             resource: $related->path(),
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
@@ -96,7 +97,7 @@ final readonly class OptionFormController
             ...$this->files->ofForm($related, $record, $fields, $values->attributes),
             form: $schema,
             heading: $this->heading('resources.pages.edit.title', ['title' => $related->modelLabel()]),
-            optionLabels: $this->form->optionLabels($fields, $record),
+            optionLabels: $this->form->optionLabels($fields, $record, Operation::Edit),
             resource: $related->path(),
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
@@ -110,7 +111,7 @@ final readonly class OptionFormController
     {
         $record = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            return $this->choose($save, $this->writer->update($save->related, $record, $request->all()));
+            return $this->choose($save, $this->writer->update($save->related, $record, $request->all(), isWhole: true));
         } catch (StaleRecord $stale) {
             throw new ConflictHttpException($stale->getMessage(), $stale);
         }
@@ -122,7 +123,7 @@ final readonly class OptionFormController
      */
     private function opened(Request $request, string $field, string $modal): array
     {
-        return $this->choices->opened($this->resource, $field, $modal, ListQuery::text($request->query('parent')));
+        return $this->choices->opened($this->resource, $field, FormChoices::operation($this->resource, $request), $modal, ListQuery::text($request->query('parent')));
     }
 
     private function choose(OptionSave $save, Model $record): Response

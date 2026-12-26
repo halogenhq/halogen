@@ -212,6 +212,8 @@ impl halogen::ResourceHooks for ArticleResource {
             TextColumn::exists(Article::replies),
             TextColumn::sum(Article::replies, Reply::votes),
             TextColumn::avg(Article::replies, Reply::rating),
+            TextColumn::max(Article::replies, Reply::rating),
+            TextColumn::min(Article::replies, Reply::votes),
             TextColumn::computed("shouted", |article: &Article| article.title.to_uppercase()),
         ))
     }
@@ -232,6 +234,8 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
             "replies_exists",
             "replies_sum_votes",
             "replies_avg_rating",
+            "replies_max_rating",
+            "replies_min_votes",
         ]
     );
     assert_eq!(articles.0.table.searchable_columns(), ["user__name"]);
@@ -249,6 +253,8 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
         "replies_exists": true,
         "replies_sum_votes": 7,
         "replies_avg_rating": null,
+        "replies_max_rating": null,
+        "replies_min_votes": 2,
     }) else {
         unreachable!("the relation columns' values are an object");
     };
@@ -262,6 +268,8 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
             "replies_exists": true,
             "replies_sum_votes": 7,
             "replies_avg_rating": null,
+            "replies_max_rating": null,
+            "replies_min_votes": 2,
         })
     );
 }

@@ -651,6 +651,12 @@ func (f *field[Self]) resolve(probe *bind.Probe, own ...validation.Rule) (resolv
 	if f.disabled || f.readOnly {
 		unwritten = operations
 	}
+	var readOnlyOn []schema.Operation
+	if f.readOnly && !f.disabled {
+		readOnlyOn = slices.DeleteFunc(slices.Clone(operations), func(operation schema.Operation) bool {
+			return slices.Contains(f.disabledOn, operation)
+		})
+	}
 	attribute := attributeOf(label)
 	if f.attribute != nil {
 		attribute = f.attribute.Message(context.Background())
@@ -666,6 +672,7 @@ func (f *field[Self]) resolve(probe *bind.Probe, own ...validation.Rule) (resolv
 		NeedsValue:   f.needsValue || f.needsChoice,
 		HiddenOn:     hiddenOn,
 		Unwritten:    unwritten,
+		ReadOnlyOn:   readOnlyOn,
 		Conditions:   conditions,
 		Default:      base.Default,
 		DefaultFunc:  defaultFunc,

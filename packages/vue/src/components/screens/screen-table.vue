@@ -26,7 +26,7 @@ function useNarrow(measured: () => HTMLElement | null) {
 </script>
 
 <script setup lang="ts">
-import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import { listUrl as listAddress, recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/patterns/button';
@@ -66,13 +66,15 @@ const embedded = computed((): EmbeddedTable => ({
     withoutToolbar: inAnswer,
     isOnCard: inAnswer,
     isNarrow: inAnswer && isNarrow.value,
+    rows: 'page',
     recordUrl: (record: ResourceRecord) => recordUrl(base.value, resource.value, record),
     runnerFor: () => NO_RUNNER,
-    url: base.value,
+    url: listAddress(panel.value.path, resource.value),
     runner: NO_RUNNER,
     source,
     // An answer's parts sit under its screen's title, as the other parts' headings do.
     headingLevel: inAnswer ? 'h5' : 'h2',
+    actionsAbove: true,
 }));
 </script>
 
@@ -82,6 +84,7 @@ const embedded = computed((): EmbeddedTable => ({
             :resource="resource"
             :records="data.records"
             :can="data.can"
+            :record-urls="data.recordUrls"
             :query="data.query"
             :summaries="data.summaries"
             :embedded="embedded"

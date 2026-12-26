@@ -78,6 +78,11 @@ type FieldChange struct {
 	Label string `json:",omitzero"`
 	Old   jsontext.Value
 	New   jsontext.Value
+	// Labels are the titles of the records that the values name, by the path
+	// of the field that names each, such as items.product_id, which the
+	// activity log keeps for a record that somebody deletes later. An event's
+	// changes have none.
+	Labels map[string][]schema.SelectOption `json:",omitzero"`
 }
 
 // ActionChange is what an action's run changed of its record beyond the

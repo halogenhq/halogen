@@ -20,13 +20,12 @@
         onRun: (action: Action, trigger: HTMLElement | null) => void;
         controls?: Snippet;
     } = $props();
-    const place = usePageDock(
-        () => !!headerSlots(bar.items, (action) => !!bar.states[action.name], bar.choice).primary,
-    );
+    const docked = $derived(bar.choice === 'outlined' ? 'none' : bar.choice);
+    const place = usePageDock(() => !!headerSlots(bar.items, (action) => !!bar.states[action.name], docked).primary);
 </script>
 
 {#if place.current}
-    <DockedActions place={place.current}><HeaderActionBar {...bar} /></DockedActions>
+    <DockedActions place={place.current}><HeaderActionBar {...bar} choice={docked} /></DockedActions>
     {@render controls?.()}
 {:else}
     <HeaderActionBar {...bar} {controls} />

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP the sidebar puts a cluster and a page after the resources, in the order that the panel or a plugin added them, as in Rust and Go. A cluster came where its first resource was.'
+time: 2026-12-26T10:31:00.000000+07:00

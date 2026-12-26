@@ -10,6 +10,8 @@ use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\RecordLink;
+use Halogen\RecordLinks;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Table\CustomColumn;
@@ -21,6 +23,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use WeakMap;
 
 /**
  * The media of every collection of every record. A record's form adds them.
@@ -32,9 +35,13 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 #[Slug('media-library')]
 final class MediaResource extends Resource
 {
+    /** @var WeakMap<Media, RecordLink> Of the media whose record the user may view. */
+    private readonly WeakMap $owners;
+
     public function __construct(private readonly MediaLibrary $plugin)
     {
         $this->model = Files::model();
+        $this->owners = new WeakMap;
     }
 
     public function modelLabel(): string
@@ -49,7 +56,7 @@ final class MediaResource extends Resource
 
     public function navigationLabel(): string
     {
-        return $this->plugin->navigationLabel ?? __('Media');
+        return __($this->plugin->navigationLabel ?? 'Media');
     }
 
     public function navigationGroup(): ?string
@@ -87,6 +94,11 @@ final class MediaResource extends Resource
         return $media->name;
     }
 
+    public function query(Builder $query): Builder
+    {
+        return $query->afterQuery($this->nameOwners(...));
+    }
+
     public function form(Columns $media): Form
     {
         return Form::make([]);
@@ -97,11 +109,13 @@ final class MediaResource extends Resource
         return Table::make([
             CustomColumn::loaded('preview', MediaLibrary::THUMBNAILS, $this->previews(...))->label(__('Image')),
             TextColumn::make($media->name)->label(__('Name'))->description($media->file_name)->searchable()->sortable(),
-            TextColumn::make($media->model_type)->label(__('Owner'))->descriptionUsing(fn (Media $one): string => (string) $one->model_id),
+            TextColumn::computed('owner', fn (Media $one): string => $this->owner($one)->title ?? $one->model_type)->label(__('Owner'))
+                ->descriptionUsing(fn (Media $one): string => $this->owner($one)->modelLabel ?? (string) $one->model_id)
+                ->urlUsing(fn (Media $one): ?string => $this->owner($one)?->url),
             TextColumn::make($media->collection_name)->label(__('Collection'))->badge(),
             TextColumn::computed('kind', MediaKind::of(...))->label(__('Type'))->badge(),
-            TextColumn::make($media->size)->label(__('Size'))->divideBy(1024)->numeric(0)->suffix(__(' KB')),
-            TextColumn::computed('conversions', fn (Media $one): array => array_keys(array_filter($one->generated_conversions)))->label(__('Conversions'))->badge()->placeholder(__('None')),
+            TextColumn::make($media->size)->label(__('Size'))->divideBy(1000)->numeric(1)->suffix(__(' kB')),
+            TextColumn::computed('conversions', fn (Media $one): array => array_keys(array_filter($one->generated_conversions)))->label(__('Conversions'))->badge()->placeholder(__('None'))->toggleableHiddenByDefault(),
             // @phpstan-ignore property.notFound (Of Spatie's migration.)
             TextColumn::make($media->created_at)->label(__('Added'))->since(),
         ])
@@ -122,6 +136,24 @@ final class MediaResource extends Resource
     public function deleteRecord(Model $record): bool
     {
         return Files::delete($record);
+    }
+
+    /** @param  Collection<int, Media>  $page */
+    private function nameOwners(Collection $page): void
+    {
+        foreach ($page->groupBy('model_type') as $type => $media) {
+            $owners = app(RecordLinks::class)->of((string) $type, $media->pluck('model_id')->unique()->all());
+            foreach ($media as $one) {
+                if (isset($owners[$one->model_id])) {
+                    $this->owners[$one] = $owners[$one->model_id];
+                }
+            }
+        }
+    }
+
+    private function owner(Media $media): ?RecordLink
+    {
+        return $this->owners[$media] ?? null;
     }
 
     /**

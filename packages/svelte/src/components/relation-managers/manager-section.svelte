@@ -27,7 +27,6 @@
         wait,
         resource,
         record,
-        readOnly,
     }: {
         tab: RelationManagerTab;
         badge?: NavigationBadge;
@@ -39,7 +38,6 @@
         wait: boolean;
         resource: Resource;
         record: ResourceRecord;
-        readOnly: boolean;
     } = $props();
 
     const id = $props.id();
@@ -58,13 +56,7 @@
 {#snippet body()}
     <WhenShown prop={managerProp(tab.name)} eager={eager && !wait} {wait} fallback={skeleton}>
         <Suspense fallback={skeleton}>
-            <RelationManagerTable
-                name={tab.name}
-                owner={resource}
-                {record}
-                {readOnly}
-                heading={heading ? title : undefined}
-            />
+            <RelationManagerTable name={tab.name} owner={resource} {record} heading={heading ? title : undefined} />
         </Suspense>
     </WhenShown>
 {/snippet}

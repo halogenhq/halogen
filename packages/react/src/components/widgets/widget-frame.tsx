@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-// A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
+// A widget's card. Every widget's title is on one line and of one size, so that the cards of a row start level.
 export function WidgetFrame({
     heading,
     headingAs: Heading = 'h2',
@@ -17,7 +17,7 @@ export function WidgetFrame({
     heading?: string | null;
     headingAs?: 'h2' | 'h5';
     description?: string | null;
-    // On a chart's title's line, which is one step smaller, as the chart's card is a part of a row.
+    // On a chart's title's line.
     tools?: ReactNode;
     children: ReactNode;
 }) {
@@ -33,7 +33,7 @@ export function WidgetFrame({
                 heading && (
                     <CardHeader>
                         {heading && (
-                            <CardTitle>
+                            <CardTitle className="text-sm">
                                 <Heading>{heading}</Heading>
                             </CardTitle>
                         )}
@@ -41,7 +41,7 @@ export function WidgetFrame({
                     </CardHeader>
                 )
             )}
-            <SectionBody>{children}</SectionBody>
+            <SectionBody fills>{children}</SectionBody>
         </Card>
     );
 }
@@ -61,8 +61,8 @@ export function StatsCard({
     return (
         <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
             {heading && (
-                <CardHeader className="py-2.5">
-                    <CardTitle>
+                <CardHeader className="py-4">
+                    <CardTitle className="text-sm">
                         <Heading>{heading}</Heading>
                     </CardTitle>
                     {description && <CardDescription>{description}</CardDescription>}
@@ -79,7 +79,7 @@ export function StatsLoading({ heading, ...header }: Omit<ComponentProps<typeof 
     return (
         <div role="status" aria-label={trim(t('widgets.loading', { heading: heading ?? '' }))} className="@container">
             <StatsCard heading={heading} {...header}>
-                <Skeleton className="mx-3 mt-2.5 mb-3 h-20 @2xl:mx-4 @2xl:mt-3 @2xl:mb-4 @2xl:h-21" />
+                <Skeleton className="mx-4 mt-3 mb-4 h-20 @2xl:h-21" />
             </StatsCard>
         </div>
     );

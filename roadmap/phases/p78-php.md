@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' releases with PHP (T78.45), and what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP came out in 0.7.0 on 2026-12-25: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. The Permissions plugin has no place in the PHP Forge yet (T78.45). Also left is what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -292,7 +292,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/browser.yml` | done but for what the notes leave to other tasks |
 | T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done |
-| T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
+| T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/`, `php/examples/demo` | in progress: the Permissions plugin has no place in the PHP Forge yet |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text, `php/src/Testing/Fake*`, `php/stubs/package/compatibility.yml.stub`, `php/examples/shop/app/Admin/Plugins` | done, see the notes |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
@@ -645,7 +645,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A URL fills** only what the user may write on a create. It never fills a password, a file, an input that no column holds or a related record.
 - **`createRecord()` may return another record.** The writer links it, checks its tenant and dispatches no `RecordCreated` for it.
 - **In The Forge:** the comments' trash and undo, the agenda under its meetup with its figures and the venue's programme, a post's SEO preview, a colleague's contact details, Top writers, Archived posts, the double opt-in of a reader, and a post's reused tag.
-- **For the tasks that own them:** the roles that Top writers shows (T78.45).
 
 **T78.21 notes**
 - **Done, widgets:** stats, charts, tables and custom widgets; counts, sums, averages and extremes with a comparison, ranges and targets; trends from the minute to the year; partitions by a column or a relation; dashboards with filters, the panel's home among them; widgets on a resource's list and its record's pages; `eager()`, `poll()`, `cache()`, `visibleFor()`; `make:halogen-widget`, `make:halogen-dashboard`; and the test kit.
@@ -830,7 +829,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **While impersonating,** no confirmation, account deletion or second factor of the other user passes for the admin.
 - **An invitation** is the application's own, as in Rust and Go. The admin's form gives the role and the tenant, and the mail leads to the password reset, whose broker token works once and carries neither.
 - **In The Forge:** Invite staff, the GitHub login, the profile's changed address, and Impersonate in a staff row.
-- **Left for its task:** the Permissions plugin's Access page (T78.45).
 
 **T78.38 notes**
 - **Yjs is Halogen's own,** in `src/Collaboration/Yjs`: it merges updates, writes a difference, reads a state vector and rewrites an image's attributes. P61's spec has the evidence.
@@ -905,17 +903,18 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. `nightly.yml` runs it in CI.
 - **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
 - **`Section::key()`** names a lazy section whose heading is translated, as a tab's `key()` does. PHP's heading reaches the section in the reader's language, and the key goes in the page's requests.
-- **`roles.spec.ts`** and the Operations half of `reflow.spec.ts` don't run until T78.45 brings the Permissions and Operations plugins (`missing` and `hasOperations` in `forge.ts`).
 - **The spans' row** of the map stays empty, since PHP's panel writes none.
 - **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
 - **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
 - **A colleague's API token** is an encrypted attribute, which the log masks.
-- **Left for their tasks:** the rows of the official plugins (T78.45).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
 - **Operations** reads failed jobs and batches through Laravel's queue APIs. It has no workflow runs in PHP, recorded in its cases.
-- **The Forge in PHP** takes each plugin where the coverage map places it.
+- **The Forge in PHP** takes the plugins where the coverage map places them, on the same seed. Composer installs them from their paths.
+- **Left:** the Permissions plugin has no place in the PHP Forge yet. `lists/lens`, `mcp/tools-run-under-a-title`, `pages/sidebar-order`, `resources/access` and `roles.spec.ts` need it.
+- **The sidebar's order** is the rule of the others: the resources outside a cluster, then each page and each cluster where the panel added its first member. `Panel` keeps the order of both lists.
+- **The plugins' first releases with PHP** came out on 2026-12-26.
 
 **T78.46 notes**
 - **`halogen:mcp`** is a server of `laravel/mcp` ^1.4 that `Mcp::local()` starts. A host requires the package itself, as a development dependency. `composer.json` suggests it.
@@ -962,7 +961,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The origin** of a change is `Halogen\Events\Origin`: Laravel's hidden context carries the server, the client's name and the token's ID to the listeners, the queued run and the activity log, whose readers see the name alone.
 - **A list takes `group`, `summaries` and `filters`** with the table's own. A filter's form takes an object of values.
 - **The server's address** is `APP_URL` as a URL parser writes it, in lower case and without its scheme's own port, for the issuer, the resource and the audience alike.
-- **Left:** `tools-run-under-a-title` waits for the roles' page (T78.45).
 
 **T78.50 notes**
 - **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
@@ -994,7 +992,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A screen keeps queries alone.** `ScreenReader` reads each part as its viewer through the tools' gates and the list's own query, and a part that they may not read is a notice.
 - **An undo's toast** stays until it's closed after a delete or a run on one record, and for the usual time after a bulk run, as in the shared cases.
 - **In The Forge:** the script and the administrators' shared screen of the quarter. `AI_PROVIDER` names a provider in the script's place, with no script behind a busy one, which only the public demo needs.
-- **Left:** the sidebar's order waits for the plugins (T78.45).
 
 **T78.52 notes**
 - **Done:** the HTTP API, the MCP server, access tokens, OAuth and what AI can do, the sections on testing the server and the API, and those of actions, panels and policies that waited for them.

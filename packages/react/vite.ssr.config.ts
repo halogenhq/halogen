@@ -9,7 +9,7 @@ const browserOnly = [
     'components/discussions/discussion-sheet',
     'components/entries/(?:code-entry|rich-text)',
     'components/fields/(?:code-editor|markdown-editor|rich-editor)',
-    'components/shell/(?:command-palette|shortcut-sheet)',
+    'components/shell/shortcut-sheet',
     'components/toaster',
     'components/widgets/chart-drawing',
 ];

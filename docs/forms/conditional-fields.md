@@ -217,7 +217,7 @@ A condition can't look something up in your database. For that, pass a function 
 
 Your function receives the form as it is on the screen. Read a field with :rust[`get`]:go[`Get`]:php[`get`] and change one with :rust[`set`]:go[`Set`]:php[`set`]. Nothing is saved until someone submits the form, and they may still change what you filled in.
 
-Your function can only read the fields that the user may see, and only change those they may edit. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
+Your function can only read the fields that the user may see, and only change those they may edit. It may also fill in a :rust[`read_only`]:go[`ReadOnly`]:php[`readOnly`] field, which shows the value and isn't saved. If someone changes the field again before the answer arrives, Halogen ignores the first answer.
 
 ### Choosing when the request is sent
 
@@ -269,6 +269,34 @@ Inside a [repeater](repeater.md), your function receives the item that changed. 
 :::php
 Use the columns of the item, as the example does, to read and set the fields of that item.
 :::
+
+### Adding up a repeater
+
+You may give the repeater itself a function too. It runs when someone changes, adds or removes an item. Read the items with :rust[`items`]:go[`Items`]:php[`items`], and set a field of the form:
+
+::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/running-total]{meta='title="src/admin/resources/orders.rs" preview="Two items, headphones for 249.00 and earbuds for 129.00, above a read-only Total of 378.00."'}
+
+::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/order_total.go#forms/expressions/running-total]{meta='title="admin/order_total.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/running-total]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+Each item has the same `get` method as the form. It returns `None` for a field that is still empty.
+:::
+
+:::go
+You receive each item as a `models.OrderItem`. A field that is still empty holds its zero value.
+:::
+
+:::php
+You receive a collection of `OrderItem` models, which aren't saved. An attribute that is still empty is `null`.
+:::
+
+If a field of the item has a function of its own, that one runs first. The total then counts the price that it filled in.
+
+The total isn't saved with the form, since the field is read-only. Add up the stored items in the :rust[`after_create` and `after_save`]:go[`AfterCreate` and `AfterSave`]:php[`afterCreate` and `afterSave`] [hooks](../resources/lifecycle-hooks.md) and save it there. If the column can't be empty, set it to zero in :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`].
+
+:rust[`items`]:go[`Items`]:php[`items`] reads the items of a [related-records repeater](repeater.md#editing-related-records). For a list in a JSON column, use :rust[`get`]:go[`Get`]:php[`get`] with the column.
 
 ### Filling a field in an action
 
@@ -385,5 +413,6 @@ These methods belong to a live field and the form its function receives:
 | Function | `after_state_updated` | `AfterStateUpdated` | `afterStateUpdated` | Run on the server when the field changes. |
 | Timing | `live`, `live_on_blur`, `live_debounced` | `Live`, `LiveOnBlur`, `LiveDebounced` | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | `Get`, `Set` | `get`, `set` | Read or change a field. |
+| Items | `items` | `Items` | `items` | Read the items of a repeater over related records. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
 | Page | `operation` | `Operation` | `operation` | Tell the create page from the edit page. |

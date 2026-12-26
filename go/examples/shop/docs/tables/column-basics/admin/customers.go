@@ -48,7 +48,6 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					VisibleFrom(schema.ContainerSizeMD),
 				table.NewCountTextColumn(&c.Orders).
 					Label("Orders").
-					Alignment(schema.AlignmentEnd).
 					Sortable(),
 				table.NewSumTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).
 					Label("Spent").
@@ -141,11 +140,11 @@ func CountryTable(c *models.Customer) *table.Table {
 
 //#region tables/column-basics/12
 
-// AlignedOrdersTable lines the counts up at the end of their cells.
-func AlignedOrdersTable(c *models.Customer) *table.Table {
+// AlignedCountryTable lines the countries up at the end of their cells.
+func AlignedCountryTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
-		table.NewCountTextColumn(&c.Orders).Alignment(schema.AlignmentEnd),
+		table.NewTextColumn(&c.Country).Alignment(schema.AlignmentEnd),
 	)
 }
 

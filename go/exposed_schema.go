@@ -428,7 +428,7 @@ func (r *resource) columnSchema(name string) map[string]any {
 	}
 	for _, aggregate := range r.resolved.list.Aggregates {
 		if aggregate.Field.Column == name {
-			return aggregateSchema(aggregate.Fn)
+			return aggregateSchema(aggregate)
 		}
 	}
 	if slices.ContainsFunc(r.resolved.list.Trends, func(trend bind.Trend) bool { return trend.Field.Column == name }) {
@@ -447,7 +447,7 @@ func (r *resource) columnSchema(name string) map[string]any {
 func entrySchema(entry bind.Entry) map[string]any {
 	switch {
 	case entry.Aggregate != nil:
-		return aggregateSchema(entry.Aggregate.Fn)
+		return aggregateSchema(*entry.Aggregate)
 	case entry.Type != nil && len(entry.Relations) > 0:
 		return relatedSchema(entry.Type)
 	case entry.Type != nil:
@@ -459,12 +459,14 @@ func entrySchema(entry bind.Entry) map[string]any {
 	return nil
 }
 
-func aggregateSchema(fn string) map[string]any {
-	switch fn {
+func aggregateSchema(aggregate bind.Aggregate) map[string]any {
+	switch aggregate.Fn {
 	case "count":
 		return map[string]any{"type": "integer", "minimum": 0}
 	case "exists":
 		return map[string]any{"type": "boolean"}
+	case "max", "min":
+		return relatedSchema(aggregate.Field.Type)
 	}
 
 	// A decimal's is text, and one of no records null.

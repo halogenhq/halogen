@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A password typed in an item of a repeater, a builder or a related record is sent once when the user goes on typing in that item during a save. An item with a password in a JSON column saves again after that, without "Item 1 of the Logins field is invalid."'
+time: 2026-12-26T15:05:00.000000+07:00

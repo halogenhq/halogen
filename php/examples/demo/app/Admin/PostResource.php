@@ -102,7 +102,6 @@ use Halogen\Table\FormFilter;
 use Halogen\Table\Group as RecordGroup;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
-use Halogen\Table\Indicator;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
@@ -286,7 +285,7 @@ class PostResource extends Resource
                             ->visibleWhen(field($post->published)->isTrue())
                             ->editableFor('publishPosts'),
                         DatePicker::make($post->expires_on)->helperText(__('Last day on the website')),
-                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public),
+                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->cards()->default(Visibility::Public),
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
                         Checkbox::make($post->featured)->helperText(__('Shown at the top of the home page'))->visibleFor('feature'),
                     ]),
@@ -413,6 +412,8 @@ class PostResource extends Resource
                             ->columnSpanFull(),
                         TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
                         TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
+                        // Whether readers still talk about it, which the Comments section doesn't single out.
+                        TextEntry::max($post->comments->created_at)->label(__('Last comment'))->since()->placeholder(__('No comments yet')),
                         TextEntry::make($post->created_at)->label(__('Created'))->since(),
                         TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
                     ]),
@@ -480,20 +481,7 @@ class PostResource extends Resource
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
                 ->queryUsing(fn (Builder $query, bool $isAnswered) => $isAnswered ? $query->has('comments') : $query->doesntHave('comments')),
-            FormFilter::make('reading_time', ReadingTime::class, fn (Columns $minutes): array => [
-                Grid::make()->columnSpanFull()->schema([
-                    TextInput::make($minutes->min)->label(__('From'))->integer()->minValue(1)->suffix(__('min')),
-                    TextInput::make($minutes->max)->label(__('To'))->integer()->minValue(1)->suffix(__('min')),
-                ]),
-            ])
-                ->label(__('Reading time'))
-                ->queryUsing(fn (Builder $query, ReadingTime $asked) => $query
-                    ->when($asked->min !== null, fn (Builder $query) => $query->where('reading_time', '>=', $asked->min))
-                    ->when($asked->max !== null, fn (Builder $query) => $query->where('reading_time', '<=', $asked->max)))
-                ->indicatorsUsing(fn (ReadingTime $asked, Columns $minutes): array => [
-                    ...($asked->min === null ? [] : [Indicator::make(__('Reads in :minutes min or more', ['minutes' => $asked->min]))->removing($minutes->min)]),
-                    ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
-                ]),
+            ReadingTime::filter(),
             // Only verified staff review, found by name or email, as the post's form offers them. Moderators have no staff list to choose from.
             FormFilter::make('review', ReviewWait::class, fn (Columns $wait): array => [
                 Grid::make()->columnSpanFull()->schema([

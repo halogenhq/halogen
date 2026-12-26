@@ -113,7 +113,7 @@ The command writes the resource, a policy that allows everything and a test. It 
 :::
 
 :::go
-The command writes the resource, with a policy that allows everything, and a test. It also adds `Resources(Products())` to the panel in `admin/panel.go`.
+The command writes the resource in `admin/products.go`, a policy that allows everything in `policies/product.go`, and a test. It also adds `Resources(Products())` to the panel in `admin/panel.go`.
 :::
 
 :::php
@@ -154,13 +154,9 @@ A resource asks its [policy](../users/policies.md) before every page and every c
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/quickstart/policy]{meta='title="src/policies/product.rs"'}
 
-::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/admin/products.go#getting-started/quickstart/policy]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/getting-started/tutorial/quickstart/policies/product.go#getting-started/quickstart/policy]{meta='title="policies/product.go"'}
 
 ::include[../../php/examples/shop/docs/app/Quickstart/ProductPolicy.php#getting-started/quickstart/policy]{meta='title="app/Policies/ProductPolicy.php"'}
-
-:::go
-Add the function to the file, and replace the `Delete` line of the resource's policy with `Delete: deleteProduct`.
-:::
 
 Open the row menu of the desk lamp. **Delete** is missing, because the policy refuses it. Edit the lamp, set its stock to 0, and **Delete** is there.
 

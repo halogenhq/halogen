@@ -26,6 +26,7 @@ func init() {
 		"v1/progress-column.json":    progressColumn,
 		"v1/sparkline-column.json":   sparklineColumn,
 		"v1/cell-links.json":         cellLinks,
+		"v1/record-currency.json":    recordCurrency,
 		"v1/record-peek.json":        recordPeek,
 		"v1/column-details.json":     columnDetails,
 		"v1/filters.json":            filters,
@@ -87,6 +88,7 @@ func textColumn(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Author.Name).Label("Author").Avatar().Sortable().Searchable(),
 				table.NewCountTextColumn(&p.Author).Label("Authors"),
 				table.NewSumTextColumn(&p.Author, func(s *staff) *int64 { return &s.ID }).Label("Author ids"),
+				table.NewMaxTextColumn(&p.Comments, func(c *comment) *time.Time { return &c.CreatedAt }).Label("Last comment").Date(),
 			)
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
@@ -269,6 +271,24 @@ func cellLinks(t testing.TB) []conformance.Parts {
 			return table.New(
 				table.NewTextColumn(&p.Title),
 				table.NewTextColumn(&p.Status).URLFunc(func(_ context.Context, _ *post) (string, error) { return "", nil }).OpenURLInNewTab(),
+			)
+		}))},
+	}
+}
+
+func recordCurrency(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewTextColumn(&p.Fee).MoneyFunc(func(*post) string { return "JPY" }),
+				table.NewTextColumn(&p.ReadingTime).Label("Deposit").Money("EUR").MoneyFunc(func(*post) string { return "" }),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Fee).MoneyFunc(func(*article) string { return "JPY" }),
+				entries.NewTextEntry(&s.ReadingTime).Label("Deposit").Money("EUR").MoneyFunc(func(*article) string { return "" }),
 			)
 		}))},
 	}

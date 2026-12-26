@@ -120,8 +120,16 @@ type MediaFile struct {
 	FileName string `json:"file_name"`
 	// OwnerType is the morph name of the record that owns it, such as
 	// meetup.
-	OwnerType  string    `json:"owner_type"`
-	OwnerID    string    `json:"owner_id"`
+	OwnerType string `json:"owner_type"`
+	OwnerID   string `json:"owner_id"`
+	// Owner is the owner's title for a user who may view it, or else its
+	// morph name.
+	Owner string `json:"owner"`
+	// OwnerDetail is what kind of record the owner is, or its key for a user
+	// who may not view it.
+	OwnerDetail string `json:"owner_detail"`
+	// OwnerURL is the owner's page, for a user who may open it.
+	OwnerURL   string    `json:"owner_url"`
 	Collection string    `json:"collection"`
 	MIMEType   string    `json:"mime_type"`
 	Kind       MediaKind `json:"kind"`
@@ -149,6 +157,7 @@ func fileOf(ctx context.Context, m spatie.Media, links *links, preview string) (
 
 	return MediaFile{
 		ID: m.ID, Name: m.Name, FileName: m.FileName, OwnerType: m.OwnerType, OwnerID: m.OwnerID,
+		Owner: m.OwnerType, OwnerDetail: m.OwnerID,
 		Collection: m.CollectionName, MIMEType: m.MIMEType, Kind: kindOf(m.MIMEType), Size: m.Size,
 		Conversions: conversions, Preview: shown, CreatedAt: m.CreatedAt,
 	}, nil
@@ -226,9 +235,25 @@ func filesOf(ctx context.Context, media []spatie.Media) ([]MediaFile, error) {
 	}
 	links := newLinks(ctx, "")
 	files := make([]MediaFile, len(media))
+	owners := map[string][]string{}
 	for at, m := range media {
 		if files[at], err = fileOf(ctx, m, links, plugin.pagePreview()); err != nil {
 			return nil, err
+		}
+		if !slices.Contains(owners[m.OwnerType], m.OwnerID) {
+			owners[m.OwnerType] = append(owners[m.OwnerType], m.OwnerID)
+		}
+	}
+	for kind, keys := range owners {
+		named, err := halogen.RecordLinks(ctx, kind, keys)
+		if err != nil {
+			return nil, err
+		}
+		for at := range files {
+			file := &files[at]
+			if owner, ok := named[file.OwnerID]; ok && file.OwnerType == kind {
+				file.Owner, file.OwnerDetail, file.OwnerURL = owner.Title, owner.ModelLabel, owner.URL
+			}
 		}
 	}
 
@@ -436,11 +461,13 @@ func mediaTable[U MediaUser](f *MediaFile) *table.Table {
 	return table.New(
 		table.NewImageColumn(&f.Preview).Decorative().Square().ImageSize(40),
 		table.NewTextColumn(&f.Name).Label("Name").Description(&f.FileName).Searchable().Sortable(),
-		table.NewTextColumn(&f.OwnerType).Label("Owner").Description(&f.OwnerID),
+		table.NewTextColumn(&f.Owner).Label("Owner").
+			DescriptionFunc(func(_ context.Context, file *MediaFile) string { return file.OwnerDetail }).
+			URLFunc(func(_ context.Context, file *MediaFile) (string, error) { return file.OwnerURL, nil }),
 		table.NewTextColumn(&f.Collection).Label("Collection").Badge(),
 		table.NewTextColumn(&f.Kind).Label("Type").Badge().Labels(labels...).Colors(colors...),
-		table.NewTextColumn(&f.Size).Label("Size").DivideBy(1024).Numeric(0).Suffix(" KB"),
-		table.NewTextColumn(&f.Conversions).Label("Conversions").Badge().Placeholder("None"),
+		table.NewTextColumn(&f.Size).Label("Size").DivideBy(1000).Numeric(1).Suffix(" kB"),
+		table.NewTextColumn(&f.Conversions).Label("Conversions").Badge().Placeholder("None").ToggleableHiddenByDefault(),
 		table.NewTextColumn(&f.CreatedAt).Label("Added").Since(),
 	).
 		Filters(

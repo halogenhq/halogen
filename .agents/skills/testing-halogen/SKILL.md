@@ -11,6 +11,7 @@ Start from who observes the behaviour. What every implementation owes the user i
 |---|---|
 | The fixtures of `rust/halogen/tests` and what each file covers | [references/package-fixtures.md](references/package-fixtures.md) |
 | The docs' samples, the frozen previews and the preview frame | [references/samples-and-previews.md](references/samples-and-previews.md) |
+| The scenarios that every renderer passes, and how to write one | [references/renderer-scenarios.md](references/renderer-scenarios.md) |
 | Playwright: projects, sessions, layout, accessibility | [references/browser.md](references/browser.md) |
 | Where a feature belongs in The Forge | `halogen-components` |
 | The bundle's build, the copies and the frontend's lints | `halogen-frontend` |
@@ -38,7 +39,8 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | An accepted program | `tests/compiles/` of both crates | `cargo test -p halogen-macros --test compiles` |
 | A macro's own error | Unit tests in `rust/halogen-macros/src/` | `cargo test -p halogen-macros --lib` |
 | A panel that The Forge has no place for | `rust/halogen/tests/`, Go's `_test.go` beside the package | `cargo test -p halogen --test <file>`, `go test .` |
-| A renderer | `runCorpus`, `runElements`, each backend's assertion | `npm test --workspace @halogenhq/react -- corpus`, `cargo test -p halogen-react --test conforms`, `go test ./react`, `vendor/bin/pest react/tests` |
+| What every renderer does | `packages/conformance/src/`, one suite for each area | `npm test --workspace @halogenhq/react -- src/conformance/<area>`, then Vue's and Svelte's |
+| A renderer's bundle | Each backend's assertion | `cargo test -p halogen-react --test conforms`, `go test ./react`, `vendor/bin/pest react/tests` |
 | The magazine's behaviour | `tests/<area>` of each Forge | `cargo test -p halogen-demo --test posts`, `go test ./tests/posts` in the Go Forge |
 | The docs' pages and samples | Shop, its docs crates and Go Shop's `docs/` | [references/samples-and-previews.md](references/samples-and-previews.md) |
 | What only a browser shows | `conformance/browser/` | [references/browser.md](references/browser.md) |
@@ -57,7 +59,7 @@ Before a push, run the format, the lint and the types of what you changed, as `A
 | `copies` | `npm run copies`, `npm run copies:check` and the Redirects plugin's committed stylesheet against its rebuild. It uploads the copies that every backend job tests with |
 | `frontend` | `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, and The Forge's asset module and theme, type-checked and built in a project of their own on core and the React library as npm gets them |
 | `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked` with `RUSTDOCFLAGS=-D warnings`, `cargo deny check advisories licenses sources`, and `cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans` |
-| `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes the workspace without The Forge and Shop, with `halogen`'s `dev-mcp` and `search` features, then the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
+| `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes the workspace without The Forge and Shop, with `halogen`'s `dev-mcp` and `search` features, then the plugins' tests again on a SQLite file, one at a time, and the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
 | `go-lint` | `gofmt -l go`, `go generate ./schema` in `go/` with no change, then in `go/`, Go Shop, the Go Forge and its Redirects: `go mod tidy -diff` and govulncheck. golangci-lint runs on all but Shop, whose lint runs in `go-test`, after the tests whose build it reads |
 | `go-test` | Two legs. The first takes `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on PostgreSQL 19. Shop's takes `go test ./...` on SQLite, `./tests/smoke` on PostgreSQL and its golangci-lint |
 | `php-lint` | Pint over `php/`, then `composer validate --strict`, PHPStan and `composer audit` in the package, the PHP Forge and Shop |
@@ -147,7 +149,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 | PHP | `HttpCases::read($dir)` of `Halogen\Testing`, narrowed by `only($area)`, `except($area)` and `knownMissing($path)`, as a Pest dataset of `names()`. `run($name, app(), $persona)` finds the user of a role with `$persona`. An application starts with the case's `env($name)`, as `tests/TestCase.php` of The Forge has it |
 
-- The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
+- The Forge runs every area but `home/`, `smoke/` and `samples/`, which each Shop runs: `home/` opens panels of the test's own that have no dashboard, `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/home.rs`, `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/home`, `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
 - A runner's `known-missing.json` lists `{case, phase}` under `missing`: a case that the backend doesn't pass yet. A listed case that passes fails the run, and so does a listed name that isn't a case.
 - A resource that you add to The Forge brings its walk.
@@ -198,10 +200,10 @@ Write a case from the provider's documented wire, never from what an implementat
 ## Renderers
 
 - `halogen::testing::assert_renderer_conforms::<R>()`, `halogentest.AssertRendererConforms(t, renderer)` and `assertRendererConforms($renderer)` of `InteractsWithPanels` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
-- `runCorpus` and `runElements` of `@halogenhq/conformance` mount every scene with the renderer's own components. `packages/react/src/corpus.test.tsx` binds them through `preview/scene.tsx`. A console error, an axe violation, a missing CSS hook or a broken grid fails.
+- The suites of `@halogenhq/conformance` run every scenario in each renderer. A behaviour that a user sees goes there, written once. [references/renderer-scenarios.md](references/renderer-scenarios.md) lists the suites, the helpers and the rules.
 - `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `nightly.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
-- What one renderer alone does stays in its own Vitest tests, whose setup `halogen-frontend` describes.
+- A renderer's own Vitest tests hold what its framework alone does: a hook, a store, a chunk, a count of renders or a class name. `halogen-frontend` describes their setup.
 - Query by role, label and text. Use a `data-halogen-*` hook only to test the hook.
 - Wait for lazy chunks before you query: `vi.dynamicImportSettled()` in `act`.
 
@@ -269,7 +271,7 @@ app.halogen()
 - **Precognition.** `precognitive()` and `precognitive_only(columns)` validate without a write. Read them with `assert_successful_precognition()` and `assert_precognition_invalid([Post::title])`.
 - **Uploads.** `upload`, `edit_upload`, `action_upload`, `page_upload` and `record_page_upload` send a fake image to faked storage. `assert_upload_token()` gives the token, which belongs to that session's cookies.
 - **Refusals.** Test the role that may and the role that may not. `assert_halogen_invalid([..])` reads a `422`, and an Inertia submission takes `submitted_from(page)`.
-- **Contract checks.** The Forge and Shop enable `contract-checks` in their dev-dependencies, so every page, flash and JSON response is validated. Go's kit always validates.
+- **Contract checks.** The kit validates every page, flash and JSON response that a test reads against the contract.
 
 Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Update` send a form and whose `SubmittedFrom` carries a page's version, and at the readers: `ReadFormPage`, `ReadList`, `ReadRelationManager`, `ReadInfolist` and `ReadPage[P]`. `ReadList` and `ReadRelationManager` share their assertions on records, cells and row actions.
 

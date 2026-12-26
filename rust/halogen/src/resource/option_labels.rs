@@ -2,7 +2,7 @@ use serde_json::{Map, Value};
 
 use super::RecordOptions;
 use crate::form::options::{icon_labels, item_option_labels};
-use crate::form::{FieldAccess, item_search_result_labels, search_result_labels};
+use crate::form::{Field, FieldAccess, item_search_result_labels, search_result_labels};
 use crate::panel::AnyPanel;
 use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
@@ -15,20 +15,19 @@ pub(crate) async fn option_labels<U: PanelUser>(
     operation: Operation,
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
-    let fields = resource.schema().form_fields();
+    // A form may declare a column twice, such as a hidden field that fills it on create beside the select that shows it
+    // on edit.
+    let mut fields = resource.schema().form_fields();
+    fields.retain(|field| !field.is_hidden_on(operation));
     for (name, _) in resource.schema().relationships() {
         // A field that the user may not see has no value in the record.
         let Some(value) = record.get(name) else {
             continue;
         };
-        // A form may declare the column twice, such as a hidden field that fills it on create beside the select that
-        // shows it on edit.
-        if !fields
-            .iter()
-            .any(|field| field.name() == name && !field.is_hidden_on(operation))
-        {
+        let field = fields.iter().find(|field| field.name() == name);
+        let Some(offered) = field.and_then(|field| field.relationship()) else {
             continue;
-        }
+        };
         let Some(related) = panel.related(user, resource, name).await? else {
             continue;
         };
@@ -37,9 +36,9 @@ pub(crate) async fn option_labels<U: PanelUser>(
             Value::Array(keys) => keys.as_slice(),
             value => std::slice::from_ref(value),
         };
-        let mut options = resource
+        let mut options = related
             .reads()
-            .relationship_options_for(user, name, related, keys)
+            .record_options_for(user, offered, keys)
             .await?
             .into_iter()
             .flatten();
@@ -53,7 +52,7 @@ pub(crate) async fn option_labels<U: PanelUser>(
         }
     }
     let values = record.as_object();
-    for field in fields.iter().filter(|field| !field.is_hidden_on(operation)) {
+    for field in &fields {
         let (Some(values), Some(_)) = (values, field.morph()) else {
             continue;
         };
@@ -76,11 +75,11 @@ pub(crate) async fn option_labels<U: PanelUser>(
         }
     }
     if let Some(record) = record.as_object() {
-        labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
-        for (path, options) in item_option_labels(Some(panel), user, resource.schema().form_fields(), record).await? {
+        labels.extend(item_search_result_labels(fields.iter().copied(), record, operation).await?);
+        for (path, options) in item_option_labels(Some(panel), user, fields.iter().copied(), record, operation).await? {
             labels.insert(path, serde_json::to_value(options)?);
         }
-        for (path, nodes) in icon_labels(fields, record) {
+        for (path, nodes) in icon_labels(fields, record, operation) {
             labels.insert(path, serde_json::to_value(nodes)?);
         }
     }
@@ -93,8 +92,25 @@ pub(crate) async fn default_labels<U: PanelUser>(
     resource: &dyn Resource<U>,
     access: &FieldAccess,
 ) -> laravel::Result<Map<String, Value>> {
-    let defaults = Value::Object(access.defaults());
-    option_labels(panel, Some(user), resource, &defaults, Operation::Create).await
+    let fields = resource.schema().form_fields();
+    let start = Value::Object(starting_values(fields, Operation::Create, access));
+    option_labels(panel, Some(user), resource, &start, Operation::Create).await
+}
+
+/// What `fields` start with on the page of `operation` for the user of `access`.
+pub(crate) fn starting_values<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    operation: Operation,
+    access: &FieldAccess,
+) -> Map<String, Value> {
+    fields
+        .into_iter()
+        .filter(|field| !field.is_hidden_on(operation) && !access.is_hidden(field.name()))
+        .filter_map(|field| {
+            let start = access.default_of(field.name()).or(field.default_value())?;
+            Some((field.name().to_owned(), start.clone()))
+        })
+        .collect()
 }
 
 // `None` when the panel lets the user see none of the records' resource.

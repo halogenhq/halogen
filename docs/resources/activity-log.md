@@ -16,6 +16,7 @@ The activity log keeps a history of what your team does in the panel. Each entry
 The log covers these events:
 
 - creating, updating, deleting and restoring a record
+- [reordering](../tables/reordering.md) the records of a list
 - saving a [page with a form](../panels/custom-pages.md)
 - running an action, on a record or on a whole page
 - starting and finishing an import, and downloading an export
@@ -27,7 +28,21 @@ An entry says what happened, such as "Deleted" or "Restored". For an action of y
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
+Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records".
+
 If a write is inside a database transaction that is undone, it leaves no entry.
+
+### Items and related records
+
+Many forms edit more than the record itself. An order has items, and a post has tags. When someone saves the order, the entry says what they did to each item:
+
+- "Item 2: Quantity 5 → 8", when they change a value of an item
+- "Added Desk lamp" or "Removed Desk lamp", when they add or remove an item
+- "Changed the order", when they only move items
+
+An item goes by its label in the form, or else by its place in the list. An entry shows up to ten changed items, and a button shows the others.
+
+A field that chooses related records shows their titles: "Added Rust, Go" for tags, and "Lan Phan → Minh Nguyen" for a reviewer. The entry keeps the titles, so you can still read what a deleted tag was called.
 
 ### Changes to an account [#changes-to-an-account]
 
@@ -121,9 +136,14 @@ By default, everyone who can view a record can read its history. You may ask for
 Then add it to the resource's `Policy` as `ViewActivity: policies.ViewOrderActivity`. The rule has no effect until you do.
 :::
 
-If a field is hidden from the reader, the history hides its changes too. This also covers entries from before you hid the field.
+The history shows each reader what the form shows them:
 
-The same rule covers the title of the record. If the title is a column that the reader can't see, they see the record's ID instead, and the search doesn't find the title for them. If you compose the title yourself with :rust[`record_title`]:go[`RecordTitleFunc`]:php[`recordTitleUsing`], Halogen can't tell which columns you read. A reader from whom any field is hidden then sees the ID.
+- If a field is hidden from the reader, the history hides its changes too. This also covers entries from before you hid the field.
+- An item shows the fields that the reader's form has. If a save only changed other fields of an item, the reader doesn't see that change.
+- A related record shows its title if the reader can list its resource and the resource's query includes that record. Otherwise, they see its ID.
+- A deleted record shows the title that the entry keeps, if the reader can list its resource. If the resource or the field narrows its query with :rust[`query`, `scope` or `query_with`]:go[`Scope` or `QueryFunc`]:php[`query`], they see its ID, because Halogen can't tell whether they could see the record.
+
+The title of the entry's own record follows the form too. If it is a column that the reader can't see, they see the record's ID instead, and the search doesn't find the title for them. If you compose the title yourself with :rust[`record_title`]:go[`RecordTitleFunc`]:php[`recordTitleUsing`], Halogen can't tell which columns you read. A reader from whom any field is hidden then sees the ID.
 
 ## Recording more changes
 
@@ -209,7 +229,7 @@ Some values can't be restored:
 
 - a field that isn't on the Edit form, or that the user can't edit
 - a masked value
-- a file or a link to another record
+- a file, a link to another record or the items of a relationship
 - a change that an action reported, since it isn't a form field
 
 :::php
@@ -257,7 +277,8 @@ Your team signs in every day, and these entries would hide the others. By defaul
 Someone who opens the page doesn't see every entry:
 
 - For a record, they must be able to list the resource, view that record and [read its history](#deciding-who-can-read-a-records-history).
-- For a deleted record, permission to list the resource is enough.
+- For a record in the trash, the same rules hold.
+- For a record that is deleted for good, permission to list the resource is enough.
 - For a page with a form, they need access to that page.
 
 A login or a [change to an account](#changes-to-an-account) belongs to no record, so everyone who opens the page can read those. Only give the page's ability to people who may.
@@ -320,7 +341,7 @@ If you read the table yourself, each entry has these parts:
 | Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
-| Changes | Each field with its value before and after. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |
+| Changes | Each field with its value before and after, and the titles of the related records that it names. In a list of related records, a record that the save didn't change is only its key. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |
 
 ## Available methods
 

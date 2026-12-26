@@ -10,6 +10,7 @@
         $props();
     const panel = usePanel();
     const page = usePage();
+    const key = $derived(recordKey(resource, record));
     const store = useFormStore(() => ({
         components: resource.form.components,
         operation: 'view',
@@ -23,10 +24,11 @@
     {store}
     resourceUrl={`${panel.current.path}/${resource.slug}`}
     {optionLabels}
+    recordKey={key}
     {entryUrls}
     columns={resource.form.columns}
     files={{
-        target: { resource: resource.slug, record: recordKey(resource, record) },
+        target: { resource: resource.slug, record: key },
         urls: fileUrls,
         downloadUrls,
         details: fileDetails,

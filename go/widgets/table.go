@@ -109,6 +109,14 @@ func (t *TableWidget[M]) Limit(limit int) *TableWidget[M] {
 	return t
 }
 
+// WithoutSearch leaves out the table's search input and those of its
+// columns, and ignores a search in the query string.
+func (t *TableWidget[M]) WithoutSearch() *TableWidget[M] {
+	t.defaults.WithoutSearch = true
+
+	return t
+}
+
 // RecordActions offers the table's record actions on each row, which run
 // and are authorized as they are on the resource's list.
 func (t *TableWidget[M]) RecordActions() *TableWidget[M] {

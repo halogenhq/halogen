@@ -1306,7 +1306,7 @@ fn a_table_is_read_only_for_the_users_its_ability_allows() {
 }
 
 #[test]
-fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
+fn rows_say_what_a_click_does_and_carry_their_color() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::TITLE),))
         .record_click(RecordClick::Select)
@@ -1316,7 +1316,6 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         .heading("Posts")
         .description("Every post")
         .without_stacked_on_mobile();
-    assert_eq!(table.spec.record_url_of(&record(&Post)), RecordUrl::Disabled);
     assert_eq!(
         table.spec.computed_states(&record(&Post), LazyStates::Inline)[schema::RECORD_COLOR],
         json!("danger")
@@ -1332,8 +1331,6 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
     ] {
         assert_eq!(schema[key], value, "{key}");
     }
-    let page = Table::<Post>::new().record_click(RecordClick::Page);
-    assert_eq!(page.spec.record_url_of(&record(&Post)), RecordUrl::Page);
 }
 
 #[test]

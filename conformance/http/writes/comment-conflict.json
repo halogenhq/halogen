@@ -8,7 +8,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "id": 1, "status": "pending", "version": 0, "$etc": true }, "$etc": true }
+                "props": { "record": { "id": 1, "post_id": { "$capture": "post" }, "status": "pending", "version": 0, "$etc": true }, "$etc": true }
             }
         },
         {
@@ -21,7 +21,14 @@
                 "path": "/admin/forge/comments/1",
                 "inertia": true,
                 "from": "/admin/forge/comments/1/edit",
-                "json": { "author_name": "Ada L.", "version": 0 }
+                "json": {
+                    "post_id": "{post}",
+                    "author_name": "Ada L.",
+                    "author_email": "ada@example.com",
+                    "body": "Does the cache survive a deploy?",
+                    "status": "pending",
+                    "version": 0
+                }
             },
             "response": { "status": 303, "redirect": "/admin/forge/comments/1/edit" }
         },

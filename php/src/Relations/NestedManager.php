@@ -81,6 +81,11 @@ final class NestedManager extends RelationManager
         return $this->placed->isEager;
     }
 
+    public function isReadOnly(): bool
+    {
+        return $this->placed->isReadOnly;
+    }
+
     public function hiddenOn(): array
     {
         return $this->placed->hiddenOn;

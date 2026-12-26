@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, `halogen:doctor` prints an index that the database can read for a default order over a column that may be empty.'
+time: 2026-12-26T15:35:00.000000+07:00

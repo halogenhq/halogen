@@ -68,7 +68,7 @@ A page never sends the other columns, so a closure that formats a value may read
 
 The browser keeps the pages you visited so that the back button works. Halogen encrypts them, so nobody can read them on a shared computer after you log out. This needs HTTPS.
 
-You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]:php[`withoutHistoryEncryption`].:rust[ The [health checks](health-checks.md) then remind you of it.]:go[ The [health checks](health-checks.md) then remind you of it.]
+You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]:php[`withoutHistoryEncryption`]. The [health checks](health-checks.md) then remind you of it.
 
 ### Keeping files private
 
@@ -102,7 +102,7 @@ The token remembers the tenant itself, not its address. If another store takes o
 
 ## Limiting the assistant
 
-The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only what the user may read.
+The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only the [resources you open](../ai-and-api/resource-access.md), and there only what the user may read. A page of any other resource shares nothing with it.
 
 :rust[By default, everyone uses the provider in your environment. To choose one in code, use `provider` for the whole panel.]:go[By default, everyone uses the provider in your environment. To choose one in code, use `Provider` for the whole panel.]:php[Everyone uses the provider that you name with `provider`.] If each tenant has a key of its own, use :rust[`provider_with`]:go[`ProviderFunc`]:php[`providerUsing`], which [chooses for each user](../ai-and-api/assistant.md#choosing-a-provider-for-each-user).
 
@@ -128,6 +128,8 @@ It refuses `<object>`, `<embed>` and `<base>` elements.
 
 :::php
 If you serve your assets from another address with `ASSET_URL`, the policy allows it for stylesheets, fonts and images.
+
+While `APP_DEBUG` is on, an error shows Laravel's own page, whose script and style have no nonce. The panel sends that page without a policy. In the `local` environment, it may also open in a window over the page you are on, so the panel's other pages only report what they would refuse. Your browser's console lists it. Check the console before you deploy, since your server refuses what your own computer lets through.
 :::
 
 ### Allowing another address

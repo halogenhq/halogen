@@ -55,8 +55,16 @@ export function isControlDisabled(
     );
 }
 
-// `required` when `requiredOn` names the page or `requiredWhen` holds.
+// `required` when `requiredOn` names the page or `requiredWhen` holds. A View page takes no input, so it requires no field
+// and no column of a repeater's table.
 export function onPage<C extends FormField>(component: C, operation: Operation, requiredWhen: boolean): C {
+    if (operation === 'view') {
+        const table = 'table' in component && Array.isArray(component.table) && component.table;
+        if (table && table.some(({ required }) => required)) {
+            return { ...component, required: false, table: table.map((column) => ({ ...column, required: false })) };
+        }
+        return component.required ? { ...component, required: false } : component;
+    }
     const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
 }

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { ListScene } from '@halogenhq/conformance/scene';
+import { listProps, type ListScene } from '@halogenhq/conformance/scene';
 import { withLazyStates } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import RelationManagerTable from '@/components/relation-managers/relation-manager-table.vue';
 import { DataTable } from '@/components/table/data-table';
-import { listProps } from './scene-page';
 
 // A relation manager's table when the scene has header actions.
 const { scene } = defineProps<{ scene: ListScene }>();
@@ -38,7 +37,6 @@ const table = computed(() => {
         name="posts"
         :owner="{ ...scene.resource, slug: 'staff' }"
         :record="{ id: 1, name: 'Ada Lovelace' }"
-        :read-only="false"
     />
     <DataTable v-else v-bind="table" />
 </template>

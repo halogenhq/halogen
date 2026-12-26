@@ -9,8 +9,8 @@
 //   - Icons, images and colors: [NewIconColumn], [NewImageColumn] and [NewColorColumn].
 //   - Progress and trends: [NewProgressColumn] and [NewSparklineColumn].
 //   - Editing in the list: [NewTextInputColumn], [NewSelectColumn], [NewToggleColumn] and [NewCheckboxColumn].
-//   - Relations: [NewRelationshipTextColumn], [NewCountTextColumn], [NewExistsIconColumn], [NewSumTextColumn] and
-//     [NewAvgTextColumn].
+//   - Relations: [NewRelationshipTextColumn], [NewCountTextColumn], [NewExistsIconColumn], [NewSumTextColumn],
+//     [NewAvgTextColumn], [NewMaxTextColumn] and [NewMinTextColumn].
 //   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
 //     [NewTrashedFilter], [NewQueryFilter] and [NewQueryBuilder].
 //   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
@@ -614,6 +614,12 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		if column.cell != nil {
 			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell, HasIcon: column.cellIcon})
+		}
+		if column.currency != nil {
+			if table.Currencies == nil {
+				table.Currencies = map[string]func(any) string{}
+			}
+			table.Currencies[column.base.Name] = column.currency
 		}
 		if column.maximum != nil {
 			table.Maximums = append(table.Maximums, column.maximum)

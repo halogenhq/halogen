@@ -1,6 +1,5 @@
 import {
     breadcrumbItems,
-    linkCacheTags,
     rememberedQuery,
     rememberQuery,
     translator,
@@ -10,8 +9,7 @@ import {
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { PanelLink } from '@/components/panel-link';
-import { Item, ItemContent, ItemTitle } from '@/components/ui/item';
+import { Home } from '@/components/home';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
@@ -25,10 +23,9 @@ type Props = DashboardProps;
 
 const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 
-// The panel's home page without a dashboard shows an item for each page of its navigation instead.
-export default function Dashboard({ dashboard, filterErrors, subNavigation }: Props) {
+export default function Dashboard({ dashboard, filterErrors, guide, hiddenResources, subNavigation }: Props) {
     useRememberedFilters(dashboard, filterErrors);
-    if (!dashboard) return <NavigationCards />;
+    if (!dashboard) return <Home guide={guide} hiddenResources={hiddenResources} />;
     return (
         <SubNavigation items={subNavigation}>
             <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
@@ -66,28 +63,6 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
 function filtersQuery(search: string) {
     const params = new URLSearchParams(search);
     return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
-}
-
-function NavigationCards() {
-    const { panel } = usePage().props;
-    return (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
-            {(panel.navigation ?? [])
-                .flatMap((group) => group.items)
-                .map((item) => (
-                    <Item
-                        key={item.url}
-                        variant="outline"
-                        data-halogen-card=""
-                        render={<PanelLink href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)} />}
-                    >
-                        <ItemContent>
-                            <ItemTitle>{item.label}</ItemTitle>
-                        </ItemContent>
-                    </Item>
-                ))}
-        </div>
-    );
 }
 
 Dashboard.layout = (props: Props & SharedProps): PageLayout => {

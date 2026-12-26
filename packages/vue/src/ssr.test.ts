@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { nextTick, type App, type DefineComponent } from 'vue';
 import { whenLoaded } from '@/lib/loading';
 import { appOptions, halogenPage } from '@/lib/panel-app';
-import { scenePage } from '../preview/scene-page';
+import { scenePage } from '@halogenhq/conformance/scene';
 
 vi.unmock('@inertiajs/vue3');
 vi.unmock('@/lib/panel-context');

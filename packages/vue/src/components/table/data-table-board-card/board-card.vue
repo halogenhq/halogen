@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Column } from '@halogenhq/core';
-import { cardImage, cardPlaces, cellDescription, factKind, hasSwatch } from '@halogenhq/core/table';
+import { cardImage, cardPlaces, factKind, hasSwatch } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.vue';
 import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
@@ -44,18 +44,19 @@ const rows = useRows();
 const record = computed(() => state.record);
 const places = computed(() => cardPlaces(columns, linkColumn, rows.linkColumns, record.value));
 // As on the cards of a phone, a swatch leads the line under the title.
-const under = computed(() => places.value.title && cellDescription(places.value.title, record.value));
 const lead = computed(() =>
-    under.value || places.value.description
+    places.value.under || places.value.description
         ? places.value.meta.find((column) => hasSwatch(column, record.value))
         : undefined,
 );
 const image = computed(() => cardImage(columns, linkColumn));
 const facts = computed(() => {
     const { badge, meta } = places.value;
-    const kinds = columns.filter((column) => column.card === 'meta' && column !== lead.value).map(factKind);
+    const kinds = columns
+        .filter((column) => (column.card === 'meta' || meta.includes(column)) && column !== lead.value)
+        .map((column) => factKind(column, record.value));
     const isLabelled = (column: Column) => {
-        const kind = factKind(column);
+        const kind = factKind(column, record.value);
         return (
             kind === null ||
             typeof record.value[column.name] === 'boolean' ||
@@ -97,7 +98,7 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
         </div>
         <div :id="factsId" class="contents">
             <div
-                v-if="under || places.description"
+                v-if="places.under || places.description"
                 class="flex min-w-0 items-center gap-2 text-[0.8125rem]/5 text-muted-foreground"
             >
                 <!-- Its control's target reaches past the line, which stays as high as its text. -->
@@ -109,12 +110,12 @@ const hasActions = computed(() => Object.keys(state.actions).length > 0);
                     <span class="sr-only">{{ `${lead.label}: ` }}</span>
                     <CardCell :column="lead" :record="record" truncate />
                 </div>
-                <span v-if="under" :data-column="places.title!.name" data-cell-description="" class="truncate">{{
-                    under
+                <span v-if="places.under" :data-column="places.title!.name" data-cell-description="" class="truncate">{{
+                    places.under
                 }}</span>
                 <DescriptionCell v-else-if="places.description" :column="places.description" :record="record" />
             </div>
-            <div v-if="places.description && under" class="flex min-w-0 text-muted-foreground">
+            <div v-if="places.description && places.under" class="flex min-w-0 text-muted-foreground">
                 <DescriptionCell :column="places.description" :record="record" />
             </div>
             <div class="mt-0.5 flex min-h-6 min-w-0 pointer-coarse:pe-6">

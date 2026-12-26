@@ -47,10 +47,10 @@ final class TagsTest extends TestCase
         $this->actingAs(Member::named('Bao'));
         $this->meetups()->edit($meetup)->assertProp('record.topics', [['id' => $rust->id, 'name' => 'Rust']]);
         foreach ([['name' => 'Go'], ['id' => $role->id, 'name' => 'admin'], ['id' => [1], 'name' => 'Rust'], ['name' => ' '], 'Rust'] as $refused) {
-            $this->meetups()->update($meetup, ['topics' => [$refused]])->assertInvalid('topics.0');
+            $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => [$refused]])->assertInvalid('topics.0');
         }
         // A blank field takes its own type's off, and leaves the role.
-        $this->meetups()->update($meetup, ['topics' => []])->assertNotified(Status::Success);
+        $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => []])->assertNotified(Status::Success);
         $this->assertSame(['admin'], $this->carried($meetup));
         $this->assertSame(2, Tag::query()->count());
     }
@@ -72,7 +72,7 @@ final class TagsTest extends TestCase
         $meetup = $this->meetup('Rust Hanoi', $rust);
         $this->actingAs(Member::named('Bao'));
 
-        $this->meetups()->update($meetup, ['topics' => [['id' => $go->id, 'name' => 'Go']]])->assertNotified(Status::Success);
+        $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => [['id' => $go->id, 'name' => 'Go']]])->assertNotified(Status::Success);
         $changes = DB::table('halogen_activity_log')->latest('id')->value('changes');
 
         $this->assertIsString($changes);

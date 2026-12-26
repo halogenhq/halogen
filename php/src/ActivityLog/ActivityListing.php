@@ -13,6 +13,7 @@ use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SharedPanel;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -28,6 +29,7 @@ use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Subscription;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +66,7 @@ final class ActivityListing
         private readonly ResourceSchema $schema,
         private readonly SharedPanel $shared,
         private readonly CurrentTenant $tenant,
+        private readonly TenantOwnership $ownership,
         Subscription $subscription,
     ) {
         $places = $actions = [];
@@ -89,6 +92,9 @@ final class ActivityListing
         $table = $resource->listed();
         $asked = ListQuery::read($request, $table);
         $query = $this->reader->query()->where(fn (Builder $query) => $query->whereNull('resource')->orWhereIn('resource', array_map(strval(...), array_keys($this->places))));
+        if ($this->tenant->get() !== null) {
+            $query->where(fn (Builder $query) => $query->where('tenant', $this->tenantKey())->orWhereNull('tenant')->orWhereIn('resource', $this->shared()));
+        }
         foreach ($table->filters as $filter) {
             if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
@@ -105,15 +111,23 @@ final class ActivityListing
         [$rows, $links] = $this->rows($query, $asked->search, $page, $perPage);
         $kept = $request->query->all();
         unset($kept['page']);
+        $icons = IconDrawings::in(array_map(fn (ResourceRecord $row): mixed => $row->attributes['entry'], $rows));
         $records = (new Paginator($rows, $perPage, $page, ['path' => $request->url()]))->appends($kept);
 
         return [
             'resource' => $this->schema->of($resource, $this->access->form($resource, [], null), $table),
             'records' => $records,
             'recordUrls' => new Map($links),
+            ...($icons === null ? [] : ['recordIconNodes' => $icons]),
             'query' => $asked->toSchema(),
             'can' => new Map,
         ];
+    }
+
+    /** @return list<string> The resources whose records more than one tenant may reach, by their paths. */
+    private function shared(): array
+    {
+        return array_map(strval(...), array_keys(array_filter($this->places, fn (Resource $resource): bool => ! $resource instanceof PageResource && ! $this->ownership->isOfOneTenant($resource))));
     }
 
     /**
@@ -150,16 +164,34 @@ final class ActivityListing
                     continue;
                 }
                 $url = $record instanceof Model ? $this->urlOf($entry, $record) : null;
-                $rows[] = $this->row($entry, $title, $record, $url, $users, $sizes);
+                $rows[] = [$entry, $title, $record, $url, $users, $sizes];
                 if (count($rows) > $perPage) {
-                    return [$rows, $links];
+                    return [$this->read($rows), $links];
                 }
                 $links[$entry->id] = $url;
             }
             $before = $chunk === [] ? null : $chunk[count($chunk) - 1]->id;
         } while (count($chunk) === self::CHUNK);
 
-        return [$rows, $links];
+        return [$this->read($rows), $links];
+    }
+
+    /**
+     * @param  list<array{ActivityLogEntry, ?string, Model|false|null, ?string, array<string, Authenticatable>, array<string, int>}>  $rows  What `row()` takes.
+     * @return list<ResourceRecord>
+     */
+    private function read(array $rows): array
+    {
+        $entries = [];
+        foreach ($rows as [$entry]) {
+            $entries[$entry->resource ?? ''][] = $entry;
+        }
+        $named = [];
+        foreach (array_intersect_key($entries, $this->places) as $path => $ofPlace) {
+            $named[$path] = $this->reader->named($this->places[$path], $ofPlace);
+        }
+
+        return array_map(fn (array $row): ResourceRecord => $this->row($named[$row[0]->resource ?? ''] ?? NamedRecords::none(), ...$row), $rows);
     }
 
     /**
@@ -256,13 +288,13 @@ final class ActivityListing
      * @param  array<string, Authenticatable>  $users
      * @param  array<string, int>  $sizes
      */
-    private function row(ActivityLogEntry $entry, ?string $title, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
+    private function row(NamedRecords $named, ActivityLogEntry $entry, ?string $title, Model|false|null $record, ?string $url, array $users, array $sizes): ResourceRecord
     {
         $resource = $this->places[$entry->resource ?? ''] ?? null;
         $isOwn = $resource === null || ! $resource instanceof PageResource || $this->panel->accounts->profile !== $resource->page::class || $entry->user_id === ActivityReader::text(Auth::id());
         $projection = $resource === null ? null : $this->reader->projection($resource, $record ?: null);
         // The profile shows its user their own account alone.
-        $read = $this->reader->entry($entry, $projection, $users, $sizes, $isOwn ? $projection?->changes($entry->changes) ?? [] : [], $url);
+        $read = $this->reader->entry($entry, $projection, $users, $sizes, $isOwn ? $projection?->changes($entry->changes, $named, $entry->tenant) ?? [] : [], $url);
         $label = $resource === null && $read->kind === ActivityKind::Action ? $this->reader->ran($entry->event, $this->actions[''][$entry->event] ?? null) : $read->label;
         $read = $label === $read->label ? $read : self::labelled($read, $label);
 
@@ -305,17 +337,10 @@ final class ActivityListing
     /** @return array<string, string> */
     private function people(): array
     {
-        $isTenanted = $this->tenant->get() !== null;
-        /** @var list<ActivityLogEntry> $acted */
-        $acted = $this->reader->query()->whereNotNull('user_id')
-            ->when($isTenanted, fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('tenant')->orWhere('tenant', $this->tenantKey())))
-            ->distinct()->get(['user_id', 'tenant'])->all();
-        $users = $this->reader->users($acted);
         $people = [];
-        foreach ($acted as $entry) {
-            $user = $users[$entry->user_id ?? ''] ?? null;
-            if ($user !== null && (! $isTenanted || $entry->tenant !== null || $this->isMember($user))) {
-                $people[(string) $entry->user_id] = $this->shared->user($user)->name;
+        foreach ($this->reader->actors() as $key => $user) {
+            if ($this->tenant->get() === null || $this->isMember($user)) {
+                $people[$key] = $this->shared->user($user)->name;
             }
         }
         asort($people, SORT_NATURAL | SORT_FLAG_CASE);

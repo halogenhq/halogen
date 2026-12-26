@@ -16,6 +16,7 @@ pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, finish_run, q
 pub use crate::action::run::RunInput;
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
+pub use crate::activity_log::runs::{Batch, REORDER, dispatch_as};
 pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
 pub use crate::console::default_order::default_order;

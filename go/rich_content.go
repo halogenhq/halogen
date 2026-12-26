@@ -15,14 +15,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (r *resource) editorContent(field string) (*bind.Content, bool) {
-	for _, input := range r.resolved.inputs {
-		if input.Field.Column == field && input.Content != nil {
-			return input.Content, true
-		}
-	}
+func (r *resource) editorContent(field string, operation schema.Operation) (*bind.Content, bool) {
+	edits := func(input bind.Input) bool { return input.Content != nil }
+	input, ok := bind.InputAt(r.resolved.inputs, field, edits, bind.ShownOn(operation))
 
-	return nil, false
+	return input.Content, ok && edits(input)
 }
 
 func (pg *resourcePages) editor(r *web.Request) (*bind.Content, error) {
@@ -45,7 +42,7 @@ func (pg *resourcePages) editor(r *web.Request) (*bind.Content, error) {
 	if !canList && !canCreate {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	content, ok := pg.resource.editorContent(field)
+	content, ok := pg.resource.editorContent(field, operationOf(r))
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}

@@ -34,7 +34,7 @@ The server is then at `/admin/mcp`. It uses the Streamable HTTP transport, which
 
 Before you turn it on, do two things:
 
-1. Go through your resources and [choose what AI can do](resource-access.md). By default, it may read all of them.
+1. [Open the resources](resource-access.md) that AI may use. It reaches no other.
 2. Give apps a way to sign in: [access tokens](access-tokens.md), [OAuth](oauth.md) or both. Without one, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 This server is for your team's records. To let an AI tool help you write the panel's code, see [AI coding agents](../getting-started/ai-coding-agents.md).

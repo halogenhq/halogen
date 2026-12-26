@@ -126,7 +126,7 @@ Spatie's `Media` model puts the permanent `original_url` in its JSON. The panel 
 
 ## The Media page
 
-The Media page, at `/admin/media-library`, lists the files of every collection, newest first. You can search by name, and filter by the kind of record, collection and type.
+The Media page, at `/admin/media-library`, lists the files of every collection, newest first. Each one shows the title of its record, with a link, to a user who may open that record. You can search by name, and filter by the kind of record, collection and type.
 
 | Action | Your policy's method |
 |---|---|
@@ -138,7 +138,7 @@ The Media page, at `/admin/media-library`, lists the files of every collection, 
 | `MediaLibrary` | What it does |
 |---|---|
 | `navigationGroup('Content')` | Puts the page in this sidebar group |
-| `navigationLabel('Files')` | Names the page in the sidebar, "Media" by default |
+| `navigationLabel('Files')` | Names the page in the sidebar, "Media" by default. Your `lang` files translate it |
 | `cluster(ContentCluster::class)` | Puts the page in a cluster instead of a group |
 | `preview('thumb')` | Chooses the conversion that the page shows |
 | `withoutMediaPage()` | Leaves the page out |

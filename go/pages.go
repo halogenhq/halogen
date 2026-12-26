@@ -36,6 +36,8 @@ type resourcePages struct {
 	resource *resource
 	// Nil for a resource's own pages.
 	manager *relationManager
+	// Whether the manager shows on its owner's View page, which its built-in writes leave alone.
+	readOnly bool
 	// Nil but while a page is read.
 	decisions *recordDecisions
 	// Whether a run's outcomes name only the records that the user may view, as what a program reads does.
@@ -122,7 +124,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(table))
+			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, hasEditableCells(table))
 		})
 	}
 	if hasFilterForms(seen.list) {
@@ -245,19 +247,8 @@ func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRow
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
-		if link := pg.resource.resolved.list.RecordURL; link != nil {
-			read.recordURLs[key] = nil
-			location, err := link(r, row)
-			if err != nil {
-				return indexRows{}, err
-			}
-			if location != "" && safeurl.IsSafe(location) {
-				read.recordURLs[key] = &location
-			}
-		} else if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
-			if read.recordURLs[key], err = pg.viewURL(r, read.can[key], key); err != nil {
-				return indexRows{}, err
-			}
+		if err := pg.addRecordURL(r, row, read.can[key], read.recordURLs); err != nil {
+			return indexRows{}, err
 		}
 		if pg.panel.accounts.IsGuestRead(r) {
 			continue
@@ -283,6 +274,54 @@ func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRow
 	withoutLazy(read.listing.Records, names)
 
 	return read, nil
+}
+
+// addRecordURL adds to urls where the row of record leads, unless the renderer leads it to its page by itself: to its
+// edit page where the user may update it, or else to its View page.
+func (pg *resourcePages) addRecordURL(r *web.Request, record any, can []schema.RecordAbility, urls schema.RecordURLs) error {
+	key, err := pg.resource.routeKeyOf(record)
+	if err != nil {
+		return err
+	}
+	if link := pg.resource.resolved.list.RecordURL; link != nil {
+		urls[key], err = safeLink(r, link, record)
+	} else if !pg.resource.hasEditPage() && slices.Contains(can, schema.RecordAbilityUpdate) {
+		urls[key], err = pg.viewURL(r, can, key)
+	}
+
+	return err
+}
+
+// safeLink is where the table's own link leads the row of record, or nil for nowhere.
+func safeLink(ctx context.Context, link func(ctx context.Context, record any) (string, error), record any) (*string, error) {
+	location, err := link(ctx, record)
+	if err != nil || location == "" || !safeurl.IsSafe(location) {
+		return nil, err
+	}
+
+	return &location, nil
+}
+
+// addWidgetRecordURL is addRecordURL on a page that isn't the resource's: a simple resource's list opens its record's
+// modal, and a nested record's pages are under a parent that the row doesn't name.
+func (pg *resourcePages) addWidgetRecordURL(r *web.Request, record any, can []schema.RecordAbility, urls schema.RecordURLs) error {
+	isLinked := pg.resource.resolved.list.RecordURL != nil
+	switch {
+	case !isLinked && pg.resource.isNested():
+		key, err := pg.resource.routeKeyOf(record)
+		urls[key] = nil
+		return err
+	case !isLinked && pg.resource.isSimple() && pg.resource.hasEditPage() && slices.Contains(can, schema.RecordAbilityUpdate):
+		key, err := pg.resource.routeKeyOf(record)
+		if err != nil {
+			return err
+		}
+		location, err := pageURL(r, pg.resource, "edit", key)
+		urls[key] = &location
+		return err
+	}
+
+	return pg.addRecordURL(r, record, can, urls)
 }
 
 // completeRows adds to the rows of listing what its query doesn't read: the labels of the related records that cells
@@ -407,7 +446,7 @@ func (pg *resourcePages) modalOn(r *web.Request, key string) *web.Response {
 }
 
 func (pg *resourcePages) relationModal(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindOffering(r, r.PathValue("relation"), offersRecordAction(r.URL.Query().Get("action")))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -438,7 +477,7 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		return modal, err
 	}
 	if len(modal.Fill) > 0 {
-		labels, err := formLabels(r, action.Inputs, modal.Fill)
+		labels, err := formLabels(r, action.Inputs, schema.OperationCreate, modal.Fill)
 		if err != nil {
 			return modal, err
 		}
@@ -486,7 +525,7 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if blank.LockedForm, err = pg.resource.lockedForm(r, record); err != nil {
 			return blank, err
 		}
-		blank.OptionLabels, err = pg.optionLabels(r, record)
+		blank.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationEdit, record)
 		if err != nil {
 			return blank, err
 		}
@@ -680,7 +719,9 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		Resource:                 pg.viewSchemaProp(r, record),
 		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
-		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+			return pg.resource.optionLabels(r, schema.OperationView, record)
+		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
 		}),
@@ -785,7 +826,9 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		FormActions:              inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return formActions() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
 		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return isAllowed(pg.authorizeViewPage(r, record)) }),
-		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+			return pg.resource.optionLabels(r, schema.OperationEdit, record)
+		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			viewer, err := mayRead()
 			if err != nil {
@@ -839,10 +882,6 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 
 func (pg *resourcePages) find(r *web.Request, trace trace) (any, error) {
 	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
-}
-
-func (pg *resourcePages) optionLabels(r *web.Request, record any) (schema.OptionLabels, error) {
-	return pg.resource.optionLabels(r, record)
 }
 
 // A save that another save overtook writes nothing, and goes back with the conflict flash, which the form merges.
@@ -1046,8 +1085,15 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 	return &location, nil
 }
 
-func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
-	if !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+// Every row's version where the table writes cells, or else that of each row that allows a bulk action which requires it.
+func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed schema.BulkActionNames, editable bool) (schema.Nullable[schema.RecordVersions], error) {
+	var versioned []string
+	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
+		if requiresVersion(action) {
+			versioned = append(versioned, action.Schema.Name)
+		}
+	}
+	if !editable && len(versioned) == 0 {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}
@@ -1055,6 +1101,9 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable boo
 		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
+		}
+		if !editable && !slices.ContainsFunc(allowed[key], func(name string) bool { return slices.Contains(versioned, name) }) {
+			continue
 		}
 		if versions[key], err = pg.resource.recordVersion(r, row); err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err

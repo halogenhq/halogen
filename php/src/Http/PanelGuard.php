@@ -12,6 +12,7 @@ use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Validated;
 use Illuminate\Auth\SessionGuard;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Contracts\Auth\UserProvider;
@@ -24,6 +25,7 @@ use SensitiveParameter;
  *
  * @internal
  */
+#[Scoped]
 final readonly class PanelGuard
 {
     public function __construct(private Factory $auth, private PanelAccess $access, private PanelDefinition $panel, private Timebox $timebox) {}

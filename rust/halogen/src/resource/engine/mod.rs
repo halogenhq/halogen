@@ -223,12 +223,12 @@ pub trait ResourceEngine: Send + Sync {
 }
 
 /// The places of a table's actions that take the version of the record that they run on.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct VersionedActions {
     /// An action of the rows does.
     pub record_actions: bool,
-    /// An action of the toolbar does.
-    pub toolbar_actions: bool,
+    /// The names of the toolbar's bulk actions that do.
+    pub toolbar_actions: Vec<String>,
 }
 
 /// What the viewer may do with a row's record.

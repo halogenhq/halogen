@@ -1,5 +1,5 @@
 {
-    "description": "CheckboxList: options in columns, and options under headings with one that the request's user may not check.",
+    "description": "CheckboxList: options in columns, options under headings with one that the request's user may not check, and options as cards.",
     "cases": [
         {
             "name": "options in columns that can all be checked at once",
@@ -135,6 +135,60 @@
                 {
                     "role": "checkbox",
                     "name": "Print"
+                }
+            ]
+        },
+        {
+            "name": "options as cards, one of which has an icon and a description",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "CheckboxList",
+                        "cards": true,
+                        "descriptions": {
+                            "newsletter": "Every Friday."
+                        },
+                        "icons": {
+                            "newsletter": "mail"
+                        },
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            },
+                            {
+                                "value": "newsletter",
+                                "label": "Newsletter"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "channels": [
+                    "newsletter"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "checkbox",
+                    "name": "Website"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Newsletter"
+                },
+                {
+                    "text": "Every Friday."
                 }
             ]
         }

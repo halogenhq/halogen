@@ -14,36 +14,66 @@ return new class extends Migration
 
     public function up(): void
     {
-        $this->nameApartIn('halogen_screens', 'screen');
-        $this->nameApartIn('halogen_conversation_messages', 'steps');
+        $this->renameInScreens($this->nameApart(...));
     }
 
-    private function nameApartIn(string $table, string $column): void
+    public function down(): void
     {
-        foreach (DB::table($table)->select('id', $column)->lazyById(100) as $row) {
-            $text = $row->{$column};
-            if (! is_string($text)) {
-                continue;
+        $this->renameInScreens($this->nameTogether(...));
+    }
+
+    /**
+     * @param  array<mixed>  $object
+     * @return array<mixed>
+     */
+    private function nameApart(array $object): array
+    {
+        if (is_string($object['read'] ?? null)) {
+            $member = in_array($object['read'], self::LENSES, true) ? 'lens' : 'tab';
+            $object[$member] = $object['read'];
+            unset($object['read']);
+        }
+
+        return $object;
+    }
+
+    /**
+     * @param  array<mixed>  $object
+     * @return array<mixed>
+     */
+    private function nameTogether(array $object): array
+    {
+        $name = $object['tab'] ?? $object['lens'] ?? null;
+        unset($object['tab'], $object['lens']);
+
+        return $name === null ? $object : [...$object, 'read' => $name];
+    }
+
+    /** @param Closure(array<mixed>): array<mixed> $rename */
+    private function renameInScreens(Closure $rename): void
+    {
+        foreach (['halogen_screens' => 'screen', 'halogen_conversation_messages' => 'steps'] as $table => $column) {
+            foreach (DB::table($table)->select('id', $column)->lazyById(100) as $row) {
+                $text = $row->{$column};
+                if (! is_string($text)) {
+                    continue;
+                }
+                $value = json_decode(Crypt::decryptString($text), true, flags: JSON_THROW_ON_ERROR);
+                $value = json_encode($this->renamed($value, $rename), JSON_THROW_ON_ERROR);
+                DB::table($table)->where('id', $row->id)->update([$column => Crypt::encryptString($value)]);
             }
-            $value = json_decode(Crypt::decryptString($text), true, flags: JSON_THROW_ON_ERROR);
-            $value = json_encode($this->nameApart($value), JSON_THROW_ON_ERROR);
-            DB::table($table)->where('id', $row->id)->update([$column => Crypt::encryptString($value)]);
         }
     }
 
-    private function nameApart(mixed $value): mixed
+    /** @param Closure(array<mixed>): array<mixed> $rename */
+    private function renamed(mixed $value, Closure $rename): mixed
     {
         if (! is_array($value)) {
             return $value;
         }
-        $value = array_map($this->nameApart(...), $value);
-        if (isset($value['resource'], $value['read']) && is_string($value['read'])) {
-            $member = in_array($value['read'], self::LENSES, true) ? 'lens' : 'tab';
-            $value[$member] = $value['read'];
-            unset($value['read']);
-        }
+        $value = array_map(fn (mixed $member): mixed => $this->renamed($member, $rename), $value);
 
-        return $value;
+        return isset($value['resource']) ? $rename($value) : $value;
     }
 };
 // #endregion upgrade/0-8/tab-or-lens

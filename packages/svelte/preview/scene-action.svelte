@@ -2,14 +2,13 @@
     import { recordTitle, recordUrl, type Action } from '@halogenhq/core';
     import { recordActionRun } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
-    import type { ActionScene } from '@halogenhq/conformance/scene';
+    import { allowed, type ActionScene } from '@halogenhq/conformance/scene';
     import { onMount } from 'svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
     import { HeaderActionBar, ResourceDialogs, useResourceActions } from '@/components/actions/header-actions';
     import AppLayout from '@/layouts/app-layout.svelte';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
-    import { allowed } from './scene-page';
 
     // Clicks the trigger of `open`, as its modal opens. The page grows to hold the modal, which the document's height
     // wouldn't count, as a dialog sits over the page rather than in its flow.

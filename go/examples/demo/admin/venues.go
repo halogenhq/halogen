@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -25,6 +26,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
+		AI(func(*models.Venue) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Venue]{
 			Owner:   "VenuePolicy",
 			ViewAny: policies.ViewAnyVenues,
@@ -246,9 +248,8 @@ func venueForm(v *models.Venue) *form.Form {
 	).Columns(2)
 }
 
-// The meetups held at a venue. Its View page shows them read-only, and its
-// edit page books another meetup there and calls one off when the venue falls
-// through.
+// The meetups held at a venue. Its edit page books another meetup there, and
+// both its pages call one off when the venue falls through.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Title("Meetups").
@@ -259,6 +260,17 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 				form.NewTextInput(&m.Title).Required().MaxLength(255),
 				form.NewSelect(&m.Kind).EnumOptions(models.MeetupKinds...).Required(),
 				form.NewDateTimePicker(&m.StartsAt).Required().Timezone(meetupZone),
+				// After an evening there, its decks join it from the venue's page.
+				form.NewFileUpload(&m.Slides).
+					Disk("public").
+					Directory("slides").
+					AcceptedFileTypes("application/pdf").
+					MaxSize(20_480).
+					StoreFileNamesIn(&m.SlideNames).
+					Downloadable().
+					Openable().
+					HiddenOn(schema.OperationCreate),
+				form.NewHidden(&m.SlideNames).HiddenOn(schema.OperationCreate),
 			)
 		}).
 		Table(func(m *models.Meetup) *table.Table {

@@ -41,7 +41,7 @@
                 appendTo: holder,
                 shouldShow: ({ editor }) => editor.isEditable && floatingNode(editor, shown)?.name === node,
                 getReferencedVirtualElement: () => floatingAnchor(from, shown),
-                options: floatingOptions(() => holder, node),
+                options: floatingOptions(from, () => holder, node),
             }),
         );
         return () => {

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, `make:halogen-resource` and `make:halogen-relation-manager` write `nullable()` on the field of an optional relation, so the form saves without one.'
+time: 2026-12-26T18:47:36.000000+07:00

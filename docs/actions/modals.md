@@ -133,7 +133,7 @@ You may use a [file upload](../forms/file-upload.md) in a modal. This action add
 
 The limit applies to one submission. If the product has a limit of its own, check it in your handler.
 
-Uploads don't work in bulk actions, queued actions, relation managers or the user menu.:php[ An action that downloads a file can't take one either.]
+Uploads don't work in bulk actions, queued actions, the user menu or the actions of a relation manager.:php[ An action that downloads a file can't take one either.]
 
 ### Splitting the fields into steps
 
@@ -231,7 +231,9 @@ Before a refund, you may want to be sure who is at the keyboard. You may make us
 
 This example doesn't contact a payment provider. It cancels the order and replaces the order's notes with the refunded amount.
 
-After confirming, the user presses the action again. Halogen doesn't ask for the next three hours. You may change that time using :rust[`password_confirmation`]:go[`PasswordConfirmation`]:php[`passwordConfirmation`] on the panel.
+When the user presses **Refund**, a dialog opens over the modal and asks who they are. A right answer runs the refund, with everything they typed in the modal. If they close the dialog, nothing runs and the modal stays as it was.
+
+Halogen doesn't ask again for the next three hours. You may change that time using :rust[`password_confirmation`]:go[`PasswordConfirmation`]:php[`passwordConfirmation`] on the panel.
 
 A JSON request from someone who hasn't confirmed gets the answer `423`. An MCP client gets `password_confirmation_required`.
 

@@ -49,7 +49,7 @@ const recordAction = ({ action, state }: EntryAction, view: ActionView) => ({
 <template>
     <PartSuspense v-if="infolist.locales && fillsPage">
         <InfolistLocaleSwitcher :locales="infolist.locales" />
-        <template #fallback><Skeleton aria-hidden="true" class="h-8 w-48" /></template>
+        <template #fallback><Skeleton aria-hidden="true" class="h-7 w-48" /></template>
     </PartSuspense>
     <InfolistRenderer
         :infolist="infolist"

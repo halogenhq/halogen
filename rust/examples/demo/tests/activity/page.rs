@@ -334,14 +334,14 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
         .collect();
     keys.dedup();
     assert_eq!(keys, [ours.id.to_string()]);
-    assert_eq!(sorted(rows(&page)), [row("posts", "delete"), row("posts", "deleted")]);
+    assert_eq!(rows(&page), [row("posts", "deleted")]);
     let titles = |page: &AssertableHalogenPage<()>| -> Vec<Value> {
         let rows = page.prop("records.data").and_then(Value::as_array).expect("the rows");
         rows.iter().map(|row| row["record"].clone()).collect()
     };
-    assert_eq!(titles(&page), ["Ours", "Ours"]);
+    assert_eq!(titles(&page), ["Ours"]);
     let found = activity(&app, &admin, &[("search", "ours".to_owned())]).await;
-    assert_eq!(titles(&found), ["Ours", "Ours"]);
+    assert_eq!(titles(&found), ["Ours"]);
     let elsewhere = activity(&app, &admin, &[("search", "theirs".to_owned())]).await;
     assert_eq!(titles(&elsewhere), Vec::<Value>::new());
     Ok(())
@@ -405,6 +405,44 @@ async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel:
         .await
         .assert_halogen();
     assert_eq!(rows(&elsewhere), []);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_titles_page_reads_its_own_entries_only(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let admin = staff(Role::Admin).await?;
+    let entry = |resource: &str| NewActivity {
+        user: Value::Null,
+        origin: Origin::Panel,
+        panel: "/admin".to_owned(),
+        resource: Some(resource.to_owned()),
+        record_key: Some("1".to_owned()),
+        record_title: None,
+        event: "indexed".to_owned(),
+        batch: None,
+        tenant: Some(forge.id.to_string()),
+        changes: Vec::new(),
+        restored_from: None,
+    };
+    // A member of the staff is every title's, and a post one's.
+    ActivityEntry::record(NewActivity {
+        record_key: Some(admin.id.to_string()),
+        ..entry("staff")
+    })
+    .await?;
+    for _ in 0..250 {
+        ActivityEntry::record(entry("posts")).await?;
+    }
+
+    let reads = Queries::matching(|sql| names(sql, "activity_log") && sql.contains("order by"));
+    let page = app
+        .get(format!("/admin/{}/activity", anvil.slug))
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
+    assert_eq!(rows(&page), [row("staff", "indexed")]);
+    assert_eq!(reads.count(), 1);
     Ok(())
 }
 

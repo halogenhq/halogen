@@ -27,7 +27,7 @@ final class Slot extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['confirmed' => 'boolean', 'secret' => 'boolean'];
+        return ['minutes' => 'integer', 'confirmed' => 'boolean', 'secret' => 'boolean'];
     }
 
     /** @return HasMany<Cue, $this> */

@@ -17,8 +17,8 @@ use crate::codes::CodeOptions;
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
-    RuleKind, SchemaError, field, item_fields, located,
+    Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation, RuleKind,
+    SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -1073,7 +1073,9 @@ pub(crate) struct OptionsFrom {
 }
 
 impl OptionsFrom {
-    async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
+    /// The options for `parent`: the value of the field that they depend on, or a list of the values of several, in
+    /// order.
+    pub(crate) async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
         let inputs = match (self.parents.len(), parent) {
             (1, parent) => vec![parent],
             (_, Value::Array(parents)) => parents,
@@ -1143,9 +1145,10 @@ pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> larave
 pub(crate) async fn item_search_result_labels<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<Vec<(String, Value)>> {
     let mut chosen: BTreeMap<String, (&Field, Vec<Value>)> = BTreeMap::new();
-    for item in item_fields(fields, values) {
+    for item in shown_item_fields(fields, values, operation) {
         let (Some(_), Some(value)) = (item.field.search_options(), item.values.get(item.field.name())) else {
             continue;
         };
@@ -1199,7 +1202,8 @@ impl FormSpec {
     ) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
         // A related value checks its own value, whose new items no search finds yet.
-        for field in self.fields().filter(|field| field.related_value().is_none()) {
+        let fields = fields_of_page(self.fields(), operation).into_iter();
+        for field in fields.filter(|field| field.related_value().is_none()) {
             let (Some(options), Some(value)) = (field.search_options(), input.get(field.name())) else {
                 continue;
             };
@@ -1224,7 +1228,7 @@ impl FormSpec {
             (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
             _ => Vec::new(),
         };
-        for item in item_fields(self.fields(), input) {
+        for item in item_fields_of_page(self.fields(), input, operation) {
             let field = item.field;
             let (Some(options), Some(value)) = (field.search_options(), item.values.get(field.name())) else {
                 continue;
@@ -1254,20 +1258,6 @@ impl FormSpec {
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
-    /// The options of the select at `field` for `parent`, the value of the field they depend on, or
-    /// a list of the values of the fields they depend on, in order (see [`Select::options_with`]),
-    /// which the field-options endpoint serves. A select in a list's items is at its path, as
-    /// `speakers.track`, and depends on the fields of its own item. `None` when `field` isn't such a
-    /// select.
-    pub async fn dependent_options(&self, field: &str, parent: Value) -> laravel::Result<Option<Vec<SelectOption>>> {
-        let access = FieldAccess::default();
-        let options = located(self.fields(), &access, field).and_then(|(field, _)| field.options_from());
-        match options {
-            Some(options) => Ok(Some(options.options(parent).await?)),
-            None => Ok(None),
-        }
-    }
-
     // The choice that the record holds is checked too when the input changes a parent, so that a category can't change
     // under a subcategory of another.
     pub(crate) async fn check_dependent_options(
@@ -1281,7 +1271,7 @@ impl FormSpec {
         let stored = |name: &str| record.and_then(|record| record.get(name));
         let kept = |name: &str, value: &Value| stored(name).is_some_and(|stored| texts(stored) == texts(value));
         let mut errors = InvalidInput::new();
-        for field in self.fields() {
+        for field in fields_of_page(self.fields(), operation) {
             let Some(options) = field.options_from() else {
                 continue;
             };
@@ -1324,7 +1314,7 @@ impl FormSpec {
         let held = record
             .map(|record| item_fields(self.fields(), record))
             .unwrap_or_default();
-        for item in item_fields(self.fields(), input) {
+        for item in item_fields_of_page(self.fields(), input, operation) {
             let field = item.field;
             let (Some(options), Some(value)) = (field.options_from(), item.values.get(field.name())) else {
                 continue;
@@ -1426,6 +1416,11 @@ pub(super) fn options_problem<'a>(
     unmatched_option(field, values, details)
 }
 
+// A plain radio button or checkbox has no place for its option's icon.
+pub(super) fn cards_problem(field: &Field, cards: bool, icons: &BTreeMap<String, Icon>) -> Option<SchemaError> {
+    (!cards && !icons.is_empty()).then(|| SchemaError::IconsWithoutCards { field: [field.name()] })
+}
+
 // The first value among `details`, such as ("a description", the values that `descriptions` named), that
 // no option holds, for the form's check at boot.
 pub(super) fn unmatched_option<'a>(
@@ -1472,7 +1467,8 @@ mod tests {
 
     use super::*;
     use crate::form::{
-        CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput, Wording,
+        CheckboxList, FieldAccess, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater,
+        TextInput, Wording, located,
     };
     use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
@@ -2102,7 +2098,9 @@ mod tests {
     }
 
     fn options(form: &Form<Post>, field: &str, parent: Value) -> Option<Vec<(String, String)>> {
-        let options = ready(form.spec.dependent_options(field, parent)).unwrap()?;
+        let access = FieldAccess::default();
+        let (select, _) = located(form.fields(), &access, field, Operation::Create, &Field::loads_options)?;
+        let options = ready(select.options_from()?.options(parent)).unwrap();
         Some(options.into_iter().map(|option| (option.value, option.label)).collect())
     }
 

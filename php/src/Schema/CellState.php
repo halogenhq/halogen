@@ -9,6 +9,7 @@ final readonly class CellState extends WireObject
 {
     public function __construct(
         public Color|CustomColor|Absent $color = Absent::Property,
+        public string|Absent $currency = Absent::Property,
         public string|Absent $description = Absent::Property,
         public bool|Absent $disabled = Absent::Property,
         public CustomIcon|Icon|Absent $icon = Absent::Property,
@@ -27,6 +28,7 @@ final readonly class CellState extends WireObject
 
         return new self(
             $this->color === Absent::Property ? $other->color : $this->color,
+            $this->currency === Absent::Property ? $other->currency : $this->currency,
             $this->description === Absent::Property ? $other->description : $this->description,
             $this->disabled === Absent::Property ? $other->disabled : $this->disabled,
             $this->icon === Absent::Property ? $other->icon : $this->icon,

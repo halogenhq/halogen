@@ -1,7 +1,9 @@
-import type { ApprovalsWrite, Proposal, ToolMessagePart } from '@halogenhq/core';
+import type { ActivityChange, ApprovalsWrite, Proposal, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
+import { changeOptionLabel, changeParts } from '@halogenhq/core/activity';
 import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
+import { PartsOfChange } from '@/components/activity/activity-changes';
 import { Pairs } from '@/components/assistant/pairs';
 import { Button } from '@/components/patterns/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -155,15 +157,20 @@ function ProposalValues({ proposal }: { proposal: Proposal }) {
         if (value === null || value === undefined || value === '') return t('values.empty');
         return typeof value === 'string' ? value : JSON.stringify(value);
     };
+    const valueOf = (change: ActivityChange) => {
+        if (change.masked) return t('assistant.proposal.masked', { new: text(change.new) });
+        const parts = changeParts(change, t);
+        if (parts) return <PartsOfChange parts={parts} />;
+        const [old, current] = [change.old, change.new].map((value) => text(changeOptionLabel(change, value) ?? value));
+        return t('assistant.proposal.change', { old, new: current });
+    };
     return (
         <Pairs
             pairs={[
                 ...changes.map((change) => ({
                     name: `change-${change.field}`,
                     label: change.label,
-                    value: change.masked
-                        ? t('assistant.proposal.masked', { new: text(change.new) })
-                        : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) }),
+                    value: valueOf(change),
                 })),
                 ...input.map(({ field, label, value }) => ({ name: `input-${field}`, label, value: text(value) })),
             ]}

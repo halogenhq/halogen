@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/mcp"
@@ -140,6 +142,18 @@ func TestEachActionOpensWhereThePanelShowsIt(t *testing.T) {
 	agent.Tool("run-action", map[string]any{"action": "rebuild"}).AssertToolError("confirmation_unavailable")
 	agent.Tool("delete-record", map[string]any{"resource": "tags", "key": one}).
 		AssertInputRequiredAt(fmt.Sprintf("http://example.com/desk/tags/%d/edit?action=delete&record=%d", one, one))
+}
+
+func TestAnActionOfNoRecordRefusesACallThatSelectsSome(t *testing.T) {
+	client := serve(t, linkedDesk().MCP(mcp.New()).API(api.New()).
+		Resources(linkedTags().API(func(*models.Tag) *api.Access { return api.NewReadAccess().Action[Recount]() })))
+	script := halogentest.NewAPI(t, client, "desk", "/desk/api", tests.Staff(t, client.Context(), models.RoleEditor)).Scopes(ai.ScopeActions)
+
+	for _, selection := range []map[string]any{{"keys": []string{"1"}}, {"keys": []string{"1", "2"}}, {"all": true}} {
+		halogentest.AssertProblem(t, script.Action[Recount](map[string]any{"selection": selection}), http.StatusUnprocessableEntity, "/selection")
+	}
+	linkedAgent(t, client).Tool("run-action", map[string]any{"resource": "tags", "action": "recount", "selection": map[string]any{"keys": []string{}}}).
+		AssertToolError("invalid")
 }
 
 func TestALinkNamesUpToAHundredRecords(t *testing.T) {

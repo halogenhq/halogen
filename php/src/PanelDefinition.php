@@ -42,6 +42,7 @@ final readonly class PanelDefinition
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
      * @param  list<class-string<PanelPage>>  $pages
+     * @param  list<class-string>  $members  The resources and the pages in the order that the panel added them.
      * @param  list<AssetModule>  $assetModules
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  bool  $needsHome  Whether the application adds one of the widgets, and not a plugin alone.
@@ -63,6 +64,7 @@ final readonly class PanelDefinition
         public ?string $tenant,
         public array $resources,
         public array $pages,
+        public array $members,
         public Navigation $navigation,
         public Sidebar $sidebar,
         public array $assetModules,

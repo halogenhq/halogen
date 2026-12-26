@@ -35,7 +35,7 @@ pub use self::environment::EnvironmentIndicator;
 pub(crate) use self::mounted::{
     CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator, user_type, user_type_now,
 };
-pub use self::mounted::{can_open_a_panel, panel, user_name};
+pub use self::mounted::{can_open_a_panel, panel, panel_url_for, user_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
 use crate::PanelUser;
@@ -80,7 +80,7 @@ pub struct AnyPanel<U> {
     pub(crate) renderer: Option<PanelRenderer>,
     pub(crate) has_ui: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
-    pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
+    pub(crate) resources_with: Vec<crate::resource::ResourcesWith<U>>,
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) page_actions: Vec<PageActionRunner<U>>,

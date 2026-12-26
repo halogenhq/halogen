@@ -4,7 +4,6 @@ import { useShortcutHint } from '@ui-sdk/vue/shortcuts';
 import { Button } from '@/components/patterns/button';
 import { Kbd } from '@/components/ui/kbd';
 import { useTranslator } from '@/lib/i18n';
-import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { paletteKeys } from './palette-keys';
@@ -24,8 +23,6 @@ const phone = useIsBelow('md');
         :size="phone ? 'icon-sm' : 'default'"
         aria-haspopup="dialog"
         :aria-keyshortcuts="ariaKeyshortcuts"
-        @pointerdown="chunks.commandPalette"
-        @focus="chunks.commandPalette"
         class="md:w-56 md:justify-start md:text-muted-foreground"
     >
         <SearchIcon aria-hidden="true" />

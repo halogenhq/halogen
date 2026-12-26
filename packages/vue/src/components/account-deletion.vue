@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccountDeletionState } from '@halogenhq/core';
+import { confirmFirst } from '@halogenhq/core/password-confirmation';
 import { router } from '@inertiajs/vue3';
 import { InfoIcon } from '@lucide/vue';
 import { ref } from 'vue';
@@ -10,8 +11,7 @@ import { Section } from '@/components/patterns/section';
 import { useTranslator } from '@/lib/i18n';
 import { useResumed } from '@/lib/use-resumed';
 
-// A user who hasn't confirmed it's them recently goes to the confirm page first, which returns to the profile with
-// `delete_account`. A denied user sees the reason in place of the button.
+// The confirm page returns to the profile with `delete_account`, which opens the dialog again. A denied user sees the reason in place of the button.
 const { state } = defineProps<{ state: AccountDeletionState }>();
 const t = useTranslator();
 const confirming = ref(false);
@@ -20,7 +20,8 @@ useResumed(
     () => !state.denial,
     () => (confirming.value = true),
 );
-const destroy = () => router.delete(state.url, { preserveScroll: true });
+const destroy = () =>
+    confirmFirst({ requiresPasswordConfirmation: true }, () => router.delete(state.url, { preserveScroll: true }));
 </script>
 
 <template>

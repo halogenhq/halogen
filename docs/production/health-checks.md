@@ -103,9 +103,6 @@ The command asks for an index in these cases:
 
 - A field must be [unique](../forms/validation.md). Add a unique index on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
 - A column holds the key of a related record. If that record can be of several types, index the type and the key together.
-- Your team can sort or reorder by a column, or the list starts with that order. In a list that belongs to a tenant or a parent record, put the owner's column first.
-
-It doesn't ask for an index on a [translated](../forms/translatable-fields.md) column, since none would help its order.
 
 You may add the indexes in a migration:
 
@@ -119,6 +116,7 @@ You may add the indexes in a migration:
 
 When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
 
+- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
 - **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
 - **The search.** A search for a part of a word reads every row. Choose a :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] that reads an index.
 - **The count.** Each page counts the rows of the list. Limit the count with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], or skip it with :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`].
@@ -153,6 +151,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `php artisan halogen:ssr` and restart Node.
 - The panel keeps its private files on a public disk, or `allowPublicFilesDisk` lets it. Read about [private files](queues-and-files.md#files).
+- The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 
@@ -290,6 +289,24 @@ You may group them by `halogen.resource` and `halogen.action` to find the slowes
 
 Each route has a name, so you can tell the pages apart. The list of products is `halogen.admin.products.index`, and its edit page is `halogen.admin.products.edit`. To see all of them, run `php artisan route:list --name=halogen`.
 :::
+
+## Sending errors to a tracker [#error-tracker]
+
+When something fails on the server, the user sees a short message, and Laravel writes the error to your log. Halogen reports the errors of the panel, its queued work and the assistant through Laravel too, so an error tracker that you set up for your application gets them all.
+
+:::rust
+For Sentry, follow Laravel's guide on [logging](https://laravel.com/rust/docs/0.x/logging#sentry). For another service, pass a closure to `report_all`, as the guide on [errors](https://laravel.com/rust/docs/0.x/errors#reporting-errors) shows.
+:::
+
+:::go
+For Sentry, follow Laravel's guide on [logging](https://laravel.com/go/docs/0.x/logging#sentry). For another service, set the `Report` function, as the guide on [errors](https://laravel.com/go/docs/0.x/errors#reporting-errors) shows.
+:::
+
+:::php
+For Sentry, install its [package for Laravel](https://docs.sentry.io/platforms/php/guides/laravel/). For another service, pass a closure to `report` in `bootstrap/app.php`, as Laravel's guide on [errors](https://laravel.com/docs/13.x/errors#reporting-exceptions) shows.
+:::
+
+A refused request or a wrong value in a form isn't an error, so the tracker doesn't get it. Errors in the browser, such as one in a component of your own, need the [tracker's script in the page](../customization/custom-components.md#when-a-component-fails).
 
 ## Watching for security events
 

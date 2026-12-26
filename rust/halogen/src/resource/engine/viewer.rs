@@ -10,7 +10,7 @@ use crate::PanelUser;
 use crate::entries::PeekSpec;
 use crate::form::input::check_relationships;
 use crate::form::options::{form_option_labels, has_option_labels, related_resources};
-use crate::form::{Field, FormSpec, item_fields};
+use crate::form::{Field, FormSpec, Operation, item_fields};
 use crate::macro_support::{table_for, untrashed_condition};
 use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
@@ -163,7 +163,7 @@ impl<U: PanelUser> Viewer for Option<&U> {
             };
             let panel = crate::panel::current::<U>().await?;
             let related = related_resources(&panel, form);
-            match check_relationships(form, user, values, &related, None, None, None).await {
+            match check_relationships(form, user, values, &related, None, None, None, Operation::Create).await {
                 Ok(()) => Ok(true),
                 Err(error) if error.downcast_ref::<InvalidInput>().is_some() => Ok(false),
                 Err(error) => Err(error),
@@ -187,7 +187,7 @@ impl<U: PanelUser> Viewer for Option<&U> {
             form.access(user).await?.unseen().leave_out_of(&mut values);
             let option_labels = if has_option_labels(form) {
                 let panel = crate::panel::current::<U>().await?;
-                form_option_labels(Some(&panel), user, form, &values).await?
+                form_option_labels(Some(&panel), user, form, &values, schema::Operation::Create).await?
             } else {
                 OptionLabels::default()
             };

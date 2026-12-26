@@ -463,7 +463,11 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if run.Origin.Relation != "" {
-		mp, err := pages.bindManagerNamed(req, run.Origin.Relation, recordEdit)
+		offered := offersRecordAction(run.Action)
+		if run.Kind == queuedBulk {
+			offered = offersBulkAction(run.Action)
+		}
+		mp, err := pages.bindOffering(req, run.Origin.Relation, offered)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -9,6 +9,7 @@ use Halogen\PanelResources;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Contracts\Validation\ValidatesWhenResolved;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -24,7 +25,9 @@ final class PageSave implements ValidatesWhenResolved
     public readonly FormPage $page;
 
     /** @var array<string, mixed> */
-    public private(set) array $values = [];
+    private array $values = [];
+
+    private ?StaleRecord $overtaken = null;
 
     public function __construct(
         PanelResources $resources,
@@ -53,6 +56,27 @@ final class PageSave implements ValidatesWhenResolved
 
             return;
         }
-        $this->values = $this->form->input($this->resource, $fields, $sent, $stored);
+        try {
+            $this->values = $this->form->input($this->resource, $fields, $sent, $stored);
+        } catch (ValidationException $invalid) {
+            try {
+                $this->data->current($this->page, $fields, $this->request->input('version'));
+            } catch (StaleRecord $stale) {
+                $this->overtaken = $stale;
+
+                return;
+            }
+            throw $invalid;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws StaleRecord Where another save overtook this one, whose errors wait for its merge.
+     */
+    public function values(): array
+    {
+        return $this->overtaken === null ? $this->values : throw $this->overtaken;
     }
 }

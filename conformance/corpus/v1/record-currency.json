@@ -1,0 +1,183 @@
+{
+    "description": "An amount in the currency of its record.",
+    "cases": [
+        {
+            "name": "each cell's amount with the decimal places of its own currency, the column's currency where the record names none, and a plain number without either",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "card": "meta",
+                            "numeric": {}
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "reading_time",
+                            "label": "Deposit",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "card": "meta",
+                            "numeric": {
+                                "currency": "EUR"
+                            }
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "fee": 350.5,
+                    "reading_time": 20,
+                    "$cells": {
+                        "fee": {
+                            "currency": "USD"
+                        }
+                    }
+                },
+                {
+                    "id": 2,
+                    "title": "Tokyo after dark",
+                    "fee": 50000,
+                    "reading_time": 3000,
+                    "$cells": {
+                        "fee": {
+                            "currency": "JPY"
+                        },
+                        "reading_time": {
+                            "currency": "JPY"
+                        }
+                    }
+                },
+                {
+                    "id": 3,
+                    "title": "Hanoi by night",
+                    "fee": "1250000.00",
+                    "reading_time": 0,
+                    "$cells": {
+                        "fee": {
+                            "currency": "VND"
+                        }
+                    }
+                },
+                {
+                    "id": 4,
+                    "title": "Errata",
+                    "fee": 12.5,
+                    "reading_time": null
+                }
+            ],
+            "expect": [
+                {
+                    "text": "$350.50"
+                },
+                {
+                    "text": "¥50,000"
+                },
+                {
+                    "text": "₫1,250,000"
+                },
+                {
+                    "text": "12.5"
+                },
+                {
+                    "text": "€20.00"
+                },
+                {
+                    "text": "¥3,000"
+                }
+            ]
+        },
+        {
+            "name": "an entry's amount in the record's own currency, and one that shows as declared",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "fee",
+                        "label": "Fee",
+                        "numeric": {}
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "reading_time",
+                        "label": "Deposit",
+                        "numeric": {
+                            "currency": "EUR"
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "fee": 50000,
+                "reading_time": 20,
+                "$currencies": {
+                    "fee": "JPY"
+                }
+            },
+            "expect": [
+                {
+                    "text": "¥50,000"
+                },
+                {
+                    "text": "€20.00"
+                }
+            ]
+        }
+    ]
+}

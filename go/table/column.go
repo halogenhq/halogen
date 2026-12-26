@@ -99,6 +99,10 @@ const (
 	kindSum
 	// Their average.
 	kindAvg
+	// Their largest value.
+	kindMax
+	// Their smallest value.
+	kindMin
 	// What a function computes from it.
 	kindComputed
 	// A column of the join row that links it to a relation manager's owner.
@@ -108,7 +112,7 @@ const (
 )
 
 // As Laravel Go's model tags name them.
-var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
+var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg", kindMax: "max", kindMin: "min"}
 
 func newColumn[Self any](self Self, ptr any) column[Self] {
 	return column[Self]{self: self, site: callsite.Here(), ptr: ptr}
@@ -195,6 +199,7 @@ type cells struct {
 	model       reflect.Type
 	tooltip     func(ctx context.Context, record any) string
 	color       func(record any) schema.Color
+	currency    func(record any) string
 	icon        func(record any) schema.Icon
 	description func(ctx context.Context, record any) string
 	url         func(ctx context.Context, record any) (string, error)
@@ -232,6 +237,9 @@ func (c *cells) state(probe *bind.Probe, column string) (cellState, error) {
 		}
 		if c.color != nil {
 			state.Color = c.color(record)
+		}
+		if c.currency != nil {
+			state.Currency = c.currency(record)
 		}
 		if c.icon != nil {
 			state.Icon = c.icon(record)
@@ -309,7 +317,8 @@ func (c *column[Self]) CardDescription() Self {
 }
 
 // CardBadge shows the column as the badge beside the title of the record's
-// card.
+// card. Of several, the first with a value takes that place, and the others
+// join the short facts.
 func (c *column[Self]) CardBadge() Self {
 	c.card = schema.CardRoleBadge
 
@@ -641,6 +650,8 @@ type bound struct {
 	cell func(ctx context.Context, record any) (*schema.CellState, error)
 	// Whether a function gives the cells an icon.
 	cellIcon bool
+	// Gives each record's amount its currency.
+	currency func(record any) string
 	// What fills a progress column's bar, when it is the record's own.
 	maximum *bind.Maximum
 	// What links each record's cell to its related record.

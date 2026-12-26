@@ -21,9 +21,9 @@ class {{ name }} extends HTMLElement {
 
     #render() {
         if (!this.isConnected || !this.#props) return;
-        const card = this.querySelector('pre') ?? this.appendChild(document.createElement('pre'));
-        card.className = 'rounded-lg border bg-card p-6 text-sm';
-        card.textContent = JSON.stringify(this.#props);
+        const text = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
+        text.className = 'text-sm';
+        text.textContent = '{{ title }}';
     }
 }
 

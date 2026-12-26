@@ -2,6 +2,8 @@ import {
     trim,
     descriptionId,
     errorId,
+    fieldUrl,
+    titleId,
     type CheckboxList,
     type CheckboxListOptions,
     type FieldProps,
@@ -10,6 +12,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
+import { ChoiceCard } from '@/components/fields/choice-card';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
@@ -29,7 +32,7 @@ type Choices = { options: SelectOption[]; optionGroups: OptionGroup[]; disabledO
 // keeps its state, checked or not.
 export function CheckboxListField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { bulkToggleable, searchable, maxItems } = component;
+    const { bulkToggleable, cards, searchable, maxItems } = component;
     const loaded = useLoadedChoices(component, props.optionsUrl, props.recordKey);
     const [search, setSearch] = useState('');
     const source: Choices = loaded?.choices ?? {
@@ -77,6 +80,27 @@ export function CheckboxListField(props: Props) {
                 const isChecked = checked.includes(option.value);
                 const description = descriptions[option.value] ?? option.description;
                 const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked);
+                const control = (
+                    <Checkbox
+                        id={optionId}
+                        checked={isChecked}
+                        onCheckedChange={(on) => check(option.value, on === true)}
+                        onBlur={onBlur}
+                        disabled={unavailable}
+                        aria-invalid={!!error}
+                        aria-labelledby={cards ? titleId(optionId) : undefined}
+                        aria-describedby={description ? descriptionId(optionId) : undefined}
+                    />
+                );
+                if (cards) {
+                    const icon = component.icons?.[option.value] ?? option.icon;
+                    const card = { id: optionId, option, description, icon, unavailable };
+                    return (
+                        <ChoiceCard key={option.value} {...card}>
+                            {control}
+                        </ChoiceCard>
+                    );
+                }
                 return (
                     <Field
                         key={option.value}
@@ -84,15 +108,7 @@ export function CheckboxListField(props: Props) {
                         className={cn(!description && 'choice-row')}
                         data-disabled={unavailable || undefined}
                     >
-                        <Checkbox
-                            id={optionId}
-                            checked={isChecked}
-                            onCheckedChange={(on) => check(option.value, on === true)}
-                            onBlur={onBlur}
-                            disabled={unavailable}
-                            aria-invalid={!!error}
-                            aria-describedby={description ? descriptionId(optionId) : undefined}
-                        />
+                        {control}
                         <FieldContent>
                             <FieldLabel htmlFor={optionId} className="font-normal">
                                 {option.label}
@@ -177,9 +193,8 @@ type LoadedChoices = { choices: Choices; loaded: boolean; failed: boolean };
 // the disabled ones.
 function useLoadedChoices(component: CheckboxList, optionsUrl: string, recordKey?: string): LoadedChoices | null {
     const loads = component.relationship !== undefined || component.recordOptions === true;
-    const url = loads ? `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options` : null;
-    const params = component.recordOptions && recordKey !== undefined ? { record: recordKey } : undefined;
-    const { data, error, loading } = useJson<SelectOption[] | CheckboxListOptions>(url, { params });
+    const url = loads ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null;
+    const { data, error, loading } = useJson<SelectOption[] | CheckboxListOptions>(url);
     if (url === null) return null;
     const answer = Array.isArray(data) ? { options: data } : (data ?? {});
     return {

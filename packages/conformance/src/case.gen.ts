@@ -119,12 +119,16 @@ export interface ActionScene {
     props?: SceneProps;
 }
 /**
- * The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the URLs of a form's files and of their downloads, the files that its fields open, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, what its custom filters keep, the groups of its records, the columns of their board, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.
+ * The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the URLs of a form's files and of their downloads, the files that its fields open, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, what its custom filters keep, the groups of its records, the columns of their board, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; the render hooks' components that the panel shares, which render in the places of the parts that the scene draws; and any other prop of the page that the scene sets.
  *
  * This interface was referenced by `HalogenConformanceCases`'s JSON-Schema
  * via the `definition` "SceneProps".
  */
 export interface SceneProps {
+    /**
+     * What the page that holds the scene has over the props that the scene gives it, each as the server sends it, with `panel`'s over the panel's, and the page's `url`.
+     */
+    page?: Record<string, unknown>;
     /**
      * The accessible names, in `en`, of the buttons that the scene presses in order once it has drawn, such as `Filters`. The scene shows what the last one opens.
      *
@@ -329,6 +333,7 @@ export interface DashboardScene {
      * Each widget's data, by its name, its kind's own.
      */
     data: Record<string, unknown>;
+    props?: SceneProps;
 }
 /**
  * A custom page of the panel, `component` as the server's `CustomPage` names it, at `url`, in the panel's layout, with its title, its content's width, its `Props` and the header actions that the user may see, which run at `{url}/actions/{name}`.
@@ -347,6 +352,7 @@ export interface CustomPageScene {
             headerActions: ActionItem[];
         };
     };
+    props?: SceneProps;
 }
 /**
  * The user menu of a logged-in user, with a group of links, or the tenant menu of the user's tenant, with an item and no switcher, each where the top bar places it, closed until its trigger opens it.

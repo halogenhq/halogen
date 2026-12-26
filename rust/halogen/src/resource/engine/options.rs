@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Direction};
 use laravel::pagination::Paginator;
@@ -15,7 +15,7 @@ use crate::form::OPTIONS_LIMIT;
 use crate::macro_support::table_for;
 use crate::resource::{BoxFuture, Choices, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
-use crate::table::{SearchMode, TableSpec};
+use crate::table::TableSpec;
 
 /// The page of the records that a relationship offers the viewer, as `options` asks for it.
 pub fn record_options<'a>(
@@ -25,7 +25,7 @@ pub fn record_options<'a>(
     Box::pin(async move {
         let model = engine.query()?.model();
         // The key after the title keeps the pages apart when two records share a title.
-        let (records, page) = searched(model, offered(&*engine, options)?, options)?
+        let (records, page) = searched(&*engine, offered(&*engine, options)?, options)?
             .order_by(model.column(options.title()).order(Direction::Asc))
             .order_by(model.key_column().order(Direction::Asc))
             .page(options.limit(), options.page())
@@ -69,6 +69,36 @@ pub fn record_options_for<'a>(
             }
         }
         Ok(asked.iter().map(|key| found.get(key.as_deref()?).cloned()).collect())
+    })
+}
+
+/// Those of `keys`, as text, that no record of the model has, whatever the resource's query scope.
+pub fn missing_keys<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(async move {
+        let model = engine.query()?.model();
+        let facts = model.record();
+        let wanted: Vec<_> = keys
+            .iter()
+            .filter_map(|key| Some((facts.key_text(key)?, model.decode_key(key)?)))
+            .collect();
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let column = model.key_column();
+        let records = model
+            .query()
+            .filter(column.is_in(wanted.iter().map(|(_, key)| key.clone())))
+            .get()
+            .await?;
+        let mut held = HashSet::new();
+        for record in records.iter(engine.slug()) {
+            held.extend(facts.key_text(&facts.json(&record)?[facts.key]));
+        }
+        Ok(wanted
+            .into_iter()
+            .map(|(key, _)| key)
+            .filter(|key| !held.contains(key))
+            .collect())
     })
 }
 
@@ -119,7 +149,7 @@ pub fn link_options<'a>(
 ) -> BoxFuture<'a, Vec<SelectOption>> {
     Box::pin(async move {
         let model = engine.query()?.model();
-        let records = searched(model, records, options)?
+        let records = searched(&*engine, records, options)?
             .order_by(model.column(options.title()).order(Direction::Asc))
             .limit(options.limit())
             .get()
@@ -195,14 +225,15 @@ fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOp
     options.modify_query(records, engine.viewer().user())
 }
 
-fn searched(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+fn searched(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
     let Some(term) = options.search() else {
         return Ok(records);
     };
+    let (model, table) = (engine.query()?.model(), engine.table());
     let conditions = options
         .search_columns()
         .iter()
-        .map(|name| model.text_matches(&model.qualified(name), term, true, SearchMode::Contains))
+        .map(|name| model.text_matches(&model.qualified(name), term, true, table.column_search_mode(name)))
         .collect::<laravel::Result<Vec<_>>>()?;
     Ok(records.filter(db::any(conditions)))
 }

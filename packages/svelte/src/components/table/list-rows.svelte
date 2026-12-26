@@ -62,7 +62,9 @@
         emptyState: {
             narrowed: boolean;
             tab: string | undefined;
-            createUrl: string | null;
+            isBlank: boolean;
+            canCreate: boolean;
+            isSimple: boolean;
             headerActions: ActionItem[];
             states: Record<string, RecordActionState>;
         };

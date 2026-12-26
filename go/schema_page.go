@@ -631,19 +631,24 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if props.AIAccess, err = p.pageAIAccess(r, page.Form); err != nil {
 		return web.Fail(err)
 	}
+	operation := pg.operation(data != nil, denial == nil)
+	var record schema.ResourceRecord
 	if data != nil {
-		record, err := pg.recordOf(r, data, access)
-		if err != nil {
+		if record, err = pg.recordOf(r, data, access); err != nil {
 			return web.Fail(err)
 		}
-		labels, err := formLabels(r, pg.inputs, record)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(labels) > 0 {
-			props.OptionLabels = schema.NewNullable(labels)
-		}
-		if err := pg.showEntries(r, data, access, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+	} else {
+		record = startingValues(pg.inputs, operation, access, defaults)
+	}
+	labels, err := formLabels(r, pg.inputs, operation, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(labels) > 0 {
+		props.OptionLabels = schema.NewNullable(labels)
+	}
+	if data != nil {
+		if err := pg.showEntries(r, data, access, record, props.EntryURLs, operation); err != nil {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
@@ -671,7 +676,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		}
 		props.Record = schema.NewNullable(record)
 	}
-	widgets, err := pg.showParts(p, r, data, pg.operation(data != nil, denial == nil), &props)
+	widgets, err := pg.showParts(p, r, data, operation, &props)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -693,7 +698,13 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props.IconNodes = icons.Prop(props.Page, props.ActionStates, props.FormActions, props.MultiFactorAuthentication, props.SubNavigation)
-	p.enterPage(r, schema.PageComponentPagesShow)
+	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
+		if err := p.enterRecord(r, schema.PageComponentPagesShow, frame.resource, r.Context().Value(bind.RecordOnPage{})); err != nil {
+			return web.Fail(err)
+		}
+	} else {
+		p.enterPage(r, schema.PageComponentPagesShow)
+	}
 	return pages.Render(props, widgets)
 }
 
@@ -840,21 +851,22 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if asked != nil {
 		return prepared(r, values, pg.inputs, pg.stepHooks, operation, *asked, err)
 	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	filled := checked.Fields()
 	// A record page's save holds its record locked until it ends, and asks
 	// about it again there. A save that carries the version that the page
 	// showed compares it with the current one.
 	sent, versioned := "", false
 	if pg.record != nil || pg.version != nil {
-		if sent, versioned, err = versionIn(values); err != nil {
-			return web.Fail(err)
+		var malformed error
+		if sent, versioned, malformed = versionIn(values); malformed != nil {
+			return web.Fail(malformed)
 		}
 	}
-	if err := checkCurrentPasswords(r, filled, values); err != nil {
-		return pg.failed(p, r, err)
+	if err == nil {
+		err = checkCurrentPasswords(r, checked.Fields(), values)
+	}
+	invalid := err
+	if invalid != nil && !versioned {
+		return pg.failed(p, r, invalid)
 	}
 	var notification *Notification
 	locks := pg.record != nil
@@ -865,11 +877,16 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 				return err
 			}
 		}
+		// The errors of a save that another overtook wait for its merge.
+		if invalid != nil {
+			return invalid
+		}
 		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
 		settled, _, err := upload.StoreForm(r, upload.SessionOf(r), files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored, nil)
 		if err != nil {
 			return err
 		}
+		p.keepHeld(settled)
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
 		var changes []FieldChange

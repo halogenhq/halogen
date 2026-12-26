@@ -27,6 +27,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
@@ -42,7 +43,7 @@ func (tableRecords) lockRecord(ctx context.Context, r *resource, record any) (an
 	if err != nil {
 		return nil, err
 	}
-	current, err := r.includingTrash(ctx).Where(r.resolved.keyColumn, "=", key).LockForUpdate().First(ctx)
+	current, err := lockedInTransaction(ctx, r.includingTrash(ctx).Where(r.resolved.keyColumn, "=", key)).First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -50,12 +51,21 @@ func (tableRecords) lockRecord(ctx context.Context, r *resource, record any) (an
 	return current, r.loadRelated(ctx, current)
 }
 
+// Outside a transaction a lock ends with its own statement, and still asks the database user for UPDATE.
+func lockedInTransaction(ctx context.Context, query rows.Rows) rows.Rows {
+	if !db.InTransaction(ctx) {
+		return query
+	}
+
+	return query.LockForUpdate()
+}
+
 func (r *resource) findLocked(ctx context.Context, key string) (any, error) {
 	return r.records.findLocked(ctx, r, key)
 }
 
 func (tableRecords) findLocked(ctx context.Context, r *resource, key string) (any, error) {
-	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.resolved.routeKey)
+	record, err := lockedInTransaction(ctx, r.includingTrash(ctx)).FromRouteBy(ctx, key, r.resolved.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +110,9 @@ func (pg *resourcePages) placed(place actionPlace) []bind.ActionItem {
 	if added := pg.panel.addedTo(pg.resource); added != nil && pg.manager == nil {
 		placed = slices.Concat(placed, added.actions[place])
 	}
+	if pg.readOnly {
+		return withoutWrites(placed)
+	}
 
 	return placed
 }
@@ -111,7 +124,7 @@ func (pg *resourcePages) recordAction(name string) (*bind.Action, bool) {
 		}
 	}
 
-	if pg.resource != nil && pg.resource.hasSoftDeletes() && name == "restore" {
+	if pg.resource != nil && pg.resource.hasSoftDeletes() && !pg.readOnly && name == "restore" {
 		return bind.NewBuiltinAction(bind.BuiltinRestore, bind.ActionRecord), true
 	}
 	return nil, false

@@ -9,7 +9,7 @@
                 "persona": "admin",
                 "json": { "recovery_code": "forgeadmin-singlecode" }
             },
-            "response": { "status": 302 }
+            "response": { "status": 201 }
         },
         {
             "request": {
@@ -56,7 +56,7 @@
                 "persona": "viewer",
                 "json": { "password": "password" }
             },
-            "response": { "status": 302 }
+            "response": { "status": 201 }
         },
         {
             "request": {

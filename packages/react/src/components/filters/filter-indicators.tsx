@@ -10,10 +10,14 @@ import {
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
-import { QuickFilter } from '@/components/filters/quick-filter';
 import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
 import { Button } from '@/components/patterns/button';
+import { Suspense } from '@/components/suspense';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+
+// The filter behind a chip, which shows only on some visits.
+const QuickFilter = lazyExport(() => import('@/components/filters/quick-filter'), 'QuickFilter');
 
 type Props = {
     filters: Filter[];
@@ -81,33 +85,45 @@ export function FilterIndicators({
         const opened = open?.filter === filter.name ? open : null;
         const held = opened?.chip ?? (sent === filter.name ? 0 : -1);
         if (held >= shown.length) shown.push({ label: filter.label, place: held });
-        return shown.map(({ place, ...chip }) => ({
-            ...chip,
-            key: `${filter.name}-${place}`,
-            className: isShownAbove(filter) ? '@3xl/list:hidden' : undefined,
-            editor: isOnOff(filter) ? undefined : (
-                <QuickFilter
-                    filter={filter}
-                    value={values[filter.name]}
-                    onChange={(value) => {
-                        setSent(value !== undefined && values[filter.name] === undefined ? filter.name : null);
-                        onChange(filter.name, value);
-                    }}
-                    labels={labels[filter.name] ?? {}}
-                    form={forms?.[filter.name]}
-                    optionsUrl={optionsUrl}
-                    label={chip.label}
-                    defaultOpen={opened?.added}
-                    onOpenChange={(opens) => opens && setOpen({ filter: filter.name, chip: place, added: false })}
-                    onOpenChangeComplete={(opens) => !opens && close(filter.name)}
-                    trigger={
-                        <Button variant="ghost" size="xs" className="-ms-1.5 min-w-0 px-1.5 font-normal">
-                            <span className="truncate">{chip.label}</span>
-                        </Button>
-                    }
-                />
-            ),
-        }));
+        return shown.map(({ place, ...chip }) => {
+            const trigger = (disabled = false) => (
+                <Button
+                    variant="ghost"
+                    size="xs"
+                    className="-ms-1.5 min-w-0 px-1.5 font-normal"
+                    disabled={disabled || undefined}
+                >
+                    <span className="truncate">{chip.label}</span>
+                </Button>
+            );
+            return {
+                ...chip,
+                key: `${filter.name}-${place}`,
+                className: isShownAbove(filter) ? '@3xl/list:hidden' : undefined,
+                editor: isOnOff(filter) ? undefined : (
+                    <Suspense fallback={trigger(true)}>
+                        <QuickFilter
+                            filter={filter}
+                            value={values[filter.name]}
+                            onChange={(value) => {
+                                setSent(value !== undefined && values[filter.name] === undefined ? filter.name : null);
+                                onChange(filter.name, value);
+                            }}
+                            labels={labels[filter.name] ?? {}}
+                            form={forms?.[filter.name]}
+                            optionsUrl={optionsUrl}
+                            label={chip.label}
+                            defaultOpen={opened?.added}
+                            onOpenChange={(opens) =>
+                                opens && setOpen({ filter: filter.name, chip: place, added: false })
+                            }
+                            onOpenChangeComplete={(opens) => !opens && close(filter.name)}
+                            trigger={trigger()}
+                        />
+                    </Suspense>
+                ),
+            };
+        });
     });
     if (!chips.length) return null;
 

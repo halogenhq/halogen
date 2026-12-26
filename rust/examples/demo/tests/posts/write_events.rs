@@ -20,6 +20,7 @@ fn change(field: &str, old: Value, new: Value) -> FieldChange {
         field: field.into(),
         old,
         new,
+        ..FieldChange::default()
     }
 }
 

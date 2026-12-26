@@ -21,7 +21,7 @@ use crate::{ModelResource, Resource, ResourcePage};
 ///     .await
 ///     .assert_global_search()
 ///     .assert_global_search_result::<PostResource>(post.id)
-///     .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::View(&post.id))
+///     .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::Edit(&post.id))
 ///     .assert_global_search_group_missing::<SubscriberResource>();
 /// ```
 pub trait AssertsGlobalSearch {
@@ -154,7 +154,7 @@ impl AssertableGlobalSearch {
     }
 
     /// Asserts that the record of `R` whose route key is `key` is a result that links to `page`, as
-    /// `ResourcePage::Edit(&post.id)` for a user whom the policy lets edit the post but not view it.
+    /// `ResourcePage::View(&post.id)` for a user whom the policy lets view the post but not edit it.
     #[track_caller]
     pub fn assert_global_search_result_url<R: SearchedResource, K: RouteParam + ?Sized>(
         &self,

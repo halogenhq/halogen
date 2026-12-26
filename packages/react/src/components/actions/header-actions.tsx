@@ -3,6 +3,7 @@ import {
     listOf,
     listUrl,
     recordUrl,
+    resetFailedParts,
     type Action,
     type ActionItem,
     type RecordActionState,
@@ -48,7 +49,7 @@ type BarProps = {
     choice: PrimaryChoice;
     // The page's own primary control, such as a list's New button, in place of an action's.
     primary?: ReactNode;
-    // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
+    // The page's own controls, such as its Discussion button, which sit before the menu and never leave the row.
     controls?: ReactNode;
     // A bar that isn't the page's, as a relation manager's, names itself apart from the page header's.
     label?: string;
@@ -129,9 +130,13 @@ export function HeaderActionBar({
                   menuItem: menuItem(item),
               },
     );
-    const filled =
-        primaryAction && trigger(primaryAction, { color: primaryAction.color ?? 'primary', outlined: false });
-    const end = primary ?? filled;
+    const main =
+        primaryAction &&
+        trigger(
+            primaryAction,
+            choice === 'outlined' ? { outlined: true } : { color: primaryAction.color ?? 'primary', outlined: false },
+        );
+    const end = primary ?? main;
     if (toolbar.length === 0 && !end && !controls && folded.length === 0 && destructive.length === 0) return null;
     const menuEnd = (folded.length > 0 || destructive.length > 0) && (
         <>
@@ -155,17 +160,8 @@ export function HeaderActionBar({
     return (
         <Toolbar
             items={toolbar}
-            primary={
-                controls ? (
-                    // The toolbar's own gap, so that the page's controls sit as its actions do.
-                    <div className="flex items-center gap-2">
-                        {controls}
-                        {end}
-                    </div>
-                ) : (
-                    end
-                )
-            }
+            controls={controls}
+            primary={end}
             menuEnd={menuEnd || undefined}
             label={label ?? t('layout.page_actions')}
             moreRef={more}
@@ -216,14 +212,15 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         toast,
     );
     useActionKeyBindings(actionsOf(actions), { states, run, running });
-    const { primary } = headerSlots(actions, (action) => !!states[action.name], choice);
+    const docked = choice === 'outlined' ? 'none' : choice;
+    const { primary } = headerSlots(actions, (action) => !!states[action.name], docked);
     const dock = usePageDock(!!primary);
     const bar = { items: actions, states, running, run, choice };
     return (
         <>
             {dock ? (
                 <>
-                    {dock(<HeaderActionBar {...bar} />)}
+                    {dock(<HeaderActionBar {...bar} choice={docked} />)}
                     {controls}
                 </>
             ) : (
@@ -318,14 +315,23 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const [importing, setImporting] = useState<{ action: Action; open: boolean }>();
     // The records of the export's open dialog, `null` once it closes, or `undefined` until it first opens.
     const [exporting, setExporting] = useState<ExportSelection | null>();
+    // Each opening draws its dialog anew, so that one whose code didn't load tries again.
+    const [opening, setOpening] = useState(0);
+    const opens = (next: { importing?: Action; exporting?: ExportSelection }) => {
+        resetFailedParts();
+        setOpening((count) => count + 1);
+        setImporting(next.importing && { action: next.importing, open: true });
+        setExporting(next.exporting);
+    };
+    const exportSelection = (selection: ExportSelection) => opens({ exporting: selection });
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
             case 'export':
-                setExporting({ action });
+                exportSelection({ action });
                 return;
             case 'import':
-                setImporting({ action, open: true });
+                opens({ importing: action });
                 return;
             default:
                 runner.run(action, actionUrl(action), trigger);
@@ -334,7 +340,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const isRunning = (action: Action) => runner.running === actionUrl(action);
     const { importer, exporter } = resource.table;
     const dialog = (
-        <>
+        <Fragment key={opening}>
             {importer && importing && (
                 <Suspense>
                     <ImportDialog
@@ -365,7 +371,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                     />
                 </Suspense>
             )}
-        </>
+        </Fragment>
     );
-    return { run, isRunning, exportSelection: setExporting, dialog };
+    return { run, isRunning, exportSelection, dialog };
 }

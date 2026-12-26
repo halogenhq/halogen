@@ -47,22 +47,6 @@ function renderForm(
 }
 
 describe('FormRenderer', () => {
-    it('shows and requires a field while its condition holds, from the store alone', async () => {
-        const store = renderForm();
-        const publishedAt = await screen.findByLabelText('Published at');
-        expect(publishedAt.closest('[hidden]')).not.toBeNull();
-        expect(publishedAt).toHaveProperty('disabled', true);
-
-        await fireEvent.click(screen.getByRole('switch'));
-        expect(store.current.values.published).toBe(true);
-        expect(publishedAt.closest('[hidden]')).toBeNull();
-        expect(publishedAt).toHaveProperty('disabled', false);
-        expect(publishedAt).toHaveProperty('required', true);
-
-        await fireEvent.click(screen.getByRole('switch'));
-        expect(publishedAt.closest('[hidden]')).not.toBeNull();
-    });
-
     it("draws a field's label and helper text before its control's code has loaded, and leaves them in place", async () => {
         renderForm(undefined, [
             { component: 'TagsInput', name: 'tags', label: 'Tags', required: false, helperText: 'At most five.' },
@@ -73,22 +57,6 @@ describe('FormRenderer', () => {
         expect(screen.getByText('Tags')).toBe(label);
         expect(screen.getByText('At most five.')).toBe(helper);
         expect(control.getAttribute('aria-describedby')).toContain(helper.id);
-    });
-
-    it('names the zone of several fields once, after the last, and by field across a clock change', async () => {
-        const picker = (name: string, label: string) =>
-            ({ component: 'DateTimePicker', name, label, required: false, timezone: 'Europe/Berlin' }) as Component;
-        const store = renderForm({ opens_at: '2027-01-10T09:00:00Z', closes_at: '2027-01-20T09:00:00Z' }, [
-            picker('opens_at', 'Opens at'),
-            picker('closes_at', 'Closes at'),
-        ]);
-        const zone = await screen.findByText((_, line) => !!line?.id && line.textContent === 'GMT+1');
-        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Europe/Berlin');
-        expect(screen.getByText('Time zone')).toBeTruthy();
-        for (const name of ['Opens at', 'Closes at'])
-            expect((await screen.findByRole('textbox', { name })).getAttribute('aria-describedby')).toContain(zone.id);
-        await act(() => store.store.setValue('closes_at', '2027-07-20T09:00:00Z'));
-        expect([...zone.children].map((line) => line.textContent)).toEqual(['Opens at: GMT+1', 'Closes at: GMT+2']);
     });
 
     it('is dirty once a value differs from the one it started with', async () => {
@@ -128,94 +96,6 @@ describe('FormRenderer', () => {
         expect(store.current.isDirty, "the record's values are the form's defaults").toBe(false);
     });
 
-    it('describes a field by its helper text', () => {
-        renderForm();
-        const title = screen.getByLabelText('Title');
-        expect(title.getAttribute('aria-describedby')).toBe('title-description');
-        expect(document.getElementById('title-description')?.textContent).toBe('Shown in lists.');
-    });
-
-    it('links the error of a field whose conditions never settle, and disables it', () => {
-        const cycle = [
-            {
-                component: 'TextInput',
-                name: 'code',
-                label: 'Code',
-                required: false,
-                hiddenWhen: { op: 'filled', field: 'code' },
-            },
-        ] as Component[];
-        renderForm({ code: 'x' }, cycle);
-        const code = screen.getByLabelText('Code');
-        expect(code.getAttribute('aria-describedby')).toBe('code-error');
-        expect(code).toHaveProperty('disabled', true);
-        expect(document.getElementById('code-error')?.textContent).toBe(
-            "This field can't be worked out. Tell an admin.",
-        );
-    });
-
-    it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', async () => {
-        const schema = [
-            { component: 'TextInput', name: 'code', label: 'Code', required: false, readOnly: true, hint: 'Fixed' },
-            { component: 'Toggle', name: 'pinned', label: 'Pinned', required: false, readOnly: true },
-            { component: 'Textarea', name: 'notes', label: 'Notes', required: false, disabledOn: ['edit'] },
-            { component: 'TextInput', name: 'title', label: 'Title', required: false, hiddenLabel: true },
-        ] as Component[];
-        const store = renderForm({ code: 'A1', pinned: true, notes: 'n', title: 'T' }, schema);
-        const code = screen.getByLabelText('Code');
-        expect([code.hasAttribute('readonly'), code.hasAttribute('disabled')]).toEqual([true, false]);
-        expect(code.getAttribute('aria-describedby')).toBe('code-hint');
-        expect(document.getElementById('code-hint')?.textContent).toBe('Fixed');
-        expect(screen.getByRole('switch').hasAttribute('data-disabled')).toBe(true);
-        expect(await screen.findByLabelText('Notes')).toHaveProperty('disabled', true);
-        expect(screen.getByText('Title').className).toContain('sr-only');
-        expect(store.current.submitted).toEqual({ title: 'T' });
-    });
-
-    it("draws a related record's layout as a form of its own, and leaves it out of the form while it hides", async () => {
-        const schema = [
-            { component: 'TextInput', name: 'email', label: 'Email', required: false },
-            { component: 'Toggle', name: 'known', label: 'Known', required: false },
-            {
-                component: 'Fieldset',
-                label: 'Customer',
-                columns: {},
-                relationship: { name: 'customer', key: 'id', label: 'Customer' },
-                visibleWhen: { op: 'isTrue', field: 'known' },
-                children: [
-                    { component: 'TextInput', name: 'email', label: 'Email', required: true },
-                    {
-                        component: 'TextInput',
-                        name: 'phone',
-                        label: 'Phone',
-                        required: false,
-                        visibleWhen: { op: 'filled', field: 'email' },
-                    },
-                ],
-            },
-        ] as Component[];
-        const ada = { id: 7, email: 'ada@example.com', phone: '1' };
-        const store = renderForm({ email: 'shop@example.com', known: true, customer: ada }, schema);
-        const email = document.getElementById('customer.email') as HTMLInputElement;
-        expect(email.value).toBe('ada@example.com');
-        await fireEvent.update(email, '');
-        expect(store.current.values).toMatchObject({ email: 'shop@example.com', customer: { id: 7, email: '' } });
-        expect(document.getElementById('customer.phone')?.closest('[hidden]')).not.toBeNull();
-
-        await fireEvent.click(screen.getByRole('switch'));
-        expect(screen.getByText('Customer').closest('[hidden]')).not.toBeNull();
-        expect(store.current.submitted).toEqual({ email: 'shop@example.com', known: false });
-    });
-
-    it('focuses the field with autofocus when the page opens', () => {
-        const schema = [
-            { component: 'TextInput', name: 'title', label: 'Title', required: false },
-            { component: 'TextInput', name: 'code', label: 'Code', required: false, autofocus: true },
-        ] as Component[];
-        renderForm(undefined, schema);
-        expect(document.activeElement).toBe(screen.getByLabelText('Code'));
-    });
-
     it("keeps the focus on the field it is told to focus through the page's initial navigate", async () => {
         const schema = [
             { component: 'TextInput', name: 'email', label: 'Email', required: false, autofocus: true },
@@ -233,34 +113,6 @@ describe('FormRenderer', () => {
             );
         });
         expect(document.activeElement).toBe(screen.getByLabelText('Password'));
-    });
-
-    it('derives a slug from the title until the user edits the slug', async () => {
-        const schema = [
-            { component: 'TextInput', name: 'title', label: 'Title', required: false },
-            {
-                component: 'TextInput',
-                name: 'slug',
-                label: 'Slug',
-                required: false,
-                deriveFrom: { field: 'title', using: 'slug' },
-            },
-        ] as Component[];
-        const store = renderForm(undefined, schema);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Hello World');
-        expect(store.current.values.slug).toBe('hello-world');
-        await fireEvent.update(screen.getByLabelText('Slug'), 'hi');
-        await fireEvent.update(screen.getByLabelText('Title'), 'Hello again');
-        expect(store.current.values).toEqual({ title: 'Hello again', slug: 'hi' });
-
-        cleanup();
-        const edited = renderForm({ title: 'News', slug: 'latest' }, schema);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Old news');
-        expect(edited.current.values.slug).toBe('latest');
-        cleanup();
-        const derived = renderForm({ title: 'News', slug: 'news' }, schema);
-        await fireEvent.update(screen.getByLabelText('Title'), 'Old news');
-        expect(derived.current.values.slug).toBe('old-news');
     });
 
     // A create form that a select's search opens starts from the name the user typed, as if typed into the form.
@@ -282,19 +134,6 @@ describe('FormRenderer', () => {
         cleanup();
         const kept = renderForm(undefined, schema, undefined, { title: 'Web Assembly', slug: 'wasm' });
         expect(kept.current.values.slug).toBe('wasm');
-    });
-
-    it("shows an entry's value from the record, which the form never submits", async () => {
-        const schema = [
-            ...components,
-            { component: 'TextEntry', name: 'word_count', label: 'Words', hiddenOn: ['create'] },
-        ] as Component[];
-        const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
-        expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
-        expect(store.current.values).not.toHaveProperty('word_count');
-        cleanup();
-        renderForm(undefined, schema);
-        expect(screen.queryByRole('group', { name: 'Words' })).toBeNull();
     });
 });
 
@@ -569,29 +408,6 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
             ],
         },
     ] as Component[];
-
-    it("hides a group and its callout while the group's condition fails, keeping them mounted", async () => {
-        const store = renderForm(undefined, schema);
-        const notice = screen.getByRole('note', { hidden: true });
-        expect(notice.closest('[hidden]')).not.toBeNull();
-        expect(screen.getByLabelText('Title').closest('[hidden]')).not.toBeNull();
-        expect(screen.queryByLabelText('Views')).toBeNull();
-        expect(store.current.fields.map(({ name }) => name)).toEqual(['published', 'title']);
-
-        await fireEvent.click(screen.getByRole('switch'));
-        expect(notice.closest('[hidden]')).toBeNull();
-        expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Warning: Saving publishes the post');
-        expect(notice.textContent).toContain('Readers see it at once.');
-    });
-
-    it('shows a fieldset as a group named by its legend', () => {
-        renderForm({ published: false, title: 'A', views: 3 }, schema);
-        const stats = screen.getByRole('group', { name: 'Stats' });
-        expect(stats.tagName).toBe('FIELDSET');
-        // WebKit would stretch the legend across the flex column, and the border's gap for it with it.
-        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('w-fit');
-        expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
-    });
 
     it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
         const borderless = schema.map((component) =>

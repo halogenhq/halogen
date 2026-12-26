@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         errorId,
+        fieldUrl,
         trim,
         type CheckboxList,
         type CheckboxListOptions,
@@ -36,11 +37,8 @@
     // A relationship answers its records as options, and a related value the options of the record with their groups and
     // the disabled ones.
     const loads = $derived(component.relationship !== undefined || component.recordOptions === true);
-    const loaded = useJson<SelectOption[] | CheckboxListOptions>(
-        () => (loads ? `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options` : null),
-        {
-            params: () => (component.recordOptions && recordKey !== undefined ? { record: recordKey } : undefined),
-        },
+    const loaded = useJson<SelectOption[] | CheckboxListOptions>(() =>
+        loads ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null,
     );
     const failed = $derived(loads && loaded.error !== undefined);
     const source = $derived.by((): Partial<CheckboxListOptions> => {

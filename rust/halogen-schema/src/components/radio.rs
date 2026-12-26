@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
+use crate::Icon;
 
 /// A choice of one option among radio buttons, all shown at once.
 #[serde_with::skip_serializing_none]
@@ -22,6 +23,12 @@ pub struct Radio {
     /// The text shown under an option's label, keyed by the option's value.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub descriptions: BTreeMap<String, String>,
+    /// Whether each option is drawn as a card, with its icon beside its label and its description under it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cards: bool,
+    /// The icon on an option's card, keyed by the option's value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub icons: BTreeMap<String, Icon>,
     /// Whether the options are `true` and `false`, which the renderer sends as booleans rather than
     /// as the text of their values.
     #[serde(default, skip_serializing_if = "is_false")]

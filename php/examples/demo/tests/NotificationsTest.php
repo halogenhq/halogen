@@ -53,7 +53,7 @@ it('tells the reviewer whom a post names, unless they chose themselves', functio
     [$editor, $admin] = [persona(Role::Editor), persona(Role::Admin)];
     $post = Post::query()->whereBelongsTo(persona(Role::Contributor))->where('published', false)->whereNull('reviewer_id')->firstOrFail();
     actingAs($editor);
-    $review = fn (User $reviewer) => patch("/admin/forge/posts/{$post->id}?version={$post->refresh()->lock_version}", ['stage' => 'in_review', 'reviewer_id' => $reviewer->id])->assertRedirect()->assertSessionHasNoErrors();
+    $review = fn (User $reviewer) => patch("/admin/forge/posts/{$post->id}?version={$post->refresh()->lock_version}", ['title' => $post->title, 'stage' => 'in_review', 'reviewer_id' => $reviewer->id])->assertRedirect()->assertSessionHasNoErrors();
 
     $review($editor);
     $this->assertDatabaseNotificationNotSent($editor);

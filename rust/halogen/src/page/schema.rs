@@ -18,6 +18,7 @@ use crate::i18n::Label;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::panel::{AbilityList, AnyPanel, Decider};
+use crate::resource::engine::record_files::FileHolders;
 use crate::resource::{BoxFuture, Write};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
@@ -425,14 +426,14 @@ impl<P: Page> Registered<P> {
         .await?;
         let related = related_resources(panel, &self.form);
         validated
-            .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
+            .check_relationships(&self.form, user, &related, mounted.as_ref(), None, operation)
             .await?;
         validated
             .stop_precognition_after_step(&self.form, operation, user)
             .await?;
         let mut values = validated.into_values();
         let stored = mounted.clone().map(Value::Object);
-        let files = store_files(
+        let mut files = store_files(
             &self.form,
             &UploadTarget::Page(self.path.clone()),
             &mut values,
@@ -441,6 +442,7 @@ impl<P: Page> Registered<P> {
             &ItemKeys::default(),
         )
         .await?;
+        files.keep_held(FileHolders::of(panel.edit_forms()));
         for (name, value) in mounted.into_iter().flatten() {
             values.entry(name).or_insert(value);
         }
@@ -539,7 +541,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         self.options.title_or(P::title).text()
     }
 
-    fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing> {
+    fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing<'a>> {
         Box::pin(Narrowing::of_page(self.title(), &self.form, self.action_labels(), user))
     }
 

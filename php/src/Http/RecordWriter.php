@@ -32,6 +32,7 @@ use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -47,6 +48,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordWriter
 {
     public function __construct(
@@ -80,7 +82,7 @@ final readonly class RecordWriter
             $attributes = $resource->mutateBeforeCreate($attributes);
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             $this->items->authorizeNew($resource, [...$columns, ...$lists]);
-            [$keys] = $this->precede($resource, $record, $lists);
+            [$keys, $preceding] = $this->precede($resource, $record, $lists);
             $columns = Translations::current()->write($record, [...$resource->resolveForm()->fields, ...$form->fields ?? []], $columns);
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
@@ -91,8 +93,8 @@ final readonly class RecordWriter
             if ($resource instanceof ManagedResource) {
                 $resource->join()?->syncWithoutDetaching($record);
             }
-            $this->link($resource, $record, $links);
-            $this->relate($resource, $record, $lists);
+            $linked = $this->link($resource, $record, $links);
+            $items = [...$preceding, ...$this->relate($resource, $record, $lists)];
             $related = $this->related->save($resource, $record, $attributes, $record->wasRecentlyCreated);
             $beside === null || $beside($record);
             $resource->afterCreate($record);
@@ -100,7 +102,7 @@ final readonly class RecordWriter
             $this->tenant->check($resource, $record);
             // A record that createRecord() found was there before.
             if ($record->wasRecentlyCreated) {
-                $this->log->write($resource, LoggedEvent::Created->value, null, $record, related: $related);
+                $this->log->write($resource, LoggedEvent::Created->value, null, $record, related: [...$linked, ...$related], items: $items);
             }
 
             return [$record, [...$links, ...self::toldOf($resource, $lists), ...self::newOf($related)]];
@@ -172,16 +174,21 @@ final readonly class RecordWriter
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
+     * @param  bool  $isWhole  Whether the values are those of a whole form, which leaves no required field out.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null): Model
+    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write): array {
+        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
+            $overtaken = $this->overtaken($resource, $record, $sent['version'] ?? null);
+            if ($overtaken !== null) {
+                throw $overtaken;
+            }
             $values = $sent;
             $seen = [];
             if ($cell !== null) {
@@ -189,8 +196,7 @@ final readonly class RecordWriter
                 $cell->authorize($record, $seen, $values);
             }
             $this->refuseOvertaken($resource, $record, $values);
-            $attributes = $this->form->validate($values, $resource, $record, imported: $imported);
-            $this->refuseStale($resource, $record, $sent['version'] ?? null);
+            $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole);
             $cell?->refuse($record, $attributes);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);
@@ -211,7 +217,9 @@ final readonly class RecordWriter
                 $resource->recordStore() === null ? $record->refresh() : StoredRecord::reread($resource, $record);
             }
             $this->settle($resource, $record, $stored);
-            $changes = [...self::changesSince($record, $stored), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$preceding, ...$this->relate($resource, $record, $lists)])];
+            $linked = $this->link($resource, $record, $links);
+            $items = [...$preceding, ...$this->relate($resource, $record, $lists)];
+            $changes = [...self::changesSince($record, $stored), ...array_intersect_key($links, $linked), ...self::toldOf($resource, array_intersect_key($lists, $items))];
             $related = $this->related->save($resource, $record, $attributes, false);
             $changes = [...$changes, ...self::newOf($related)];
             if ($version !== null) {
@@ -223,7 +231,7 @@ final readonly class RecordWriter
             // A save that counts writes a record with no change too.
             $changes = array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) === [] ? [] : $changes;
             if ($changes !== []) {
-                $this->log->write($resource, ($restoredFrom === null ? LoggedEvent::Updated : LoggedEvent::ValuesRestored)->value, $before, $record, restoredFrom: $restoredFrom, related: $related);
+                $this->log->write($resource, ($restoredFrom === null ? LoggedEvent::Updated : LoggedEvent::ValuesRestored)->value, $before, $record, restoredFrom: $restoredFrom, related: [...$linked, ...$related], items: $items);
             }
 
             return [$record, $changes];
@@ -614,12 +622,17 @@ final readonly class RecordWriter
         }
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    private function refuseStale(Resource $resource, Model $record, mixed $sent): void
+    /**
+     * The conflict of a save whose version another save overtook.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  mixed  $sent  The version that the save carries.
+     */
+    public function overtaken(Resource $resource, Model $record, mixed $sent): ?StaleRecord
     {
-        if ($sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')) {
-            throw $this->conflict($resource, $record);
-        }
+        return $sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')
+            ? $this->conflict($resource, $record)
+            : null;
     }
 
     /**
@@ -679,7 +692,7 @@ final readonly class RecordWriter
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, array<array-key, mixed>>  $lists
-     * @return array<string, array<array-key, mixed>> Those that changed.
+     * @return array<string, SavedItems> Those that changed.
      */
     private function relate(Resource $resource, Model $record, array $lists): array
     {
@@ -691,19 +704,16 @@ final readonly class RecordWriter
             }
             if ($field instanceof RelatedRecord) {
                 /** @var array<string, mixed> $items */
-                if (! $field->isBelongsTo() && $this->items->saveOne($record, $field, $items) !== null) {
-                    $changed[$name] = $items;
-                }
+                $saved = $field->isBelongsTo() ? null : $this->items->saveOne($record, $field, $items)[1];
+                $changed[$name] = $saved === null ? null : SavedItems::of($saved);
 
                 continue;
             }
             /** @var list<array<string, mixed>> $items */
-            if ($this->items->save($record, $field, $items)) {
-                $changed[$name] = $items;
-            }
+            $changed[$name] = $this->items->save($record, $field, $items);
         }
 
-        return $changed;
+        return array_filter($changed);
     }
 
     /**
@@ -711,7 +721,7 @@ final readonly class RecordWriter
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, array<array-key, mixed>>  $lists
-     * @return array{array<string, mixed>, array<string, array<array-key, mixed>>} The keys of those that it created, and the values of those that changed.
+     * @return array{array<string, mixed>, array<string, SavedItems>} The keys of those that it created, and those that changed.
      */
     private function precede(Resource $resource, Model $record, array $lists): array
     {
@@ -720,9 +730,10 @@ final readonly class RecordWriter
             if ($field instanceof RelatedRecord && $field->isBelongsTo() && isset($lists[$name])) {
                 /** @var array<string, mixed> $item */
                 $item = $lists[$name];
-                $created = $this->items->saveOne($record, $field, $item);
-                if ($created !== null) {
-                    [$keys, $changed[$name]] = [[...$keys, ...$created], $item];
+                [$created, $saved] = $this->items->saveOne($record, $field, $item);
+                $keys = [...$keys, ...$created];
+                if ($saved !== null) {
+                    $changed[$name] = SavedItems::of($saved);
                 }
             }
         }
@@ -774,13 +785,13 @@ final readonly class RecordWriter
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, list<string>>  $links
-     * @return array<string, list<string>> Those that changed.
+     * @return array<string, Change> Those that changed.
      */
     private function link(Resource $resource, Model $record, array $links): array
     {
         $declared = Links::of($resource->resolveForm()->fields);
 
-        return array_filter($links, fn (array $keys, string $name): bool => Links::sync($record, $declared[$name], $keys), ARRAY_FILTER_USE_BOTH);
+        return array_filter(Arr::map($links, fn (array $keys, string $name): ?Change => Links::sync($record, $declared[$name], $keys)));
     }
 
     /**

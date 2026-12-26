@@ -1,0 +1,108 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "name": "items",
+                "label": "Items",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                },
+                "withoutReordering": true,
+                "live": {
+                    "debounce": 500
+                },
+                "children": [
+                    {
+                        "component": "Select",
+                        "name": "product_id",
+                        "label": "Product",
+                        "required": true,
+                        "relationship": {
+                            "titleAttribute": "name"
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "quantity",
+                        "label": "Quantity",
+                        "required": true,
+                        "type": "number",
+                        "inputMode": "numeric",
+                        "minValue": 1
+                    },
+                    {
+                        "component": "TextInput",
+                        "name": "unit_price",
+                        "label": "Unit price",
+                        "required": true,
+                        "prefix": "$",
+                        "inputMode": "decimal"
+                    }
+                ],
+                "table": [
+                    {
+                        "label": "Product"
+                    },
+                    {
+                        "label": "Quantity"
+                    },
+                    {
+                        "label": "Unit price"
+                    }
+                ]
+            },
+            {
+                "component": "TextInput",
+                "name": "total",
+                "label": "Total",
+                "required": false,
+                "prefix": "$",
+                "inputMode": "decimal",
+                "readOnly": true,
+                "default": "0"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "total": "378.00",
+        "items": [
+            {
+                "id": 611,
+                "product_id": 1,
+                "quantity": 1,
+                "unit_price": "249.00"
+            },
+            {
+                "id": 612,
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {
+            "items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
+        }
+    },
+    "options": {}
+}

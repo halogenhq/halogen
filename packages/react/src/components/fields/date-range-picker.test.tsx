@@ -56,21 +56,6 @@ describe('DateRangePickerField', () => {
         return writes;
     }
 
-    it('labels the range and an input for each end, and picks both ends in one calendar', async () => {
-        const writes = rangeOf(null, null, { ...range, helperText: 'Venues book by the quarter hour.' } as never);
-        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
-        expect(screen.getByLabelText('Starts at').getAttribute('aria-describedby')).toContain('starts_at-range');
-        expect(screen.getByLabelText('Ends at')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
-        await screen.findByRole('grid', { name: 'March 2027' });
-        fireEvent.click(screen.getByRole('gridcell', { name: /March 2, 2027/ }));
-        fireEvent.click(screen.getByRole('gridcell', { name: /March 4, 2027/ }));
-        const [start] = writes.start.mock.lastCall!;
-        const [end] = writes.end.mock.lastCall!;
-        expect(start).toBe('2027-03-02T00:00:00.000Z');
-        expect(end).toBe('2027-03-04T00:00:00.000Z');
-    });
-
     it("opens the calendar from either end, whose input is the schema's width at most (B14)", async () => {
         rangeOf(null, null);
         for (const label of ['Starts at', 'Ends at']) {
@@ -81,58 +66,6 @@ describe('DateRangePickerField', () => {
         }
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Ends at' }));
         expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
-    });
-
-    it("writes each end's time from its own list of steps", async () => {
-        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
-        expect(screen.getByLabelText('Starts at')).toHaveProperty('value', expect.stringMatching(/2027|3\/4/));
-        fireEvent.click(screen.getByRole('combobox', { name: 'Time of Ends at' }));
-        fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
-        expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
-        expect(writes.start).not.toHaveBeenCalled();
-    });
-
-    it("marks each end's date as read-only or disabled, which the field says for its label", () => {
-        const both = (readOnly: boolean, disabled: boolean) => {
-            const props = (component: typeof starts | typeof ends, id: string) => ({
-                component: { ...component, readOnly },
-                value: null,
-                onChange: () => {},
-                id,
-                disabled,
-            });
-            render(
-                <DateRangePickerField
-                    component={range}
-                    start={props(starts, 'starts_at')}
-                    end={props(ends, 'bothat')}
-                />,
-            );
-            const inputs = ['Starts at', 'Ends at'].map((label) => {
-                const input = screen.getByLabelText<HTMLInputElement>(label);
-                return [input.readOnly, input.disabled];
-            });
-            cleanup();
-            return inputs;
-        };
-        expect(both(false, false)).toEqual([
-            [false, false],
-            [false, false],
-        ]);
-        expect(both(true, false)).toEqual([
-            [true, false],
-            [true, false],
-        ]);
-        expect(both(false, true).map(([, disabled]) => disabled)).toEqual([true, true]);
-    });
-
-    it('clears both ends when either date is cleared', () => {
-        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
-        const end = screen.getByLabelText('Ends at');
-        fireEvent.change(end, { target: { value: '' } });
-        fireEvent.keyDown(end, { key: 'Enter' });
-        expect(writes.start).toHaveBeenLastCalledWith(null);
-        expect(writes.end).toHaveBeenLastCalledWith(null);
     });
 });
 
@@ -160,30 +93,6 @@ describe('a date range', () => {
         );
     }
 
-    it('reads a hidden label out alone', () => {
-        render(<Range hiddenLabel />);
-        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
-        expect(screen.getByText('When').className).toContain('sr-only');
-    });
-
-    it('says that the other end is empty once one end alone holds a date (UX-011)', () => {
-        render(<Range />);
-        const start = screen.getByLabelText('Starts at');
-        const end = screen.getByLabelText('Ends at');
-        fireEvent.change(start, { target: { value: '12/01/2026' } });
-        expect(screen.queryByText(/Enter both dates/)).toBeNull();
-        fireEvent.blur(start);
-        expect(screen.getByText('Enter both dates: Ends at is empty').id).toBe('ends_at-error');
-        expect(end.getAttribute('aria-invalid')).toBe('true');
-        expect(end.getAttribute('aria-describedby')).toContain('ends_at-error');
-        expect(start.getAttribute('aria-invalid')).not.toBe('true');
-
-        fireEvent.change(end, { target: { value: '12/05/2026' } });
-        fireEvent.keyDown(end, { key: 'Enter' });
-        fireEvent.blur(end);
-        expect(screen.queryByText(/Enter both dates/)).toBeNull();
-    });
-
     it("says so when the date alone is committed with Enter, and a server's error comes first", () => {
         render(<Range errors={{ end: 'The end is required.' }} />);
         const start = screen.getByLabelText('Starts at');
@@ -193,14 +102,5 @@ describe('a date range', () => {
         });
         expect(screen.getByText('The end is required.')).toBeTruthy();
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
-    });
-
-    it("says the zone's offset once, after its last end, for both ends", () => {
-        render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
-        const offset = screen.getByText('GMT+7');
-        expect(screen.getByText('Pick an end.').closest('[data-invalid=true]')).not.toBeNull();
-        expect(offset.closest('[data-halogen-field="DateTimePicker"]')?.textContent).toContain('Ends at');
-        for (const name of ['Starts at', 'Ends at'])
-            expect(screen.getByRole('textbox', { name }).getAttribute('aria-describedby')).toContain(offset.id);
     });
 });

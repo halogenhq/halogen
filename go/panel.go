@@ -57,7 +57,7 @@ type panel struct {
 	collaboration  panelCollaboration
 	palette        searchPalette
 	grants         []func(ctx context.Context, user auth.Authenticatable, ability PolicyAbility) (*bool, error)
-	resourcesFuncs []func(resource any, additions *resourceAdditions) *resourceAdditions
+	resourcesFuncs []resourcesFunc
 	additions      map[*resource]*boundAdditions
 	presets        []*Theme
 	id             string

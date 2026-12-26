@@ -79,9 +79,9 @@ type Action struct {
 	// RequiresConfirmation is whether the action asks the user to confirm before it runs.
 	RequiresConfirmation bool `json:"requiresConfirmation"`
 	// RequiresPasswordConfirmation is whether a run needs the user's password, or their second factor,
-	// confirmed within the panel's timeout: a run without it leads to the confirm page first. It stays
-	// on the server.
-	RequiresPasswordConfirmation *bool `json:"-"`
+	// confirmed within the panel's timeout: the renderer asks for it before it sends the run, and a run
+	// without it leads to the confirm page.
+	RequiresPasswordConfirmation *bool `json:"requiresPasswordConfirmation,omitzero"`
 	// RequiresVersion is whether a run carries the version of the record as the page or the row showed
 	// it, which the server compares with the record's current one before the action runs: a record
 	// action's in its state's `version`, a bulk action's per selected row in the list's
@@ -312,7 +312,8 @@ const (
 	CardRoleTitle CardRole = "title"
 	// A line of text under the title.
 	CardRoleDescription CardRole = "description"
-	// A badge at the card's end, beside the title.
+	// A badge at the card's end, beside the title. Of several, the first with a value, and the others join
+	// the facts at the foot.
 	CardRoleBadge CardRole = "badge"
 	// A short value in the row of facts at the card's foot.
 	CardRoleMeta CardRole = "meta"
@@ -488,7 +489,9 @@ const (
 	// The time without the date, as in "2:30 PM": a timestamp's in the viewer's
 	// time zone, and a time of day, as "18:30:00", as it is.
 	DateFormatTime DateFormat = "time"
-	// How long ago the moment was, or how far ahead it is, as in "3 days ago".
+	// How long ago the moment was, or how far ahead it is, as in "3 days ago". More
+	// than 30 days away, it is the day, as in "Mar 4", with its year when it isn't
+	// this one.
 	DateFormatSince DateFormat = "since"
 )
 
@@ -1430,6 +1433,9 @@ type Resource struct {
 	ModelLabel string `json:"modelLabel"`
 	// NavigationLabel is the label of the resource's link in the sidebar, such as "Blog Posts".
 	NavigationLabel string `json:"navigationLabel"`
+	// OpenToAI is whether the assistant may read the resource's records, so that its pages offer
+	// themselves to a message.
+	OpenToAI *bool `json:"openToAi,omitzero"`
 	// PluralModelLabel is what the records are called, such as "blog posts".
 	PluralModelLabel string `json:"pluralModelLabel"`
 	// RecordRouteKeyName is the column whose value identifies a record in the resource's URLs, such as
@@ -1797,6 +1803,10 @@ type TableWidgetData struct {
 	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
 	// the closures of the columns and the actions.
 	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// RecordURLs is where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View
+	// page: where the table's `record_url` says, to the list that opens a simple resource's modal, or
+	// nowhere for a nested resource's.
+	RecordURLs RecordURLs `json:"recordUrls,omitzero"`
 	// Records is the page of records that the widget's query asks for.
 	Records Records `json:"records"`
 	// Resource is the resource, as the user may see it, with the columns that the widget shows.

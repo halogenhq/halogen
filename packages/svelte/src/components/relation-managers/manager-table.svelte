@@ -5,6 +5,8 @@
         recordKey,
         recordUrl,
         type Action,
+        type FileDetailsByPath,
+        type FileUrls,
         type Form,
         type OptionLabels,
         type RelationManagerTable,
@@ -35,6 +37,10 @@
         readOnly?: boolean;
         // The read-only form of a record that the manager locks.
         lockedForm?: Form;
+        // Of the record's files.
+        fileUrls?: FileUrls;
+        downloadUrls?: FileUrls;
+        fileDetails?: FileDetailsByPath;
         // Until the server answers the record, `record` is the table's row.
         status?: 'loading' | 'failed';
         trigger: HTMLElement | null;
@@ -44,14 +50,12 @@
         name,
         owner,
         record,
-        readOnly,
         table,
         heading,
     }: {
         name: string;
         owner: Resource;
         record: ResourceRecord;
-        readOnly: boolean;
         table: RelationManagerTable;
         heading?: Snippet;
     } = $props();
@@ -97,10 +101,13 @@
         reading = controller;
         opened = opening;
         try {
-            const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
-                params: viewing ? { operation: 'view' } : {},
-                signal: controller.signal,
-            });
+            const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(
+                relatedUrl(related),
+                {
+                    params: viewing ? { operation: 'view' } : {},
+                    signal: controller.signal,
+                },
+            );
             opened = { ...opening, ...form, status: undefined };
         } catch {
             if (controller.signal.aborted) return;
@@ -122,7 +129,7 @@
         },
     });
 
-    const header = $derived(readOnly ? [] : resource.table.headerActions);
+    const header = $derived(resource.table.headerActions);
     const exchange = useResourceActions(() => ({ resource, runner, url }));
     const running = $derived(actionsOf(header).find(exchange.isRunning)?.name);
 
@@ -141,11 +148,13 @@
     const embedded = $derived({
         namespace: name,
         prop,
+        rows: 'action' as const,
         recordUrl: relatedUrl,
         runnerFor,
         url,
         runner,
         isCard: true,
+        actionsAbove: header.some((item) => !('group' in item) && builtinName(item) === 'create'),
     });
     const actions = $derived({
         items: header,
@@ -178,10 +187,12 @@
     records={table.records}
     can={table.can}
     recordActions={table.recordActions}
+    recordUrls={table.recordUrls}
     bulkActions={table.bulkActions}
     recordVersions={table.recordVersions ?? undefined}
     query={table.query}
     filterForms={table.filterForms}
+    filterIndicators={table.filterIndicators}
     groups={table.groups}
     summaries={table.summaries}
     {embedded}
@@ -200,6 +211,9 @@
         action={opened.action}
         readOnly={opened.readOnly}
         lockedForm={opened.lockedForm}
+        fileUrls={opened.fileUrls}
+        downloadUrls={opened.downloadUrls}
+        fileDetails={opened.fileDetails}
         status={opened.status}
         {finalFocus}
         onClosed={closed}

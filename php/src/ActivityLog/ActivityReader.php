@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Dialect;
 use Halogen\Entries\Entry;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
@@ -49,6 +50,8 @@ use Inertia\ScrollMetadata;
  * Reads the log for the user of the request.
  *
  * @internal
+ *
+ * @phpstan-import-type Change from ActivityRecorder
  */
 final readonly class ActivityReader
 {
@@ -67,6 +70,7 @@ final readonly class ActivityReader
         private SharedPanel $shared,
         private CurrentTenant $tenant,
         private Answers $answers,
+        private RecordTitles $titles,
     ) {}
 
     /** @return Builder<ActivityLogEntry> */
@@ -131,13 +135,15 @@ final readonly class ActivityReader
             $users = $this->users($entries);
             $sizes = $this->batchSizes($entries);
 
-            $shown = array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
-                $changes = $projection->changes($entry->changes);
+            $named = $this->named($resource, $entries);
+
+            $shown = array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes, $named): ActivityEntry {
+                $changes = $projection->changes($entry->changes, $named, $entry->tenant);
                 $restorable = array_map(fn (ActivityChange $change): bool => $change->component !== Absent::Property && $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
 
                 return $this->entry($entry, $projection, $users, $sizes, array_map(
                     fn (ActivityChange $change, bool $isRestorable): ActivityChange => $isRestorable
-                        ? new ActivityChange($change->field, $change->label, $change->new, $change->old, $change->component, $change->masked, true)
+                        ? new ActivityChange($change->field, $change->label, $change->new, $change->old, $change->component, $change->itemKeys, $change->masked, $change->optionLabels, true)
                         : $change,
                     $changes,
                     $restorable,
@@ -217,6 +223,29 @@ final readonly class ActivityReader
     }
 
     /**
+     * The related records that the entries of one resource name.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<ActivityLogEntry>  $entries
+     */
+    public function named(Resource $resource, array $entries): NamedRecords
+    {
+        return $this->titles->named(ActivityRecorder::fields($resource), array_map(fn (ActivityLogEntry $entry): array => $entry->changes, $entries));
+    }
+
+    /**
+     * What the user reads of the changes that a write of theirs would make.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Change>  $changes
+     * @return list<ActivityChange>
+     */
+    public function changes(Resource $resource, ActivityProjection $projection, array $changes): array
+    {
+        return $projection->changes($changes, $this->titles->named(ActivityRecorder::fields($resource), [$changes]), NamedRecords::keyOf($this->tenant->get()));
+    }
+
+    /**
      * Whether the user sees all that the record's title shows: its column, or every one where the resource words it.
      *
      * @param  \Halogen\Resource<Model>  $resource
@@ -278,23 +307,53 @@ final readonly class ActivityReader
      */
     public function usersOf(array $keys): array
     {
-        $provider = Auth::createUserProvider(config()->string("auth.guards.{$this->panel->guard}.provider"));
-        $class = config('auth.providers.'.config()->string("auth.guards.{$this->panel->guard}.provider").'.model');
-        $users = [];
-        if (is_string($class) && is_a($class, Model::class, true)) {
-            $model = new $class;
+        $model = $this->userModel();
+        if ($model !== null) {
             $keys = array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key));
             $found = $keys === [] ? [] : $model->newQueryWithoutScopes()->whereIn($model->getQualifiedKeyName(), $keys)->get()->all();
         } else {
+            $provider = Auth::createUserProvider(config()->string("auth.guards.{$this->panel->guard}.provider"));
             $found = array_map(fn (string $key): ?Authenticatable => $provider?->retrieveById($key), $keys);
         }
-        foreach ($found as $user) {
+
+        return self::byKey($found);
+    }
+
+    /** @return array<string, Authenticatable> Those who have an entry in the panel's log, by their keys. */
+    public function actors(): array
+    {
+        $entries = $this->query();
+        $model = $this->userModel();
+        // A log or an account of another database can't join the other.
+        if ($model === null || $model->getConnection()->getName() !== $entries->getModel()->getConnection()->getName()) {
+            return $this->usersOf(array_values($entries->whereNotNull('user_id')->distinct()->toBase()->pluck('user_id')->map(self::text(...))->all()));
+        }
+        $users = $model->newQueryWithoutScopes();
+
+        return self::byKey($users->whereExists($entries->where('user_id', '=', Dialect::text($users, $model->getKeyName())))->get()->all());
+    }
+
+    private function userModel(): ?Model
+    {
+        $class = config('auth.providers.'.config()->string("auth.guards.{$this->panel->guard}.provider").'.model');
+
+        return is_string($class) && is_a($class, Model::class, true) ? new $class : null;
+    }
+
+    /**
+     * @param  array<Authenticatable|Model|null>  $users
+     * @return array<string, Authenticatable>
+     */
+    private static function byKey(array $users): array
+    {
+        $found = [];
+        foreach ($users as $user) {
             if ($user instanceof Authenticatable) {
-                $users[self::text($user->getAuthIdentifier())] = $user;
+                $found[self::text($user->getAuthIdentifier())] = $user;
             }
         }
 
-        return $users;
+        return $found;
     }
 
     /**

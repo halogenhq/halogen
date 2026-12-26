@@ -172,7 +172,7 @@ describe('a write', function () {
         $paper = paper(['cover' => kept('covers', 'a', 'png'), 'scans' => [kept('scans', 'a', 'pdf')]]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", [$field => $value])->assertUnprocessable()->assertJsonValidationErrorFor($field);
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, $field => $value])->assertUnprocessable()->assertJsonValidationErrorFor($field);
 
         expect($paper->refresh()->cover)->toBe(kept('covers', 'a', 'png'))->and($other->refresh()->cover)->toBe(kept('covers', 'b', 'png'));
     })->with([
@@ -190,7 +190,7 @@ describe('a write', function () {
         $paper = paper(['scans' => [$first, $second], 'scan_names' => [$first => 'First.pdf', $second => 'Second.pdf']]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['scans' => [$second, token(sent(ArchiveTestCase::PDF, 'Third.pdf'), 'scans'), $first]])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scans' => [$second, token(sent(ArchiveTestCase::PDF, 'Third.pdf'), 'scans'), $first]])->assertRedirect();
 
         $scans = (array) $paper->refresh()->scans;
         expect($scans)->toHaveCount(3)->and([$scans[0], $scans[2]])->toBe([$second, $first])
@@ -203,8 +203,8 @@ describe('a write', function () {
         $paper = paper(['scans' => [$path], 'scan_names' => [$path => 'First.pdf']]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['scan_names' => [$path => 'Invoice.pdf']])->assertRedirect();
-        patchJson("/archive/papers/{$paper->id}", ['scans' => [$path], 'scan_names' => ['x' => 'Invoice.pdf']])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scan_names' => [$path => 'Invoice.pdf']])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scans' => [$path], 'scan_names' => ['x' => 'Invoice.pdf']])->assertRedirect();
 
         expect($paper->refresh()->scan_names)->toBe([$path => 'First.pdf']);
     });
@@ -244,7 +244,7 @@ describe('the files on the disk', function () {
         $token = token(sent(png()));
 
         DB::transaction(function () use ($paper, $token, $old): void {
-            patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertRedirect();
+            patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertRedirect();
             Storage::disk('local')->assertExists($old);
         });
 
@@ -258,13 +258,13 @@ describe('the files on the disk', function () {
         $token = token(sent(png()));
         PaperResource::$fails = true;
 
-        patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertServerError();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertServerError();
 
         expect($paper->refresh()->cover)->toBe($old)->and(Storage::disk('local')->allFiles('covers'))->toBe([$old]);
 
         // The upload still waits for the next try.
         PaperResource::$fails = false;
-        patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertRedirect();
         Storage::disk('local')->assertMissing($old);
     });
 
@@ -273,11 +273,11 @@ describe('the files on the disk', function () {
         [$paper, $other, $third] = [paper(['cover' => $shared]), paper(['cover' => $shared]), paper(['cover' => $seeded])];
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['cover' => null])->assertRedirect();
-        patchJson("/archive/papers/{$third->id}", ['cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$third->id}", ['title' => $third->title, 'cover' => null])->assertRedirect();
         Storage::disk('local')->assertExists([$shared, $seeded]);
 
-        patchJson("/archive/papers/{$other->id}", ['cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$other->id}", ['title' => $other->title, 'cover' => null])->assertRedirect();
         Storage::disk('local')->assertMissing($shared);
     });
 
@@ -454,4 +454,72 @@ it('takes no file for a record that is locked', function () {
     upload(sent(png()), query: "&record={$paper->id}")->assertConflict()->assertJsonPath('message', 'It is under seal.');
     upload(sent(png()), query: "&record={$paper->id}&action=attach", field: 'scans')->assertUnprocessable();
     expect(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
+});
+
+describe('the form of a relation manager', function () {
+    it('takes a file for a new record, and one in place of another', function () {
+        actingAs(user('editor'));
+        $binder = binder();
+        $papers = "/archive/binders/{$binder->id}/relations/papers";
+        $token = uploadToPapersOf($binder)->assertOk()->json('token');
+        postJson($papers, ['title' => 'Summer', 'cover' => $token])->assertRedirect()->assertSessionHasNoErrors();
+        $paper = $binder->papers()->sole();
+        $first = (string) $paper->cover;
+        expect(Storage::disk('local')->allFiles('covers'))->toBe([$first]);
+
+        $opened = getJson("{$papers}/{$paper->id}")->assertOk();
+        expect($opened->json('record.cover'))->toBe($first)
+            ->and($opened->json('fileUrls.cover'))->toHaveKey($first)
+            ->and($opened->json('downloadUrls.cover'))->toHaveKey($first);
+
+        $next = uploadToPapersOf($binder, "&record={$paper->id}")->assertOk()->json('token');
+        patchJson("{$papers}/{$paper->id}", ['title' => 'Autumn', 'cover' => $next])->assertRedirect()->assertSessionHasNoErrors();
+        expect(Storage::disk('local')->allFiles('covers'))->toBe([$paper->refresh()->cover])->and($paper->cover)->not->toBe($first);
+    });
+
+    it('keeps a file of its own that another record holds, until none does', function () {
+        actingAs(user('editor'));
+        $binder = binder();
+        $receipt = kept('receipts', 'a', 'png');
+        Storage::disk('local')->put($receipt, png());
+        $papers = array_map(fn (string $title): Paper => $binder->papers()->create(['title' => $title, 'receipt' => $receipt]), ['Summer', 'Autumn']);
+
+        foreach ($papers as $paper) {
+            Storage::disk('local')->assertExists($receipt);
+            patchJson("/archive/binders/{$binder->id}/relations/papers/{$paper->id}", ['title' => $paper->title, 'receipt' => null])->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        Storage::disk('local')->assertMissing($receipt);
+    });
+
+    it('checks a file by its own rules, at the upload and again at the save', function () {
+        actingAs(user('editor'));
+        $binder = binder();
+        $large = png().str_repeat('0', 2048);
+        uploadToPapersOf($binder, contents: $large)->assertJsonValidationErrorFor('file');
+
+        // The paper's own page takes a larger one.
+        $token = token(sent($large));
+        postJson("/archive/binders/{$binder->id}/relations/papers", ['title' => 'Summer', 'cover' => $token])->assertJsonValidationErrorFor('cover');
+        expect(Paper::query()->count())->toBe(0);
+    });
+
+    it('takes none that its own save would refuse', function () {
+        $binder = binder();
+        $sealed = paper(['title' => 'Sealed']);
+        $elsewhere = paper();
+        $sealed->binder()->associate($binder)->save();
+        actingAs(user('editor'));
+
+        uploadToPapersOf($binder, "&record={$sealed->id}")->assertConflict();
+        uploadToPapersOf($binder, "&record={$elsewhere->id}")->assertNotFound();
+        uploadToPapersOf($binder, '&action=attach')->assertNotFound();
+        uploadToPapersOf($binder, field: 'title')->assertNotFound();
+        uploadToPapersOf($binder, field: 'scans')->assertNotFound();
+        upload(sent(png()), resource: "binders/{$binder->id}/relations/nothing")->assertNotFound();
+        upload(sent(png()), resource: 'binders/0/relations/papers')->assertNotFound();
+        switchTo(user('proofreader', 'grace@example.com'));
+        uploadToPapersOf($binder)->assertForbidden();
+        expect(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
+    });
 });

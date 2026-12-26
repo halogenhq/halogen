@@ -15,6 +15,7 @@ final readonly class ActivityIndexProps extends WireObject
     /**
      * @param  Map<list<RecordAbility>>  $can
      * @param  Map<null|string>  $recordUrls
+     * @param  Map<list<IconElement>>|Absent  $recordIconNodes
      * @param  CursorPaginator<int, ResourceRecord>|Paginator<int, ResourceRecord>  $records
      */
     public function __construct(
@@ -24,5 +25,6 @@ final readonly class ActivityIndexProps extends WireObject
         public Map $recordUrls,
         public CursorPaginator|Paginator $records,
         public Resource $resource,
+        public Map|Absent $recordIconNodes = Absent::Property,
     ) {}
 }

@@ -1,12 +1,11 @@
 <script lang="ts">
-    import type { Column } from '@halogenhq/core';
     import {
         WITHOUT_TEXT,
-        cardPlaces,
-        cellDescription,
+        actsOnTitleLine,
         hasSwatch,
         isDateColumn,
         showsMark,
+        type cardPlaces,
     } from '@halogenhq/core/table';
     import { ActionsCell, useRows, type RowState } from '@/components/table/data-table-cells';
     import { cn } from '@/lib/cn';
@@ -21,21 +20,19 @@
     const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
 
     let {
-        columns,
-        linkColumn,
+        places,
         state: row,
         isBrief,
-    }: { columns: Column[]; linkColumn: string | undefined; state: RowState; isBrief?: boolean } = $props();
+    }: { places: ReturnType<typeof cardPlaces>; state: RowState; isBrief?: boolean } = $props();
     const rows = useRows();
     const record = $derived(row.record);
-    const places = $derived(cardPlaces(columns, linkColumn, rows.linkColumns, record));
-    const under = $derived(places.title && cellDescription(places.title, record));
     // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line it
     // stays with the facts.
     const lead = $derived(
-        under || places.description ? places.meta.find((column) => hasSwatch(column, record)) : undefined,
+        actsOnTitleLine(places) ? undefined : places.meta.find((column) => hasSwatch(column, record)),
     );
     const facts = $derived(places.meta.filter((column) => column !== lead));
+    const hasAction = $derived(rows.reserved.primary && !actsOnTitleLine(places));
 </script>
 
 {#if isBrief && places.title && places.badge}
@@ -61,7 +58,7 @@
         </div>
     {/if}
     <!-- The room around it keeps a lead's target clear of the title's and the facts' own. -->
-    {#if under || places.description}
+    {#if places.under || places.description}
         <div
             class={cn(
                 'mt-1 clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
@@ -79,37 +76,37 @@
                     <CardCell column={lead} {record} truncate />
                 </div>
             {/if}
-            {#if under}
-                <span class="truncate" data-column={places.title!.name} data-cell-description="">{under}</span>
+            {#if places.under}
+                <span class="truncate" data-column={places.title!.name} data-cell-description="">{places.under}</span>
             {:else if places.description}
                 <DescriptionCell column={places.description} {record} />
             {/if}
         </div>
     {/if}
-    {#if places.description && under}
+    {#if places.description && places.under}
         <div class="mt-1 flex min-w-0 text-muted-foreground">
             <DescriptionCell column={places.description} {record} />
         </div>
     {/if}
-    <!-- The facts flow as text around the action's float, so that only their first line makes room for it. Right under
-             the title, its target starts where the menu's ends. The gap keeps the tooltip of one line 24 px clear of a control on
+    <!-- The facts flow as text around the action's float, so that only their first line makes room for it. The gap keeps the tooltip of one line 24 px clear of a control on
              the next, and a link is 24 px high, as the row's controls can be right under it, on a line that stays as high as
              its text. A space between the two would keep `empty:` from matching, and one between the facts would part them. -->
     <div
         class={cn(
-            'flow-root min-w-0 text-sm empty:hidden',
+            'min-w-0 text-sm empty:hidden',
             (places.title || places.description) && 'mt-1 pt-1',
-            rows.reserved.primary &&
-                (under || places.description ? 'pointer-coarse:pt-2' : 'clear-end pointer-coarse:pt-5'),
+            hasAction && 'flow-root pointer-coarse:pt-2',
         )}
     >
         <!-- As high as the line whose middle it stands on, however high its button is. -->
-        {#if rows.reserved.primary}
+        {#if hasAction}
             <div class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                 <ActionsCell place="primary" />
             </div>
         {/if}{#if places.badge || facts.length > 0}
-            <dl class="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
+            <dl
+                class="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6"
+            >
                 <!-- First, so that the badges of a list's cards line up. -->
                 {#if places.badge}
                     <div class={FACT}>
@@ -122,7 +119,7 @@
                     <div
                         class={cn(
                             FACT,
-                            !places.badge && index === 0 && rows.reserved.primary && BESIDE_ACTION,
+                            !places.badge && index === 0 && hasAction && BESIDE_ACTION,
                             WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                         )}
                     >

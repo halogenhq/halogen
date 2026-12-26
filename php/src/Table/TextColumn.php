@@ -143,6 +143,18 @@ final class TextColumn extends Column
         return new self(new Aggregate(AggregateFunction::Avg, $column));
     }
 
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function max(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Max, $column));
+    }
+
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function min(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Min, $column));
+    }
+
     public function wrap(): self
     {
         $this->wraps = true;
@@ -150,7 +162,7 @@ final class TextColumn extends Column
         return $this;
     }
 
-    /** Links each cell to its related record's page in the panel, where the user may open it. */
+    /** Links each cell to the page of its related record that the row of that record's own list opens for the user, if any. */
     public function urlToRelated(): self
     {
         $this->linksToRelated = true;
@@ -282,7 +294,7 @@ final class TextColumn extends Column
         if ($this->isTranslatable) {
             return [ValueKind::Json];
         }
-        if ($this->column instanceof Aggregate) {
+        if ($this->column instanceof Aggregate && $this->column->picked() === null) {
             return [ValueKind::Number];
         }
         if ($this->rendersHtml()) {
@@ -303,6 +315,8 @@ final class TextColumn extends Column
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
+                'has moneyUsing(), and amounts of several currencies have no sum, average or range: drop the summary, or summarize a column that holds the amounts in one currency.' => $this->currencyUsing !== null
+                    && array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Sum || $one instanceof Average || $one instanceof Range),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
                 'loads its values after the page, which only a computed column does.' => $this->isLazy && ! $this->column instanceof Computed,
                 'has urlUsing() and urlToRelated(): keep one of the two.' => $this->url !== null && $this->linksToRelated,
@@ -316,7 +330,8 @@ final class TextColumn extends Column
     public function toSchema(CardRole|Absent $card): Schema
     {
         // Digits line up at the end.
-        $this->alignment ??= $this->numeric === null ? null : Alignment::End;
+        $isNumber = $this->numeric !== null || $this->column instanceof Aggregate && $this->column->picked() === null;
+        $this->alignment ??= $isNumber ? Alignment::End : null;
 
         return new Schema(
             $this->base($card),

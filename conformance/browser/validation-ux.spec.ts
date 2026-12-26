@@ -32,6 +32,10 @@ test('an empty required title gets the inline error, and the label carries the m
         "the form leaves validation to the server, so the browser's own bubble never shows",
     ).toBe(true);
     expect((await create.boundingBox())!.width, 'the button keeps its width once the save is back').toBe(width);
+
+    await title.fill('A title');
+    await expect(error, 'a correction takes the error away').toBeHidden();
+    await expect(title).toHaveAttribute('aria-invalid', 'false');
 });
 
 test('a taken email shows its error as the admin leaves the field, and nothing is written', async ({

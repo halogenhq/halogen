@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { iconLabel, type Icon as IconName, type IconPicker } from '@halogenhq/core';
+import { fieldUrl, iconLabel, type Icon as IconName, type IconPicker } from '@halogenhq/core';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import IconOptions from '@/components/fields/icon-options.vue';
@@ -12,7 +12,9 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The icons load as the picker opens. Its rows share the width that a narrow place, or a scrollbar, leaves them.
-const { component, value, disabled } = defineProps<ControlProps<IconPicker> & { optionsUrl: string; path: string }>();
+const { component, value, disabled } = defineProps<
+    ControlProps<IconPicker> & { optionsUrl: string; path: string; recordKey?: string }
+>();
 const emit = defineEmits<ControlEmits>();
 const t = useTranslator();
 const box = useTemplateRef('box');
@@ -60,7 +62,7 @@ function clear() {
             </PopoverTrigger>
             <PopoverContent align="start" class="w-auto max-w-(--available-width) gap-2 p-2">
                 <IconOptions
-                    :url="`${optionsUrl}/fields/${encodeURIComponent(path)}/options`"
+                    :url="fieldUrl(optionsUrl, path, 'options', recordKey)"
                     :label="component.label"
                     :chosen="chosen"
                     @select="choose"

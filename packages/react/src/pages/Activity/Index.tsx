@@ -1,5 +1,5 @@
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
-import { ActivityChanges } from '@/components/activity-timeline';
+import { ActivityChanges } from '@/components/activity/activity-changes';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
 import { EmptyState } from '@/components/patterns/empty-state';
@@ -30,7 +30,7 @@ function entryChanges(record: ResourceRecord) {
 function EntryChanges({ entry }: { entry: ActivityEntry }) {
     const t = useTranslator();
     return (
-        <div className="px-4 py-3">
+        <div className="px-4 py-3 group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1">
             {entry.changes.length > 0 ? (
                 <ActivityChanges changes={entry.changes} />
             ) : (

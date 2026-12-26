@@ -9,6 +9,7 @@
 <script lang="ts">
     import type { PagesShowProps } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
+    import DiscussionPlaceholder from '@/components/discussions/discussion-placeholder.svelte';
     import Suspense from '@/components/suspense.svelte';
 
     // The header's actions of a schema page.
@@ -17,7 +18,12 @@
 </script>
 
 {#snippet controls()}
-    {#if discussion}<Suspense><DiscussionButton {discussion} /></Suspense>{/if}
+    {#if discussion}
+        <Suspense>
+            <DiscussionButton {discussion} />
+            {#snippet fallback()}<DiscussionPlaceholder />{/snippet}
+        </Suspense>
+    {/if}
 {/snippet}
 
 <Suspense>

@@ -20,6 +20,7 @@
 | T82.8 | **0.6.0, then the eight plugins on it.** | the release workflow, the plugins' repositories | done: 0.6.0 and a 0.2.0 of each plugin shipped on 2026-12-23 |
 | T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: API resources (rust#1267), the OAuth server (rust#1502), MCP (rust#1142) and Go's second factors (go#929) are open on 2026-12-26 |
 | T82.10 | **0.8.0 on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress: the port is on `build/laravel-1-next`, over the 0.8 line, on Laravel's `0.x` of 2026-12-25. It waits for Laravel's tag and Spatie's crates |
+| T82.11 | **Sort a list by a sum, an average, a maximum or a minimum of related records,** in Rust, Go and PHP together. Rust orders by the relation aggregates of Laravel 1.0 (rust#1416), so no language gets it on 0.5. A sum of nothing sorts as 0. An empty average, maximum or minimum comes last in both directions unless `sort_nulls` says otherwise (D41). A related resource with soft deletes keeps its trash out of the order as it does out of the value, for which Rust needs those aggregates with a condition. A user can't sort by a column that they don't see. | the order of each engine, `conformance/http/lists` | after T82.10 |
 
 ## The port
 

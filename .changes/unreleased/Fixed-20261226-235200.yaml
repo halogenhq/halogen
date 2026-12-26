@@ -1,0 +1,3 @@
+kind: Fixed
+body: A repeater's table fits a form that is a little narrower. A column without a width is at least 12rem wide, not 14rem, so the buttons at the end of a row stay in view.
+time: 2026-12-26T23:52:00+07:00

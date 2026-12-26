@@ -8,7 +8,7 @@ use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\ResourceAction;
 
-/** What a resource opens to AI clients, through the panel's MCP server. */
+/** What a resource opens to AI, the panel's assistant and the clients of its MCP server. */
 final class AiAccess extends ProgramAccess
 {
     /**
@@ -17,6 +17,22 @@ final class AiAccess extends ProgramAccess
      * @var array<class-string, ActionTool>
      */
     public private(set) array $actionTools = [];
+
+    /**
+     * @internal
+     *
+     * Whether the resource says nothing of AI, which `ResourceAdditions::openToAi()` opens to reads.
+     */
+    public private(set) bool $isUndeclared = false;
+
+    /** @internal */
+    public static function undeclared(): self
+    {
+        $access = self::none();
+        $access->isUndeclared = true;
+
+        return $access;
+    }
 
     /**
      * Opens an action, as `action()` does, with a tool that says what it does or takes an input of its own.

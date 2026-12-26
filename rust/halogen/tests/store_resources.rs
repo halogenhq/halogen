@@ -273,7 +273,10 @@ impl BulkCollectionAction for Shortlist {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
-        definition.label("Shortlist").requires_version()
+        definition
+            .label("Shortlist")
+            .visible_with(|image| image.size < 300)
+            .requires_version()
     }
 
     async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
@@ -1107,7 +1110,9 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .equals("records.data.0.name", "cover")
         .equals("records.data.1.name", "hanoi")
         .equals("records.data.1.size", 300)
-        .equals("can.cover", json!(["view", "update", "delete"]));
+        .equals("can.cover", json!(["view", "update", "delete"]))
+        .equals("bulkActions.hanoi", json!(["archive"]))
+        .missing("recordVersions.hanoi");
     app.get("/admin/media?page=2")
         .acting_as(&WRITER)
         .await
@@ -1116,7 +1121,9 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .component("Halogen/Resources/Index")
         .equals("records.data.0.name", "saigon")
         .missing("records.data.0.size")
-        .equals("can.saigon", json!([]));
+        .equals("can.saigon", json!([]))
+        .equals("bulkActions.saigon", json!(["shortlist", "archive"]))
+        .equals("recordVersions", json!({ "saigon": "1" }));
 }
 
 // One context checks, saves and reads through the door as often as it likes, each call with its own values.

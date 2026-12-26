@@ -10,6 +10,7 @@ import {
     type UploadTarget,
     modalWidth,
     focusFirstEmpty,
+    resetFailedParts,
 } from '@halogenhq/core';
 import { actionLabel, modalText } from '@halogenhq/core/action-items';
 import { runBody, runUrl } from '@halogenhq/core/action-run';
@@ -205,7 +206,8 @@ type ActionFormProps = ModalProps & {
     storeRef: Ref<FormStore>;
 };
 
-type Stacked = { action: Action; input: FormValues; trigger: HTMLElement };
+// `opening` is a key that draws the modal anew where the last one's code didn't load, which left it open.
+type Stacked = { action: Action; input: FormValues; trigger: HTMLElement; opening: number };
 
 const NONE: Component[] = [];
 
@@ -248,6 +250,8 @@ function ActionForm(props: ActionFormProps) {
             }),
         },
         live: { url: `${url}/form-state` },
+        runs: action,
+        signal: loaded.signal,
     });
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
@@ -270,7 +274,8 @@ function ActionForm(props: ActionFormProps) {
         if (denial) return void toast({ status: 'danger', title: denial });
         const { fields, submitted: input } = store.getSnapshot();
         const opened = () => {
-            setStacked({ action: footerAction, input, trigger });
+            resetFailedParts();
+            setStacked((last) => ({ action: footerAction, input, trigger, opening: (last?.opening ?? 0) + 1 }));
             setStackedOpen(true);
         };
         if (fields.length === 0) return opened();
@@ -447,6 +452,7 @@ function ActionForm(props: ActionFormProps) {
             </form>
             {stacked && (
                 <ActionModal
+                    key={stacked.opening}
                     action={stacked.action}
                     url={`${url}.${encodeURIComponent(stacked.action.name)}`}
                     name={`${name}.${stacked.action.name}`}

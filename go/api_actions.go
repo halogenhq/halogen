@@ -95,6 +95,14 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 	if sent := body["selection"]; bulk && (len(sent) == 0 || sent.Kind() == 'n') {
 		return nil, invalidAt("selection", "This action runs on a selection of records: send their `keys`, or `all`.")
 	}
+	if !bulk && (selected.all || len(selected.keys) > 0) {
+		if action, err := c.action(name, runsOnResource); err == nil {
+			if err := c.pages().offers(r, action, nil); err != nil {
+				return nil, err
+			}
+			return nil, invalidAt("selection", "This action runs on no record: name none.")
+		}
+	}
 	run, err := runOn(bulk, selected)
 	if err != nil {
 		return nil, err

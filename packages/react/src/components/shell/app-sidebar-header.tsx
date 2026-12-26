@@ -34,7 +34,6 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -120,9 +119,9 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
                 />
             )}
             {/* On a coarse pointer the gaps keep the hit areas of the bar's 28 px buttons from overlapping. */}
-            <div className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4 max-md:has-data-[slot=render-hook]:min-w-0 max-md:has-data-[slot=render-hook]:shrink">
+            <div className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4 has-data-[slot=render-hook]:min-w-0 has-data-[slot=render-hook]:shrink">
                 {/* A phone's bar keeps its room for the page's name: the sidebar over the page shows the badge. */}
-                <EnvironmentBadge chip="max-sm:hidden" className="max-sm:absolute" />
+                <EnvironmentBadge chip="max-sm:hidden" className="shrink-0 max-sm:absolute" />
                 <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
                 <RenderHook hook="globalSearchAfter" />
@@ -150,8 +149,6 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
-            onPointerDown={() => void chunks.commandPalette()}
-            onFocus={() => void chunks.commandPalette()}
             className="md:w-56 md:justify-start md:text-muted-foreground"
         >
             <SearchIcon aria-hidden="true" />

@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use crate::macro_support::table_for;
 use crate::panel::AnyPanel;
 use crate::relation_manager::scoped_query;
-use crate::resource::{BoxFuture, Labels, TableQuery};
+use crate::resource::{BoxFuture, ErasedRecord, Labels, TableQuery};
 use crate::schema::{self, Version};
-use crate::table::{Row, SourceOffer, SourceQuery, Table, TableSource, TableSpec, records_of};
+use crate::table::{RecordUrl, Row, SourceOffer, SourceQuery, Table, TableSource, TableSpec, records_of};
 use crate::widgets::{TableDefaults, TableWidget, can_list, table_page};
 use crate::{ModelResource, PanelUser};
 
@@ -99,6 +99,24 @@ impl<U: PanelUser> PageTable<U> {
 
 pub(crate) const TABLE: &str = "table";
 
+// Where `record_url_with` leads the rows, which have no page of their own.
+fn record_urls<R: Row>(table: &TableSpec, slug: &str, rows: &[R]) -> laravel::Result<BTreeMap<String, Option<String>>> {
+    let mut urls = BTreeMap::new();
+    for row in rows {
+        let url = match table.record_url_of(&ErasedRecord::new(slug, row)) {
+            RecordUrl::Page => continue,
+            RecordUrl::Url(url) => Some(url),
+            RecordUrl::Disabled => None,
+        };
+        let key = match serde_json::to_value(row)?[R::KEY].take() {
+            Value::String(key) => key,
+            key => key.to_string(),
+        };
+        urls.insert(key, url);
+    }
+    Ok(urls)
+}
+
 trait SourceTable<U>: Send + Sync {
     fn problems(&self, owner: &str) -> Vec<String>;
 
@@ -158,6 +176,10 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
             });
             if !icon_nodes.is_empty() {
                 data["recordIconNodes"] = serde_json::to_value(icon_nodes)?;
+            }
+            let record_urls = record_urls(&table, slug, &page.rows)?;
+            if !record_urls.is_empty() {
+                data["recordUrls"] = serde_json::to_value(record_urls)?;
             }
             if let Some(summaries) = summaries {
                 data["summaries"] = serde_json::to_value(summaries)?;

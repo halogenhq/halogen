@@ -56,6 +56,7 @@ final class MediaLibrary implements Plugin
         return $this;
     }
 
+    /** The application's `lang` files translate it. */
     public function navigationLabel(string $label): self
     {
         $this->navigationLabel = $label;

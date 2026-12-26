@@ -127,7 +127,7 @@ To leave every row without a link, use :rust[`without_record_url`]:go[`WithoutRe
 
 ### Previewing a record
 
-If your team reads many orders in a row, you may keep them on the list. Pass :rust[`RecordClick::Preview` to `record_click`]:go[`schema.RecordClickPreview` to `RecordClick`]:php[`RecordClick::Preview` to `recordClick`] to open the view page in a modal:
+If your team reads many orders in a row, you may keep them on the list. Pass :rust[`RecordClick::Preview` to `record_click`]:go[`schema.RecordClickPreview` to `RecordClick`]:php[`RecordClick::Preview` to `recordClick`] to open the view page in a modal, under the [title of the record](../resources/labels-and-urls.md#name-individual-records):
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -160,6 +160,12 @@ Some details are only useful for one record at a time. You may put them under th
 A button at the start of each row opens the details, and Halogen only loads them then. In this example, a click on the row opens them too.
 
 To close one row when the user opens another, use :rust[`expand_single`]:go[`ExpandSingle`]:php[`expandSingle`].
+
+### In widgets and relation managers
+
+A [table widget](../widgets/dashboards.md#table-widgets) uses the address that you set here. Without one, its rows open the record's own page, even if a click previews or selects a record on the list.
+
+A [relation manager](../resources/managing-relationships.md) has a table of its own, so set the address on that table. Without one, clicking a row opens the form of its **Edit** button, or else of its **View** button. If the user has neither, a click does nothing.
 
 ## Showing records as cards
 
@@ -247,23 +253,25 @@ The ability covers the table, not the record's own pages. If the edit page offer
 
 ## Wording an empty table
 
-By default, an empty table reads "No products". On the resource's list, users who may open its create page also see a button for it.
+Before the first product, the resource's list reads "No products yet". Users who may add one see a **New product** button there. In any other table, such as one on a record's page, the words are "No products".
+
+A table without records shows no search, filters or **Display**. They come with the first record. If the list has [tabs](tabs-and-saved-views.md), saved views or a filter for deleted records, those stay, so users can look there.
 
 You may explain what belongs in the list using :rust[`empty_state_heading`, `empty_state_description` and `empty_state_icon`]:go[`EmptyStateHeading`, `EmptyStateDescription` and `EmptyStateIcon`]:php[`emptyStateHeading`, `emptyStateDescription` and `emptyStateIcon`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-1]{meta='title="src/admin/resources/products.rs" preview="An empty product list under its Name header, with a package icon, No products in the catalog and Products show here once an admin adds them."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-1]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a package icon, No products in the catalog and Products show here once an admin adds them."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/empty-state/admin/products.go#tables/layout/empty-state-1]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/empty-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
-When a search or a filter finds nothing, Halogen shows a different message and a button to clear them.
+When a search or a filter finds nothing, Halogen keeps the tools, and shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values) keeps its tools too, and reads "No products" until someone searches or changes a filter.
 
 ### Offering an action
 
 You may offer an action that fills the list using :rust[`empty_state_action`]:go[`EmptyStateAction`]:php[`emptyStateActions`]. The action must be one of the list page's header actions:
 
-::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-2]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a Sync supplier catalog button at the top of the page and another under No products."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-2]{meta='title="src/admin/resources/products.rs" preview="An empty product list with a Sync supplier catalog button at the top of the page and another under No products yet."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/empty-state/action/products.go#tables/layout/empty-state-2]{meta='title="admin/products.go"'}
 

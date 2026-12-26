@@ -78,7 +78,7 @@ it('reads the conditions of an update over the values that it leaves out', funct
 
     patchJson("/community/members/{$member->id}", ['subscribed' => true])->assertJsonValidationErrors('website');
     patchJson("/community/members/{$member->id}", ['subscribed' => true, 'website' => 'https://ada.example'])->assertRedirect();
-    patchJson("/community/members/{$member->id}", ['subscribed' => true])->assertRedirect();
+    patchJson("/community/members/{$member->id}?_section=1", ['subscribed' => true])->assertRedirect();
 });
 
 it('keeps a password that the user leaves blank, and shows it to no page', function () {

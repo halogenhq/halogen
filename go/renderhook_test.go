@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,7 +57,7 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 		For[storyUser]().NewRenderHook(schema.RenderHookHeadEnd, "forge-secret").Props(nil).VisibleFor(never),
 	)
 
-	guest, err := panel.engine.visibleHooks(context.Background(), false)
+	guest, err := panel.engine.visibleHooks(context.Background(), "login", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,15 +108,27 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 		AssertProp("renderHookProps", map[string]any{"1": map[string]any{"Resource": "stories", "RecordKey": 42}})
 }
 
-func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
-	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	panel.engine.resources = []*resource{{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), resolved: resolution{keyColumn: "id"}, labels: labelsOf("Story")}}
-
-	if page := panel.engine.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
-		t.Errorf("a story's page is %+v", page)
-	}
-	if page := panel.engine.hookPage("/admin/settings", "/admin"); page != (HookPage{}) {
-		t.Errorf("the settings page is %+v, where a schema page is no resource's", page)
+func TestAPagesPathNamesTheResourceOfItsHooks(t *testing.T) {
+	stories := &resource{labels: labelsOf("Story")}
+	remarks := &resource{labels: labelsOf("Remark"), nested: &nesting{parent: stories}}
+	photos := &resource{labels: Labels{Slug: "library/photos"}}
+	panel := &panel{resources: []*resource{stories, remarks, photos}}
+	for _, page := range []struct{ path, resource, at string }{
+		{"stories/42/edit", "stories", "stories"},
+		{"stories/42/remarks", "remarks", "stories/42/remarks"},
+		{"stories/a%2Fb/remarks/7", "remarks", "stories/a%2Fb/remarks"},
+		{"library/photos/create", "library/photos", "library/photos"},
+		{"settings", "", ""},
+		{"remarks", "", ""},
+	} {
+		place := panel.hookPlace(page.path)
+		if place.page != (HookPage{Resource: page.resource}) || place.path != page.at {
+			t.Errorf("the page at %s is %+v, not of %q at %q", page.path, place, page.resource, page.at)
+		}
+		paths, _ := panel.hookPaths(&renderHook{resources: []*resource{remarks}}, page.path)
+		if on := page.resource == "remarks"; slices.Contains(paths, place.path) != on {
+			t.Errorf("a hook of the remarks is on %v, for the page at %s", paths, page.path)
+		}
 	}
 }
 
@@ -132,7 +145,7 @@ func TestARenderHooksComputedPropsReadACatalogsLabelsInTheRequestsLocale(t *test
 	if got := string(panel.engine.renderHooks[1].item.Props); got != `{"download":"Download the :count products"}` {
 		t.Errorf("the props that the hook sets once are %s", got)
 	}
-	props, err := panel.engine.computeHookProps(auth.WithUser(catalog.In(t, "vi"), &storyUser{}), false, "", HookPage{})
+	props, err := panel.engine.computeHookProps(auth.WithUser(catalog.In(t, "vi"), &storyUser{}), false, hookPlace{})
 	if err != nil {
 		t.Fatal(err)
 	}

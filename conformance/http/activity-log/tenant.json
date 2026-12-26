@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A tag created for The Forge appears in its Activity page alone, even for an admin who runs both titles.",
+    "description": "A tag created for The Forge appears in its Activity page alone, even for an admin who runs both titles. The Anvil's page has the save of its own tag.",
     "persona": "admin",
     "steps": [
         {
@@ -37,7 +37,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Activity/Index",
-                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+                "props": { "records": { "data": [{ "event": "updated", "record": "RISC-V", "$etc": true }], "$etc": true }, "$etc": true }
             }
         }
     ]

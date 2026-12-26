@@ -3,14 +3,11 @@
 </script>
 
 <script lang="ts">
-    import { isLongChange } from '@halogenhq/core/activity';
-    import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
     import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
     import { Button } from '@/components/patterns/button';
-    import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
-    import ChangeValue from './change-value.svelte';
+    import ChangeDetail from './change-detail.svelte';
 
     // Each value is formatted as the record's View page formats the field. One that the model keeps secret reads
     // "changed".
@@ -26,16 +23,6 @@
     } = $props();
     const t = useTranslator();
 </script>
-
-{#snippet before(change: ActivityChange)}
-    <del class="min-w-0 text-muted-foreground decoration-muted-foreground/60">
-        <ChangeValue {change} value={change.old} />
-    </del>
-{/snippet}
-
-{#snippet after(change: ActivityChange)}
-    <ins class="min-w-0 no-underline"><ChangeValue {change} value={change.new} /></ins>
-{/snippet}
 
 {#if changes.length > 0}
     <dl class={cn('grid gap-2 text-sm', className)}>
@@ -57,29 +44,7 @@
                     {/if}
                 </dt>
                 <dd class="min-w-0">
-                    {#if change.masked}
-                        <span class="text-muted-foreground italic">{t('activity.changed')}</span>
-                    {:else if isLongChange(change)}
-                        <Collapsible>
-                            <CollapsibleTrigger>
-                                {#snippet render({ props })}
-                                    <Button variant="link" size="sm" {...props} class="h-auto p-0">
-                                        {t('activity.show_change')}
-                                    </Button>
-                                {/snippet}
-                            </CollapsibleTrigger>
-                            <CollapsibleContent class="mt-1 grid gap-1">
-                                {@render before(change)}
-                                {@render after(change)}
-                            </CollapsibleContent>
-                        </Collapsible>
-                    {:else}
-                        <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {@render before(change)}
-                            <ArrowRightIcon aria-hidden="true" class="size-3.5 text-muted-foreground rtl:rotate-180" />
-                            {@render after(change)}
-                        </span>
-                    {/if}
+                    <ChangeDetail {change} />
                 </dd>
             </div>
         {/each}

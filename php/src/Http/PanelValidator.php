@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\I18n\PanelTranslator;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Validator as LaravelValidator;
@@ -14,6 +15,7 @@ use Illuminate\Validation\Validator as LaravelValidator;
  *
  * @internal
  */
+#[Scoped]
 final readonly class PanelValidator
 {
     public function __construct(private Factory $factory) {}
@@ -28,7 +30,7 @@ final readonly class PanelValidator
     {
         $validator = $this->factory->make($data, $rules, $messages, $attributes);
         if ($validator instanceof LaravelValidator) {
-            $validator->setTranslator(new PanelTranslator($validator->getTranslator(), Catalog::current()));
+            $validator->setTranslator(new PanelTranslator($validator->getTranslator()));
         }
 
         return $validator;

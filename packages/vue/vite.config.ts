@@ -105,7 +105,7 @@ const groups = [
         test: modules(
             '/core/src/record-modal\\.ts$',
             '/vue/src/components/patterns/responsive-dialog/',
-            '/vue/src/components/ui/(alert-dialog|badge|dialog)/',
+            '/vue/src/components/ui/(alert-dialog|badge)/',
         ),
     },
     // What a resource's pages share: their header actions, a record's place in its list, the cells of a column or an

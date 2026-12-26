@@ -10,6 +10,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 
 // Drawn as a record action's confirmation: the focus starts on Cancel of a danger action, so that Enter never runs what
@@ -25,7 +26,7 @@ const initialFocus = () => document.getElementById(`${id}-${action.color === 'da
 </script>
 
 <template>
-    <AlertDialog v-model:open="open">
+    <AlertDialog v-model:open="open" :container="body">
         <AlertDialogContent
             :initial-focus="initialFocus"
             v-bind="action.modalDescription ? {} : { 'aria-describedby': `${id}-heading` }"

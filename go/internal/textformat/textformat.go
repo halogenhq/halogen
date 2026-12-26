@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -350,6 +351,16 @@ func (f *Formatter[Self]) Money(currency string) Self {
 	Number(f).Currency = new(code)
 
 	return f.self
+}
+
+// CurrencyOf returns what gives a record the code that currency does, or "" for
+// one that CheckCurrency refuses, which Intl.NumberFormat fails on.
+func CurrencyOf[M any](currency func(record *M) string) func(record any) string {
+	return func(record any) string {
+		code, _ := localize.CheckCurrency(currency(rows.As[M](record)))
+
+		return code
+	}
 }
 
 // Locale writes the number in the BCP 47 locale locale, such as vi-VN,

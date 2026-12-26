@@ -25,5 +25,5 @@
 </script>
 
 <SubNavigation items={subNavigation}>
-    <RelationManagerTable name={relation.name} owner={resource} {record} readOnly={false} />
+    <RelationManagerTable name={relation.name} owner={resource} {record} />
 </SubNavigation>

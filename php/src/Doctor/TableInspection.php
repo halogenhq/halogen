@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Doctor;
 
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Dialect;
+use Halogen\Eloquent\TableColumns;
 use Halogen\Form\Field;
 use Halogen\Form\RuleKind;
 use Halogen\Resource;
@@ -37,7 +39,7 @@ final readonly class TableInspection
     private ?string $owner;
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Model>|null  $tenants
      */
     public function __construct(private Resource $resource, ?string $tenants)
@@ -55,14 +57,13 @@ final readonly class TableInspection
         return array_map(fn (string $text): Finding => new Finding($text), [
             ...$this->unique(),
             ...$this->relations(),
-            ...$this->sorts(),
         ]);
     }
 
     /** @return list<string> What a table of many rows makes slow, which is advice, and no problem of the panel's. */
     public function growth(): array
     {
-        $advice = $this->large();
+        $advice = [...$this->sorts(), ...$this->large()];
 
         return $advice !== [] && $this->isLarge() ? $advice : [];
     }
@@ -149,15 +150,15 @@ final readonly class TableInspection
         ];
         $translated = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable));
         $after = $this->owner === null ? 'no index' : "no index on it after [{$this->owner}]";
-        $problems = [];
+        $advice = [];
         foreach ($sorted as $column) {
             // The list sorts a translated column by the value of one language, which no index of the whole column helps.
             if ($column instanceof ModelColumn && ! in_array($column->name(), $translated, true) && ! $this->leadsAnIndex([...array_filter([$this->owner]), $column->name()])) {
-                $problems[$column->name()] = "{$this->at($column->name())} sorts the list with {$after}, so each sort reads the whole table.";
+                $advice[$column->name()] = "{$this->at($column->name())} sorts the list with {$after}, so each sort reads the whole table.";
             }
         }
 
-        return array_values($problems);
+        return array_values($advice);
     }
 
     /** @param list<string> $columns */
@@ -175,8 +176,8 @@ final readonly class TableInspection
         $advice = [];
         $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => ! $column->isSortable || $column->name() !== $level->name || $column->ordering()->isDefault()));
         $order = $isPlain ? $this->defaultOrder($table->defaultSort) : null;
-        if ($order !== null && ! $this->leadsAnIndex(array_keys($order))) {
-            $index = implode(', ', array_map(fn (string $column, string $direction): string => $column.$direction, array_keys($order), $order));
+        if ($order !== null && ! OrderIndexes::of($this->model)->hold($this->owner, $order)) {
+            $index = implode(', ', array_filter([$this->owner, ...$order]));
             $advice[] = "[{$name}] holds {$rows} rows or more with no index in the list's default order, so each page sorts the rows it matches: index ({$index}).";
         }
         if ($table->searchMode === SearchMode::Contains) {
@@ -194,26 +195,37 @@ final readonly class TableInspection
     }
 
     /**
-     * The columns that the list opens in, with ` desc` after those that descend. Null for an order that no index holds.
+     * What the list opens in, as an index writes it. Null for an order that no index holds.
      *
      * @param  list<Sort>  $levels
-     * @return array<string, string>|null
+     * @return list<string>|null
      */
     private function defaultOrder(array $levels): ?array
     {
-        $order = $this->owner === null ? [] : [$this->owner => ''];
+        $engine = Dialect::engine($this->model->newQuery());
+        $order = [];
+        $direction = '';
         foreach ($levels as $level) {
             if (! $level->column instanceof ModelColumn) {
                 return null;
             }
-            $order[$level->column->name()] = $level->direction === SortDirection::Descending ? ' desc' : '';
+            $name = $level->column->name();
+            if (Dialect::placesNulls($this->model, $name, $level->direction)) {
+                if ($engine === 'mariadb') {
+                    return null;
+                }
+                $order["{$name} is null"] ??= "({$name} is null)";
+            }
+            $direction = $level->direction === SortDirection::Descending ? ' desc' : '';
+            $order[$name] ??= $name.($engine === 'sqlite' && TableColumns::isText($this->model, $name) ? ' collate nocase' : '').$direction;
         }
+        $key = $this->model->getKeyName();
 
-        return $order + [$this->model->getKeyName() => array_last($order) ?? ''];
+        return array_values($order + [$key => $key.$direction]);
     }
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Model>|null  $tenants
      */
     private static function ownerKey(Resource $resource, Model $model, ?string $tenants): ?string

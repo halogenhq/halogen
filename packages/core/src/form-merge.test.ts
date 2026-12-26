@@ -217,6 +217,50 @@ describe('keepLater', () => {
         });
     });
 
+    describe('of the passwords in items', () => {
+        const children = [
+            field('TextInput', { name: 'name' }),
+            field('TextInput', { name: 'password', type: 'password' } as Partial<FieldComponent>),
+        ];
+        const kept = (list: FormField, sent: unknown, latest: unknown, saved: unknown) =>
+            keepLater({
+                fields: [list],
+                mine: { list: sent } as never,
+                latest: { list: latest } as never,
+                saved: { list: saved } as never,
+                moves: [],
+            }).list;
+        const repeater = field('Repeater', { name: 'list', children } as Partial<FieldComponent>);
+
+        it("starts a record's over from blank, unless the user typed another", () => {
+            const saved = [{ id: 1, name: 'Ann', password: '' }];
+            const sent = [{ id: 1, name: 'Ann', password: 'secret' }];
+            expect(kept(repeater, sent, [{ ...sent[0], name: 'Anna' }], saved)).toEqual([
+                { ...saved[0], name: 'Anna' },
+            ]);
+            expect(kept(repeater, sent, [{ ...sent[0], password: 'other' }], saved)).toEqual([
+                { ...saved[0], password: 'other' },
+            ]);
+        });
+
+        it('takes the new key of an item in a JSON column that the save changed', () => {
+            const row = (name: string, key: string, password = '') => ({ name, password, _key: key });
+            const sent = [row('Anna', 'a', 'secret'), row('Bo', 'b')];
+            const latest = [row('Anna Lee', 'a', 'secret'), row('Bo', 'b')];
+            const saved = [row('Anna', 'a2'), row('Bo', 'b')];
+            expect(kept(repeater, sent, latest, saved)).toEqual([row('Anna Lee', 'a2'), row('Bo', 'b')]);
+
+            const builder = field('Builder', {
+                name: 'list',
+                blocks: [{ name: 'login', label: 'Login', children }],
+            } as Partial<FieldComponent>);
+            const blocks = (rows: object[]) => rows.map((data) => ({ type: 'login', data }));
+            expect(kept(builder, blocks(sent), blocks(latest), blocks(saved))).toEqual(
+                blocks([row('Anna Lee', 'a2'), row('Bo', 'b')]),
+            );
+        });
+    });
+
     it("replaces an upload's token in a rich text that the user goes on typing, in either format", () => {
         const fields = [field('RichEditor', { name: 'body' })];
         const html = (id: string, text: string) =>

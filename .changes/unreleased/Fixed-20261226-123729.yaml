@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, an AI app that sends a `selection` with an action on no record gets an error that says to leave it out.'
+time: 2026-12-26T12:37:29.000000+07:00

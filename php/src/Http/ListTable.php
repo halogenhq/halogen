@@ -48,8 +48,8 @@ final class ListTable
         public private(set) array $columns,
         public readonly array $filters,
         public readonly array $tabs,
-        public readonly array $searched,
-        public readonly ?array $searchLabels,
+        public private(set) array $searched,
+        public private(set) ?array $searchLabels,
         private readonly array $defaultSort,
         public private(set) array $groups = [],
         public private(set) ?Board $board = null,
@@ -200,6 +200,14 @@ final class ListTable
     {
         $table = clone $this;
         $table->columns = $columns;
+
+        return $table;
+    }
+
+    public function withoutSearch(): self
+    {
+        $table = $this->withColumns(array_map(fn (Column $column): Column => $column->withoutSearch(), $this->columns));
+        [$table->searched, $table->searchLabels] = [[], null];
 
         return $table;
     }

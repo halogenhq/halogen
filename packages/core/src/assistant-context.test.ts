@@ -5,10 +5,26 @@ import {
     offerContext,
     shareContext,
     sharedFormValues,
+    sharedPlace,
     subscribeToContextOffers,
     suggestEdits,
 } from './assistant-context';
 import type { FormField } from './components';
+
+describe("where a message finds a page's resource", () => {
+    it('is its slug, with the key of the parent that the page of a nested one names', () => {
+        expect(sharedPlace({ slug: 'posts', openToAi: true })).toEqual({ resource: 'posts' });
+        expect(sharedPlace({ slug: 'website/tags', openToAi: true })).toEqual({ resource: 'website/tags' });
+        expect(sharedPlace({ slug: 'meetups/a%2Fb/agenda-items', openToAi: true })).toEqual({
+            resource: 'agenda-items',
+            parent: 'a/b',
+        });
+    });
+
+    it("is nowhere for a resource that isn't open to the assistant", () => {
+        expect(sharedPlace({ slug: 'posts' })).toBeUndefined();
+    });
+});
 
 describe("a page's offers", () => {
     it('come and go with what the page shows, which the chips follow', () => {

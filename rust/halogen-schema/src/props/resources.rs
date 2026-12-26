@@ -509,6 +509,9 @@ pub struct ActivityIndexProps {
     /// Where each entry's row leads: its record's View page, or nowhere.
     #[serde(default)]
     pub record_urls: RecordUrls,
+    /// The drawings of the icons that the fields of the entries' changes name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
     /// The table's search, sort, filters and page.
     #[serde(default)]
     pub query: TableQuery,
@@ -636,12 +639,20 @@ pub struct RelationManagerTable {
     /// the records that they choose. A value that the form's rules refuse has none. None for a table
     /// without such a filter.
     pub filter_forms: Option<BTreeMap<String, FilterForm>>,
+    /// What the custom filters that the query sets keep, by filter name, as their `indicators`
+    /// say: none for a filter without them, whose chip shows its label. Absent when no filter has any.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
     /// The drawings of the icons that the records' cells and record actions name, from the closures of
     /// the columns and the actions.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub record_icon_nodes: IconNodes,
+    /// Where the table's `record_url` leads the rows. None for a table without one, whose rows open
+    /// the Edit action that they allow, else their View action, over the page, and lead nowhere without
+    /// either.
+    pub record_urls: Option<RecordUrls>,
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
     /// The version of each record that a toolbar action requiring versions may select.
@@ -1173,7 +1184,7 @@ mod tests {
             "unknown field `canEdit`, expected `relationManager:{relation}` or `widget:{name}`"
         );
         let mut renamed = page;
-        renamed["relationManager:posts"]["recordUrls"] = json!({});
+        renamed["relationManager:posts"]["recordUrl"] = json!({});
         assert!(serde_json::from_value::<ResourcesEditProps>(renamed).is_err());
     }
 

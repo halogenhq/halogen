@@ -612,7 +612,7 @@ async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) ->
 }
 
 #[laravel::test]
-async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_page(
+async fn the_meetups_manager_comes_with_the_page_and_writes_nothing_of_its_own_on_the_view_page(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -633,7 +633,11 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
         .has_count("relationManager:meetups.records.data", 1)
         .equals("relationManager:meetups.records.data.0.id", held.id)
         .equals("relationManager:meetups.resource.table.headerActions", json!([]))
-        .equals("relationManager:meetups.resource.table.recordActions", json!([]));
+        .equals(
+            "relationManager:meetups.resource.table.recordActions.0.name",
+            "cancel-meetup",
+        )
+        .missing("relationManager:meetups.resource.table.recordActions.1");
     let kind = show
         .prop("relationManager:meetups.resource.table.columns.0")
         .expect("the kind column");

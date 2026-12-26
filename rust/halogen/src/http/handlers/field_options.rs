@@ -6,14 +6,17 @@ use laravel::str::Str;
 use serde_json::{Map, Value};
 
 use super::resources::respond_with;
-use crate::form::options::{FieldOptions, OptionsQuery, icon_options};
+use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, icon_options, operation_of};
 use crate::form::{
-    Field, FormSpec, SelectModals, download_urls, file_details, file_urls, located, search_results, value_labels,
+    Field, FormSpec, SelectModals, download_urls, field_of_page, file_details, file_urls, located, search_results,
+    value_labels,
 };
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, option_labels};
+use crate::resource::{
+    PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, default_labels, option_labels, starting_values,
+};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -55,13 +58,11 @@ pub(crate) async fn options<U: PanelUser>(
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    let morph = resource
-        .schema()
-        .form_fields()
-        .into_iter()
-        .filter(|candidate| candidate.name() == field)
-        .find_map(Field::morph);
-    if let Some(morph) = morph {
+    let fields = resource.schema().form_fields();
+    let operation = query.operation();
+    let offers = |candidate: &&Field| candidate.loads_options() || candidate.related_value().is_some();
+    let asked = field_of_page(fields.iter().copied().filter(offers), field, operation);
+    if let Some(morph) = asked.and_then(Field::morph) {
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }
@@ -76,11 +77,8 @@ pub(crate) async fn options<U: PanelUser>(
         return offered(&**related, options).await;
     }
     let item = if field.contains('.') {
-        let fields = resource.schema().form_fields();
-        let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
-        if !item.loads_options() {
-            return Err(laravel::abort(404));
-        }
+        let (item, locked) = located(fields.iter().copied(), &access, field, operation, &Field::loads_options)
+            .ok_or_else(|| laravel::abort(404))?;
         if locked {
             return Err(laravel::abort(403));
         }
@@ -101,7 +99,7 @@ pub(crate) async fn options<U: PanelUser>(
     } else {
         None
     };
-    if resource.schema().relationships().iter().any(|(name, _)| *name == field) {
+    if let Some(options) = asked.and_then(Field::relationship) {
         // A read-only select shows its choice from the page's option labels and never searches.
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
@@ -110,23 +108,12 @@ pub(crate) async fn options<U: PanelUser>(
             return Err(laravel::abort(403));
         };
         panel.authorize_offered(user, related).await?;
-        let fields = resource.schema().form_fields();
-        let Some(options) = fields
-            .into_iter()
-            .filter(|candidate| candidate.name() == field)
-            .find_map(Field::relationship)
-        else {
-            return Ok(Json(FieldOptions::List(Vec::new())));
-        };
         return offered(related, options).await;
     }
     if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
-    let searched = item.or_else(|| {
-        let fields = resource.schema().form_fields();
-        fields.into_iter().find(|candidate| candidate.name() == field)
-    });
+    let searched = item.or(asked);
     let icons = searched.and_then(Field::icons);
     let found = match searched {
         Some(searched) if !query.values.is_empty() => value_labels(searched, query.values.clone()).await?,
@@ -153,8 +140,8 @@ pub(crate) async fn options<U: PanelUser>(
     {
         return Ok(Json(FieldOptions::Record(options)));
     }
-    match resource.reads().dependent_options(field, query.parent).await? {
-        Some(options) => Ok(Json(FieldOptions::List(options))),
+    match searched.and_then(Field::options_from) {
+        Some(options) => Ok(Json(FieldOptions::List(options.options(query.parent).await?))),
         None => Err(laravel::abort(404)),
     }
 }
@@ -168,11 +155,18 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Query(of): Query<OfType>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
-    let form = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
+    let (form, option_labels) = match create_form(&panel, &user, &slug, &field, &of).await? {
+        Some(form) => {
+            let (shown, access) = related.schema().create_option_form_for(&user, &form).await?;
+            let start = starting_values(form.fields(), Operation::Create, &access);
+            let labels = form_option_labels(Some(&panel), &user, &form, &start, Operation::Create).await?;
+            (shown, labels)
+        }
         None => {
             let access = related.schema().create_form_access(&user, Map::new()).await?;
-            related.schema().form_schema_for(&access)
+            let labels = default_labels(&panel, &user, related, &access).await?;
+            let labels = serde_json::from_value(Value::Object(labels))?;
+            (related.schema().form_schema_for(&access), labels)
         }
     };
     let schema = related.schema().declared();
@@ -184,6 +178,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         resource: schema.slug,
         icon_nodes: icon_nodes::of(&form),
         form,
+        option_labels,
         ..OptionForm::default()
     }))
 }
@@ -200,7 +195,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
     let write = Write::sent(WriteKind::Form, input, Precognition::current());
-    let saved = match create_form(&panel, &user, &slug, &field).await? {
+    let saved = match create_form(&panel, &user, &slug, &field, &of).await? {
         Some(form) => writes.store_with_form(&user, &form, write, &resources).await,
         None => writes.store(&user, write, &resources).await,
     };
@@ -295,21 +290,21 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     )
 }
 
-/// The type of a polymorphic relation's record select, as its modals' URLs send it.
+/// What the URLs of a select's modals send: the type of a polymorphic relation's record select, and the record that the
+/// form edits.
 #[laravel::query]
 pub(crate) struct OfType {
     parent: Option<String>,
+    record: Option<String>,
 }
 
 impl OfType {
-    pub(crate) fn of(kind: Option<&str>) -> Self {
-        Self {
-            parent: kind.map(str::to_owned),
-        }
+    fn kind(&self) -> &str {
+        self.parent.as_deref().unwrap_or_default()
     }
 
-    pub(crate) fn kind(&self) -> &str {
-        self.parent.as_deref().unwrap_or_default()
+    fn operation(&self) -> Operation {
+        operation_of(self.record.as_deref())
     }
 }
 
@@ -323,8 +318,8 @@ async fn option_form<'p, U: PanelUser>(
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.resource_at(user, slug).await?;
     let access = resource.schema().form_access(user).await?;
-    if let Some(options) = morph_type(&*resource, field, of) {
-        if !granted(access.type_modals(field, of.kind())) {
+    if let Some(options) = morph_type(&*resource, field, of.kind(), of.operation()) {
+        if !granted(access.type_modals(field, of.kind()).declared_by(&options)) {
             return Err(laravel::abort(403));
         }
         return options
@@ -333,26 +328,27 @@ async fn option_form<'p, U: PanelUser>(
             .map(|related| &**related)
             .ok_or_else(|| laravel::abort(403));
     }
-    if !granted(access.select_modals(field)) {
-        return Err(laravel::abort(403));
-    }
+    relationship(&*resource, field, of.operation())
+        .filter(|options| granted(access.select_modals(field).declared_by(options)))
+        .ok_or_else(|| laravel::abort(403))?;
     panel
         .related(Some(user), &*resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
 }
 
-/// The options of the type that `of` names, for the record select `field` of a polymorphic relation: `None` for
-/// any other field and for a type that the relation doesn't offer, which no modal of the field's opens.
-pub(crate) fn morph_type<U>(resource: &dyn Resource<U>, field: &str, of: &OfType) -> Option<RecordOptions> {
-    let kind = Value::String(of.kind().to_owned());
-    resource
-        .schema()
-        .form_fields()
-        .into_iter()
-        .filter(|candidate| candidate.name() == field)
-        .find_map(Field::morph)?
-        .of(Some(&kind))
+/// The options of the type `kind`, for the record select `field` of a polymorphic relation on `operation`'s page: `None`
+/// for any other field and for a type that the relation doesn't offer, which no modal of the field's opens.
+pub(crate) fn morph_type<U>(
+    resource: &dyn Resource<U>,
+    field: &str,
+    kind: &str,
+    operation: Operation,
+) -> Option<RecordOptions> {
+    let fields = resource.schema().form_fields().into_iter();
+    field_of_page(fields.filter(|candidate| candidate.morph().is_some()), field, operation)?
+        .morph()?
+        .of(Some(&Value::String(kind.to_owned())))
         .cloned()
 }
 
@@ -361,15 +357,25 @@ async fn create_form<U: PanelUser>(
     user: &U,
     slug: &str,
     field: &str,
+    of: &OfType,
 ) -> laravel::Result<Option<Arc<FormSpec>>> {
     let resource = panel.resource_at(user, slug).await?;
-    Ok(resource
-        .schema()
-        .form_fields()
-        .into_iter()
-        .filter(|candidate| candidate.name() == field)
-        .find_map(Field::relationship)
-        .and_then(RecordOptions::create_form))
+    Ok(relationship(&*resource, field, of.operation()).and_then(RecordOptions::create_form))
+}
+
+/// The records that the relationship field `field` on `operation`'s page offers.
+pub(crate) fn relationship<'a, U>(
+    resource: &'a dyn Resource<U>,
+    field: &str,
+    operation: Operation,
+) -> Option<&'a RecordOptions> {
+    let fields = resource.schema().form_fields().into_iter();
+    field_of_page(
+        fields.filter(|candidate| candidate.relationship().is_some()),
+        field,
+        operation,
+    )?
+    .relationship()
 }
 
 async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<String> {
@@ -390,14 +396,11 @@ async fn saved_option<U: PanelUser>(
 ) -> laravel::Result<SelectOption> {
     let resource = panel.resource_at(user, slug).await?;
     let keys = [saved.model_key];
-    let options = match morph_type(&*resource, field, of) {
+    let options = morph_type(&*resource, field, of.kind(), of.operation())
+        .or_else(|| relationship(&*resource, field, of.operation()).cloned());
+    let options = match options {
         Some(options) => related.reads().record_options_for(Some(user), &options, &keys).await?,
-        None => {
-            resource
-                .reads()
-                .relationship_options_for(Some(user), field, related, &keys)
-                .await?
-        }
+        None => Vec::new(),
     };
     let option = options.into_iter().next().flatten();
     let [key] = keys;

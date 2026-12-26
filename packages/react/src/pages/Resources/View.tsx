@@ -7,8 +7,9 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { formPageWidth } from '@halogenhq/core/page-cards';
+import { viewPageWidth } from '@halogenhq/core/page-cards';
 import { use, useState, type ReactNode } from 'react';
+import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { chunks, preload } from '@/components/form/form-chunks';
@@ -70,7 +71,6 @@ export default function View({
                         tabs={relationManagers}
                         resource={resource}
                         record={record}
-                        readOnly
                         content={content ? { label: t('actions.view'), children: content } : undefined}
                     />
                 </Suspense>
@@ -102,7 +102,12 @@ export default function View({
         <SubNavigation items={subNavigation}>
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
-            <div className={cn('flex flex-col gap-3 sm:gap-5', !resource.infolist && formWidth(resource.form))}>
+            <div
+                className={cn(
+                    'flex flex-col gap-3 sm:gap-5 [--form-width:none]',
+                    !resource.infolist && formWidth(resource.form),
+                )}
+            >
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -143,15 +148,7 @@ View.layout = (props: Props & SharedProps): PageLayout => {
             {
                 title: name,
                 maxContentWidth: resource.maxContentWidth,
-                formWidth: formPageWidth(resource.form, 'view', [
-                    resource.infolist,
-                    props.relationManagers,
-                    props.headerWidgets,
-                    props.footerWidgets,
-                    props.subNavigation,
-                    props.hasActivity,
-                    props.aiAccess,
-                ]),
+                formWidth: viewPageWidth(props),
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),
                     { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
@@ -168,7 +165,7 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                             choice="edit"
                             controls={
                                 discussion && (
-                                    <Suspense fallback={null}>
+                                    <Suspense fallback={<DiscussionPlaceholder />}>
                                         <DiscussionButton discussion={discussion} />
                                     </Suspense>
                                 )

@@ -9,10 +9,10 @@ use crate::form::OPTIONS_LIMIT;
 use crate::form::item_passwords::leave_item_passwords_out;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{
-    find_key, peek_links, record_links, related_options, tree_node, viewable_records,
+    find_key, peek_links, record_links, related_options, tree_node, viewable_links, viewable_records,
 };
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
-use crate::resource::engine::options::{can_choose, record_options, record_options_for};
+use crate::resource::engine::options::{can_choose, missing_keys, record_options, record_options_for};
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
     BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordAbility, RecordOptions, ResourceSchema as _,
@@ -20,7 +20,7 @@ use crate::resource::{
 };
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Operation};
-use crate::{PanelUser, Resource};
+use crate::{PanelUser, RecordLink, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
     // An entry may show a list of the form's, whose items' passwords no page receives.
@@ -243,21 +243,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         self.typed.existing_keys(keys)
     }
 
-    fn relationship_options_for<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        values: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
-        Box::pin(async move {
-            self.parts
-                .form
-                .relationship_options_for(user, field, related, values)
-                .await
-        })
-    }
-
     fn relationship_filter_options(&self, relation: &str) -> Option<RecordOptions> {
         self.table().relationship_options(relation, OPTIONS_LIMIT)
     }
@@ -273,14 +258,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
 
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
         self.table().relationship_column_options(column)
-    }
-
-    fn dependent_options<'a>(
-        &'a self,
-        field: &'a str,
-        parent: Value,
-    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
-        Box::pin(self.parts.form.dependent_options(field, parent))
     }
 
     fn related_options<'a>(
@@ -320,6 +297,13 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         record_options_for(self.engine(user), options, keys)
     }
 
+    fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(Vec::new()) });
+        }
+        missing_keys(self.engine(None), keys)
+    }
+
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
         if self.parts.model.is_none() {
             return Box::pin(async { Ok(false) });
@@ -331,9 +315,24 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.parts.model.is_none() {
             return Box::pin(async move { Ok(vec![None; keys.len()]) });
         }
+        record_links::<U>(self.engine(Some(user)), &self.parts.facts, keys)
+    }
+
+    fn viewable_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<RecordLink>>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async move { Ok(vec![None; keys.len()]) });
+        }
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
-            record_links::<U>(self.engine(Some(user)), declares_view, &self.parts.facts, keys).await
+            let model_label = self.parts.labels.model_label.text();
+            viewable_links::<U>(
+                self.engine(Some(user)),
+                declares_view,
+                &self.parts.facts,
+                model_label,
+                keys,
+            )
+            .await
         })
     }
 

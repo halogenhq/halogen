@@ -8,7 +8,7 @@ const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 const browserOnly = [
     'components/entries/(?:code-entry|rich-text/(?:answer|rich)-text)',
     'components/fields/(?:code-editor|markdown-editor/markdown-editor|rich-editor/rich-editor)',
-    'components/shell/(?:command-palette/command-palette|shortcut-sheet/shortcut-sheet)',
+    'components/shell/shortcut-sheet/shortcut-sheet',
     'components/toaster',
     'components/widgets/chart-drawing',
 ];

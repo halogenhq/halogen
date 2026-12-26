@@ -1,4 +1,4 @@
-import { isBuiltin, type DateRangePicker, type FieldComponent, type FileUpload } from '@halogenhq/core';
+import { isBuiltin, richTextLines, type DateRangePicker, type FieldComponent, type FileUpload } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { use } from 'react';
 import { LabelsInside } from '@/components/fields/field-label';
@@ -37,8 +37,9 @@ function LabelledPlaceholder({ label }: { label: string }) {
     );
 }
 
-// A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar, and a file
-// field's as its zone, with the row of a file that it holds. A locked one has neither.
+// A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar and its text, which
+// a locked rich editor shows alone. A file field's is as its zone, with the row of a file that it holds, and as a
+// control's while it is locked.
 export function FramedPlaceholder({
     component,
     value,
@@ -52,25 +53,48 @@ export function FramedPlaceholder({
 }) {
     const t = useTranslator();
     if (labelInside) return <LabelledPlaceholder label={component.label} />;
-    if (disabled || component.readOnly) return <ControlPlaceholder />;
+    const locked = disabled || !!component.readOnly;
     switch (component.component) {
         case 'RichEditor':
         case 'MarkdownEditor':
-        case 'CodeEditor':
+        case 'CodeEditor': {
+            const isText = component.component === 'RichEditor';
             return (
                 <Skeleton
                     role="status"
-                    className={cn('box-content rounded-lg', EDITOR_HEIGHTS[component.component])}
-                    style={{ minHeight: 'minHeight' in component ? (component.minHeight ?? undefined) : undefined }}
+                    className={cn(
+                        'box-content rounded-lg',
+                        isText && locked ? 'p-px' : EDITOR_HEIGHTS[component.component],
+                    )}
+                    style={{
+                        minHeight:
+                            'minHeight' in component && !(isText && locked)
+                                ? (component.minHeight ?? undefined)
+                                : undefined,
+                    }}
                 >
                     <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
+                    {isText && <TextPlaceholder value={value} />}
                 </Skeleton>
             );
+        }
         case 'FileUpload':
+            if (locked) return <ControlPlaceholder />;
             return <Skeleton aria-hidden="true" className={cn('rounded-lg', fileFieldHeight(component, value))} />;
         default:
             return <ControlPlaceholder />;
     }
+}
+
+// The room of a rich editor's text, in its type.
+function TextPlaceholder({ value }: { value: FormDataConvertible }) {
+    return (
+        <div aria-hidden="true" className="invisible rich-content px-2.5 py-2 max-md:text-base/relaxed">
+            {richTextLines(value).map(({ tag: Line, text }, index) => (
+                <Line key={index}>{text}</Line>
+            ))}
+        </div>
+    );
 }
 
 export function RangeFieldPlaceholder({ component }: { component: DateRangePicker }) {

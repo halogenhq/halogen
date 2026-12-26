@@ -22,6 +22,7 @@ use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
@@ -76,6 +77,9 @@ final class RecordList
 
     /** @var Map<Map<RecordActionState>>|null */
     private ?Map $actions = null;
+
+    /** @var Map<list<string>>|null */
+    private ?Map $bulk = null;
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -223,7 +227,7 @@ final class RecordList
             if ($input !== null) {
                 $values = array_intersect_key(app(PageForm::class)->shown($filter->shownFields(), $input), $asked);
                 $values = array_filter($values, fn (mixed $value): bool => $value !== null);
-                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values), new Map($values));
+                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values, Operation::Create), new Map($values));
             }
         }
 
@@ -364,7 +368,7 @@ final class RecordList
 
         if ($url === null && ! $this->resource->hasEditPage()) {
             // The browser would lead a row that the user may update to its edit page.
-            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record) : null);
+            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true) : null);
         }
 
         return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
@@ -375,17 +379,37 @@ final class RecordList
     }
 
     /**
+     * As `urls()` on a page that isn't the resource's, whose rows lead to the list that opens a simple resource's modal,
+     * and nowhere under a parent that they don't name.
+     *
+     * @return Map<string|null>|null
+     */
+    public function urlsOutsideTheList(): ?Map
+    {
+        return match (true) {
+            $this->table->declared->recordUrl !== null => $this->urls(),
+            $this->resource->parentResource() !== null => $this->each(fn (): ?string => null),
+            $this->resource->isSimple() => $this->each(fn (Model $record): ?string => match (true) {
+                $this->access->opens($this->resource, Page::Edit, $record) => app(PanelResources::class)->url($this->resource, 'edit', $record, isAbsolute: true),
+                $this->access->opens($this->resource, Page::View, $record) => app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true),
+                default => null,
+            }),
+            default => $this->urls(),
+        };
+    }
+
+    /**
      * The bulk actions that each record allows. One that allows none can't be selected.
      *
      * @return Map<list<string>>
      */
     public function bulkActions(): Map
     {
-        return new Map(array_filter($this->each(fn (Model $record): array => $this->states->bulk($this->resource, $this->toolbarActions, $record))->entries));
+        return $this->bulk ??= new Map(array_filter($this->each(fn (Model $record): array => $this->states->bulk($this->resource, $this->toolbarActions, $record))->entries));
     }
 
     /**
-     * What each record's version is, for a bulk action that refuses one that changed since.
+     * What each record's version is, where its cells write or it allows a bulk action that refuses one that changed since.
      *
      * @return Map<int|string>|null
      */
@@ -395,10 +419,13 @@ final class RecordList
             return null;
         }
 
-        return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
-            || ! $this->table->declared->isReadOnly && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
-            ? $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record))
-            : null;
+        $versions = fn (): Map => $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record));
+        if (! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))) {
+            return $versions();
+        }
+        $versioned = array_map(fn (BoundAction $action): string => $action->name, array_filter($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned()));
+
+        return $versioned === [] ? null : new Map(array_filter($versions()->entries, fn (string|int $key): bool => array_intersect($this->bulkActions()->entries[$key] ?? [], $versioned) !== [], ARRAY_FILTER_USE_KEY));
     }
 
     /**
@@ -526,7 +553,15 @@ final class RecordList
 
             return $this->linked($page);
         }
-        $page = (new NumberedPage($query, $this->ordered(...), $perPage, $this->asked->total, $this->table->declared->countLimit))->read(min($asked, self::MAX_PAGE));
+        $page = (new NumberedPage(
+            $query,
+            $this->ordered(...),
+            fn (Builder $query): ?Builder => ListRecords::sortedKeys($this->resource, $query, $this->table, $this->asked),
+            fn (Builder $query): Builder => ListRecords::loaded($this->resource, $query, $this->table, $this->asked),
+            $perPage,
+            $this->asked->total,
+            $this->table->declared->countLimit,
+        ))->read(min($asked, self::MAX_PAGE));
         $page->setPageName($this->pageName());
 
         return $this->linked($page);

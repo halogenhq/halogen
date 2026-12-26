@@ -13,7 +13,7 @@ related:
 
 To add a search box to your [table](index.md), call :rust[`searchable`]:go[`Searchable`]:php[`searchable`] on the columns you want to search. Here, your team can find an order by its number or its customer's name:
 
-::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search by Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/resource.go#tables/search/1]{meta='title="admin/orders.go"'}
 
@@ -79,7 +79,7 @@ If the table shows the related field, make its [relationship column](relationshi
 
 If one search box finds too much, you may give a column its own using :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]:
 
-::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search Phone box above two more, Search Email and Search Phone, over two customers’ emails and phones."'}
+::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search by Phone box above two more, Search by Email and Search by Phone, over two customers’ emails and phones."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/6]{meta='title="admin/customers.go"'}
 
@@ -169,7 +169,9 @@ Then, create the index in a migration. The `immutable_unaccent` function lets th
 
 ::include[../../php/examples/shop/docs/database/samples/2026_12_24_000003_index_customers_email_trigram.php#tables/search/9]{meta='title="database/migrations/2026_12_24_000003_index_customers_email_trigram.php"'}
 
-Create an index like this for each column you search. On other databases, this mode works like the default one.
+Create an index like this for each column you search. `ANALYZE` tells PostgreSQL what the index holds, and until it runs, the database may not use the index. On other databases, this mode works like the default one.
+
+The command palette and a [relationship select](../forms/relationship-select.md) use the same indexes when they search these columns.
 
 ### Full-text search [#fulltext]
 

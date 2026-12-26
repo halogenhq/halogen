@@ -19,7 +19,11 @@ it('keeps a new country in the order\'s history', function () {
     actingAs($staff = User::query()->where('role', Role::Staff)->firstOrFail());
     $order = Order::query()->firstOrFail();
 
-    $this->panel()->resource(OrderResource::class)->update($order, ['shipping_country' => 'Canada'])->assertRedirect();
+    $orders = $this->panel()->resource(OrderResource::class);
+    /** @var array<string, mixed> $input */
+    $input = $orders->edit($order)->prop('record');
+
+    $orders->update($order, [...$input, 'shipping_country' => 'Canada'])->assertSaved();
 
     $this->assertActivityLogged('updated', $order, by: $staff);
     expect(ActivityLogEntry::query()->latest('id')->firstOrFail()->changed('shipping_country'))->toBeTrue();

@@ -28,12 +28,14 @@ export function FieldValue({
     value,
     optionLabel,
     resourceUrl,
+    recordKey,
 }: {
     component: PresentedField;
     value: unknown;
     optionLabel?: OptionLabel;
     // Of the resource whose form holds the field, which previews an editor's custom blocks.
     resourceUrl?: string;
+    recordKey?: string;
 }) {
     const { name, label, hiddenLabel, inlineLabel } = component;
     const base = { name, label, hiddenLabel, inlineLabel };
@@ -119,7 +121,7 @@ export function FieldValue({
             const markdown = component.component === 'MarkdownEditor';
             const blocksUrl =
                 resourceUrl && 'customBlocks' in component && component.customBlocks?.length
-                    ? editorUrl(resourceUrl, name)
+                    ? editorUrl(resourceUrl, name, recordKey)
                     : undefined;
             return (
                 <BrowserSuspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>

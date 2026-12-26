@@ -22,7 +22,7 @@ use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
 use crate::panel::{AbilityList, Decider};
-use crate::render_hook::{self, HookPage};
+use crate::render_hook;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Width};
 use crate::{Admin, Panel, PanelId};
@@ -387,6 +387,6 @@ pub async fn show<P: CustomPage, I: PanelId>(
     };
     props.extend(header.badges.prop());
     props.extend(cluster.into_iter().flatten());
-    render_hook::enter(P::COMPONENT, HookPage::default());
+    render_hook::enter(P::COMPONENT);
     Ok(inertia::render(P::COMPONENT, props).without_ssr())
 }

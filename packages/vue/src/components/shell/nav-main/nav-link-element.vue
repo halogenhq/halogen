@@ -6,7 +6,7 @@ import { usePanel } from '@/lib/panel-context';
 import { useIsPanelUrl } from '@/lib/use-is-panel-url';
 import type { NavLink } from './use-nav-links';
 
-const { item } = defineProps<{ item: NavLink }>();
+const { item } = defineProps<{ item: Pick<NavLink, 'url' | 'newTab' | 'active'> }>();
 const panel = usePanel();
 const isPanelUrl = useIsPanelUrl();
 const current = computed(() => (item.active ? 'page' : undefined));

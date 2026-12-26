@@ -19,6 +19,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\LazyCollection;
+use Laravel\Octane\Events\RequestReceived;
+use Laravel\Octane\Events\RequestTerminated;
 use Tests\OctaneWorker;
 
 use function Pest\Laravel\actingAs;
@@ -84,8 +87,9 @@ it('asks a policy once for each answer of a page that only reads', function () {
     });
     get('/admin/forge/posts')->assertOk();
 
-    // The posts' policy asks the categories' and the staff's own by itself, and the panel's access is asked again in the tenant.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class)]);
+    // The posts' policy asks the categories' and the staff's own by itself, the failed jobs' and the batches' asks for the Operations
+    // plugin's, and the panel's access is asked again in the tenant.
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewOperations null', 'viewOperations null']);
 });
 
 it('finds nothing wrong with The Forge', function () {
@@ -94,36 +98,62 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
+        ->and(array_column((array) data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'health', 'backup', 'operations', 'media-library', 'tags'])
+        ->and(data_get($admin, 'plugins.0'))->toBe(['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
         ->and($admin)->not->toHaveKey('untranslated');
 });
 
-it('advises an index that the list lacks, which leaves the panel ready', function () {
-    Schema::table('posts', fn (Blueprint $table) => $table->dropIndex(['publication_id', 'title']));
+it('advises an index that a relation lacks, which leaves the panel ready', function () {
+    Schema::table('posts', fn (Blueprint $table) => $table->dropIndex(['user_id', 'published']));
 
-    expect(data_get(doctor(), 'panels.0.resources.0.findings'))->toBe(['[posts.title] sorts the list with no index on it after [publication_id], so each sort reads the whole table.']);
+    expect(data_get(doctor(), 'panels.0.resources.0.findings'))->toBe(["[posts.user_id] is a relation's key with no index, which its relation managers, filters, counts and cascades look up."]);
     get('/admin/ready')->assertNoContent();
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
 
+function fillTags(int $rows): void
+{
+    $forge = Publication::query()->where('slug', 'forge')->sole()->id;
+    LazyCollection::range(DB::table('post_tags')->count() + 1, $rows)->chunk(1_000)
+        ->each(fn (LazyCollection $names) => DB::table('post_tags')->insert(array_values($names->map(fn (int $at): array => ['publication_id' => $forge, 'name' => "bulk{$at}", 'handle' => "bulk{$at}"])->all())));
+}
+
+/** @return list<string> */
+function growthOfTags(): array
+{
+    $tags = array_find((array) data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
+
+    /** @var list<string> */
+    return data_get($tags, 'growth', []);
+}
+
 // The tags' list counts and searches its rows, so its table's growth is worth a note, which stops no release.
 it('stops no release over a table that grew', function () {
-    $forge = Publication::query()->where('slug', 'forge')->sole()->id;
-    $row = fn (string $name): array => ['publication_id' => $forge, 'name' => $name, 'handle' => $name];
-    LazyCollection::range(1, 99_999 - DB::table('post_tags')->count())->chunk(1_000)
-        ->each(fn (LazyCollection $names) => DB::table('post_tags')->insert(array_values($names->map(fn (int $at): array => $row("bulk{$at}"))->all())));
+    fillTags(99_999);
     expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0)->and(Artisan::output())->not->toContain('grows');
 
-    DB::table('post_tags')->insert($row('last'));
-    expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0);
-    $report = doctor();
-    $tags = array_find((array) data_get($report, 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
-    expect(data_get($report, 'problems'))->toBe(0)->and(data_get($tags, 'findings'))->toBe([])->and(data_get($tags, 'growth'))->toBe([
+    fillTags(100_000);
+    expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0)->and(growthOfTags())->toBe([
         "[post_tags] holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index (publication_id, id).",
         '[post_tags.name] is searched in 100,000 rows or more, each of which a search reads: choose a searchMode() that reads an index.',
         '[post_tags] holds 100,000 rows or more, which each page of the list counts: countLimit() bounds the count, and simplePaginate() and cursorPaginate() skip it.',
     ]);
+});
+
+it('advises an index for a sort once the table grew', function () {
+    Schema::table('post_tags', fn (Blueprint $table) => $table->dropUnique(['publication_id', 'name']));
+    expect(growthOfTags())->toBe([]);
+
+    fillTags(100_000);
+    expect(growthOfTags())->toContain('[post_tags.name] sorts the list with no index on it after [publication_id], so each sort reads the whole table.');
+})->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
+
+it('names a policy\'s method as its class spells it', function () {
+    Artisan::call('halogen:doctor');
+
+    $printed = Artisan::output();
+    expect($printed)->toContain('PostPolicy::viewAny')->and($printed)->not->toContain('PostPolicy::view_any');
 });
 
 it('counts no rows to tell that it is ready', function () {
@@ -178,6 +208,37 @@ it('serves two users from one worker, each what is theirs', function () {
         ->and($seen($page($writer)))->toBe($second);
 });
 
+it('releases the application of each request that a worker served', function (string $path) {
+    $worker = new OctaneWorker(app());
+    $admin = User::query()->where('role', Role::Admin)->firstOrFail();
+    $path = str_replace('{post}', (string) Post::query()->whereRelation('publication', 'slug', 'forge')->latest('id')->firstOrFail()->id, $path);
+    $serve = fn (): int => $worker->serve(Request::create($path), function () use ($admin): void {
+        Auth::setUser($admin);
+        Session::put(SecondFactorSession::passed('web', $admin));
+    })->getStatusCode();
+    expect($serve())->toBe(200)->and($serve())->toBe(200);
+
+    $applications = [];
+    Event::listen(function (RequestReceived $event) use (&$applications): void {
+        $applications[] = WeakReference::create($event->sandbox);
+    });
+    // Laravel's URL generator and the one of its routes hold each other, with the request and its application.
+    Event::listen(function (RequestTerminated $event): void {
+        $event->sandbox->make(UrlGenerator::class)->setRequest($event->request);
+    });
+    gc_collect_cycles();
+    gc_disable();
+    try {
+        array_map(fn () => $serve(), range(1, 4));
+        // Octane's managers hold the last one until the next request.
+        array_pop($applications);
+        expect(array_map(fn (WeakReference $application): bool => $application->get() === null, $applications))->toBe([true, true, true]);
+    } finally {
+        gc_enable();
+    }
+    // None checks a value, since Laravel's `ClosureValidationRule` and its validator hold each other, with the application.
+})->with(['/admin/forge/posts', '/admin/forge/posts/{post}/edit', '/admin/forge']);
+
 it("renders each user's rows on the server from one worker, and none of a guest's", function () {
     config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
     Http::fake(['127.0.0.1:13714/render' => fn (HttpRequest $request) => Http::response(['head' => [], 'body' => 'Rendered '.json_encode([data_get($request->data(), 'props.auth.user.name'), data_get($request->data(), 'props.records.total')])])]);
@@ -202,6 +263,8 @@ it('checks what the code declares under debug, whatever its user may see', funct
 });
 
 it('holds the panel of a logged-in editor during a deploy', function () {
+    // The file driver would take down the other parallel workers too.
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
     actAs(Role::Editor);
     artisan('down');
     try {

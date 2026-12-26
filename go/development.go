@@ -71,7 +71,7 @@ func (p *panel) developmentSummary(ctx context.Context) development.Summary {
 		summary.Plugins = append(summary.Plugins, development.Plugin{ID: plugin.ID, Name: plugin.Name, Version: plugin.Version})
 	}
 	for _, resource := range p.resources {
-		summary.Resources = append(summary.Resources, resource.development(ctx))
+		summary.Resources = append(summary.Resources, resource.development(ctx, p))
 	}
 
 	return summary
@@ -95,7 +95,7 @@ func (p *panel) describeResource(ctx context.Context, slug string) (development.
 	}
 	described := development.Description{
 		Panel:     p.id,
-		Resource:  resource.development(ctx),
+		Resource:  resource.development(ctx, p),
 		Widgets:   []development.Widget{},
 		Abilities: resource.componentAbilities(),
 	}
@@ -205,14 +205,14 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 // A key that the column can't hold is no user's, where PostgreSQL fails on it.
 func (p *panel) userOfKey(ctx context.Context, key string) (auth.Authenticatable, error) {
 	of, err := keyFieldType(p.users.Type())
-	if err != nil || len(parsedKeys(of, []string{key})) == 0 {
+	if err != nil || len(bind.ParsedKeys([]string{key}, of)) == 0 {
 		return nil, err
 	}
 
 	return p.users.Find(ctx, key)
 }
 
-func (r *resource) development(ctx context.Context) development.Resource {
+func (r *resource) development(ctx context.Context, p *panel) development.Resource {
 	summary := development.Resource{
 		Slug:             r.labels.Slug,
 		Model:            bind.TypeName(r.model.Type()),
@@ -228,7 +228,7 @@ func (r *resource) development(ctx context.Context) development.Resource {
 		tab := entry.manager.tab(ctx)
 		summary.RelationManagers = append(summary.RelationManagers, development.RelationManager{Name: entry.manager.name(), Label: tab.Label})
 	}
-	summary.AIAccess = developedAccess(r.resolved.exposures[bind.InterfaceAI])
+	summary.AIAccess = developedAccess(r.exposure(p, bind.InterfaceAI))
 	summary.APIAccess = developedAccess(r.resolved.exposures[bind.InterfaceAPI])
 
 	return summary

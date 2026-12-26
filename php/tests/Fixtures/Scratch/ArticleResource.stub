@@ -12,6 +12,7 @@ use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
 use Halogen\Table\IconColumn;
 use Halogen\Table\SelectFilter;
@@ -26,6 +27,8 @@ class ArticleResource extends Resource
     {
         return Form::make([
             Select::relationship($article->author->name)->required(),
+            Select::relationship($article->editor->name)->nullable(),
+            TextInput::make($article->form_id)->nullable(),
             TextInput::make($article->title)->required(),
             TextInput::make($article->slug)->required()->unique(),
             TextInput::make($article->subtitle)->nullable(),
@@ -49,6 +52,8 @@ class ArticleResource extends Resource
         return Table::make([
             TextColumn::make($article->id)->label('ID')->sortable(),
             TextColumn::relationship($article->author->name),
+            TextColumn::relationship($article->editor->name),
+            TextColumn::make($article->form_id)->sortable(),
             TextColumn::make($article->title)->searchable()->sortable(),
             TextColumn::make($article->slug)->searchable()->sortable(),
             TextColumn::make($article->subtitle)->searchable()->sortable(),
@@ -67,6 +72,7 @@ class ArticleResource extends Resource
             TextColumn::make($article->deleted_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             SelectFilter::relationship($article->author->name),
+            SelectFilter::relationship($article->editor->name),
             TernaryFilter::make($article->featured),
             SelectFilter::enum($article->desk),
         ]);
@@ -75,5 +81,10 @@ class ArticleResource extends Resource
     public function recordTitle(Columns $article): Column
     {
         return $article->title;
+    }
+
+    public function globalSearch(Columns $article): GlobalSearch
+    {
+        return GlobalSearch::make([$article->title]);
     }
 }

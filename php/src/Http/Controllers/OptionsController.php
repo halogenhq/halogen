@@ -49,11 +49,12 @@ final readonly class OptionsController
 
     public function field(Request $request, FormChoices $choices, FieldOptions $options, RecordForm $form, string $field): JsonResponse
     {
-        $offered = array_find($this->resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $field);
+        $operation = FormChoices::operation($this->resource, $request);
+        [$offered] = FormChoices::chain($this->resource->resolveForm()->fields, $field, $operation) ?: [null];
         if ($offered?->related instanceof OffersOptions) {
             return $this->offered($request, $form, $offered->related, $field);
         }
-        $choice = $choices->field($this->resource, $field);
+        $choice = $choices->field($this->resource, $field, $operation);
         // Related records are asked about by their own resource.
         if (! ($choice instanceof ChoosesRecords && $choice->relatedRecords(FieldOptions::parents($request)[0] ?? null) !== null)
             && FieldOptions::offers($choice) && ! $this->access->allows($this->resource, 'viewAny') && ! $this->access->allows($this->resource, 'create')) {
@@ -109,7 +110,7 @@ final readonly class OptionsController
         $this->access->authorize($this->resource, 'viewAny');
         $found = array_find($tables->of($this->resource)->filters, fn (Filter $one): bool => $one->name === $filter);
         abort_unless($found instanceof FormFilter && FormTree::chain($found->form()->fields, $field) !== [], 404);
-        $chain = FormTree::chain($found->shownFields(), $field);
+        $chain = FormChoices::chain($found->shownFields(), $field, Operation::Create);
         if ($chain === [] || array_any($chain, fn (Field $one): bool => ! $one->writesOn(Operation::Create))) {
             throw new AuthorizationException;
         }

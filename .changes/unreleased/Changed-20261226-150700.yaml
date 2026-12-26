@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A relative time, such as "3 days ago", becomes the day once it is more than 30 days away, such as "Nov 11", with the year when it isn''t this one. Two comments of the same day read "last month" and "2 months ago".'
+time: 2026-12-26T15:07:00.000000+07:00

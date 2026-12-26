@@ -36,6 +36,8 @@ pub(in crate::console) struct Resource<'a> {
     pub record_title_attribute: Option<&'a str>,
     /// Whether the list creates and edits the records in modals, with no create or edit page.
     pub simple: bool,
+    /// The module that exports the relation managers, such as `crate::admin::relation_managers`.
+    pub manager_module: &'a str,
     /// The relation managers of the model's relations, such as `PostsRelationManager`.
     pub managers: &'a [String],
 }
@@ -51,18 +53,31 @@ impl Resource<'_> {
         let mut body = Body::new(self.model, self.module, self.relations, &[], self.table);
         body.uses.add(self.policy_module, &policy);
 
-        let mut args = format!("model = {model}, policy = {policy}");
+        let mut args = vec![format!("model = {model}"), format!("policy = {policy}")];
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
-            args += &format!(", record_title_attribute = {model}::{title}");
+            args.push(format!("record_title_attribute = {model}::{title}"));
+            if self
+                .model
+                .fields
+                .iter()
+                .any(|f| f.name == title && f.kind == Kind::Text && !f.hidden)
+            {
+                args.push(format!("globally_searchable_attributes = [{model}::{title}]"));
+            }
         }
         if self.simple {
-            args += ", simple";
+            args.push("simple".to_owned());
         }
+        let args = if args.len() > 3 {
+            format!("\n    {}\n", args.join(",\n    "))
+        } else {
+            args.join(", ")
+        };
         let mut managers = String::new();
         if !self.managers.is_empty() {
             body.uses.add("halogen::relation_manager", "RelationManagers");
             for manager in self.managers {
-                body.uses.add("crate::admin::relation_managers", manager);
+                body.uses.add(self.manager_module, manager);
             }
             managers = format!("\n{}", relation_managers_method(project, self.managers));
         }
@@ -189,7 +204,8 @@ impl Body {
         }) {
             let name = &field.name;
             let column = format!("{model_name}::{name}");
-            let required = if field.nullable || field.has_default {
+            // A checkbox always sends its state.
+            let required = if field.nullable || field.has_default || field.kind == Kind::Boolean {
                 ""
             } else {
                 ".required()"
@@ -223,6 +239,9 @@ impl Body {
                 if let Some(length) = table.max_length(name).filter(|_| field.kind == Kind::Text) {
                     checks += &format!(".max_length({length})");
                 }
+                if field.kind == Kind::Boolean && table.is_checked(name) {
+                    checks += ".default(true)";
+                }
                 if table.is_unique(name) && matches!(field.kind, Kind::Text | Kind::Integer | Kind::Float) {
                     checks += ".unique()";
                 }
@@ -251,8 +270,8 @@ impl Body {
         }
     }
 
-    /// A select of the related model's records, which writes the key, and a filter through the
-    /// relation.
+    /// A select of the related model's records, which writes the key, and a column and a filter through
+    /// the relation.
     fn relationship(&mut self, model: &str, relation: &Relation, column: &str, required: &str) {
         let Relation {
             name,
@@ -266,6 +285,10 @@ impl Body {
         self.uses.add(FORM, "Select");
         self.fields.push(format!(
             "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
+        ));
+        self.uses.add(TABLE, "TextColumn");
+        self.columns.push(format!(
+            "TextColumn::relationship({model}::{name}, {related}::{title}).label(\"{label}\")"
         ));
         self.uses.add(TABLE, "SelectFilter");
         self.filters.push(format!(
@@ -329,7 +352,7 @@ impl Body {
                 uses.add(TABLE, "TernaryFilter");
                 if writable {
                     uses.add(FORM, "Checkbox");
-                    fields.push(format!("Checkbox::new({column})"));
+                    fields.push(format!("Checkbox::new({column}){required}"));
                 }
                 columns.push(format!("IconColumn::new({column}).boolean()"));
                 filters.push(format!("TernaryFilter::new({column})"));
@@ -587,6 +610,7 @@ mod tests {
             relations: &relations,
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &["PostsRelationManager".to_owned()],
         };
         let expected = r#"use halogen::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput};
@@ -596,7 +620,12 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 use crate::admin::relation_managers::PostsRelationManager;
 use crate::models::{Tag, TagPolicy, User};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
+#[halogen::resource(
+    model = Tag,
+    policy = TagPolicy,
+    record_title_attribute = Tag::name,
+    globally_searchable_attributes = [Tag::name]
+)]
 impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -613,6 +642,7 @@ impl halogen::ResourceHooks for TagResource {
         table
             .columns((
                 TextColumn::new(Tag::id).label("ID").sortable(),
+                TextColumn::relationship(Tag::user, User::name).label("User"),
                 TextColumn::new(Tag::name).sortable().searchable(),
                 TextColumn::new(Tag::description).sortable().searchable(),
                 IconColumn::new(Tag::featured).boolean(),
@@ -649,6 +679,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -693,6 +724,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -738,6 +770,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -766,7 +799,8 @@ impl halogen::ResourceHooks for TagResource {
     #[test]
     fn the_table_gives_lengths_unique_checks_and_textareas() {
         let model = Model::parse(
-            "struct Tag { id: i64, name: String, email: String, code: Option<String>, rank: i32, notes: String }",
+            "struct Tag { id: i64, name: String, email: String, code: Option<String>, rank: i32, notes: String, \
+             #[default] listed: bool, #[default] pinned: bool }",
             "Tag",
         )
         .unwrap();
@@ -779,6 +813,7 @@ impl halogen::ResourceHooks for TagResource {
                 ("notes".to_owned(), "text".to_owned()),
             ]),
             unique: ["email".to_owned(), "rank".to_owned(), "id".to_owned()].into(),
+            checked: ["listed".to_owned()].into(),
         };
         let resource = Resource {
             model: &model,
@@ -788,6 +823,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -797,6 +833,8 @@ impl halogen::ResourceHooks for TagResource {
             "TextInput::new(Tag::code),",
             "TextInput::new(Tag::rank).required().unique(),",
             "Textarea::new(Tag::notes).required(),",
+            "Checkbox::new(Tag::listed).default(true),",
+            "Checkbox::new(Tag::pinned),",
             "TextColumn::new(Tag::id).label(\"ID\").sortable(),",
         ] {
             assert!(code.contains(line), "{line} in {code}");
@@ -815,6 +853,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let expected = "use halogen::form::Form;
@@ -849,6 +888,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -947,11 +987,13 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: Some("code"),
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         assert!(
-            render(&resource)
-                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code)]")
+            render(&resource).contains(
+                "    record_title_attribute = Tag::code,\n    globally_searchable_attributes = [Tag::code]\n)]"
+            )
         );
         assert!(
             policy(

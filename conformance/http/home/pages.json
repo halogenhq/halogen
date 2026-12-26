@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The home of a panel of the host's own pages alone leaves the guide out, since its readers build nothing. The menu has the page that it shows.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/floor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [{ "items": [{ "label": "Stocktaking", "url": "/floor/stocktaking", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -1,4 +1,11 @@
-import { type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import {
+    fieldQuery,
+    fieldUrl,
+    type FieldProps,
+    type OptionLabels,
+    type Select,
+    type SelectOption,
+} from '@halogenhq/core';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
@@ -27,8 +34,7 @@ import { useLanguage, useTranslator } from '@/lib/i18n';
 // `optionsUrl` is the URL of the form's owner, such as a resource or an action, under which a relationship or dependent
 // select loads its options. `optionLabel` names the records that the value starts with, which the edit page preloads.
 // `parentValue` is the value that a dependent select's options depend on, or the list of those that its `optionsFrom`
-// names, and `parentLabel` the first of those fields' label. `recordKey` goes with the searches of a relationship select
-// that ignores the record being edited.
+// names, and `parentLabel` the first of those fields' label. `recordKey` names the record that the form edits.
 type Props = FieldProps<Select> & {
     // The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
     // path such as `sections.story.post_id`, which every item shares.
@@ -93,8 +99,8 @@ export function SelectField(props: Props) {
     const { optionsSource } = component;
     // A relationship select's records, and a search-results select's options, come from the server as the user types.
     const remote = !!relationship || !!component.searchResults;
-    const field = encodeURIComponent(props.path ?? name);
-    const url = `${props.optionsUrl}/fields/${field}/options`;
+    const ask = (asked: string, record?: string) => fieldUrl(props.optionsUrl, props.path ?? name, asked, record);
+    const url = ask('options', props.recordKey);
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
         props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
@@ -167,21 +173,18 @@ export function SelectField(props: Props) {
     const related: Related = {
         url,
         preload: !!relationship?.preload,
-        params: {
-            ...(relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {}),
-            ...(remote && optionsFrom && parents !== null ? { parent: parents } : {}),
-        },
+        params: remote && optionsFrom && parents !== null ? { parent: parents } : {},
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
-            url: `${props.optionsUrl}/fields/${field}/option-form`,
-            query: kind === null ? '' : `?${new URLSearchParams({ parent: kind }).toString()}`,
+            url: ask('option-form'),
+            query: fieldQuery({ record: props.recordKey, parent: kind ?? undefined }),
             create: !!modals?.createOptionForm && !disabled && !component.readOnly,
             edit: !!modals?.editOptionForm && !disabled && !component.readOnly,
             label: component.label,
             titleAttribute: relationship?.titleAttribute,
         },
         table: {
-            url: `${props.optionsUrl}/fields/${field}/table`,
+            url: ask('table', props.recordKey),
             show: !!modals?.tableSelect && !disabled && !component.readOnly,
             label: component.label,
         },

@@ -6,10 +6,13 @@ namespace Halogen\Http;
 
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Accounts\PasswordConfirmationRequired;
+use Halogen\Authorization\AbilityNames;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\I18n\Words;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
+use Halogen\Schema\Absent;
+use Halogen\Schema\ErrorDenial;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\PageError;
 use Halogen\Schema\Status;
@@ -35,7 +38,7 @@ final readonly class Failure
     // Any other refusal says something of the record that the page shows, which stays open under its toast.
     private const array KEPT = [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_LOCKED, Response::HTTP_TOO_MANY_REQUESTS];
 
-    public function __construct(private PanelDefinition $panel, private PasswordConfirmation $confirmation) {}
+    public function __construct(private PanelDefinition $panel, private PasswordConfirmation $confirmation, private AbilityNames $names) {}
 
     /** Answers a refusal of the request with its own status and page, where a save goes back to keep what the user typed. */
     public static function keepsStatus(Request $request): void
@@ -69,7 +72,7 @@ final readonly class Failure
         if ($exception instanceof PasswordConfirmationRequired) {
             $this->confirmation->keep($request, $exception->returnTo);
 
-            return $request->expectsJson() ? $response : redirect($this->confirmation->url(), Response::HTTP_SEE_OTHER);
+            return SessionUse::isFetch($request) ? $response : redirect($this->confirmation->url(), Response::HTTP_SEE_OTHER);
         }
         $isDenied = $exception instanceof AuthorizationException || $status === Response::HTTP_FORBIDDEN;
         if ($isDenied && ! $response->headers->has('X-CSRF-Error')) {
@@ -100,8 +103,11 @@ final readonly class Failure
             }
         }
 
-        $page = Inertia::render(PageComponent::Error->value, ['error' => new PageError($this->message($status, $exception), $status)])
-            ->toResponse($request);
+        $denial = $status === Response::HTTP_FORBIDDEN && config()->boolean('app.debug') ? $this->denial($exception) : null;
+        $page = Inertia::render(PageComponent::Error->value, [
+            'error' => new PageError($this->message($status, $exception), $status),
+            ...($denial === null ? [] : ['denial' => $denial]),
+        ])->toResponse($request);
         $page->setStatusCode($status);
         foreach (['X-CSRF-Error', 'Retry-After', 'Allow', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'] as $header) {
             if ($response->headers->has($header)) {
@@ -110,6 +116,19 @@ final readonly class Failure
         }
 
         return $page;
+    }
+
+    private function denial(Throwable $exception): ?ErrorDenial
+    {
+        $refusal = $exception instanceof ResourceRefusal ? $exception : $exception->getPrevious();
+        if (! $refusal instanceof ResourceRefusal) {
+            return null;
+        }
+
+        return new ErrorDenial(
+            $refusal->ability === 'viewAny' ? $refusal->resource->navigationLabel() : Absent::Property,
+            $this->names->policyMethod($refusal->ability, $refusal->resource->model()) ?? Absent::Property,
+        );
     }
 
     private function toast(int $status, Throwable $exception, ?string $retryAfter): void

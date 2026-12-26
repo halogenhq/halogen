@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
+import { hasError } from './field-text';
 import { itemPatches, resolveForm } from './form-patches';
 import {
     changeField,
@@ -19,7 +20,7 @@ import {
     type FormValues,
 } from './form-values';
 import type { Translator } from './i18n';
-import { isObject } from './json';
+import { isObject, sameJson } from './json';
 import { keepLast } from './keep-last';
 import type { Component, Notification } from './contract.gen';
 
@@ -97,16 +98,17 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
 
     const setValue = (name: string, value: FormDataConvertible) => {
         const whole = form.getSnapshot();
-        const { fields, values } = getSnapshot();
+        const { fields, values, errors } = getSnapshot();
         const field = whole.fields.find((candidate) => candidate.name === place.name);
-        const written =
-            field &&
-            place.put(field, whole.values, {
-                ...values,
-                ...derivedValues(fields, followers(fields, values), name, { ...values, [name]: value }),
-                [name]: value,
-            });
-        if (written !== undefined) changeField(form, field as FormField, written);
+        const derived = derivedValues(fields, followers(fields, values), name, { ...values, [name]: value });
+        const next: FormValues = { ...values, ...derived, [name]: value };
+        const written = field && place.put(field, whole.values, next);
+        if (written === undefined) return;
+        for (const other of fields) {
+            const isCorrected = hasError(errors, other.name) && !sameJson(values[other.name], next[other.name]);
+            if (isCorrected) nested.clearErrors(other.name, other);
+        }
+        changeField(form, field as FormField, written);
     };
 
     const isFieldLocked = (name: string) => {
@@ -120,6 +122,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         getField: fieldReader(getSnapshot),
         ...nestedForms(() => nested, tools),
         setValue,
+        clearErrors: (path, field) => form.clearErrors(pathOf(path), field),
         updateState: (name, wait) => form.updateState(pathOf(name), wait),
         flushState: (name) => form.flushState(pathOf(name)),
         moveItems: (name, from) => form.moveItems(pathOf(name), from),

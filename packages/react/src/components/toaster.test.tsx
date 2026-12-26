@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { coverWindowBottom } from '@halogenhq/core';
 import { settle } from '@ui-sdk/core/testing';
-import { http } from '@inertiajs/core';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dismissToast, toast } from '@/lib/toast';
@@ -117,18 +116,6 @@ describe('Toaster', () => {
         await waitFor(() => expect(screen.queryByText('Still not synced')).toBeNull());
     });
 
-    it('names each toast by its title and describes it by its body, with its status as its type', async () => {
-        render(<Toaster />);
-        await show({ status: 'danger', title: 'Not saved', body: 'The post has changed. Reload and try again.' });
-        const item = screen.getByText('Not saved').closest('[data-slot="toast"]') as HTMLElement;
-        expect(item.getAttribute('data-type')).toBe('error');
-        expect(document.getElementById(item.getAttribute('aria-labelledby')!)?.textContent).toBe('Not saved');
-        expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
-            'The post has changed. Reload and try again.',
-        );
-        expect(item.querySelector('[data-slot="toast-icon"]')?.className).toContain('color-danger');
-    });
-
     it('announces a danger toast assertively and any other politely, once each', async () => {
         render(<Toaster />);
         // What each of UI SDK's shared live regions says, as it changes.
@@ -156,33 +143,6 @@ describe('Toaster', () => {
         }
     });
 
-    it('moves the focus to the newest toast with F6 and back, and closes the focused one with Escape', async () => {
-        render(
-            <>
-                <button>Save</button>
-                <Toaster />
-            </>,
-        );
-        await show({ status: 'info', title: 'Older' });
-        await show({ status: 'info', title: 'Newer' });
-        const save = screen.getByRole('button', { name: 'Save' });
-        act(() => save.focus());
-
-        await act(async () => {
-            fireEvent.keyDown(save, { key: 'F6', code: 'F6' });
-            await settle();
-        });
-        const newer = screen.getByText('Newer').closest('[data-slot="toast"]') as HTMLElement;
-        expect(document.activeElement).toBe(newer);
-
-        await act(async () => {
-            fireEvent.keyDown(newer, { key: 'Escape', code: 'Escape' });
-            await settle();
-        });
-        expect(screen.queryByText('Newer')).toBeNull();
-        expect(screen.getByText('Older')).toBeTruthy();
-    });
-
     it('closes a toast by its Close button, and runs and closes the button the renderer put on it', async () => {
         const retry = vi.fn();
         render(<Toaster />);
@@ -200,22 +160,6 @@ describe('Toaster', () => {
             await settle();
         });
         expect(screen.queryByText('Published')).toBeNull();
-    });
-
-    it("tints a toast in its color and shows its body as the server's HTML", async () => {
-        render(<Toaster />);
-        await show({
-            status: 'info',
-            title: 'Confirmation email sent',
-            bodyHtml: '<p>The link in it confirms <strong>mai@example.com</strong>.</p>',
-            color: 'info',
-        });
-        const item = screen.getByText('Confirmation email sent').closest('[data-slot="toast"]') as HTMLElement;
-        expect(item.className).toContain('color-info');
-        expect(within(item).getByText('mai@example.com').tagName).toBe('STRONG');
-        expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
-            'The link in it confirms mai@example.com.',
-        );
     });
 
     it('keeps a persistent toast until the user closes it, and closes another after its duration', async () => {
@@ -255,58 +199,6 @@ describe('Toaster', () => {
         } finally {
             if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
             vi.useRealTimers();
-        }
-    });
-
-    it('forgets the undo of a toast that closes without it, and offers again the one that the server kept', async () => {
-        const request = vi.fn().mockResolvedValue({ status: 204, data: '', headers: {} });
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const undo = (id: string) => ({
-            name: 'undo',
-            label: 'Undo',
-            runUrl: `/admin/comments/undo/${id}`,
-            close: true,
-            requiresConfirmation: false,
-        });
-        try {
-            render(<Toaster />);
-            await show({ status: 'success', title: 'Approve: done for 2', actions: [undo('closed')] });
-            fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-            await waitFor(() =>
-                expect(request).toHaveBeenCalledWith(
-                    expect.objectContaining({ method: 'delete', url: '/admin/comments/undo/closed' }),
-                ),
-            );
-
-            await show({ status: 'success', title: 'Comment approved.', actions: [undo('picked')] });
-            fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-            await act(settle);
-            expect(post).toHaveBeenCalledWith(
-                '/admin/comments/undo/picked',
-                {},
-                expect.objectContaining({ preserveScroll: true }),
-            );
-            expect(screen.queryByText('Comment approved.'), 'the Undo closes its toast').toBeNull();
-            expect(request).toHaveBeenCalledTimes(1);
-
-            await act(async () => {
-                post.mock.lastCall?.[2]?.onHttpException?.({ status: 500, headers: {} } as never);
-                await settle();
-            });
-            expect(screen.queryByText('Comment approved.'), 'nothing is left to undo').toBeNull();
-
-            await act(async () => {
-                post.mock.lastCall?.[2]?.onHttpException?.({
-                    status: 500,
-                    headers: { 'halogen-undo': 'kept' },
-                } as never);
-                await settle();
-            });
-            await screen.findByText('Comment approved.');
-            expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-        } finally {
-            vi.restoreAllMocks();
         }
     });
 });

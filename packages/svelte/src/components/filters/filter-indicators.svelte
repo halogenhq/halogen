@@ -1,3 +1,10 @@
+<script module lang="ts">
+    import { lazyPart } from '@/lib/lazy';
+
+    // The filter behind a chip, which shows only on some visits.
+    const QuickFilter = lazyPart(() => import('@/components/filters/quick-filter.svelte'), 'QuickFilter');
+</script>
+
 <script lang="ts">
     import type { Filter, FilterForm, FilterIndicator, FilterValue } from '@halogenhq/core';
     import {
@@ -10,9 +17,9 @@
     } from '@halogenhq/core/filters';
     import { tick } from 'svelte';
     import AddFilterMenu from '@/components/filters/add-filter-menu.svelte';
-    import QuickFilter from '@/components/filters/quick-filter.svelte';
     import { Button } from '@/components/patterns/button';
     import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
+    import Suspense from '@/components/suspense.svelte';
     import { useTranslator } from '@/lib/i18n';
 
     // A chip opens its filter, which applies as it changes, and its button removes it. A custom filter's indicator that
@@ -126,25 +133,32 @@
             {#if isOnOff(chip.filter)}
                 {@render name()}
             {:else}
-                <QuickFilter
-                    filter={chip.filter}
-                    value={values[chip.filter.name]}
-                    labels={labels[chip.filter.name] ?? {}}
-                    form={forms?.[chip.filter.name]}
-                    {optionsUrl}
-                    label={chip.label}
-                    defaultOpen={chip.isAdded}
-                    onChange={(value) => change(chip.filter, value)}
-                    onOpenChange={(opens) =>
-                        opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })}
-                    onOpenChangeComplete={(opens) => !opens && close(chip.filter.name)}
-                >
-                    {#snippet trigger({ props })}
-                        <Button class="-ms-1.5 min-w-0 px-1.5 font-normal" variant="ghost" size="xs" {...props}>
+                <Suspense>
+                    <QuickFilter
+                        filter={chip.filter}
+                        value={values[chip.filter.name]}
+                        labels={labels[chip.filter.name] ?? {}}
+                        form={forms?.[chip.filter.name]}
+                        {optionsUrl}
+                        label={chip.label}
+                        defaultOpen={chip.isAdded}
+                        onChange={(value) => change(chip.filter, value)}
+                        onOpenChange={(opens) =>
+                            opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })}
+                        onOpenChangeComplete={(opens) => !opens && close(chip.filter.name)}
+                    >
+                        {#snippet trigger({ props })}
+                            <Button class="-ms-1.5 min-w-0 px-1.5 font-normal" variant="ghost" size="xs" {...props}>
+                                <span class="truncate">{chip.label}</span>
+                            </Button>
+                        {/snippet}
+                    </QuickFilter>
+                    {#snippet fallback()}
+                        <Button class="-ms-1.5 min-w-0 px-1.5 font-normal" variant="ghost" size="xs" disabled>
                             <span class="truncate">{chip.label}</span>
                         </Button>
                     {/snippet}
-                </QuickFilter>
+                </Suspense>
             {/if}
         {/snippet}
         {#if addable.length > 0}

@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::container::Registrar;
-use laravel::context::{self, Context};
 use laravel::event::Event;
 use serde_json::{Value, json};
 
+use super::runs::{self, logs_its_write};
 use super::store::{NewActivity, UserActivity, key_text};
-use super::{BATCH, PAGE_SAVED, restore};
+use super::{PAGE_SAVED, items, restore};
+use crate::PanelUser;
 use crate::events::{
     AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionChange, ActionRan, AiClientAuthorized,
     AiClientRevoked, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
@@ -20,6 +21,7 @@ use crate::events::{
     ResourceActionRan, SecondFactorChanged,
 };
 use crate::panel::{AnyPanel, RowsPlace};
+use crate::schema::BuiltinActionName;
 
 struct Log<U> {
     path: String,
@@ -29,7 +31,19 @@ struct Log<U> {
     without: BTreeSet<String>,
 }
 
-impl<U> Log<U> {
+impl<U: PanelUser> Log<U> {
+    // The changes of a write of a record of `resource` as an entry keeps them.
+    async fn changes(&self, resource: &str, changes: Vec<FieldChange>) -> laravel::Result<Vec<FieldChange>> {
+        if changes.is_empty() {
+            return Ok(changes);
+        }
+        let panel = crate::panel::current::<U>().await?;
+        match panel.resources.iter().find(|of| of.identity().slug() == resource) {
+            Some(resource) => items::logged(&panel, &**resource, changes).await,
+            None => Ok(changes),
+        }
+    }
+
     // Another panel may answer at the same path on another host.
     fn records(&self, panel: &str, resource: Option<&str>) -> bool {
         panel == self.path
@@ -38,7 +52,7 @@ impl<U> Log<U> {
     }
 }
 
-pub(crate) fn listen<U: 'static>(
+pub(crate) fn listen<U: PanelUser>(
     app: &mut Registrar,
     panel: &AnyPanel<U>,
     store: Arc<dyn UserActivity<U>>,
@@ -63,6 +77,10 @@ pub(crate) fn listen<U: 'static>(
                         if !log.records(&$e.panel, Some(&$e.resource)) {
                             return Ok(());
                         }
+                        let name: Option<String> = $name;
+                        let Some(name) = name else {
+                            return Ok(());
+                        };
                         let restored_from: Option<String> = $restored_from;
                         let activity = NewActivity {
                             user: $e.actor.clone(),
@@ -73,11 +91,11 @@ pub(crate) fn listen<U: 'static>(
                             record_title: $e.title.clone().filter(|title| !title.trim().is_empty()),
                             event: match restored_from {
                                 Some(_) => restore::EVENT.to_owned(),
-                                None => $name,
+                                None => name,
                             },
                             batch: $batch,
                             tenant: crate::tenancy::current_key(),
-                            changes: $changes,
+                            changes: log.changes(&$e.resource, $changes).await?,
                             restored_from,
                         };
                         log.store.record(activity).await
@@ -87,13 +105,13 @@ pub(crate) fn listen<U: 'static>(
         };
     }
     writes! {
-        RecordCreated => |event| "created".to_owned(), None, event.changes.clone(), None;
-        RecordUpdated => |event| "updated".to_owned(), None, event.changes.clone(),
-            restore::restoring(&event.resource, &event.key);
-        RecordDeleted => |event| "deleted".to_owned(), None, event.changes.clone(), None;
-        FilesNotDeleted => |event| "files_not_deleted".to_owned(), None, event.changes.clone(), None;
-        ActionRan => |event| event.action.clone(), None, ran(&event.changes, &event.action_changes), None;
-        BulkActionRan => |event| event.action.clone(), batch(), ran(&event.changes, &event.action_changes), None;
+        RecordCreated => |event| Some("created".to_owned()), None, event.changes.clone(), None;
+        RecordUpdated => |event| Some(runs::action().unwrap_or_else(|| "updated".to_owned())),
+            runs::action().and_then(|_| runs::batch()), event.changes.clone(), restore::restoring(&event.resource, &event.key);
+        RecordDeleted => |event| Some(runs::action().unwrap_or_else(deleted)), runs::batch(), event.changes.clone(), None;
+        FilesNotDeleted => |event| Some("files_not_deleted".to_owned()), None, event.changes.clone(), None;
+        ActionRan => |event| action(&event.action), None, ran(&event.changes, &event.action_changes), None;
+        BulkActionRan => |event| action(&event.action), runs::batch(), ran(&event.changes, &event.action_changes), None;
     }
 
     macro_rules! recordless {
@@ -278,6 +296,7 @@ fn ran(changes: &[FieldChange], reported: &[ActionChange]) -> Vec<FieldChange> {
         label: Some(change.label.clone()),
         old: change.old.clone(),
         new: change.new.clone(),
+        ..FieldChange::default()
     });
     changes.iter().cloned().chain(reported).collect()
 }
@@ -288,15 +307,19 @@ fn detail(field: &str, value: Value) -> FieldChange {
         field: field.to_owned(),
         old: Value::Null,
         new: value,
+        ..FieldChange::default()
     }
 }
 
-fn batch() -> Option<String> {
-    Context::current()?;
-    if let Some(batch) = context::get_hidden::<String>(BATCH) {
-        return Some(batch);
+// A bulk run's entries are the action's, whose name they group under.
+fn deleted() -> String {
+    match runs::batch() {
+        Some(_) => BuiltinActionName::Delete.as_str().to_owned(),
+        None => "deleted".to_owned(),
     }
-    let batch = laravel::str::ulid().to_string();
-    context::add_hidden(BATCH, batch.clone());
-    Some(batch)
+}
+
+// None for an action whose write is logged already.
+fn action(name: &str) -> Option<String> {
+    (!logs_its_write(name)).then(|| name.to_owned())
 }

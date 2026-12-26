@@ -11,7 +11,7 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 
 // Bundled, since Node imports JSON with `type: 'json'` alone and the build drops an import's attributes. The package
 // pins core's version, so the messages are the ones that its core has.
-const catalog = '@halogenhq/core/lang/en.json';
+const catalogs = ['@halogenhq/core/lang/en.json', '@halogenhq/core/lang/vi.json'];
 
 export default defineConfig({
     publicDir: false,
@@ -34,7 +34,8 @@ export default defineConfig({
         rolldownOptions: {
             external: (id) =>
                 id.startsWith('node:') ||
-                (id !== catalog && external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`))),
+                (!catalogs.includes(id) &&
+                    external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`))),
         },
     },
 });

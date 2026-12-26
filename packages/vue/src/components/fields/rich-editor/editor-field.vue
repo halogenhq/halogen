@@ -66,6 +66,7 @@ const {
     urls,
     trackUpload,
     resourceUrl,
+    recordKey,
     registered,
 } = defineProps<RichEditorProps & { registered: AnyExtension[] }>();
 const emit = defineEmits<ControlEmits>();
@@ -74,7 +75,7 @@ const auth = useAuth();
 const t = useTranslator();
 const live = useLiveFields();
 const locked = computed(() => disabled || !!component.readOnly);
-const serverUrl = computed(() => (resourceUrl ? editorUrl(resourceUrl, component.name) : ''));
+const serverUrl = computed(() => (resourceUrl ? editorUrl(resourceUrl, component.name, recordKey) : ''));
 const blockEdit = shallowRef<BlockEdit | null>(null);
 const picker = createFileInputController();
 const box = useTemplateRef('box');

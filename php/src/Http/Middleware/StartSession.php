@@ -24,7 +24,7 @@ final class StartSession extends Middleware
 
     public function __construct(SessionManager $manager, Factory $cache)
     {
-        parent::__construct($manager, fn (): Factory => $cache);
+        parent::__construct($manager, static fn (): Factory => $cache);
     }
 
     /**

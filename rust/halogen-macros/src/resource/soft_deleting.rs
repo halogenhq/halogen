@@ -65,14 +65,14 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
         soft_deletes_impl: quote! {
             impl ::halogen::SoftDeletes for #resource {
                 async fn restore(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                    let slug: &str = &(#labels).slug;
+                    let slug: &str = &::halogen::macro_support::bound_slug(&(#labels).slug);
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
                     let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: reported_title(&record)? };
                     ::halogen::macro_support::restore(deleting, ::halogen::macro_support::written_by(user), record).await
                 }
 
                 async fn force_delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                    let slug: &str = &(#labels).slug;
+                    let slug: &str = &::halogen::macro_support::bound_slug(&(#labels).slug);
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
                     let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: reported_title(&record)? };
                     let writer = ::halogen::macro_support::Writing::new(user, &[]);

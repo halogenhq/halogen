@@ -67,7 +67,7 @@ impl fmt::Debug for HttpCases {
 
 impl HttpCases {
     /// Reads every case under `directory`, `conformance/http`, and checks each one against the
-    /// format's `case.schema.json` there, with the `contract-checks` feature.
+    /// format's `case.schema.json` there.
     ///
     /// # Panics
     ///
@@ -78,7 +78,6 @@ impl HttpCases {
         let directory = directory.as_ref();
         let mut files = Vec::new();
         collect(directory, &mut files);
-        #[cfg(feature = "contract-checks")]
         let format = {
             let path = directory.join("case.schema.json");
             let schema: Value = fs::read_to_string(&path)
@@ -100,7 +99,6 @@ impl HttpCases {
                     .unwrap_or_else(|error| panic!("the case {} can't be read: {error}", path.display()));
                 let json: Value =
                     serde_json::from_str(&text).unwrap_or_else(|error| panic!("the case {name} isn't JSON: {error}"));
-                #[cfg(feature = "contract-checks")]
                 if let Some(error) = format.iter_errors(&json).next() {
                     panic!(
                         "the case {name} isn't what case.schema.json describes, at {}: {error}",
@@ -702,6 +700,8 @@ struct Expected {
     #[serde(skip_serializing_if = "Option::is_none")]
     json: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     stream: Option<Value>,
     #[serde(rename = "resetLink", skip_serializing_if = "Option::is_none")]
     reset_link: Option<Value>,
@@ -792,6 +792,11 @@ impl Expected {
                 }
                 Err(_) => problems.push(format!("the body isn't JSON: {}", response.text())),
             }
+        }
+        if let Some(body) = &self.body
+            && response.text() != *body
+        {
+            problems.push(format!("the body is {:?}, not {body:?}", response.text()));
         }
         if let Some(want) = &self.stream {
             match read_stream(&response.text()) {
@@ -943,6 +948,7 @@ fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, Value>)
     }
 }
 
+// Adapted from Filament's conformance tests, under the license in LICENSE-filament.
 pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}

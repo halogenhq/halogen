@@ -3835,6 +3835,10 @@ export type ActivityIndexProps = SharedProps & {
      */
     query: TableQuery;
     /**
+     * The drawings of the icons that the fields of the entries' changes name.
+     */
+    recordIconNodes?: IconNodes;
+    /**
      * Where each entry's row leads: its record's View page, or nowhere.
      */
     recordUrls: RecordUrls;
@@ -3879,45 +3883,7 @@ export type AiScope = 'read' | 'write' | 'delete' | 'actions';
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "AuthConfirmPasswordProps".
  */
-export type AuthConfirmPasswordProps = SharedProps & {
-    /**
-     * The page that the user returns to without confirming: the one the action ran from.
-     */
-    cancelUrl: string;
-    /**
-     * Whether the user has a password, which the page asks for without a second factor. With neither, the
-     * page offers to log in again, since a recent login then confirms it's them.
-     */
-    hasPassword: boolean;
-    /**
-     * Whether the user may answer with one of their recovery codes instead.
-     */
-    hasRecovery: boolean;
-    /**
-     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
-     * when the provider is a passkey.
-     */
-    passkeyOptions?: unknown;
-    /**
-     * The second factor that the page asks for, by its ID, when the user has one.
-     */
-    provider?: string | null;
-    /**
-     * The second factors that the user turned on, in the panel's order, which the page asks for
-     * instead of the password, and offers a choice between when there are several. None asks for the
-     * password.
-     */
-    providers: MultiFactorChallengeProvider[];
-    /**
-     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-     */
-    resendUrl?: string | null;
-    /**
-     * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
-     * second factor.
-     */
-    url: string;
-};
+export type AuthConfirmPasswordProps = SharedProps & PasswordConfirmation;
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
  *
@@ -4106,8 +4072,8 @@ export type AuthSetUpRequiredMultiFactorAuthenticationProps = SharedProps & {
     multiFactorAuthentication: MultiFactorAuthenticationState;
 };
 /**
- * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
- * sends the shared ones alone.
+ * The props of a dashboard's page, `Halogen/Dashboard`. The panel's home page without a dashboard sends no `dashboard`,
+ * and `guide` or `hiddenResources` where they apply.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "DashboardProps".
@@ -4149,6 +4115,17 @@ export type DashboardProps = SharedProps & {
         [k: string]: unknown;
     } | null;
     /**
+     * The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once
+     * it registers one, whoever reads the page, and on the page of a dashboard.
+     */
+    guide?: HomeGuide;
+    /**
+     * The resources that the menu leaves out because the user may not list their records, only while the application runs
+     * in its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page
+     * of a dashboard.
+     */
+    hiddenResources?: HiddenResource[];
+    /**
      * The labels of the records that the filters' relationship selects hold, by field.
      */
     optionLabels?: OptionLabels | null;
@@ -4177,6 +4154,11 @@ export type DashboardProps = SharedProps & {
  * via the `definition` "ErrorProps".
  */
 export type ErrorProps = SharedProps & {
+    /**
+     * What a refused page of a resource asked, for the developer: only on a `403`, and only while the application runs in
+     * its framework's debug mode. Absent everywhere else.
+     */
+    denial?: ErrorDenial;
     /**
      * The failure.
      */
@@ -5213,6 +5195,12 @@ export interface ActivityChange {
      */
     field: string;
     /**
+     * What the items of a list of related records hold their record's key under, by the list's path, as `slots.cues`. Two items with one key are the same item before and after the write. A related record that the write left as it was may hold its key alone. A list that a column holds has no entry here.
+     */
+    itemKeys?: {
+        [k: string]: string;
+    };
+    /**
      * The field's label, or the one that the action gave what it reported.
      */
     label: string;
@@ -5228,6 +5216,10 @@ export interface ActivityChange {
      * The value before the write, `null` for a create.
      */
     old: unknown;
+    /**
+     * The titles of the records that either value names, by the field or by the path of a select in a list's items. A record whose title the viewer may not see has none, so its key shows.
+     */
+    optionLabels?: OptionLabels;
     /**
      * Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.
      */
@@ -5257,8 +5249,8 @@ export interface ActivityEntry {
      */
     createdAt: string;
     /**
-     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire
-     * name, `page_saved`, or a security event's, such as `logged_in`.
+     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, `reorder` for a
+     * reordering, an action's wire name, `page_saved`, or a security event's, such as `logged_in`.
      */
     event: string;
     /**
@@ -5609,6 +5601,55 @@ export interface AppAuthenticationState {
     recoveryCodesRemaining: number;
 }
 /**
+ * How a user confirms it's them: with their password, or with their second factor when they turned one
+ * on. The confirm page has it among its props, and answers it alone to a request that expects JSON and
+ * isn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PasswordConfirmation".
+ */
+export interface PasswordConfirmation {
+    /**
+     * The page that the user returns to without confirming: the one the action ran from.
+     */
+    cancelUrl: string;
+    /**
+     * Whether the user has a password, which the page asks for without a second factor. With neither, the
+     * page offers to log in again, since a recent login then confirms it's them.
+     */
+    hasPassword: boolean;
+    /**
+     * Whether the user may answer with one of their recovery codes instead.
+     */
+    hasRecovery: boolean;
+    /**
+     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+     * when the provider is a passkey.
+     */
+    passkeyOptions?: unknown;
+    /**
+     * The second factor that the page asks for, by its ID, when the user has one.
+     */
+    provider?: string | null;
+    /**
+     * The second factors that the user turned on, in the panel's order, which the page asks for
+     * instead of the password, and offers a choice between when there are several. None asks for the
+     * password.
+     */
+    providers: MultiFactorChallengeProvider[];
+    /**
+     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does. It
+     * answers as `url` does, with a `202`.
+     */
+    resendUrl?: string | null;
+    /**
+     * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
+     * second factor. A wrong one's error names the field that it sent. A right one gets a `201` without a
+     * body when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.
+     */
+    url: string;
+}
+/**
  * A provider of a multi-factor challenge, as the page offers it.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -5811,6 +5852,51 @@ export interface CreatedAccessToken {
     token: AccessTokenItem;
 }
 /**
+ * The first steps in an empty panel, in the words of the backend's language.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "HomeGuide".
+ */
+export interface HomeGuide {
+    /**
+     * The file that holds the rule of who may use the panel, from the application's root.
+     */
+    accessFile: string;
+    /**
+     * The command that writes a home dashboard.
+     */
+    dashboardCommand: string;
+    /**
+     * The page of the docs that starts from an empty panel.
+     */
+    docsUrl: string;
+    /**
+     * Whether the application runs in its local environment. Absent anywhere else.
+     */
+    isLocal?: boolean;
+    /**
+     * The command that writes a resource.
+     */
+    resourceCommand: string;
+}
+/**
+ * A resource whose records the user may not list.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "HiddenResource".
+ */
+export interface HiddenResource {
+    /**
+     * Its label in the menu, such as `Products`.
+     */
+    label: string;
+    /**
+     * The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may
+     * have refused before it. Absent when the policy has no such method, which lets nobody in.
+     */
+    policyMethod?: string;
+}
+/**
  * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
  * the discussion answers, and the newest message, which a new message changes. In a panel that
  * broadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.
@@ -5957,6 +6043,23 @@ export interface DiscussionThread {
      * How many messages of the others came after the one that the request said the reader saw last.
      */
     unread: number;
+}
+/**
+ * What a refused page of a resource asked of the policy.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ErrorDenial".
+ */
+export interface ErrorDenial {
+    /**
+     * What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.
+     */
+    label?: string;
+    /**
+     * The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may
+     * have refused before it. Absent when the policy has no such method, which lets nobody in.
+     */
+    policyMethod?: string;
 }
 /**
  * Why a visit failed, as the error page tells it.
@@ -6130,6 +6233,13 @@ export interface RelationManagerTable {
         [k: string]: FilterForm;
     };
     /**
+     * What the custom filters that the query sets keep, by filter name, as their `indicators`
+     * say: none for a filter without them, whose chip shows its label. Absent when no filter has any.
+     */
+    filterIndicators?: {
+        [k: string]: FilterIndicator[];
+    };
+    /**
      * The groups of the page's records, in order, when the query groups them.
      */
     groups?: RecordGroup[];
@@ -6150,6 +6260,11 @@ export interface RelationManagerTable {
      * the columns and the actions.
      */
     recordIconNodes?: IconNodes;
+    /**
+     * Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open the
+     * Edit action that they allow, else their View action, over the page, and lead nowhere without either.
+     */
+    recordUrls?: RecordUrls;
     /**
      * The version of each record that a toolbar action requiring versions may select.
      */
@@ -6207,6 +6322,19 @@ export interface OauthServer {
      * Its URL, which the token is bound to (RFC 8707).
      */
     url: string;
+}
+/**
+ * Whether the user confirmed it's them within the panel's timeout, from
+ * `GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PasswordConfirmationStatus".
+ */
+export interface PasswordConfirmationStatus {
+    /**
+     * Whether an action that requires a confirmation runs without another.
+     */
+    confirmed: boolean;
 }
 /**
  * What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
@@ -7190,6 +7318,12 @@ export interface ResourceRecord {
      */
     $cells?: {
         [k: string]: CellState;
+    };
+    /**
+     * The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.
+     */
+    $currencies?: {
+        [k: string]: string;
     };
     /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
@@ -8451,6 +8585,10 @@ export type Radio = FieldBase & {
      */
     boolean?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the options are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -8468,6 +8606,12 @@ export type Radio = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * Whether the options are laid out in a row rather than stacked.
      */
@@ -8935,6 +9079,10 @@ export type CheckboxList = FieldBase & {
      */
     bulkToggleable?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the checkboxes are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -8952,6 +9100,12 @@ export type CheckboxList = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * The most options that may be checked. The renderer stops offering more once they are.
      */
@@ -11558,6 +11712,12 @@ export interface Action {
      */
     requiresConfirmation: boolean;
     /**
+     * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+     * timeout: the renderer asks for it before it sends the run, and a run without it leads to the
+     * confirm page.
+     */
+    requiresPasswordConfirmation?: boolean;
+    /**
      * Whether a run carries the version of the record as the page or the row showed it, which the
      * server compares with the record's current one before the action runs: a record action's in
      * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
@@ -12461,7 +12621,8 @@ export interface NumberFormat {
      */
     compact?: boolean;
     /**
-     * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
+     * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`. A currency of the record's
+     * own arrives in its cell's state, or for an entry in the record's `$currencies`, and wins.
      */
     currency?: string;
     /**
@@ -12997,8 +13158,9 @@ export interface EntryStates {
     /**
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
      * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
-     * entry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's
-     * `$locales`, `$maxValues` and `$peeks`.
+     * entry that has the record's own, under `$currencies` the currency of each amount that has the record's own,
+     * and under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,
+     * `$currencies` and `$peeks`.
      */
     values: {
         [k: string]: unknown;
@@ -13364,6 +13526,11 @@ export interface CellState {
      * The color of the cell's value.
      */
     color?: Color;
+    /**
+     * The ISO 4217 code of the currency of the record's own amount, as in `"JPY"`, which wins over
+     * the column's.
+     */
+    currency?: string;
     /**
      * The text shown, smaller, below the value.
      */
@@ -14287,7 +14454,7 @@ export interface OptionForm {
      */
     iconNodes?: IconNodes;
     /**
-     * The labels of the records that the edited record's relationship fields have chosen.
+     * The labels of the choices that the form starts with: the edited record's, or a create's defaults.
      */
     optionLabels: OptionLabels;
     /**
@@ -14488,6 +14655,11 @@ export interface Resource {
      * The label of the resource's link in the sidebar, such as "Blog Posts".
      */
     navigationLabel: string;
+    /**
+     * Whether the assistant may read the resource's records, so that its pages offer themselves to a
+     * message.
+     */
+    openToAi?: boolean;
     /**
      * What the records are called, such as "blog posts".
      */
@@ -15127,6 +15299,11 @@ export interface TableWidgetData {
      * the columns and the actions.
      */
     recordIconNodes?: IconNodes;
+    /**
+     * Where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View page: where the table's
+     * `record_url` says, to the list that opens a simple resource's modal, or nowhere for a nested resource's.
+     */
+    recordUrls?: RecordUrls;
     /**
      * The page of records that the widget's query asks for.
      */
@@ -16209,6 +16386,10 @@ export interface NavigationItem {
      */
     icon?: Icon;
     /**
+     * Whether the link is a cluster's, which opens the first of its members that the user may open.
+     */
+    isCluster?: boolean;
+    /**
      * The link's text.
      */
     label: string;
@@ -16323,6 +16504,12 @@ export interface Panel {
      */
     hasNavigationBadges?: boolean;
     /**
+     * What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
+     * `title` or a `navigation_label` of its own. Absent for a guest, and for a dashboard named by the catalog's
+     * `pages.dashboard.title`.
+     */
+    homeLabel?: string;
+    /**
      * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
      * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.
      */
@@ -16368,6 +16555,12 @@ export interface Panel {
      * Where the toasts show, the bottom end of the page unless set.
      */
     notificationsPosition?: NotificationsPosition;
+    /**
+     * Where a member confirms it's them, which the dialog over an action that requires it asks. The
+     * panel's own URL, since `path` may be the current tenant's. Left out on a page of a host that doesn't
+     * answer it, whose runs lead to the confirm page.
+     */
+    passwordConfirmationUrl?: string;
     /**
      * The URL path that the page's panel routes answer under, which the renderer builds the URLs of
      * the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel
@@ -16474,7 +16667,9 @@ export interface RenderHookComponent {
      */
     propsKey?: string;
     /**
-     * The slugs of the resources on whose pages it renders, or every page's when empty.
+     * The slugs of the resources on whose pages it renders, or every page's when empty. On the pages of a nested
+     * resource, its slug is its path under the parent record, such as `meetups/12/agenda-items`, as the page's
+     * `resource` gives it.
      */
     resources?: string[];
 }
@@ -16767,7 +16962,7 @@ export type UploadRequest = UploadTarget & {
     field: string;
 };
 /**
- * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
+ * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; the form of a relation manager, which is a `resource` by its path, with the related `record` that it edits; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadTarget".
@@ -16775,7 +16970,7 @@ export type UploadRequest = UploadTarget & {
 export type UploadTarget =
     | {
           /**
-           * The resource's slug.
+           * The resource's slug, or a relation manager's path under the panel, as `customers/12/relations/documents`.
            */
           resource: string;
           /**

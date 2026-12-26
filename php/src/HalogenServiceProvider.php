@@ -23,6 +23,7 @@ use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\McpCommand;
+use Halogen\Console\McpToolCommand;
 use Halogen\Console\OpenApiCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PluginMakeCommand;
@@ -79,11 +80,11 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(OAuthLimits::OF_TOKENS, OAuthLimits::ofTokens(...));
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
-        Event::listen(Login::class, RecentLogin::class);
-        Event::listen(ContextHydrated::class, [CarriedPanel::class, 'handle']);
-        Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
-        Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
-        Event::listen(SecurityLog::EVENTS, [SecurityLog::class, 'handle']);
+        $this->listen(Login::class, RecentLogin::class);
+        $this->listen(ContextHydrated::class, CarriedPanel::class);
+        $this->listen(WriteAnnouncer::EVENTS, WriteAnnouncer::class);
+        $this->listen(LogSecurityEvents::EVENTS, LogSecurityEvents::class);
+        $this->listen(SecurityLog::EVENTS, SecurityLog::class);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
@@ -101,12 +102,23 @@ final class HalogenServiceProvider extends ServiceProvider
         }
     }
 
+    /**
+     * The dispatcher makes a listener from the application that booted, which under Octane isn't the request's.
+     *
+     * @param  class-string|list<class-string>  $events
+     * @param  class-string  $listener
+     */
+    private function listen(string|array $events, string $listener): void
+    {
+        Event::listen($events, fn (object $event): mixed => app()->call("{$listener}@handle", ['event' => $event]));
+    }
+
     // An application in production has neither the command nor the server.
     private function serveDevelopment(): void
     {
         if (class_exists(Mcp::class) && DevServer::isOpen()) {
             Mcp::local(DevServer::HANDLE, DevServer::class);
-            $this->commands([McpCommand::class]);
+            $this->commands([McpCommand::class, McpToolCommand::class]);
         }
     }
 

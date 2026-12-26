@@ -2,18 +2,30 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
 use Halogen\Icons\IconDrawings;
+use Halogen\Schema\Operation;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\Move;
+use Halogen\Tests\Fixtures\Newsroom\MoveInput;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Room;
 use Halogen\Tests\Fixtures\Newsroom\Series;
+use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -63,7 +75,7 @@ function newsrooms(string $role = 'editor'): array
 /** @param array<string, mixed> $values */
 function saves(Series $series, array $values): Series
 {
-    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(302)->assertSessionHasNoErrors();
+    patchJson("/newsroom/forge/series/{$series->id}", ['title' => $series->title, ...$values])->assertStatus(302)->assertSessionHasNoErrors();
 
     return $series->refresh();
 }
@@ -75,7 +87,7 @@ function saves(Series $series, array $values): Series
 function refuses(Series $series, array $values, array $fields): void
 {
     $before = [$series->refresh()->getRawOriginal(), $series->tags()->allRelatedIds()->all()];
-    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(422)->assertOnlyJsonValidationErrors($fields);
+    patchJson("/newsroom/forge/series/{$series->id}", ['title' => $series->title, ...$values])->assertStatus(422)->assertOnlyJsonValidationErrors($fields);
     expect([$series->refresh()->getRawOriginal(), $series->tags()->allRelatedIds()->all()])->toBe($before);
 }
 
@@ -182,6 +194,73 @@ it('narrows the options and the writes by the query of the select, and never pas
     expect(saves($forge->series, ['issue_id' => $reopened->id])->issue_id)->toBe($reopened->id);
 });
 
+it('answers for the field of the page that asks, of two on one column', function () {
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function form(Columns $series): Form
+        {
+            return Form::make([
+                Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Next'))->tableSelect()->hiddenOn(Operation::Edit),
+                Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Last'))->tableSelect()->hiddenOn(Operation::Create),
+                Select::make($series->city)->nullable()->options(['hanoi' => 'Hanoi'])->hiddenOn(Operation::Edit),
+                Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => self::CITIES)->hiddenOn(Operation::Create),
+            ]);
+        }
+    });
+    [$forge] = newsrooms();
+    [$next, $last] = array_map(fn (string $title): Issue => Issue::query()->create(['publication_id' => $forge->publication->id, 'title' => $title]), ['Next', 'Last']);
+    $fields = '/newsroom/forge/series/fields';
+    $record = "record={$forge->series->id}";
+
+    expect(offeredBy("{$fields}/issue_id/options"))->toBe(asKeys([$next]))
+        ->and(offeredBy("{$fields}/issue_id/options?{$record}"))->toBe(asKeys([$last]));
+    getJson("{$fields}/issue_id/table")->assertJsonPath('options.*.value', asKeys([$next]));
+    getJson("{$fields}/issue_id/table?{$record}")->assertJsonPath('options.*.value', asKeys([$last]));
+    // The create page's field has no options, so the other answers for both pages.
+    expect(offeredBy("{$fields}/city/options"))->toBe(['hanoi', 'hue', 'oslo'])
+        ->and(offeredBy("{$fields}/city/options?{$record}"))->toBe(['hanoi', 'hue', 'oslo']);
+});
+
+it("searches the select that an action's modal shows, of two on one column", function () {
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextColumn::make($article->title)])->recordActions([Move::using(function (Definition $action): Definition {
+                $searches = fn (Select $number, string $label): Select => $number->searchResultsUsing(fn (string $search): array => [7 => $label])->optionLabelsUsing(fn (array $numbers): array => [7 => $label]);
+
+                return $action->schema(MoveInput::class, fn (Columns $input): array => [
+                    $searches(Select::make($input->number), 'Hidden')->hiddenOn(Operation::Create),
+                    $searches(Select::make($input->number), 'Shown')->hiddenOn(Operation::Edit),
+                ]);
+            })]);
+        }
+    });
+    [$forge] = newsrooms();
+
+    getJson("/newsroom/forge/articles/{$forge->article->id}/actions/move/fields/number/options")->assertOk()->assertExactJson([['value' => '7', 'label' => 'Shown']]);
+});
+
+it("labels what a page starts with by the page's own field, of two on one column", function () {
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function form(Columns $series): Form
+        {
+            $beat = fn (string $label): Select => Select::make($series->beat)->nullable()->searchResultsUsing(fn (string $search): array => ['local' => $label])->optionLabelsUsing(fn (array $beats): array => ['local' => $label]);
+
+            return Form::make([
+                $beat('Local, in print')->hiddenOn(Operation::Create),
+                $beat('Local, in draft')->default('local')->hiddenOn(Operation::Edit),
+            ]);
+        }
+    });
+    [$forge] = newsrooms();
+    $forge->series->forceFill(['beat' => 'local'])->save();
+
+    expect(data_get(seriesPage($forge->series), 'optionLabels'))->toBe(['beat' => 'Local, in print'])
+        ->and(data_get(wire(propsOf(get('/newsroom/forge/series/create'), 'ResourcesCreateProps')), 'optionLabels'))->toBe(['beat' => 'Local, in draft']);
+});
+
 it('links what the page sends, with the values of the join table, and tells of the change', function () {
     Event::fake([RecordUpdated::class, RecordCreated::class]);
     [$forge, , $editor] = newsrooms();
@@ -203,7 +282,7 @@ it('links what the page sends, with the values of the join table, and tells of t
         ->and(data_get($page, 'record.version'))->not->toBe($version);
 
     // A save that changes the links alone moved the version.
-    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['tags' => [], 'version' => $version], ['X-Inertia' => 'true'])
+    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['title' => $series->title, 'tags' => [], 'version' => $version], ['X-Inertia' => 'true'])
         ->assertStatus(303)->assertSessionHas('inertia.flash_data.conflict.theirs.tags', asKeys([$forge->tag, $tag]));
     expect($series->tags()->count())->toBe(2);
 

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -35,7 +36,8 @@ import (
 // its policy authorizes each read and write, and its scope, tenant and
 // QueryFunc included, narrows the records, so a manager reaches no record
 // that the related resource doesn't. The owner's edit page needs its own
-// policy's Update, and its View page its View, whose managers only read.
+// policy's Update, and its View page its View, whose managers leave out
+// the built-in actions that write unless WithoutReadOnly keeps them.
 //
 // Go infers O and R from the relation's field, so a manager names its users
 // alone:
@@ -68,9 +70,11 @@ type relationManager struct {
 	// The nested resource that NewResourceRelationManager lists, nil for a manager of a relation.
 	nested *resource
 	// The record's page that HiddenOn leaves it off, once hides is set.
-	hidden   ownerPage
-	hides    bool
-	problems []error
+	hidden ownerPage
+	hides  bool
+	// Whether the owner's View page has the manager's built-in writes too.
+	withoutReadOnly bool
+	problems        []error
 
 	// What the panel resolves, once for each resource of R it binds to.
 	booted   bool
@@ -150,6 +154,17 @@ func (m *RelationManager[O, R, U]) Icon(icon schema.Icon) *RelationManager[O, R,
 // shows it.
 func (m *RelationManager[O, R, U]) Eager() *RelationManager[O, R, U] {
 	m.engine.eager = true
+
+	return m
+}
+
+// WithoutReadOnly gives the owner's View page every action of the manager, as
+// its Edit page has them. Without it, that page leaves out the built-in
+// actions that write, such as Create, Edit, Delete and Attach, and Import. The
+// application's own actions, View and Export show there either way, and each
+// asks for its own ability.
+func (m *RelationManager[O, R, U]) WithoutReadOnly() *RelationManager[O, R, U] {
+	m.engine.withoutReadOnly = true
 
 	return m
 }
@@ -836,13 +851,16 @@ func (m *relationManager) joinSchema(ctx context.Context) ([]schema.Component, e
 	return access.Form(form).Components, nil
 }
 
+// The export and the import that the toolbar doesn't show.
 func (m *relationManager) defaultTransfers() []action.Item {
 	var items []action.Item
-	if m.declared.exporter != nil {
-		items = append(items, builtinItem(bind.BuiltinExport))
-	}
-	if m.declared.importer != nil {
-		items = append(items, builtinItem(bind.BuiltinImport))
+	toolbar := m.placedActions(placeToolbar)
+	for _, builtin := range []bind.Builtin{bind.BuiltinExport, bind.BuiltinImport} {
+		if builtin == bind.BuiltinExport && m.declared.exporter == nil || builtin == bind.BuiltinImport && m.declared.importer == nil ||
+			slices.ContainsFunc(toolbar, func(action *bind.Action) bool { return action.Builtin == builtin }) {
+			continue
+		}
+		items = append(items, builtinItem(builtin))
 	}
 
 	return items
@@ -879,16 +897,18 @@ func (m *relationManager) transferDisks() [][2]string {
 
 // The checks that depend on the relation read the actions bound over R.
 func (m *relationManager) rowActions() []*bind.Action {
+	return append(m.placedActions(placeRecord), m.placedActions(placeToolbar)...)
+}
+
+func (m *relationManager) placedActions(place actionPlace) []*bind.Action {
+	if !m.declared.actions.set[place] {
+		return nil
+	}
 	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	var actions []*bind.Action
-	for _, place := range []actionPlace{placeRecord, placeToolbar} {
-		if !m.declared.actions.set[place] {
-			continue
-		}
-		for _, item := range m.declared.actions.declared[place] {
-			if bound, err := item.BindAction(target); err == nil {
-				actions = append(actions, bind.Actions([]bind.ActionItem{bound})...)
-			}
+	for _, item := range m.declared.actions.declared[place] {
+		if bound, err := item.BindAction(target); err == nil {
+			actions = append(actions, bind.Actions([]bind.ActionItem{bound})...)
 		}
 	}
 
@@ -973,7 +993,7 @@ func (m *relationManager) boot(related *resource) error {
 	}
 	inner.managed = true
 	// It resolves its own declaration, under the related resource's tenant through its parent.
-	inner.resolved = resolution{parentKeys: related.resolved.parentKeys}
+	inner.resolved = resolution{self: related, parentKeys: related.resolved.parentKeys}
 	if err := inner.boot(); err != nil {
 		return err
 	}
@@ -1010,7 +1030,12 @@ func (m *relationManager) bind(related *resource, owner any) (*resource, error) 
 		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.name(), related.Labels().Slug)
 	}
 	if m.nested != nil {
-		return inner.boundUnder(owner)
+		bound, err := inner.boundUnder(owner)
+		if err != nil {
+			return nil, err
+		}
+		bound.withoutTrashedFilter()
+		return bound, nil
 	}
 	bound := *inner
 	bound.relation = m.binding(owner)
@@ -1220,7 +1245,7 @@ func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows 
 func (r *resource) linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error) {
 	records := r.relation.pickers[action.Schema.Name]
 
-	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Search: search})
+	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Trigrams: cmp.Or(r.activitySource, r).resolved.list.Trigrams(), Search: search})
 }
 
 func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {

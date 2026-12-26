@@ -65,9 +65,9 @@ pub struct EntryAction {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryStates {
-    /// The entries' values, by entry name, with their content locales and maximums,
-    /// and their peeks, under [`RECORD_LOCALES`](crate::RECORD_LOCALES),
-    /// [`MAX_VALUES`](crate::MAX_VALUES) and [`PEEKS`](crate::PEEKS).
+    /// The entries' values, by entry name, with their content locales, maximums, currencies and
+    /// peeks, under [`RECORD_LOCALES`](crate::RECORD_LOCALES), [`MAX_VALUES`](crate::MAX_VALUES),
+    /// [`CURRENCIES`](crate::CURRENCIES) and [`PEEKS`](crate::PEEKS).
     pub values: Map<String, Value>,
     /// The URLs that the entries link to, by entry name.
     pub urls: BTreeMap<String, String>,

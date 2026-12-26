@@ -3,7 +3,7 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { usePanel } from '@/lib/panel-context.svelte';
 import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 
-// The keys that the registry binds to the docked sidebar, and `useShortcutOverPage` to the one over the page.
+// The keys that the registry binds to the docked sidebar, and `useSidebarShortcut` to the one over the page.
 export const SIDEBAR_KEYS = 'mod+b';
 
 // The registry's sidebar switches at its own `md` alone, and the panel's at its `sidebar.breakpoint`, so the shell
@@ -42,16 +42,15 @@ export function useShellSidebar() {
     };
 }
 
-// The registry's shortcut toggles the docked sidebar from `md`, so over the page the shell takes the key before it
-// reaches the registry's listener on the window. A text editor that has already used it, as for bold, keeps it.
-export function useShortcutOverPage() {
+// The registry's listener on the window toggles the docked sidebar from `md`, whatever used the key before. The shell
+// stops the key short of it over the page, which it opens itself, and where a text editor used the key, as for bold.
+export function useSidebarShortcut() {
     const shell = useShellSidebar();
     $effect(() => {
-        if (!shell.overPage) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'b' || !(event.metaKey || event.ctrlKey)) return;
-            event.stopPropagation();
-            if (event.defaultPrevented) return;
+            if (event.defaultPrevented || shell.overPage) event.stopPropagation();
+            if (event.defaultPrevented || !shell.overPage) return;
             event.preventDefault();
             shell.setOpenOverPage(!shell.openOverPage);
         };

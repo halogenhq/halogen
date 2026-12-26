@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
+import { http } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { cleanup, render, showPage } from '@/test/draw.svelte';
 import { textOf } from '@/test/events';
@@ -11,7 +12,10 @@ import { english } from '@/test/catalog';
 afterEach(cleanup);
 
 beforeEach(() => {
-    showPage('/admin/staff/1/edit', { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } });
+    showPage('/admin/staff/1/edit', {
+        panel: { path: '/admin', locale: 'en', catalogUrl: english },
+        auth: { user: null },
+    });
 });
 
 const title = { component: 'TextInput', name: 'title', label: 'Title', required: true } as Component;
@@ -63,7 +67,7 @@ describe('RelationManagerForm', () => {
         cleanup();
 
         showPage('/admin/staff/1/edit', {
-            panel: { locale: 'en', catalogUrl: english, withoutUnsavedChangesAlerts: true },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, withoutUnsavedChangesAlerts: true },
             auth: { user: null },
         });
         await open();
@@ -74,7 +78,10 @@ describe('RelationManagerForm', () => {
     });
 
     it("opens on the content locale that the page's address names", async () => {
-        showPage('/admin/staff/1?locale=vi', { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } });
+        showPage('/admin/staff/1?locale=vi', {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english },
+            auth: { user: null },
+        });
         const locales = {
             available: [
                 { code: 'en', label: 'English' },
@@ -135,6 +142,36 @@ describe('RelationManagerForm', () => {
         await rerender(() => part(RelationManagerForm, { ...props, record: { ...record, note: null } }));
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' })));
         expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false);
+    });
+
+    it("uploads a file for the manager's form, by its path under the panel", async () => {
+        const request = vi.fn<(config: { url: string }) => Promise<unknown>>(async () => ({
+            status: 200,
+            data: '{"token":"t-1"}',
+            headers: {},
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const cover = { component: 'FileUpload', name: 'cover', label: 'Cover', required: false } as Component;
+        await render(() =>
+            part(RelationManagerForm, {
+                resource: { ...resource, form: { components: [cover] } } as Resource,
+                managerUrl: '/admin/staff/1/relations/posts',
+                record: { ...record, cover: null },
+                only: ['relationManagers.posts'],
+                onClosed: () => {},
+            }),
+        );
+        await waitFor(() => expect(document.querySelector('input[type=file]')).not.toBeNull());
+        const files = [new File(['pdf'], 'talk.pdf', { type: 'application/pdf' })];
+        await fireEvent.change(document.querySelector('input[type=file]')!, { target: { files } });
+        await waitFor(() => expect(request).toHaveBeenCalledOnce());
+        const sent = new URL(request.mock.calls[0][0].url, 'https://forge.test');
+        expect(sent.pathname).toBe('/admin/uploads');
+        expect(Object.fromEntries(sent.searchParams)).toEqual({
+            resource: 'staff/1/relations/posts',
+            record: '7',
+            field: 'cover',
+        });
     });
 
     it('closes once its record failed to load', async () => {

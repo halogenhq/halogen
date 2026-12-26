@@ -29,5 +29,5 @@ export function useFieldFocus(
         if (server && joined) return untrack(() => presence.join(broadcasting()!, joined));
     });
 
-    return { snapshot, member: presence.member, focus: (name) => presence.focus(fields(), name) };
+    return { snapshot, member: presence.member, focus: (name) => presence.focus(name === null ? [] : fields(), name) };
 }

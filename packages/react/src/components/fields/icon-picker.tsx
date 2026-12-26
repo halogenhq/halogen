@@ -1,4 +1,11 @@
-import { type FieldProps, type Icon as IconName, iconLabel, type IconOptions, type IconPicker } from '@halogenhq/core';
+import {
+    fieldUrl,
+    type FieldProps,
+    type Icon as IconName,
+    iconLabel,
+    type IconOptions,
+    type IconPicker,
+} from '@halogenhq/core';
 import { iconGrid } from '@halogenhq/core/icon-grid';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
@@ -20,7 +27,7 @@ const COLUMNS = 7;
 const CELL_SIZE = 40;
 const DEBOUNCE_MS = 200;
 
-type Props = FieldProps<IconPicker> & { optionsUrl: string; path: string };
+type Props = FieldProps<IconPicker> & { optionsUrl: string; path: string; recordKey?: string };
 
 // The icons load as the picker opens. Its rows share the width that a narrow place, or a scrollbar, leaves them.
 export function IconPickerField({
@@ -34,6 +41,7 @@ export function IconPickerField({
     disabled,
     optionsUrl,
     path,
+    recordKey,
 }: Props) {
     const { nullable, required, placeholder } = component;
     const t = useTranslator();
@@ -74,7 +82,7 @@ export function IconPickerField({
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-auto max-w-(--available-width) gap-2 p-2">
                         <Picker
-                            url={`${optionsUrl}/fields/${encodeURIComponent(path)}/options`}
+                            url={fieldUrl(optionsUrl, path, 'options', recordKey)}
                             label={component.label}
                             chosen={chosen}
                             onSelect={(icon) => {

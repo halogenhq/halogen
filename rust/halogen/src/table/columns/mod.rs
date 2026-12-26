@@ -179,6 +179,7 @@ pub(super) use editable;
 pub(crate) struct CellStates {
     pub(crate) tooltip: Option<RecordFn<Option<String>>>,
     pub(crate) color: Option<RecordFn<Option<Color>>>,
+    pub(crate) currency: Option<RecordFn<Option<String>>>,
     pub(crate) icon: Option<RecordFn<Option<Icon>>>,
     pub(crate) description: Option<RecordFn<Option<String>>>,
     pub(crate) url: Option<RecordFn<Option<String>>>,
@@ -189,6 +190,7 @@ impl CellStates {
         let state = CellState {
             tooltip: self.tooltip.as_ref().and_then(|cell| cell.call(record)),
             color: self.color.as_ref().and_then(|cell| cell.call(record)),
+            currency: self.currency_of(record),
             icon: self.icon.as_ref().and_then(|cell| cell.call(record)),
             description: self.description.as_ref().and_then(|cell| cell.call(record)),
             url: self
@@ -199,6 +201,10 @@ impl CellStates {
             ..CellState::default()
         };
         (!state.is_empty()).then_some(state)
+    }
+
+    pub(crate) fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.currency.as_ref().and_then(|cell| cell.call(record))
     }
 
     pub(crate) fn has_icons(&self) -> bool {

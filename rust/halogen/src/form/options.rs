@@ -7,14 +7,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::form::{
-    Field, FieldAccess, FormSpec, item_fields, item_form_fields, item_search_result_labels, located,
-    search_result_labels, search_results,
+    Field, FieldAccess, FormSpec, item_form_fields, item_search_result_labels, located, search_result_labels,
+    search_results, shown_item_fields,
 };
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
 use crate::schema::props::{OptionLabel, OptionLabels};
-use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, SelectOption};
+use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, Operation, SelectOption};
 use crate::{PanelUser, Resource};
 
 #[derive(Debug, Serialize)]
@@ -31,8 +31,7 @@ pub(crate) enum FieldOptions {
 pub(crate) struct OptionsQuery {
     pub(crate) search: Option<String>,
     pub(crate) page: Option<u64>,
-    // The route key of the record that a select with `ignore_record` leaves out, or whose related value's options a
-    // checkbox list loads.
+    // The route key of the record that the form edits, whose page's field answers.
     pub(crate) record: Option<String>,
     // One parent's value, or a list of several parents', in order.
     pub(crate) parent: Value,
@@ -67,23 +66,33 @@ impl OptionsQuery {
         }
         query
     }
+
+    pub(crate) fn operation(&self) -> Operation {
+        operation_of(self.record.as_deref())
+    }
+}
+
+/// The page whose field a request asks about: the edit page when it names the `record` that the form edits.
+pub(crate) fn operation_of(record: Option<&str>) -> Operation {
+    match record.map(str::trim) {
+        None | Some("") => Operation::Create,
+        Some(_) => Operation::Edit,
+    }
 }
 
 pub(crate) async fn form_options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     form: &FormSpec,
-    access: &FieldAccess,
+    (access, operation): (&FieldAccess, Operation),
     field: &str,
     query: OptionsQuery,
 ) -> laravel::Result<FieldOptions> {
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    let (found, locked) = located(form.fields(), access, field).ok_or_else(|| laravel::abort(404))?;
-    if !found.loads_options() {
-        return Err(laravel::abort(404));
-    }
+    let (found, locked) =
+        located(form.fields(), access, field, operation, &Field::loads_options).ok_or_else(|| laravel::abort(404))?;
     // A read-only select shows its choice from the page's option labels and never searches.
     if locked {
         return Err(laravel::abort(403));
@@ -116,10 +125,10 @@ pub(crate) async fn form_options<U: PanelUser>(
     if let Some(found) = search_results(found, query.search.as_deref().unwrap_or_default()).await? {
         return Ok(FieldOptions::List(found));
     }
-    form.dependent_options(field, query.parent)
-        .await?
-        .map(FieldOptions::List)
-        .ok_or_else(|| laravel::abort(404))
+    match found.options_from() {
+        Some(options) => Ok(FieldOptions::List(options.options(query.parent).await?)),
+        None => Err(laravel::abort(404)),
+    }
 }
 
 pub(crate) fn icon_options<U: PanelUser>(panel: &AnyPanel<U>, only: &[Icon], query: &OptionsQuery) -> IconOptions {
@@ -140,12 +149,13 @@ pub(crate) fn icon_options<U: PanelUser>(panel: &AnyPanel<U>, only: &[Icon], que
 pub(crate) fn icon_labels<'a>(
     fields: impl IntoIterator<Item = &'a Field> + Clone,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> BTreeMap<String, IconNodes> {
     let own = fields
         .clone()
         .into_iter()
         .map(|field| (field.name().to_owned(), field, values.get(field.name())));
-    let items = item_fields(fields, values)
+    let items = shown_item_fields(fields, values, operation)
         .into_iter()
         .map(|item| (item.path, item.field, item.values.get(item.field.name())));
     let mut labels: BTreeMap<String, IconNodes> = BTreeMap::new();
@@ -191,9 +201,11 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
     user: &U,
     form: &FormSpec,
     values: &Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<OptionLabels> {
     let mut labels = OptionLabels::default();
-    for field in form.fields() {
+    let shown: Vec<&Field> = form.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+    for field in &shown {
         let (Some(options), Some(value)) = (
             field.record_options_in(values),
             values.get(field.name()).filter(|value| !value.is_null()),
@@ -223,20 +235,20 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
         };
         labels.0.insert(field.name().to_owned(), label);
     }
-    for field in form.fields() {
+    for field in &shown {
         if let Some(value) = values.get(field.name())
             && let Some(label) = search_result_labels(field, value).await?
         {
             labels.0.insert(field.name().to_owned(), serde_json::from_value(label)?);
         }
     }
-    for (path, label) in item_search_result_labels(form.fields(), values).await? {
+    for (path, label) in item_search_result_labels(shown.iter().copied(), values, operation).await? {
         labels.0.insert(path, serde_json::from_value(label)?);
     }
-    for (path, options) in item_option_labels(panel, Some(user), form.fields(), values).await? {
+    for (path, options) in item_option_labels(panel, Some(user), shown.iter().copied(), values, operation).await? {
         labels.0.insert(path, OptionLabel::Options(options));
     }
-    let icons = icon_labels(form.fields().collect::<Vec<_>>(), values);
+    let icons = icon_labels(shown, values, operation);
     labels
         .0
         .extend(icons.into_iter().map(|(path, nodes)| (path, OptionLabel::Icons(nodes))));
@@ -249,11 +261,12 @@ pub(crate) async fn item_option_labels<'a, U: Send + Sync + 'static>(
     user: Option<&U>,
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<BTreeMap<String, Vec<SelectOption>>> {
     // The keys chosen at each path, and at a polymorphic relation's, of each type.
     type Chosen<'o> = BTreeMap<(String, Option<String>), (&'o RecordOptions, Vec<Value>)>;
     let mut chosen = Chosen::new();
-    for item in item_fields(fields, values) {
+    for item in shown_item_fields(fields, values, operation) {
         let name = item.field.name();
         let (Some(options), Some(value)) = (
             item.field.record_options_in(item.values),

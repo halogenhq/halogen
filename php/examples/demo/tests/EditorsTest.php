@@ -20,18 +20,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
 
-/** @return array<string, mixed> */
-function meetupForm(Meetup $meetup): array
-{
-    return [
-        'title' => $meetup->title,
-        'starts_at' => $meetup->starts_at->toIso8601ZuluString(),
-        'ends_at' => $meetup->ends_at?->toIso8601ZuluString(),
-        'capacity' => $meetup->capacity,
-        'reserved_seats' => $meetup->reserved_seats,
-    ];
-}
-
 /** @return array{name: string, topic: string, minutes: int} */
 function guest(string $name): array
 {
@@ -140,7 +128,7 @@ it("writes an issue's sections in order, with one sponsor at most", function () 
     $issue = draftOf(Publication::query()->where('slug', 'forge')->firstOrFail());
     $sponsor = ['type' => 'sponsor', 'data' => ['name' => 'Anvil', 'url' => 'https://anvil.test', 'blurb' => 'Hosting.']];
     $heading = ['type' => 'heading', 'data' => ['content' => 'This week']];
-    $save = fn (array $sections) => patch("/admin/forge/issues/{$issue->id}", ['subject' => $issue->subject, 'sections' => $sections]);
+    $save = fn (array $sections) => patch("/admin/forge/issues/{$issue->id}", formOf("/admin/forge/issues/{$issue->id}", ['sections' => $sections]));
 
     $save([$heading, $sponsor, $sponsor])->assertSessionHasErrors('sections');
     $save([['type' => 'heading', 'data' => ['content' => '']]])->assertSessionHasErrors('sections.0.data.content');

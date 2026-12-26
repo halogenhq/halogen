@@ -22,9 +22,7 @@
         @foreach ($ownStylesheets as $url)
             <link rel="stylesheet" href="{{ $url }}">
         @endforeach
-        @if ($look->favicon !== null)
-            <link rel="icon" href="{{ $look->favicon }}">
-        @endif
+        <link rel="icon" href="{{ $favicon }}">
         @if ($look->touchIcon !== null)
             <link rel="apple-touch-icon" href="{{ $look->touchIcon }}">
         @endif
@@ -50,6 +48,10 @@
         @foreach ($prefetches as $url)
             <link rel="prefetch" as="script" crossorigin href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach
+        @if ($reloads)
+            {{-- Vite's client, which reloads the page once a file that the plugin's `refresh` names changes. --}}
+            @vite([])
+        @endif
         @if ($isDrawn)
             @inertiaHead
         @endif

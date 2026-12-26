@@ -85,6 +85,12 @@ func loading(customers *halogen.Resource[models.Customer, models.User]) {
 	//#endregion resources/managing-relationships/eager
 }
 
+func fromTheViewPage(customers *halogen.Resource[models.Customer, models.User]) {
+	//#region resources/managing-relationships/without-read-only
+	customers.RelationManagers(OrdersManager().WithoutReadOnly())
+	//#endregion resources/managing-relationships/without-read-only
+}
+
 func grouped(customers *halogen.Resource[models.Customer, models.User]) {
 	//#region resources/managing-relationships/group
 	customers.RelationManagers(

@@ -26,6 +26,7 @@ interface Counts {
 
 let counts: Counts = { writes: 0, visits: 0 };
 const listeners = new Set<() => void>();
+let returning = false;
 
 // A visit that started before `trackVisits` stopped and started again can't take the new count below zero.
 function track(of: Counts, change: Counts) {
@@ -71,6 +72,7 @@ export function trackVisits(): () => void {
             visits.delete(visit);
             if (!stoppedVisits.delete(visit)) trackVisit(session, visit, -1);
         }),
+        followReturns(),
     ];
     const stop = () => {
         if (stopTracking !== stop) return;
@@ -82,6 +84,36 @@ export function trackVisits(): () => void {
     };
     stopTracking = stop;
     return stop;
+}
+
+// A link to a place on this page brings no state, and leaves the page as it is. Inertia restores the scroll in the frame
+// after it draws the page that the user came back to.
+function followReturns(): () => void {
+    if (typeof window === 'undefined') return () => {};
+    let frame = 0;
+    const onPopState = (event: PopStateEvent) => {
+        cancelAnimationFrame(frame);
+        returning = event.state !== null;
+    };
+    window.addEventListener('popstate', onPopState);
+    const stop = router.on('navigate', ({ detail: { page } }) => {
+        // The page of an earlier step back may land after the user went on to another.
+        const { pathname, search } = new URL(page.url, window.location.href);
+        if (!returning || pathname !== window.location.pathname || search !== window.location.search) return;
+        frame = requestAnimationFrame(() => (returning = false));
+    });
+    return () => {
+        cancelAnimationFrame(frame);
+        returning = false;
+        window.removeEventListener('popstate', onPopState);
+        stop();
+    };
+}
+
+// Whether the page that draws is one that the user came back to, whose scroll Inertia is about to restore: what the page
+// draws later than that comes too late for it.
+export function isReturning(): boolean {
+    return returning;
 }
 
 export function isWriting(): boolean {

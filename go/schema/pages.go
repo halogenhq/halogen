@@ -39,6 +39,11 @@ type ActivityChange struct {
 	Component *Component `json:"component,omitzero"`
 	// Field is the field's name, or the name of what an action reported.
 	Field string `json:"field"`
+	// ItemKeys is what the items of a list of related records hold their record's key under, by the
+	// list's path, as `slots.cues`. Two items with one key are the same item before and after the
+	// write. A related record that the write left as it was may hold its key alone. A list that a
+	// column holds has no entry here.
+	ItemKeys map[string]string `json:"itemKeys,omitzero"`
 	// Label is the field's label, or the one that the action gave what it reported.
 	Label string `json:"label"`
 	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
@@ -48,6 +53,10 @@ type ActivityChange struct {
 	New jsontext.Value `json:"new"`
 	// Old is the value before the write, `null` for a create.
 	Old jsontext.Value `json:"old"`
+	// OptionLabels is the titles of the records that either value names, by the field or by the path
+	// of a select in a list's items. A record whose title the viewer may not see has none, so its key
+	// shows.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 	// Restorable is whether Restore puts the field's old value back for the viewer: the resource is
 	// Restorable, the viewer may write the field, and the log kept its old value, which it keeps of no
 	// secret, relationship or file.
@@ -106,6 +115,8 @@ type ActivityIndexProps struct {
 	Can RecordAbilities `json:"can"`
 	// Query is the table's search, sort, filters and page.
 	Query TableQuery `json:"query"`
+	// RecordIconNodes is the drawings of the icons that the fields of the entries' changes name.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
 	// RecordURLs is where each entry's row leads: its record's View page, or nowhere.
 	RecordURLs RecordURLs `json:"recordUrls"`
 	// Records is the page of entries that the query asks for, each an `ActivityEntry` under `entry`
@@ -309,30 +320,7 @@ type AppAuthenticationState struct {
 // their second factor when they turned one on.
 type AuthConfirmPasswordProps struct {
 	SharedProps
-
-	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
-	CancelURL string `json:"cancelUrl"`
-	// HasPassword is whether the user has a password, which the page asks for without a second
-	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
-	// them.
-	HasPassword bool `json:"hasPassword"`
-	// HasRecovery is whether the user may answer with one of their recovery codes instead.
-	HasRecovery bool `json:"hasRecovery"`
-	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
-	// `navigator.credentials.get`, when the provider is a passkey.
-	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
-	// Provider is the second factor that the page asks for, by its ID, when the user has one.
-	Provider Nullable[string] `json:"provider,omitzero"`
-	// Providers is the second factors that the user turned on, in the panel's order, which the page
-	// asks for instead of the password, and offers a choice between when there are several. None asks
-	// for the password.
-	Providers []MultiFactorChallengeProvider `json:"providers"`
-	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
-	// authentication does.
-	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
-	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }`
-	// for a second factor.
-	URL string `json:"url"`
+	PasswordConfirmation
 }
 
 // AuthLoginProps is the props of the login page, `Halogen/Auth/Login`.
@@ -430,8 +418,8 @@ type CreatedAccessToken struct {
 	Token AccessTokenItem `json:"token"`
 }
 
-// DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
-// without a dashboard sends the shared ones alone.
+// DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`. The panel's home page
+// without a dashboard sends no `dashboard`, and `guide` or `hiddenResources` where they apply.
 type DashboardProps struct {
 	SharedProps
 
@@ -448,6 +436,14 @@ type DashboardProps struct {
 	FilterErrors Nullable[map[string]string] `json:"filterErrors,omitzero"`
 	// Filters is the values of the dashboard's filters that the query string sets, by field.
 	Filters Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
+	// Guide is the first steps in a panel that registers no resource and no page, beside the profile
+	// and a tenant's own. Absent once it registers one, whoever reads the page, and on the page of a
+	// dashboard.
+	Guide *HomeGuide `json:"guide,omitzero"`
+	// HiddenResources is the resources that the menu leaves out because the user may not list their
+	// records, only while the application runs in its framework's debug mode. Absent when it leaves out
+	// none, when the host builds the menu itself, and on the page of a dashboard.
+	HiddenResources []HiddenResource `json:"hiddenResources,omitzero"`
 	// OptionLabels is the labels of the records that the filters' relationship selects hold, by field.
 	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
 	// Breadcrumbs is a dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
@@ -555,12 +551,51 @@ type EmailAuthenticationState struct {
 	IsEnabled bool `json:"isEnabled"`
 }
 
+// ErrorDenial is what a refused page of a resource asked of the policy.
+type ErrorDenial struct {
+	// Label is what the user may not open, such as `Products`. Absent unless the page is the resource's list, and
+	// so all of it.
+	Label *string `json:"label,omitzero"`
+	// PolicyMethod is the policy's method to check, as the language writes it, such as `ProductPolicy::view_any`.
+	// A rule of the panel may have refused before it. Absent when the policy has no such method, which lets nobody
+	// in.
+	PolicyMethod *string `json:"policyMethod,omitzero"`
+}
+
 // ErrorProps is the props of the page of a visit that failed, `Halogen/Error`.
 type ErrorProps struct {
 	SharedProps
 
+	// Denial is what a refused page of a resource asked, for the developer: only on a `403`, and only while the
+	// application runs in its framework's debug mode. Absent everywhere else.
+	Denial *ErrorDenial `json:"denial,omitzero"`
 	// Error is the failure.
 	Error PageError `json:"error"`
+}
+
+// HiddenResource is a resource whose records the user may not list.
+type HiddenResource struct {
+	// Label is its label in the menu, such as `Products`.
+	Label string `json:"label"`
+	// PolicyMethod is the policy's method to check, as the language writes it, such as `ProductPolicy::view_any`.
+	// A rule of the panel may have refused before it. Absent when the policy has no such method, which lets nobody
+	// in.
+	PolicyMethod *string `json:"policyMethod,omitzero"`
+}
+
+// HomeGuide is the first steps in an empty panel, in the words of the backend's language.
+type HomeGuide struct {
+	// AccessFile is the file that holds the rule of who may use the panel, from the application's
+	// root.
+	AccessFile string `json:"accessFile"`
+	// DashboardCommand is the command that writes a home dashboard.
+	DashboardCommand string `json:"dashboardCommand"`
+	// DocsURL is the page of the docs that starts from an empty panel.
+	DocsURL string `json:"docsUrl"`
+	// IsLocal is whether the application runs in its local environment. Absent anywhere else.
+	IsLocal *bool `json:"isLocal,omitzero"`
+	// ResourceCommand is the command that writes a resource.
+	ResourceCommand string `json:"resourceCommand"`
 }
 
 // HostPageProps is the props of a host's custom page, which keeps the component name it registers:
@@ -804,6 +839,49 @@ type PagesShowProps struct {
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
 
+// PasswordConfirmation is how a user confirms it's them: with their password,
+// or with their second factor when they turned one on. The confirm page has it
+// among its props, and answers it alone to a request that expects JSON and
+// isn't an Inertia visit, which the dialog over an action that asks for a
+// confirmation makes.
+type PasswordConfirmation struct {
+	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
+	CancelURL string `json:"cancelUrl"`
+	// HasPassword is whether the user has a password, which the page asks for without a second
+	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
+	// them.
+	HasPassword bool `json:"hasPassword"`
+	// HasRecovery is whether the user may answer with one of their recovery codes instead.
+	HasRecovery bool `json:"hasRecovery"`
+	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
+	// `navigator.credentials.get`, when the provider is a passkey.
+	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
+	// Provider is the second factor that the page asks for, by its ID, when the user has one.
+	Provider Nullable[string] `json:"provider,omitzero"`
+	// Providers is the second factors that the user turned on, in the panel's order, which the page
+	// asks for instead of the password, and offers a choice between when there are several. None asks
+	// for the password.
+	Providers []MultiFactorChallengeProvider `json:"providers"`
+	// ResendURL is where "Send a new code" posts, when the provider sends its
+	// codes, as email authentication does. It answers as `url` does, with a
+	// `202`.
+	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
+	// URL is where the answer posts, as `{ password }`, or `{ provider, code }`
+	// or `{ recovery_code }` for a second factor. A wrong one's error names the
+	// field that it sent. A right one gets a `201` without a body when the
+	// request expects JSON and isn't an Inertia visit, and a redirect
+	// otherwise.
+	URL string `json:"url"`
+}
+
+// PasswordConfirmationStatus is whether the user confirmed it's them within the panel's timeout,
+// from `GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that
+// requires it.
+type PasswordConfirmationStatus struct {
+	// Confirmed is whether an action that requires a confirmation runs without another.
+	Confirmed bool `json:"confirmed"`
+}
+
 // RegisteredPasskey is a passkey that the user registered.
 type RegisteredPasskey struct {
 	// CreatedAt is when the user registered it, as an RFC 3339 instant.
@@ -842,6 +920,10 @@ type RelationManagerTable struct {
 	// the labels of the records that they choose. A value that the form's rules refuse has none.
 	// Absent for a table without such a filter.
 	FilterForms map[string]FilterForm `json:"filterForms,omitzero"`
+	// FilterIndicators is what the custom filters that the query sets keep, by filter name, as their
+	// `indicators` say: none for a filter without them, whose chip shows its label. Absent when no
+	// filter has any.
+	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`
 	// Groups is the groups of the page's records, in order, when the query groups them.
 	Groups []RecordGroup `json:"groups,omitzero"`
 	// OptionLabels is the labels of the records that the create modal's relationship selects start
@@ -854,6 +936,10 @@ type RelationManagerTable struct {
 	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
 	// the closures of the columns and the actions.
 	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// RecordURLs is where the table's `record_url` leads the rows. Absent for a table without one,
+	// whose rows open the Edit action that they allow, else their View action, over the page, and lead
+	// nowhere without either.
+	RecordURLs RecordURLs `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a toolbar action requiring versions may
 	// select.
 	RecordVersions *RecordVersions `json:"recordVersions,omitzero"`

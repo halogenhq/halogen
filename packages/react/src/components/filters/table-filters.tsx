@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 're
 import { Suspense } from '@/components/suspense';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { GridLayout } from '@/components/fields/grid';
+import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import type { FilterProps } from '@/components/filters/filter-select';
 import type { FormQueryFilter } from '@/components/filters/form-filter';
 import { QueryFilter } from '@/components/filters/query-filter';
@@ -41,11 +42,10 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
 // The controls that only some lists draw load with the first list that has one: the date filter's calendar, the
-// query builder, a custom filter's form and the "Add filter" menu.
+// query builder and a custom filter's form.
 const DateFilter = lazyExport(() => import('@/components/filters/date-filter'), 'DateFilter');
 const QueryBuilderFilter = lazyExport(() => import('@/components/filters/query-builder'), 'QueryBuilderFilter');
 const FormFilter = lazyExport(() => import('@/components/filters/form-filter'), 'FormFilter');
-const AddFilterMenu = lazyExport(() => import('@/components/filters/add-filter-menu'), 'AddFilterMenu');
 
 export type FiltersProps = {
     table: Pick<
@@ -201,13 +201,11 @@ export function FiltersForm({
                     )}
                 >
                     {addable.length > 0 && (
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
-                            <AddFilterMenu
-                                filters={addable}
-                                onAdd={(name) => setAdded([...added, name])}
-                                trigger={<Button type="button" variant="outline" />}
-                            />
-                        </Suspense>
+                        <AddFilterMenu
+                            filters={addable}
+                            onAdd={(name) => setAdded([...added, name])}
+                            trigger={<Button type="button" variant="outline" />}
+                        />
                     )}
                     {deferred && (
                         <Button type="submit" className="ms-auto">

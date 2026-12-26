@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,7 +43,8 @@ type renderHook struct {
 // HookPage is the page that a render hook's PropsFunc computes its props
 // for.
 type HookPage struct {
-	// Resource is the slug of the resource whose page it is, or "".
+	// Resource is the slug of the resource whose page it is, such as "posts", or
+	// "". A nested resource's is its own, such as "agenda-items".
 	Resource string
 	// RecordKey is the key of the record that a view, edit or related page
 	// shows, such as int64(42), as the write events carry it, once the resource's
@@ -147,38 +149,70 @@ func (p *panel) renderHookProblems() []error {
 	return problems
 }
 
-func (p *panel) visibleHooks(ctx context.Context, member bool) ([]schema.RenderHookComponent, error) {
+func (p *panel) visibleHooks(ctx context.Context, path string, member bool) ([]schema.RenderHookComponent, error) {
 	var shown []schema.RenderHookComponent
 	for _, hook := range p.renderHooks {
 		visible, err := hook.isShown(ctx, member)
 		if err != nil {
 			return nil, err
 		}
-		slugs, renders := p.hookSlugs(hook)
+		paths, renders := p.hookPaths(hook, path)
 		if !visible || !renders {
 			continue
 		}
 		item := hook.item
-		item.Resources = slugs
+		item.Resources = paths
 		shown = append(shown, item)
 	}
 
 	return shown, nil
 }
 
-// The slug of a schema page or a custom page names no resource.
-func (p *panel) hookPage(path, base string) HookPage {
-	slug, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(path, base), "/"), "/")
-	if p.resourceBySlug(slug) == nil {
-		return HookPage{}
-	}
-
-	return HookPage{Resource: slug}
+// A hookPlace is where the hooks of a request render: the page, and the path of its resource under the panel's, as its
+// schema names it.
+type hookPlace struct {
+	component schema.PageComponent
+	path      string
+	page      HookPage
 }
 
-// The props of the hooks for a page of component, or for one whose component
-// isn't known when it's "", in the shared prop of each kind of place.
-func (p *panel) hookProps(r *web.Request, user auth.Authenticatable, component schema.PageComponent, page HookPage) inertia.Props {
+// The path under the panel's, or under the tenant's.
+func hookPath(r *web.Request, base string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(r.URL.EscapedPath(), base), "/")
+}
+
+// The path of a schema page or a custom page names no resource.
+func (p *panel) hookPlace(path string) hookPlace {
+	var place hookPlace
+	for _, resource := range p.resources {
+		at := resource.pathAt(path)
+		if len(at) > len(place.path) && (path == at || strings.HasPrefix(path, at+"/")) {
+			place = hookPlace{path: at, page: HookPage{Resource: resource.labels.Slug}}
+		}
+	}
+
+	return place
+}
+
+// The path of the resource's list for the page at path: a nested resource's own pages have it under their parent record.
+func (r *resource) pathAt(path string) string {
+	parent := r.parent()
+	if parent == nil {
+		return r.labels.Slug
+	}
+	if below, ok := strings.CutPrefix(path, parent.labels.Slug+"/"); ok {
+		key, rest, _ := strings.Cut(below, "/")
+		child, _, _ := strings.Cut(rest, "/")
+		if key, err := url.PathUnescape(key); err == nil && child == r.labels.Slug {
+			return parent.labels.Slug + "/" + url.PathEscape(key) + "/" + child
+		}
+	}
+
+	return parent.labels.Slug + "/" + r.labels.Slug
+}
+
+// The props of the hooks at place, in the shared prop of each kind of place.
+func (p *panel) hookProps(r *web.Request, user auth.Authenticatable, place hookPlace) inertia.Props {
 	props := inertia.Props{}
 	compute := func(aboveContent bool) func(context.Context) (map[string]jsontext.Value, error) {
 		return func(ctx context.Context) (map[string]jsontext.Value, error) {
@@ -187,7 +221,7 @@ func (p *panel) hookProps(r *web.Request, user auth.Authenticatable, component s
 				return map[string]jsontext.Value{}, err
 			}
 
-			return p.computeHookProps(ctx, aboveContent, component, page)
+			return p.computeHookProps(ctx, aboveContent, place)
 		}
 	}
 	if p.computesHookProps(true) {
@@ -200,14 +234,14 @@ func (p *panel) hookProps(r *web.Request, user auth.Authenticatable, component s
 	return props
 }
 
-func (p *panel) computeHookProps(ctx context.Context, aboveContent bool, component schema.PageComponent, page HookPage) (map[string]jsontext.Value, error) {
+func (p *panel) computeHookProps(ctx context.Context, aboveContent bool, place hookPlace) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
 	for _, hook := range p.renderHooks {
-		if hook.props == nil || hook.item.Hook.IsAboveContent() != aboveContent || !hook.isOn(component) {
+		if hook.props == nil || hook.item.Hook.IsAboveContent() != aboveContent || !hook.isOn(place.component) {
 			continue
 		}
-		slugs, renders := p.hookSlugs(hook)
-		if !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
+		paths, renders := p.hookPaths(hook, place.path)
+		if !renders || len(paths) > 0 && !slices.Contains(paths, place.path) {
 			continue
 		}
 		visible, err := hook.isShown(ctx, true)
@@ -217,7 +251,7 @@ func (p *panel) computeHookProps(ctx context.Context, aboveContent bool, compone
 		if !visible {
 			continue
 		}
-		value, err := hook.props(ctx, page)
+		value, err := hook.props(ctx, place.page)
 		if err != nil {
 			return nil, err
 		}
@@ -231,24 +265,27 @@ func (p *panel) computeHookProps(ctx context.Context, aboveContent bool, compone
 	return props, nil
 }
 
+// Every hook is on a page whose component isn't known.
 func (h *renderHook) isOn(component schema.PageComponent) bool {
 	return component == "" || len(h.item.Pages) == 0 || slices.Contains(h.item.Pages, component)
 }
 
 // The panel shares its hooks' props before the page's handler names its
 // component, and reads and authorizes its record.
-func (p *panel) enter(r *web.Request, component schema.PageComponent, page HookPage) {
+func (p *panel) enter(r *web.Request, place hookPlace) {
 	user := p.users.Current(r)
 	if user == nil {
 		return
 	}
-	for key, prop := range p.hookProps(r, user, component, page) {
+	for key, prop := range p.hookProps(r, user, place) {
 		inertia.Share(r, key, prop)
 	}
 }
 
 func (p *panel) enterPage(r *web.Request, component schema.PageComponent) {
-	p.enter(r, component, p.hookPage(r.URL.Path, p.base(r)))
+	place := p.hookPlace(hookPath(r, p.base(r)))
+	place.component = component
+	p.enter(r, place)
 }
 
 func (p *panel) enterRecord(r *web.Request, component schema.PageComponent, resource *resource, record any) error {
@@ -256,7 +293,11 @@ func (p *panel) enterRecord(r *web.Request, component schema.PageComponent, reso
 	if err != nil {
 		return err
 	}
-	p.enter(r, component, HookPage{Resource: resource.Labels().Slug, RecordKey: key})
+	slug := resource.labels.Slug
+	if resource.nested != nil {
+		slug = resource.nested.slug
+	}
+	p.enter(r, hookPlace{component: component, path: resource.labels.Slug, page: HookPage{Resource: slug, RecordKey: key}})
 
 	return nil
 }
@@ -267,18 +308,18 @@ func (p *panel) computesHookProps(aboveContent bool) bool {
 	})
 }
 
-func (p *panel) hookSlugs(hook *renderHook) ([]string, bool) {
+func (p *panel) hookPaths(hook *renderHook, path string) ([]string, bool) {
 	if len(hook.resources) == 0 {
 		return nil, true
 	}
-	var slugs []string
+	var paths []string
 	for _, resource := range hook.resources {
 		if slices.Contains(p.resources, resource) {
-			slugs = append(slugs, resource.Labels().Slug)
+			paths = append(paths, resource.pathAt(path))
 		}
 	}
 
-	return slugs, len(slugs) > 0
+	return paths, len(paths) > 0
 }
 
 func (h *renderHook) isShown(ctx context.Context, member bool) (bool, error) {

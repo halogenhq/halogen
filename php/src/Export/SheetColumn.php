@@ -14,6 +14,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as TextSchema;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -46,6 +47,12 @@ final readonly class SheetColumn
     public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend|null
     {
         return $this->own?->state !== null ? null : $this->own->column ?? $this->shown?->column;
+    }
+
+    /** The currency of the record's own amount, which no header can name. */
+    public function currencyOf(Model $record): ?string
+    {
+        return $this->shown instanceof TextColumn ? $this->shown->currencyOf($record) : null;
     }
 
     /** The column that a translation driver reads, where the value is of one language. */

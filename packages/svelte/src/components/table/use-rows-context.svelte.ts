@@ -97,6 +97,7 @@ export function useRowsContext(
                 options.resource.table.readOnly !== true &&
                 options.rules.allows(record, 'update'),
             clicks: !options.reordering && options.rules.clicks(record, canSelect),
+            opens: options.reordering ? null : options.rules.rowAction(record),
             expanded: expansion.isExpanded(row.id),
         };
     };
@@ -179,7 +180,13 @@ export function useRowsContext(
 
     const selectableRows = () =>
         options.shownRows.filter((row) => options.rules.isSelectable(row.original)).map((row) => row.id);
-    const recordClick = $derived(options.resource.table.recordClick ?? 'page');
+    const columnAction: RowsContext['columnAction'] = (row, name) => {
+        const action = tableActions.find((candidate) => candidate.name === name);
+        if (!action) return null;
+        const { states, run } = recordActionRun(runOf(row, action.selectedRecordsField ? chosen : undefined), t, toast);
+        if (!states[name] || states[name].disabled) return null;
+        return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
+    };
     const rows: RowsContext = {
         selection,
         get selected() {
@@ -233,17 +240,7 @@ export function useRowsContext(
                 only: options.infinite ? ROW_PROPS : undefined,
             };
         },
-        columnAction: (row, name) => {
-            const action = tableActions.find((candidate) => candidate.name === name);
-            if (!action) return null;
-            const { states, run } = recordActionRun(
-                runOf(row, action.selectedRecordsField ? chosen : undefined),
-                t,
-                toast,
-            );
-            if (!states[name] || states[name].disabled) return null;
-            return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
-        },
+        columnAction,
         get expands() {
             return expansion.expands;
         },
@@ -261,9 +258,11 @@ export function useRowsContext(
         tint: (record, index, surface) =>
             rowTint(record, index, { striped: options.resource.table.striped === true, surface }),
         click: (event, row) => {
-            if (recordClick === 'page') return forwardToRowLink(event);
+            const { recordClick } = options.rules;
+            if (recordClick === 'page' && row.opens === null) return forwardToRowLink(event);
             if (event.type !== 'click' || !isRowClick(event.currentTarget as HTMLElement, event) || !row.clicks) return;
-            if (recordClick === 'select') selection.toggleRow(row.key);
+            if (row.opens !== null) columnAction(row, row.opens)?.run(event.currentTarget as HTMLElement);
+            else if (recordClick === 'select') selection.toggleRow(row.key);
             else if (recordClick === 'expand') expansion.toggle(row.key);
             else options.onPreview(row.key);
         },

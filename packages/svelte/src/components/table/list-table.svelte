@@ -1,11 +1,7 @@
 <script module lang="ts">
+    import FilterIndicators from '@/components/filters/filter-indicators.svelte';
     import { lazyPart } from '@/lib/lazy';
 
-    // The filters' chips show only on some visits, so the list's first load leaves their code out.
-    const FilterIndicators = lazyPart(
-        () => import('@/components/filters/filter-indicators.svelte'),
-        'FilterIndicators',
-    );
     // A list's filters above, below or in a sidebar load with the first list that has them there.
     const FiltersPanel = lazyPart(
         () => import('@/components/filters/table-filters/filters-panel.svelte'),
@@ -34,11 +30,16 @@
 </script>
 
 <script lang="ts">
-    import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+    import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        focusList,
+        isBareList,
+        isBlankList,
+        takeBackFocus,
+        isNarrowed,
         isSelecting,
         listsTableOrder,
         opensDefaultView,
@@ -47,9 +48,10 @@
         showsCards,
         shownTab,
         shownView,
+        withoutTools,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
-    import { getContext, setContext, untrack } from 'svelte';
+    import { getContext, setContext, tick, untrack } from 'svelte';
     import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
     import { RowMenuItems } from '@/components/actions/record-actions';
@@ -124,6 +126,8 @@
     const schema = $derived(resource.current.table);
     const base = $derived(`${panel.current.path}/${resource.current.slug}`);
     const listBase = $derived(listUrl(panel.current.path, resource.current));
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = $derived(embedded?.url || listBase);
     const isEmbedded = $derived(!!embedded);
     const phone = useIsBelow(() => 'sm');
     const narrow = $derived(phone.current || !!embedded?.isNarrow);
@@ -167,7 +171,7 @@
             bulkActions,
             base,
             panelPath: panel.current.path,
-            embedded: isEmbedded,
+            embedded: embedded?.rows,
             editInModal,
             expands: expansion.expands,
         }),
@@ -208,7 +212,7 @@
     const labels = useFilterLabels(() => ({
         filters: schema.filters,
         values: query.filters,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
     }));
     const runner = useActionRunner(() => ({
         slug: resource.current.slug,
@@ -230,8 +234,11 @@
         if (!canReorder) reorderingOn = false;
     });
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    let preview = $state<{ key: string; open: boolean } | null>(null);
-    const onPreview = (key: string) => (preview = { key, open: true });
+    let preview = $state<{ key: string; title?: string; open: boolean } | null>(null);
+    function onPreview(key: string) {
+        const row = listTable.shownRows.find(({ id }) => id === key);
+        preview = { key, title: row && recordTitle(resource.current, row.original), open: true };
+    }
 
     const views = $derived(embedded ? null : savedViews);
     const session = useListSession(() => ({
@@ -407,13 +414,6 @@
         },
     });
 
-    // A board has no caption, so one of its cards takes the focus.
-    function focusList(key?: string) {
-        const drawn = [...(list?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
-        const card = drawn.find((row) => row.getAttribute('data-record-row') === key) ?? drawn[0];
-        const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
-        (tableLayout.table?.caption ?? control)?.focus();
-    }
     // The focus stays where it is, but in the bar, which goes with the selection.
     function clearSelection(fromBar: boolean) {
         if (!isSelecting(selection.getSnapshot())) return;
@@ -423,7 +423,7 @@
         if (!fromBar) return;
         const checkbox = list?.querySelector<HTMLElement>('[data-select-page]');
         if (checkbox) checkbox.focus();
-        else focusList(selected);
+        else focusList(list, selected);
     }
     useClearOnEscape(
         () => list,
@@ -431,10 +431,15 @@
         () => clearSelection(!!place?.contains(document.activeElement)),
     );
 
-    const narrowed = $derived(
-        toolbar &&
-            (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(query.filters).length > 0),
-    );
+    const narrowed = $derived(toolbar && isNarrowed(query, schema));
+    const isBlank = $derived(!embedded && isBlankList(resource.current, records, query));
+    const isBare = $derived(isBareList(resource.current, records, query));
+    const toolbarResource = $derived(isBare ? withoutTools(resource.current) : resource.current);
+    $effect.pre(() => {
+        void isBare;
+        const held = document.activeElement;
+        if (untrack(() => list)?.contains(held)) void tick().then(() => takeBackFocus(list, held));
+    });
     const shown = $derived(shownTab(schema, query));
     const emptyTab = $derived(
         shown === shownTab(schema, { ...query, tab: null })
@@ -451,22 +456,22 @@
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
     // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
     const filtersLayout = $derived(schema.filtersLayout);
-    const hasFilters = $derived(toolbar && schema.filters.length > 0);
+    const hasFilters = $derived(toolbar && toolbarResource.table.filters.length > 0);
     const beside = $derived(hasFilters ? besideFrom(filtersLayout) : null);
     const side = $derived(beside ? sidebarSide(filtersLayout) : null);
     const filters = $derived({
-        table: schema,
+        table: toolbarResource.table,
         layout: filtersLayout,
         values: query.filters,
         labels: labels.current,
         forms: filterForms ?? undefined,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onApply: session.filter,
         onReset: session.reset,
     });
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = $derived(beside !== '3xl');
-    const hasChips = $derived(toolbar && filtered);
+    const hasChips = $derived(toolbar && !isBare && filtered);
     const chips = $derived({
         filters: schema.filters,
         values: query.filters,
@@ -474,7 +479,7 @@
         forms: filterForms ?? undefined,
         indicators: filterIndicators ?? undefined,
         promoted: promotedFilters(schema),
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onChange: session.changeFilter,
         onReset: session.reset,
     });
@@ -491,18 +496,19 @@
     });
     const hasTabs = $derived(!!schema.tabs?.length);
     const viewsMenu = $derived(
-        views && {
-            views,
-            shown: shownSaved,
-            url,
-            base: listBase,
-            layout: tableLayout.layout,
-            onApply: session.open,
-            onLayout: setLayout,
-            variant: narrow ? ('outline' as const) : ('ghost' as const),
-            // Its label ends at the edge of the tabs' row, which nothing follows it in.
-            class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
-        },
+        views &&
+            (!isBare || views.views.length > 0) && {
+                views,
+                shown: shownSaved,
+                url,
+                base: listBase,
+                layout: tableLayout.layout,
+                onApply: session.open,
+                onLayout: setLayout,
+                variant: narrow ? ('outline' as const) : ('ghost' as const),
+                // Its label ends at the edge of the tabs' row, which nothing follows it in.
+                class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
+            },
     );
 
     const createUrl = $derived(canCreate && !embedded && !editInModal ? `${base}/create` : null);
@@ -530,7 +536,9 @@
         emptyState: {
             narrowed,
             tab: emptyTab?.label,
-            createUrl,
+            isBlank,
+            canCreate: !!canCreate,
+            isSimple: !!editInModal,
             headerActions,
             states: toolbarStates,
         },
@@ -564,10 +572,7 @@
 {/snippet}
 
 {#snippet filterChips()}
-    <Suspense>
-        <FilterIndicators {...chips} />
-        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-6 w-32" />{/snippet}
-    </Suspense>
+    <FilterIndicators {...chips} />
 {/snippet}
 
 {#snippet modals()}
@@ -577,6 +582,7 @@
             bind:open={preview.open}
             resourceUrl={base}
             recordKey={preview.key}
+            record={preview.title}
             finalFocus={() => null}
             onClosed={() => (preview = null)}
         />
@@ -614,12 +620,12 @@
                     value={query.locale ?? schema.locales.active}
                     onChange={session.showLocale}
                 />
-                {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-48" />{/snippet}
+                {#snippet fallback()}<Skeleton aria-hidden="true" class="h-7 w-48" />{/snippet}
             </Suspense>
         {/if}
         {#if toolbar}
             <ListToolbar
-                resource={resource.current}
+                resource={toolbarResource}
                 base={listBase}
                 {embedded}
                 {infinite}
@@ -631,10 +637,10 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable ? { reordering, inTableOrder } : undefined}
+                reorder={reorderable && !isBare ? { reordering, inTableOrder } : undefined}
                 filters={hasFilters ? filters : undefined}
                 {beside}
-                shownColumns={tableLayout.columns.shown}
+                shownColumns={isBare ? [] : tableLayout.columns.shown}
                 layout={tableLayout.layout}
                 measure={tableLayout.widthOf}
                 title={tableLayout.columns.title}
@@ -646,7 +652,7 @@
                 onLayout={setLayout}
                 onReorder={(on) => (reorderingOn = on)}
                 onClear={() => clearSelection(true)}
-                onDeselected={() => focusList()}
+                onDeselected={() => focusList(list)}
                 {actions}
                 viewsMenu={(narrow || !hasTabs) && viewsMenu ? savedViewsMenu : undefined}
                 chips={chipsInToolbar && hasChips ? filterChips : undefined}

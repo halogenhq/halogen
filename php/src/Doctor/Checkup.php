@@ -17,6 +17,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Plugin;
+use Halogen\Resource;
 use Halogen\Support\JsonFiles;
 use Halogen\Support\PackageVersion;
 use Halogen\Transfers\TransferProblems;
@@ -66,7 +67,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel), ...$this->workbooks($resources)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
@@ -130,6 +131,7 @@ final readonly class Checkup
         $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
+            "`withoutHistoryEncryption()` lets a browser's history restore the pages a user saw after they log out." => ! $panel->security->encryptsHistory,
             '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
@@ -152,12 +154,32 @@ final readonly class Checkup
         return $problem === null ? [] : [new Finding("The panel's imports refuse a workbook: {$problem}")];
     }
 
-    /** @return list<Finding> */
-    private static function assistant(PanelDefinition $panel): array
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @return list<Finding>
+     */
+    private static function assistant(PanelDefinition $panel, array $resources): array
     {
-        $problem = AssistantProblems::unconfigured($panel);
+        return array_map(fn (string $problem): Finding => new Finding($problem), array_values(array_filter([
+            AssistantProblems::unconfigured($panel),
+            self::isClosedToAi($panel, $resources)
+                ? 'Every resource of the panel is closed to AI, so the assistant and MCP clients read no record: return `AiAccess::read()` from the `ai()` of each resource that they may read, or open all of them with `resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi())`.'
+                : null,
+        ])));
+    }
 
-        return $problem === null ? [] : [new Finding($problem)];
+    /**
+     * Whether the panel has an assistant or an MCP server that opens no action, and resources that all stay closed to it.
+     *
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     */
+    private static function isClosedToAi(PanelDefinition $panel, array $resources): bool
+    {
+        $resources = array_filter($resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
+
+        return in_array([], [$panel->assistant?->actions, $panel->programs->mcp?->actions], true)
+            && $resources !== []
+            && ! array_any($resources, fn (Resource $resource): bool => $resource->resolveAi()->isOpen());
     }
 
     /**

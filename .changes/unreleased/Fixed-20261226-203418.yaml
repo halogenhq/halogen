@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust, a create page that the policy refuses answers with the policy''s own status and message, so `Access::deny_as_not_found` is a `404`.'
+time: 2026-12-26T20:34:18.000000+07:00

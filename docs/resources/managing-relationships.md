@@ -77,7 +77,7 @@ The function you pass to `NewRelationManager` returns the owner's slice of relat
 The `relationship` method receives the columns of the owner and returns one of its relationships. It may be a `HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany` or `HasManyThrough`. The `@extends` line names the two models for PHPStan and your editor.
 :::
 
-By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. An order created here belongs to the customer, so the form needs no customer field.
+By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. Clicking a row opens the same form as its **Edit** button, or as its **View** button if there's no **Edit**. Without either, it does nothing. An order created here belongs to the customer, so the form needs no customer field.
 
 You must also register a resource for the related model in the panel. The manager uses that resource's scope and policy, so your team sees the same orders here as on the Orders list. It doesn't run that resource's lifecycle hooks. It has [its own](#running-code-around-a-write).
 
@@ -95,16 +95,44 @@ The names in buttons and messages come from the related resource. If the form ha
 The names in buttons and messages come from the related resource. So does the check for [stale saves](editing-records.md#stale-saves).
 :::
 
-A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.:php[ A manager's form can't take uploads either.]
+A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.
+
+### Taking files
+
+The form may take [files](../forms/file-upload.md). The manager keeps and deletes them the way the resource's own form does:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/files]{meta='title="src/admin/relation_managers/products.rs" preview="The form of a product under its supplier, with the name Aria Wireless Headphones and a manual, aria-manual.pdf."'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/admin/suppliers.go#resources/managing-relationships/files]{meta='title="admin/suppliers.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Files/SupplierProducts.php#resources/managing-relationships/files]{meta='title="app/Admin/RelationManagers/SupplierProducts.php"'}
+
+Put the file field in the related resource's form too, so its files are deleted when someone deletes the record on that resource's own page.
+
+The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
 
 The manager only appears if the user may list the related records. The page then decides what they can do:
 
-- On Edit, the policy of the related model allows or refuses each create, edit and delete.
-- On View, the manager is read-only.
+- On Edit, they may use every button that the policy of the related model allows.
+- On View, they may look at a record, export, and run your own actions. The built-in buttons that write, such as create, edit, delete and attach, are left out.
 
 The user also needs access to the owner: :rust[`update`]:go[`Update`]:php[`update`] on the customer for Edit, and :rust[`view`]:go[`View`]:php[`view`] for View.
+
+Your own actions show on View because each one checks its own permission. For example, a support agent who may not edit a customer can still open them and mark one of their orders as shipped, if the policy of the order allows it. To keep an action off View, refuse it in its policy.
+
+### Writing from the View page
+
+If your team should also create, edit and delete from View, :rust[use `without_read_only`]:go[use `WithoutReadOnly`]:php[return `false` from `isReadOnly`]:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/without-read-only]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/without-read-only]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/managing-relationships/without-read-only]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+
+:php[If the manager lists a [nested resource](nested-resources.md), call `withoutReadOnly` on it instead. ]The policy of the related model still decides each write. A user who may only view the customer can then change the orders that the policy allows.
 
 ## Changing the title and icon
 
@@ -385,6 +413,10 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 :rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action on a row can't download a file here.
 
+### Linking a row to its page
+
+If the related records have pages of their own, you may send a click on a row there. Use :rust[`record_url_with`]:go[`RecordURLFunc`]:php[`recordUrlUsing`] on the manager's table, as [on a list](../tables/layout.md#choosing-what-a-click-does).
+
 ### Opening the form in a slide-over
 
 The create, edit, attach and associate dialogs open in the middle of the page. You may open one from the side using :rust[`slide_over`]:go[`SlideOver`]:php[`slideOver`], and set its width using :rust[`modal_width`]:go[`ModalWidth`]:php[`modalWidth`]:
@@ -453,6 +485,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Tab | `title`, `icon` | `Title`, `Icon` | `title`, `icon` | Change the title and icon. |
 | Count | `badge` | `BadgeFunc` | `badge` | Show a badge beside the title. |
 | Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners or on one page. |
+| View page | `without_read_only` | `WithoutReadOnly` | `isReadOnly`, `withoutReadOnly` | Let your team create, edit and delete from the owner's View page. |
 | Loading | `eager` | `Eager` | `isEager` | Send the table with the page. |
 | Group | `group`, `RelationGroup` | `NewRelationGroup` | `RelationGroup` | Place several managers in one tab. |
 | Form tab | `combine_with_form_tabs` | `CombineRelationManagersWithFormTabs` | `hasCombinedRelationManagers` | Make the form the first tab. |

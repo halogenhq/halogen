@@ -50,7 +50,9 @@ php artisan vendor:publish --tag=halogen-assets --force
 php artisan optimize
 ```
 
-The third command copies the panel's scripts and styles to `public/vendor`, where your web server sends them without starting PHP. You only need Node on the server for [server rendering](performance.md#server-rendering).
+The third command copies the panel's scripts and styles to `public/vendor`, where your web server sends them without starting PHP. The files are a build of the package, so you may keep them out of Git with a `/public/vendor/halogen-*` line in your `.gitignore`. Without them, for example while you develop, Halogen sends the same files from `vendor`.
+
+You only need Node on the server for [server rendering](performance.md#server-rendering).
 
 The last command caches your configuration, events, routes, views and panels. It checks every panel first, and fails if one has a problem, such as a missing policy. The message tells you what to fix.
 
@@ -192,6 +194,46 @@ Three things to know:
 
 If the cache is in the same database, every page visit writes to it, and most reads then go to the primary. Keep the cache in Redis or on a connection of its own.
 
+## Connecting with a read-only user [#read-only]
+
+Some panels only show data, such as the orders of a system that something else writes. You may then connect with a database user that can't write:
+
+```sql
+CREATE ROLE shop_panel LOGIN PASSWORD 'secret';
+GRANT USAGE ON SCHEMA public TO shop_panel;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO shop_panel;
+```
+
+Lists, searches, View pages and exports that download at once only read. The rest of the panel needs three things:
+
+- **Another place for the session, the cache and the jobs.** By default, all three write to the database. For example, use `SESSION_DRIVER=redis`, `CACHE_STORE=redis` and `QUEUE_CONNECTION=redis`.
+- **Policies that refuse each write.** Your team then sees no button that would fail. See [Authorize a resource](../users/authorization.md).
+- **A right to change three columns of the users.** Laravel changes the row of the person who logs in or out:
+
+  ```sql
+  GRANT UPDATE (password, remember_token, updated_at) ON users TO shop_panel;
+  ```
+
+Those changes are:
+
+- A logout replaces the remember token:php[ if there is one].
+- A login with **Remember me** creates the token if there is none.
+- A login hashes the password again if your app's hashing settings differ from those of the stored hash.:php[ Set `hashing.rehash_on_login` to `false` to turn this off.]
+
+:::rust
+An action that calls a service still works. Use [`without_database_transactions`](../actions/index.md#call-a-service), which reads the record without locking it. A lock needs the right to update the table.
+:::
+
+:::go
+An action that calls a service still works. Use [`WithoutDatabaseTransactions`](../actions/index.md#call-a-service), which reads the record without locking it. A lock needs the right to update the table.
+:::
+
+:::php
+An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours.
+:::
+
+Leave out what keeps its own rows in the database: the [activity log](../resources/activity-log.md), saved views, notifications, discussions and exports on the queue. Or grant the right to write their tables.
+
 ## Releasing a version
 
 If a release changes the database, pause the panel while you migrate. Then check the release and bring the panel back.
@@ -332,6 +374,118 @@ To avoid this, pause the panel until every server has the same version. If you c
 
 Your load balancer may use `/up` to see that the application runs. To see that the panel can work too, use its [readiness route](health-checks.md#checking-a-server-before-it-gets-traffic), and send visitors to a server only after this route answers `204`.
 
+## Going back
+
+If a release fails in production, you may put the last version back. Its code expects the database as it was, so look at the migrations of the release first:
+
+| The release | Before the last version returns |
+|---|---|
+| Changed nothing in the database | You have nothing to undo. |
+| Added a table, or a column that may be empty | Leave it. The last version doesn't read it. |
+| Added a column that needs a value | Undo the migration, because the last version saves without that column. |
+| Renamed something, or changed how data is stored | Undo the migration. |
+| Dropped a table or a column, or wrote over data | Undo the migration, and take the lost data from the backup. |
+
+Then pause the panel, empty the queue, undo the migrations and start the last version, in this order.
+
+:::rust
+Migrations in Laravel Rust only run forward. To undo one, write another migration that puts the database back, add it to the code of the last version and build that version. Copy the build of the last version over the one on the server. A process that runs keeps the code it started with, so stop the web server's processes before you copy, and start them again after the migrations:
+
+```sh
+./shop halogen:down --retry=60
+
+# Stop the scheduler and the workers here
+
+./shop queue:work --stop-when-empty
+
+# Stop the web server's processes and copy the build of the last version here
+
+./shop migrate --force
+./shop halogen:doctor --strict
+
+# Start the web server's processes here
+
+./shop halogen:up
+
+# Start the workers and the scheduler here
+```
+
+`migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
+:::
+
+:::go
+Migrations in Laravel Go only run forward. To undo one, write another migration that puts the database back, add it to the code of the last version and build that version. Copy the build of the last version over the one on the server. A process that runs keeps the code it started with, so stop the web server's processes before you copy, and start them again after the migrations:
+
+```sh
+./shop halogen:down --retry=60
+
+# Stop the scheduler and the workers here
+
+./shop queue:work --stop-when-empty
+
+# Stop the web server's processes and copy the build of the last version here
+
+./shop migrate --force
+./shop halogen:doctor --strict
+
+# Start the web server's processes here
+
+./shop halogen:up
+
+# Start the workers and the scheduler here
+```
+
+`migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
+:::
+
+:::php
+Undo the migrations while the code of the release is still on the server, because their `down` methods are in it. First ask which batch they ran in:
+
+```sh
+php artisan down --retry=60
+
+# Stop the scheduler and the workers here
+
+php artisan queue:work --stop-when-empty --force
+php artisan migrate:status
+```
+
+The number in brackets is the batch. If the migrations of the release are in batch 12, undo that one:
+
+```sh
+php artisan migrate:rollback --batch=12 --force
+```
+
+Skip this command if the release ran no migration. Without `--batch`, `migrate:rollback` undoes whatever ran last, even if an earlier release did it. Undoing a batch also drops the tables and columns it added. To undo one migration of the batch, add its file, as in `--path=database/migrations/2026_12_26_090000_name_tabs_and_lenses_apart.php`.
+
+Then return to the last version:
+
+```sh
+# Check out the last version here
+
+composer install --no-dev --optimize-autoloader
+php artisan vendor:publish --tag=halogen-assets --force
+php artisan optimize
+php artisan halogen:doctor --strict
+php artisan up
+
+# Start the workers and the scheduler here
+```
+
+If you use Octane, run `php artisan octane:reload` before `up`.
+:::
+
+`queue:work --stop-when-empty` runs the jobs that wait, with the code that queued them. The last version may not understand a job from the release. Two things to know:
+
+- Pass it the connection and the queues that your workers listen to.
+- It doesn't wait for a job with a delay, or for one that runs again later. If the last version can't run such a job, wait until it has run, or delete what is left with `queue:clear`.
+
+Stop a worker with the signal that your process manager sends, so that it finishes its job first. `queue:restart` isn't enough here, because the process manager starts the worker again.
+
+Keep the same `APP_KEY`, or the panel can't read its encrypted columns.
+
+Restore the whole backup only if nothing else brings the data back. You lose everything that your users saved after it was made. To get back one dropped column, restore the backup to another database and copy the column from there.
+
 ## Using a CDN
 
 A CDN may keep the panel's own files. It must never keep a page, because a page holds what one user may see. Let the CDN follow the `Cache-Control` header, and never keep a response that has none:
@@ -404,6 +558,18 @@ For the queue, use a managed queue through the `cloud` connection, or run a work
 For the queue, use a managed queue or run a worker. Add `php artisan optimize` to your build commands, and `php artisan migrate --force` to your deploy commands.
 :::
 
+## Backing up
+
+A backup of your panel has three parts:
+
+- **The database**, which holds your records and the tables of the panel.
+- **The disks with uploads**, both the public one and the [private one](queues-and-files.md#files). Exports and imports are on the private disk too. You may leave them out, because the panel deletes them after a week.
+- **`APP_KEY`**, with the keys in `APP_PREVIOUS_KEYS`. Without it you can't read encrypted columns, such as the assistant's conversations. Keep it somewhere other than the backup, so that nobody gets both at once.
+
+Take the database and the disks at the same time, since a record names its files. Regularly restore a backup to a test server, open the panel there and look at a record with a file. Somebody should also hear when a backup fails. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
+
+A backup also keeps the [personal data](personal-data.md#what-stays-outside-the-panel) of people you have removed since.
+
 ## Production checklist [#checklist]
 
 Before your team uses the panel, check that:
@@ -418,7 +584,7 @@ Before your team uses the panel, check that:
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
 :php[- `php artisan optimize` runs in each release, and Octane's workers reload after it.]
 - `halogen:doctor --strict` finds nothing.
-- You can restore the database from a backup, and somebody hears about errors. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
+- You have [restored a backup](#backing-up) once, and an [error tracker](health-checks.md#error-tracker) tells somebody about errors.
 
 ## Available methods
 

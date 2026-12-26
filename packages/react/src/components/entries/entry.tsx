@@ -1,6 +1,8 @@
 import {
+    inCurrency,
     isCustomEntry,
     isSafeUrl,
+    ownCurrency,
     peekUrl,
     unreachable,
     type Alignment,
@@ -123,7 +125,7 @@ export function EntryView({
     if (copyable || suffix || fallback) {
         content = (
             <div className="flex min-w-0 items-start gap-1">
-                <div className="min-w-0">{content}</div>
+                <div className={cn('min-w-0', component.component === 'CodeEntry' && 'flex-1')}>{content}</div>
                 {fallback && <FallbackLocale locale={fallback} />}
                 {copyable && <CopyButton label={label} value={value} />}
                 {suffix}
@@ -141,7 +143,11 @@ export function EntryView({
         >
             <FieldTitle
                 id={labelId}
-                className={cn(ENTRY_LABEL, hiddenLabel && 'sr-only', inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40')}
+                className={cn(
+                    ENTRY_LABEL,
+                    hiddenLabel && 'sr-only',
+                    inlineLabel && 'w-1/3 max-w-32 flex-none! pt-0.5 sm:max-w-40',
+                )}
             >
                 {label}
             </FieldTitle>
@@ -177,7 +183,13 @@ function EntryContent({
     }
     switch (component.component) {
         case 'TextEntry':
-            return <TextEntryContent component={component} value={value} linked={linked} />;
+            return (
+                <TextEntryContent
+                    component={inCurrency(component, ownCurrency(values, component.name))}
+                    value={value}
+                    linked={linked}
+                />
+            );
         case 'IconEntry':
             return <IconEntryContent component={component} value={value} />;
         case 'KeyValueEntry':

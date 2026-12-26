@@ -150,7 +150,7 @@ pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStrea
     })
 }
 
-fn described_column(column: &TokenStream) -> TokenStream {
+pub(super) fn described_column(column: &TokenStream) -> TokenStream {
     quote!((&&Named::new(&#column)).described())
 }
 
@@ -242,7 +242,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             fn versions(&self) -> ::halogen::macro_support::VersionedActions {
                 ::halogen::macro_support::VersionedActions {
                     record_actions: self.resource.record_actions.requires_version(),
-                    toolbar_actions: self.resource.toolbar_actions.requires_version(),
+                    toolbar_actions: self.resource.toolbar_actions.versioned(),
                 }
             }
 

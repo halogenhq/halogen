@@ -35,6 +35,21 @@ type TextEntry struct {
 	// What the HTML keeps beside the editor's defaults, or nil for no custom block.
 	rules *richtext.Rules
 	peek  *bind.Peek
+	// The model whose records give the amount its currency, and what gives it.
+	currencyOf reflect.Type
+	currency   func(record any) string
+}
+
+// MoneyFunc shows the number as an amount of the currency that currency
+// returns for the record, an ISO 4217 code such as "JPY", as
+// table.TextColumn's does:
+//
+//	entries.NewTextEntry(&o.Total).MoneyFunc(func(o *models.Order) string { return o.Currency })
+func (e *TextEntry) MoneyFunc[M any](currency func(record *M) string) *TextEntry {
+	e.currencyOf, e.currency = reflect.TypeFor[M](), textformat.CurrencyOf(currency)
+	textformat.Number(&e.formatter)
+
+	return e
 }
 
 // Translatable shows a translatable column's value in the page's content
@@ -221,6 +236,32 @@ func NewAvgTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextE
 	return e
 }
 
+// NewMaxTextEntry returns an entry of the largest value of column over the
+// records that relation relates to the record, or the placeholder when none
+// has a value, named after the relationship, _max_ and the column, held in
+// the field tagged model:"max=meetups.starts_at", as NewCountTextEntry counts
+// them.
+func NewMaxTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
+	e := newTextEntry()
+	e.ofAggregate(e, e.bindEntry, relation, "max")
+	e.relates(bind.RelatedBy(column))
+
+	return e
+}
+
+// NewMinTextEntry returns an entry of the smallest value of column over the
+// records that relation relates to the record, or the placeholder when none
+// has a value, named after the relationship, _min_ and the column, held in
+// the field tagged model:"min=meetups.starts_at", as NewCountTextEntry counts
+// them.
+func NewMinTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
+	e := newTextEntry()
+	e.ofAggregate(e, e.bindEntry, relation, "min")
+	e.relates(bind.RelatedBy(column))
+
+	return e
+}
+
 // NewComputedTextEntry returns an entry named name, which also gives its
 // default label, of what state computes from a record of M for the request
 // on ctx. Name it apart from the form's fields. Its setters are checked
@@ -337,6 +378,12 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		var peekErr error
 		b.entry.Peek, peekErr = e.bindPeek(probe, place, b)
 		formatErr = errors.Join(formatErr, peekErr)
+	}
+	if e.currency != nil {
+		b.entry.Currency = e.currency
+		if e.currencyOf != probe.Type() {
+			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's MoneyFunc takes a *%s, but it shows the records of %s: write it over *%s", b.entry.Name, e.currencyOf.Name(), probe.Model(), probe.Model()))
+		}
 	}
 	if e.withoutWrap {
 		format.Wrap = new(false)

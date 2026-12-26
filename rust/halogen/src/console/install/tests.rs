@@ -3,10 +3,11 @@
 use super::user::{unset_columns, user_command};
 use super::*;
 use crate::Renderer;
-use crate::console::model::Crate;
+use crate::console::model::{Crate, Model};
 use crate::console::scratch::Scratch;
 use crate::renderer::fixture::Fixture;
 
+const MANIFEST: &str = "Cargo.toml";
 const LIB: &str = "src/lib.rs";
 const APP: &str = "src/app.rs";
 
@@ -121,11 +122,8 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
             .contains(".renderer::<support::renderer::Fixture>()")
     );
     assert_eq!(project.read(RESOURCES), "");
-    // The dashboard, which `make:halogen-widget` adds its widgets to.
-    assert_eq!(
-        project.read(DASHBOARD),
-        project.project().render("dashboard.rs.stub", &[])
-    );
+    // The panel's own home shows until the application has a dashboard.
+    assert!(!project.exists("src/admin/dashboard.rs"));
     assert_eq!(
         project.read(PANEL_TEST),
         project.project().render("panel.test.rs.stub", &[])
@@ -138,7 +136,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     assert!(command.contains("#[command(\"make:halogen-user\")]"), "{command}");
     assert!(
         command.contains(
-            "            name: &name,\n            email: &email,\n            password: &password,\n            \
+            "                name: &name,\n                email: &email,\n                password: &password,\n                \
                  email_verified_at: verified.then(laravel::now),\n"
         ),
         "{command}"
@@ -149,13 +147,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
             .contains("matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            && user.email_verified_at.is_some()")
     );
     assert_eq!(project.read(POLICIES), "mod admin;\n\npub use admin::AdminPolicy;\n");
-    assert_eq!(
-        project.read(MANIFEST),
-        CARGO_TOML.replace(
-            "[dev-dependencies]\n",
-            "[dev-dependencies]\nhalogen = { version = \"0.3\", features = [\"contract-checks\"] }\n"
-        )
-    );
+    assert_eq!(project.read(MANIFEST), CARGO_TOML);
     assert_eq!(
         project.read(LIB),
         LIB_RS
@@ -254,12 +246,27 @@ fn prints_what_it_cannot_add() {
             _ => None,
         })
         .collect();
-    assert_eq!(snippets.len(), 5, "{notes:?}");
-    assert!(snippets.contains(&"cargo add --dev halogen --features contract-checks"));
+    assert_eq!(snippets.len(), 4, "{notes:?}");
     assert!(snippets.contains(&panel(&project).as_str()));
     assert!(snippets.contains(&"pub mod admin;"));
     assert!(snippets.contains(&"pub mod policies;"));
     assert!(has_snippet(&notes, "providers.add(admin::panel());"), "{notes:?}");
+}
+
+#[test]
+fn the_next_steps_lead_to_a_login() {
+    let project = skeleton();
+    install(&project, Options::default());
+    assert_eq!(
+        next_steps(&project.project(), "http://localhost:8000/admin"),
+        "Your panel is ready. Next:\n\n  1. laravel migrate\n  2. laravel make:halogen-user --verified\n  \
+         3. laravel dev\n\nThen open http://localhost:8000/admin\n\
+         Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
+    );
+
+    let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
+    project.write(USER_MODEL, &unverified);
+    assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
 }
 
 #[test]
@@ -274,6 +281,16 @@ fn the_user_command_fills_what_the_user_model_has() {
     assert!(!bare.contains("name") && !bare.contains("verified"), "{bare}");
     assert!(!bare.contains("{{"), "{bare}");
     assert!(command("id: i64, username: String, password: PasswordHash").is_err());
+
+    let mut staff = user("id: i64, email: String, password: PasswordHash");
+    staff.connection = Some("staff".into());
+    let elsewhere = user_command(&project.project(), &staff, &krate).unwrap();
+    assert_eq!(elsewhere.matches("db::").count(), 1, "{elsewhere}");
+    assert!(
+        elsewhere.contains("let connection = db::connection(\"staff\")?;"),
+        "{elsewhere}"
+    );
+    assert!(elsewhere.contains("connection.transaction(async |_| {"), "{elsewhere}");
 
     let staff = user(
         "id: i64, name: String, email: String, password: PasswordHash, role: Role, \
@@ -309,8 +326,8 @@ fn the_user_command_takes_the_columns_that_an_access_rule_may_read() {
         "    role: Option<String>,\n",
         "    is_owner: bool,\n",
         "console.choice(\"Role\", labels)",
-        "            role,\n            is_owner,\n",
-        "halogen::can_open_a_panel(&user)",
+        "                role,\n                is_owner,\n",
+        "halogen::panel_url_for(&user)",
     ] {
         assert!(command.contains(expected), "{expected} isn't in {command}");
     }
@@ -900,44 +917,5 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         matches!(&notes[..], [Note::Warn(warning), Note::Snippet(..)]
             if warning.starts_with(&format!("Left {SKILL} as it is"))),
         "{notes:?}"
-    );
-}
-
-#[test]
-fn the_dev_dependency_keeps_the_source_of_halogen() {
-    use super::steps::dev_dependency_with_contract_checks as dev;
-
-    assert_eq!(
-        dev("[dependencies]\nhalogen = { path = \"../halogen\" }\n").as_deref(),
-        Some(
-            "[dependencies]\nhalogen = { path = \"../halogen\" }\n\n[dev-dependencies]\n\
-             halogen = { path = \"../halogen\", features = [\"contract-checks\"] }\n"
-        )
-    );
-    assert_eq!(
-        dev("[dependencies]\nhalogen = { version = \"0.3\", features = [\"search\"] }\n"),
-        None
-    );
-    assert_eq!(dev("[dependencies]\nhalogen.workspace = true\n"), None);
-    // A line this doesn't fully read goes to `cargo add`, which keeps the manifest valid.
-    assert_eq!(dev("[dependencies]\nhalogen = \"0.3\" # panel\n"), None);
-    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\", }\n"), None);
-    assert_eq!(dev("[dependencies]\nhalogen = { version = \"0.3\" } # panel\n"), None);
-    assert_eq!(dev("[dependencies]\nhalogen = {}\n"), None);
-    assert_eq!(dev("[dev-dependencies]\nhalogen = \"0.3\"\n"), None);
-    assert_eq!(
-        dev("[package]\nname = \"forge\"\n[dependencies]\nhalogen = \"0.3\"\n[dev-dependencies]\nhalogen = \"0.3\"\n"),
-        None
-    );
-    assert_eq!(
-        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies.halogen]\nversion = \"0.3\"\n"),
-        None
-    );
-    assert_eq!(
-        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\nserde_json = \"1\"").as_deref(),
-        Some(
-            "[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\n\
-             halogen = { version = \"0.3\", features = [\"contract-checks\"] }\nserde_json = \"1\""
-        )
     );
 }

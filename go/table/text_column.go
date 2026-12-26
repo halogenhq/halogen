@@ -181,6 +181,38 @@ func NewAvgTextColumn[T, R, V any](relation *T, column func(record *R) *V) *Text
 	return c
 }
 
+// NewMaxTextColumn returns a column that shows the largest value of column
+// over the records that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when none has a value.
+// The column is named after the relationship, _max_ and the column,
+// comments_max_created_at, which the model holds in its field tagged
+// model:"max=comments.created_at", a pointer to the column's type:
+//
+//	CommentsMaxCreatedAt *time.Time `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
+func NewMaxTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
+	c := newTextColumn(relation)
+	c.kind = kindMax
+	c.relates(bind.RelatedBy(column))
+
+	return c
+}
+
+// NewMinTextColumn returns a column that shows the smallest value of column
+// over the records that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when none has a value.
+// The column is named after the relationship, _min_ and the column,
+// comments_min_created_at, which the model holds in its field tagged
+// model:"min=comments.created_at", a pointer to the column's type:
+//
+//	CommentsMinCreatedAt *time.Time `json:"comments_min_created_at,omitzero" model:"min=comments.created_at"`
+func NewMinTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
+	c := newTextColumn(relation)
+	c.kind = kindMin
+	c.relates(bind.RelatedBy(column))
+
+	return c
+}
+
 // NewComputedTextColumn returns a column named name that shows what state
 // computes from each record for the request on ctx, which the list sorts by
 // the columns that SortableBy names and searches through those that
@@ -353,6 +385,23 @@ func (c *TextColumn) DivideBy(divisor int64) *TextColumn {
 	return c
 }
 
+// MoneyFunc shows the number as an amount of the currency that currency
+// returns for each record, an ISO 4217 code such as "JPY", in any case, in
+// place of Money's, which shows where it returns "". An amount without either,
+// or of a code that isn't three letters, shows as a plain number:
+//
+//	table.NewTextColumn(&o.Total).MoneyFunc(func(o *models.Order) string { return o.Currency })
+//
+// The column takes no Sum, Average or Range, since amounts of several
+// currencies don't add up.
+func (c *TextColumn) MoneyFunc[M any](currency func(record *M) string) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "MoneyFunc")
+	c.cells.currency = textformat.CurrencyOf(currency)
+	textformat.Number(&c.formatter)
+
+	return c
+}
+
 // Compact shows the number in its short form, as in "1.2K".
 func (c *TextColumn) Compact() *TextColumn {
 	textformat.Number(&c.formatter).Compact = new(true)
@@ -450,10 +499,10 @@ func (c *TextColumn) DescriptionFunc[M any](description func(ctx context.Context
 
 // URLToRelated links each record's value, in place of URLFunc's URL, to the
 // page of the record that its relationship relates to it, through the
-// related model's resource in the panel: its View page when the policy's
-// View lets the user see that record, or else its edit page when Update
-// lets them edit it, or none, as for a record outside the resource's query
-// or for a guest. The URL names the record by the resource's route key. The
+// related model's resource in the panel: its edit page when the policy's
+// Update lets the user edit that record, or else its View page when View
+// lets them see it, as a row of the resource's list does, or none, as for a
+// record outside the resource's query or for a guest. The URL names the record by the resource's route key. The
 // relationship must relate one record, and the panel must have a resource
 // of the related model, which its boot checks. One query reads the related
 // records of a page:
@@ -538,7 +587,8 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		format.Wrap = new(true)
 	}
 	text := &schema.TextColumn{ColumnBase: base, TextFormat: format, Icons: c.icons}
-	if format.Numeric != nil && text.Alignment == "" {
+	// Digits line up at the end.
+	if text.Alignment == "" && (format.Numeric != nil || c.kind == kindCount || c.kind == kindSum || c.kind == kindAvg) {
 		text.Alignment = schema.AlignmentEnd
 	}
 	if c.description != nil {
@@ -598,7 +648,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	case c.searchable && localeMap && !c.translatable:
 		problems = append(problems, fmt.Errorf("the %s column searches a JSON column, whose text only a translatable column reads: add Translatable", field.Column))
 	}
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, currency: c.cells.currency, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
 
 	return column, errors.Join(problems...)
 }

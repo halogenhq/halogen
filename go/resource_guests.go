@@ -32,7 +32,7 @@ func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.Resou
 	})
 	page.FileDetails = pg.fileDetailsProp(attributes, func() (bool, error) { return true, nil })
 	page.OptionLabels = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
-		return pg.optionLabels(r, record)
+		return pg.resource.optionLabels(r, schema.OperationView, record)
 	})
 
 	return nil

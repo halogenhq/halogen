@@ -16,7 +16,7 @@ const pathnameOf = (url: string) => new URL(url, 'http://localhost').pathname;
 </script>
 
 <script setup lang="ts">
-import { isPanelUrl, rememberedUrl, storageOwnerKey, trim } from '@halogenhq/core';
+import { isPanelUrl, recentRecords, recentRecordUrl, rememberedUrl, trim } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
 import { HistoryIcon, KeyboardIcon, LayoutGridIcon, MessageSquareTextIcon, PlusIcon, ZapIcon } from '@lucide/vue';
@@ -41,7 +41,6 @@ import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
-import { recentRecords, recentRecordUrl } from '@/lib/use-recent-records';
 import KeyHints from './key-hints.vue';
 import NavigationRow from './navigation-row.vue';
 import RowDetail from './row-detail.vue';
@@ -56,6 +55,7 @@ const page = usePage();
 const panel = usePanel();
 const auth = useAuth();
 const t = useTranslator();
+const homeLabel = computed(() => panel.value.homeLabel ?? t('pages.dashboard.title'));
 const announcement = useListAnnouncement();
 const { isEnabled, groups: found, count, state, status, setQuery } = useGlobalSearch();
 const owner = () => ({ auth: auth.value, panel: panel.value });
@@ -68,7 +68,7 @@ const actions = computed(() =>
     })),
 );
 // The records as they were when the palette opened.
-const recent = computed(() => (open.value ? recentRecords(storageOwnerKey(owner())) : []));
+const recent = computed(() => (open.value ? recentRecords(owner()) : []));
 const navigation = computed(() =>
     (panel.value.navigation ?? []).flatMap((group) =>
         group.items.flatMap((item) => [
@@ -196,11 +196,11 @@ function searchStatus(shown: number): string {
                     <CommandRow
                         v-if="!panel.homeUrl"
                         :value="`page:${panel.path}`"
-                        :label="t('pages.dashboard.title')"
+                        :label="homeLabel"
                         @select="() => visit(panel.path || '/')"
                     >
                         <AliasedIcon alias="dashboardNavigationItem" :fallback="LayoutGridIcon" />
-                        <RowTitle>{{ t('pages.dashboard.title') }}</RowTitle>
+                        <RowTitle>{{ homeLabel }}</RowTitle>
                     </CommandRow>
                     <NavigationRow
                         v-for="{ item, place } in navigation"

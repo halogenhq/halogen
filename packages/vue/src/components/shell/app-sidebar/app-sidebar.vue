@@ -8,7 +8,7 @@ import { useDirection, useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useCloseOnVisit } from '@/lib/use-close-on-visit';
 import { useCoversWindowBottom } from '@/lib/use-covers-window-bottom';
-import { useShellSidebar, useShortcutOverPage } from '@/lib/use-shell-sidebar';
+import { useShellSidebar, useSidebarShortcut } from '@/lib/use-shell-sidebar';
 import SidebarBody from './sidebar-body.vue';
 import { SIDEBAR_ID } from './sidebar-id';
 
@@ -18,7 +18,7 @@ const panel = usePanel();
 const t = useTranslator();
 const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
 const covers = computed(() => overPage.value && openOverPage.value);
-useShortcutOverPage();
+useSidebarShortcut();
 useCoversWindowBottom(covers);
 useCloseOnVisit(covers, () => setOpenOverPage(false));
 

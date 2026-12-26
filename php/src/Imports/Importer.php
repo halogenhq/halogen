@@ -128,7 +128,7 @@ final class Importer
      */
     public function fillOnCreate(ModelColumn $column, mixed $value): self
     {
-        return $this->fillOnCreateUsing($column, fn (Input $options): mixed => $value);
+        return $this->fillOnCreateUsing($column, static fn (Input $options): mixed => $value);
     }
 
     /**

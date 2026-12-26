@@ -126,7 +126,7 @@ For a [reorderable table](../tables/reordering.md), `beforeReorder` receives the
 
 ## Working with the saved record
 
-:rust[`after_create`]:go[`AfterCreate`]:php[`afterCreate`] and :rust[`after_save`]:go[`AfterSave`]:php[`afterSave`] receive the saved record. After a reorder, :rust[`after_reorder`]:go[`AfterReorder`]:php[`afterReorder`] receives the categories with their saved positions.
+:rust[`after_create`]:go[`AfterCreate`]:php[`afterCreate`] and :rust[`after_save`]:go[`AfterSave`]:php[`afterSave`] receive the saved record. Its related records, such as the items of a [repeater](../forms/repeater.md), are stored by then, so you may add them up here. After a reorder, :rust[`after_reorder`]:go[`AfterReorder`]:php[`afterReorder`] receives the categories with their saved positions.
 
 :rust[An after hook may run before the transaction commits.]:go[An after hook may run before the transaction commits.]:php[An after hook runs before the transaction commits.] If you send mail, dispatch a job or call another service, use :rust[`db::after_commit`]:go[`db.AfterCommit`]:php[`DB::afterCommit`] to wait until the change is certain. For example, you may clear the cached menu:
 

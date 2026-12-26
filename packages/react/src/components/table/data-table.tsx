@@ -1,8 +1,12 @@
-import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup, type Column } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    focusList,
+    isBareList,
+    isBlankList,
+    isNarrowed,
     isSelecting,
     listsTableOrder,
     opensDefaultView,
@@ -11,9 +15,11 @@ import {
     showsCards,
     shownTab,
     shownView,
+    withoutTools,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
+import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -51,6 +57,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useKept } from '@/hooks/use-kept';
+import { useKeptFocus } from '@/hooks/use-kept-focus';
 import { useListSession } from '@/hooks/use-list-session';
 import { useClearOnEscape, useSelection } from '@/hooks/use-selection';
 import { useSlot } from '@/hooks/use-slot';
@@ -64,8 +71,6 @@ import type { ClientTable } from '@/lib/table-features';
 
 // A client-side table, with the features that sort and search its records in the browser.
 const ClientDataTable = lazyExport(() => import('@/components/table/client-data-table'), 'ClientDataTable');
-// The filters' chips show only on some visits, so the list's first load leaves their code out.
-const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // A board's columns and the drag and drop of its cards.
 const DataTableBoard = lazyExport(() => import('@/components/table/data-table-board'), 'DataTableBoard');
 // The saved views' menu loads with a list that keeps them.
@@ -86,6 +91,8 @@ export function DataTable({ tabCounts, summaries, ...list }: DataTableProps) {
         </TabCountsContext>
     );
 }
+
+const NO_COLUMNS: Column[] = [];
 
 type ListProps = Omit<DataTableProps, 'tabCounts' | 'summaries'>;
 
@@ -133,6 +140,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = embedded?.url || listBase;
     const phone = useIsBelow('sm');
     const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
@@ -150,7 +159,7 @@ export function ListTable({
     const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
     const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
-    const isEmbedded = !!embedded;
+    const embeddedRows = embedded?.rows;
     const rules = useMemo(
         () =>
             rowRules({
@@ -163,7 +172,7 @@ export function ListTable({
                 bulkActions,
                 base,
                 panelPath: panel.path,
-                embedded: isEmbedded,
+                embedded: embeddedRows,
                 editInModal,
                 expands,
             }),
@@ -177,7 +186,7 @@ export function ListTable({
             bulkActions,
             base,
             panel.path,
-            isEmbedded,
+            embeddedRows,
             editInModal,
             expands,
         ],
@@ -206,7 +215,7 @@ export function ListTable({
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const filters = query.filters;
-    const labels = useFilterLabels(resource.table.filters, filters, listBase);
+    const labels = useFilterLabels(resource.table.filters, filters, filtersUrl);
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -220,7 +229,7 @@ export function ListTable({
     const reordering = reorderable && reorderingOn && inTableOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
+    const [preview, setPreview] = useState<{ key: string; title?: string; open: boolean } | null>(null);
     const views = embedded ? null : savedViews;
     const session = useListSession({
         resource,
@@ -253,6 +262,10 @@ export function ListTable({
         showsActions,
         sortBy: session.sort,
     });
+    const openPreview = (key: string) => {
+        const row = shownRows.find(({ id }) => id === key);
+        setPreview({ key, title: row && recordTitle(resource, row.original), open: true });
+    };
     const clientSummaries = useMemo(
         () =>
             client?.summaries(
@@ -291,7 +304,7 @@ export function ListTable({
         expansion,
         hasRowHooks,
         reordering,
-        onPreview: (key) => setPreview({ key, open: true }),
+        onPreview: openPreview,
     });
 
     const menuItems = (group: ActionGroup, { row: key, trigger }: MenuTarget) => {
@@ -307,14 +320,6 @@ export function ListTable({
         toolbar && !reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable)
             ? slot
             : undefined;
-    // A board has no caption, so one of its cards takes the focus.
-    const focusList = (key?: string) => {
-        const cards = [...(list.current?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
-        const card = cards.find((card) => card.getAttribute('data-record-row') === key) ?? cards[0];
-        const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
-        const place = elements.tableElement.current?.caption ?? control;
-        place?.focus();
-    };
     // The focus stays where it is, but in the bar, which goes with the selection.
     const clearSelection = (fromBar: boolean) => {
         if (!isSelecting(selection.getSnapshot())) return;
@@ -324,11 +329,14 @@ export function ListTable({
         if (!fromBar) return;
         const checkbox = list.current?.querySelector<HTMLElement>('[data-select-page]');
         if (checkbox) checkbox.focus();
-        else focusList(selected);
+        else focusList(list.current, selected);
     };
     useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
-    const narrowed =
-        toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
+    const narrowed = toolbar && isNarrowed(query, resource.table);
+    const isBare = isBareList(resource, records, query);
+    const isBlank = !embedded && isBlankList(resource, records, query);
+    const toolbarResource = useMemo(() => (isBare ? withoutTools(resource) : resource), [isBare, resource]);
+    useKeptFocus(list, isBare);
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =
@@ -342,12 +350,12 @@ export function ListTable({
     const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
-            table: resource.table,
+            table: toolbarResource.table,
             layout: filtersLayout,
             values: filters,
             labels,
             forms: filterForms ?? undefined,
-            optionsUrl: listBase,
+            optionsUrl: filtersUrl,
             onApply: session.filter,
             onReset: session.reset,
         },
@@ -360,7 +368,7 @@ export function ListTable({
         : undefined;
     if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
     const hasTabs = !!tabs?.length;
-    const viewsMenu = views && (
+    const viewsMenu = views && (!isBare || views.views.length > 0) && (
         <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
             <SavedViewsMenu
                 views={views}
@@ -403,7 +411,10 @@ export function ListTable({
                 resource,
                 narrowed,
                 tab: emptyTab?.label,
-                createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
+                isBlank,
+                canCreate,
+                isSimple: !!editInModal,
+                url,
                 headerActions,
                 states: toolbarStates,
                 onReset: session.reset,
@@ -448,7 +459,7 @@ export function ListTable({
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 onVisit={session.visit}
-                onPreview={(key) => setPreview({ key, open: true })}
+                onPreview={openPreview}
             />
         </Suspense>
     );
@@ -485,20 +496,18 @@ export function ListTable({
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
-    const chips = toolbar && filtered && (
-        <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
-            <FilterIndicators
-                filters={resource.table.filters}
-                values={filters}
-                labels={labels}
-                forms={filterForms ?? undefined}
-                indicators={filterIndicators ?? undefined}
-                promoted={promotedFilters(resource.table)}
-                optionsUrl={listBase}
-                onChange={session.changeFilter}
-                onReset={session.reset}
-            />
-        </Suspense>
+    const chips = toolbar && filtered && !isBare && (
+        <FilterIndicators
+            filters={resource.table.filters}
+            values={filters}
+            labels={labels}
+            forms={filterForms ?? undefined}
+            indicators={filterIndicators ?? undefined}
+            promoted={promotedFilters(resource.table)}
+            optionsUrl={filtersUrl}
+            onChange={session.changeFilter}
+            onReset={session.reset}
+        />
     );
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = beside !== '3xl';
@@ -507,7 +516,7 @@ export function ListTable({
             <ListCardBand>
                 {embedded?.header}
                 {locales && (
-                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
+                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-7 w-48" />}>
                         <ContentLocaleSwitcher
                             locales={locales.available}
                             value={query.locale ?? locales.active}
@@ -517,7 +526,7 @@ export function ListTable({
                 )}
                 {toolbar && (
                     <ListToolbar
-                        resource={resource}
+                        resource={toolbarResource}
                         base={listBase}
                         embedded={embedded}
                         infinite={infinite}
@@ -531,11 +540,13 @@ export function ListTable({
                         bulkActions={bulkActions}
                         bar={bar}
                         onClear={() => clearSelection(true)}
-                        onDeselected={() => focusList()}
-                        reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
+                        onDeselected={() => focusList(list.current)}
+                        reorder={
+                            reorderable && !isBare ? { reordering, onToggle: setReordering, inTableOrder } : undefined
+                        }
                         filters={listed.props}
                         beside={beside}
-                        shownColumns={shownColumns}
+                        shownColumns={isBare ? NO_COLUMNS : shownColumns}
                         layout={layout}
                         onLayout={setLayout}
                         measure={elements.widthOf}
@@ -621,6 +632,7 @@ export function ListTable({
                         <ViewModal
                             resourceUrl={base}
                             recordKey={preview.key}
+                            record={preview.title}
                             open={preview.open}
                             onOpenChange={(open) => setPreview({ ...preview, open })}
                             finalFocus={() => null}

@@ -132,17 +132,9 @@ An order still shows the name of a deleted customer, so your team knows who plac
 
 Relationship selects, relation managers and [columns that list several related records](../tables/relationship-columns.md) leave out deleted records. So do columns that count, check, total or average them: :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`], :rust[`TextColumn::exists` or `IconColumn::exists`]:go[`NewExistsTextColumn` or `NewExistsIconColumn`]:php[`IconColumn::exists`], :rust[`TextColumn::sum`]:go[`NewSumTextColumn`]:php[`TextColumn::sum`] and :rust[`TextColumn::avg`]:go[`NewAvgTextColumn`]:php[`TextColumn::avg`]. To get the same result in your own code, use the [scoped query](../users/authorization.md).
 
-:::rust
-A [nested resource](nested-resources.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
+A [nested resource](nested-resources.md) keeps a trash for each parent record. Its trash filter finds the deleted records of the parent you opened.:php[ If the parent itself is deleted, its nested pages answer `404` until you restore it.]
 
-:::go
-A [nested resource](nested-resources.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
-
-:::php
-If a deleted record has [nested pages](nested-resources.md), they answer `404` until you restore it. A [record store](custom-data-sources.md) decides how to delete its own records.
-:::
+A [record store](custom-data-sources.md) decides how to delete its own records.
 
 ## Available methods
 
@@ -160,4 +152,4 @@ These methods control which records your team can delete, find and restore.
 | Filter | `TrashedFilter::new` | `NewTrashedFilter` | `TrashedFilter::make` | Show active records, deleted records or both. |
 | Filter display | `name`, `label`, `filters_layout`, `always_visible` | `Name`, `Label`, `FiltersLayout`, `AlwaysVisible` | `name`, `label`, `filtersLayout`, `alwaysVisible` | Set the key, label and placement. |
 | Related records | `TextColumn::count`, `TextColumn::exists`, `IconColumn::exists` | `NewCountTextColumn`, `NewExistsTextColumn`, `NewExistsIconColumn` | `TextColumn::count`, `IconColumn::exists` | Count active records or check for one. |
-| Related values | `TextColumn::sum`, `TextColumn::avg` | `NewSumTextColumn`, `NewAvgTextColumn` | `TextColumn::sum`, `TextColumn::avg` | Total or average active records' values. |
+| Related values | `TextColumn::sum`, `avg`, `max`, `min` | `NewSumTextColumn`, `NewAvgTextColumn`, `NewMaxTextColumn`, `NewMinTextColumn` | `TextColumn::sum`, `avg`, `max`, `min` | Total, average or compare active records' values. |

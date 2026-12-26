@@ -243,6 +243,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Descriptions(descriptionsOf([]models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}, models.Visibility.Description)).
+									Cards().
+									EnumIcons(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Default(models.VisibilityPublic),
 								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
@@ -408,17 +410,7 @@ func postsTable(p *models.Post) *table.Table {
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
 		table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
-		// Two narrow number fields fit side by side at every width, a
-		// filter's column included.
-		table.NewFormQueryFilter("reading_time", func(i *ReadingTime) *form.Form {
-			return form.New(
-				form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-				form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-			).ResponsiveColumns(schema.NewResponsive(2))
-		}).
-			Label("Reading time").
-			QueryFunc(readingTime).
-			IndicatorsFunc(readingTimeChips),
+		readingTimeFilter(),
 		// Only verified staff review, found by name or email, as the
 		// post's form offers them.
 		table.NewFormQueryFilter("review", func(i *ReviewWait) *form.Form {
@@ -538,6 +530,22 @@ func hasComments(_ context.Context, query *model.Builder[models.Post], _ *models
 type ReadingTime struct {
 	Min *int32 `json:"min"`
 	Max *int32 `json:"max"`
+}
+
+// readingTimeFilter is the "Reading time" filter, which a writer's posts have
+// too.
+func readingTimeFilter() *table.FormQueryFilter[ReadingTime] {
+	// Two narrow number fields fit side by side at every width, a
+	// filter's column included.
+	return table.NewFormQueryFilter("reading_time", func(i *ReadingTime) *form.Form {
+		return form.New(
+			form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+			form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+		).ResponsiveColumns(schema.NewResponsive(2))
+	}).
+		Label("Reading time").
+		QueryFunc(readingTime).
+		IndicatorsFunc(readingTimeChips)
 }
 
 func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReadingTime) (*model.Builder[models.Post], error) {

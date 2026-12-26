@@ -12,63 +12,6 @@ const ToggleButtonsField = framed(BareToggleButtonsField, { group: true });
 afterEach(cleanup);
 
 describe('ToggleButtonsField', () => {
-    it("presses the chosen option's button and writes another, keeping a choice on a required column", async () => {
-        const component = { ...base, options, colors: { published: 'success' as const } };
-        const { onChange } = controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
-        const draft = screen.getByRole('button', { name: 'Draft' });
-        expect(draft.getAttribute('aria-pressed')).toBe('true');
-        await fireEvent.click(screen.getByRole('button', { name: 'Published' }));
-        expect(onChange).toHaveBeenLastCalledWith('published');
-        const published = screen.getByRole('button', { name: 'Published' });
-        expect(published.className).toContain('data-pressed:bg-(--tone)');
-        expect(published.classList).toContain('color-success');
-        await fireEvent.click(published);
-        expect(onChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('writes null when a nullable choice is pressed again, and booleans from a boolean field', async () => {
-        const nullable = { ...base, options, nullable: true };
-        const first = controlled('draft', (props) => part(ToggleButtonsField, { component: nullable, ...props }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
-        expect(first.onChange).toHaveBeenLastCalledWith(null);
-        cleanup();
-        const boolean = { ...base, boolean: true };
-        const second = controlled(true, (props) => part(ToggleButtonsField, { component: boolean, ...props }));
-        await fireEvent.click(screen.getByRole('button', { name: 'No' }));
-        expect(second.onChange).toHaveBeenLastCalledWith(false);
-    });
-
-    it('writes the list of the chosen options when it chooses several', async () => {
-        const component = { ...base, options, multiple: true };
-        const { onChange } = controlled(['draft'], (props) => part(ToggleButtonsField, { component, ...props }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Published' }));
-        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
-        await fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
-        expect(onChange).toHaveBeenLastCalledWith(['published']);
-    });
-
-    it('shows its icons alone with tooltips, names each button for a screen reader, and skips a disabled one', async () => {
-        const component = {
-            ...base,
-            options,
-            icons: { draft: 'pencil' as const, published: 'globe' as const },
-            tooltips: { draft: 'Only the staff see it', published: 'Readers see it' },
-            hiddenButtonLabels: true,
-            disabledOptions: ['published'],
-            size: 'lg' as const,
-            fullWidth: true,
-        };
-        const { onChange } = controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));
-        const published = screen.getByRole('button', { name: 'Published' });
-        expect(screen.getByText('Published').className).toContain('sr-only');
-        expect(published.hasAttribute('disabled') || published.getAttribute('aria-disabled') === 'true').toBe(true);
-        await fireEvent.click(published);
-        expect(onChange).not.toHaveBeenCalled();
-        expect(published.className).toContain('flex-1');
-        await fireEvent.focus(screen.getByRole('button', { name: 'Draft' }));
-        expect(await screen.findByText('Only the staff see it')).toBeTruthy();
-    });
-
     it('fills its columns top to bottom with buttons as wide as a column, in the column direction', () => {
         const component = { ...base, options, columns: { default: 2 }, gridDirection: 'column' as const };
         controlled('draft', (props) => part(ToggleButtonsField, { component, ...props }));

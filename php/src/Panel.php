@@ -93,6 +93,9 @@ final class Panel
     /** @var list<class-string<PanelPage>> */
     private array $pages = [];
 
+    /** @var list<class-string> Both of the above, in the order that the panel added them. */
+    private array $members = [];
+
     /** @var list<string> */
     private array $discovers = [];
 
@@ -249,7 +252,7 @@ final class Panel
         return $this->show(__FUNCTION__, PageUrl::check($url));
     }
 
-    /** @param string $url The icon of the browser's tab, such as `/favicon.svg`. */
+    /** @param string $url The icon of the browser's tab, such as `/favicon.svg`, in place of the brand name's initials. */
     public function favicon(string $url): self
     {
         $this->plugins->sets(__FUNCTION__);
@@ -333,7 +336,7 @@ final class Panel
     /** Names the application's environment at the top of the panel, everywhere but in production. */
     public function environmentIndicator(): self
     {
-        return $this->environmentIndicatorUsing(fn (string $environment): ?EnvironmentIndicator => $environment === 'production' ? null : EnvironmentIndicator::of($environment));
+        return $this->environmentIndicatorUsing(static fn (string $environment): ?EnvironmentIndicator => $environment === 'production' ? null : EnvironmentIndicator::of($environment));
     }
 
     /** @param Closure(string): ?EnvironmentIndicator $indicator By the environment's name. Null shows none. */
@@ -708,6 +711,8 @@ final class Panel
     public function resources(array $resources): self
     {
         $this->resources = [...$this->resources, ...$resources];
+        $this->members = [...$this->members, ...$resources];
+        $this->plugins->offers($resources);
 
         return $this;
     }
@@ -716,6 +721,7 @@ final class Panel
     public function pages(array $pages): self
     {
         $this->pages = [...$this->pages, ...$pages];
+        $this->members = [...$this->members, ...$pages];
 
         return $this;
     }
@@ -950,14 +956,14 @@ final class Panel
     }
 
     /**
-     * Adds the same actions, columns or filters to several resources. The closure runs for each resource of the panel,
+     * Adds the same actions, columns or filters to several resources, or opens them to AI. The closure runs for each resource of the panel,
      * whenever its list or a page of its records needs them, and tells them apart by class, by `model()` or by `slug()`.
      *
      * @param  Closure(\Halogen\Resource<*>, ResourceAdditions): mixed  $add
      */
     public function resourcesUsing(Closure $add): self
     {
-        $this->extensions->additions[] = $add;
+        $this->extensions->additions[] = new ResourcesUsing($add, $this->plugins->current);
 
         return $this;
     }
@@ -1527,7 +1533,7 @@ final class Panel
     public function definition(): PanelDefinition
     {
         $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth, $this->mcp);
-        [$resources, $pages] = $this->declared();
+        [$resources, $pages, $members] = $this->declared();
         $this->refuseUiOfPrograms($programs, $pages);
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
@@ -1552,6 +1558,7 @@ final class Panel
             tenant: $this->tenant,
             resources: $resources,
             pages: $pages,
+            members: $members,
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
@@ -1587,20 +1594,20 @@ final class Panel
         );
     }
 
-    /** @return array{list<class-string<Resource<*>>>, list<class-string<PanelPage>>} With those that `discover()` finds. */
+    /** @return array{list<class-string<Resource<*>>>, list<class-string<PanelPage>>, list<class-string>} With those that `discover()` finds, and both in the order that they came. */
     private function declared(): array
     {
-        [$resources, $pages] = [$this->resources, $this->pages];
+        [$resources, $pages, $members] = [$this->resources, $this->pages, $this->members];
         $placed = [$this->accounts['profile'] ?? null, $this->tenancy->registration, $this->tenancy->profile];
         foreach (app(Discovery::class)->in($this->discovers) as $class) {
             if (is_subclass_of($class, Resource::class)) {
-                $resources[] = $class;
+                $resources[] = $members[] = $class;
             } elseif (is_subclass_of($class, PanelPage::class) && ! in_array($class, $placed, true)) {
-                $pages[] = $class;
+                $pages[] = $members[] = $class;
             }
         }
 
-        return [array_values(array_unique($resources)), array_values(array_unique($pages))];
+        return [array_values(array_unique($resources)), array_values(array_unique($pages)), array_values(array_unique($members))];
     }
 
     /**

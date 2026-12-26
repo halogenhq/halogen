@@ -32,6 +32,7 @@ import { Button } from '@/components/patterns/button';
 import DialogContent from '@/components/patterns/dialog.vue';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -56,7 +57,7 @@ onBeforeUnmount(() => src.value && URL.revokeObjectURL(src.value));
 </script>
 
 <template>
-    <Dialog open @update:open="(open: boolean) => open || emit('done', null)">
+    <Dialog open :container="body" @update:open="(open: boolean) => open || emit('done', null)">
         <DialogContent class="responsive-dialog sm:max-w-2xl">
             <DialogHeader class="pe-8">
                 <DialogTitle>{{ t('forms.fields.file_upload.editor.title', { label: file.name }) }}</DialogTitle>

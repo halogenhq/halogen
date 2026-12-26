@@ -30,6 +30,7 @@
                     "records": {
                         "data": [
                             {
+                                "record_key": "1",
                                 "entry": {
                                     "kind": "action",
                                     "event": "approve",
@@ -37,7 +38,8 @@
                                     "$etc": true
                                 },
                                 "$etc": true
-                            }
+                            },
+                            { "record_key": "29", "label": "Approved", "$etc": true }
                         ],
                         "$etc": true
                     },

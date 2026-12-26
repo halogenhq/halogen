@@ -23,6 +23,7 @@ pub(crate) fn changes(
                 label: None,
                 old: old.clone(),
                 new: new.clone(),
+                ..FieldChange::default()
             })
         })
         .collect();
@@ -114,6 +115,7 @@ mod tests {
             field: field.into(),
             old,
             new,
+            ..FieldChange::default()
         }
     }
 

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { errorId, trim, type CheckboxList, type CheckboxListOptions, type SelectOption } from '@halogenhq/core';
+import {
+    fieldUrl,
+    errorId,
+    trim,
+    type CheckboxList,
+    type CheckboxListOptions,
+    type SelectOption,
+} from '@halogenhq/core';
 import { computed, ref } from 'vue';
 import CheckboxOptions from '@/components/fields/checkbox-options.vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
@@ -23,9 +30,8 @@ const t = useTranslator();
 // A relationship answers its records as options, and a related value the options of the record with their groups and the
 // disabled ones.
 const loads = computed(() => component.relationship !== undefined || component.recordOptions === true);
-const loaded = useJson<SelectOption[] | CheckboxListOptions>(
-    () => (loads.value ? `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options` : null),
-    { params: () => (component.recordOptions && recordKey !== undefined ? { record: recordKey } : undefined) },
+const loaded = useJson<SelectOption[] | CheckboxListOptions>(() =>
+    loads.value ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null,
 );
 const failed = computed(() => loads.value && loaded.error.value !== undefined);
 const source = computed((): Partial<CheckboxListOptions> => {

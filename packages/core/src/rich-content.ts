@@ -2,20 +2,27 @@
 // a Markdown editor holds its attached images. Only the editors import it, so it is an entry of its own, which the
 // panel's shell leaves out.
 import type { RichEditorBlockForm, RichEditorBlockPreview, SelectOption } from './contract.gen';
+import { fieldQuery } from './field-url';
 import { fieldErrors, requestJson } from './writes';
 
-// `resourceUrl` is the URL of the resource whose form holds the editor.
-export function editorUrl(resourceUrl: string, name: string): string {
-    return `${resourceUrl}/fields/${encodeURIComponent(name)}`;
+// `resourceUrl` is the URL of the resource whose form holds the editor, and `record` the route key of the record that the
+// form edits.
+export function editorUrl(resourceUrl: string, name: string, record?: string): string {
+    return `${resourceUrl}/fields/${encodeURIComponent(name)}${fieldQuery({ record })}`;
+}
+
+function under(url: string, path: string): string {
+    const [editor, query] = url.split('?');
+    return `${editor}/${path}${query === undefined ? '' : `?${query}`}`;
 }
 
 // `search` is what the user typed after `@`.
 export function searchMentions(url: string, search: string, signal?: AbortSignal): Promise<SelectOption[]> {
-    return requestJson({ method: 'get', url: `${url}/mentions`, params: search ? { search } : {}, signal });
+    return requestJson({ method: 'get', url: under(url, 'mentions'), params: search ? { search } : {}, signal });
 }
 
 export function blockForm(url: string, block: string, signal?: AbortSignal): Promise<RichEditorBlockForm> {
-    return requestJson({ method: 'get', url: `${url}/blocks/${encodeURIComponent(block)}`, signal });
+    return requestJson({ method: 'get', url: under(url, `blocks/${encodeURIComponent(block)}`), signal });
 }
 
 // The errors of a refused block's form, by field.
@@ -34,7 +41,7 @@ export async function previewBlock(
     try {
         return await requestJson({
             method: 'post',
-            url: `${url}/blocks/${encodeURIComponent(block)}`,
+            url: under(url, `blocks/${encodeURIComponent(block)}`),
             data: values,
         });
     } catch (failure) {
@@ -55,7 +62,7 @@ export function storedBlockPreview(url: string, block: string, config: Record<st
     if (!preview) {
         preview = requestJson<RichEditorBlockPreview>({
             method: 'post',
-            url: `${url}/blocks/${encodeURIComponent(block)}/preview`,
+            url: under(url, `blocks/${encodeURIComponent(block)}/preview`),
             data: config,
         }).then((answer) => answer.preview);
         // A failed preview is asked for again the next time, rather than kept.

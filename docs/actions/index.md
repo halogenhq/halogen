@@ -289,7 +289,7 @@ By default, an action's label comes from its name, so `CancelOrder` becomes "Can
 
 If you call these methods in the action's definition, they apply everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action]:php[Call them in `using` on the listed class] to change one place.
 
-A page's header fills one button with color, so your team sees the main action first. It's the first action that has a color and isn't outlined, and it takes the panel's primary color. The others there stay neutral, except that `danger` stays red. In a row, a toolbar or a modal, each button has the color you chose.
+A page's header fills one button with color, so your team sees the main action first. It's the first action that has a color and isn't outlined, and it takes the panel's primary color. The others there stay neutral, except that `danger` stays red. This action is last on every page of a record. On the create and edit pages it has an outline, since **Save** is the filled button there. In a row, a toolbar or a modal, each button has the color you chose.
 
 ### Naming what it did
 
@@ -521,13 +521,13 @@ A call to a payment provider or carrier can take seconds. Inside a transaction, 
 :::
 
 :::rust
-The record isn't locked while the handler runs. If several writes belong together, wrap those in `laravel::db::transaction`.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `laravel::db::transaction`.
 
 You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 :::
 
 :::go
-The record isn't locked while the handler runs. If several writes belong together, wrap those in `db.Transaction`.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `db.Transaction`.
 
 You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 :::

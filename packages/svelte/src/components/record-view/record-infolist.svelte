@@ -60,7 +60,7 @@
 
 {#if infolist.locales && fillsPage}
     <Suspense>
-        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-48" />{/snippet}
+        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-7 w-48" />{/snippet}
         <InfolistLocaleSwitcher locales={infolist.locales} />
     </Suspense>
 {/if}

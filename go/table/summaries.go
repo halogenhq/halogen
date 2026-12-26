@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 
 	"go.laravel.com/db"
 
@@ -193,6 +194,9 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 			problems = append(problems, fmt.Errorf("the %s column summarizes its values with two %s summaries: keep one", field.Column, named))
 		}
 		seen[named] = true
+		if c.cells.currency != nil && slices.Contains([]schema.SummaryKind{schema.SummaryKindSum, schema.SummaryKindAverage, schema.SummaryKindRange}, s.kind) {
+			problems = append(problems, fmt.Errorf("the %s column's MoneyFunc gives each record its own currency, and amounts of several currencies have no %s: drop the summary, or summarize a column that holds the amounts in one currency", field.Column, s.kind))
+		}
 		number := isNumber(held)
 		switch s.kind {
 		case schema.SummaryKindCustom:

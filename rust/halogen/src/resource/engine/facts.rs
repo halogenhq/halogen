@@ -24,6 +24,7 @@ pub struct RecordFacts {
     pub(crate) name: &'static str,
     pub(crate) key: &'static str,
     pub(crate) route_key: &'static str,
+    pub(crate) morph: Option<&'static str>,
     read: Arc<dyn ReadsRecords>,
 }
 
@@ -127,6 +128,7 @@ impl RecordFacts {
             name: meta.name,
             key: meta.key.name(),
             route_key: meta.route_key,
+            morph: Some(meta.morph),
             read: Arc::new(Of::<M>(PhantomData)),
         }
     }
@@ -138,6 +140,7 @@ impl RecordFacts {
             name: R::NAME,
             key: R::KEY,
             route_key: R::KEY,
+            morph: None,
             read: Arc::new(OfRow::<R>(PhantomData)),
         }
     }

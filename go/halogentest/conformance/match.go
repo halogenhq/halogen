@@ -11,6 +11,8 @@ import (
 	"halogenhq.dev/halogen/internal/contract"
 )
 
+// Adapted from Filament's conformance tests, under the license in
+// LICENSE-filament.
 func match(want, actual any, at string, problems *[]string) {
 	if want == "$any" {
 		return

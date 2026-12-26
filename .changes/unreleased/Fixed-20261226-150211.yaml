@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust and Go, an action that runs outside a transaction reads its record without locking it. A database user that may only read can run it.'
+time: 2026-12-26T15:02:11.000000+07:00

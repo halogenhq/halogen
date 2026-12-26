@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'With the Svelte renderer, a page that you leave from a form''s field logs no `derived_inert` warning in the browser''s console.'
+time: 2026-12-26T10:36:00.000000+07:00

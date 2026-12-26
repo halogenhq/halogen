@@ -167,7 +167,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		return nil, err
 	}
 
-	return record, dispatchWrite(ctx, RecordCreated{
+	return record, dispatchWrite(withWritten(ctx, record), RecordCreated{
 		Panel:    panelOf(ctx),
 		Resource: r.labels.Slug,
 		Key:      key,
@@ -381,7 +381,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		return err
 	}
 
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(withWritten(ctx, record), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // The save of the action that writes, if it has its own, comes before the resource's.

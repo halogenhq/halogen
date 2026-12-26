@@ -81,7 +81,7 @@
             case 'CheckboxList':
                 return { optionsUrl, recordKey };
             case 'IconPicker':
-                return { optionsUrl, path };
+                return { optionsUrl, path, recordKey };
             case 'RichEditor':
                 return {
                     target: files?.target,
@@ -89,6 +89,7 @@
                     urls: files?.urls?.[path],
                     trackUpload: store.trackUpload,
                     resourceUrl,
+                    recordKey,
                 };
             case 'MarkdownEditor':
                 return { target: files?.target, path, trackUpload: store.trackUpload };
@@ -101,7 +102,13 @@
 
 <!-- A View page without an infolist shows each field's value as an entry would, with no control. -->
 {#if context.operation === 'view' && isPresented(component)}
-    <FieldValue {component} value={field.value} {optionLabel} resourceUrl={context.resourceUrl} />
+    <FieldValue
+        {component}
+        value={field.value}
+        {optionLabel}
+        resourceUrl={context.resourceUrl}
+        recordKey={context.recordKey}
+    />
 {:else}
     <Control {component} {...shared} {...own} />
 {/if}

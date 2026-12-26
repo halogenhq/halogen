@@ -176,3 +176,37 @@ func TestACountOfIconsTakesTheIconsOfTheValues(t *testing.T) {
 		}
 	}
 }
+
+func TestAColumnOfSeveralCurrenciesGivesEachCellItsOwnAndTakesNoSum(t *testing.T) {
+	type order struct {
+		ID       int64           `json:"id"`
+		Total    numeric.Decimal `json:"total"`
+		Currency string          `json:"currency"`
+	}
+	currency := func(o *order) string { return o.Currency }
+	probe, o := bindProbe[order]()
+	bound, err := table.New(table.NewTextColumn(&o.Total).MoneyFunc(currency).Summarize(table.NewCount())).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for code, want := range map[string]string{"jpy": "JPY", "USD": "USD", "": "", "euros": ""} {
+		state, err := bound.Cells[0].State(t.Context(), &order{Currency: code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if state != nil {
+			got = state.Currency
+		}
+		if got != want {
+			t.Errorf("an amount in %q shows in %q, not %q", code, got, want)
+		}
+	}
+	for _, summary := range []table.Summarizer{table.NewSum(), table.NewAverage(), table.NewRange()} {
+		probe, o := bindProbe[order]()
+		_, err := table.New(table.NewTextColumn(&o.Total).MoneyFunc(currency).Summarize(summary)).BindTable(probe, "")
+		if err == nil || !strings.Contains(err.Error(), "amounts of several currencies have no") {
+			t.Errorf("a summary of several currencies boots with %v", err)
+		}
+	}
+}

@@ -27,7 +27,7 @@ const translates = useFormSelector(store, (form) => form.locales !== undefined);
     <div v-if="translates" class="flex flex-col gap-3 sm:gap-5">
         <PartSuspense>
             <LocaleSwitcher :store="store" :in-address="fillsPage" />
-            <template #fallback><Skeleton class="h-8 w-48" /></template>
+            <template #fallback><Skeleton class="h-7 w-48" /></template>
         </PartSuspense>
         <FormFields :context="context" :fills-page="fillsPage" :autofocus="autofocus" :row="row" />
     </div>

@@ -151,7 +151,7 @@ final class Catalogs
         $path = self::path($tag);
         $own = $this->own($panel, $tag);
         if (is_file($path) && $own === [] && ($tag === 'en' || $this->own($panel, 'en') === [])) {
-            return new Catalog($tag, fn (): string => (string) file_get_contents($path));
+            return new Catalog($tag, static fn (): string => (string) file_get_contents($path));
         }
         $lines = $this->lines($tag) ?: $this->lines(str_replace('-', '_', $tag));
         $language = self::language($tag);
@@ -172,7 +172,7 @@ final class Catalogs
         $english = array_filter($english, fn (string $key): bool => ! self::isForm($key, $spoken), ARRAY_FILTER_USE_KEY);
         $renamed = array_filter($this->own($panel, 'en'), fn (string $key): bool => preg_match(self::OPEN, $key) !== 1, ARRAY_FILTER_USE_KEY);
 
-        return new Catalog($tag, fn (): string => json_encode($spoken + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return new Catalog($tag, static fn (): string => json_encode($spoken + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string, string> */

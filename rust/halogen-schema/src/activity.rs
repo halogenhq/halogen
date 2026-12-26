@@ -1,6 +1,9 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::props::OptionLabels;
 use crate::{Component, IconNodes, PanelUser};
 
 /// What an entry of the activity log records.
@@ -68,6 +71,15 @@ pub struct ActivityChange {
     pub masked: bool,
     /// The form's field, which formats both values as the record's View page would.
     pub component: Option<Component>,
+    /// What the items of a list of related records hold their record's key under, by the list's path, as
+    /// `slots.cues`. Two items with one key are the same item before and after the write. A related record that
+    /// the write left as it was may hold its key alone. A list that a column holds has no entry here.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub item_keys: BTreeMap<String, String>,
+    /// The titles of the records that either value names, by the field or by the path of a select in a list's
+    /// items. A record whose title the viewer may not see has none, so its key shows.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
     /// Whether Restore puts the field's old value back for the viewer: the resource is `restorable`, the viewer
     /// may write the field, and the log kept its old value, which it keeps of no secret, relationship or file.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
@@ -83,8 +95,8 @@ pub struct ActivityEntry {
     pub id: String,
     /// What the entry records.
     pub kind: ActivityKind,
-    /// The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire name,
-    /// `page_saved`, or a security event's, such as `logged_in`.
+    /// The event: `created`, `updated` or `deleted`, `values_restored` for a restore, `reorder` for a
+    /// reordering, an action's wire name, `page_saved`, or a security event's, such as `logged_in`.
     pub event: String,
     /// What happened, in the panel's words: "Created", or an action's label.
     pub label: String,
@@ -173,6 +185,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::SelectOption;
+    use crate::props::OptionLabel;
     use crate::tests::round_trip;
 
     #[test]
@@ -245,6 +259,29 @@ mod tests {
         assert_eq!(
             assistant["origin"],
             json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
+        );
+    }
+
+    #[test]
+    fn a_change_of_a_list_names_its_items_keys_and_the_records_that_they_choose() {
+        let change = round_trip(ActivityChange {
+            field: "slots".into(),
+            old: json!([{ "id": 1 }, { "id": 2, "band_id": 4 }]),
+            new: json!([{ "id": 1 }, { "id": 2, "band_id": 5 }]),
+            item_keys: [("slots".to_owned(), "id".to_owned())].into(),
+            option_labels: OptionLabels(
+                [(
+                    "slots.band_id".to_owned(),
+                    OptionLabel::Options(vec![SelectOption::new("5", "The Cures")]),
+                )]
+                .into(),
+            ),
+            ..ActivityChange::default()
+        });
+        assert_eq!(change["itemKeys"], json!({ "slots": "id" }));
+        assert_eq!(
+            change["optionLabels"],
+            json!({ "slots.band_id": [{ "value": "5", "label": "The Cures" }] })
         );
     }
 

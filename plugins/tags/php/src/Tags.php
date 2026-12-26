@@ -80,6 +80,7 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
             'remove' => __('Remove :name'),
             'create' => __('Create “:name”'),
             'empty' => __('No tags match.'),
+            'placeholder' => __('New tag'),
         ]]);
     }
 

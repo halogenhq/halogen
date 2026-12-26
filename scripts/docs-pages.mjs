@@ -264,16 +264,150 @@ function samples(node, { path, region }, file, shown) {
     return written.join('\n\n');
 }
 
-// A fence for each renderer, with its name in place of `{renderer}` and `{Renderer}`.
+// A fence for each renderer, with its name in place of `{renderer}`.
 function fences(markdown, node, shown) {
     const text = markdown.slice(node.position.start.offset, node.position.end.offset);
     const written = shown.map((renderer) => {
-        const named = text.replaceAll('{renderer}', renderer.slug).replaceAll('{Renderer}', renderer.title);
+        const named = text.replaceAll('{renderer}', renderer.slug);
         if (shown.length === 1) return named;
         const meta = tab(node.meta?.replace(/^\{(.*)\}$/, '$1'), renderer, shown);
         return named.replace(/^(`+\w*).*/, `$1 ${meta}`);
     });
     return written.join('\n\n');
+}
+
+// A remark plugin that gives each PHP sample the imports it needs. It runs after Fumadocs' `remarkInclude`, on a page
+// that `render` wrote. A sample that is a whole file gets every import it lacks, and any other gets the ones that its
+// section, from one H2 to the next, hasn't shown. The caller passes its own `replaceSource`, since Fumadocs keeps a
+// page's edits inside the copy of the package that made them.
+export function remarkPhpImports({ replaceSource }) {
+    return (tree, page) => {
+        const markdown = String(page);
+        const shown = new Set();
+        walk(tree, (node) => {
+            if (node.type === 'heading' && node.depth === 2) shown.clear();
+            if (node.type !== 'code' || node.lang !== 'php') return;
+            const { start, end } = node.position;
+            const path = /^::include\[([^\]\n]+)#[^#\]\n]+\]/.exec(markdown.slice(start.offset, end.offset))?.[1];
+            if (!path) return;
+            node.value = withImports(node.value, resolve(dirname(page.path), path), TITLE.exec(node.meta ?? '')?.[1], shown);
+            let fence = '```';
+            while (node.value.includes(fence)) fence += '`';
+            replaceSource(page, node, `${[`${fence}php`, node.meta].filter(Boolean).join(' ')}\n${node.value}\n${fence}`);
+        });
+    };
+}
+
+const TITLE = /(?:^|\s)title="([^"]*)"/;
+const PHP_IMPORT = /^use (?:(function|const) )?([\w\\]+)(?: as (\w+))?;$/gm;
+const PHP_TYPE = /^(?:final |abstract |readonly )*(?:class|enum|interface|trait) (\w+)/gm;
+// The heredocs, strings and comments of PHP code. `#[` opens an attribute.
+const PHP_TEXT = /<<<(['"]?)(\w+)\1\n[\s\S]*?\n\s*\2\b|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|(?:\/\/|#(?!\[)).*|\/\*[\s\S]*?\*\//g;
+// The type after a doc block's tag, as in `@param Collection<int, Order> $orders`.
+const PHP_DOC_TYPE = /@[\w-]+ +(?:[^\s<({]|[<({].*[>)}])+/g;
+const PHP_NAME = /(?<![\w$\\]|->|::|\b(?:function|const|case|class|enum|interface|trait) )[a-z_]\w*\b(?!\\)/gi;
+// The namespace of the classes that only the Shop has, for its samples.
+const SAMPLES = 'Docs\\';
+
+// `code`, a region of the PHP file at `file`, with the imports that it needs in `title`, the reader's file. `shown` holds
+// the imports that its section has shown, and gets the sample's.
+function withImports(code, file, title, shown) {
+    const php = readFileSync(file, 'utf8');
+    const namespace = namespaceIn(php);
+    const imports = importsOf(php);
+    const own = importsOf(code).filter(({ line }) => php.includes(`\n${line}\n`));
+    const types = [...code.matchAll(PHP_TYPE)].map(([, name]) => name);
+    const isWholeFile = own.length > 0 || types.length > 0;
+    const isTitled = title && (title.startsWith('app/') || namespace?.startsWith(SAMPLES));
+    const home = isTitled ? namespaceOf(classOf(title)) : (namespace ?? '');
+
+    const added = [...namesIn(code)]
+        .filter((name) => !types.includes(name) && !own.some(({ alias }) => alias === name))
+        .flatMap((name) => imports.find(({ alias }) => alias === name) ?? unimported(name, file, namespace) ?? [])
+        .map(({ kind, name, alias }) => importOf(kind, readersClass(name), alias))
+        .filter(({ name, line }) => namespaceOf(name) !== home && (isWholeFile || !shown.has(line)));
+    for (const { line } of [...own, ...added]) shown.add(line);
+    if (added.length === 0) return code;
+
+    // Pint's order: the classes by name, a blank line, then the functions.
+    const sorted = [...own, ...added].sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
+    const groups = [sorted.filter(({ kind }) => !kind), sorted.filter(({ kind }) => kind)];
+    const block = groups.filter((group) => group.length > 0).map((group) => group.map(({ line }) => line).join('\n'));
+    const lines = code.split('\n');
+    const isOwn = (line) => own.some((written) => written.line === line);
+    const before = lines.slice(0, Math.max(0, lines.findIndex(isOwn)));
+    const after = lines.slice(lines.findLastIndex(isOwn) + 1).join('\n').replace(/^\n+/, '');
+    return [...before, `${block.join('\n\n')}\n`, after].join('\n');
+}
+
+function sortKey({ name }) {
+    return name.replaceAll('\\', ' ').toLowerCase();
+}
+
+function namespaceIn(php) {
+    return /^namespace (.*);$/m.exec(php)?.[1];
+}
+
+function importOf(kind, name, alias) {
+    const as = name.split('\\').at(-1) === alias ? '' : ` as ${alias}`;
+    return { kind, name, alias, line: `use ${kind ? `${kind} ` : ''}${name}${as};` };
+}
+
+function importsOf(php) {
+    return [...php.matchAll(PHP_IMPORT)].map(([, kind, name, alias]) => importOf(kind, name, alias ?? name.split('\\').at(-1)));
+}
+
+// The names that PHP code reads, and that the types in its doc blocks do.
+function namesIn(code) {
+    const bare = code.replace(PHP_TEXT, (text) => (text.startsWith('/**') ? (text.match(PHP_DOC_TYPE) ?? []).join('\n') : "''"));
+    return new Set([...bare.matchAll(PHP_NAME)].map(([name]) => name));
+}
+
+// The class that `name` is where `file` doesn't import it: one of the same folder that a page shows or, in a file
+// without a namespace, one of PHP's own.
+function unimported(name, file, namespace) {
+    if (namespace === undefined) return /^[A-Z]\w*[a-z]/.test(name) ? { name, alias: name } : undefined;
+    const isNeighbour = basename(file, '.php') !== name && existsSync(join(dirname(file), `${name}.php`));
+    const found = `${namespace}\\${name}`;
+    return isNeighbour && !readersClass(found).startsWith(SAMPLES) ? { name: found, alias: name } : undefined;
+}
+
+function namespaceOf(name) {
+    return name.slice(0, Math.max(0, name.lastIndexOf('\\')));
+}
+
+// The class of a file of the reader's application, as Laravel's Composer file autoloads it.
+function classOf(title) {
+    return title.replace(/^[a-z]/, (letter) => letter.toUpperCase()).replace(/\.php$/, '').replaceAll('/', '\\');
+}
+
+let readersClasses;
+
+// The name in the reader's application of the class `name`. A class that only the Shop has is the one that a page shows
+// in a file of its own, by the title of that sample, or else the first of the same short name.
+function readersClass(name) {
+    if (!name.startsWith(SAMPLES)) return name;
+    readersClasses ??= titledClasses();
+    return readersClasses.get(name) ?? readersClasses.get(name.split('\\').at(-1)) ?? name;
+}
+
+// The reader's name of each class that the pages title a PHP sample with, by the Shop's name and by the short one.
+function titledClasses() {
+    const classes = new Map();
+    for (const { file } of pages('php')) {
+        walk(parse(readFileSync(file, 'utf8')), (node) => {
+            const title = isInclude(node) && TITLE.exec(node.attributes?.meta ?? '')?.[1];
+            if (!title || !/^(app|tests)\/.*\.php$/.test(title)) return;
+            const short = basename(title, '.php');
+            const { path } = includeTarget(node);
+            if (basename(path) === `${short}.php`) {
+                const namespace = namespaceIn(readFileSync(resolve(dirname(file), path), 'utf8'));
+                if (!classes.has(`${namespace}\\${short}`)) classes.set(`${namespace}\\${short}`, classOf(title));
+            }
+            if (!classes.has(short)) classes.set(short, classOf(title));
+        });
+    }
+    return classes;
 }
 
 // The page of `docs/<section>` at `file`, as `forms/index`, or undefined for any other file.

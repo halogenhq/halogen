@@ -43,9 +43,6 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		if r.policy.restore == nil || r.policy.forceDelete == nil {
 			problems = append(problems, errors.New("SoftDeletes needs both Restore and ForceDelete on its policy"))
 		}
-		if r.nested != nil {
-			problems = append(problems, errors.New("a nested resource cannot use SoftDeletes"))
-		}
 	}
 	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
@@ -71,6 +68,17 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		}
 	}
 	return problems
+}
+
+// A relation manager lists none of the trash, which stays on the nested resource's own list.
+func (r *resource) withoutTrashedFilter() {
+	name := r.trash.filter
+	r.trash.filter = ""
+	r.resolved.list.Filters = slices.DeleteFunc(slices.Clone(r.resolved.list.Filters), func(filter bind.Filter) bool { return filter.Name == name })
+}
+
+func withoutTrashedFilters(filters []schema.Filter) []schema.Filter {
+	return slices.DeleteFunc(slices.Clone(filters), func(filter schema.Filter) bool { return filter.Component == "TrashedFilter" })
 }
 
 func (r *resource) hasSoftDeletes() bool { return r.trash.field != nil }
@@ -234,7 +242,7 @@ func (r *resource) restore(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx)})
+	return dispatchWrite(loggedAs(ctx, string(bind.BuiltinRestore), ""), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx)})
 }
 
 func (r *resource) forceDelete(ctx context.Context, record any) error {
@@ -255,7 +263,7 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err = files.deleteAfterCommit(ctx, deleted); err != nil {
 		return err
 	}
-	return dispatchWrite(ctx, deleted)
+	return dispatchWrite(loggedAs(ctx, string(bind.BuiltinForceDelete), ""), deleted)
 }
 
 func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
@@ -286,11 +294,15 @@ func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record an
 
 func (pg *resourcePages) runRecovery(ctx context.Context, a *bind.Action, record any, batch string) error {
 	before := snapshotOf(pg.resource, record)
+	running := ctx
+	if batch != "" {
+		running = loggedAs(ctx, "", batch)
+	}
 	var err error
 	if a.Builtin == bind.BuiltinRestore {
-		err = pg.resource.restore(ctx, record)
+		err = pg.resource.restore(running, record)
 	} else {
-		err = pg.resource.forceDelete(ctx, record)
+		err = pg.resource.forceDelete(running, record)
 	}
 	if err != nil {
 		return err

@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
 /** Checks several options, which a list of the model holds, or several related records. */
 final class CheckboxList extends Field implements ChoosesRecords
 {
-    use TakesColumns, TakesOptionGroups, TakesOptions, TakesSeveral {
+    use TakesCards, TakesColumns, TakesOptionGroups, TakesOptions, TakesSeveral {
         TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOptions;
     }
@@ -147,10 +147,12 @@ final class CheckboxList extends Field implements ChoosesRecords
         return new Schema(
             $this->base(),
             bulkToggleable: $this->isBulkToggleable ?: Absent::Property,
+            cards: $this->isCards ?: Absent::Property,
             columns: $this->columns,
             descriptions: self::mapOf($this->descriptions),
             disabledOptions: $this->shownDisabled(),
             gridDirection: $this->gridDirection,
+            icons: self::mapOf($this->cardIcons()),
             maxItems: $this->maxItems ?? Absent::Property,
             minItems: $this->minItems ?? Absent::Property,
             optionGroups: $this->shownGroups(),
@@ -164,17 +166,17 @@ final class CheckboxList extends Field implements ChoosesRecords
     public function problems(): array
     {
         if ($this->offersRecords()) {
-            $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null;
+            $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->icons !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null;
 
             $offers = $this->related === null ? 'its relationship\'s records' : 'what its related value does';
 
             return array_keys(array_filter([
-                "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()` and what disables one." => $isFixed,
+                "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()`, `icons()` and what disables one." => $isFixed,
                 "keeps a list: cast its related value to 'array'." => $this->related !== null && ! ModelCast::isJson($this->cast()),
             ]));
         }
 
-        return $this->optionProblems(['descriptions' => $this->descriptions]);
+        return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];
     }
 
     /** Whether the options come from the server for each reader, rather than from the field. */

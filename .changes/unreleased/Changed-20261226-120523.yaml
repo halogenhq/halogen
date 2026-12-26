@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** In Rust and Go, a delete, a restore and a delete for good each leave one entry in the activity log, and not two. The entries of a reorder say "Reordered" and share a batch. Read about [the names of the events](https://halogenhq.dev/docs/prologue/upgrade/0-8#reading-the-activity-log).'
+time: 2026-12-26T12:05:23.000000+07:00

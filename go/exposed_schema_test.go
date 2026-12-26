@@ -117,6 +117,8 @@ func TestAnAttributeIsDescribedAsAProgramReadsIt(t *testing.T) {
 		"related records themselves":     {entrySchema(bind.Entry{Relations: []bind.Relation{{Name: "comments"}}}), `{}`},
 		"a count":                        {entrySchema(bind.Entry{Aggregate: &bind.Aggregate{Fn: "count"}}), `{"minimum":0,"type":"integer"}`},
 		"a sum":                          {entrySchema(bind.Entry{Aggregate: &bind.Aggregate{Fn: "sum"}}), `{"type":["number","string","null"]}`},
+		"a maximum":                      {entrySchema(bind.Entry{Aggregate: &bind.Aggregate{Fn: "max", Field: bind.Field{Type: reflect.TypeFor[*string]()}}}), `{"type":["null","string"]}`},
+		"a minimum":                      {entrySchema(bind.Entry{Aggregate: &bind.Aggregate{Fn: "min", Field: bind.Field{Type: reflect.TypeFor[*int64]()}}}), `{"type":["null","integer","string"]}`},
 		"a function's value":             {entrySchema(bind.Entry{Name: "word_count"}), `null`},
 	} {
 		described, err := json.Marshal(test.described, json.Deterministic(true), json.FormatNilMapAsNull(true))

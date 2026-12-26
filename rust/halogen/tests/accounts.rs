@@ -342,6 +342,7 @@ fn create() -> Application {
 fn staff_only() -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_URL", "https://ann:secret@example.com/shop?theme=dark")
         .with_services(|app| {
             app.instance(Members(Mutex::new(Vec::new())));
         })
@@ -364,6 +365,9 @@ fn staff_only() -> Application {
 async fn a_new_user_can_open_a_panel_whose_access_rule_lets_them_in(_app: Application) -> laravel::Result<()> {
     assert!(halogen::can_open_a_panel(&Member::new(1, "ada")).await?);
     assert!(!halogen::can_open_a_panel(&eve()).await?);
+    let url = halogen::panel_url_for(&Member::new(1, "ada")).await?;
+    assert_eq!(url.as_deref(), Some("https://example.com/shop/admin"));
+    assert_eq!(halogen::panel_url_for(&eve()).await?, None);
     Ok(())
 }
 
@@ -519,12 +523,10 @@ async fn a_right_confirmation_counts_against_neither_limit(app: Application) {
             .acting_as(&member)
     };
     for id in 0..6 {
-        confirm(Member::new(100 + id, "staff"))
-            .await
-            .assert_redirect_to("/admin");
+        confirm(Member::new(100 + id, "staff")).await.assert_status(201);
     }
     for _ in 0..6 {
-        confirm(Member::new(1, "ada")).await.assert_redirect_to("/admin");
+        confirm(Member::new(1, "ada")).await.assert_status(201);
     }
     events.assert_dispatched_times::<PasswordConfirmed>(12);
 }

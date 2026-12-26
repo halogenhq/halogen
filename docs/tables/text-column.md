@@ -214,7 +214,19 @@ For money, pass a three-letter ISO 4217 currency code to :rust[`money`]:go[`Mone
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-14]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, Halogen uses the currency's decimal places. To show prices in whole dollars, pass zero to :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
+If your records are in several currencies, pass a function to :rust[`money_with`]:go[`MoneyFunc`]:php[`moneyUsing`] and return the code for each one. If your model keeps the code in a column, return that column. Here, an order is charged in the currency of the country it ships to:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-money-with]{meta='preview="A Total column with each order in its own currency: $378.00, £129.00 and €64.50."'}
+
+::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-money-with]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-money-with]{meta='title="app/Admin/OrderResource.php"'}
+
+If the function returns :rust[`None`]:go[an empty string]:php[`null`], the amount uses the currency you passed to :rust[`money`]:go[`Money`]:php[`money`]. Without one, it shows as a plain number. An [export](../resources/exporting.md) writes the code after the amount, such as `129.00 GBP`.
+
+A [summary](summaries.md#showing-a-sum-or-an-average) can't add up amounts in several currencies, so the column takes no sum, average or range. You may still count the records.
+
+By default, Halogen uses the currency's decimal places. A price in yen or dong has none. To show prices in whole dollars, pass zero to :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-1]{meta='preview="A Price column showing $249 and $129 without cents."'}
 
@@ -224,7 +236,7 @@ By default, Halogen uses the currency's decimal places. To show prices in whole 
 
 ### Changing the unit [#divide_by]
 
-You may divide the number before Halogen formats it using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. If you store prices in cents, divide by 100. Here, the shop counts units by the dozen:
+You may divide the number before Halogen formats it using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. If you store prices in cents, divide by 100. The divisor is the same for every record, so if some currencies have no cents, compute the amount in a [column of your own](relationship-columns.md) instead. Here, the shop counts units by the dozen:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-15]{meta='preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."'}
 
@@ -324,9 +336,9 @@ To include seconds, pass the medium style to :rust[`time_style`]:go[`TimeStyle`]
 
 ### Showing how long ago something happened
 
-When your team checks a queue, the age of an order may matter more than the date. To show a relative time such as **3 days ago**, use :rust[`since`]:go[`Since`]:php[`since`]:
+When your team checks a queue, the age of an order may matter more than the date. To show a relative time such as **3 days ago**, use :rust[`since`]:go[`Since`]:php[`since`]. If the moment is more than 30 days away, the column shows its day, such as **Nov 11**, and adds the year if it isn't this one:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that says how long ago each of three orders was placed."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that tells when each of three orders was placed."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-5]{meta='title="admin/orders.go"'}
 
@@ -548,7 +560,7 @@ In both cases, the server removes any HTML that the [rich editor](../forms/rich-
 
 You may include a name in the table's [search](searching.md) using :rust[`searchable`]:go[`Searchable`]:php[`searchable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/5]{meta='preview="A Name column with Ethan Carter and Poppy Turner under a Search by Name box."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/5]{meta='title="admin/columns.go"'}
 
@@ -564,7 +576,7 @@ By default, the search [ignores case and accents](searching.md#accents-and-capit
 
 To give a column a search box of its own, use :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]. The column still takes part in the table's search:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search Email box of its own."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search by Email box of its own."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/7]{meta='title="admin/columns.go"'}
 
@@ -671,7 +683,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Colors | `color`, `colors`, `enum_colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icons`, `enum_icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
-| Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
+| Numbers | `numeric`, `money`, `money_with` | `Numeric`, `Money`, `MoneyFunc` | `numeric`, `money`, `moneyUsing` | Set decimal places, one currency, or a currency for each record. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |
 | Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, time, both or a relative time. |

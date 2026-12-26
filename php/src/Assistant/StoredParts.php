@@ -101,7 +101,9 @@ final class StoredParts
             new: $change->new ?? null,
             old: $change->old ?? null,
             component: self::objectOr($change, 'component', fn (object $component): StoredJson => new StoredJson($component)),
+            itemKeys: self::objectOr($change, 'itemKeys', fn (object $keys): Map => new Map(array_filter(get_object_vars($keys), is_string(...)))),
             masked: self::flagOr($change, 'masked'),
+            optionLabels: self::objectOr($change, 'optionLabels', fn (object $labels): Map => new Map(get_object_vars($labels))),
             restorable: self::flagOr($change, 'restorable'),
         );
     }

@@ -28,6 +28,21 @@ trait NamesPanel
         return array_any($this->panel()->discovers ?? [], fn (string $directory): bool => str_starts_with($path, rtrim($directory, '/\\').DIRECTORY_SEPARATOR));
     }
 
+    /** @return list<class-string<Model>> The models whose records the panel's resources list. */
+    private function listed(): array
+    {
+        $models = [];
+        foreach ($this->panel()->resources ?? [] as $class) {
+            /** @var \Halogen\Resource<Model> $resource */
+            $resource = $this->laravel->make($class);
+            if ($resource->recordStore() === null) {
+                $models[] = $resource->model();
+            }
+        }
+
+        return array_values(array_unique($models));
+    }
+
     /** @return class-string<Model>|null The model of the panel's users. */
     private function user(): ?string
     {

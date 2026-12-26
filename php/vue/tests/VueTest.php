@@ -31,7 +31,7 @@ final class VueTest extends TestCase
     public function it_serves_every_file_that_the_login_page_loads(): void
     {
         $html = (string) $this->get('/admin/login')->assertOk()->getContent();
-        preg_match_all('/(?:href|src)="([^"]+)"/', $html, $urls);
+        preg_match_all('/(?:href|src)="(?!data:)([^"]+)"/', $html, $urls);
 
         $this->assertStringContainsString('/assets/Login-', $html);
         foreach ($urls[1] as $url) {

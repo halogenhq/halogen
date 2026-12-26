@@ -15,6 +15,9 @@ final class ResourceRelationManager
     /** @internal */
     public private(set) bool $isEager = false;
 
+    /** @internal */
+    public private(set) bool $isReadOnly = true;
+
     /**
      * @internal
      *
@@ -35,6 +38,14 @@ final class ResourceRelationManager
     public function eager(): self
     {
         $this->isEager = true;
+
+        return $this;
+    }
+
+    /** Gives the parent's View page every action of the nested resource, rather than its own and those that only read. */
+    public function withoutReadOnly(): self
+    {
+        $this->isReadOnly = false;
 
         return $this;
     }

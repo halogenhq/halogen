@@ -10,7 +10,7 @@ use crate::form::options::{FieldOptions, OptionsQuery, form_options};
 use crate::panel::AnyPanel;
 use crate::resource::RunsOn;
 use crate::resource::pages::refuse_read_only;
-use crate::schema::{FormStatePatch, Operation};
+use crate::schema::{BuiltinActionName, FormStatePatch, Operation};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser, Resource};
 
@@ -42,7 +42,8 @@ async fn options<U: PanelUser>(
 ) -> laravel::Result<Json<FieldOptions>> {
     let access = form.access(user).await?;
     let query = OptionsQuery::of(request);
-    Ok(Json(form_options(panel, user, form, &access, field, query).await?))
+    let found = form_options(panel, user, form, (&access, Operation::Create), field, query).await?;
+    Ok(Json(found))
 }
 
 pub(crate) mod record_actions {
@@ -125,7 +126,7 @@ pub(crate) mod bulk_actions {
 
 pub(crate) mod relation_manager_actions {
     use super::*;
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::tenancy::FiveSegments;
 
     pub(crate) async fn index<U: PanelUser, I: PanelId>(
@@ -134,7 +135,7 @@ pub(crate) mod relation_manager_actions {
         Params(Segments([slug, key, relation, related_key, action, field])): Params<Segments<[String; 6]>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let form = manager
             .actions()
             .action_form(&user, RunsOn::Record(&related_key), &action)
@@ -148,7 +149,7 @@ pub(crate) mod relation_manager_actions {
         Params(Segments((slug, key, relation, related_key, action))): Params<Segments<FiveSegments>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let form = manager
             .actions()
             .action_form(&user, RunsOn::Record(&related_key), &action)
@@ -159,7 +160,7 @@ pub(crate) mod relation_manager_actions {
 
 pub(crate) mod relation_manager_bulk_actions {
     use super::*;
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::tenancy::FiveSegments;
 
     pub(crate) async fn index<U: PanelUser, I: PanelId>(
@@ -168,7 +169,7 @@ pub(crate) mod relation_manager_bulk_actions {
         Params(Segments((slug, key, relation, action, field))): Params<Segments<FiveSegments>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let form = manager.actions().action_form(&user, RunsOn::Selection, &action).await?;
         options(&panel, &user, form, &field, &request).await
     }
@@ -179,7 +180,7 @@ pub(crate) mod relation_manager_bulk_actions {
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let form = manager.actions().action_form(&user, RunsOn::Selection, &action).await?;
         state(&user, form, input).await
     }
@@ -189,11 +190,12 @@ pub(crate) mod relation_manager_bulk_actions {
 pub(crate) mod transfer_options {
     use super::*;
     use crate::dialog_options::OptionsForm;
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::resource::ResourceAbility;
 
     pub(crate) trait Transfer: 'static {
         const ABILITY: ResourceAbility;
+        const ACTION: BuiltinActionName;
 
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec>;
     }
@@ -202,6 +204,7 @@ pub(crate) mod transfer_options {
 
     impl Transfer for Exports {
         const ABILITY: ResourceAbility = ResourceAbility::Export;
+        const ACTION: BuiltinActionName = BuiltinActionName::Export;
 
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
             resource.exports()?.options_form().map(OptionsForm::form)
@@ -212,6 +215,7 @@ pub(crate) mod transfer_options {
 
     impl Transfer for Imports {
         const ABILITY: ResourceAbility = ResourceAbility::Import;
+        const ACTION: BuiltinActionName = BuiltinActionName::Import;
 
         // The resource's own list imports, and no lens of it does.
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
@@ -260,7 +264,7 @@ pub(crate) mod transfer_options {
         Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), T::ACTION.as_str()).await?;
         let form = offered::<U, T>(&*manager, &user).await?;
         options(&panel, &user, form, &field, &request).await
     }
@@ -271,7 +275,7 @@ pub(crate) mod transfer_options {
         Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), T::ACTION.as_str()).await?;
         let form = offered::<U, T>(&*manager, &user).await?;
         state(&user, form, input).await
     }

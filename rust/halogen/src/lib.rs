@@ -89,6 +89,7 @@ mod progress;
 mod public_file;
 #[cfg(test)]
 mod ready;
+mod record_links;
 pub mod records;
 mod redaction;
 pub mod relation_manager;
@@ -146,12 +147,13 @@ pub use page::{
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, ByName, Colors, EnvironmentIndicator, Font, HalogenServiceProvider,
     IntoAbility, NamedAbility, Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, can_open_a_panel,
-    panel, user_name,
+    panel, panel_url_for, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;
 pub use placement::Placement;
 pub use plugin::{AssetModule, ModuleTarget, Plugin, RendererId, plugin};
+pub use record_links::{RecordLink, record_links};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;

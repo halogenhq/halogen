@@ -5,6 +5,7 @@ export {
     type PlainColumn,
     WITHOUT_TEXT,
     cardImage,
+    actsOnTitleLine,
     cardPlaces,
     factKind,
     factTip,
@@ -18,7 +19,7 @@ export {
 export { type SavedViewErrors, type SavedViewNaming, writeSavedView } from './saved-views';
 export { savedViewsUrl, viewUrl, viewQuery, activeView, shownView, viewGroups, opensDefaultView } from './saved-views';
 export { type ListSession, type ListSessionOptions, createListSession, shownTab, carriedList } from './list-session';
-export { type RowTarget, rowTarget } from './record';
+export { type EmbeddedRows, type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export {
     type TableColumns,
@@ -71,7 +72,16 @@ export {
 } from './table-pagination';
 export { countsBandChart } from './counts-band';
 export { RECORD_PROPS } from './record-props';
-export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } from './table-query';
+export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, isNarrowed, listsTableOrder } from './table-query';
+export {
+    blankListDescription,
+    blankListIcon,
+    emptyStateCreates,
+    isBareList,
+    isBlankList,
+    withoutTools,
+} from './blank-list';
+export { focusList, takeBackFocus } from './list-focus';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
@@ -87,4 +97,4 @@ export {
     selectionCount,
     isTypedCount,
 } from './table-selection';
-export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, sortChoices } from './table-sort';
+export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, headingsSort, sortChoices } from './table-sort';

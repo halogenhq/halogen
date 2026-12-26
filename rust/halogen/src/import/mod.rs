@@ -57,7 +57,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
-use crate::schema::{self, Status};
+use crate::schema::{self, BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
 
@@ -776,7 +776,14 @@ impl QueuedImport {
             return Ok(());
         }
         let panel = self.workplace.authorize(user).await?;
-        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let resource = reach(
+            &panel,
+            user,
+            &self.resource,
+            self.manager.as_ref(),
+            BuiltinActionName::Import.as_str(),
+        )
+        .await?;
         let resource: &dyn Resource<U> = &*resource;
         let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
         let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
@@ -843,7 +850,14 @@ impl QueuedImport {
         let mut body = panel.trans_choice("imports.completed.body", written);
         let mut notification = Notification::new(panel.trans("imports.completed.title", &[]));
         if failed > 0 {
-            let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+            let resource = reach(
+                &panel,
+                user,
+                &self.resource,
+                self.manager.as_ref(),
+                BuiltinActionName::Import.as_str(),
+            )
+            .await?;
             let importer = resource
                 .imports()
                 .and_then(|imports| imports.importer())

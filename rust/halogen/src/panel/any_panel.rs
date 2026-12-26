@@ -407,6 +407,11 @@ impl<U: PanelUser> AnyPanel<U> {
         format!("{origin}{}{path}", self.url_prefix())
     }
 
+    // Where a person opens the panel, which a command prints.
+    pub(crate) fn address(&self) -> String {
+        crate::url::app_address(self.domain.as_deref(), self.url_prefix())
+    }
+
     pub(crate) fn is_outside_tenant(&self) -> bool {
         self.tenancy.is_enabled() && self.tenant_path().is_none()
     }
@@ -572,6 +577,7 @@ impl<U: PanelUser> AnyPanel<U> {
             record: owner,
             path,
             breadcrumbs: breadcrumbs.collect(),
+            is_managed: false,
         })
     }
 
@@ -584,6 +590,13 @@ impl<U: PanelUser> AnyPanel<U> {
         self.resources
             .iter()
             .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
+    }
+
+    // As `unnested_resource_of`, of the model whose morph name is `morph`.
+    pub(crate) fn unnested_resource_named(&self, morph: &str) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.identity().morph_name() == Some(morph) && r.identity().parent_model().is_none())
     }
 
     pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {

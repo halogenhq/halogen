@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cellState, type ResourceRecord, type TextColumn } from '@halogenhq/core';
+    import { cellState, inCurrency, type ResourceRecord, type TextColumn } from '@halogenhq/core';
     import { fallbackLocale } from '@halogenhq/core/content-locales';
     import { formatDate } from '@halogenhq/core/formatted-date';
     import CellLink, { type CellLinkSnippet } from '@/components/columns/cell-link.svelte';
@@ -62,7 +62,7 @@
     const tooltip = $derived(own?.tooltip ?? column.tooltip ?? dateTooltip);
 
     const format = (item: unknown): TextFormat => ({
-        ...column,
+        ...inCurrency(column, own?.currency),
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
         badgeIcon: iconOf(item),

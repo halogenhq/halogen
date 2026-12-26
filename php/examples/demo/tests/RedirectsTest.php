@@ -78,9 +78,9 @@ it('names the post that kept each link, whose title the application reads', func
     $page = get('/admin/forge/website/redirects')->assertOk();
 
     expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
-    $states = get('/admin/forge/website/redirects', ['X-Inertia' => 'true', 'X-Inertia-Version' => $page->inertiaPage()['version'], 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
-    expect($states->json("props.lazyStates.{$kept->id}.post"))->toBe($post->title)
-        ->and(array_filter((array) $states->json('props.lazyStates.*.post')))->toHaveCount(1);
+    $states = lazyStates('/admin/forge/website/redirects');
+    expect(data_get($states, "{$kept->id}.post"))->toBe($post->title)
+        ->and(array_filter((array) data_get($states, '*.post')))->toHaveCount(1);
 });
 
 it('leaves the links to those who keep them', function (Role $role, int $list, int $store) {

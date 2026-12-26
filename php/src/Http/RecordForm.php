@@ -19,6 +19,7 @@ use Halogen\Form\FormState;
 use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
+use Halogen\Form\ItemForm;
 use Halogen\Form\Layout;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
@@ -35,6 +36,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -47,6 +49,7 @@ use SensitiveParameter;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordForm
 {
     public function __construct(
@@ -67,7 +70,7 @@ final readonly class RecordForm
      */
     public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->newForm()->fields);
         $own = $this->access->seen($resource, $fields, $record);
         if ($record !== null && $this->isDisabled($resource, $record)) {
             array_map(fn (Field $field): Field => $field->lock(), $own);
@@ -125,13 +128,14 @@ final readonly class RecordForm
      * @param  array<mixed>  $sent
      * @param  Resource<*>  $resource
      * @param  list<string>  $imported
+     * @param  bool  $isWhole  Whether the update sends a whole form, which leaves no required field out.
      * @return array<string, mixed>
      */
-    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
 
-        return array_diff_key($this->validated($resource, $seen, $sent, $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
+        return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**
@@ -144,15 +148,22 @@ final readonly class RecordForm
     public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null): void
     {
         $seen = $this->fields($resource, $record, $form);
+        $isWhole = self::isWhole($request);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record);
+            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole);
 
             return;
         }
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
-            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record));
+            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole));
         }
+    }
+
+    /** A section of the edit page saves alone, and every other form is sent whole. */
+    public static function isWhole(Request $request): bool
+    {
+        return ! $request->query->getBoolean('_section');
     }
 
     /**
@@ -169,7 +180,7 @@ final readonly class RecordForm
      */
     public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null, ?BoundAction $action = null): array
     {
-        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action);
+        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action, isWhole: true);
         $asked = self::passwords($seen);
         $this->confirm($asked, $values);
 
@@ -188,12 +199,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = true): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action);
+            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $isWhole);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => CheckedForm::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -299,6 +310,29 @@ final readonly class RecordForm
     }
 
     /**
+     * The record that an item of a list would save, without what is blank or invalid. Whether a choice is one of its
+     * field's is left to the save.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function unsaved(ItemForm $form, array $values): Model
+    {
+        /** @var Model $record */
+        $record = new ($form->class);
+        foreach ($form->fields as $field) {
+            if ($field->isWriteOnly() || $field->isInput() || $field->related !== null || $field instanceof ListField) {
+                continue;
+            }
+            $state = $field->receive($values[$field->name()] ?? null);
+            if (! blank($state) && ! $this->validator->make([$field->name() => $state], [$field->name() => $field->validationRules()])->fails()) {
+                $record->forceFill([$field->name() => $field->store($state)]);
+            }
+        }
+
+        return $record;
+    }
+
+    /**
      * A model's value as the form shows it.
      *
      * @param  Resource<*>  $resource
@@ -335,7 +369,7 @@ final readonly class RecordForm
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = false): array
     {
         $isNew = $record === null && $stored === null;
         $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
@@ -364,7 +398,7 @@ final readonly class RecordForm
             }
         }
         $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action);
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
 
@@ -414,13 +448,13 @@ final readonly class RecordForm
      * @param  list<Field>  $fields
      * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
-    public function optionLabels(array $fields, ?Model $record): Map
+    public function optionLabels(array $fields, ?Model $record, Operation $operation): Map
     {
         $values = $record === null
-            ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields))
+            ? array_merge([], ...array_map(fn (Field $field): array => $field->showsOn($operation) ? $field->defaults() : [], $fields))
             : $this->values->fields($record, $fields);
 
-        return $this->labels($fields, $values);
+        return $this->labels($fields, $values, $operation);
     }
 
     /**
@@ -428,10 +462,10 @@ final readonly class RecordForm
      * @param  array<string, mixed>  $values
      * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
-    public function labels(array $fields, array $values): Map
+    public function labels(array $fields, array $values, Operation $operation): Map
     {
         $labels = $chosen = [];
-        foreach (FormTree::values($fields, $values) as $at) {
+        foreach (FormTree::values($fields, $values, shownOn: $operation) as $at) {
             $isOfItem = $at->path !== $at->field->name();
             $drawings = $at->field instanceof IconPicker ? IconDrawings::of($at->value) : null;
             if ($drawings !== null) {

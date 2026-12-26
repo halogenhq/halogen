@@ -1,12 +1,13 @@
 import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
+import { scenePage } from '@halogenhq/conformance/scene';
 import { followPage, keepIconNodes, trackVisits } from '@halogenhq/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { previewClient, type DocsPreview } from './client';
 import { drawingsIn } from './drawings';
 import { atRest } from './rest';
-import { scenePage, SceneView } from './scene';
+import { SceneView } from './scene';
 
 /*
  * The docs' preview frame: it draws the frozen scene of a docs sample's region (`conformance/previews/<region>.json`,
@@ -24,7 +25,9 @@ import { scenePage, SceneView } from './scene';
  * history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
  */
 
-const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*.json', { import: 'default' });
+const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*.json', {
+    import: 'default',
+});
 
 type Message = { halogenPreview?: { appearance?: 'light' | 'dark' } };
 

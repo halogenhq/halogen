@@ -103,13 +103,37 @@ describe('floatingOptions', () => {
         place('[data-editor-toolbar]', new DOMRect(0, 60, 300, 40));
         place('[data-sticky-action-bar]', new DOMRect(0, window.innerHeight - 90, 300, 90));
         const box = () => document.querySelector<HTMLElement>('#box');
-        const table = floatingOptions(box, 'table');
+        const table = floatingOptions(open('<p></p>'), box, 'table');
+        const padding = { top: 100, bottom: 106 };
         expect(table.placement).toBe('bottom-start');
-        expect(table.flip()).toMatchObject({
-            fallbackPlacements: ['right-start', 'top-start'],
-            padding: { top: 100, bottom: 90 },
-        });
-        expect(floatingOptions(box, 'paragraph').placement).toBe('top-start');
+        expect(table.flip()).toMatchObject({ fallbackPlacements: ['right-start'], padding });
+        expect(table.shift?.()).toMatchObject({ crossAxis: true, padding });
+        expect(floatingOptions(editor, box, 'paragraph').placement).toBe('top-start');
+    });
+
+    it("keeps a tall table's toolbar on its rows, clear of the one that holds the cursor", () => {
+        const rows = Array.from({ length: 10 }, (_, row) => `<tr><td>${row}</td></tr>`).join('');
+        open(`<p>Over</p><table><tbody>${rows}</tbody></table><p>Under</p>`);
+        // Rows of 50 px from 300 down, in a page whose window starts at 200.
+        const trs = [...editor.view.dom.querySelectorAll('tr')];
+        trs.forEach((tr, row) => (tr.getBoundingClientRect = () => new DOMRect(0, 100 + row * 50, 300, 50)));
+        const place = (y: number, row: number, placement = 'bottom-start') => {
+            editor.commands.setTextSelection(editor.view.posAtDOM(trs[row].querySelector('p')!, 0));
+            const { limiter } = floatingOptions(editor, () => null, 'table').shift!();
+            return limiter.fn({
+                x: 0,
+                y,
+                placement,
+                rects: { reference: { y: 300, height: 500 }, floating: { height: 40 } },
+                elements: { reference: { getBoundingClientRect: () => ({ top: 100 }) } },
+            }).y;
+        };
+        expect(place(700, 0)).toBe(700);
+        expect(place(700, 8)).toBe(700 - 48 - 8);
+        expect(place(250, 5)).toBe(300 - 8);
+        expect(place(310, 0)).toBe(350);
+        expect(place(900, 0)).toBe(800);
+        expect(place(900, 0, 'right-start')).toBe(760);
     });
 });
 

@@ -9,9 +9,9 @@ defineProps<CustomFieldProps<{{ name }}Props, {{ name }}Value>>();
 
 <template>
     <Input
-        :id="id"
+        :id="controlId"
         :value="value ?? ''"
-        :aria-describedby="ariaDescribedBy"
+        :aria-describedby="describedBy"
         :aria-invalid="!!error"
         :disabled="disabled"
         @value-change="(next) => onChange(next)"

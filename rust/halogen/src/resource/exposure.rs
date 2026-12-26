@@ -35,6 +35,8 @@ pub struct Exposure {
     pub(crate) action_tools: Vec<ActionToolSpec>,
     // Everything that the resource has is open, as it is to the application's own code.
     pub(crate) is_whole: bool,
+    // The resource says nothing of its own, so the panel may open its reads.
+    pub(crate) is_undeclared: bool,
 }
 
 impl Default for Exposure {
@@ -59,7 +61,22 @@ impl Exposure {
             input: None,
             action_tools: Vec::new(),
             is_whole: false,
+            is_undeclared: false,
         }
+    }
+
+    pub(crate) const fn undeclared() -> Self {
+        let mut exposure = Self::none();
+        exposure.is_undeclared = true;
+        exposure
+    }
+
+    /// What a panel opens that opens the resource to AI: what the resource declares, or its reads.
+    pub(crate) fn opened(&self) -> Self {
+        let mut exposure = self.clone();
+        exposure.reads |= exposure.is_undeclared;
+        exposure.is_undeclared = false;
+        exposure
     }
 
     pub(crate) const fn whole() -> Self {

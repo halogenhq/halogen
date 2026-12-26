@@ -81,7 +81,7 @@ impl<R: StoreResource> ResourceEngine for StoreEngine<'_, R> {
     fn versions(&self) -> VersionedActions {
         VersionedActions {
             record_actions: self.resource.record_actions.requires_version(),
-            toolbar_actions: self.resource.toolbar_actions.requires_version(),
+            toolbar_actions: self.resource.toolbar_actions.versioned(),
         }
     }
 

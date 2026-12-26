@@ -27,3 +27,12 @@ func TestAKeyParsesAsTextAUUIDAsItsOwnTextAndANumberAsJSON(t *testing.T) {
 		t.Error("a text that isn't a UUID parsed as one")
 	}
 }
+
+func TestTextsThatAreNoKeyAreLeftOut(t *testing.T) {
+	if keys := ParsedKeys([]string{"draft", "7", "2.5", "99999999999999999999"}, reflect.TypeFor[int64]()); !reflect.DeepEqual(keys, []any{int64(7)}) {
+		t.Errorf("the keys are %v", keys)
+	}
+	if keys := ParsedKeys([]string{"draft"}, reflect.TypeFor[uuid.UUID]()); keys != nil {
+		t.Errorf("the keys are %v", keys)
+	}
+}

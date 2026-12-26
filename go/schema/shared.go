@@ -193,6 +193,9 @@ type NavigationItem struct {
 	Children []NavigationItem `json:"children,omitzero"`
 	// Icon is the icon before the link's text.
 	Icon Icon `json:"icon,omitzero"`
+	// IsCluster is whether the link is a cluster's, which opens the first of its members that the user
+	// may open.
+	IsCluster *bool `json:"isCluster,omitzero"`
 	// Label is the link's text.
 	Label string `json:"label"`
 	// Live refreshes the badge as records change.
@@ -281,6 +284,10 @@ type Panel struct {
 	// HasNavigationBadges is whether an item has a badge, which the page then asks for as the optional
 	// prop `navigationBadges`.
 	HasNavigationBadges *bool `json:"hasNavigationBadges,omitzero"`
+	// HomeLabel is what the sidebar, the command palette and a link back to the home dashboard call
+	// it, when it has a `title` or a `navigation_label` of its own. Absent for a guest, and for a
+	// dashboard named by the catalog's `pages.dashboard.title`.
+	HomeLabel *string `json:"homeLabel,omitzero"`
 	// HomeURL is where the logo leads, and the panel's own path then sends the user, when it isn't the
 	// panel's path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel
 	// that sets one, when the user has none.
@@ -307,6 +314,10 @@ type Panel struct {
 	Navigation []NavigationGroup `json:"navigation,omitzero"`
 	// NotificationsPosition is where the toasts show, the bottom end of the page unless set.
 	NotificationsPosition NotificationsPosition `json:"notificationsPosition,omitzero"`
+	// PasswordConfirmationURL is where a member confirms it's them, which the dialog over an action
+	// that requires it asks. The panel's own URL, since Path may be the current tenant's. Left out on
+	// a page of a host that doesn't answer it, whose runs lead to the confirm page.
+	PasswordConfirmationURL *string `json:"passwordConfirmationUrl,omitzero"`
 	// Path is the URL path that the page's panel routes answer under, which the renderer builds the
 	// URLs of the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in
 	// a panel with tenants, the current tenant's, such as `/admin/forge`.

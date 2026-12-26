@@ -41,11 +41,7 @@ export function UpdatePasswordForm() {
                     id={sectionId(t('auth.profile.password.title'))}
                     aside
                     title={t('auth.profile.password.title')}
-                    footer={
-                        <SubmitButton variant="outline" pending={processing}>
-                            {t('auth.profile.password.action')}
-                        </SubmitButton>
-                    }
+                    footer={<SubmitButton pending={processing}>{t('auth.profile.password.action')}</SubmitButton>}
                 >
                     <FieldGroup className="grid gap-x-4 @md:grid-cols-2">
                         {fields.map((name) => (

@@ -40,7 +40,7 @@ trait HasRules
     /** @internal */
     public private(set) bool $isDistinct = false;
 
-    /** @var list<Closure(SubmittedForm): AnyRule> */
+    /** @var list<Closure(SubmittedForm, static): AnyRule> Static ones, since a field that keeps a closure bound to itself is never released. */
     private array $rules = [];
 
     /** @var array<string, string> */
@@ -193,25 +193,23 @@ trait HasRules
     /** Refuses any value. */
     public function prohibited(): static
     {
-        $this->addRule(function (string $attribute, mixed $own, Closure $fail): void {
+        return $this->ruleOf(static fn (SubmittedForm $submitted, self $field): Closure => static function (string $attribute, mixed $own, Closure $fail) use ($field): void {
             if (! self::isEmpty($own)) {
-                $fail($this->refusal(RuleKind::Prohibited));
+                $fail($field->refusal(RuleKind::Prohibited));
             }
         });
-
-        return $this;
     }
 
     /** @param Column<Model|Input, mixed> $column */
     public function prohibitedIf(Column $column, mixed $value): static
     {
-        return $this->beside($column, RuleKind::ProhibitedIf, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && Condition::equals($other, enum_value($value)), $value);
+        return $this->beside($column, RuleKind::ProhibitedIf, static fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && Condition::equals($other, enum_value($value)), $value);
     }
 
     /** @param Column<Model|Input, mixed> $column */
     public function prohibitedUnless(Column $column, mixed $value): static
     {
-        return $this->beside($column, RuleKind::ProhibitedUnless, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! Condition::equals($other, enum_value($value)), $value);
+        return $this->beside($column, RuleKind::ProhibitedUnless, static fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! Condition::equals($other, enum_value($value)), $value);
     }
 
     /**
@@ -221,13 +219,13 @@ trait HasRules
      */
     public function prohibits(Column $column): static
     {
-        return $this->beside($column, RuleKind::Prohibits, fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! self::isEmpty($other));
+        return $this->beside($column, RuleKind::Prohibits, static fn (mixed $own, mixed $other): bool => ! self::isEmpty($own) && ! self::isEmpty($other));
     }
 
     /** @param Column<Model|Input, mixed> $column */
     public function same(Column $column): static
     {
-        return $this->beside($column, RuleKind::Same, fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
+        return $this->beside($column, RuleKind::Same, static fn (mixed $own, mixed $other): bool => ! Condition::equals($own, $other));
     }
 
     /** @param Column<Model|Input, mixed> $column */
@@ -245,7 +243,7 @@ trait HasRules
      */
     public function rulesBeside(SubmittedForm $form): array
     {
-        return array_map(fn (Closure $rule): mixed => $rule($form), $this->rules);
+        return array_map(fn (Closure $rule): mixed => $rule($form, $this), $this->rules);
     }
 
     /**
@@ -279,7 +277,15 @@ trait HasRules
     /** @param AnyRule $rule */
     protected function addRule(string|array|Closure|Rule|ValidationRule|Stringable $rule): void
     {
-        $this->rules[] = fn (): mixed => $rule;
+        $this->ruleOf(static fn (): mixed => $rule);
+    }
+
+    /** @param Closure(SubmittedForm, static): AnyRule $rule A static one, which takes the field. */
+    protected function ruleOf(Closure $rule): static
+    {
+        $this->rules[] = $rule;
+
+        return $this;
     }
 
     /**
@@ -291,16 +297,15 @@ trait HasRules
     protected function beside(Column $column, RuleKind $kind, Closure $refuses, mixed $value = null, string $form = ''): static
     {
         $this->reads[] = $column;
-        $this->rules[] = fn (SubmittedForm $submitted): Closure => function (string $attribute, mixed $own, Closure $fail) use ($submitted, $column, $kind, $refuses, $value, $form): void {
+
+        return $this->ruleOf(static fn (SubmittedForm $submitted, self $field): Closure => static function (string $attribute, mixed $own, Closure $fail) use ($submitted, $field, $column, $kind, $refuses, $value, $form): void {
             $other = $submitted->values->get($column->name());
             if (! $refuses($own, $other)) {
                 return;
             }
             [$label, $text] = [$submitted->label($column->name()), self::text($value ?? $other)];
-            $fail($this->refusal($kind, ['other' => $label, 'date' => $label, 'values' => $text, 'value' => $text], $form));
-        };
-
-        return $this;
+            $fail($field->refusal($kind, ['other' => $label, 'date' => $label, 'values' => $text, 'value' => $text], $form));
+        });
     }
 
     /** @param array<string, string|int> $replace */

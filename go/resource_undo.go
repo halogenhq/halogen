@@ -228,7 +228,12 @@ func (pg *resourcePages) sendUndo(r *web.Request, toast *Notification, name, lab
 }
 
 func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []string, restore, direct bool) error {
-	if pg.manager != nil {
+	switch {
+	case pg.manager == nil:
+	case pg.manager.nested != nil:
+		// It is bound to the parent record, which the undo's URL names.
+		pg = &resourcePages{panel: pg.panel, resource: pg.resource}
+	default:
 		related, ok := pg.panel.resourceOf(pg.manager.relatedModel())
 		if !ok || related.isNested() {
 			return sendOriginal(r, toast)

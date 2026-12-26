@@ -1,0 +1,15 @@
+{{if .Module}}package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"{{.Module}}/models"
+)
+{{end}}{{range .Abilities}}
+// {{.Name}} says who may {{.Verb}} {{$.Plural}}: {{if $.Denies}}nobody yet{{else}}every panel user{{end}}.
+func {{.Name}}({{if .Record}}*models.{{$.Model}}{{end}}) auth.Ability[models.User] {
+	return func(context.Context, *models.User) error { return {{if $.Denies}}auth.Deny("Nobody may {{.Verb}} {{$.Plural}} yet."){{else}}nil{{end}} }
+}
+{{end}}

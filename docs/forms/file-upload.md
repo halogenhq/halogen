@@ -357,23 +357,11 @@ Halogen puts each of these files in a random folder of its own, so two files may
 
 ## Keeping or removing stored files [#keep-or-remove-stored-files]
 
-When someone replaces or removes a file and saves, Halogen deletes the old file from the disk. If the save fails, the old file stays.
+When someone replaces or removes a file and saves, Halogen deletes the old file from the disk. When a record is permanently deleted, its files are deleted too. If the save or the delete fails, the record keeps its files.
 
 Halogen also deletes files that were uploaded but never saved, after a day. :rust[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:go[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:php[This needs the scheduled `halogen:prune` [command](../production/queues-and-files.md#schedule-halogenprune).]
 
-When a record is permanently deleted, its files are deleted too. Halogen first searches the forms of the resources in the same panel, and keeps a file that another record still uses.
-
-:::rust
-It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep them using `without_deleting_files_with_record`:
-:::
-
-:::go
-It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep them using `WithoutDeletingFilesWithRecord`:
-:::
-
-:::php
-It doesn't search other panels, custom pages or your own tables. If one of them uses the same files, you may keep them using `withoutDeletingFilesWithRecord`:
-:::
+Before it deletes a file, Halogen searches the forms of the resources in the same panel, and keeps a file that another record still uses. It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep the files of a deleted record using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/8]{meta='title="src/admin/resources/products.rs"'}
 

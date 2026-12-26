@@ -16,7 +16,7 @@ import type {
     SavedViews,
     TableQuery,
 } from '@halogenhq/core';
-import type { HeldSelection, ListParams } from '@halogenhq/core/table';
+import type { EmbeddedRows, HeldSelection, ListParams } from '@halogenhq/core/table';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { FooterSummaries } from '@/components/table/data-table-summary';
 import type { HeadingLevel } from '@/components/table/list-frame';
@@ -30,11 +30,16 @@ export type EmbeddedTable = {
     isCard?: boolean;
     // On the card of the answer that holds it, whose lines its rows are.
     isOnCard?: boolean;
+    // Whether the page's own actions take a row of their own above a narrow list's toolbar, as the words of a New button
+    // or of a link do. Without it they fold into the toolbar.
+    actionsAbove?: boolean;
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
+    // What a click on a row opens. None for a table that chooses a record.
+    rows?: EmbeddedRows;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
@@ -94,7 +99,7 @@ export type DataTableProps = ListProps & {
 
 export type DataTableSlots = {
     // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
-    // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
+    // room it gets, between the search and Filters.
     actions?: () => unknown;
     // The first line of an embedded table's card, such as a relation manager's heading with its actions.
     header?: () => unknown;

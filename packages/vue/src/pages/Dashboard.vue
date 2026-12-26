@@ -8,7 +8,7 @@ const PageHeaderActions = lazyPart(chunks.headerActions);
 <script setup lang="ts">
 import { breadcrumbItems, translator, type DashboardProps, type FormValues, type SharedProps } from '@halogenhq/core';
 import { h } from 'vue';
-import NavigationCards from '@/components/navigation-cards.vue';
+import { Home } from '@/components/home';
 import SubNavigation from '@/components/sub-navigation.vue';
 import DashboardFilterTrigger from '@/components/widgets/dashboard-filters/dashboard-filter-trigger.vue';
 import DashboardFilters from '@/components/widgets/dashboard-filters/dashboard-filters.vue';
@@ -20,7 +20,6 @@ import type { PageLayout } from '@/types';
 
 type Props = DashboardProps;
 
-// The panel's home page without a dashboard shows an item for each page of its navigation instead.
 defineOptions({
     layout: (props: Props & SharedProps): PageLayout => {
         const { dashboard } = props;
@@ -60,7 +59,7 @@ defineOptions({
         ];
     },
 });
-const { dashboard, filterErrors, subNavigation } = defineProps<Props>();
+const { dashboard, filterErrors, guide, hiddenResources, subNavigation } = defineProps<Props>();
 useRememberedFilters(() => ({ dashboard, filterErrors }));
 </script>
 
@@ -68,5 +67,5 @@ useRememberedFilters(() => ({ dashboard, filterErrors }));
     <SubNavigation v-if="dashboard" :items="subNavigation">
         <Widgets :widgets="dashboard.widgets" :columns="dashboard.columns" />
     </SubNavigation>
-    <NavigationCards v-else />
+    <Home v-else :guide="guide" :hidden-resources="hiddenResources" />
 </template>

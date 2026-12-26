@@ -45,7 +45,7 @@ A long heading can take up more room than the values below it. To let it continu
 
 To let your team sort the table by clicking a heading, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a Display button above the list."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/5]{meta='title="admin/orders.go"'}
 
@@ -63,7 +63,7 @@ If the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-st
 
 To include a column in the table's search, use :rust[`searchable`]:go[`Searchable`]:php[`searchable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search by Email box."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/6]{meta='title="admin/customers.go"'}
 
@@ -155,9 +155,9 @@ To give a column the space the others leave, use :rust[`grow`]:go[`Grow`]:php[`g
 
 ### Aligning the values
 
-You may line up counts along the end of the column using :rust[`alignment`]:go[`Alignment`]:php[`alignment`]. The heading follows the values:
+Text starts at the start of its column. Counts, sums and averages of related records line up at the end, as do numbers that you [format](text-column.md#text-formatting). To move the values of a column, use :rust[`alignment`]:go[`Alignment`]:php[`alignment`]. The heading follows them:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="Customer names beside an Orders count column, with 7 and 1 at the end of their cells."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="Customer names beside a Country column, whose values line up at the end of their cells."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/12]{meta='title="admin/customers.go"'}
 
@@ -175,7 +175,7 @@ By default, values sit in the middle of a tall row. To line up a date with the f
 
 When the table is too narrow for rows, such as on a phone, Halogen shows a card for each record. By default, the card's heading is the record title or the first plain text column. The card also shows a badge, an image and up to two more values if the table has them.
 
-You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line, and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it:
+You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line, and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it. If several columns have a badge, the first one with a value starts the line and the others follow it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total. On a narrow screen, they form a card."'}
 
@@ -213,7 +213,7 @@ If the text comes from a [related record](relationship-columns.md), you may link
 
 The relationship must point to one record, and its model must have a resource in the panel. For a belongs-to relationship, the foreign key must hold the related record's primary key.
 
-The link opens the view page if the user may view the record, or the edit page if they may only edit it. If the scope or policy rules out both, the user sees the text alone. Halogen looks up the related records of a page together, so a long page doesn't mean a query for each row.
+The link opens the page that [the row of the record's own list](layout.md#choosing-what-a-click-does) opens: the edit page, or the view page if the user may only view the record. If the scope or policy rules out both, the user sees the text alone. Halogen looks up the related records of a page together, so a long page doesn't mean a query for each row.
 
 ## Available methods
 

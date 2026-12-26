@@ -22,6 +22,7 @@ import { Button } from '@/components/patterns/button';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useItemFocus } from '@/hooks/use-item-focus';
 import { useOfferBack } from '@/hooks/use-offer-back';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
@@ -244,7 +245,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
             <ItemButton label={label} onClick={() => setOpen(true)}>
                 <Trash2Icon />
             </ItemButton>
-            <AlertDialog open={open} onOpenChange={setOpen}>
+            <AlertDialog open={open} onOpenChange={setOpen} container={body}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>

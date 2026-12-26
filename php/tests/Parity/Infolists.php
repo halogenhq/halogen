@@ -185,6 +185,10 @@ final class Infolists
         $post = new Columns(Post::class);
 
         return [
+            'record-currency' => [1 => Infolist::make([
+                TextEntry::make($post->fee)->moneyUsing(fn (): string => 'JPY'),
+                TextEntry::make($post->reading_time)->label('Deposit')->money('EUR')->moneyUsing(fn (): null => null),
+            ])],
             'record-peek' => [1 => Infolist::make([TextEntry::relationship($post->author->name)->label('Author')->peek()])],
             'codes' => [
                 2 => Infolist::make([

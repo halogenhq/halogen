@@ -1,4 +1,4 @@
-import { forValue, isBlank } from './cell-values';
+import { cellDescription, forValue, isBlank } from './cell-values';
 import { isBuiltinColumn } from './components';
 import type { Column, ResourceRecord, TextColumn } from './contract.gen';
 import { cellState } from './record';
@@ -39,7 +39,8 @@ export function cardImage(columns: Column[], linkColumn: string | undefined) {
     return titles ? undefined : image;
 }
 
-// A column without a place stays off the card, but for the one that titles it and the one that holds the link.
+// A column without a place stays off the card, but for the one that titles it and the one that holds the link. The
+// card's end holds one badge, so the others join the facts.
 export function cardPlaces(
     columns: Column[],
     linkColumn: string | undefined,
@@ -51,14 +52,21 @@ export function cardPlaces(
     // A card's only column titles it, and takes no second place beside or under itself.
     const badge = columns.find((column) => column !== title && column.card === 'badge' && hasValue(column, record));
     const description = columns.find((column) => column !== title && column.card === 'description');
+    const isFact = (column: Column) => column.card === 'meta' || (column.card === 'badge' && column !== badge);
     const meta = columns.filter(
         (column) =>
             column !== title &&
-            (column.name === recordLink
-                ? !column.card || column.card === 'meta'
-                : column.card === 'meta' && hasValue(column, record)),
+            (column.name === recordLink ? !column.card || isFact(column) : isFact(column) && hasValue(column, record)),
     );
-    return { title, badge, description, meta };
+    // The title's own second line.
+    const under = title && cellDescription(title, record);
+    return { title, badge, description, meta, under };
+}
+
+// Without a line between the title and the facts, the row's action under the menu would be too near for a finger, so it
+// stands beside it on the title's line.
+export function actsOnTitleLine({ under, description }: ReturnType<typeof cardPlaces>) {
+    return !under && !description;
 }
 
 // The one on the card's first line.
@@ -82,13 +90,13 @@ export type PlainColumn = Extract<Column, { component: 'TextColumn' }>;
 
 // What a value says of itself, so that two of a kind on a card need their labels, and `null` for one that says nothing
 // alone, such as a bare number.
-export function factKind(column: Column): string | null {
+export function factKind(column: Column, record: ResourceRecord): string | null {
     if (WITHOUT_TEXT.has(column.component)) return null;
     if (column.component !== 'TextColumn') return column.component === 'SelectColumn' ? 'text' : null;
     const { format, numeric, prefix, suffix } = column as PlainColumn;
     if (format) return 'date';
     if (!numeric) return 'text';
-    return numeric.currency || prefix || suffix ? 'number' : null;
+    return numeric.currency || cellState(record, column.name)?.currency || prefix || suffix ? 'number' : null;
 }
 
 // The label that the card doesn't print, with the value that it may cut.

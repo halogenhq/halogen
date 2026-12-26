@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, `halogen:install` adds a feature to a panel that you have without asking which renderer draws it, and prints the line to add to the panel. With `--ai` it asks for Laravel Sanctum, which the access tokens need.'
+time: 2026-12-26T13:05:41.000000+07:00

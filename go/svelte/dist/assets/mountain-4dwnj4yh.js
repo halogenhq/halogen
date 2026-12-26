@@ -1,1 +1,0 @@
-import"./svelte-BsVf1Cz3.js";var e={name:`mountain`,size:24,node:[[`path`,{d:`m8 3 4 8 5-5 5 15H2z`}]]};e.node;export{e as __iconData};

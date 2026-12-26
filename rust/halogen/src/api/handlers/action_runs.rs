@@ -43,6 +43,17 @@ pub(crate) async fn store<U: PanelUser>(
         .bulk_actions()
         .contains(&name.as_str());
     let records = call.records();
+    if !is_bulk && selected.as_ref().is_some_and(Selected::names_records) {
+        match records.action(&name, &RunTarget::Resource).await {
+            Ok(_) => {
+                return Err(InvalidInput::new()
+                    .with("selection", "This action runs on no record: name none.")
+                    .into());
+            }
+            Err(ResourceError::NotFound) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
     let run = run_on(is_bulk, selected)?;
     let action = match records.action(&name, &run).await {
         Ok(action) => action,
@@ -146,6 +157,10 @@ struct Selected {
 }
 
 impl Selected {
+    fn names_records(&self) -> bool {
+        self.all || !self.keys.is_empty()
+    }
+
     fn of(body: &Map<String, Value>) -> laravel::Result<Option<Self>> {
         let selection = match body.get("selection") {
             None | Some(Value::Null) => return Ok(None),

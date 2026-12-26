@@ -1,0 +1,103 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An update sends the whole form, so one that leaves out a required field goes back with that field's error, or gets a 422, and the tag keeps its values. A live validation of one field reads that field alone.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": {
+                    "handle": "ferris"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/tags"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "query": {
+                    "search": "rust"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "errors": {
+                    "name": "The name field is required."
+                },
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 1,
+                                "name": "Rust",
+                                "handle": "rust",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "json": {
+                    "handle": "ferris"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "name": [
+                            "The name field is required."
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": {
+                    "Precognition": "true",
+                    "Precognition-Validate-Only": "handle"
+                },
+                "json": {
+                    "handle": "ferris"
+                }
+            },
+            "response": {
+                "status": 204
+            }
+        }
+    ]
+}

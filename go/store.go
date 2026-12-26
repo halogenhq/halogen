@@ -372,7 +372,7 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 		return nil, err
 	}
 
-	return record, dispatchWrite(ctx, RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return record, dispatchWrite(withWritten(ctx, record), RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
@@ -459,7 +459,7 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 		return err
 	}
 
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(withWritten(ctx, stored), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 func (r *resource) checkStoredVersion(ctx context.Context, stored any, sent string) error {
@@ -516,13 +516,29 @@ func (s *recordStore) versionOf(record any) (schema.RecordVersion, bool) {
 }
 
 func (s *recordStore) listRecords(req *web.Request, r *resource, query schema.TableQuery) (recordList, error) {
-	table := s.table
-	seen, err := userTables(req, tableView{viewerOf(req, table.users), &table.list, r.keptOut(req)})
+	seen, err := s.seenBy(req, r)
 	if err != nil {
 		return recordList{}, err
 	}
 
-	return table.read(req, seen, query, "page")
+	return s.table.read(req, seen, query, 0)
+}
+
+func (s *recordStore) widgetRecords(req *web.Request, r *resource, scope *bind.Narrowing, query schema.TableQuery, limit int) (recordList, func() (*schema.TableSummaries, error), error) {
+	if scope != nil {
+		return recordList{}, nil, fmt.Errorf("halogen: the TableWidget of %s has a Scope, which narrows a model's query, and a store reads its records: remove it, and narrow them with a Filter of the table", r.labels.Slug)
+	}
+	seen, err := s.seenBy(req, r)
+	if err != nil {
+		return recordList{}, nil, err
+	}
+	listing, err := s.table.read(req, seen, query, limit)
+
+	return listing, func() (*schema.TableSummaries, error) { return sourceSummaries(seen.list, listing) }, err
+}
+
+func (s *recordStore) seenBy(req *web.Request, r *resource) (*userTable, error) {
+	return userTables(req, tableView{viewerOf(req, s.table.users), &s.table.list, r.keptOut(req)})
 }
 
 // summaries is the summaries of every record that query matches, as its

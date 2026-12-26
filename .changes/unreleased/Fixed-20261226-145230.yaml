@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, a panel under Octane leaves much less memory behind after each request.'
+time: 2026-12-26T14:52:30.000000+07:00

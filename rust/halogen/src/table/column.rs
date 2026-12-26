@@ -97,6 +97,8 @@ impl Column {
             RelationValue::Column(name)
             | RelationValue::Sum(name)
             | RelationValue::Avg(name)
+            | RelationValue::Max(name)
+            | RelationValue::Min(name)
             | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",
@@ -236,6 +238,15 @@ impl Column {
     /// Whether the column shows a trend of related records, which the list reads apart from the rows.
     pub(crate) fn is_trend(&self) -> bool {
         matches!(self.source, Source::Relation(source) if matches!(source.value(), RelationValue::Trend(_)))
+    }
+
+    /// Whether the column shows how many records a relation relates, or their sum or average.
+    pub(crate) fn is_number_of_relation(&self) -> bool {
+        matches!(
+            self.source,
+            Source::Relation(source)
+                if matches!(source.value(), RelationValue::Count | RelationValue::Sum(_) | RelationValue::Avg(_))
+        )
     }
 
     /// The `TypeId` of the join row whose column the column shows, for a column of a relation
@@ -548,7 +559,8 @@ macro_rules! column {
                 self
             }
 
-            /// Shows the column as the badge beside the title of the record's card.
+            /// Shows the column as the badge beside the title of the record's card. Of several, the first with
+            /// a value takes that place, and the others join the short facts.
             pub fn card_badge(mut self) -> Self {
                 self.spec.column.set_card($crate::schema::CardRole::Badge);
                 self

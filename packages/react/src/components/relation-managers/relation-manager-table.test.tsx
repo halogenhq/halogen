@@ -33,7 +33,11 @@ const query: TableQuery = {
     tab: null,
 };
 
-function renderManager(heading?: string) {
+function renderManager({
+    heading,
+    headerActions = [create, attach],
+    data = [{ id: 1, name: 'Rust' }],
+}: { heading?: string; headerActions?: Action[]; data?: ResourceRecord[] } = {}) {
     const resource = {
         version: 1,
         slug: 'tags',
@@ -49,12 +53,12 @@ function renderManager(heading?: string) {
             searchable: true,
             recordActions: [],
             toolbarActions: [],
-            headerActions: [create, attach],
+            headerActions,
             paginationPageOptions: [10],
             defaultPaginationPageOption: 10,
         },
     } as unknown as Resource;
-    const records = { data: [], current_page: 1, last_page: 1, per_page: 10, total: 0, links: [] };
+    const records = { data, current_page: 1, last_page: 1, per_page: 10, total: data.length, links: [] };
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts/1/tags',
         props: {
@@ -76,7 +80,6 @@ function renderManager(heading?: string) {
             name="tags"
             owner={{ slug: 'posts', recordRouteKeyName: 'id' } as Resource}
             record={{ id: 1 } as ResourceRecord}
-            readOnly={false}
             heading={heading && <h2>{heading}</h2>}
         />,
     );
@@ -97,7 +100,7 @@ describe('RelationManagerTable', () => {
         const place = beside.parentElement!;
         expect(place.parentElement!.contains(search), 'on the search field’s row').toBe(true);
         expect(place.className.split(' ')).toEqual(
-            expect.arrayContaining(['hidden', '@xl/list:block', 'min-w-0', 'flex-auto']),
+            expect.arrayContaining(['hidden', '@xl/list:block', 'min-w-0', '@xl/list:flex-auto']),
         );
         expect(beside.closest('.shrink-0'), "outside the row's end, which never shrinks").toBeNull();
         expect(above.parentElement!.className.split(' ')).toContain('@xl/list:hidden');
@@ -108,8 +111,17 @@ describe('RelationManagerTable', () => {
         }
     });
 
+    it('folds into the toolbar of a narrow list without a New button', () => {
+        const all = renderManager({ headerActions: [attach] });
+        expect(all).toHaveLength(1);
+        expect(all[0].parentElement!.className.split(' ')).not.toContain('hidden');
+        expect(all[0].parentElement!.parentElement!.contains(screen.getByRole('textbox', { name: 'Search' }))).toBe(
+            true,
+        );
+    });
+
     it('shares the row of a heading', () => {
-        const [actions] = renderManager('Tags');
+        const [actions] = renderManager({ heading: 'Tags' });
         const heading = screen.getByRole('heading', { name: 'Tags' });
         expect(actions.parentElement).toBe(heading.parentElement);
         expect(actions.parentElement!.contains(screen.getByRole('textbox', { name: 'Search' }))).toBe(false);

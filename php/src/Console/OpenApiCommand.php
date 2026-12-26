@@ -6,7 +6,7 @@ namespace Halogen\Console;
 
 use Halogen\Api\OpenApi;
 use Halogen\PanelDefinition;
-use Halogen\PanelResources;
+use Halogen\PanelServices;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 
@@ -29,7 +29,7 @@ final class OpenApiCommand extends Command
             return self::FAILURE;
         }
         $this->laravel->instance(PanelDefinition::class, $panel);
-        $this->laravel->forgetInstance(PanelResources::class);
+        PanelServices::forget($this->laravel);
         $document = json_encode($this->laravel->make(OpenApi::class)->document(), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $output = $this->textOption('output');
         if ($output === null) {

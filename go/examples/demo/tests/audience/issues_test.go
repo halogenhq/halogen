@@ -140,8 +140,15 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 // An editor reads an issue as its readers will in their own inbox, its note
 // greeting them by their first name. An issue without a section has nothing
 // to send, and the writers, who read the newsletter, send no tests.
+// It runs in no transaction, so it locks no row.
 func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.QueryListener = func(ctx context.Context, query db.ExecutedQuery) {
+			if strings.Contains(query.SQL, "for update") && !db.InTransaction(ctx) {
+				t.Errorf("a lock that ends with its statement: %s", query.SQL)
+			}
+		}
+	}))
 	ctx := client.Context()
 	forge := tests.Forge(t, ctx)
 	greeting := `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span>, the release is here.</p>`

@@ -77,6 +77,7 @@ final class OctaneWorker
             throw new RuntimeException((string) json_encode($this->client->errors));
         }
         $response = Arr::last((array) $this->client->responses);
+        [$this->client->requests, $this->client->responses] = [[], []];
 
         return $response instanceof Response ? $response : throw new RuntimeException('The worker answered nothing.');
     }

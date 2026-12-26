@@ -12,6 +12,7 @@ use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
+use Halogen\Schema\Operation;
 use Halogen\Table\BooleanConstraint;
 use Halogen\Table\CustomFilter;
 use Halogen\Table\DateConstraint;
@@ -165,6 +166,16 @@ it("searches the records that a filter's form offers as the user types", functio
     $options('booked/fields/nothing/options')->assertNotFound();
     $options('nothing/fields/mechanic_id/options')->assertNotFound();
     $options('booked/fields/code/options')->assertForbidden();
+});
+
+it("searches the select that a filter's form shows, of two on one column", function () {
+    $searches = fn (Select $code, string $label): Select => $code->searchResultsUsing(fn (string $search): array => ['K-9' => $label])->optionLabelsUsing(fn (array $codes): array => ['K-9' => $label]);
+    filtered(fn (Columns $repair): array => [FormFilter::make('booked', Booked::class, fn (Columns $input): array => [
+        $searches(Select::make($input->code), 'Hidden')->hiddenOn(Operation::Create),
+        $searches(Select::make($input->code), 'Shown')->hiddenOn(Operation::Edit),
+    ])->queryUsing(fn (Builder $query, Booked $booked) => $query)]);
+
+    getJson('/workshop/repairs/filters/booked/fields/code/options')->assertOk()->assertExactJson([['value' => 'K-9', 'label' => 'Shown']]);
 });
 
 it('refuses a select that opens a modal in the form of a filter', function () {

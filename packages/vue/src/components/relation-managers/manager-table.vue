@@ -5,6 +5,8 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type FileDetailsByPath,
+    type FileUrls,
     type Form,
     type OptionLabels,
     type RelationManagerTable,
@@ -35,16 +37,19 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // Of the record's files.
+    fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
 };
 
-const { name, owner, record, readOnly, table } = defineProps<{
+const { name, owner, record, table } = defineProps<{
     name: string;
     owner: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
     table: RelationManagerTable;
 }>();
 defineSlots<{ heading?: () => unknown }>();
@@ -87,7 +92,7 @@ async function open(action: Action, related: ResourceRecord, viewing: boolean, t
     reading = controller;
     opened.value = opening;
     try {
-        const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
+        const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(relatedUrl(related), {
             params: viewing ? { operation: 'view' } : {},
             signal: controller.signal,
         });
@@ -110,7 +115,7 @@ const runnerFor = (related: ResourceRecord): ActionRunner => ({
     },
 });
 
-const header = computed(() => (readOnly ? [] : resource.value.table.headerActions));
+const header = computed(() => resource.value.table.headerActions);
 const exchange = useResourceActions(resource, () => ({ run: runner.run, running: runner.running.value }), url);
 const running = computed(() => actionsOf(header.value).find(exchange.isRunning)?.name);
 
@@ -129,11 +134,13 @@ function run(action: Action, trigger: HTMLElement | null) {
 const embedded = computed(() => ({
     namespace: name,
     prop: prop.value,
+    rows: 'action' as const,
     recordUrl: relatedUrl,
     runnerFor,
     url: url.value,
     runner,
     isCard: true,
+    actionsAbove: header.value.some((item) => !('group' in item) && builtinName(item) === 'create'),
 }));
 const actions = computed(() => ({
     items: header.value,
@@ -158,10 +165,12 @@ function closed() {
         :records="table.records"
         :can="table.can"
         :record-actions="table.recordActions"
+        :record-urls="table.recordUrls"
         :bulk-actions="table.bulkActions"
         :record-versions="table.recordVersions ?? undefined"
         :query="table.query"
         :filter-forms="table.filterForms"
+        :filter-indicators="table.filterIndicators"
         :groups="table.groups"
         :summaries="table.summaries"
         :embedded="embedded"
@@ -189,6 +198,9 @@ function closed() {
         :action="opened.action"
         :read-only="opened.readOnly"
         :locked-form="opened.lockedForm"
+        :file-urls="opened.fileUrls"
+        :download-urls="opened.downloadUrls"
+        :file-details="opened.fileDetails"
         :status="opened.status"
         :final-focus="finalFocus"
         @closed="closed"

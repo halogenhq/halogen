@@ -204,11 +204,6 @@ impl Args {
              sidebar has no item for it: remove `navigation = true`",
         ))?;
         nested(
-            soft_deletes
-                .as_ref()
-                .map(|_| "a nested resource deletes its records for good: remove `soft_deletes`"),
-        )?;
-        nested(
             cluster
                 .as_ref()
                 .map(|_| "a nested resource lives under its parent record and joins no cluster: remove `cluster`"),

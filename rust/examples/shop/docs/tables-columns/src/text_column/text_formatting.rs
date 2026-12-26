@@ -185,6 +185,25 @@ pub mod money {
     }
 }
 
+pub mod money_with {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            TextColumn::new(Order::number),
+            //#region tables/text-column/text-formatting-money-with
+            TextColumn::new(Order::total).money_with(|order: &Order| {
+                match order.shipping_country.as_str() {
+                    "United Kingdom" => "GBP".to_owned(),
+                    "France" => "EUR".to_owned(),
+                    _ => "USD".to_owned(),
+                }
+            }),
+            //#endregion tables/text-column/text-formatting-money-with
+        ))
+    }
+}
+
 pub mod divide {
     use crate::models::*;
     use halogen::table::*;

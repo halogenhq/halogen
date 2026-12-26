@@ -50,13 +50,13 @@ final class FieldTest extends TestCase
         [$one, $two, $three] = [$this->photo($meetup, 'One'), $this->photo($meetup, 'Two'), $this->photo($meetup, 'Three')];
         $gone = $three->getPath();
         $resource = $this->panel('admin')->resource(MeetupResource::class);
-        $resource->update($meetup, ['photos' => [$this->kept($two, ['crop' => ['x' => 0, 'y' => 0, 'width' => 12, 'height' => 6]]), $this->kept($one, ['name' => 'First'])]])->assertValid();
+        $resource->update($meetup, ['title' => $meetup->title, 'photos' => [$this->kept($two, ['crop' => ['x' => 0, 'y' => 0, 'width' => 12, 'height' => 6]]), $this->kept($one, ['name' => 'First'])]])->assertValid();
 
         $this->assertSame(['Two', 'First'], $this->names($meetup));
         $this->assertSame([20, 10], array_slice((array) getimagesize($two->refresh()->getPath('thumb')), 0, 2));
         $this->assertFileDoesNotExist($gone);
 
-        $resource->update($meetup, ['photos' => [$this->kept($two), $this->kept($one, ['name' => 'First'])]])->assertValid();
+        $resource->update($meetup, ['title' => $meetup->title, 'photos' => [$this->kept($two), $this->kept($one, ['name' => 'First'])]])->assertValid();
         $this->assertSame([20, 15], array_slice((array) getimagesize($two->refresh()->getPath('thumb')), 0, 2));
     }
 
@@ -67,7 +67,7 @@ final class FieldTest extends TestCase
         $foreign = $this->photo(Meetup::query()->create(['title' => 'Another']), 'Foreign');
         $paper = $this->photo($meetup, 'Paper', 'papers');
         $not = 'The media isn\'t one of this record\'s collection.';
-        $update = fn (array ...$photos) => $this->panel('admin')->resource(MeetupResource::class)->update($meetup, ['photos' => $photos]);
+        $update = fn (array ...$photos) => $this->panel('admin')->resource(MeetupResource::class)->update($meetup, ['title' => $meetup->title, 'photos' => $photos]);
 
         $update($this->kept($own), $this->kept($foreign))->assertInvalid(['photos.1' => $not]);
         $update($this->kept($paper))->assertInvalid(['photos.0' => $not]);
@@ -89,10 +89,10 @@ final class FieldTest extends TestCase
         $new = fn (string $field = 'photos'): array => ['upload' => $this->upload($field, UploadedFile::fake()->image('new.png', 40, 30)), 'name' => 'New'];
         $resource = $this->panel('admin')->resource(MeetupResource::class);
 
-        $resource->update($meetup, ['photos' => [...$kept, $new(), $new()]])->assertInvalid(['photos' => 'The photos field holds at most 3 files.']);
-        $resource->update($meetup, ['cover' => [$new('cover'), $new('cover')]])->assertInvalid(['cover' => 'The cover field holds at most one file.']);
-        $resource->update($meetup, ['photos' => [...$kept, $new()], 'cover' => [$new('cover')]])->assertValid();
-        $resource->update($meetup, ['cover' => [[...$new('cover'), 'name' => 'Newer']]])->assertValid();
+        $resource->update($meetup, ['title' => $meetup->title, 'photos' => [...$kept, $new(), $new()]])->assertInvalid(['photos' => 'The photos field holds at most 3 files.']);
+        $resource->update($meetup, ['title' => $meetup->title, 'cover' => [$new('cover'), $new('cover')]])->assertInvalid(['cover' => 'The cover field holds at most one file.']);
+        $resource->update($meetup, ['title' => $meetup->title, 'photos' => [...$kept, $new()], 'cover' => [$new('cover')]])->assertValid();
+        $resource->update($meetup, ['title' => $meetup->title, 'cover' => [[...$new('cover'), 'name' => 'Newer']]])->assertValid();
         $this->assertSame([['One', 'Two', 'New'], ['Newer']], [$this->names($meetup), $this->names($meetup, 'cover')]);
     }
 
@@ -135,7 +135,7 @@ final class FieldTest extends TestCase
         Meetup::$isBroken = false;
         $this->assertSame(['Old'], $this->names($meetup));
 
-        $resource->update($meetup, ['photos' => [$new]])->assertValid();
+        $resource->update($meetup, ['title' => $meetup->title, 'photos' => [$new]])->assertValid();
         $this->assertSame(['New'], $this->names($meetup));
         $this->assertFileDoesNotExist($old->getPath());
     }
@@ -159,7 +159,7 @@ final class FieldTest extends TestCase
         $meetup = Meetup::query()->create(['title' => 'Harbour night']);
         $this->photo($meetup, 'Boat');
         $this->actingAs(Member::named('Bao'));
-        $this->panel('admin')->resource(MeetupResource::class)->update($meetup, ['photos' => []])->assertNotified(Status::Danger);
+        $this->panel('admin')->resource(MeetupResource::class)->update($meetup, ['title' => $meetup->title, 'photos' => []])->assertNotified(Status::Danger);
         $this->post('/admin/uploads?resource=meetups&field=photos', ['file' => UploadedFile::fake()->image('a.png')], ['Accept' => 'application/json'])->assertForbidden();
         $this->assertSame(['Boat'], $this->names($meetup));
     }

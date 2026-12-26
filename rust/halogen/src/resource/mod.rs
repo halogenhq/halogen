@@ -33,7 +33,7 @@ pub(crate) mod writes;
 use std::future::Future;
 use std::pin::Pin;
 
-pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
+pub(crate) use self::additions::{AiOpening, ResourcesWith, add as add_to_resources};
 pub use self::additions::{ColumnValues, PanelColumn, PanelFilter, PanelFilters, ResourceAdditions};
 pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
@@ -65,7 +65,7 @@ pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::model_resource::{Abilities, ModelResource, RecordAbility, ResourceAbility, ResourcePolicy, SoftDeletes};
 pub(crate) use self::narrowing::Choices;
 pub use self::narrowing::Narrowing;
-pub(crate) use self::option_labels::{default_labels, option_labels};
+pub(crate) use self::option_labels::{default_labels, option_labels, starting_values};
 pub(crate) use self::options::Narrow;
 pub use self::options::RecordOptions;
 pub(crate) use self::parent::bind_parent;

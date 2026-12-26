@@ -479,7 +479,13 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
 
 - **The policies are the ceiling.** What a call may do is the intersection of the user's policies, the credential's scopes and the resource's AI access. A token can narrow what the user may do, and nothing widens it.
 - **One declaration for every AI:** a resource's `fn ai() -> AiAccess<Self>`, `AI` in Go, rules the MCP server and the assistant alike (P56 T56.1). The host turns each interface on for the panel.
-- **Read by default:** in a panel with either on, every resource can be described, listed, read and searched under its policies. A resource opts out with `AiAccess::none()`.
+- **Closed by default** (2026-12-26, 0.8.0): a resource opens nothing to AI until its `ai` says so. `AiAccess::read()` opens describing, listing, reading and searching under its policies. It was read by default from 2026-12-05.
+  - The HTTP API opened nothing from the start, and a resource that a team or a plugin adds later reaches a model provider only when somebody writes that it may.
+  - **The host may open many in one line:** `additions.open_to_ai()` in its `resources_with` opens what each resource's own `ai` declares, or its reads without one. `AiAccess::none()` stays closed even then.
+  - **A plugin offers and the host opens.** A plugin's resource opens nothing, whatever its `ai` declares, until the host's `open_to_ai()`, which then opens all that it declares, its writes among them. A plugin that calls `open_to_ai()` fails the boot.
+  - **A relation manager's records follow the related resource's access.**
+  - **A closed resource shares nothing with the assistant.** The schema says `openToAi` where the reads are open, so the renderers offer no chip on other pages, and the server drops the rest of a message's context before it keeps the message: the page's record, the list with its search, filters and sort, a selection and a form.
+  - **The upgrade is closed.** The doctor advises a panel with an assistant or an MCP server that opens no resource and no action, and the 0.8 guide has the one line that opens them all.
 - **Writes are opt-in per resource:** `AiAccess::read().create().update().delete()`, and actions one by one by type, `.action::<Publish>()` (D26).
 - **Fields are what the panel shows that user:** lists carry the table's projection and reads the View page's (D11), narrowed by `visible_for` (P27). `PasswordHash` and `Encrypted<T>` values, hidden fields and undeclared columns never leave the server, and `.without_fields([Post::fee])` keeps a field that the user may see away from AI clients.
 - **Destructive work is confirmed by the user:** a delete, and an action that requires confirmation or is marked destructive, answers `input_required` with a form elicitation that names what will change, its state signed and bound to the user (MCP's multi-round-trip requests). A client without form elicitation gets a URL elicitation to the panel's own confirmation modal (P8 T8.11's deep links); a client with neither is refused. A consent or a token's scope is not a confirmation. In the assistant, where Halogen is the client, every write waits for the user's approval (D51).
@@ -493,7 +499,7 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
   - no tool runs SQL, code or a URL that the model supplies;
   - state between calls is a signed handle bound to the user, never a credential.
 
-The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05, and on 2026-12-17 that the limits count per user, where each credential had a count as well: an OAuth client that a team shares had one budget for all of them. The 120 calls a minute stay. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
+The maintainer decided opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05, the closed default in place of an open one on 2026-12-26, and on 2026-12-17 that the limits count per user, where each credential had a count as well: an OAuth client that a team shares had one budget for all of them. The 120 calls a minute stay. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
 
 ### D50: Generative UI is Halogen's schema, emitted by the model
 
@@ -1143,6 +1149,17 @@ Why together: each change alone is small, and each release that breaks a host co
 
 It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halogen-components`.
 
+### D101: The first page of a panel goes by the panel's state
+
+On 2026-12-26 the maintainer chose what a panel without a dashboard of the host's shows on its home:
+
+- **With no resource and no page registered, a guide** to the first resource, in every environment. A panel of the host's own pages alone is finished, so its users never read a command. The profile and a tenant's own pages don't count. It goes by the panel and never by the reader's menu, so a user who may open nothing gets no guide either. It can't be dismissed, stores nothing and has no setting.
+- **With either, what the reader may open:** the records opened last, from the command palette's store in the browser, then the menu's pages. It counts no records and runs no query of its own.
+- **In the framework's debug mode, the resources hidden from the reader,** each with the policy's method to check. It names only what the panel's own menu would list, never a resource that the host left out. The server decides, and sends nothing otherwise.
+- **Nothing advertises Halogen** in a panel, neither its version nor a link to its repository.
+
+Why: a guide that goes by state is right on every visit and has nothing to switch off. A count is a query for each resource on the page that opens most, and a figure that nobody asked for. The panel belongs to the host and its team.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
@@ -1227,12 +1244,13 @@ On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a fu
 
 ### D94: The panel's look stays and its parts are reworked by an audit
 
-D96 replaces the look that this entry kept, how loud a control is, the backdrop and the shape of a View page. The infolist's spans, the widths, the toolbar and the choice of a switch or a checkbox stand.
+D96 replaces the look that this entry kept, how loud a control is, the backdrop and the shape of a View page. The infolist's spans, the widths, the toolbar and the choice of a switch or a checkbox stand. On 2026-12-26 the maintainer gave a View page its form's width.
 
 On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
 
 - **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row.
 - **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 24rem, which fills a column of two. A page that is only that form takes its width too, header included, and stands in the middle. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A View page's width** is its form's, so the title keeps its place between View and Edit, and the activity and the AI access under the facts take it too. An aside, a list that stands alone, related records, widgets or a record's tabs take the page, and there the facts' card fills the row.
 - **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
 - **A locked field** has a hairline and no fill, and a dashed edge means a drop target alone.
 - **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.

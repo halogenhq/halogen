@@ -8,6 +8,7 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\CreateAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
+use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordEntries;
@@ -47,6 +48,7 @@ final readonly class RelationManagerController
         private RecordWriter $writer,
         private RecordEntries $entries,
         private ActionSchema $schema,
+        private RecordFiles $files,
         #[RouteParameter('resource')] string $resource,
     ) {
         $managed = $resources->get($resource);
@@ -63,20 +65,24 @@ final readonly class RelationManagerController
     }
 
     /** The record as the form starts with it, or as the View action shows it. */
-    public function edit(string $record): JsonResponse
+    public function edit(Request $request, string $record): JsonResponse
     {
         $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
-        $isViewing = $this->resource->isReadOnly;
+        $isViewing = $request->query('operation') === 'view';
         $this->access->authorize($this->resource, $isViewing ? 'view' : 'update', $found);
         abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
         $fields = $this->form->fields($this->resource, $found);
         $form = $this->resource->resolveForm();
-        $entries = $this->entries->form($this->resource, $form->entries(), $found, $isViewing ? Operation::View : Operation::Edit);
+        $operation = $isViewing ? Operation::View : Operation::Edit;
+        $entries = $this->entries->form($this->resource, $form->entries(), $found, $operation);
         $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
 
+        $values = $this->values->form($this->resource, $found, $fields, $entries->values->entries);
+
         return response()->json([
-            'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
-            'optionLabels' => $this->form->optionLabels($fields, $found),
+            'record' => $values,
+            ...$this->files->ofForm($this->resource, $found, $fields, $values->attributes),
+            'optionLabels' => $this->form->optionLabels($fields, $found, $operation),
             ...($shown?->isLocked === true ? ['lockedForm' => $form->toSchema($shown)] : []),
         ])->header('Cache-Control', 'no-store');
     }
@@ -85,7 +91,7 @@ final readonly class RelationManagerController
     {
         try {
             $edit = ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null;
-            $record = $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request->all(), write: $edit?->write);
+            $record = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: true);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

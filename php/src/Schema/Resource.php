@@ -28,6 +28,7 @@ final readonly class Resource extends WireObject
         public Infolist|Absent $infolist = Absent::Property,
         public string|Absent $lens = Absent::Property,
         public Width|Absent $maxContentWidth = Absent::Property,
+        public bool|Absent $openToAi = Absent::Property,
         public string|Absent $recordTitleAttribute = Absent::Property,
         public bool|Absent $withoutRecordNavigation = Absent::Property,
     ) {}

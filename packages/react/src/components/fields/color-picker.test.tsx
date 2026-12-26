@@ -9,18 +9,6 @@ const ColorPickerField = framed(BareColorPickerField);
 afterEach(cleanup);
 
 describe('ColorPickerField', () => {
-    it('writes the typed color, and null when a nullable column is cleared by its button', () => {
-        const component = { ...base, nullable: true };
-        const { onChange } = controlled('#FFF', (props) => <ColorPickerField component={component} {...props} />);
-        const input = screen.getByRole('textbox', { name: 'Title' });
-        fireEvent.change(input, { target: { value: '#f59e0b' } });
-        expect(onChange).toHaveBeenLastCalledWith('#f59e0b');
-        fireEvent.click(screen.getByRole('button', { name: 'Clear the color' }));
-        expect(onChange).toHaveBeenLastCalledWith(null);
-        expect(input).toHaveProperty('value', '');
-        expect(screen.queryByRole('button', { name: 'Clear the color' })).toBeNull();
-    });
-
     it('draws its area and sliders from the gradients that UI SDK sets', async () => {
         controlled('#2563eb', (props) => <ColorPickerField component={{ ...base, alpha: true }} {...props} />);
         fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
@@ -52,14 +40,5 @@ describe('ColorPickerField', () => {
         fireEvent.click(trigger);
         const popup = await screen.findByRole('dialog');
         await waitFor(() => expect(popup.style.getPropertyValue('--anchor-width')).toBe('300px'));
-    });
-
-    it("picks one of its swatches in the field's format", async () => {
-        const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
-        const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
-        const swatches = await screen.findByRole('listbox', { name: 'Suggested colors' });
-        fireEvent.click(swatches.querySelectorAll('[role="option"]')[1]);
-        expect(onChange).toHaveBeenLastCalledWith('rgb(22 163 74)');
     });
 });

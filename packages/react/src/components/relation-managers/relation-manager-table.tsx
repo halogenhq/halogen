@@ -3,6 +3,8 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type FileDetailsByPath,
+    type FileUrls,
     type Form,
     type OptionLabels,
     type RelationManagerTable as Table,
@@ -30,7 +32,6 @@ type Props = {
     name: string;
     owner: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
     // A section's heading, which shares the row of the header's actions.
     heading?: ReactNode;
 };
@@ -43,6 +44,10 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // Of the record's files.
+    fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
@@ -56,7 +61,7 @@ export function RelationManagerTable(props: Props) {
     return table ? <ManagerTable {...props} table={table} /> : null;
 }
 
-function ManagerTable({ name, owner, record, readOnly, heading, table }: Props & { table: Table }) {
+function ManagerTable({ name, owner, record, heading, table }: Props & { table: Table }) {
     const page = usePage();
     const { panel } = page.props;
     const t = useTranslator();
@@ -90,10 +95,13 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
         reading.current = controller;
         setOpened(opening);
         try {
-            const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
-                params: viewing ? { operation: 'view' } : {},
-                signal: controller.signal,
-            });
+            const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(
+                relatedUrl(related),
+                {
+                    params: viewing ? { operation: 'view' } : {},
+                    signal: controller.signal,
+                },
+            );
             setOpened({ ...opening, ...form, status: undefined });
         } catch {
             if (controller.signal.aborted) return;
@@ -113,7 +121,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
         },
     });
 
-    const header = readOnly ? [] : resource.table.headerActions;
+    const header = resource.table.headerActions;
     const exchange = useResourceActions(resource, runner, url);
     const total = recordsTotal(table.records, resource.table.countLimit);
     const create = header.find((item): item is Action => !('group' in item) && builtinName(item) === 'create');
@@ -151,7 +159,11 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 )
             }
             label={t('table.actions.label')}
-            className={heading ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'}
+            className={
+                heading && create
+                    ? 'max-sm:basis-full sm:flex-1 sm:justify-end'
+                    : 'min-w-9 flex-1 justify-end pointer-coarse:min-w-11'
+            }
         />
     );
 
@@ -162,20 +174,24 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 records={table.records}
                 can={table.can}
                 recordActions={table.recordActions}
+                recordUrls={table.recordUrls}
                 bulkActions={table.bulkActions}
                 recordVersions={table.recordVersions ?? undefined}
                 query={table.query}
                 filterForms={table.filterForms}
+                filterIndicators={table.filterIndicators}
                 groups={table.groups}
                 summaries={table.summaries}
                 embedded={{
                     namespace: name,
                     prop,
+                    rows: 'action',
                     recordUrl: relatedUrl,
                     runnerFor,
                     url,
                     runner,
                     isCard: true,
+                    actionsAbove: !!create,
                     header: heading && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                             {heading}
@@ -198,6 +214,9 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     action={opened.action}
                     readOnly={opened.readOnly}
                     lockedForm={opened.lockedForm}
+                    fileUrls={opened.fileUrls}
+                    downloadUrls={opened.downloadUrls}
+                    fileDetails={opened.fileDetails}
                     status={opened.status}
                     finalFocus={() => (opened.trigger?.isConnected ? opened.trigger : null)}
                     onClosed={() => {

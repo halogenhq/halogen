@@ -1,0 +1,3 @@
+kind: Changed
+body: '`make:halogen-dashboard --home` also writes a widget with the counts of your first resources, so that the page isn''t empty. It refuses when the panel has another home.'
+time: 2026-12-26T16:10:00.000000+07:00

@@ -11,7 +11,7 @@
                     {
                         "resource": "posts",
                         "label": "Posts",
-                        "results": [{ "title": "WebAssembly components in practice", "url": "http://localhost/admin/forge/posts/6", "$etc": true }]
+                        "results": [{ "title": "WebAssembly components in practice", "url": "http://localhost/admin/forge/posts/6/edit", "$etc": true }]
                     }
                 ]
             }

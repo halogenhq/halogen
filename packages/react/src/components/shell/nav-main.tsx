@@ -18,7 +18,7 @@ import {
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { PanelLink } from '@/components/panel-link';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -94,7 +94,7 @@ function useBadges(): Record<string, NavigationBadge> {
 export function useNavLinks() {
     const page = usePage();
     const url = usePendingPage() ?? page.url;
-    const { path, navigation, homeUrl } = usePanel();
+    const { path, navigation, homeUrl, homeLabel } = usePanel();
     const badges = useBadges();
     const t = useTranslator();
     const current = activeItem(navigation ?? [], url);
@@ -115,7 +115,7 @@ export function useNavLinks() {
     const root = path || '/';
     const dashboard: NavLink = {
         url: root,
-        label: t('pages.dashboard.title'),
+        label: homeLabel ?? t('pages.dashboard.title'),
         isDashboard: true,
         active: matches(root, url),
         childActive: false,
@@ -133,7 +133,7 @@ export function useNavLinks() {
     };
 }
 
-export function NavIcon({ link }: { link: NavLink }) {
+export function NavIcon({ link }: { link: Pick<NavLink, 'icon' | 'isDashboard'> }) {
     if (link.isDashboard) return <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />;
     return link.icon ? <Icon name={link.icon} /> : <FileTextIcon />;
 }
@@ -307,10 +307,14 @@ const NavGroupMenu = memo(function NavGroupMenu({ group, path, links }: GroupPro
     );
 }, sameGroup);
 
-export function linkElement(path: string, item: NavLink, describedBy?: string) {
+export function linkElement(
+    path: string,
+    item: Pick<NavLink, 'url' | 'newTab' | 'active'>,
+    attributes?: Pick<ComponentProps<'a'>, 'aria-describedby' | 'className' | 'children'>,
+) {
     const props = {
+        ...attributes,
         href: item.url,
-        'aria-describedby': describedBy,
         'aria-current': item.active ? ('page' as const) : undefined,
     };
     if (item.newTab) return <a {...props} target="_blank" rel="noopener noreferrer" />;
@@ -347,7 +351,7 @@ const NavItem = memo(
                     variant={item.active || (collapsed && item.childActive) ? 'outline' : 'default'}
                     tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
                     className={cn('relative', badge && 'pe-8')}
-                    render={linkElement(path, item, badge)}
+                    render={linkElement(path, item, { 'aria-describedby': badge })}
                 >
                     <NavIcon link={item} />
                     <span>{item.label}</span>
@@ -380,7 +384,7 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
             <SidebarMenuSubButton
                 isActive={item.active}
                 className={cn('relative', badge && 'pe-8')}
-                render={linkElement(path, item, badge)}
+                render={linkElement(path, item, { 'aria-describedby': badge })}
             >
                 <span>{item.label}</span>
             </SidebarMenuSubButton>
@@ -398,7 +402,11 @@ function BadgeLabel({ badge }: { badge: NavigationBadge }) {
     if (!badge.tooltip) return badge.label;
     return (
         <Tooltip>
-            <TooltipTrigger render={<span className="pointer-events-auto" />}>
+            <TooltipTrigger
+                // An image, which may have a name: a plain element may not.
+                render={<span role="img" className="pointer-events-auto" />}
+                aria-label={`${badge.label} ${badge.tooltip}`}
+            >
                 {badge.label}
                 <span className="sr-only">{badge.tooltip}</span>
             </TooltipTrigger>

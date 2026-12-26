@@ -128,7 +128,7 @@ const groups = [
         test: modules(
             '/core/src/record-modal\\.ts$',
             '/react/src/components/patterns/responsive-dialog\\.tsx$',
-            '/react/src/components/ui/(alert-dialog|badge|dialog)\\.tsx$',
+            '/react/src/components/ui/(alert-dialog|badge)\\.tsx$',
         ),
     },
     // What a resource's pages share: their header actions, a record's place in its list, the cells of a column or an

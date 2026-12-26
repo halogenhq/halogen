@@ -77,7 +77,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/confirm-password",
-                "json": {
+                "form": {
                     "recovery_code": "forgeadmin-singlecode"
                 }
             },

@@ -304,6 +304,19 @@ pub struct ResourceAdditions<U> {
     pub(crate) actions: Vec<Arc<AddedAction<U>>>,
     pub(crate) columns: Vec<PanelColumn<U>>,
     pub(crate) filters: PanelFilters,
+    pub(crate) ai: AiOpening,
+}
+
+/// What the panel decides of a resource's AI access.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum AiOpening {
+    /// The resource's own `fn ai` alone.
+    #[default]
+    Declared,
+    /// What its `fn ai` declares, or its reads.
+    Opened,
+    /// Nothing: a plugin's resource waits for the host.
+    Closed,
 }
 
 impl<U> std::fmt::Debug for ResourceAdditions<U> {
@@ -313,6 +326,7 @@ impl<U> std::fmt::Debug for ResourceAdditions<U> {
             .field("actions", &self.actions)
             .field("columns", &self.columns)
             .field("filters", &self.filters)
+            .field("ai", &self.ai)
             .finish()
     }
 }
@@ -323,6 +337,7 @@ impl<U> Default for ResourceAdditions<U> {
             actions: Vec::new(),
             columns: Vec::new(),
             filters: PanelFilters(Vec::new()),
+            ai: AiOpening::default(),
         }
     }
 }
@@ -365,23 +380,72 @@ impl<U: Send + Sync + 'static> ResourceAdditions<U> {
         self
     }
 
+    /// Opens the resource to the assistant and to the clients of the panel's MCP server: what its
+    /// `fn ai` declares, or its reads when it declares none, under the policies. `AiAccess::none()`
+    /// keeps it closed. This opens every resource of the panel, those of its plugins among them:
+    ///
+    /// ```ignore
+    /// panel.resources_with(|_, additions| additions.open_to_ai())
+    /// ```
+    ///
+    /// Only the host may call it: a plugin that does fails the panel's boot.
+    pub fn open_to_ai(mut self) -> Self {
+        self.ai = AiOpening::Opened;
+        self
+    }
+
     fn is_empty(&self) -> bool {
-        self.actions.is_empty() && self.columns.is_empty() && self.filters.0.is_empty()
+        self.actions.is_empty()
+            && self.columns.is_empty()
+            && self.filters.0.is_empty()
+            && self.ai == AiOpening::Declared
     }
 }
 
-pub(crate) type BoxResourcesWith<U> =
-    Arc<dyn Fn(&dyn ResourceIdentity<U>, ResourceAdditions<U>) -> ResourceAdditions<U> + Send + Sync>;
+type BoxAdd<U> = Arc<dyn Fn(&dyn ResourceIdentity<U>, ResourceAdditions<U>) -> ResourceAdditions<U> + Send + Sync>;
 
+/// A closure of [`Panel::resources_with`](crate::Panel::resources_with), with the ID of the plugin that gave it.
+pub(crate) struct ResourcesWith<U> {
+    pub(crate) plugin: Option<&'static str>,
+    pub(crate) add: BoxAdd<U>,
+}
+
+impl<U> Clone for ResourcesWith<U> {
+    fn clone(&self) -> Self {
+        Self {
+            plugin: self.plugin,
+            add: Arc::clone(&self.add),
+        }
+    }
+}
+
+/// Adds to each of `resources` what `hooks` build for it. Those of `offered`, the slugs of the plugins' resources, open
+/// to AI only by the host's hooks.
 pub(crate) fn add<U: Send + Sync + 'static>(
     resources: &mut [Arc<dyn Resource<U>>],
-    hooks: &[BoxResourcesWith<U>],
+    hooks: &[ResourcesWith<U>],
+    offered: &[String],
 ) -> Vec<String> {
     let mut problems = Vec::new();
+    let mut refused = Vec::new();
     for resource in resources.iter_mut() {
-        let additions = hooks.iter().fold(ResourceAdditions::default(), |additions, hook| {
-            hook(resource.identity(), additions)
-        });
+        let is_offered = offered.iter().any(|slug| slug == resource.identity().slug());
+        let mut additions = ResourceAdditions::default();
+        for hook in hooks {
+            let ai = additions.ai;
+            additions = (hook.add)(resource.identity(), additions);
+            if let Some(plugin) = hook.plugin
+                && additions.ai != ai
+            {
+                additions.ai = ai;
+                if !refused.contains(&plugin) {
+                    refused.push(plugin);
+                }
+            }
+        }
+        if is_offered && additions.ai == AiOpening::Declared {
+            additions.ai = AiOpening::Closed;
+        }
         if additions.is_empty() {
             continue;
         }
@@ -400,6 +464,12 @@ pub(crate) fn add<U: Send + Sync + 'static>(
             }
         }
     }
+    problems.extend(refused.into_iter().map(|plugin| {
+        format!(
+            "the `{plugin}` plugin: its `resources_with` calls `open_to_ai`, which only the host may, since it lets a \
+             model read the records: drop it from the plugin, and let its docs ask the host to call it"
+        )
+    }));
     problems
 }
 

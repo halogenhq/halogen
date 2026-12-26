@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
+
 use laravel::http::header;
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use super::{Call, Place, RouteParams};
@@ -19,7 +22,12 @@ pub(crate) async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Response> {
     let call = Call::new(panel, &request, place, &params, Operation::List).await?;
-    let (asked, page) = page_request(request.uri().query().unwrap_or_default());
+    let query = request.uri().query().unwrap_or_default();
+    let unknown = unknown_parameters(query);
+    if !unknown.is_empty() {
+        return problem::invalid_query(&unknown.into());
+    }
+    let (asked, page) = page_request(query);
     let records = match call.records().paginated(asked, page).await {
         Ok(records) => records,
         Err(ResourceError::Invalid(invalid)) => return problem::invalid_query(&invalid.into()),
@@ -34,6 +42,33 @@ pub(crate) async fn index<U: PanelUser>(
         summaries: records.summaries,
     };
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(body)).into_response())
+}
+
+const PARAMETERS: [&str; 10] = [
+    "cursor",
+    "group",
+    "lens",
+    "locale",
+    "page",
+    "per_page",
+    "search",
+    "sort",
+    "summaries",
+    "tab",
+];
+
+// A list that dropped a parameter would answer with more records than the client asked for.
+fn unknown_parameters(query: &str) -> InvalidInput {
+    let mut invalid = InvalidInput::new();
+    let names: BTreeSet<_> = form_urlencoded::parse(query.as_bytes()).map(|(name, _)| name).collect();
+    for name in names {
+        if name == "filter" {
+            invalid.add("filters", "The filters are an object of values by name.");
+        } else if !name.starts_with("filter[") && !PARAMETERS.contains(&&*name) {
+            invalid.add(&*name, format!("These records' list has no parameter `{name}`."));
+        }
+    }
+    invalid
 }
 
 fn page_request(query: &str) -> (ListQuery, Option<u64>) {
@@ -87,5 +122,21 @@ mod tests {
         assert_eq!(asked.tab.as_deref(), Some("needs_review"));
         assert!(asked.summaries);
         assert!(!page_request("summaries=false").0.summaries);
+    }
+
+    #[test]
+    fn a_list_takes_no_parameter_that_it_does_not_know() {
+        let known = "search=a&filter[stage][]=draft&sort=a&page=2&per_page=25&cursor=a&group=a&tab=a&lens=a&locale=vi&summaries=1";
+        assert!(unknown_parameters(known).is_empty());
+        for (query, unknown) in [
+            ("read=pending", vec!["read"]),
+            ("tab=pending&read=", vec!["read"]),
+            ("sort[]=title&per-page=5&per-page=6", vec!["per-page", "sort[]"]),
+            ("filters[stage]=draft", vec!["filters[stage]"]),
+            ("filter=draft", vec!["filters"]),
+        ] {
+            let invalid = unknown_parameters(query);
+            assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), unknown, "{query}");
+        }
     }
 }

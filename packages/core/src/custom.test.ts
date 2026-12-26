@@ -26,6 +26,15 @@ describe("a field's options", () => {
         ]);
     });
 
+    it("names the record that the form edits, whose page's field answers", async () => {
+        const request = serve([]);
+        const options = fieldOptions('/admin/products', 'speakers.tags', 'a/b');
+        await options.search('ru');
+        expect(request).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ url: `${url}?record=a%2Fb`, params: { search: 'ru' } }),
+        );
+    });
+
     it('asks for the labels of the values, and sends nothing for none', async () => {
         const request = serve([{ value: '7', label: 'Rust' }]);
         const options = fieldOptions('/admin/products', 'speakers.tags');

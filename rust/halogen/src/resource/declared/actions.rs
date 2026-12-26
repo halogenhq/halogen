@@ -9,6 +9,7 @@ use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
 use crate::action::run::{RunInput, ran_on_record, ran_on_resource};
 use crate::action::{ActionResult, BulkCheck, Placement, QueuedRun, RecordLessAction};
+use crate::activity_log::runs::{Batch, Written};
 use crate::events::{FieldChange, RecordUpdated};
 use crate::form::item_passwords::leave_item_passwords_out;
 use crate::form::{FormSpec, Operation, UploadTarget};
@@ -229,16 +230,18 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 return Ok(());
             }
             let (panel, actor, origin) = written_by(user)?;
-            dispatch_write(RecordUpdated {
-                panel,
-                resource: self.slug().to_owned(),
-                key: self.parts.record.key_of(after)?,
-                title: engine.reported_title(after)?,
-                actor,
-                origin,
-                changes,
-            })
-            .await
+            let written = Written::by(user).of(self.parts.record.json(after)?);
+            written
+                .during(dispatch_write(RecordUpdated {
+                    panel,
+                    resource: self.slug().to_owned(),
+                    key: self.parts.record.key_of(after)?,
+                    title: engine.reported_title(after)?,
+                    actor,
+                    origin,
+                    changes,
+                }))
+                .await
         })
     }
 
@@ -343,11 +346,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, BulkOutcome> {
         if let Some(added) = self.added_action(action, is_bulk) {
             return Box::pin(async move {
+                let _batch = Batch::begin();
                 self.authorize_selection(user).await?;
                 self.run_added_bulk_action(user, added, keys, input).await
             });
         }
         Box::pin(async move {
+            let _batch = Batch::begin();
             let bulk_action = self.parts.toolbar_actions.find(action)?;
             self.authorize_selection(user).await?;
             let selected = Selected { keys, versions, input };

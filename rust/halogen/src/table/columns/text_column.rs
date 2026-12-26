@@ -20,9 +20,10 @@ use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
-    TextSize, ValueColor, ValueIcon, ValueLabel,
+    SummaryKind, TextSize, ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
+use laravel::model::Ordered;
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -36,9 +37,10 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 /// - [`Related`]: a column of the record that a relation relates, as in
 ///   [`relationship`](TextColumn::relationship);
 /// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
-/// - [`Aggregated`]: whether a relation relates any record, or the sum or average of a column of
-///   those it relates, as in [`exists`](TextColumn::exists), [`sum`](TextColumn::sum) and
-///   [`avg`](TextColumn::avg), which the table can neither sort nor search;
+/// - [`Aggregated`]: whether a relation relates any record, or the sum, average, largest or smallest
+///   value of a column of those it relates, as in [`exists`](TextColumn::exists),
+///   [`sum`](TextColumn::sum), [`avg`](TextColumn::avg), [`max`](TextColumn::max) and
+///   [`min`](TextColumn::min), which the table can neither sort nor search;
 /// - [`Joined`]: a column of the join row that links each record to a relation manager's owner, as
 ///   in [`join_row`](TextColumn::join_row), which the table can neither sort nor search.
 ///
@@ -51,6 +53,7 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 /// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
 /// TextColumn::count(Post::comments).sortable()
 /// TextColumn::sum(Post::comments, Comment::votes)
+/// TextColumn::max(Post::comments, Comment::created_at).date()
 /// TextColumn::join_row(Beat::since).date()
 /// ```
 ///
@@ -116,7 +119,7 @@ pub enum Related {}
 pub enum Counted {}
 
 /// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of whether there are related
-/// records, or a [`TextColumn`] of the sum or average of their column.
+/// records, or a [`TextColumn`] of the sum, average, largest or smallest value of their column.
 #[derive(Debug)]
 pub enum Aggregated {}
 
@@ -154,7 +157,8 @@ impl<M, V> TextColumn<M, V> {
     /// # Panics
     ///
     /// When the column summarizes its values twice the same way, as with two `Sum`s, or counts its
-    /// icons, which only an [`IconColumn`](crate::table::IconColumn) draws, so that the panel fails to boot.
+    /// icons, which only an [`IconColumn`](crate::table::IconColumn) draws, or adds up amounts whose currency
+    /// [`money_with`](Self::money_with) gives, so that the panel fails to boot.
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
         for summary in summaries.into_summaries() {
@@ -177,6 +181,7 @@ impl<M, V> TextColumn<M, V> {
             }
             self.spec.summaries.push(summary);
         }
+        self.spec.check_currencies();
         self
     }
 
@@ -390,9 +395,9 @@ impl<M, V> TextColumn<M, V, Related> {
 
     /// Links each record's cell to the page of its related record, in place of
     /// [`url_with`](Self::url_with)'s URL, through the related model's resource in the panel: its
-    /// View page when the policy's `view` lets the user see that record, or else its edit page when
-    /// `update` lets them edit it, or no page, as for a record outside the resource's `query`. The
-    /// URL names the record by the resource's route key. The relation must relate one record, and
+    /// edit page when the policy's `update` lets the user edit that record, or else its View page
+    /// when `view` lets them see it, as a row of the resource's list does, or no page, as for a
+    /// record outside the resource's `query`. The URL names the record by the resource's route key. The relation must relate one record, and
     /// the panel must have a resource of the related model, which it checks at boot. A
     /// `#[belongs_to]` relation's foreign key must hold the related record's primary key. One
     /// `in (..)` query reads a page's related records.
@@ -527,6 +532,34 @@ impl<M> TextColumn<M, Option<f64>, Aggregated> {
         C::Value: Numeric,
     {
         Self::of_relation::<R>(RelationValue::Avg(column.name()))
+    }
+}
+
+impl<M, V> TextColumn<M, Option<V>, Aggregated> {
+    /// Shows the largest value of `column` over the records that `relation` relates to each
+    /// record, as in `TextColumn::max(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn max<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Max(column.name()))
+    }
+
+    /// Shows the smallest value of `column` over the records that `relation` relates to each
+    /// record, as in `TextColumn::min(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn min<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Min(column.name()))
     }
 }
 
@@ -809,6 +842,29 @@ impl<M, V, S> TextColumn<M, V, S> {
             self.spec.column.name(),
         );
         self.spec.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Shows the number as an amount of the currency that `currency` gives each record, an ISO 4217
+    /// code, as in `money_with(|order: &Order| order.currency.clone())`, in place of
+    /// [`money`](Self::money)'s, which shows for `None`. An amount without either, or of a code that
+    /// isn't three letters, shows as a plain number. The list runs it on the server, for each row.
+    ///
+    /// # Panics
+    ///
+    /// When the column has a `Sum`, an `Average` or a `Range`, since amounts of several currencies
+    /// don't add up, so that the panel fails to boot.
+    #[track_caller]
+    pub fn money_with<R: Into<Option<String>>>(mut self, currency: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default();
+        self.spec.cells.currency = Some(RecordFn::new(move |record: &M| {
+            crate::i18n::currency_of(currency(record).into())
+        }));
+        self.spec.check_currencies();
         self
     }
 
@@ -1232,9 +1288,28 @@ impl TextColumnSpec {
         self.builtin.labels.push(ValueLabel { value, label });
     }
 
+    #[track_caller]
+    fn check_currencies(&self) {
+        let summary = self.summaries.iter().find(|summary| {
+            matches!(
+                summary.kind(),
+                SummaryKind::Sum | SummaryKind::Average | SummaryKind::Range
+            )
+        });
+        if let (Some(_), Some(summary)) = (&self.cells.currency, summary) {
+            panic!(
+                "the `{}` column's `money_with` gives each record its own currency, and amounts of several currencies \
+                 have no {}: drop the summary, or summarize a column that holds the amounts in one currency",
+                self.column.name(),
+                summary.kind().as_str()
+            );
+        }
+    }
+
     fn to_builtin(&self) -> schema::TextColumn {
         let mut column = self.column.clone();
-        if self.builtin.numeric.is_some() {
+        // Digits line up at the end.
+        if self.builtin.numeric.is_some() || column.is_number_of_relation() {
             column.default_alignment(Alignment::End);
         }
         let mut builtin = schema::TextColumn {
@@ -1272,6 +1347,10 @@ impl ColumnSpec for TextColumnSpec {
 
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         self.cells.of(record)
+    }
+
+    fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.cells.currency_of(record)
     }
 
     fn has_cell_icons(&self) -> bool {
@@ -1317,7 +1396,7 @@ mod tests {
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
-    use crate::table::{RelationKey, Table};
+    use crate::table::{Count, RelationKey, Sum, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.spec.to_schema()).unwrap()
@@ -1356,7 +1435,7 @@ mod tests {
 
     #[test]
     fn summaries_are_listed_in_the_order_the_column_adds_them() {
-        use crate::table::{Average, Count, Range, Sum};
+        use crate::table::{Average, Range};
 
         let price = schema(
             TextColumn::new(Post::PRICE)
@@ -1380,7 +1459,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "the `title` column counts its icons, which only an `IconColumn` draws")]
     fn a_text_column_counts_no_icons() {
-        let _ = TextColumn::new(Post::TITLE).summarize(crate::table::Count::new().icons());
+        let _ = TextColumn::new(Post::TITLE).summarize(Count::new().icons());
     }
 
     #[test]
@@ -1464,6 +1543,28 @@ mod tests {
         assert_eq!(rating["alignment"], json!("center"));
 
         assert!(schema(TextColumn::new(Post::TITLE)).get("alignment").is_none());
+    }
+
+    #[test]
+    fn a_columns_amount_takes_the_currency_of_its_record() {
+        let of = |code: &'static str| {
+            let column = TextColumn::new(Post::RATING).money_with(move |_: &Post| code.to_owned());
+            column.spec.cell_state(&record(&Post)).and_then(|state| state.currency)
+        };
+        assert_eq!(of("jpy").as_deref(), Some("JPY"));
+        assert_eq!([of(""), of("euros")], [None, None]);
+        let counted = TextColumn::new(Post::RATING)
+            .money_with(|_: &Post| None::<String>)
+            .summarize(Count::new());
+        assert_eq!(schema(counted)["numeric"], json!({}));
+    }
+
+    #[test]
+    #[should_panic(expected = "amounts of several currencies have no sum")]
+    fn amounts_of_several_currencies_have_no_sum() {
+        let _ = TextColumn::new(Post::RATING)
+            .summarize(Sum::new())
+            .money_with(|_: &Post| None::<String>);
     }
 
     #[test]
@@ -1587,13 +1688,15 @@ mod tests {
         assert_eq!(TextColumn::new(Post::TITLE).spec.state(&record(&Post)), None);
     }
 
-    fn relation_keys() -> [RelationKey; 5] {
+    fn relation_keys() -> [RelationKey; 7] {
         [
             RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),
             RelationKey::new(Post::comments, RelationValue::Count, "comments_count"),
             RelationKey::new(Post::comments, RelationValue::Exists, "comments_exists"),
             RelationKey::new(Post::comments, RelationValue::Sum("votes"), "comments_sum_votes"),
             RelationKey::new(Post::comments, RelationValue::Avg("rating"), "comments_avg_rating"),
+            RelationKey::new(Post::comments, RelationValue::Max("rating"), "comments_max_rating"),
+            RelationKey::new(Post::comments, RelationValue::Min("votes"), "comments_min_votes"),
         ]
     }
 
@@ -1609,6 +1712,8 @@ mod tests {
             TextColumn::exists(Post::comments),
             TextColumn::sum(Post::comments, Comment::VOTES).numeric(0),
             TextColumn::avg(Post::comments, Comment::RATING),
+            TextColumn::max(Post::comments, Comment::RATING).numeric(1),
+            TextColumn::min(Post::comments, Comment::VOTES),
         ));
         let schema = serde_json::to_value(table.to_schema()).unwrap();
         let names: Vec<_> = schema["columns"]
@@ -1626,11 +1731,16 @@ mod tests {
                 (json!("comments_exists"), json!("Comments exists")),
                 (json!("comments_sum_votes"), json!("Comments sum votes")),
                 (json!("comments_avg_rating"), json!("Comments avg rating")),
+                (json!("comments_max_rating"), json!("Comments max rating")),
+                (json!("comments_min_votes"), json!("Comments min votes")),
             ]
         );
         assert_eq!(table.spec.searchable_columns(), ["title", "user__name"]);
         assert_eq!(table.spec.sortable_columns(), ["user__name", "comments_count"]);
-        assert_eq!(schema["columns"][4]["alignment"], json!("end"));
+        let aligned: Vec<_> = (0..names.len())
+            .filter(|&at| schema["columns"][at]["alignment"] == json!("end"))
+            .collect();
+        assert_eq!(aligned, [2, 4, 5, 6]);
     }
 
     #[test]

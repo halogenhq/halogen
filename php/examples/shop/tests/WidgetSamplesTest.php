@@ -372,6 +372,7 @@ it('sorts, narrows and limits the records of the table', function (string $widge
     [Tables\Orders::class, fn (Builder $orders) => $orders->limit(10), true],
     [Tables\LatestOrders::class, fn (Builder $orders) => $orders->limit(5), false],
     [Tables\FirstOrders::class, fn (Builder $orders) => $orders->limit(10), false],
+    [Tables\LastOrders::class, fn (Builder $orders) => $orders->limit(5), false],
 ]);
 
 it('shows the columns of the preview, and the actions of each row', function () {

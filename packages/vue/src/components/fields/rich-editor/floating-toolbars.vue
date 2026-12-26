@@ -30,7 +30,7 @@ const nodes = computed(() => Object.keys(toolbars));
         :append-to="() => container ?? body!"
         :should-show="({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node"
         :get-referenced-virtual-element="() => floatingAnchor(editor, nodes)"
-        :options="floatingOptions(() => container, node)"
+        :options="floatingOptions(editor, () => container, node)"
         class="z-20"
     >
         <SharedTips>

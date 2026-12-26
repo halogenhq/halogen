@@ -13,10 +13,9 @@ A setting that the deployment decides is a field of a struct that derives `larav
 | `passkeys` | yes | Passkeys as a second factor |
 | `search` | no | `Table::search_engine`, through laravel-rust's `search` |
 | `dev-mcp` | no | `halogen:mcp`, the docs that it searches and the test kit's `DevMcp` |
-| `contract-checks` | no | The test kit's validation of every page against the contract, and `assert_custom_props` |
 | `testing` | no | The test kit's `FakeIdentityProvider`, and with `passkeys` its `FakeAuthenticator` |
 
-A host enables the last two in its dev-dependencies, and `dev-mcp` on the command that starts the server. A command, its dependency and its code sit behind the feature. Check the crate without its defaults too (`cargo clippy -p halogen --no-default-features --lib --tests`), which CI runs.
+A host enables `testing` in its dev-dependencies, and `dev-mcp` on the command that starts the server. A command, its dependency and its code sit behind the feature. Check the crate without its defaults too (`cargo clippy -p halogen --no-default-features --lib --tests`), which CI runs.
 
 ## Commands
 
@@ -30,7 +29,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
 | `halogen:mcp` | Serves the docs, the declarations and the doctor to a coding agent over stdio, where `APP_ENV` is `local` or `testing` |
-| `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name |
+| `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name, and prints the steps that are left |
 | `halogen:stubs` | Copies Halogen's and the renderer's templates to `stubs/halogen` |
 | `make:halogen-*` | One per `console/make_*.rs` |
 

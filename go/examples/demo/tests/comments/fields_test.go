@@ -561,3 +561,35 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 		AssertCanSeeTableRecords(spam.ID).
 		AssertCanNotSeeTableRecords(outside...)
 }
+
+func TestEachPageSearchesItsOwnFieldOfTwoOnOneColumn(t *testing.T) {
+	offers := func(slug string) func(*model.Builder[models.Category]) *model.Builder[models.Category] {
+		return func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
+			return query.WhereEq("slug", slug)
+		}
+	}
+	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
+		Form(func(c *models.Category) *form.Form {
+			parent := func(slug string) *form.Select {
+				return form.NewSelect(&c.ParentID).Relationship(&c.Parent, &c.Parent.Name).Scope(offers(slug)).TableSelect()
+			}
+
+			return form.New(
+				form.NewTextInput(&c.Name).Required(),
+				parent("news").HiddenOn(schema.OperationEdit),
+				parent("opinion").HiddenOn(schema.OperationCreate),
+			)
+		}).
+		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
+	editor := tests.As(t, client, models.RoleEditor)
+	fields := "/fixture/categories/fields/parent_id"
+	for query, want := range map[string]string{"": "News", "?record=news": "Opinion"} {
+		found := editor.GetJSON(fields + "/options" + query).AssertOK().JSON[[]schema.SelectOption]()
+		offered := halogentest.ReadSelectTable(t, editor.GetJSON(fields+"/table"+query)).Options
+		for _, options := range [][]schema.SelectOption{found, offered} {
+			if len(options) != 1 || options[0].Label != want {
+				t.Errorf("the page of %q offers %v, not %s", query, options, want)
+			}
+		}
+	}
+}

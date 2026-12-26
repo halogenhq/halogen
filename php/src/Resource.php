@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
@@ -84,8 +83,10 @@ abstract class Resource
 
     private ?Lens $lens = null;
 
-    /** @var list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed> */
+    /** @var list<ResourcesUsing> */
     private array $additions = [];
+
+    private bool $isOfPlugin = false;
 
     /** @var list<string> */
     private array $withheld = [];
@@ -147,14 +148,18 @@ abstract class Resource
         return Words::text($this->name()->modelLabel());
     }
 
+    /** Follows `modelLabel()`. */
     public function pluralModelLabel(): string
     {
-        return Words::text($this->name()->pluralModelLabel());
+        return $this->declares('modelLabel') ? Words::plural($this->modelLabel()) : Words::text($this->name()->pluralModelLabel());
     }
 
+    /** Follows `pluralModelLabel()`. */
     public function navigationLabel(): string
     {
-        return Words::text($this->name()->navigationLabel());
+        return $this->declares('modelLabel') || $this->declares('pluralModelLabel')
+            ? Words::title($this->pluralModelLabel())
+            : Words::text($this->name()->navigationLabel());
     }
 
     /**
@@ -392,6 +397,12 @@ abstract class Resource
         return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
 
+    /** @param list<TModel> $records Every record of the list in its new order, whose positions aren't written yet. */
+    public function beforeReorder(array $records): void {}
+
+    /** @param list<TModel> $records */
+    public function afterReorder(array $records): void {}
+
     /**
      * The records that the user reaches. The list, each page of a record and each write start from it.
      *
@@ -608,20 +619,34 @@ abstract class Resource
     }
 
     /**
-     * What the resource opens to AI clients, through the panel's MCP server. They read it unless it says otherwise, and
-     * `AiAccess::none()` closes it. A call runs as the user of its token, under the policy, the tenant and the form's rules.
+     * What the resource opens to AI, the panel's assistant and the clients of its MCP server, which is nothing unless it says
+     * so. A call runs as its user, under the policy, the tenant and the form's rules. A plugin's resource opens nothing until
+     * the application opens it with `ResourceAdditions::openToAi()`, which opens the reads of a resource that says nothing.
      *
      * @param  Columns<TModel>  $columns
      */
     public function ai(Columns $columns): AiAccess
     {
-        return AiAccess::read();
+        return AiAccess::undeclared();
     }
 
     /** @internal */
     final public function resolveAi(): AiAccess
     {
-        return $this->ai(new Columns($this->model()));
+        if ($this instanceof ManagedResource) {
+            return $this->related->resolveAi();
+        }
+        $declared = $this->ai(new Columns($this->model()));
+        if (! $declared->isUndeclared && ! $this->isOfPlugin) {
+            return $declared;
+        }
+        $isOpened = in_array(null, $this->openers(), true);
+
+        return match (true) {
+            ! $isOpened => AiAccess::none(),
+            $declared->isUndeclared => AiAccess::read(),
+            default => $declared,
+        };
     }
 
     /**
@@ -899,6 +924,23 @@ abstract class Resource
     }
 
     /**
+     * Whether something beside the tenant keeps records from the resource: its own `query()`, a scope of its model, a lens or
+     * the record that holds them.
+     *
+     * @internal
+     *
+     * @param  class-string<Model>|null  $holder  The model of a record that the user reaches, which narrows nothing as their parent.
+     */
+    final public function narrowsQuery(?string $holder = null): bool
+    {
+        $parent = $this->parentLink()?->getRelated();
+        $scopes = array_diff_key((new ($this->model()))->getGlobalScopes(), [SoftDeletingScope::class => true]);
+
+        return $scopes !== [] || $this->lens !== null || ($parent !== null && $parent::class !== $holder) || $this->recordStore() !== null
+            || (new ReflectionMethod($this, 'query'))->getDeclaringClass()->getName() !== self::class;
+    }
+
+    /**
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
@@ -944,27 +986,47 @@ abstract class Resource
 
     final public function resolveInfolist(): ?Infolist
     {
-        return $this->infolist(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Infolist => $reader->reads(fn (): ?Infolist => $this->infolist(new Columns($this->model()))));
     }
 
+    /** The form that the request shares, which nothing changes. */
     final public function resolveForm(): Form
+    {
+        $reader = Reader::current();
+
+        return once(fn (): Form => $reader->reads($this->newForm(...)));
+    }
+
+    /** @internal A form of the caller's own, whose fields a policy may lock. */
+    final public function newForm(): Form
     {
         return $this->form(new Columns($this->model()));
     }
 
     final public function resolveTable(): Table
     {
-        if ($this->lens === null) {
+        $lens = $this->lens;
+        if ($lens === null) {
             return $this->ownTable();
         }
+        $reader = Reader::current();
 
-        return $this->added($this->lens->resolveTable()->defaultingTo($this->hasEditPage(), $this->deletes()));
+        return once(fn (): Table => $reader->reads(fn (): Table => $this->completed($lens->resolveTable())));
     }
 
     /** @internal */
     final public function ownTable(): Table
     {
-        return $this->added($this->table(new Columns($this->model()))->defaultingTo($this->hasEditPage(), $this->deletes()));
+        $reader = Reader::current();
+
+        return once(fn (): Table => $reader->reads(fn (): Table => $this->completed($this->table(new Columns($this->model())))));
+    }
+
+    private function completed(Table $table): Table
+    {
+        return $this->added($table->defaultingTo($this->hasEditPage(), $this->deletes()));
     }
 
     private function added(Table $table): Table
@@ -972,12 +1034,11 @@ abstract class Resource
         return $this->additions === [] ? $table : $table->adding($this->additions());
     }
 
-    // Built each time, as `table()` is, since its labels are in the user's language.
     private function additions(): ResourceAdditions
     {
         $additions = new ResourceAdditions;
-        foreach ($this->additions as $add) {
-            $add($this, $additions);
+        foreach ($this->additions as $using) {
+            ($using->add)($this, $additions);
         }
 
         return $additions;
@@ -986,11 +1047,29 @@ abstract class Resource
     /**
      * @internal
      *
-     * @param  list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed>  $additions
+     * @param  list<ResourcesUsing>  $additions
      */
-    final public function addUsing(array $additions): void
+    final public function addUsing(array $additions, bool $isOfPlugin): void
     {
-        $this->additions = $additions;
+        [$this->additions, $this->isOfPlugin] = [$additions, $isOfPlugin];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string|null> The plugins that open it to AI, and null for the application.
+     */
+    final public function openers(): array
+    {
+        return once(fn (): array => array_values(array_unique(array_map(
+            fn (ResourcesUsing $using): ?string => $using->plugin,
+            array_filter($this->additions, function (ResourcesUsing $using): bool {
+                $additions = new ResourceAdditions;
+                ($using->add)($this, $additions);
+
+                return $additions->opensToAi;
+            }),
+        ))));
     }
 
     /** @internal */
@@ -1002,13 +1081,17 @@ abstract class Resource
     /** @internal */
     final public function resolveExporter(): ?Exporter
     {
-        return $this->export(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Exporter => $reader->reads(fn (): ?Exporter => $this->export(new Columns($this->model()))));
     }
 
     /** @internal */
     final public function resolveImporter(): ?Importer
     {
-        return $this->import(new Columns($this->model()));
+        $reader = Reader::current();
+
+        return once(fn (): ?Importer => $reader->reads(fn (): ?Importer => $this->import(new Columns($this->model()))));
     }
 
     /**
@@ -1073,6 +1156,12 @@ abstract class Resource
     private function hasTab(Page $page): bool
     {
         return array_any($this->recordSubNavigation(), fn (SubNavigationPage $tab): bool => $tab->page === $page);
+    }
+
+    /** Whether the host has a method of its own in place of the one here. */
+    private function declares(string $method): bool
+    {
+        return (new ReflectionMethod($this, $method))->getDeclaringClass()->getName() !== self::class;
     }
 
     private function name(): Name

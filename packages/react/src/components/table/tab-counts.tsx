@@ -47,14 +47,14 @@ export function CountedPhoneTabs({ tabs, countLimit, label }: Omit<Props, 'activ
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="grid! h-auto! w-full auto-cols-[minmax(7rem,1fr)] grid-flow-col justify-start gap-0 overflow-x-auto p-0"
+            className="grid! h-auto! w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start gap-0 overflow-x-auto p-0"
         >
             {tabs.map((tab) => (
                 <TabsTrigger
                     key={tab.name}
                     value={tab.name}
                     data-halogen-tab={tab.name}
-                    className="h-18 w-full flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75"
+                    className="h-18 w-full min-w-28 flex-col-reverse items-start gap-1 rounded-none border-0 border-e border-e-border px-3 text-xs last:border-e-0 focus-visible:ring-inset after:inset-x-0 after:bottom-0 after:h-0.75"
                 >
                     <TabName tab={tab} />
                     <Count tab={tab} countLimit={countLimit} />

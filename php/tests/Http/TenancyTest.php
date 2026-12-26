@@ -172,7 +172,7 @@ it('rolls back a write whose record leaves the tenant', function () {
         postJson('/newsroom/forge/issues', ['title' => 'New'])->assertForbidden();
         patchJson("/newsroom/forge/issues/{$own->id}", ['title' => 'New'])->assertForbidden();
         postJson('/newsroom/forge/articles', ['title' => 'New', 'issue_id' => $own->id, 'author_id' => $editor->id])->assertForbidden();
-        patchJson("/newsroom/forge/articles/{$article->id}", ['title' => 'New'])->assertForbidden();
+        patchJson("/newsroom/forge/articles/{$article->id}", ['title' => 'New', 'issue_id' => $own->id, 'author_id' => $editor->id])->assertForbidden();
         patchJson("/newsroom/forge/venues/{$venue->id}", ['name' => 'New'])->assertForbidden();
     } finally {
         array_map(fn (string $model) => $model::flushEventListeners(), [Issue::class, Article::class, Venue::class]);

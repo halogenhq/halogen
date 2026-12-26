@@ -92,6 +92,9 @@ final readonly class RunTool
             fn (string $key): string => self::version($action, $asked, $key),
             $shown,
         );
+        if ($asked->has('selection') && ! in_array($action->kind, [ActionKind::Bulk, ActionKind::Record], true)) {
+            throw NothingToRunOn::misdirected($action->kind);
+        }
         $record = $action->kind === ActionKind::Record ? $this->records->find($at, $ready->keys[0]) : null;
         $title = $record === null ? null : $this->records->title($at, $record);
         if ($isApproved) {

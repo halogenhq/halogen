@@ -240,7 +240,7 @@ func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, use
 		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, p.users.Type(), user)
 	}
 	at := origin{Panel: p.id, Tenant: tenant, Resource: resource}
-	p, moves, ctx, err := resume(ctx, at, importer)
+	p, moves, ctx, err := resume(ctx, at, importer, bind.BuiltinImport)
 	if err != nil {
 		return false, "", err
 	}

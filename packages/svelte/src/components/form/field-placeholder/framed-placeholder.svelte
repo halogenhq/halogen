@@ -23,9 +23,11 @@
     import { styleOf } from '@/lib/style';
     import ControlPlaceholder from './control-placeholder.svelte';
     import LabelledPlaceholder from './labelled-placeholder.svelte';
+    import TextPlaceholder from './text-placeholder.svelte';
 
-    // A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar, and a file
-    // field's as its zone, with the row of a file that it holds. A locked one has neither.
+    // A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar and its text, which
+    // a locked rich editor shows alone. A file field's is as its zone, with the row of a file that it holds, and as a
+    // control's while it is locked.
     let {
         component,
         value,
@@ -34,19 +36,24 @@
     }: { component: FieldComponent; value: FormDataConvertible; disabled: boolean; labelInside: boolean } = $props();
     const t = useTranslator();
     const isLocked = $derived(disabled || !!component.readOnly);
+    const isText = $derived(component.component === 'RichEditor');
+    const isTextAlone = $derived(isText && isLocked);
     const editorHeight = $derived(EDITOR_HEIGHTS[component.component]);
-    const minHeight = $derived('minHeight' in component ? (component.minHeight ?? undefined) : undefined);
+    const minHeight = $derived(
+        'minHeight' in component && !isTextAlone ? (component.minHeight ?? undefined) : undefined,
+    );
 </script>
 
 {#if labelInside}
     <LabelledPlaceholder label={component.label} />
-{:else if editorHeight && !isLocked}
+{:else if editorHeight}
     <Skeleton
         role="status"
-        class={cn('box-content rounded-lg', editorHeight)}
+        class={cn('box-content rounded-lg', isTextAlone ? 'p-px' : editorHeight)}
         style={minHeight && styleOf({ 'min-height': minHeight })}
     >
         <span class="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
+        {#if isText}<TextPlaceholder {value} />{/if}
     </Skeleton>
 {:else if component.component === 'FileUpload' && !isLocked}
     <Skeleton aria-hidden="true" class={cn('rounded-lg', fileFieldHeight(component, value))} />

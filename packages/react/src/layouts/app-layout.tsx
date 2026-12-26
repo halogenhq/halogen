@@ -26,6 +26,7 @@ import { PageFailed } from '@/components/page-failed';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
@@ -57,7 +58,6 @@ import { chunks } from '@/lib/page-chunks';
 import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
-const CommandPalette = lazyExport(chunks.commandPalette, 'CommandPalette');
 const ShortcutSheet = lazyExport(chunks.shortcutSheet, 'ShortcutSheet');
 
 // Field ids are column names, so the skip link's target is prefixed.
@@ -118,16 +118,12 @@ function Shell({
         },
         [watchHeading],
     );
-    const [palette, setPalette] = useState({ open: false, loaded: false });
+    const [isPaletteOpen, setPaletteOpen] = useState(false);
     const [sheet, setSheet] = useState({ open: false, loaded: false });
-    const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
     // A boundary that suspends even for code that is there reveals it 300 ms later, so `loadParts` keeps it.
-    useEffect(
-        () => void loadParts((name) => name === 'CommandPalette' || name === 'ShortcutSheet').catch(() => {}),
-        [],
-    );
-    const search = useCallback(() => openPalette(true), [openPalette]);
+    useEffect(() => void loadParts((name) => name === 'ShortcutSheet').catch(() => {}), []);
+    const openPalette = useCallback(() => setPaletteOpen(true), [setPaletteOpen]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     const slowUrl = useSlowVisit();
@@ -230,7 +226,7 @@ function Shell({
                             tabs={tabs}
                             place={place}
                             isHeadingPast={isHeadingPast}
-                            onSearch={search}
+                            onSearch={openPalette}
                         />
                     )}
                     <ImpersonationBanner />
@@ -242,11 +238,13 @@ function Shell({
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
                                 pageWidth(width, formWidth),
+                                slowVisit && 'relative',
                             )}
                             aria-busy={slowVisit || undefined}
                         >
                             {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
-                            <div hidden={slowVisit} className="contents">
+                            {/* It keeps its height, and with it the scroll that Inertia saves for Back. */}
+                            <div className={cn('contents', slowVisit && 'invisible **:transition-none')}>
                                 <RenderHook hook="contentBefore" />
                                 {header}
                                 <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PageFailed retry={retry} />}>
@@ -262,15 +260,12 @@ function Shell({
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />
-                {palette.loaded && (
-                    <Suspense>
-                        <CommandPalette
-                            open={palette.open}
-                            onOpenChange={openPalette}
-                            onShowShortcuts={() => openSheet(true)}
-                        />
-                    </Suspense>
-                )}
+                {/* In the layout's own code: a letter typed after the shortcut has no field until the palette draws. */}
+                <CommandPalette
+                    open={isPaletteOpen}
+                    onOpenChange={setPaletteOpen}
+                    onShowShortcuts={() => openSheet(true)}
+                />
                 {sheet.loaded && (
                     <Suspense>
                         <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
@@ -294,26 +289,29 @@ function useSlowVisit() {
     return url;
 }
 
-// A page of the navigation has its title before it lands, from its item's label.
+// It lies over the page that the visit leaves and stays in view, however far down that page is scrolled. A page of the
+// navigation has its title before it lands, from its item's label.
 function PageSkeleton({ url }: { url: string }) {
     const t = useTranslator();
-    const { path, homeUrl, navigation = [] } = usePanel();
+    const { path, homeUrl, homeLabel, navigation = [] } = usePanel();
     const pathname = (address: string) => pathOf(address).split('?')[0];
     const target = pathname(url);
     const title =
         !homeUrl && target === (path || '/')
-            ? t('pages.dashboard.title')
+            ? (homeLabel ?? t('pages.dashboard.title'))
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
-        <>
-            {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
-            <div role="status" className="flex flex-col gap-6">
-                <span className="sr-only">{t('controls.pending')}</span>
-                {!title && <Skeleton aria-hidden className="h-8 w-48" />}
-                <Skeleton aria-hidden className="h-8 w-full max-w-96" />
-                <Skeleton aria-hidden className="h-80 w-full" />
+        <div className="absolute inset-0 px-3 py-4 sm:p-6">
+            <div className="sticky top-[calc(var(--header-height)+--spacing(4))] flex flex-col gap-3 sm:top-[calc(var(--header-height)+--spacing(6))] sm:gap-5">
+                {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
+                <div role="status" className="flex flex-col gap-6">
+                    <span className="sr-only">{t('controls.pending')}</span>
+                    {!title && <Skeleton aria-hidden className="h-8 w-48" />}
+                    <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+                    <Skeleton aria-hidden className="h-80 w-full" />
+                </div>
             </div>
-        </>
+        </div>
     );
 }
 
@@ -350,7 +348,7 @@ const KeyboardShortcuts = memo(function KeyboardShortcuts({
     openPalette,
     openSheet,
 }: {
-    openPalette: (open: boolean) => void;
+    openPalette: () => void;
     openSheet: (open: boolean) => void;
 }) {
     const t = useTranslator();
@@ -361,7 +359,7 @@ const KeyboardShortcuts = memo(function KeyboardShortcuts({
             label: t('shortcuts.open_palette'),
             keys: paletteKeys(panel),
             isPanel: true,
-            run: () => openPalette(true),
+            run: openPalette,
         },
         {
             id: 'halogen:shortcuts',

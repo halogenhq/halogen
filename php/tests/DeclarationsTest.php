@@ -68,10 +68,12 @@ use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
+use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Agenda;
@@ -239,6 +241,34 @@ it('lists what contradicts in a list', function () {
         "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
     ]);
+});
+
+it('refuses a reorder hook of a list that keeps no order', function (array $resources, array $problems) {
+    /** @var list<Halogen\Resource<*>> $resources */
+    expect(array_map(fn (string $problem): string => Str::after($problem, ' has '), problems(fn (Declarations $declarations) => $declarations->check($resources))))->toBe($problems);
+})->with(function (): iterable {
+    $refusal = 'a reorder hook, but its table isn\'t reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().';
+    yield 'before' => [[new class extends Faults\ShelfResource
+    {
+        public function beforeReorder(array $records): void {}
+    }], [$refusal]];
+    yield 'after' => [[new class extends Faults\ShelfResource
+    {
+        public function afterReorder(array $records): void {}
+    }], [$refusal]];
+    $ordered = new class extends Faults\AuditedResource
+    {
+        public function table(Columns $course): Table
+        {
+            return parent::table($course)->defaultSort($course->position)->withoutPagination()->reorderable($course->position);
+        }
+
+        public function beforeReorder(array $records): void {}
+    };
+    $lens = Lens::make('latest')->table(fn (): Table => Table::make([TextColumn::make((new Columns(Course::class))->title)]));
+    yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], []];
+    yield 'that a parent shares' => [[new class extends Faults\AuditedResource {}], []];
+    yield 'none' => [[new Faults\ShelfResource], []];
 });
 
 it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {
@@ -480,7 +510,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
                 Select::make($meetup->topics)->options(['rust' => 'Rust'])->default('rust', 'go'),
                 Select::country($meetup->country)->options(['VN' => 'Vietnam'])->nullable(),
                 Select::make($meetup->seats)->options(['many' => 'Many'])->minItems(1),
-                CheckboxList::make($meetup->rooms)->options([1 => 'First floor'])->descriptions([2 => 'Upstairs'])->disabledOptions(3),
+                CheckboxList::make($meetup->rooms)->options([1 => 'First floor'])->descriptions([2 => 'Upstairs'])->icons([1 => Icon::House])->disabledOptions(3),
                 Radio::make($meetup->noise),
                 ToggleButtons::make($meetup->languages)->multiple()->options(['en' => 'English'])->hiddenButtonLabels(),
                 TagsInput::make($meetup->tags),
@@ -513,6 +543,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "Select [seats] offers [many], which the model's cast can't hold.",
         "CheckboxList [rooms] disables [3], which it doesn't offer.",
         "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
+        'CheckboxList [rooms] has `icons()`, which only cards show: call `cards()`.',
         'Radio [noise] offers nothing: call `options()`.',
         'ToggleButtons [languages] hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.',
         'TagsInput [keywords] separates its tags with nothing but space, which a tag may hold.',
@@ -1054,7 +1085,6 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'It: two relation managers are of [articles]. Keep one.',
         'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         'Relates::form(): TextInput [titel]: the table [articles] has no column [titel]. Did you mean [title]?',
-        'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
         'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
         'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
         'Relates::table() recordActions: [dissociate] empties [issue_id], which holds no null.',
@@ -1127,20 +1157,6 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
         ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
         ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
         ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
-});
-
-it('refuses a file anywhere in the form of a relation manager', function () {
-    Festival\BandFestivals::$attaches = true;
-    try {
-        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
-    } finally {
-        Festival\BandFestivals::$attaches = false;
-    }
-
-    expect($problems)->toBe([
-        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): RichEditor [programme] attaches images, which a relation manager doesn\'t take. Leave the attachFiles tool out of its toolbarButtons().',
-        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): Repeater [slots]: FileUpload [poster] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
-    ]);
 });
 
 it('lists what no bar fills, no sparkline draws and no card shows', function () {

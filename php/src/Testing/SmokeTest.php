@@ -110,7 +110,7 @@ final readonly class SmokeTest
     private function offered(string $filter): ?string
     {
         $answer = $this->panel->fetch("{$this->resource->path()}/filters/{$filter}/options");
-        Assert::assertSame(Response::HTTP_OK, $answer->getStatusCode(), $this->at("the options of the filter [{$filter}]"));
+        Assert::assertSame(Response::HTTP_OK, $answer->getStatusCode(), $this->at("the options of the filter [{$filter}]").FailureCause::of($answer));
         $first = $answer->json('0.value');
 
         return is_scalar($first) ? (string) $first : null;
@@ -161,15 +161,16 @@ final readonly class SmokeTest
     private function opens(Closure $open, string $step): HalogenPage
     {
         $page = $open();
-        Assert::assertSame(Response::HTTP_OK, $page->status, $this->at($step));
+        Assert::assertSame(Response::HTTP_OK, $page->status, $this->at($step).$page->cause());
 
         return $page;
     }
 
     private function shuts(string $path, string $step): void
     {
-        $status = $this->panel->fetch($path)->getStatusCode();
-        Assert::assertContains($status, [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND], $this->at("{$step}, which answered {$status}"));
+        $answer = $this->panel->fetch($path);
+        $status = $answer->getStatusCode();
+        Assert::assertContains($status, [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND], $this->at("{$step}, which answered {$status}").FailureCause::of($answer));
     }
 
     /** @param TestResponse<Response> $answer */
@@ -177,7 +178,7 @@ final readonly class SmokeTest
     {
         $bag = Session::get('errors');
         $errors = $bag instanceof ViewErrorBag ? $bag->getBag('default')->all() : [];
-        Assert::assertTrue($errors === [] && $answer->isRedirect(), $this->at("{$step}, which answered {$answer->getStatusCode()}: ".implode(' ', array_filter($errors, is_string(...)))));
+        Assert::assertTrue($errors === [] && $answer->isRedirect(), $this->at("{$step}, which answered {$answer->getStatusCode()}: ".implode(' ', array_filter($errors, is_string(...)))).FailureCause::of($answer));
     }
 
     private function unwritten(PanelResponse $answer, string $step): void
@@ -188,7 +189,7 @@ final readonly class SmokeTest
         }
         // An Inertia visit goes back to its page, which tells why.
         $toasts = array_column(Arr::wrap(data_get(Session::get('inertia.flash_data'), 'toasts')), 'status');
-        Assert::assertTrue($answer->isRedirect() && in_array('danger', $toasts, true), $this->at("{$step}, which answered {$status}"));
+        Assert::assertTrue($answer->isRedirect() && in_array('danger', $toasts, true), $this->at("{$step}, which answered {$status}").FailureCause::of($answer));
     }
 
     private function at(string $step): string

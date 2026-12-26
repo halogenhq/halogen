@@ -11,6 +11,7 @@ use super::{Capability, RecordStore, StoreUse, store_problems};
 use crate::action::{
     ActionGroup, ActionName, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction,
 };
+use crate::activity_log::runs::Written;
 use crate::cluster::ClusterInfo;
 use crate::entries::InfolistSpec;
 use crate::events::RecordDeleted;
@@ -667,7 +668,7 @@ pub async fn delete_record<R: StoreResource>(
         hook(&record, user).await?;
     }
     let (panel, actor, origin) = written_by(user)?;
-    dispatch_write(RecordDeleted {
+    let dispatch = dispatch_write(RecordDeleted {
         panel,
         resource: slug,
         key,
@@ -675,8 +676,8 @@ pub async fn delete_record<R: StoreResource>(
         actor,
         origin,
         changes,
-    })
-    .await
+    });
+    Written::by(user).during(dispatch).await
 }
 
 /// The URL of `page` of the store-backed resource `R`, whose records' keys are text, in the panel `P`.

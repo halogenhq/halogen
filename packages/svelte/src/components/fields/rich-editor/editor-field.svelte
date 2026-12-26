@@ -66,6 +66,7 @@
         urls,
         trackUpload,
         resourceUrl,
+        recordKey,
         registered,
     }: RichEditorProps & { registered: AnyExtension[] } = $props();
     const panel = usePanel();
@@ -74,7 +75,7 @@
     const live = useLiveFields();
     const blockView = customBlockView(getAllContexts());
     const locked = $derived(disabled || !!component.readOnly);
-    const serverUrl = $derived(resourceUrl ? editorUrl(resourceUrl, component.name) : '');
+    const serverUrl = $derived(resourceUrl ? editorUrl(resourceUrl, component.name, recordKey) : '');
     let blockEdit = $state.raw<BlockEdit | null>(null);
     const picker = createFileInputController();
     let box = $state<HTMLElement>();

@@ -1,1 +1,0 @@
-import{cs as e}from"./app-DgvNvzV0.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

@@ -30,6 +30,8 @@ done <<'COMMANDS'
 halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai
 make:halogen-exporter User
 make:halogen-importer User
+make:halogen-dashboard Sales
+make:halogen-dashboard Home --home
 make:halogen-widget SalesOverview
 make:halogen-widget SalesChart --chart
 make:halogen-widget UsersOverview --model User
@@ -41,6 +43,8 @@ make:halogen-page Usage --read-only
 make:halogen-cluster Website
 make:halogen-plugin Notices --element
 make:halogen-panel Write
+make:halogen-resource User --panel Write
+make:halogen-dashboard Desk --home --panel Write
 COMMANDS
 
 # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.

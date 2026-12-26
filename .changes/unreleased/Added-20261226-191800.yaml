@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Rust, `make:halogen-resource` and `make:halogen-dashboard` take `--panel`, which writes into the panel that it names, as in `--panel Wholesale`.'
+time: 2026-12-26T19:18:00.000000+07:00

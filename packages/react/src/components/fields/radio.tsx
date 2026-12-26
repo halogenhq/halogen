@@ -1,6 +1,7 @@
-import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
+import { descriptionId, errorId, titleId, type FieldProps, type Radio } from '@halogenhq/core';
 import { toKey } from '@halogenhq/core/choices';
 import { gridColumns } from '@halogenhq/core/grid';
+import { ChoiceCard } from '@/components/fields/choice-card';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
@@ -11,7 +12,7 @@ import { useTranslator } from '@/lib/i18n';
 // The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with no choice has.
 export function RadioField(props: FieldProps<Radio>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, inline, boolean, columns, gridDirection } = component;
+    const { name, required, inline, boolean, cards, columns, gridDirection } = component;
     const t = useTranslator();
     const options =
         component.options ??
@@ -28,6 +29,24 @@ export function RadioField(props: FieldProps<Radio>) {
         const optionId = `${id}-${index}`;
         const description = descriptions[option.value];
         const unavailable = disabled || disabledOptions.includes(option.value);
+        const control = (
+            <RadioGroupItem
+                id={optionId}
+                value={option.value}
+                disabled={disabledOptions.includes(option.value) || undefined}
+                aria-invalid={!!error}
+                aria-labelledby={cards ? titleId(optionId) : undefined}
+                aria-describedby={description ? descriptionId(optionId) : undefined}
+            />
+        );
+        if (cards) {
+            const card = { id: optionId, option, description, icon: component.icons?.[option.value], unavailable };
+            return (
+                <ChoiceCard key={option.value} {...card} className={cn(inline && 'has-[>[data-slot=field]]:w-auto')}>
+                    {control}
+                </ChoiceCard>
+            );
+        }
         return (
             // The field's data-disabled dims the option's label with its radio.
             <Field
@@ -36,13 +55,7 @@ export function RadioField(props: FieldProps<Radio>) {
                 className={cn('w-auto', !description && 'choice-row')}
                 data-disabled={unavailable || undefined}
             >
-                <RadioGroupItem
-                    id={optionId}
-                    value={option.value}
-                    disabled={disabledOptions.includes(option.value) || undefined}
-                    aria-invalid={!!error}
-                    aria-describedby={description ? descriptionId(optionId) : undefined}
-                />
+                {control}
                 <FieldContent>
                     <FieldLabel htmlFor={optionId} className="font-normal">
                         {option.label}
@@ -67,7 +80,7 @@ export function RadioField(props: FieldProps<Radio>) {
                 aria-labelledby={`${id}-legend`}
                 aria-invalid={!!error}
                 aria-describedby={ariaDescribedBy}
-                className={inline ? 'flex flex-wrap gap-x-6 gap-y-3' : undefined}
+                className={cn(cards && 'gap-3', inline && ['flex flex-wrap', !cards && 'gap-x-6 gap-y-3'])}
             >
                 {columns && !inline ? (
                     <ChoiceGrid columns={gridColumns(columns)} direction={gridDirection} className="gap-3">

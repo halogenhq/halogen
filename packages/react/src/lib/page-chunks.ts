@@ -4,9 +4,7 @@ import { isBelow } from '@/hooks/use-breakpoint';
 
 // What only some of the panel's pages draw, each part from a chunk of its own.
 export const chunks = {
-    // The search and the list of shortcuts, which the layout starts once a page has drawn, so that the first letters typed
-    // find their field.
-    commandPalette: () => import('@/components/shell/command-palette'),
+    // The list of shortcuts, which the layout starts once a page has drawn.
     shortcutSheet: () => import('@/components/shell/shortcut-sheet'),
     // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
     statsOverview: () => import('@/components/widgets/stats-overview'),

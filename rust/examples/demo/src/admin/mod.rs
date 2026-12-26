@@ -310,6 +310,11 @@ pub fn panel() -> Panel<User> {
         .plugin_with(operations::operations())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())
+        // Their assistant and AI clients say who may do what. Every other plugin's records stay closed to AI.
+        .resources_with(|resource, additions| match resource.slug() {
+            "roles" => additions.open_to_ai(),
+            _ => additions,
+        })
         // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
         .plugin_with(topics::plugin())
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events

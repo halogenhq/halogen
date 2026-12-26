@@ -22,6 +22,18 @@ abstract class BuiltinAction extends Modal implements Item
     /** @internal */
     abstract public function builtin(): string;
 
+    /**
+     * Whether a relation manager keeps the action on its owner's View page while it is read-only, as it does the host's own.
+     *
+     * @internal
+     *
+     * @param  Item|class-string<HasDefinition<*, *>>  $item
+     */
+    public static function isOnReadOnly(Item|string $item): bool
+    {
+        return ! $item instanceof self || $item instanceof ViewAction || $item instanceof ExportAction || $item instanceof ExportBulkAction || $item instanceof ImpersonateAction;
+    }
+
     /** @internal */
     public function kind(): ActionKind
     {

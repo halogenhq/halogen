@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The error of a field goes as soon as the user changes the field, rather than at the next save. A field with live validation keeps its error until the server has checked the new value.'
+time: 2026-12-26T10:34:00.000000+07:00

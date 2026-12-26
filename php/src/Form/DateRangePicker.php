@@ -34,10 +34,7 @@ final class DateRangePicker implements FormComponent
      */
     public static function make(Column $start, Column $end): self
     {
-        $range = new self(DateTimePicker::make($start), DateTimePicker::make($end));
-        $range->start->to($range->end);
-
-        return $range;
+        return new self(...DateTimePicker::range($start, $end));
     }
 
     public function label(string $label): self

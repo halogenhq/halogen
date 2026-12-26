@@ -21,6 +21,7 @@ use super::{
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
+use crate::RecordLink;
 use crate::ResourcePage;
 use crate::action::run::RunInput;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
@@ -195,6 +196,11 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
+    /// What a polymorphic relation's type column holds for the model, such as `post`. None for the rows of a store.
+    fn morph_name(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The attribute that holds a record's route key, which the URLs of its pages carry.
     fn record_route_key_name(&self) -> &'static str;
 
@@ -218,6 +224,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// Whether the resource's `record_title` hook titles its records, which may read any of their attributes.
     fn has_own_title(&self) -> bool {
         false
+    }
+
+    /// Whether a user may reach fewer records than the resource's tenant holds: those that its `query` hook keeps, or
+    /// those of a nested resource's parent.
+    fn narrows_query(&self) -> bool {
+        true
     }
 
     /// The key of `record`, a record of the resource's model, as the write events carry it, such as
@@ -631,9 +643,8 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     }
 
     /// What the resource opens to AI, such as the clients of the panel's MCP server, which a
-    /// resource's `fn ai` declares with [`AiAccess`](crate::ai::AiAccess), and which is its reads
-    /// unless it does. Nothing by default, as a relation manager's records are reached through its
-    /// owner's.
+    /// resource's `fn ai` declares with [`AiAccess`](crate::ai::AiAccess). Nothing by default, as a
+    /// relation manager's records are reached through its owner's.
     fn ai_access(&self) -> &Exposure {
         static CLOSED: Exposure = Exposure::none();
         &CLOSED
@@ -828,18 +839,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(keys.to_vec()) })
     }
 
-    /// The options of the records of `related` whose keys are `values`, the values of the relationship
-    /// field `field`, among those that the field offers to `user`, or to a guest, which one `in (..)` query reads: for
-    /// each value, in order, its record's option, or none when there is no such record. Each is none when `field` isn't
-    /// a relationship field.
-    fn relationship_options_for<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        values: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
-
     /// The related records that the table's relationship filter of the relation `relation` offers,
     /// at most [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them, as the filter narrows and
     /// labels them. None by default, when the filter offers the related records by their title.
@@ -866,16 +865,6 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     fn relationship_column_options(&self, _column: &str) -> Option<RecordOptions> {
         None
     }
-
-    /// The options of the select on `field` whose options depend on other fields, for `parent`,
-    /// the value of the one field or a list of the fields' values in order (see
-    /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a
-    /// select.
-    fn dependent_options<'a>(
-        &'a self,
-        field: &'a str,
-        parent: Value,
-    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
     /// The options that the related value of the field `field` offers `user` for the record whose route key is
     /// `record`, or for a new record without one, as a [`CheckboxList::related`](crate::form::CheckboxList::related)
@@ -910,6 +899,13 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// Those of `keys`, JSON values of the model's key, that no record has, whoever may reach it, as text: none by
+    /// default.
+    fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
+        let _ = keys;
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
     /// that isn't one of the model's is none.
@@ -917,10 +913,18 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
     /// For each of `keys`, JSON values of the model's key, the URL of the page of its record that
     /// `user` may open, as a [`url_to_related`](crate::table::TextColumn::url_to_related) cell links
-    /// it: its View page when the policy's `view` allows the record, or else its edit page when
-    /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
+    /// it: its edit page when the policy's `update` allows the record, or else its View page when
+    /// `view` does, which one `in (..)` query reads. None for a record outside the user's scope,
     /// and by default.
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![None; keys.len()]) })
+    }
+
+    /// For each of `keys`, JSON values of the model's key, what names its record to `user` with the
+    /// URL of the page that they may open, as [`record_links`](crate::record_links) gives it. None
+    /// for a record that [`viewable_records`](Self::viewable_records) doesn't give, and by default.
+    fn viewable_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<RecordLink>>> {
         let _ = user;
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
@@ -1113,6 +1117,10 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
 
     /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+
+    /// Refuses `user` whom the policy's `create` doesn't let create a record, with the status and the message of the
+    /// policy's denial.
+    fn authorize_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, ()>;
 
     /// Whether the resource creates records, on a page or in its list's modal. One that leaves that out
     /// with `without_create_page` answers a create with a `404`.
@@ -1563,7 +1571,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
     /// search first and then those of the highest keys, and keeps each record that the policy
-    /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
+    /// lets `user` `view` or `update`, linked to its Edit page, or else its View page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).
     fn search<'a>(

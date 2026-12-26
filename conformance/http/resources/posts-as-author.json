@@ -154,6 +154,8 @@
                                                         {
                                                             "name": "visibility",
                                                             "component": "Radio",
+                                                            "cards": true,
+                                                            "icons": { "public": "globe", "members": "users", "private": "lock" },
                                                             "$etc": true
                                                         },
                                                         {
@@ -556,6 +558,11 @@
                                                         },
                                                         {
                                                             "name": "word_count",
+                                                            "component": "TextEntry",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "comments_max_created_at",
                                                             "component": "TextEntry",
                                                             "$etc": true
                                                         },

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\DevMcp\DevelopedPanels;
 use Halogen\DevMcp\DevServer;
+use Halogen\DevMcp\FreshProcess;
 use Halogen\DevMcp\Refusal;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
@@ -14,11 +15,14 @@ use Halogen\PanelDefinition;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\McpServiceProvider;
@@ -146,11 +150,40 @@ it("leaves the application as it was, and an error's words in its log", function
     expect(Auth::hasUser())->toBeFalse()
         ->and(app()->bound(PanelDefinition::class))->toBeFalse()
         ->and(app(CurrentTenant::class)->get())->toBeNull()
-        ->and(app()->isShared(ResourceAccess::class))->toBeFalse();
+        ->and(app(ResourceAccess::class)->allows(new IssueResource, 'create'))->toBeFalse();
 
     Schema::drop('publication_user');
     MigratedTables::$paths = [];
     expect(newsroomPage('content.0.text', $user))->toBe("The tool failed. The application's log has the error.");
+});
+
+it('answers for the code as it is by the call, in a process of its own', function () {
+    $user = newsroomEditor();
+    $inline = newsroomPage('structuredContent', $user);
+    $commands = [];
+    Process::fake(function (PendingProcess $process) use (&$commands) {
+        [, , $command, $tool, $arguments] = (array) $process->command;
+        $commands[] = $command;
+        // The new process has none of its own.
+        app()->offsetUnset(FreshProcess::class);
+        Artisan::call($command, ['tool' => $tool, 'arguments' => $arguments]);
+
+        return Process::result("The application says this as it starts.\n".Artisan::output());
+    });
+
+    app()->singleton(FreshProcess::class);
+    expect(newsroomPage('structuredContent', $user))->toEqual($inline)
+        ->and($commands)->toBe(['halogen:mcp-tool']);
+    app()->singleton(FreshProcess::class);
+    $reader = newsroomEditor('reader', ['yearly']);
+    expect(newsroomPage('content.0.text', $reader))->toBe("The panel `newsroom` doesn't let the user `{$reader->id}` in.");
+});
+
+it("says that a tool failed where the application doesn't start", function () {
+    Process::fake(fn () => Process::result(errorOutput: 'syntax error', exitCode: 255));
+    app()->singleton(FreshProcess::class);
+
+    expect(newsroomPage('content.0.text', newsroomEditor()))->toBe("The tool failed. The application's log has the error.");
 });
 
 it('works out no default of a user, whom it has none of', function () {

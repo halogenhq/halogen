@@ -17,7 +17,6 @@ use Halogen\Action\ReplicateAction;
 use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
-use Halogen\Form\FormTree;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
@@ -28,6 +27,7 @@ use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
 use Halogen\Http\Catalog;
 use Halogen\Http\FieldOptions;
+use Halogen\Http\FormChoices;
 use Halogen\Http\LiveForm;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -191,7 +191,7 @@ final readonly class ActionController
             footerActions: $footers ?? Absent::Property,
             heading: $own?->modalHeadingOf === null ? Absent::Property : ($own->modalHeadingOf)($found),
             iconNodes: IconDrawings::in($footers) ?? Absent::Property,
-            optionLabels: ($labels = $this->records->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
+            optionLabels: ($labels = $this->records->labels($fields, $values, Operation::Create))->entries === [] ? Absent::Property : $labels,
         ))->header('Cache-Control', 'no-store');
     }
 
@@ -286,7 +286,7 @@ final readonly class ActionController
 
     private function offered(Request $request, FieldOptions $options, BoundAction $bound, string $name): JsonResponse
     {
-        $chain = FormTree::chain($this->form->fields($this->resource, $bound), $name) ?: abort(404);
+        $chain = FormChoices::chain($this->form->fields($this->resource, $bound), $name, Operation::Create) ?: abort(404);
         if (array_any($chain, fn (Field $field): bool => ! $field->writesOn(Operation::Create))) {
             throw new AuthorizationException;
         }

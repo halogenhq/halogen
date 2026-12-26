@@ -203,10 +203,10 @@ pub trait ResourceHooks: ModelResource + Sized {
         widgets
     }
 
-    /// What the resource opens to AI, such as the clients of the panel's MCP server: its reads under
-    /// the policies by default.
+    /// What the resource opens to AI, the assistant and the clients of the panel's MCP server: nothing
+    /// by default. `AiAccess::read()` opens its reads under the policies.
     fn ai() -> AiAccess<Self> {
-        AiAccess::read()
+        AiAccess::undeclared()
     }
 
     /// What the resource opens to the panel's HTTP API: nothing by default.
@@ -776,10 +776,10 @@ pub trait StoreHooks: StoreResource {
         widgets
     }
 
-    /// What the resource opens to AI, such as the clients of the panel's MCP server: its reads under
-    /// the policies by default.
+    /// What the resource opens to AI, the assistant and the clients of the panel's MCP server: nothing
+    /// by default. `AiAccess::read()` opens its reads under the policies.
     fn ai() -> AiAccess<Self> {
-        AiAccess::read()
+        AiAccess::undeclared()
     }
 
     /// What the resource opens to the panel's HTTP API: nothing by default.

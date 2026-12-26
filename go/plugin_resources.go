@@ -20,7 +20,8 @@ import (
 
 // ResourceAdditions is what a panel's ResourcesFunc adds to one of its
 // resources: actions of package action's panel-wide kinds, such as
-// action.NewPanelRecordAction, and columns and filters of its own.
+// action.NewPanelRecordAction, columns and filters of its own, and its opening
+// to AI.
 type ResourceAdditions[U auth.Authenticatable] struct {
 	engine *resourceAdditions
 }
@@ -29,6 +30,23 @@ type resourceAdditions struct {
 	actions [places][]action.Item
 	columns []*panelColumn
 	filters []*panelFilter
+	// Set by the host's ResourcesFunc alone.
+	openToAI bool
+}
+
+// OpenToAI opens the resource to AI, the panel's assistant and the clients of
+// its MCP server: what its own AI declares, a plugin's offer of writes among
+// it, or its reads when it declares none. A resource whose AI returns
+// ai.NewAccess() stays closed. Only the host opens a resource: the panel fails
+// to boot when a plugin's ResourcesFunc calls OpenToAI.
+//
+//	panel.ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+//		return additions.OpenToAI()
+//	})
+func (a *ResourceAdditions[U]) OpenToAI() *ResourceAdditions[U] {
+	a.engine.openToAI = true
+
+	return a
 }
 
 // AddHeaderAction adds an action to the list's header, an
@@ -172,11 +190,21 @@ func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 // The panel fails to boot when an added action, column or filter takes a
 // name that the resource's own actions, columns or filters use.
 func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *ResourceAdditions[U]) *ResourceAdditions[U]) *Panel[U] {
-	p.engine.resourcesFuncs = append(p.engine.resourcesFuncs, func(resource any, additions *resourceAdditions) *resourceAdditions {
+	var plugin string
+	if by := p.engine.checks.plugin; by != nil {
+		plugin = by.id
+	}
+	p.engine.resourcesFuncs = append(p.engine.resourcesFuncs, resourcesFunc{plugin, func(resource any, additions *resourceAdditions) *resourceAdditions {
 		return add(resource.(PanelResource[U]), &ResourceAdditions[U]{additions}).engine
-	})
+	}})
 
 	return p
+}
+
+type resourcesFunc struct {
+	// The ID of the plugin that added it, or empty for the host's.
+	plugin string
+	add    func(resource any, additions *resourceAdditions) *resourceAdditions
 }
 
 type boundAdditions struct {
@@ -188,18 +216,31 @@ type boundAdditions struct {
 }
 
 func (p *panel) bindAdditions(booted map[*resource]bool) []error {
-	p.additions = map[*resource]*boundAdditions{}
-	if len(p.resourcesFuncs) == 0 {
-		return nil
-	}
+	p.additions, p.ai.exposures = map[*resource]*boundAdditions{}, map[*resource]bind.Exposure{}
 	var problems []error
+	opening := map[string]bool{}
 	for i, resource := range p.resources {
-		if !booted[resource] || resource.isNested() {
+		if !booted[resource] {
 			continue
 		}
-		additions := &resourceAdditions{}
-		for _, add := range p.resourcesFuncs {
-			additions = add(p.declared[i], additions)
+		additions, opened := &resourceAdditions{}, false
+		for _, by := range p.resourcesFuncs {
+			additions.openToAI = false
+			additions = by.add(p.declared[i], additions)
+			switch {
+			case additions.openToAI && by.plugin == "":
+				opened = true
+			case additions.openToAI && !opening[by.plugin]:
+				opening[by.plugin] = true
+				problems = append(problems, fmt.Errorf("halogen: the %s panel: the %s plugin: its ResourcesFunc calls OpenToAI, which only the host may, since it opens the panel's records to AI: drop it from the plugin, and let its docs ask the host to call it", p.id, by.plugin))
+			}
+		}
+		offered := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i) != ""
+		if err := errors.Join(p.openToAI(resource, opened, offered)...); err != nil {
+			problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's ResourcesFunc on its %s resource", p.id, resource.Labels().Slug), err))
+		}
+		if len(p.resourcesFuncs) == 0 || resource.isNested() {
+			continue
 		}
 		bound, err := p.bindAddition(resource, additions)
 		for _, list := range resource.everyList() {

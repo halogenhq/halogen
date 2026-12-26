@@ -7,6 +7,7 @@ import {
     type FontFamily,
     type FontWeight,
     formatNumber,
+    inCurrency,
     limitWords,
     type Records,
     splitList,
@@ -119,7 +120,7 @@ export function TextColumnCell({
             : undefined;
     const tooltip = own?.tooltip ?? column.tooltip ?? dateTooltip;
     const format = (item: unknown): TextFormat => ({
-        ...column,
+        ...inCurrency(column, own?.currency),
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
         badgeIcon: one ? icon : iconOf(item),

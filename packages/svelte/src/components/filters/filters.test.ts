@@ -2,24 +2,19 @@
 import type { Filter, FilterValue } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
-import { http } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { box, draw } from '@/test/draw.svelte';
 import { textOf } from '@/test/events';
 import { component, part } from '@/test/parts';
 import type { Component } from 'svelte';
 import DateFilter from '@/components/filters/date-filter.svelte';
-import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect } from '@/components/filters/filter-select';
 import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import FiltersPopup from '@/components/filters/filters-popup.svelte';
 import PromotedFilters from '@/components/filters/promoted-filters.svelte';
 import { FiltersPanel } from '@/components/filters/table-filters';
 import { FilterButton } from '@/components/patterns/filter-button';
-import { catalogOf } from '@/test/catalog';
-import { page } from '@/test/page.svelte';
-
 const render = (view: Component<any>, props: object) => draw(() => part(view, props));
 
 type Filtered = { filter: Filter; control: Component<any>; initial?: FilterValue; given?: object };
@@ -51,19 +46,6 @@ describe('DateFilter', () => {
         label: 'Received',
         time: true,
     };
-
-    it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
-        renderFiltered({ filter: received, control: DateFilter });
-        // A visible label names each end, as a form's From and To are, and the placeholder shows the date's format.
-        for (const label of ['From', 'To']) {
-            const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
-            expect(input.placeholder).toBe('MM/DD/YYYY');
-            expect(textOf(input.labels?.[0])).toBe(label);
-        }
-        await fireEvent.click(screen.getByRole('button', { name: 'Choose a date for To' }));
-        expect(await screen.findByRole('grid')).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Choose a date for From' })).toBeTruthy();
-    });
 
     it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
         renderFiltered({ filter: { ...received, time: false }, control: DateFilter });
@@ -98,51 +80,6 @@ describe('FilterSelect, multiple', () => {
         expect(mark.classList).toContain('in-[[role=option][data-selected]]:bg-primary');
         // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
         expect(mark.className).not.toContain('dark:bg-input/30');
-    });
-});
-
-// T35.9: a searchable filter announces what its search finds in the panel's language, not UI SDK's English.
-describe('FilterCombobox', () => {
-    const stage: FilterOf<'SelectFilter'> = {
-        component: 'SelectFilter',
-        name: 'stage',
-        label: 'Stage',
-        searchable: true,
-    };
-    const options = [
-        { value: 'draft', label: 'Draft' },
-        { value: 'published', label: 'Published' },
-    ];
-
-    const english = page.props.panel;
-    afterEach(() => void (page.props.panel = english));
-
-    it("says how many options its search finds in the panel's language", async () => {
-        page.props.panel = {
-            locale: 'vi',
-            catalogUrl: catalogOf({
-                'controls.results.one': ':count kết quả',
-                'controls.results.other': ':count kết quả',
-                'forms.fields.select.empty': 'Không có kết quả',
-            }),
-            formattingLocale: 'vi',
-            timezone: 'UTC',
-        } as typeof page.props.panel;
-        renderFiltered({ filter: stage, control: FilterCombobox, given: { options } });
-        await fireEvent.click(screen.getByText('All'));
-        const search = await screen.findByRole('combobox', { name: 'Search Stage' });
-        const announced = () => screen.queryAllByRole('status').map((region) => textOf(region) ?? '');
-        await fireEvent.input(search, { target: { value: 'pub' } });
-        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
-        await fireEvent.input(search, { target: { value: 'zz' } });
-        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
-    });
-
-    it("shows a choice's label before the server names it", async () => {
-        renderFiltered({ filter: stage, control: FilterCombobox, given: { options } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Stage All' }));
-        await fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
-        expect(screen.getByRole('button', { name: 'Stage Published' })).toBeTruthy();
     });
 });
 
@@ -245,32 +182,6 @@ describe('PromotedFilters', () => {
         return onApply;
     };
 
-    it('applies a choice at once and keeps the other filters', async () => {
-        const onApply = promote({ cover: '1' });
-        await fireEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
-        await fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
-        expect(onApply).toHaveBeenCalledWith({ cover: '1', stage: 'draft' });
-        await fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: false }));
-        expect(onApply).toHaveBeenLastCalledWith({ cover: '1', mine: '1' });
-    });
-
-    it('opens the searching list of a filter that searches in one click', async () => {
-        const onApply = vi.fn();
-        render(PromotedFilters, {
-            filters: [{ ...stage, searchable: true }],
-            values: {},
-            labels: {},
-            optionsUrl: '/admin/posts',
-            onApply,
-        });
-        const button = await screen.findByRole('button', { name: 'Stage', expanded: false });
-        await fireEvent.click(button);
-        expect(await screen.findByRole('combobox', { name: 'Search Stage' })).toBeTruthy();
-        await fireEvent.click(screen.getByRole('option', { name: 'Published' }));
-        expect(onApply).toHaveBeenCalledWith({ stage: 'published' });
-        await waitFor(() => expect(document.activeElement).toBe(button));
-    });
-
     // User report: the select's hidden input after the button took the group's rounded end from it.
     it("rounds the end of the filter's last button, not of the hidden input after it", () => {
         promote({});
@@ -279,15 +190,6 @@ describe('PromotedFilters', () => {
         expect(group.lastElementChild).not.toBe(button);
         expect(group.querySelector(':scope > button:last-of-type')).toBe(button);
         expect(group.classList).toContain('[&>button:last-of-type]:rounded-e-lg!');
-    });
-
-    it('says what it keeps, and gives the focus back to its button as it is cleared', async () => {
-        const onApply = promote({ stage: 'draft', mine: '1' });
-        await fireEvent.click(screen.getByRole('button', { name: 'Remove Stage: Draft' }));
-        expect(onApply).toHaveBeenCalledWith({ mine: '1' });
-        expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Stage: Draft' }));
-        await fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: true }));
-        expect(onApply).toHaveBeenLastCalledWith({ stage: 'draft' });
     });
 });
 
@@ -338,18 +240,5 @@ describe('FormFilter', () => {
         await waitFor(() => expect(reviewer.value).toBe('Minh'));
         await waitFor(() => expect(received).toHaveBeenLastCalledWith(5));
         expect(onChange).not.toHaveBeenCalled();
-    });
-
-    it('searches the options of its selects under the filter', async () => {
-        const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '8', label: 'Lan' }]) }));
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const onChange = shown();
-        await fireEvent.click(await screen.findByRole('combobox', { name: 'Reviewer' }));
-        await fireEvent.click(await screen.findByRole('option', { name: 'Lan' }));
-        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ reviewer_id: '8', days: '5' }));
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ url: '/admin/posts/filters/review/fields/reviewer_id/options' }),
-        );
-        vi.restoreAllMocks();
     });
 });

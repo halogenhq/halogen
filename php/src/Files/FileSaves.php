@@ -25,6 +25,7 @@ use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Connection;
@@ -41,6 +42,7 @@ use Throwable;
  *
  * @internal
  */
+#[Scoped]
 final readonly class FileSaves
 {
     public function __construct(
@@ -129,7 +131,7 @@ final readonly class FileSaves
             return $values;
         });
         $kept = self::filesOf($written, $attributes);
-        StoredRecord::connection($resource, $record)->afterCommit(function () use (&$taken, &$attached, $written, $held, $kept): void {
+        StoredRecord::connection($resource, $record)->afterCommit(function () use ($resource, &$taken, &$attached, $written, $held, $kept): void {
             foreach ($attached as [$document, $files]) {
                 if (! $this->drafts->settle($document, $files)) {
                     $taken = array_diff_key($taken, $files);
@@ -138,7 +140,7 @@ final readonly class FileSaves
             self::release($taken);
             foreach (FormTree::declared($written) as $place => $field) {
                 if ($field instanceof HoldsFiles) {
-                    $this->forget($field, array_diff(array_map(strval(...), array_keys($held[$place] ?? [])), $kept[$place] ?? []));
+                    $this->forget($resource, $field, array_diff(array_map(strval(...), array_keys($held[$place] ?? [])), $kept[$place] ?? []));
                 }
             }
         });
@@ -284,14 +286,18 @@ final readonly class FileSaves
      */
     public function delete(Resource $resource, Model $record): void
     {
-        // A relation manager's form may leave out the fields that hold the record's files.
+        // A relation manager's form and the related resource's may each hold files that the other leaves out.
         $fields = ($resource instanceof ManagedResource ? $resource->related : $resource)->resolveForm()->fields;
+        if ($resource instanceof ManagedResource) {
+            $names = array_map(fn (Field $field): string => $field->name(), $fields);
+            $fields = [...$fields, ...array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! in_array($field->name(), $names, true))];
+        }
         $held = $this->held($fields, $record);
         StoredRecord::connection($resource, $record)->afterCommit(function () use ($resource, $record, $fields, $held): void {
             $left = [];
             foreach (FormTree::declared($fields) as $place => $field) {
                 if ($field instanceof HoldsFiles && ! $field->keepsFilesOfDeletedRecord) {
-                    $left[$place] = $this->forget($field, $held[$place] ?? []);
+                    $left[$place] = $this->forget($resource, $field, $held[$place] ?? []);
                 }
             }
             $left = array_filter($left);
@@ -304,16 +310,17 @@ final readonly class FileSaves
     /**
      * Deletes the files that the field stored and that no record holds any more. One in the trash still holds its own.
      *
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string>  $paths
      * @return list<string> Those that the disk kept, or that a look-up failed for.
      */
-    private function forget(HoldsFiles $field, array $paths): array
+    private function forget(Resource $resource, HoldsFiles $field, array $paths): array
     {
         $left = [];
         foreach ($paths as $path) {
             // A look-up that fails keeps the file.
             if (FileName::isStored($field->directoryOfFiles(), $path)
-                && ! rescue(fn (): bool => $this->isHeld($field->storage(), FileName::token($field->directoryOfFiles(), $path)) || $field->storage()->disk()->delete($path), false)) {
+                && ! rescue(fn (): bool => $this->isHeld($resource, $field->storage(), FileName::token($field->directoryOfFiles(), $path)) || $field->storage()->disk()->delete($path), false)) {
                 $left[] = $path;
             }
         }
@@ -321,10 +328,15 @@ final readonly class FileSaves
         return $left;
     }
 
-    // Any record of the panel's, another tenant's too, since a host may copy a path from one to another.
-    private function isHeld(FileStorage $storage, string $token): bool
+    /**
+     * Any record of the panel's, another tenant's too, since a host may copy a path from one to another. A relation manager's
+     * form may hold files that no resource's does.
+     *
+     * @param  \Halogen\Resource<Model>  $written
+     */
+    private function isHeld(Resource $written, FileStorage $storage, string $token): bool
     {
-        foreach ($this->resources->all() as $resource) {
+        foreach ([...$this->resources->all(), $written] as $resource) {
             if ($resource->recordStore() !== null) {
                 continue;
             }

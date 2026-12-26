@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -102,18 +103,26 @@ func (g *grantingColumn) words() string {
 // Run creates the user, unless no panel would let them in.
 func (m *makeUserCommand[U]) Run(ctx context.Context, c *console.Console) error {
 	user := new(U)
+	table := bind.TableOf(reflect.TypeFor[U]())
+	if has, err := schema.HasTable(ctx, table); err != nil {
+		return err
+	} else if !has {
+		c.Errorf("The database has no %s table. Run laravel migrate first.", table)
+		return console.Exit(1)
+	}
 	values, err := m.user.values(ctx, c, reflect.ValueOf(user).Elem())
 	if err != nil {
 		return err
 	}
-	// The panel's access ability may read the user from the database, so it
-	// answers before the commit.
+	var opens panel
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, user); err != nil || m.force {
 			return err
 		}
-		admitted, err := admittedBy(ctx, any(user).(auth.Authenticatable))
-		if err != nil || admitted {
+		// The panel's access ability may read the user from the database, so it
+		// answers before the commit.
+		var err error
+		if opens, err = admitting(ctx, any(user).(auth.Authenticatable)); err != nil || opens != nil {
 			return err
 		}
 
@@ -122,19 +131,30 @@ func (m *makeUserCommand[U]) Run(ctx context.Context, c *console.Console) error 
 	if err != nil {
 		return err
 	}
-	c.Successf("Created the user who logs in with %s.", values["email"])
+	if m.force {
+		// The user is created whatever an ability fails on.
+		opens, _ = admitting(ctx, any(user).(auth.Authenticatable))
+	}
+	message := fmt.Sprintf("User %s created.", values["email"])
+	if opens != nil {
+		message += " Log in at " + opens.URL(ctx)
+	}
+	c.Success(message)
 
 	return nil
 }
 
-func admittedBy(ctx context.Context, user auth.Authenticatable) (bool, error) {
+// admitting returns the first panel that lets the user in, or nil.
+func admitting(ctx context.Context, user auth.Authenticatable) (panel, error) {
 	for _, panel := range panelsOf(ctx) {
-		if admitted, err := panel.Admits(ctx, user); err != nil || admitted {
-			return admitted, err
+		if admitted, err := panel.Admits(ctx, user); err != nil {
+			return nil, err
+		} else if admitted {
+			return panel, nil
 		}
 	}
 
-	return false, nil
+	return nil, nil
 }
 
 func (u *newUser) values(ctx context.Context, c *console.Console, record reflect.Value) (map[string]any, error) {

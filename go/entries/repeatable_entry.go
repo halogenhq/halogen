@@ -374,7 +374,7 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 		}
 	}
 
-	problems = append(problems, bind.WriteEntryMaxValues(states.Values, shown, item, attributes))
+	problems = append(problems, bind.WriteEntryMaxValues(states.Values, shown, item, attributes), bind.WriteEntryCurrencies(states.Values, shown, item))
 
 	return states, errors.Join(problems...)
 }

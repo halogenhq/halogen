@@ -103,6 +103,15 @@ abstract class RelationManager
         return true;
     }
 
+    /**
+     * Whether the owner's View page leaves out the built-in actions that write, such as Create, Edit, Delete and Attach,
+     * and Import. The application's own actions, View and Export show there either way, under their own abilities.
+     */
+    public function isReadOnly(): bool
+    {
+        return true;
+    }
+
     /** @return list<Operation> The pages of the owner that leave the manager out, View or Edit. */
     public function hiddenOn(): array
     {

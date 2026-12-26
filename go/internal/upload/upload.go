@@ -36,7 +36,7 @@ import (
 // operation's page: a 404 when path names no such field, and a 403 when the
 // user may not change it, or a list that holds it.
 func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation schema.Operation) (bind.Input, error) {
-	owner, field, ok := locateField(inputs, path, operation)
+	owner, field, ok := bind.Find(inputs, path, writtenOn(operation))
 	if _, takes := field.UploadRules(); !ok || !takes {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -51,48 +51,14 @@ func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation sc
 	return field, nil
 }
 
-func locateField(inputs []bind.Input, path string, operation schema.Operation) (owner, field bind.Input, found bool) {
-	head, rest, nested := strings.Cut(path, ".")
-	owner, found = InputAt(inputs, head, operation)
-	field = owner
-	for found && nested {
-		if field.Items == nil {
-			return owner, field, false
-		}
-		block := ""
-		if field.Items.Blocks {
-			if block, rest, nested = strings.Cut(rest, "."); !nested {
-				return owner, field, false
-			}
-		}
-		kind, ok := field.Items.Kind(block)
-		if !ok {
-			return owner, field, false
-		}
-		head, rest, nested = strings.Cut(rest, ".")
-		field, found = InputAt(kind.Inputs, head, operation)
-	}
-
-	return owner, field, found
-}
-
 // InputAt returns the field of inputs whose column is column, the one that
 // operation writes when two share it.
 func InputAt(inputs []bind.Input, column string, operation schema.Operation) (bind.Input, bool) {
-	found, ok := bind.Input{}, false
-	for _, input := range inputs {
-		if input.Field.Column != column {
-			continue
-		}
-		if input.Writes(operation) {
-			return input, true
-		}
-		if !ok {
-			found, ok = input, true
-		}
-	}
+	return bind.InputAt(inputs, column, writtenOn(operation))
+}
 
-	return found, ok
+func writtenOn(operation schema.Operation) func(bind.Input) bool {
+	return func(input bind.Input) bool { return input.Writes(operation) }
 }
 
 // TakesUploads reports whether input takes uploads, or a field of its
@@ -324,7 +290,9 @@ type File struct {
 type Stored struct {
 	uploads  []File
 	stored   []File
-	replaced []File
+	replaced []RecordFile
+	// Those of the replaced files that no record holds, or nil to take them all.
+	unheld func(context.Context, []RecordFile) ([]RecordFile, error)
 	// A write may have named the copies in the database, in transaction, or outside one when that is nil.
 	held        bool
 	transaction *db.TransactionObserver
@@ -338,6 +306,14 @@ func (s *Stored) Hold(ctx context.Context) {
 	if s != nil {
 		s.held = true
 		s.transaction, _ = db.ObserveTransaction(ctx)
+	}
+}
+
+// KeepHeld keeps the replaced files that unheld leaves out, which another
+// record holds, once the write commits.
+func (s *Stored) KeepHeld(unheld func(context.Context, []RecordFile) ([]RecordFile, error)) {
+	if s != nil {
+		s.unheld = unheld
 	}
 }
 
@@ -369,9 +345,25 @@ func (s *Stored) Settle(ctx context.Context, err error) {
 func (s *Stored) end(ctx context.Context, outcome db.TransactionOutcome) {
 	switch outcome {
 	case db.TransactionCommitted:
-		DeleteAll(ctx, slices.Concat(s.uploads, s.replaced))
+		DeleteAll(ctx, s.uploads)
+		s.deleteReplaced(ctx)
 	case db.TransactionRolledBack:
 		DeleteAll(ctx, s.stored)
+	}
+}
+
+func (s *Stored) deleteReplaced(ctx context.Context) {
+	replaced := s.replaced
+	if s.unheld != nil && len(replaced) > 0 {
+		var err error
+		// Without an answer from the database, another record may hold them.
+		if replaced, err = s.unheld(ctx, replaced); err != nil {
+			laravel.Report(ctx, err)
+			return
+		}
+	}
+	for _, file := range replaced {
+		DeleteAll(ctx, []File{file.File})
 	}
 }
 
@@ -605,7 +597,7 @@ type settling struct {
 	now      int64
 	invalid  validation.Errors
 	pending  []pendingCopy
-	replaced []File
+	replaced []RecordFile
 	attached *Attached
 }
 
@@ -766,7 +758,11 @@ func rejected(ctx context.Context, attribute string) string {
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
 	for _, path := range held {
 		if !kept[path] {
-			s.replaced = append(s.replaced, File{Storage: upload.Storage, Path: path})
+			name, ok := upload.StoredName(path)
+			if !ok {
+				name = path
+			}
+			s.replaced = append(s.replaced, RecordFile{File: File{Storage: upload.Storage, Path: path}, Directory: upload.Directory, Name: name})
 		}
 	}
 }

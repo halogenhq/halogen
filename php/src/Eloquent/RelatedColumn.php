@@ -115,9 +115,11 @@ final readonly class RelatedColumn
     /** @return EloquentRelation<*, *, *> */
     private function loader(): EloquentRelation
     {
-        $relation = (new $this->model)->{$this->relation}();
-        assert($relation instanceof EloquentRelation);
+        return once(function (): EloquentRelation {
+            $relation = (new $this->model)->{$this->relation}();
+            assert($relation instanceof EloquentRelation);
 
-        return $relation;
+            return $relation;
+        });
     }
 }

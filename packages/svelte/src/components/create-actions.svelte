@@ -14,5 +14,5 @@
     actions={page.props.headerActions}
     states={page.props.actionStates}
     deepLinks
-    choice="none"
+    choice="outlined"
 />

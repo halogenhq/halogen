@@ -1,0 +1,26 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A create that opens in the list's modal needs the list. The reader may create both categories and tags, and lists the categories alone.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/catalog" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "creatableResources": [{ "modelLabel": "category", "url": "/catalog/categories?create=1" }],
+                        "navigation": [{ "items": [{ "label": "Categories", "url": "/catalog/categories", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

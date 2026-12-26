@@ -185,7 +185,7 @@ func collectEntries(components []schema.Component, entries map[string]schema.Com
 func addPeekStates(states *schema.EntryStates, values map[string]jsontext.Value, urls map[string]string, kept func(name string) bool) error {
 	for name, value := range values {
 		switch {
-		case name == schema.RecordLocales || name == schema.MaxValues:
+		case name == schema.RecordLocales || name == schema.MaxValues || name == schema.Currencies:
 			beside := map[string]jsontext.Value{}
 			for _, source := range []jsontext.Value{states.Values[name], value} {
 				if len(source) == 0 {

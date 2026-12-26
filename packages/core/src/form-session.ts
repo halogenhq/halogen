@@ -9,6 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { shownFields, type FormField } from './components';
+import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
 import {
     keepEdits,
@@ -43,6 +44,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
 import { endSession } from './session-ended';
@@ -105,6 +107,10 @@ export type FormSessionOptions = {
     draftKey?: string;
     // Saves the edit page `delay` milliseconds after the last change, but one to the fields `except`.
     autosave?: { delay: number; except?: ReadonlySet<string> };
+    // The action that the form's save runs, which may ask the user to confirm it's them first.
+    runs?: ConfirmedAction;
+    // Of the modal that holds the form (`LoadedModal`), which gives up the question as it closes.
+    signal?: AbortSignal;
     // The content locales of a form with translatable fields, the form's `locales`, and the page's address, whose
     // `?locale=` names the one that the form opens in. The page's, so that the server draws the locale that the browser
     // takes over.
@@ -125,8 +131,9 @@ type Submission = {
     options?: UseFormSubmitOptions;
     wrap?: (values: FormValues) => object;
     only?: string[];
-    // Whether what the user changes while the save runs stays, unsaved, over the record as saved.
-    keep?: boolean;
+    isAutosave?: boolean;
+    // Whether `runs` has asked the user to confirm it's them.
+    confirmed?: boolean;
 };
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
@@ -144,6 +151,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let defaults = start;
     let base = start;
     let errors: Record<string, string> = {};
+    // What is left of `options.errors`.
+    let pageErrors = options.errors;
     let patches: Record<string, FieldPatch> = {};
     let processing = false;
     let uploads = 0;
@@ -158,12 +167,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let version = options.record?.version as Conflict['version'] | undefined;
     // The version of another user's save, which the form takes once the user has chosen.
     let savedVersion: Conflict['version'] | undefined;
-    // The live field whose change goes once no write runs, and the one whose change waits for the user to stop typing
+    // The live fields whose changes go once no write runs, and the one whose change waits for the user to stop typing
     // or to leave it.
-    let changed: string | null = null;
+    let changed: string[] = [];
     let waiting: { name: string; timer?: ReturnType<typeof setTimeout> } | null = null;
-    // The live requests in flight, and the latest, the only one whose answer applies.
+    // The live requests in flight, all of one field, and the latest, the only one whose answer applies. Another field's
+    // change goes after them, with the state that they set.
     let asking = 0;
+    let asked: string | null = null;
     let latest = 0;
     const edits = { count: 0, last: new Map<string, number>() };
     // The edits when the save in flight was sent, which the moves of its items since follow.
@@ -188,6 +199,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
+    let leaving = new AbortController();
     let revision = 0;
 
     const publish = () => {
@@ -204,11 +216,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const pump = () => {
         if (listeners.size === 0) return;
         followEdits();
-        if (changed !== null && !isWriting()) sendChange();
+        if (!isWriting()) sendChange();
         if (
             resubmit &&
             !processing &&
-            changed === null &&
+            changed.length === 0 &&
             asking === 0 &&
             !validating &&
             runningAction === null &&
@@ -293,6 +305,17 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    const changeErrors = (change: (errors: Record<string, string>) => Record<string, string>) => {
+        pageErrors = pageErrors && change(pageErrors);
+        errors = change(errors);
+        validator?.setErrors(errors);
+    };
+
+    const clearErrors: FormStore['clearErrors'] = (path, field) => {
+        changeErrors((all) => errorsAfterChange(all, field, path));
+        emit();
+    };
+
     // Inertia's `setDefaults` merges into the defaults.
     const setDefaults = (next: FormValues) => {
         defaults = { ...defaults, ...next };
@@ -340,9 +363,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const sendChange = () => {
         const { live } = options;
-        const name = changed;
-        changed = null;
-        if (!live || name === null) return;
+        if (!live) changed = [];
+        const name = changed.find((field) => asking === 0 || field === asked);
+        if (!live || name === undefined) return;
+        changed = changed.filter((field) => field !== name);
+        asked = name;
         const request = ++latest;
         const sent = edits.count;
         asking++;
@@ -363,26 +388,29 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             });
     };
 
+    const queueChange = (name: string) => {
+        changed = [...changed.filter((field) => field !== name), name];
+    };
+
     const flush = (name?: string) => {
         const next = waiting;
         if (!next || (name !== undefined && next.name !== name)) return false;
         clearTimeout(next.timer);
         waiting = null;
-        changed = next.name;
+        queueChange(next.name);
         pump();
         return true;
     };
 
     const updateState = (name: string, wait?: number) => {
         if (!options.live) return;
-        const other = waiting && waiting.name !== name ? waiting.name : null;
-        clearTimeout(waiting?.timer);
-        waiting = null;
+        const isWaiting = waiting?.name === name;
+        if (isWaiting || wait !== undefined) clearTimeout(waiting?.timer);
         if (wait === undefined) {
-            // The state it sends carries the waiting field's value too.
-            changed = name;
+            if (isWaiting) waiting = null;
+            queueChange(name);
         } else {
-            if (other !== null) changed = other;
+            if (waiting && !isWaiting) queueChange(waiting.name);
             waiting = { name, timer: Number.isFinite(wait) ? setTimeout(() => flush(), wait) : undefined };
         }
         pump();
@@ -393,23 +421,38 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const moveItems = (list: string, from: number[]) => {
         patches = movedPaths(patches, list, from);
         // With no request in flight, no answer reads the moves before this one.
-        const idle = changed === null && asking === 0 && !runningAction && !validating && saving === null;
+        const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
+        changeErrors((all) => movedPaths(all, list, from));
         emit();
     };
 
     const setValue = (name: string, given: FormDataConvertible) => {
-        const field = fieldsOf().find((candidate) => candidate.name === name);
+        const fields = fieldsOf();
+        const field = fields.find((candidate) => candidate.name === name);
         // A translatable field takes a text in the locale that shows, and a map of locales, as a suggestion's, whole.
-        const value =
-            locale !== null && field && isTranslatable(field) && !isObject(given)
-                ? withLocaleValue(values[name], locale, given)
-                : given;
+        const written = field && isTranslatable(field) && !isObject(given) ? locale : null;
+        const value = written === null ? given : withLocaleValue(values[name], written, given);
         following.delete(name);
-        const derived = derivedValues(fieldsOf(), following, name, { ...values, [name]: value });
+        const derived = derivedValues(fields, following, name, { ...values, [name]: value });
         const edit = ++edits.count;
         for (const edited of [name, ...Object.keys(derived)]) edits.last.set(edited, edit);
+        const before = values;
         values = { ...values, ...derived, [name]: value };
+        // Precognition asks again only about a value that differs from the last it sent, so a field that it validates as
+        // the user leaves it keeps its error until the answer.
+        const isAsked = !!field && validatesOnBlur(field, options.operation) && validatesFields();
+        const isCorrected = (other: FormField) =>
+            !(other === field && isAsked) && !sameJson(before[other.name], values[other.name]);
+        changeErrors((all) =>
+            fields.reduce(
+                (kept, other) =>
+                    hasError(kept, other.name) && isCorrected(other)
+                        ? errorsAfterChange(kept, other, other.name, other === field ? written : null)
+                        : kept,
+                all,
+            ),
+        );
         emit();
     };
 
@@ -447,6 +490,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
+        // It runs until its answer has applied, so that a save meanwhile waits for the values it sets.
+        const onWaiting = (waiting: boolean) => {
+            runningAction = waiting ? action.name : null;
+            emit();
+        };
+        confirmFirst(action, () => sendAction(action, actions), { onWaiting, signal: askSignal() });
+    };
+
+    const sendAction = (action: FormAction, actions: ActionsEndpoint) => {
         const sent = edits.count;
         runningAction = action.name;
         emit();
@@ -497,17 +549,16 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             emit();
             return true;
         }
-        // A save that lands back on this form starts it over from the record as saved, whose passwords start empty.
+        // A save that lands back on this form starts it over from the record as saved, whose passwords start empty. What
+        // the user changed while the save ran stays, unsaved.
         const landed = (page.props as { record?: ResourceRecord }).record;
         if (landed) {
             const saved = initialValues(fields, landed);
-            const { only, keep } = submission;
+            const { only } = submission;
             const since = moves.filter(({ edit }) => edit > sent);
             const kept = only
                 ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only, moves: since })
-                : keep
-                  ? keepLater({ fields, mine, latest: values, saved, moves: since })
-                  : saved;
+                : keepLater({ fields, mine, latest: values, saved, moves: since });
             version = landed.version as Conflict['version'] | undefined;
             recordConflicts = [];
             startFrom(saved, kept);
@@ -516,18 +567,36 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         return true;
     };
 
+    // A form in no modal gives up the question as it leaves the page.
+    const askSignal = () => options.signal ?? leaving.signal;
+
+    const onWaiting = (waiting: boolean) => {
+        processing = waiting;
+        emit();
+    };
+
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
         // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
-        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
+        if (flush() || changed.length > 0 || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
             return;
         }
+        if (options.runs && !submission.confirmed) {
+            const run = () => {
+                processing = false;
+                send({ ...submission, confirmed: true });
+                emit();
+            };
+            return confirmFirst(options.runs, run, { onWaiting, signal: askSignal() });
+        }
+        // The save takes every change so far. A later one sets off a delay of its own.
+        if (!only) clearTimeout(autosaveTimer);
         last = submission;
         failedSave = null;
-        autosaved = submission.keep ? 'saving' : null;
+        autosaved = submission.isAutosave ? 'saving' : null;
         const mine = values;
         const sent = edits.count;
         saving = sent;
@@ -547,10 +616,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 replaceErrors({});
                 const settled = settle(page, submission, mine, sent);
                 if (settled && failed(page)) failedSave = 'refused';
-                autosaved = settled && submission.keep && failedSave === null ? 'saved' : null;
+                autosaved = settled && submission.isAutosave && failedSave === null ? 'saved' : null;
                 const result = settled ? await visit?.onSuccess?.(page, details) : undefined;
                 if (!defaultsSet) {
-                    defaults = values;
+                    defaults = mine;
                     emit();
                 }
                 return result;
@@ -632,12 +701,13 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         });
     };
 
+    // An action's modal wraps its input under other names than its fields', so its fields wait for the run.
+    const validatesFields = () => !!options.endpoint && !options.endpoint.wrap;
+
     // Precognition holds its requests back as the user moves on, and sends a value only once it changed since the
-    // server last saw it. An action's modal wraps its input under other names than its fields', so its fields wait for
-    // the run.
+    // server last saw it.
     const validateField = (name: string) => {
-        const { endpoint } = options;
-        if (!endpoint || endpoint.wrap) return;
+        if (!validatesFields()) return;
         const value = resolved().values[name];
         // A translatable field asks about the locale that the user types in alone, whose errors the save names
         // `summary.vi`, so that a locale that they haven't reached yet shows none.
@@ -684,7 +754,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
-            keep: true,
+            isAutosave: true,
             options: { ...endpoint.options, preserveScroll: true, onNetworkError: () => false },
         });
     };
@@ -814,11 +884,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             submitted,
             // A field whose conditions never settle is left out of what the form submits, as the server rejects it.
             errors:
-                unsettled.length === 0 && !options.errors
+                unsettled.length === 0 && !pageErrors
                     ? errors
                     : {
                           ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])),
-                          ...options.errors,
+                          ...pageErrors,
                           ...errors,
                       },
             isDirty: !sameValues(values, defaults),
@@ -846,6 +916,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
+            if (leaving.signal.aborted) leaving = new AbortController();
             const stops = [subscribeToVisits(pump)];
             if (options.draftKey !== undefined) stops.push(followPage());
             stopFollowing = () => {
@@ -857,6 +928,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             if (!listeners.delete(listener) || listeners.size > 0) return;
             stopFollowing?.();
             stopFollowing = undefined;
+            leaving.abort();
             clearTimeout(waiting?.timer);
             waiting = null;
             clearTimeout(draftTimer);
@@ -877,6 +949,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             t,
         }: FormSessionOptions) => [components, operation, record, errors, !!endpoint, actions?.states, locales, t];
         const isShown = !sameItems(shows(options), shows(next));
+        if (!sameJson(options.errors, next.errors)) pageErrors = next.errors;
         options = next;
         // A reload that no longer offers the locale shown starts again from the one that the page opens in.
         if (locale === null || !next.locales?.available.some(({ code }) => code === locale)) {
@@ -896,6 +969,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         setValue,
         setLocale,
         setErrors: replaceErrors,
+        clearErrors,
         submit,
         retry,
         saveAlone,

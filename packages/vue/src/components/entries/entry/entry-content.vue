@@ -6,7 +6,7 @@ const CodeEntryContent = lazyPart(() => import('@/components/entries/code-entry.
 </script>
 
 <script setup lang="ts">
-import { isCustomEntry, type CustomEntry, type EntryComponent } from '@halogenhq/core';
+import { inCurrency, isCustomEntry, ownCurrency, type CustomEntry, type EntryComponent } from '@halogenhq/core';
 import { computed } from 'vue';
 import BrowserSuspense from '@/components/browser-suspense.vue';
 import ColorEntryContent from '@/components/entries/color-entry.vue';
@@ -39,7 +39,7 @@ const builtin = computed(() => (isCustomEntry(component) ? null : component));
     <template v-else-if="builtin">
         <TextEntryContent
             v-if="builtin.component === 'TextEntry'"
-            :component="builtin"
+            :component="inCurrency(builtin, ownCurrency(values, builtin.name))"
             :value="value"
             :linked="linked"
         />

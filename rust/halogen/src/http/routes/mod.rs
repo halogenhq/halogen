@@ -1285,8 +1285,12 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             relation_managers::links::index::<U, I>,
         );
         route.get(
-            "/{resource}/{key}/relations/{relation}/filters/{filter}/fields/{field}/options",
+            "/{resource}/{key}/relations/{relation}/filters/{filter}/options",
             filter_options::relation_managers::index::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/filters/{filter}/fields/{field}/options",
+            filter_options::relation_managers::fields::index::<U, I>,
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/options",

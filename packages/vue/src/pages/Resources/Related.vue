@@ -24,6 +24,6 @@ const { resource, record, relation, subNavigation } = defineProps<Props>();
 
 <template>
     <SubNavigation :items="subNavigation">
-        <RelationManagerTable :name="relation.name" :owner="resource" :record="record" :read-only="false" />
+        <RelationManagerTable :name="relation.name" :owner="resource" :record="record" />
     </SubNavigation>
 </template>

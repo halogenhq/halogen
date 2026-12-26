@@ -258,6 +258,10 @@ func WithAggregates(q rows.Rows, aggregates []Aggregate, filtered map[string]*db
 			q = q.WithSum(name, a.Column)
 		case "avg":
 			q = q.WithAvg(name, a.Column)
+		case "max":
+			q = q.WithMax(name, a.Column)
+		case "min":
+			q = q.WithMin(name, a.Column)
 		}
 	}
 	return q
@@ -379,7 +383,7 @@ func (c RelatedColumn) read(writer *wire.Writer, record any) (jsontext.Value, er
 }
 
 // A field that omits its zero value leaves out a relationship with no records,
-// whose average is none.
+// whose average, maximum and minimum are none.
 func (a Aggregate) read(writer *wire.Writer, record any) (jsontext.Value, error) {
 	value, err := writer.Attribute(record, a.Field.Column)
 	if err != nil || value != nil {

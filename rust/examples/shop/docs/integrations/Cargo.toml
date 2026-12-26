@@ -27,6 +27,5 @@ serde.workspace = true
 users-and-access = { package = "halogen-shop-docs-users-and-access", path = "../users-and-access" }
 
 [dev-dependencies]
-halogen = { path = "../../../../halogen", features = ["contract-checks"] }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 serde_json.workspace = true

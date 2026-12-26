@@ -790,6 +790,15 @@ fn checkbox_list() -> Vec<Built> {
                 ])
                 .disabled_options_with(|value, offer| value == "print" && offer.user::<Editor>().is_some()),)),
         ),
+        Built::form(
+            Form::<Post>::new()
+                .components((CheckboxList::new(Post::channels)
+                    .options([("web", "Website"), ("newsletter", "Newsletter")])
+                    .descriptions([("newsletter", "Every Friday.")])
+                    .cards()
+                    .icons([("newsletter", Icon::Mail)]),))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -802,17 +811,27 @@ fn seen_form(form: Form<Post>) -> Built {
 }
 
 fn radio() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((
-                Radio::new(Post::status)
-                    .options([("draft", "Draft"), ("published", "Published")])
-                    .descriptions([("draft", "Only staff see it."), ("published", "Everyone sees it.")])
-                    .default("draft"),
-                Radio::new(Post::sponsored).boolean().inline(),
-            ))
-            .to_schema(),
-    )]
+    let status = || {
+        Radio::new(Post::status)
+            .options([("draft", "Draft"), ("published", "Published")])
+            .descriptions([("draft", "Only staff see it."), ("published", "Everyone sees it.")])
+            .default("draft")
+    };
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((status(), Radio::new(Post::sponsored).boolean().inline()))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((status()
+                    .cards()
+                    .icons([("draft", Icon::Pencil), ("published", Icon::Globe)])
+                    .columns(2),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn hidden() -> Vec<Built> {
@@ -2234,6 +2253,7 @@ fn text_column() -> Vec<Built> {
                 RelationKey::new(author, RelationValue::Column("name"), "author__name"),
                 RelationKey::new(author, RelationValue::Count, "author_count"),
                 RelationKey::new(author, RelationValue::Sum("id"), "author_sum_id"),
+                RelationKey::new(comments, RelationValue::Max("created_at"), "comments_max_created_at"),
             ])
             .columns((
                 TextColumn::relationship(author, Staff::name)
@@ -2243,6 +2263,9 @@ fn text_column() -> Vec<Built> {
                     .searchable(),
                 TextColumn::count(author).label("Authors"),
                 TextColumn::sum(author, Staff::id).label("Author ids"),
+                TextColumn::max(comments, Staff::created_at)
+                    .label("Last comment")
+                    .date(),
             ))
             .to_schema(),
         ),
@@ -2297,6 +2320,34 @@ fn progress_column() -> Vec<Built> {
             ))
             .to_schema(),
     )]
+}
+
+fn record_currency() -> Vec<Built> {
+    vec![
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::fee).money_with(|_: &Post| "JPY".to_owned()),
+                    TextColumn::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .money_with(|_: &Post| None::<String>),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    TextEntry::new(Post::fee).money_with(|_: &Post| "JPY".to_owned()),
+                    TextEntry::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .money_with(|_: &Post| None::<String>),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn sparkline_column() -> Vec<Built> {
@@ -3669,6 +3720,13 @@ fn record_navigation() -> Vec<Built> {
     })]
 }
 
+fn open_to_ai() -> Vec<Built> {
+    vec![Built::resource(schema::Resource {
+        open_to_ai: true,
+        ..http_log_entries()
+    })]
+}
+
 /// A declaration: the name of the corpus file whose cases it builds, without `.json`, and what Rust's builders give
 /// for each of them.
 pub type Declaration = (&'static str, fn() -> Vec<Built>);
@@ -3741,6 +3799,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
+        ("record-currency", record_currency),
         ("sparkline-column", sparkline_column),
         ("column-details", column_details),
         ("image-column", image_column),
@@ -3782,6 +3841,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("soft-deletes", soft_deletes),
         ("resource-names", resource_names),
         ("record-navigation", record_navigation),
+        ("open-to-ai", open_to_ai),
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
         ("board", board),

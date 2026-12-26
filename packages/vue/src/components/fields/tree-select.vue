@@ -8,7 +8,7 @@ function branches(items: TreeItemData[]): string[] {
 </script>
 
 <script setup lang="ts">
-import { type TreeSelect } from '@halogenhq/core';
+import { fieldUrl, type TreeSelect } from '@halogenhq/core';
 import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { ChevronDownIcon } from '@lucide/vue';
 import { Tree } from '@ui-sdk/vue/tree';
@@ -30,7 +30,7 @@ const { component, value, disabled, optionsUrl, optionLabel, recordKey } = defin
         // The URL of the form's owner, under which the tree loads its records.
         optionsUrl: string;
         optionLabel?: string;
-        // Goes with the load of a tree that ignores the record being edited.
+        // The record that the form edits.
         recordKey?: string;
     }
 >();
@@ -43,9 +43,7 @@ const {
     data,
     error: loadError,
     loading,
-} = useJson<unknown>(() => `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options`, {
-    params: () => (component.relationship.ignoreRecord && recordKey !== undefined ? { record: recordKey } : undefined),
-});
+} = useJson<unknown>(() => fieldUrl(optionsUrl, component.name, 'options', recordKey));
 const options = computed(() => (Array.isArray(data.value) ? (data.value as SelectOption[]) : []));
 const failed = computed(() => loadError.value !== undefined || (!loading.value && !Array.isArray(data.value)));
 const items = computed(() => nestOptions(options.value));

@@ -14,7 +14,7 @@ filament: getGloballySearchableAttributes
 
 Global search finds a record from any page of the panel. Your team opens the [command palette](../panels/command-palette.md) with `Cmd+K` or `Ctrl+K`, types part of a customer's name and opens the customer. The results are grouped by resource.
 
-A resource only appears there once you choose the columns to search, using :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
+If `make:halogen-resource` finds a text column that names the records, the resource it writes searches that column. For any other resource, choose the columns to search, using :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -22,7 +22,7 @@ A resource only appears there once you choose the columns to search, using :rust
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/CustomerResource.php#resources/global-search/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the View page if the user may view the record, or the Edit page if they may only update it.
+Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the page that the record's row in the list opens: the Edit page, or the View page if the user may only view the record.
 
 Users only find records they could reach from the list. They need permission to list the resource, and to view or update the record. The [resource's scope](../users/authorization.md) applies too.
 

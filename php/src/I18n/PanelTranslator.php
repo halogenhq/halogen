@@ -15,12 +15,13 @@ use Illuminate\Contracts\Translation\Translator;
  */
 final readonly class PanelTranslator implements Translator
 {
-    public function __construct(private Translator $translator, private Catalog $catalog) {}
+    // Laravel's rule of a closure and its validator hold each other, so the validator's translator holds no catalog.
+    public function __construct(private Translator $translator) {}
 
     /** @param array<string, mixed> $replace */
     public function get($key, array $replace = [], $locale = null)
     {
-        $message = $this->catalog->find($key);
+        $message = Catalog::current()->find($key);
 
         return $message === null
             ? $this->translator->get($key, $replace, $locale)

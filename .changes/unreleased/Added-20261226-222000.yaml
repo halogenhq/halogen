@@ -1,0 +1,3 @@
+kind: Added
+body: A function on a repeater can read its items while someone fills in the form, with `items` in Rust and PHP and `Items` in Go, and set a read-only field, such as an order's total.
+time: 2026-12-26T22:20:00+07:00

@@ -9,15 +9,15 @@ use serde_json::{Value, json};
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
+use crate::ModelResource;
 use crate::form::Wording;
 use crate::form::field::PivotData;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::with_attribute;
-use crate::form::{Field, Form, FormSpec, FormValue, List};
+use crate::form::{Form, FormSpec, FormValue, List};
 use crate::model_column::{ChoosesOne, HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
-use crate::{ModelResource, Resource};
 
 /// How many records a relationship select's search returns at most.
 pub const OPTIONS_LIMIT: u64 = 50;
@@ -259,31 +259,6 @@ impl<M> CheckboxList<M, RelatedKeys> {
     }
 }
 
-impl FormSpec {
-    /// The options of the records of `related` whose keys are `values`, among those that the
-    /// relationship field `field` offers, which one `in (..)` query reads: for each value, in order,
-    /// its record's option, or none when there is no such record. Each is none when `field` isn't a
-    /// relationship field.
-    pub async fn relationship_options_for<U: Sync>(
-        &self,
-        user: Option<&U>,
-        field: &str,
-        related: &dyn Resource<U>,
-        values: &[Value],
-    ) -> laravel::Result<Vec<Option<SelectOption>>> {
-        match self.relationship(field) {
-            Some(options) => related.reads().record_options_for(user, options, values).await,
-            None => Ok(vec![None; values.len()]),
-        }
-    }
-
-    pub(crate) fn relationship(&self, field: &str) -> Option<&RecordOptions> {
-        self.fields()
-            .filter(|candidate| candidate.name() == field)
-            .find_map(Field::relationship)
-    }
-}
-
 /// The value of a field of a `#[belongs_to_many]` relation: the keys of the records it links, which
 /// the browser sends as a list of text or numbers, as text. `#[halogen::resource]` reads each one as
 /// the related model's key.
@@ -380,7 +355,7 @@ mod tests {
 
     use super::*;
     use crate::ErasedRecord;
-    use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, SelectModals, TextInput};
+    use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, Operation, SelectModals, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {

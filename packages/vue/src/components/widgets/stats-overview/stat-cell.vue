@@ -53,7 +53,7 @@ const lineColor = computed(
         data-halogen-stat=""
         :class="
             cn(
-                'flex h-full flex-col gap-1.5 px-3 pt-2.5 pb-3 @2xl:px-4 @2xl:pt-3 @2xl:pb-4',
+                'flex h-full flex-col gap-1.5 ps-4 pe-2 pt-3 pb-4 @md:pe-4',
                 stat.url && 'relative has-[a:hover]:bg-muted/50',
             )
         "
@@ -71,7 +71,7 @@ const lineColor = computed(
                     </Link>
                     <template v-else>{{ stat.label }}</template>
                 </div>
-                <div v-if="reload && stat.ranges && stat.range" class="relative z-1 ms-auto -me-2.5 shrink-0">
+                <div v-if="reload && stat.ranges && stat.range" class="relative z-1 ms-auto -me-1 shrink-0 @md:-me-2.5">
                     <RangePicker :label="stat.label" :range="stat.range" :ranges="stat.ranges" :reload="reload" />
                 </div>
             </div>

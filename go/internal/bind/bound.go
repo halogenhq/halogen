@@ -88,6 +88,57 @@ func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
 	}
 }
 
+// Find returns the field at path among inputs, such as cover, a repeater
+// item's speakers.headshot or a builder block's sections.sponsor.logo, and
+// the field of inputs that holds it, which is itself at a path of one column.
+// It chooses between two that share a column as [InputAt] does.
+func Find(inputs []Input, path string, prefers ...func(Input) bool) (owner, field Input, found bool) {
+	head, rest, nested := strings.Cut(path, ".")
+	owner, found = InputAt(inputs, head, prefers...)
+	field = owner
+	for found && nested {
+		if field.Items == nil {
+			return owner, field, false
+		}
+		block := ""
+		if field.Items.Blocks {
+			if block, rest, nested = strings.Cut(rest, "."); !nested {
+				return owner, field, false
+			}
+		}
+		kind, ok := field.Items.Kind(block)
+		if !ok {
+			return owner, field, false
+		}
+		head, rest, nested = strings.Cut(rest, ".")
+		field, found = InputAt(kind.Inputs, head, prefers...)
+	}
+
+	return owner, field, found
+}
+
+// InputAt returns the field of inputs whose column is column. Of two that
+// share it, it returns the one that prefers hold for, the first of them
+// before the next.
+func InputAt(inputs []Input, column string, prefers ...func(Input) bool) (Input, bool) {
+	var on []Input
+	for _, input := range inputs {
+		if input.Field.Column == column {
+			on = append(on, input)
+		}
+	}
+	if len(on) == 0 {
+		return Input{}, false
+	}
+	for _, prefer := range prefers {
+		if of := slices.DeleteFunc(slices.Clone(on), func(input Input) bool { return !prefer(input) }); len(of) > 0 {
+			on = of
+		}
+	}
+
+	return on[0], true
+}
+
 // Input is a form field that writes its column from the request's value
 // under the column's name.
 type Input struct {
@@ -127,6 +178,9 @@ type Input struct {
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.
 	Unwritten []schema.Operation
+	// ReadOnlyOn lists the operations on which the field is read-only and not
+	// disabled, so that the page shows what a hook sets in it.
+	ReadOnlyOn []schema.Operation
 	// Conditions are the expressions over the form's values that hide,
 	// disable or require the field, which the server evaluates on the
 	// submitted values as the browser does.
@@ -402,6 +456,54 @@ func (i Input) WireType() reflect.Type {
 	return i.Field.Type
 }
 
+// ShownOn returns whether operation's page shows a field, by which [Find]
+// chooses between two of one column.
+func ShownOn(operation schema.Operation) func(Input) bool {
+	return func(input Input) bool { return !slices.Contains(input.HiddenOn, operation) }
+}
+
+// On returns the fields of inputs that operation's page shows, with those of
+// each list's items.
+func On(inputs []Input, operation schema.Operation) []Input {
+	shown := slices.DeleteFunc(slices.Clone(inputs), func(input Input) bool { return !ShownOn(operation)(input) })
+	for i, input := range shown {
+		if input.Items == nil {
+			continue
+		}
+		items := *input.Items
+		items.Kinds = slices.Clone(items.Kinds)
+		for at, kind := range items.Kinds {
+			items.Kinds[at].Inputs = On(kind.Inputs, operation)
+		}
+		shown[i].Items = &items
+	}
+
+	return shown
+}
+
+// OfPage returns inputs, and those of each list's items, with one for each
+// column: of two that share it, the one that operation's page shows.
+func OfPage(inputs []Input, operation schema.Operation) []Input {
+	var chosen []Input
+	for _, input := range inputs {
+		if slices.ContainsFunc(chosen, func(other Input) bool { return other.Field.Column == input.Field.Column }) {
+			continue
+		}
+		input, _ = InputAt(inputs, input.Field.Column, ShownOn(operation))
+		if input.Items != nil {
+			items := *input.Items
+			items.Kinds = slices.Clone(items.Kinds)
+			for at, kind := range items.Kinds {
+				items.Kinds[at].Inputs = OfPage(kind.Inputs, operation)
+			}
+			input.Items = &items
+		}
+		chosen = append(chosen, input)
+	}
+
+	return chosen
+}
+
 // Writes reports whether the input writes its column on operation.
 func (i Input) Writes(operation schema.Operation) bool {
 	return !slices.Contains(i.Unwritten, operation)
@@ -550,6 +652,9 @@ type Table struct {
 	// Cells are the columns whose functions give each record's cell its
 	// state, which the row carries under schema.CellStates.
 	Cells []Cell
+	// Currencies give the currency of each record's amount, by column, which an
+	// export writes after it.
+	Currencies map[string]func(record any) string
 	// Maximums are what fills the bars of the progress columns whose maximum
 	// is each record's own, which the row carries under schema.MaxValues.
 	Maximums []*Maximum
@@ -655,6 +760,18 @@ func (t *Table) Searched() Searched {
 	}
 
 	return searched
+}
+
+// Trigrams returns the columns that the table's search finds through a trigram
+// index of each, which a search of the same records from elsewhere may read.
+func (t *Table) Trigrams() []string {
+	if t.SearchMode != schema.SearchModeTrigram {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(t.Searchable), func(column string) bool {
+		return slices.Contains(t.Exact, column) || slices.Contains(t.Translatable, column)
+	})
 }
 
 // OrdersByRelevance reports whether the list orders the records that query

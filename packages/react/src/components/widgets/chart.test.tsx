@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { type Chart } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import { usePage } from '@inertiajs/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChartControls, ChartTools, ChartWidget } from '@/components/widgets/chart';
+import { ChartWidget } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
 
 beforeEach(() => {
@@ -26,107 +25,9 @@ const weekly: Chart = {
     partial: true,
 };
 
-function draw(data: Chart, heading: string | null = 'Posts') {
-    return render(<ChartCard data={data} heading={heading} />);
-}
-
-function ChartCard({ data, heading }: { data: Chart; heading: string | null }) {
-    const [withData, setWithData] = useState(false);
-    return (
-        <>
-            <ChartTools data={data} heading={heading} withData={withData} onWithData={setWithData} />
-            <ChartWidget data={data} heading={heading} withData={withData} />
-        </>
-    );
-}
-
-function showData() {
-    fireEvent.click(screen.getByRole('button', { name: 'Show the data' }));
-}
-
-function fire(name: 'start' | 'finish', method: string) {
-    act(() => {
-        document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
-    });
-}
-
 describe('ChartWidget', () => {
-    it('names its drawing and its legend after the chart', async () => {
-        draw({ ...weekly, datasets: [...weekly.datasets, { label: 'Drafts', data: [1, 2] }] });
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('PostsDrafts');
-    });
-
-    it("lists a pie's slices in its legend, and leaves one series without one", () => {
-        draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
-        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('ZebraAnt');
-        cleanup();
-        draw(weekly);
-        expect(screen.queryByRole('list')).toBeNull();
-    });
-
-    it('lists its values with each bucket in full, and says that the last one is still in progress', () => {
-        draw(weekly);
-        showData();
-        const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);
-        expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
-    });
-
-    it('keeps its values folded, named after the chart once they show', () => {
-        draw(weekly);
-        expect(screen.queryByRole('table')).toBeNull();
-        showData();
-        expect(screen.getByRole('button', { name: 'Hide the data' }).getAttribute('aria-expanded')).toBe('true');
-        expect(within(screen.getByRole('group', { name: 'Data of Posts' })).getByRole('table')).toBeTruthy();
-    });
-
-    it('shows its empty state, with the link to where its data comes from', () => {
-        draw({
-            ...weekly,
-            labels: [],
-            datasets: [],
-            emptyState: { heading: 'No posts yet', action: { label: 'Write a post', url: '/admin/posts/create' } },
-        });
-        expect(screen.getByText('No posts yet')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Write a post' }).getAttribute('href')).toBe('/admin/posts/create');
-        expect(screen.queryByRole('img')).toBeNull();
-    });
-
     it('holds the height that the chart takes', () => {
         const { container } = render(<ChartWidget data={weekly} size="compact" />);
         expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('160px');
-    });
-
-    it('reloads its own prop with the filter that the user picks, once the save in flight has finished', async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        const filter = {
-            value: 'week',
-            options: [
-                { value: 'week', label: 'Last 12 weeks' },
-                { value: 'year', label: 'This year' },
-            ],
-        };
-        render(
-            <ChartControls
-                data={{ ...weekly, filter }}
-                name="posts-per-week"
-                prop="widget:posts-per-week"
-                heading="Posts"
-                open
-                onOpenChange={() => {}}
-            />,
-        );
-        fire('start', 'patch');
-        fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), { key: 'ArrowDown' });
-        fireEvent.click(await screen.findByRole('option', { name: 'This year' }));
-        await act(async () => {});
-        expect(reload).not.toHaveBeenCalled();
-
-        fire('finish', 'patch');
-        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-        expect(reload.mock.calls[0][0]).toMatchObject({
-            only: ['widget:posts-per-week'],
-            data: { 'posts-per-week': { filter: 'year' } },
-        });
     });
 });

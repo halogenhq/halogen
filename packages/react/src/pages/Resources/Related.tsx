@@ -11,7 +11,7 @@ type Props = WithOnceProps<ResourcesRelatedProps, 'resource'>;
 export default function Related({ resource, record, relation, subNavigation }: Props) {
     return (
         <SubNavigation items={subNavigation}>
-            <RelationManagerTable name={relation.name} owner={resource} record={record} readOnly={false} />
+            <RelationManagerTable name={relation.name} owner={resource} record={record} />
         </SubNavigation>
     );
 }

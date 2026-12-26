@@ -49,6 +49,10 @@ A function of your own is different, since Halogen can't see what it reads. If i
 To find what you missed, call Laravel's `Model::shouldBeStrict` while you develop. It reports each related record that loads by itself. Halogen's own pages work with it.
 :::
 
+### Keeping the database near the server
+
+Run your application and its database in the same region, and in the same zone if you can. A page of the panel sends ten or more queries, most of them one after another, so it waits for the network that many times. In our demo application in Go, a list sends 17 queries and takes 10 ms. With a delay of 1 ms added to each query it takes 34 ms, and with 5 ms it takes 109 ms. An edit page goes from 7 to 77 ms, and a dashboard from 8 to 65 ms.
+
 ## Speeding up large tables [#large-tables]
 
 ### Adding indexes
@@ -63,9 +67,9 @@ An index lets the database find rows without reading the whole table. Add one fo
 
 The index on `placed_at` serves the whole list. The one on `status` and then `placed_at` serves a tab such as **Pending**.
 
-Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`.
+Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`. If a column of the order may be empty, take the index from [this table](../reference/databases.md#adding-an-index-for-a-column-that-may-be-empty), or the database can't use it.
 
-The [health checks](health-checks.md#indexes) tell you when a column your list sorts by has no index.
+Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column your list sorts by has no index.
 
 ### Counting less
 
@@ -146,7 +150,12 @@ Widgets load after the page by default. If one is quick to read, send it with th
 :::php
 PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release, such as the list of resources and pages that the panel [discovers](../panels/index.md#adding-pages-to-a-panel). Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
 
-Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request. [Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory. The panel runs on it without a change.
+Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request.
+
+[Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory between requests. The panel runs on it without a change. Since a worker lives through many requests, memory can build up before PHP clears it. Two settings of Octane limit this:
+
+- The `CollectGarbage` listener makes PHP clear that memory once the worker uses more megabytes than the `garbage` option allows, which is 50 by default. Octane's `config/octane.php` lists it under `OperationReleased` as a comment, so uncomment it to turn it on.
+- Octane restarts a worker after 500 requests. To change this number, use `php artisan octane:start --max-requests=250`.
 :::
 
 :rust[Browsers]:go[Browsers]:php[With the [right headers](deployment.md#using-a-cdn), browsers] keep the panel's scripts and fonts for a year. This applies to a file whose address changes with its content, through its name or an `id` at the end. For any other file, the browser asks each time whether it has changed.

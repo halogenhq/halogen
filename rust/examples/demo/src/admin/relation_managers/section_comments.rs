@@ -1,14 +1,16 @@
-use halogen::Icon;
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, MarkdownEditor, TextInput};
 use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
+use halogen::{Icon, ResourcePage};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
+use crate::admin::resources::CommentResource;
 use crate::models::{Category, Comment, Post};
 
 /// The readers' comments on a section's posts, on the section's Comments page, where the section's
 /// editor moderates the whole section at once. The comments belong to the posts, so the page
-/// creates none: a `#[has_many_through]` relation only reads, and its header stays empty.
+/// creates none: a `#[has_many_through]` relation only reads, and its header stays empty. A row leads to
+/// the comment's own page, where the rest of its thread is.
 #[halogen::relation_manager(
     relationship = Category::comments,
     title = "Comments",
@@ -46,6 +48,7 @@ impl halogen::RelationManagerHooks for SectionCommentsRelationManager {
             ))
             .filters([SelectFilter::new(Comment::status).enum_options()])
             .default_sort(Comment::created_at, SortDirection::Desc)
+            .record_url_with(|comment: &Comment| CommentResource::url(ResourcePage::View(&comment.id)).ok())
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

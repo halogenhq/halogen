@@ -26,6 +26,7 @@ use crate::schema::{
     ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
+use laravel::model::Ordered;
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
 /// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
@@ -69,6 +70,7 @@ struct TextEntrySpec {
     rules: Rules,
     loader: Option<Loader>,
     peek: Option<EntryPeek>,
+    currency: Option<RecordFn<Option<String>>>,
 }
 
 /// Reads the value of the record whose key the entry's state holds.
@@ -275,6 +277,34 @@ impl<M> TextEntry<M, Option<f64>, Aggregated> {
     }
 }
 
+impl<M, V> TextEntry<M, Option<V>, Aggregated> {
+    /// Shows the largest value of `column` over the records that `relation` relates to the
+    /// record, as in `TextEntry::max(Customer::orders, Order::placed_at)`, or the placeholder when none has a
+    /// value.
+    pub fn max<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Max(column.name()))
+    }
+
+    /// Shows the smallest value of `column` over the records that `relation` relates to the
+    /// record, as in `TextEntry::min(Customer::orders, Order::placed_at)`, or the placeholder when none has a
+    /// value.
+    pub fn min<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Min(column.name()))
+    }
+}
+
 impl<M, V, S> TextEntry<M, V, S> {
     fn of(entry: EntryBase, relation: Option<(TypeId, &'static str)>) -> Self {
         Self {
@@ -291,6 +321,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 rules: Rules::default(),
                 loader: None,
                 peek: None,
+                currency: None,
             },
             model: PhantomData,
         }
@@ -571,6 +602,22 @@ impl<M, V, S> TextEntry<M, V, S> {
             self.spec.entry.name(),
         );
         self.spec.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Shows the number as an amount of the currency that `currency` gives the record, an ISO 4217
+    /// code, as in `money_with(|order: &Order| order.currency.clone())`, in place of
+    /// [`money`](Self::money)'s, which shows for `None`. An amount without either, or of a code that
+    /// isn't three letters, shows as a plain number.
+    pub fn money_with<R: Into<Option<String>>>(mut self, currency: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default();
+        self.spec.currency = Some(RecordFn::new(move |record: &M| {
+            i18n::currency_of(currency(record).into())
+        }));
         self
     }
 
@@ -964,6 +1011,10 @@ impl EntrySpec for TextEntrySpec {
         };
         self.labels.relabel(&mut builtin.labels);
         builtin.into()
+    }
+
+    fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.currency.as_ref().and_then(|currency| currency.call(record))
     }
 
     fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {

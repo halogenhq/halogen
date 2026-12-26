@@ -97,7 +97,7 @@ it('shows the reorder points to those who keep the catalog', function (string $r
 it('lets an admin alone add the sale tag', function () {
     $product = tagged(ChosenTags::class);
     getJson('/admin/products/fields/tag_slugs/options')->assertOk()->assertJsonMissingPath('disabledOptions')->assertJsonFragment(['label' => 'On sale', 'value' => 'sale']);
-    patchJson("/admin/products/{$product->slug}", ['tag_slugs' => ['sale']])->assertRedirect();
+    patchJson("/admin/products/{$product->slug}", ['name' => $product->name, 'slug' => $product->slug, 'tag_slugs' => ['sale']])->assertRedirect();
     expect(slugs($product))->toBe(['sale']);
     ServesPanel::signIn(Role::Staff);
     getJson('/admin/products/fields/tag_slugs/options')->assertOk()->assertJsonPath('disabledOptions', ['sale']);

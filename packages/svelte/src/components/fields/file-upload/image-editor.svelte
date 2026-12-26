@@ -34,6 +34,7 @@
     import DialogContent from '@/components/patterns/dialog.svelte';
     import { Segment, Segmented } from '@/components/patterns/segmented';
     import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+    import { body } from '@/lib/body';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
 
@@ -65,7 +66,7 @@
     });
 </script>
 
-<Dialog bind:open={() => true, (open) => open || onDone(null)}>
+<Dialog bind:open={() => true, (open) => open || onDone(null)} container={body}>
     <DialogContent class="responsive-dialog sm:max-w-2xl">
         <DialogHeader class="pe-8">
             <DialogTitle>{t('forms.fields.file_upload.editor.title', { label: file.name })}</DialogTitle>

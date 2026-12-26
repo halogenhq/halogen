@@ -11,6 +11,7 @@ import type {
     SelectOption,
     Widget,
 } from './contract.gen';
+import { fieldUrl } from './field-url';
 import type { FieldProps } from './types';
 import { requestJson } from './writes';
 
@@ -57,9 +58,9 @@ export type FieldOptions = {
 };
 
 // `path` is the field's in the form's schema, as a select's searches name it: in a list's items, a path such as
-// `speakers.photo`, which every item shares.
-export function fieldOptions(optionsUrl: string, path: string): FieldOptions {
-    const url = `${optionsUrl}/fields/${encodeURIComponent(path)}/options`;
+// `speakers.photo`, which every item shares. `record` is the route key of the record that the form edits.
+export function fieldOptions(optionsUrl: string, path: string, record?: string): FieldOptions {
+    const url = fieldUrl(optionsUrl, path, 'options', record);
     return {
         search: (search) =>
             requestJson<SelectOption[]>({ method: 'get', url, params: search === '' ? undefined : { search } }),

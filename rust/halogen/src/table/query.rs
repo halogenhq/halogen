@@ -161,6 +161,10 @@ impl TableSpec {
         self.filters.extend(filters.iter().cloned());
     }
 
+    pub(crate) fn remove_trashed_filter(&mut self) {
+        self.filters.retain(|filter| !lists_trash(&**filter));
+    }
+
     fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)
@@ -401,9 +405,7 @@ impl TableSpec {
     ///
     /// [`TrashedFilter`]: super::TrashedFilter
     pub fn has_trashed_filter(&self) -> bool {
-        self.filters
-            .iter()
-            .any(|filter| matches!(filter.constraint(&"1".into()), Some(Constraint::Trashed(_))))
+        self.filters.iter().any(|filter| lists_trash(&**filter))
     }
 
     /// Whether the table has groups.
@@ -1120,4 +1122,8 @@ pub enum LazyStates {
     Deferred,
     /// Apart from the rows, by route key, which the page asked for.
     Loaded,
+}
+
+fn lists_trash(filter: &dyn FilterSpec) -> bool {
+    matches!(filter.constraint(&"1".into()), Some(Constraint::Trashed(_)))
 }

@@ -80,6 +80,16 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
+let place: string | undefined;
+
+// Svelte stops a page's components before it removes them, so a control that goes with the focus in it would run its
+// `blur` handler on values that no longer follow anything (`derived_inert`). The focus leaves while the page still runs.
+function leaveFocus({ component, url }: Page) {
+    const next = `${component} ${new URL(url, window.location.href).pathname}`;
+    if (place !== undefined && place !== next) (document.activeElement as HTMLElement | null)?.blur();
+    place = next;
+}
+
 void createInertiaApp({
     ...appOptions,
     resolve: async (name, page) => {
@@ -119,6 +129,7 @@ void createInertiaApp({
             // The page's words, in the locale that the visit brings.
             catalogUrl ? loadCatalog(catalogUrl) : null,
         ]);
+        if (page) leaveFocus(page);
         return module;
     },
     setup: ({ el, App, props }) => {

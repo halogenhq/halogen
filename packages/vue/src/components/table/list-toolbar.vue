@@ -12,6 +12,8 @@ const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-s
 </script>
 
 <script setup lang="ts">
+import { PauseIcon } from '@lucide/vue';
+import { Button } from '@/components/patterns/button';
 import {
     userStorageKey,
     type BulkActionNames,
@@ -24,13 +26,15 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { promotedFilters } from '@halogenhq/core/filters';
+import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
 import {
     LIST_PROPS,
     LIST_SEARCH,
     RECORD_PROPS,
     searchDebounce,
     searchPlaceholder,
+    headingsSort,
+    showsCards,
     type Selection,
 } from '@halogenhq/core/table';
 import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue';
@@ -171,14 +175,30 @@ const managesColumns = computed(
 );
 const hasLayouts = computed(() => !embedded && !!(resource.table.board ?? resource.table.calendar));
 const displaysMore = computed(
-    () =>
-        (!inCalendar.value && shownColumns.some((column) => column.sortable)) ||
-        (!query.layout && !!resource.table.groups?.length) ||
-        managesColumns.value ||
-        (narrow && on.hasViewsMenu),
+    () => (!query.layout && !!resource.table.groups?.length) || managesColumns.value || (narrow && on.hasViewsMenu),
 );
+const sorts = computed(() => !inCalendar.value && shownColumns.some((column) => column.sortable));
+const promoted = computed(() => promotedFilters(resource.table));
+const inlineFrom = computed(() => filtersInlineFrom(resource.table, beside));
+const columnSearches = computed(() => shownColumns.filter((column) => column.searchableIndividually));
+const controls = computed(
+    () =>
+        resource.table.searchable ||
+        (!!live.value && !live.value.auto && !!panel.value.broadcasting) ||
+        (!!polling.value && !!resource.table.pollingToggle) ||
+        !!on.reorder ||
+        on.hasViewsMenu ||
+        !!panel.value.renderHooks?.some(
+            (item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd',
+        ) ||
+        // Behind their button at every width, or with a filter or a chip on the row.
+        (!!filters && (!beside || promoted.value.length > 0 || on.hasChips)),
+);
+// Where the headings give each order, a Display with nothing but the sort takes no row of its own.
 const display = computed((): DisplayProps | undefined =>
-    hasLayouts.value || displaysMore.value
+    hasLayouts.value ||
+    displaysMore.value ||
+    (sorts.value && (controls.value || showsCards(resource, narrow) || !headingsSort(resource.table, shownColumns)))
         ? {
               table: resource.table,
               columns: shownColumns,
@@ -195,22 +215,7 @@ const display = computed((): DisplayProps | undefined =>
           }
         : undefined,
 );
-const promoted = computed(() => promotedFilters(resource.table));
-const columnSearches = computed(() => shownColumns.filter((column) => column.searchableIndividually));
-const hasControls = computed(
-    () =>
-        resource.table.searchable ||
-        !!live.value ||
-        (!!polling.value && !!resource.table.pollingToggle) ||
-        !!on.reorder ||
-        !!display.value ||
-        on.hasViewsMenu ||
-        !!panel.value.renderHooks?.some(
-            (item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd',
-        ) ||
-        // Behind their button at every width, or with a filter or a chip on the row.
-        (!!filters && (!beside || promoted.value.length > 0 || on.hasChips)),
-);
+const hasControls = computed(() => controls.value || !!display.value);
 // Where the row has something to show: an embedded table's actions stand above a narrow one, and filters laid out beside
 // the list leave their button on a narrow one alone.
 const until = () => (hasControls.value || slots.actions || !filters ? undefined : (beside ?? undefined));
@@ -221,14 +226,16 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
 </script>
 
 <template>
-    <div v-if="$slots.actions" class="@xl/list:hidden"><slot name="actions" /></div>
+    <div v-if="embedded?.actionsAbove && $slots.actions" class="@xl/list:hidden"><slot name="actions" /></div>
     <div
         ref="toolbar"
         :class="
             cn(
                 'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
                 // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-                !hasControls && !filters && ($slots.actions ? 'hidden @xl/list:grid' : 'hidden'),
+                !hasControls &&
+                    !filters &&
+                    (!$slots.actions ? 'hidden' : embedded?.actionsAbove && 'hidden @xl/list:grid'),
                 until() && HIDDEN_FROM[until()!],
             )
         "
@@ -251,7 +258,7 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                     <template #fallback><Skeleton aria-hidden="true" class="h-8 w-24" /></template>
                 </PartSuspense>
             </div>
-            <div v-if="filters" :class="cn('flex flex-none', beside && HIDDEN_FROM[beside])">
+            <div v-if="filters" :class="cn('flex flex-none', inlineFrom && HIDDEN_FROM[inlineFrom])">
                 <FiltersTrigger v-bind="filters" :sheet="narrow" />
             </div>
             <!-- On every page, since a selection made on another page outlives this one's rows. -->
@@ -271,8 +278,20 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                     @deselected="emit('deselected')"
                 />
             </PartSuspense>
-            <!-- Grows from what it shows, so that its toolbar measures the row's room rather than its own width. -->
-            <div v-if="$slots.actions" class="hidden min-w-0 flex-auto @xl/list:block"><slot name="actions" /></div>
+            <!-- On a wide row it grows from what it shows, so that its toolbar measures the row's room rather than its own width. On a narrow one it gives up its room before the search does. -->
+            <div
+                v-if="$slots.actions"
+                :class="
+                    cn(
+                        'min-w-0 @xl/list:block @xl/list:flex-auto',
+                        embedded?.actionsAbove
+                            ? 'hidden'
+                            : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                    )
+                "
+            >
+                <slot name="actions" />
+            </div>
         </div>
         <div
             v-if="hasChips"
@@ -303,6 +322,11 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                     :storage-key="userStorageKey('polling', { auth, panel }, base)"
                     :held="scrolledOn"
                 />
+                <template v-if="resource.table.pollingToggle" #fallback>
+                    <Button variant="outline" size="icon" aria-hidden="true" disabled>
+                        <PauseIcon aria-hidden="true" />
+                    </Button>
+                </template>
             </PartSuspense>
             <ReorderToggle v-if="reorder" v-bind="reorder" @toggle="(next) => emit('reorder', next)" />
             <slot v-if="!narrow && hasViewsMenu" name="viewsMenu" />
@@ -322,7 +346,7 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                 v-if="display"
                 :display="display"
                 :sheet="narrow"
-                :class="cn(!displaysMore && '@2xl/list:hidden')"
+                :class="cn(!displaysMore && !sorts && '@2xl/list:hidden')"
             >
                 <template v-if="narrow && hasViewsMenu" #viewsMenu><slot name="viewsMenu" /></template>
             </DisplayPopover>

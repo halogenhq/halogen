@@ -29,6 +29,7 @@ use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess as OpenedToAi;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
@@ -389,6 +390,11 @@ final class Declarations
                         ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.']),
                     Radio::boolean($post->sponsored)->inline(),
                 ]),
+                Form::make([
+                    Radio::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->default('draft')
+                        ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.'])
+                        ->cards()->icons(['draft' => Icon::Pencil, 'published' => Icon::Globe])->columns(2),
+                ]),
             ],
             'checkbox-list' => [
                 Form::make([
@@ -400,6 +406,10 @@ final class Declarations
                         'Email' => ['newsletter' => 'Newsletter', 'digest' => 'Weekly digest'],
                         'Paper' => ['print' => 'Print'],
                     ])->disabledOptions('print'),
+                ]),
+                Form::make([
+                    CheckboxList::make($post->channels)->options(['web' => 'Website', 'newsletter' => 'Newsletter'])
+                        ->descriptions(['newsletter' => 'Every Friday.'])->cards()->icons(['newsletter' => Icon::Mail]),
                 ]),
             ],
             'toggle-buttons' => [
@@ -673,6 +683,7 @@ final class Declarations
                     TextColumn::relationship($post->author->name)->avatar()->sortable()->searchable(),
                     TextColumn::count($post->author)->label('Authors'),
                     TextColumn::sum($post->author->id)->label('Author ids'),
+                    TextColumn::max($post->comments->created_at)->label('Last comment')->date(),
                 ]),
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title)->toggleable()->width('40%'),
@@ -823,6 +834,11 @@ final class Declarations
                 ProgressColumn::make($post->position)->label('Checklist')->max($post->reading_time)->sortable(),
                 ProgressColumn::make($post->reading_time)->maxValue(20)->color(Color::Info)->placeholder('Not measured'),
                 ProgressColumn::make($post->fee)->maxValue(2000)->lowerIsBetter(),
+            ])],
+            'record-currency' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::make($post->fee)->moneyUsing(fn (): string => 'JPY'),
+                TextColumn::make($post->reading_time)->label('Deposit')->money('EUR')->moneyUsing(fn (): null => null),
             ])],
             'sparkline-column' => [self::columns(fn (Columns $post): array => [
                 TextColumn::make($post->title),
@@ -992,6 +1008,35 @@ final class Declarations
             public function hasRecordNavigation(): bool
             {
                 return false;
+            }
+        };
+    }
+
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function open(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+
+            public function ai(Columns $columns): OpenedToAi
+            {
+                return OpenedToAi::read();
             }
         };
     }

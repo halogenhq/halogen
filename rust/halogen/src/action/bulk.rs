@@ -1003,10 +1003,13 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         Ok(names)
     }
 
-    /// Whether a bulk action of the toolbar runs on the records as the list showed them (see
-    /// [`ActionDefinition::requires_version`]), so that the list carries each row's version.
-    pub fn requires_version(&self) -> bool {
-        self.actions().any(BulkRecordAction::requires_version)
+    /// The names of the toolbar's bulk actions that run on the records as the list showed them (see
+    /// [`ActionDefinition::requires_version`]), so that the list carries the version of each row that allows one.
+    pub fn versioned(&self) -> Vec<String> {
+        self.actions()
+            .filter(|action| action.requires_version())
+            .map(|action| action.name().to_owned())
+            .collect()
     }
 
     /// What each action of the toolbar that runs on no record is for `user`, by name: those that the

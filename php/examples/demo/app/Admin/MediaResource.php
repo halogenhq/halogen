@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Models\MediaFile;
 use App\Stores\MediaStore;
+use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Attributes\Slug;
@@ -65,6 +66,11 @@ final class MediaResource extends Resource
     public function hasViewPage(): bool
     {
         return false;
+    }
+
+    public function ai(Columns $image): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $image): Form

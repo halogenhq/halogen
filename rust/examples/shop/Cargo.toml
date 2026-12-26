@@ -30,8 +30,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The feature tests validate every page, flash and JSON response against Halogen's contract.
-halogen = { path = "../../halogen", features = ["contract-checks"] }
 # `halogen::testing::plugin_app`, which the plugin crates' test samples run on, keeps its records in
 # SQLite in memory.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
@@ -48,4 +46,10 @@ harness = false
 [[test]]
 name = "samples"
 path = "tests/samples.rs"
+harness = false
+
+# The cases of a panel's own home, `conformance/http/home`, on the same harness.
+[[test]]
+name = "home"
+path = "tests/home.rs"
 harness = false

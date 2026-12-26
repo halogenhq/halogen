@@ -121,6 +121,13 @@ type ActivityQuery struct {
 	// WithoutRecord is whether the query keeps the entries that concern no
 	// resource and no page, such as a login's.
 	WithoutRecord bool
+	// Tenant is the key of the tenant whose entries the query keeps, as text,
+	// with those that no tenant wrote and those of SharedResources, or "" for
+	// any tenant's.
+	Tenant string
+	// SharedResources are the slugs of the resources whose records more than
+	// one tenant may reach: the query keeps their entries whatever Tenant is.
+	SharedResources []string
 	// Actors are the keys of the users whose entries the query keeps, any
 	// user's when empty.
 	Actors []string

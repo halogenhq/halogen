@@ -18,6 +18,7 @@ use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Mail\Mailable;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Testing\Fakes\NotificationFake;
 use Illuminate\Support\Timebox;
 use Illuminate\Support\Uri;
 use Illuminate\Testing\TestResponse;
@@ -100,6 +102,14 @@ describe('a password reset', function () {
         // The broker sends one a minute.
         Notification::assertCount(1);
         Notification::assertSentTo($ada, ResetPasswordLink::class);
+    });
+
+    it("sends through the application's own dispatcher", function () {
+        app()->instance(Dispatcher::class, $own = new NotificationFake);
+        $ada = Patron::join();
+        visits('forgot-password', ['email' => 'ada@example.com'])->assertRedirect();
+
+        $own->assertSentTo($ada, ResetPasswordLink::class);
     });
 
     it('says nothing of a mail that fails', function () {
@@ -375,7 +385,7 @@ describe('a new password', function () {
     it('is tried five times a minute, with the form\'s current password', function () {
         actingAs(Patron::join());
         $input = ['password' => 'a-new-password', 'password_confirmation' => 'a-new-password'];
-        patchJson('/lounge/profile', ['email' => 'new@example.com', 'current_password' => 'wrong']);
+        patchJson('/lounge/profile', ['name' => 'Ada', 'email' => 'new@example.com', 'current_password' => 'wrong']);
         foreach (range(2, 5) as $ignored) {
             putJson('/lounge/password', [...$input, 'current_password' => 'wrong'])->assertUnprocessable();
         }
@@ -388,6 +398,9 @@ describe('a password confirmation', function () {
         Event::fake([PasswordConfirmed::class, PasswordConfirmationFailed::class]);
         $ada = Patron::join();
         actingAs($ada);
+        $list = get('/lounge/patrons')->assertOk();
+        expect($list->inertiaProps('resource.table.recordActions.0.requiresPasswordConfirmation'))->toBeTrue()
+            ->and($list->inertiaProps('panel.passwordConfirmationUrl'))->toBe('http://localhost/lounge/confirm-password');
 
         postJson("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(423)->assertJsonPath('message', 'Confirm your password to continue');
         from('http://localhost/lounge/patrons?search=ada')->post("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(303)->assertRedirect('/lounge/confirm-password');

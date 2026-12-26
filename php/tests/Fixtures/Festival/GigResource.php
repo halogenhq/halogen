@@ -22,7 +22,7 @@ use Halogen\Table\TextColumn;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Gig> */
-final class GigResource extends Resource
+class GigResource extends Resource
 {
     protected string $model = Gig::class;
 

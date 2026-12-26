@@ -324,27 +324,67 @@ export function floatingAnchor(editor: Editor, nodes: string[]): Element | null 
     return element instanceof Element ? (element.querySelector('tbody') ?? element) : null;
 }
 
+const GAP = 8;
+// Under a table's toolbar: Tiptap adds the gap over it after the checks of its room.
+const ROOM = 2 * GAP;
+
 // Where a floating toolbar goes: over its text, or under it where the space above, down from the window's top, is the main
-// toolbar's. A table's goes under it, where `editor-content` keeps its room, so that it covers no line of the text.
-// One that ends below the window has it beside it, or over it where it is too wide.
-export function floatingOptions(field: () => HTMLElement | null | undefined, node: string) {
+// toolbar's. A table's goes under it, where `editor-content` keeps its room, so that it covers no line of the text, or
+// beside it, and else at the window's end over its rows (`overRows`).
+export function floatingOptions(editor: Editor, field: () => HTMLElement | null | undefined, node: string) {
     const isTable = node === 'table';
+    const edges = () => {
+        const box = field();
+        const toolbar = box?.querySelector('[data-editor-toolbar]');
+        const bar = box?.closest('form')?.querySelector('[data-sticky-action-bar]');
+        return {
+            boundary: [],
+            padding: {
+                top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0),
+                bottom:
+                    Math.max(0, bar ? window.innerHeight - bar.getBoundingClientRect().top : 0) + (isTable ? ROOM : 0),
+            },
+        };
+    };
+    if (!isTable) return { placement: 'top-start' as const, offset: GAP, flip: edges };
     return {
-        placement: isTable ? ('bottom-start' as const) : ('top-start' as const),
-        offset: 8,
-        flip: () => {
-            const box = field();
-            const toolbar = box?.querySelector('[data-editor-toolbar]');
-            const bar = box?.closest('form')?.querySelector('[data-sticky-action-bar]');
-            return {
-                boundary: [],
-                fallbackPlacements: isTable ? ['right-start' as const, 'top-start' as const] : undefined,
-                padding: {
-                    top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0),
-                    bottom: Math.max(0, bar ? window.innerHeight - bar.getBoundingClientRect().top : 0),
-                },
-            };
-        },
+        placement: 'bottom-start' as const,
+        offset: GAP,
+        // Beside a table that goes on past the window, `shift` keeps the toolbar in view.
+        flip: () => ({
+            ...edges(),
+            crossAxis: false,
+            fallbackPlacements: ['right-start' as const],
+            fallbackStrategy: 'initialPlacement' as const,
+        }),
+        shift: () => ({ ...edges(), crossAxis: true, limiter: { fn: overRows(editor) } }),
+    };
+}
+
+type Placed = {
+    x: number;
+    y: number;
+    placement: string;
+    rects: { reference: { y: number; height: number }; floating: { height: number } };
+    elements: { reference: { getBoundingClientRect: () => { top: number } } };
+};
+
+// A table's toolbar moves with the window along the table's rows alone, and goes over the row that holds the cursor, or
+// under it where that is the first, rather than on it.
+function overRows(editor: Editor) {
+    return ({ x, y, placement, rects, elements }: Placed) => {
+        const { y: top, height } = rects.reference;
+        const size = rects.floating.height;
+        const isUnder = placement === 'bottom-start';
+        const gap = isUnder ? GAP : 0;
+        const along = Math.max(top - gap, Math.min(y, top + height - (isUnder ? 0 : size)));
+        const { node } = editor.view.domAtPos(editor.state.selection.head);
+        const row = (node instanceof Element ? node : node.parentElement)?.closest('tr')?.getBoundingClientRect();
+        if (!isUnder || !row) return { x, y: along };
+        const rowTop = row.top + top - elements.reference.getBoundingClientRect().top;
+        if (along + gap >= rowTop + row.height || along + gap + size <= rowTop) return { x, y: along };
+        const over = rowTop - GAP - size;
+        return { x, y: over >= top ? over - gap : rowTop + row.height };
     };
 }
 

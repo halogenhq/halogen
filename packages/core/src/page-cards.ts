@@ -5,6 +5,8 @@ import type {
     DateTimePicker,
     Form,
     Operation,
+    Resource,
+    ResourcesViewProps,
     ResponsiveColumnSpan,
     ResponsiveCount,
     Width,
@@ -58,6 +60,22 @@ export function formPageWidth(form: Form, operation: Operation, beside: unknown[
     return cardsWidth(form.components, operation) ? '3xl' : undefined;
 }
 
+// A View page's. The infolist stands in the form's place, so its facts keep the width of the page that edits them, and so
+// do the activity and the AI access under them.
+export function viewPageWidth({
+    resource: { form, infolist },
+    relationManagers,
+    headerWidgets,
+    footerWidgets,
+    subNavigation,
+}: Pick<ResourcesViewProps, 'relationManagers' | 'headerWidgets' | 'footerWidgets' | 'subNavigation'> & {
+    resource: Pick<Resource, 'form' | 'infolist'>;
+}): Width | undefined {
+    if (infolist && !cardsWidth(infolist.components, 'view')) return undefined;
+    const shown = infolist ? { ...form, components: infolist.components } : form;
+    return formPageWidth(shown, 'view', [relationManagers, headerWidgets, footerWidgets, subNavigation]);
+}
+
 // Cards beside each other, or a section's title beside its fields, share the page's width.
 function holdsAside(components: Component[], operation: Operation): boolean {
     return shownComponents(components, operation).some((component) => {
@@ -103,7 +121,15 @@ function isWide(component: Component, operation: Operation): boolean {
     return WIDE.has(component.component);
 }
 
-const WIDE = new Set(['Repeater', 'Builder', 'RichEditor', 'MarkdownEditor', 'CodeEditor']);
+const WIDE = new Set([
+    'Repeater',
+    'Builder',
+    'RichEditor',
+    'MarkdownEditor',
+    'CodeEditor',
+    'RepeatableEntry',
+    'CodeEntry',
+]);
 
 // The growing column beside a side column that keeps its width, when the two are all that the page shows.
 export function mainColumn(components: Component[], operation: Operation): Component | undefined {

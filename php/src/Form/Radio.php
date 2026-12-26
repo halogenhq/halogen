@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class Radio extends Field
 {
-    use TakesColumns, TakesOptions;
+    use TakesCards, TakesColumns, TakesOptions;
 
     /** @var array<string> */
     private array $descriptions = [];
@@ -76,10 +76,12 @@ final class Radio extends Field
         return new Schema(
             $this->base(),
             boolean: $this->isBoolean ?: Absent::Property,
+            cards: $this->isCards ?: Absent::Property,
             columns: $this->columns,
             descriptions: self::mapOf($this->descriptions),
             disabledOptions: $this->shownDisabled(),
             gridDirection: $this->gridDirection,
+            icons: self::mapOf($this->cardIcons()),
             inline: $this->isInline ?: Absent::Property,
             nullable: $this->isNullable ?: Absent::Property,
             options: $this->shownOptions(),
@@ -88,6 +90,6 @@ final class Radio extends Field
 
     public function problems(): array
     {
-        return $this->optionProblems(['descriptions' => $this->descriptions]);
+        return [...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...$this->cardProblems()];
     }
 }

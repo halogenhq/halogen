@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"encoding/json/v2"
 	"fmt"
 	"reflect"
 
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/discussions"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -131,7 +131,7 @@ func (r *resource) existingKeys(ctx context.Context, keys []string) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	parsed := parsedKeys(field, keys)
+	parsed := bind.ParsedKeys(keys, field)
 	if len(parsed) == 0 {
 		return nil, nil
 	}
@@ -395,21 +395,6 @@ func keyFieldType(of reflect.Type) (reflect.Type, error) {
 	field, err := model.KeyField(of)
 
 	return field.Type, err
-}
-
-func parsedKeys(t reflect.Type, keys []string) []any {
-	var parsed []any
-	for _, key := range keys {
-		value := reflect.New(t)
-		if t.Kind() == reflect.String {
-			value.Elem().SetString(key)
-		} else if json.Unmarshal([]byte(key), value.Interface()) != nil {
-			continue
-		}
-		parsed = append(parsed, value.Elem().Interface())
-	}
-
-	return parsed
 }
 
 // Discussions gives the page a discussion, which the panel's Discussions

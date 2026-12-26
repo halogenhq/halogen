@@ -19,6 +19,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
+use Halogen\Health\HealthSummary;
 
 /**
  * The editor-in-chief's morning.
@@ -61,5 +62,11 @@ final class AdminDashboard extends Dashboard
             PendingComments::make()->poll(30)->placeholderHeight(320),
             NextMeetup::class,
         ];
+    }
+
+    /** The morning's figures are the magazine's, and Health counts its problems in the sidebar. */
+    public function withoutPanelWidgets(): array
+    {
+        return [HealthSummary::class];
     }
 }

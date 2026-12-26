@@ -31,7 +31,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 
 - **Paths are checked.** `record_title_attribute = Post::title`, `soft_deletes = Comment::deleted_at`, `parent_relationship = AgendaItem::meetup` and `navigation_parent_item = PostResource` are read through their types.
 - **`simple`** creates and edits in a modal of the list, without pages of their own.
-- **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster`, `configuration` and `soft_deletes`.
+- **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster` and `configuration`. With `soft_deletes`, the trash is the nested list's: a manager over the resource leaves out its trash filter.
 - **`soft_deletes`** takes an `Option<Timestamp>` column, and asks the policy for `restore` and `force_delete`.
 - **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query`, `configured_table`, `index_header_actions` and the headings then take the configuration last, and another registration than the default may leave out the import and the export.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.
@@ -124,7 +124,7 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 - A nested operation asks the parent's `view` first.
 - A relation manager, an option form and a has-many repeater ask the related resource's policy and use its write path.
 - A queued job asks again, for the panel, the tenant and each record.
-- `fn ai` and `fn api` open the resource beyond the panel's pages: reads to AI and nothing to the HTTP API until the resource says more (D49). Neither widens what the policy allows.
+- `fn ai` and `fn api` open the resource beyond the panel's pages, to the assistant and MCP clients and to the HTTP API: nothing until the resource says so (D49). The host opens many at once, a plugin's among them, with `open_to_ai` of its `resources_with`. Neither widens what the policy allows.
 
 ## Queued work
 

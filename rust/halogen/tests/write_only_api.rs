@@ -1,6 +1,6 @@
 //! A store whose records can't be read back, through the panel's HTTP API: a script that only writes gets the `201` of
 //! the record that it created, and not the failure of a read that it didn't ask for. An action's refusal keeps its
-//! `409`, which isn't the `412` of a record that changed.
+//! `409`, which isn't the `412` of a record that changed, and an action of no record refuses a call that selects some.
 
 use std::sync::Mutex;
 
@@ -159,4 +159,18 @@ async fn an_action_that_refuses_to_run_answers_its_409(app: Application) {
         .await
         .assert_status(409)
         .assert_json_path("detail", "The archive is being printed.");
+}
+
+#[laravel::test(app = create)]
+async fn an_action_of_no_record_refuses_a_call_that_selects_some(app: Application) {
+    let api = app.halogen().api(&EDITOR).scopes([Scope::Actions]);
+    for selection in [
+        json!({ "keys": ["leak"] }),
+        json!({ "keys": ["leak", "tip"] }),
+        json!({ "all": true }),
+    ] {
+        api.action::<Publish>(json!({ "selection": selection }))
+            .await
+            .assert_problem(422, "/selection");
+    }
 }

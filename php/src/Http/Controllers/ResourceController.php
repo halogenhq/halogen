@@ -91,7 +91,6 @@ use Inertia\OnceProp;
 use Inertia\OptionalProp;
 use Inertia\Response as InertiaResponse;
 use Inertia\Support\Header;
-use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
@@ -233,7 +232,7 @@ final readonly class ResourceController
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...$this->heading(Page::Create),
             'formActions' => $this->formActions(null),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null, Operation::Create),
         ]);
     }
 
@@ -294,14 +293,13 @@ final readonly class ResourceController
 
     public function update(Request $request, RecordSave $save): Response
     {
-        $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $found, $request->all(), write: $edit?->write);
+            $saved = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: RecordForm::isWhole($request));
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 
-            return $this->back($this->url('edit', $found));
+            return $this->back($this->url('edit', $save->record));
         }
         $isAutosave = $request->query->getBoolean('_autosave');
         // The bar of the form tells of an automatic save.
@@ -332,7 +330,7 @@ final readonly class ResourceController
 
         $fields = $this->form->fields($this->resource, null);
 
-        return new RecordModal(...$this->files->ofForm($this->resource, null, $fields, []), optionLabels: $this->form->optionLabels($fields, null));
+        return new RecordModal(...$this->files->ofForm($this->resource, null, $fields, []), optionLabels: $this->form->optionLabels($fields, null, Operation::Create));
     }
 
     private function editModal(string $key): RecordModal
@@ -347,7 +345,7 @@ final readonly class ResourceController
 
         return new RecordModal(
             ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
-            optionLabels: $this->form->optionLabels($fields, $record),
+            optionLabels: $this->form->optionLabels($fields, $record, Operation::Edit),
             lockedForm: $shown->isLocked ? $this->resource->resolveForm()->toSchema($shown) : Absent::Property,
             record: $values,
         );
@@ -421,7 +419,7 @@ final readonly class ResourceController
 
         return [
             'resource' => fn (): OnceProp => $this->resource($record, $this->tables->of($this->resource), $page),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record, $page === Page::View ? Operation::View : Operation::Edit),
             ...$this->pageProps($request, $record, $page, $isShown ? $this->shown($record, $fields, $page) : []),
         ];
     }

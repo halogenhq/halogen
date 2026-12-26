@@ -196,7 +196,7 @@
                 "ip": "2001:db8:0:2::1",
                 "json": { "password": "password" }
             },
-            "response": { "status": 302, "redirect": "/admin" }
+            "response": { "status": 201 }
         },
         {
             "request": {

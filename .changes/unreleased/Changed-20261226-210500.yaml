@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A search result, a cell''s link to its related record, the owner''s link on the media page and the record''s link on the assistant''s card open the page that the record''s own list opens for the user: the Edit page, or the View page for a record that they may only view.'
+time: 2026-12-26T21:05:00.000000+07:00

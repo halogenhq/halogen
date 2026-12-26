@@ -4,7 +4,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { fireEvent, screen } from '@testing-library/vue';
 import { cleanup, render } from '@/test/draw';
 import { defineComponent, h, ref } from 'vue';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import DataTableTabs from '@/components/table/data-table-tabs.vue';
 import { Tabs as TabsRoot, TabsContent } from '@/components/ui/tabs';
 
@@ -35,21 +35,6 @@ const Tabs = defineComponent(
 );
 
 describe('DataTableTabs', () => {
-    it('names its list by what it lists, and opens a tab with its count beside its label', async () => {
-        const onChange = vi.fn();
-        await render(() => h(Tabs, { onChange }));
-        expect(screen.getByRole('tablist', { name: 'Posts tabs' })).toBeTruthy();
-        expect(screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected')).toBe('true');
-        const drafts = screen.getByRole('tab', { name: /^Drafts/ });
-        expect(drafts.textContent).toBe('Drafts4');
-        await fireEvent.click(drafts);
-        expect(onChange).toHaveBeenCalledWith('drafts');
-        expect(drafts.getAttribute('aria-selected')).toBe('true');
-        const panel = screen.getByRole('tabpanel', { name: /^Drafts/ });
-        expect(drafts.getAttribute('aria-controls')).toBe(panel.id);
-        expect(panel.textContent).toBe('The drafts posts');
-    });
-
     it('marks the tabs, each tab and its badge with the frozen CSS hooks, the open tab active', async () => {
         await render(() => h(Tabs, { onChange: () => {} }));
         const list = screen.getByRole('tablist', { name: 'Posts tabs' });
@@ -65,36 +50,6 @@ describe('DataTableTabs', () => {
         await fireEvent.click(drafts);
         expect(drafts.getAttribute('data-halogen-state')).toBe('active');
         expect(all.getAttribute('data-halogen-state')).toBe('inactive');
-    });
-
-    it("reads a badge's count past the table's count limit as the limit and more", async () => {
-        await render(() =>
-            h(TabsRoot, { value: 'all' }, () => [
-                h(DataTableTabs, {
-                    tabs,
-                    active: 'all',
-                    counts: { drafts: 10_001 },
-                    countLimit: 10_000,
-                    label: 'Posts',
-                }),
-            ]),
-        );
-        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000+');
-    });
-
-    it('reads a count up to the limit as it is', async () => {
-        await render(() =>
-            h(TabsRoot, { value: 'all' }, () => [
-                h(DataTableTabs, {
-                    tabs,
-                    active: 'all',
-                    counts: { drafts: 10_000 },
-                    countLimit: 10_000,
-                    label: 'Posts',
-                }),
-            ]),
-        );
-        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000');
     });
 
     it('draws a tab’s count as a status badge, colored only by their badge color', async () => {

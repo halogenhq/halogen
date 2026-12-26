@@ -1,19 +1,12 @@
-<script module lang="ts">
-    import { lazyPart } from '@/lib/lazy';
-
-    const AddFilterMenu = lazyPart(() => import('@/components/filters/add-filter-menu.svelte'), 'AddFilterMenu');
-</script>
-
 <script lang="ts">
     import { sameJson, type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
     import { changedFilters, filtersFormParts, shownFilters, type FilterLabels } from '@halogenhq/core/filters';
     import { gridColumns } from '@halogenhq/core/grid';
     import { onDestroy, untrack } from 'svelte';
     import { GridLayout } from '@/components/fields/grid';
+    import AddFilterMenu from '@/components/filters/add-filter-menu.svelte';
     import { Button } from '@/components/patterns/button';
     import StatusBadge from '@/components/patterns/status-badge.svelte';
-    import Suspense from '@/components/suspense.svelte';
-    import { Skeleton } from '@/components/ui/skeleton';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import FilterControl from './filter-control.svelte';
@@ -136,16 +129,11 @@
             )}
         >
             {#if addable.length > 0}
-                <Suspense>
-                    <AddFilterMenu filters={addable} onAdd={(name: string) => (added = [...added, name])}>
-                        {#snippet trigger({ props, children })}
-                            <Button type="button" variant="outline" {...props}>{@render children()}</Button>
-                        {/snippet}
-                    </AddFilterMenu>
-                    {#snippet fallback()}
-                        <Skeleton class="h-8 w-28" aria-hidden="true" />
+                <AddFilterMenu filters={addable} onAdd={(name: string) => (added = [...added, name])}>
+                    {#snippet trigger({ props, children })}
+                        <Button type="button" variant="outline" {...props}>{@render children()}</Button>
                     {/snippet}
-                </Suspense>
+                </AddFilterMenu>
             {/if}
             {#if deferred}
                 <Button class="ms-auto" type="submit">

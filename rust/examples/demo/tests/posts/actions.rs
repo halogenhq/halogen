@@ -72,6 +72,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
                     label: None,
                     old: json!(false),
                     new: json!(true),
+                    ..FieldChange::default()
                 })
     });
     Ok(())
@@ -368,6 +369,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
                     label: None,
                     old: json!(editor.id),
                     new: json!(author.id),
+                    ..FieldChange::default()
                 })
     });
     Ok(())

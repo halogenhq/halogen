@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\Assistant\Script;
 use App\Admin\Assistant\ScriptOutputs;
 use App\Enums\CommentStatus;
 use App\Enums\Role;
@@ -128,4 +129,20 @@ it('takes an earlier output\'s keys and versions into a call', function () {
     expect($outputs->input(['keys' => '{0/records/*/key}', 'versions' => ['$each' => '{0/records}', 'key' => 'key', 'value' => 'version'], 'filters' => ['stage' => ['ready']]]))
         ->toBe(['keys' => ['7', '9'], 'versions' => ['7' => 1, '9' => 4], 'filters' => ['stage' => ['ready']]])
         ->and($outputs->filled('{0/count} of {0/records/1/key}, {3/none}'))->toBe('2 of 9, {3/none}');
+});
+
+it('suggests its questions in the language of whoever asks', function () {
+    $editor = persona(Role::Editor);
+    /** @return list<string> */
+    $suggested = function (string $locale) use ($editor): array {
+        actingAs($editor->forceFill(['locale' => $locale]));
+
+        /** @var list<string> */
+        return get('/admin/forge/posts')->assertOk()->inertiaProps('panel.assistant.suggestions');
+    };
+
+    $questions = $suggested('en');
+    expect($questions)->toBe(array_slice(Script::read()->suggestions(Role::Editor), 0, 4))
+        ->and($suggested('vi'))->toBe(array_map(fn (string $question): string => __($question, locale: 'vi'), $questions))
+        ->and(array_intersect($suggested('vi'), $questions))->toBe([]);
 });

@@ -162,6 +162,10 @@ final class SecondFactors
         $factor = $this->of($user)[$id] ?? abort(404);
         abort_unless($this->sendCode($request, $user, $factor), 404);
         $this->session->prepare($request, $user, $id, true);
+    }
+
+    public static function tellSent(): void
+    {
         Notification::make(Catalog::current()->message('auth.multi_factor.challenge.code_sent'))->status(Status::Success)->send();
     }
 

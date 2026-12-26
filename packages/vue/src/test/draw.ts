@@ -7,9 +7,9 @@ import { render as mount } from '@/test/render';
 let mounted: (() => void)[] = [];
 
 // Mounts what `node` gives, which `rerender` replaces.
-export function draw(node: () => VNodeChild) {
+export function draw(node: () => VNodeChild, target?: HTMLElement) {
     const drawn = shallowRef(node);
-    const { container, unmount } = mount(() => () => drawn.value());
+    const { container, unmount } = mount(() => () => drawn.value(), target);
     mounted.push(unmount);
     const rerender = (next: () => VNodeChild) => {
         drawn.value = next;
@@ -19,8 +19,8 @@ export function draw(node: () => VNodeChild) {
 }
 
 // Waits for what the mount changes too, such as a phone's layout.
-export async function render(node: () => VNodeChild) {
-    const drawn = draw(node);
+export async function render(node: () => VNodeChild, target?: HTMLElement) {
+    const drawn = draw(node, target);
     await nextTick();
     return drawn;
 }
@@ -44,8 +44,11 @@ const initial = { component: page.component, url: page.url, props: page.props };
 export function showPage(url: string, { panel, ...props }: Record<string, unknown> = {}) {
     const shared = initial.props as unknown as { panel: object };
     page.url = url;
-    page.props = { ...shared, ...props, panel: { ...shared.panel, ...(panel as object) } } as unknown as PageProps &
-        typeof page.props;
+    page.props = {
+        ...shared,
+        ...props,
+        panel: { ...shared.panel, ...(panel as object) },
+    } as unknown as PageProps & typeof page.props;
 }
 
 afterEach(() => void Object.assign(page, initial));

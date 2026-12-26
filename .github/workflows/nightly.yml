@@ -336,7 +336,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, go]
+        language: [rust, go, php]
         # A release branch may hold the fix of what stops the released version.
         halogen: ${{ fromJSON(startsWith(github.ref, 'refs/heads/release/') && '["commit"]' || '["commit", "released"]') }}
     services: *postgres
@@ -354,6 +354,8 @@ jobs:
         uses: ./.github/actions/setup-rust
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
+      - if: matrix.language == 'php'
+        uses: ./.github/actions/setup-php
       - uses: ./.github/actions/first-install
         with:
           language: ${{ matrix.language }}

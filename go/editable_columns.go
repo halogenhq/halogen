@@ -47,7 +47,7 @@ func (pg *resourcePages) columnOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page, err := col.Relationship.Page(r, related.scoped(r), optionsQueryOf(r).Search, r.Page(optionsLimit))
+	page, err := col.Relationship.Page(r, related.offered(r, optionsQueryOf(r).Search), r.Page(optionsLimit))
 	if err != nil {
 		return web.Fail(err)
 	}

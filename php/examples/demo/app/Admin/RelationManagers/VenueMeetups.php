@@ -14,12 +14,15 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\Hidden;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\RelationManager;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\Table;
@@ -61,6 +64,17 @@ final class VenueMeetups extends RelationManager
             TextInput::make($meetup->title)->required()->maxLength(255),
             Select::enum($meetup->kind)->required(),
             DateTimePicker::make($meetup->starts_at)->required()->timezone('Asia/Ho_Chi_Minh'),
+            // After an evening there, its decks join it from the venue's page.
+            FileUpload::make($meetup->slides)
+                ->disk('public')
+                ->directory('slides')
+                ->acceptedFileTypes('application/pdf')
+                ->maxSize(20_480)
+                ->storeFileNamesIn($meetup->slide_names)
+                ->downloadable()
+                ->openable()
+                ->hiddenOn(Operation::Create),
+            Hidden::make($meetup->slide_names)->hiddenOn(Operation::Create),
         ]);
     }
 

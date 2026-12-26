@@ -34,6 +34,7 @@ use Halogen\Schema\UserMenuPosition;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Lens;
 use Halogen\Tenancy\Tenant;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -45,6 +46,7 @@ use LogicException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class PanelNavigation
 {
     public function __construct(
@@ -213,6 +215,24 @@ final readonly class PanelNavigation
         return NavigationEntry::sorted($entries);
     }
 
+    /**
+     * Whether the sidebar that the panel builds itself has a place for the resource, for a user whom its policy lets in. A
+     * sidebar of the host's has the places that the host chose.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function hasPlace(Resource $resource): bool
+    {
+        $navigation = $this->panel->navigation;
+        $cluster = $resource->cluster();
+        if ($navigation->build !== null || isset($this->panel->shell['withoutNavigation']) || ! $resource->isPlaced() || $cluster !== null && ! $resource->hasNavigation()) {
+            return false;
+        }
+        $own = array_find($navigation->items, fn (NavigationItem $item): bool => $item->target === ($cluster ?? $resource::class));
+
+        return $own === null ? $resource->hasNavigation() : $this->access->allowsItem($own);
+    }
+
     public function userMenu(Authenticatable $user): UserMenu
     {
         $menu = $this->panel->navigation;
@@ -308,7 +328,7 @@ final readonly class PanelNavigation
             $own += $item->target === null ? [] : [$item->target => $item];
         }
         $entries = $clusters = [];
-        foreach ($this->members() as $class => $member) {
+        foreach ($this->placed() as $class => $member) {
             $cluster = $member->cluster();
             if ($cluster !== null) {
                 $entries[] = in_array($cluster, $clusters, true) ? null : (isset($own[$cluster]) ? $this->item($own[$cluster], $user) : $this->clusterEntry($cluster));
@@ -416,6 +436,25 @@ final readonly class PanelNavigation
     private function opens(string $class): bool
     {
         return $this->access->allows($this->resources->get($class), 'viewAny');
+    }
+
+    /**
+     * The resources outside a cluster, then the pages and the clusters in the order that the panel added each page and each
+     * cluster's first member.
+     *
+     * @return array<class-string, \Halogen\Resource<Model>|PanelPage>
+     */
+    private function placed(): array
+    {
+        $members = $this->members();
+        $placed = array_filter($members, fn (Resource|PanelPage $member): bool => $member instanceof Resource && $member->cluster() === null);
+        foreach ($this->panel->members as $class) {
+            if (isset($members[$class])) {
+                $placed[$class] = $members[$class];
+            }
+        }
+
+        return $placed;
     }
 
     /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. A nested one is reached from its parent. */

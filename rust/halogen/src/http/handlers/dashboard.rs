@@ -1,10 +1,11 @@
-use laravel::inertia::{self, Props};
+use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
 use crate::form::options::{FieldOptions, OptionsQuery};
-use crate::render_hook::{self, HookPage};
+use crate::http::default_home;
+use crate::render_hook;
 use crate::schema::PageComponent;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
@@ -60,10 +61,10 @@ async fn home_page<U: PanelUser, I: PanelId>(
         }
         None => match panel.home_url_for(Some(user))? {
             Some(home) => return Ok(Redirect::to(home).into_response()),
-            None => Props::new(),
+            None => default_home::props(panel, user).await?,
         },
     };
-    render_hook::enter(PageComponent::Dashboard, HookPage::default());
+    render_hook::enter(PageComponent::Dashboard);
     Ok(inertia::render(PageComponent::Dashboard, props).into_response())
 }
 
@@ -75,7 +76,7 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
     let dashboard = dashboard::find::<D>(&panel)?;
     dashboard::authorize::<D>(&user).await?.authorize()?;
     let props = dashboard.props(panel.shared(), &user, &request).await?;
-    render_hook::enter(PageComponent::Dashboard, HookPage::default());
+    render_hook::enter(PageComponent::Dashboard);
     Ok(inertia::render(PageComponent::Dashboard, props))
 }
 

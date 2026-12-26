@@ -504,6 +504,13 @@
                     "description": "What the columns' closures, such as `TextColumn::tooltip_with`, give the record's cells, by column name, on a list's row.",
                     "type": "object"
                 },
+                "$currencies": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.",
+                    "type": "object"
+                },
                 "$locales": {
                     "additionalProperties": {
                         "type": "string"
