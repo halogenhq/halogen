@@ -183,13 +183,30 @@ describe('yieldToWrites', () => {
 describe('isReturning', () => {
     const popTo = (state: object | null) => window.dispatchEvent(new PopStateEvent('popstate', { state }));
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const lands = (url: string) =>
+        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history', page: { url } } }));
+    const address = `${window.location.pathname}${window.location.search}`;
 
     it('holds from the way back to a page until its scroll is restored', async () => {
         expect(isReturning()).toBe(false);
         popTo({ page: {} });
         expect(isReturning()).toBe(true);
-        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history' } }));
+        lands(address);
         expect(isReturning(), 'the scroll is restored in the next frame').toBe(true);
+        await frame();
+        expect(isReturning()).toBe(false);
+    });
+
+    it('holds for the last of two quick steps back, whichever moment the first one lands at', async () => {
+        popTo({ page: {} });
+        lands(address);
+        popTo({ page: {} });
+        await frame();
+        expect(isReturning(), "the first step's frame comes after the second step").toBe(true);
+        lands('/admin/posts/7');
+        await frame();
+        expect(isReturning(), "the first step's page lands after the second step").toBe(true);
+        lands(address);
         await frame();
         expect(isReturning()).toBe(false);
     });

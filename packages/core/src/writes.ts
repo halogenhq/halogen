@@ -89,14 +89,20 @@ export function trackVisits(): () => void {
 // A link to a place on this page brings no state, and leaves the page as it is. Inertia restores the scroll in the frame
 // after it draws the page that the user came back to.
 function followReturns(): () => void {
+    let frame = 0;
     const onPopState = (event: PopStateEvent) => {
+        cancelAnimationFrame(frame);
         returning = event.state !== null;
     };
     window.addEventListener('popstate', onPopState);
-    const stop = router.on('navigate', () => {
-        if (returning) requestAnimationFrame(() => (returning = false));
+    const stop = router.on('navigate', ({ detail: { page } }) => {
+        // The page of an earlier step back may land after the user went on to another.
+        const { pathname, search } = new URL(page.url, window.location.href);
+        if (!returning || pathname !== window.location.pathname || search !== window.location.search) return;
+        frame = requestAnimationFrame(() => (returning = false));
     });
     return () => {
+        cancelAnimationFrame(frame);
         returning = false;
         window.removeEventListener('popstate', onPopState);
         stop();
