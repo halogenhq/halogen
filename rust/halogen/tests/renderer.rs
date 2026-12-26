@@ -123,7 +123,8 @@ fn released_beside_vite() -> Application {
 
 /// Whether the login page loads Vite's client and Laravel's reload script, whose policy lets them connect.
 async fn reloads(app: &Application) -> [bool; 3] {
-    let page = app.get("/admin/login").await.assert_ok();
+    let page = app.get("/admin/login").await;
+    page.assert_ok();
     let policy = page.header("content-security-policy").expect("the panel's policy");
     let connects = policy.contains("connect-src 'self' ws:;");
     let html = page.text();
