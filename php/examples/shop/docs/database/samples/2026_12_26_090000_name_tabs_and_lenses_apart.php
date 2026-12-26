@@ -21,7 +21,11 @@ return new class extends Migration
     private function nameApartIn(string $table, string $column): void
     {
         foreach (DB::table($table)->select('id', $column)->lazyById(100) as $row) {
-            $value = json_decode(Crypt::decryptString($row->{$column}), true, flags: JSON_THROW_ON_ERROR);
+            $text = $row->{$column};
+            if (! is_string($text)) {
+                continue;
+            }
+            $value = json_decode(Crypt::decryptString($text), true, flags: JSON_THROW_ON_ERROR);
             $value = json_encode($this->nameApart($value), JSON_THROW_ON_ERROR);
             DB::table($table)->where('id', $row->id)->update([$column => Crypt::encryptString($value)]);
         }
