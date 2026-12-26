@@ -51,16 +51,28 @@ it('shows widgets around the form to those who may see them', function () {
         ->and((array) $page->inertiaProps())->not->toHaveKey('widget:release-figures');
 });
 
-it('searches the field that a page shows, of two on one column, by whether it mounts something', function (?SettingsData $mounted, string $label) {
-    app()->bind(SettingsPage::class, fn () => new /** @extends FormPage<SettingsData> */ class($mounted) extends FormPage
+/**
+ * Binds a page of the settings that offers a tagline by the field of each operation, which names it.
+ *
+ * @param  Closure(Closure(string): Select): list<Select>  $taglines
+ */
+function settingsOf(?SettingsData $mounted, Closure $taglines): void
+{
+    app()->bind(SettingsPage::class, fn () => new /** @extends FormPage<SettingsData> */ class($mounted, $taglines) extends FormPage
     {
         protected string $data = SettingsData::class;
 
-        public function __construct(private readonly ?SettingsData $mounted) {}
+        /** @param Closure(Closure(string): Select): list<Select> $taglines */
+        public function __construct(private readonly ?SettingsData $mounted, private readonly Closure $taglines) {}
 
         public function ability(): string
         {
             return 'open-settings';
+        }
+
+        public function submitAbility(): string
+        {
+            return 'change-settings';
         }
 
         public function slug(): string
@@ -75,12 +87,9 @@ it('searches the field that a page shows, of two on one column, by whether it mo
 
         public function form(Columns $settings): Form
         {
-            $tagline = fn (string $label): Select => Select::make($settings->tagline)->searchResultsUsing(fn (string $search): array => ['iron' => $label])->optionLabelsUsing(fn (array $taglines): array => ['iron' => $label]);
-
             return Form::make([
                 TextInput::make($settings->name)->required(),
-                $tagline('Iron, at first')->hiddenOn(Operation::Edit),
-                $tagline('Iron, since')->hiddenOn(Operation::Create),
+                ...($this->taglines)(fn (string $label): Select => Select::make($settings->tagline)->searchResultsUsing(fn (string $search): array => ['iron' => $label])->optionLabelsUsing(fn (array $taglines): array => ['iron' => $label])),
             ]);
         }
 
@@ -94,6 +103,10 @@ it('searches the field that a page shows, of two on one column, by whether it mo
             return null;
         }
     });
+}
+
+it('searches the field that a page shows, of two on one column, by whether it mounts something', function (?SettingsData $mounted, string $label) {
+    settingsOf($mounted, fn (Closure $tagline): array => [$tagline('Iron, at first')->hiddenOn(Operation::Edit), $tagline('Iron, since')->hiddenOn(Operation::Create)]);
     actingAs(user('admin'));
 
     getJson('/studio/site/settings/fields/tagline/options')->assertOk()->assertExactJson([['label' => $label, 'value' => 'iron']]);
@@ -101,6 +114,13 @@ it('searches the field that a page shows, of two on one column, by whether it mo
     'nothing' => [null, 'Iron, at first'],
     'its data' => [new SettingsData('The Forge', 'iron'), 'Iron, since'],
 ]);
+
+it('labels what a page holds by the field that it shows, of two on one column, by whether the user may save it', function (string $role, string $label) {
+    settingsOf(new SettingsData('The Forge', 'iron'), fn (Closure $tagline): array => [$tagline('Iron, to change')->hiddenOn(Operation::View), $tagline('Iron, to read')->visibleOn(Operation::View)]);
+    actingAs(user($role));
+
+    expect(get('/studio/site/settings')->assertOk()->inertiaProps('optionLabels'))->toBe(['tagline' => $label]);
+})->with(['who may' => ['admin', 'Iron, to change'], 'who may not' => ['editor', 'Iron, to read']]);
 
 it('shows what a page mounts to those who may read it, and why they can\'t save it', function () {
     actingAs(user('admin'));

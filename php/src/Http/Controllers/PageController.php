@@ -118,6 +118,11 @@ final readonly class PageController
         if ($isSubmitted && $page instanceof OfRecord) {
             $version = PageForm::versionOf($mounted);
         }
+        $operation = match (true) {
+            ! $isSubmitted => Operation::View,
+            $mounted === null => Operation::Create,
+            default => Operation::Edit,
+        };
         $fields = $form->fields($this->resource, null);
         $shown = $this->actionSchema->form($this->resource, $fields, null);
         $states = $mounted === null ? new EntryStates(new Map, new Map) : $entries->input($shown, $this->resource->resolveForm()->entries(), $mounted);
@@ -127,7 +132,7 @@ final readonly class PageController
         $user = Auth::user();
         $factors = $isProfile && $user !== null ? $state->of($user) : null;
         $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
-        $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $this->resource->operation())->all(), null) : new Map;
+        $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $operation)->all(), null) : new Map;
         $source = $this->resource->source();
         $header = $this->header();
         $schema = new Schema(
@@ -149,7 +154,7 @@ final readonly class PageController
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
             ...($record === null ? [] : ['record' => $record]),
-            'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null, Operation::Create) : $form->labels($fields, $data->stored($fields, $mounted), Operation::Edit),
+            'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null, $operation) : $form->labels($fields, $data->stored($fields, $mounted), $operation),
             ...($source === null ? [] : ['table' => fn (): array => $tables->ofSource($source, $request)]),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
