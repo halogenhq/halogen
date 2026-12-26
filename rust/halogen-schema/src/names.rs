@@ -49,19 +49,6 @@ pub fn headline(name: &str) -> String {
     title(&words(name).join(" "))
 }
 
-/// `text` with its last word in the plural of `pluralizer` 0.6's English rules, the plural of the npm
-/// package `pluralize`, which keeps an uncountable word as it is: `blog-post` is `blog-posts`, `staff
-/// member` is `staff members`, and `media` stays `media`. A word ends at a space or a dash.
-pub fn plural(text: &str) -> String {
-    let start = text.rfind([' ', '-']).map_or(0, |index| index + 1);
-    let (stem, word) = text.split_at(start);
-    if word.is_empty() {
-        text.to_owned()
-    } else {
-        format!("{stem}{}", pluralizer::pluralize(word, 2, false))
-    }
-}
-
 /// `text` with the first letter of each word as a capital and the rest as they are, a word starting
 /// after a character that is neither a letter, a digit nor an apostrophe: a resource's navigation label.
 /// `blog posts` is "Blog Posts".
@@ -150,14 +137,9 @@ mod tests {
     }
 
     #[test]
-    fn titles_and_plurals_change_the_last_word_or_each_first_letter() {
+    fn a_title_starts_each_word_with_a_capital() {
         assert_eq!(headline("SiteSettings"), "Site Settings");
         assert_eq!(headline("HTTPLog"), "Http Log");
-        assert_eq!(plural("blog-post"), "blog-posts");
-        assert_eq!(plural("staff member"), "staff members");
-        assert_eq!(plural("person"), "people");
-        assert_eq!(plural("media"), "media");
-        assert_eq!(plural(""), "");
         assert_eq!(title("blog posts"), "Blog Posts");
         assert_eq!(title("bài viết"), "Bài Viết");
         assert_eq!(title("API keys"), "API Keys");

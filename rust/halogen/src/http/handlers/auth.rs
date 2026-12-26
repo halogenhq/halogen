@@ -1,12 +1,13 @@
 use std::net::IpAddr;
 
 use laravel::auth::events as laravel_events;
-use laravel::auth::{Auth, Authenticatable};
+use laravel::auth::{Auth, Authenticatable, TwoFactorRequired};
 use laravel::hash::Password;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
+use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
@@ -99,13 +100,17 @@ impl Attempt<'_> {
         .await;
     }
 
-    pub(crate) async fn lock_out(&self, too_many: &TooManyAttempts) {
+    async fn record_lockout(&self) {
         dispatch_security(Lockout {
             panel: self.panel.to_owned(),
             login: self.login.to_owned(),
             ip: self.ip.to_string(),
         })
         .await;
+    }
+
+    pub(crate) async fn lock_out(&self, too_many: &TooManyAttempts) {
+        self.record_lockout().await;
         dispatch_reported(laravel_events::LoginThrottled {
             login: self.login.to_owned(),
             ip: self.ip,
@@ -172,9 +177,18 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         attempt.begin(credentials.remember).await;
         let (refusal, denied, reason) = match P::authenticate(data, request).await {
             Err(refusal) => (refusal, None, LoginFailure::LoginPage),
-            Ok(()) => match auth.validate(login, &credentials.password).await? {
-                Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                denied => {
+            Ok(()) => match auth.validate(login, &credentials.password).await {
+                // Laravel's own limit, which failures on the application's login page count against too. It has
+                // dispatched its event, and its message has the seconds.
+                Err(error) => {
+                    let Some(refusal) = error.downcast_ref::<InvalidInput>().cloned() else {
+                        return Err(error);
+                    };
+                    attempt.record_lockout().await;
+                    return Err(refusal.into());
+                }
+                Ok(Some(user)) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+                Ok(denied) => {
                     let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
                     let reason = LoginFailure::of(denied.as_ref());
                     (refusal.into(), denied, reason)
@@ -200,8 +214,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         return Ok(Redirect::to(panel.url(multi_factor_challenge::PATH)));
     }
 
-    auth.login(&user).remember(credentials.remember).await?;
-    confirmation::record_login(request.session()?, &user)?;
+    log_in::<P::User, I>(&auth, request.session()?, &user, credentials.remember).await?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
@@ -210,6 +223,25 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
+}
+
+// A user of Laravel's own second factor gets `TwoFactorRequired`, which leads to the application's challenge page, and
+// that page back to the intended one.
+pub(crate) async fn log_in<U: PanelUser, I: PanelId>(
+    auth: &Auth<U>,
+    session: &Session,
+    user: &U,
+    remember: bool,
+) -> laravel::Result<()> {
+    let logged_in = auth.login(user).with_two_factor().remember(remember).await;
+    if let Err(error) = &logged_in
+        && error.is::<TwoFactorRequired>()
+        && !session.has("url.intended")
+    {
+        session.put("url.intended", laravel::url::route(dashboard::show::<U, I>, ())?);
+    }
+    logged_in?;
+    confirmation::record_login(session, user)
 }
 
 pub(crate) async fn logout<U: PanelUser, I: PanelId>(
