@@ -13,11 +13,11 @@ related:
 ## Introduction
 
 :::rust
-You install Halogen in an existing Laravel Rust application that has a `User` model and a database. An application from `laravel new` has both, and runs on the version of Laravel that Halogen needs.
+You install Halogen in an existing Laravel Rust application that has a `User` model and a database. Halogen 0.7 runs on Laravel 0.5, and `laravel new` creates an application on Laravel 0.6. For a fresh application, start from [version 0.5.0 of Laravel's skeleton](https://github.com/laravel/rust/tree/v0.5.0), which has both.
 :::
 
 :::go
-You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both, and runs on the version of Laravel that Halogen needs.
+You install Halogen in an existing Laravel Go application that has a `models.User` and a database. Halogen 0.7 runs on Laravel 0.5, and `laravel new --go` creates an application on Laravel 0.6. For a fresh application, start from [version 0.5.0 of Laravel's skeleton](https://github.com/laravel/go/tree/v0.5.0), which has both.
 :::
 
 :::php

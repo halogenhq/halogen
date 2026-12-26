@@ -18,7 +18,7 @@ The two applications share your records and your users' passwords. They can't sh
 
 ## Connecting to the same database
 
-Create an application with `laravel new panel` and [install Halogen](installation.md) in it, but don't run its migrations yet. Then point it at the database of your PHP application, and name the tables that the panel keeps for itself:
+Create an application from [version 0.5.0 of Laravel's skeleton](https://github.com/laravel/rust/tree/v0.5.0) and [install Halogen](installation.md) in it, but don't run its migrations yet. Then point it at the database of your PHP application, and name the tables that the panel keeps for itself:
 
 ```ini {title=".env"}
 APP_NAME="Shop Panel"
