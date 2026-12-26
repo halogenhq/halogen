@@ -74,7 +74,7 @@ const forges: Record<string, Forge> = {
         reverb: { CACHE_STORE: 'array' },
         ssr: 'INERTIA_SSR_ENABLED',
         missing: [/roles\.spec/],
-        hasPlugins: false,
+        hasPlugins: true,
     },
 };
 

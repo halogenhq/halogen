@@ -9,10 +9,10 @@ use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\Assistant\Script;
 use App\Admin\Assistant\ScriptGateway;
+use App\Admin\Clusters\OperationsCluster;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\Dashboards\DashboardFilters;
 use App\Admin\Desk;
-use App\Admin\IssueTranslations;
 use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
@@ -33,13 +33,17 @@ use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Assistant\Assistant;
+use Halogen\Backup\Backup;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Form\FormDefaults;
+use Halogen\Health\Health;
 use Halogen\Mcp\Mcp;
+use Halogen\MediaLibrary\MediaLibrary;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
+use Halogen\Operations\Operations;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Redirects\Redirect;
@@ -52,7 +56,9 @@ use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Security\Directive;
 use Halogen\Table\TextColumn;
+use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
+use Halogen\Translatable\TranslatableDriver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +121,7 @@ final class AdminPanelProvider extends PanelProvider
             // The newsletter goes out in both.
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')
-            ->translationDriver(IssueTranslations::class)
+            ->translationDriver(TranslatableDriver::class)
             // A link to a post opens this list and not the archive's, so it comes before what the directory holds.
             ->resources([PostResource::class])
             ->discover(app_path('Admin'))
@@ -189,8 +195,17 @@ final class AdminPanelProvider extends PanelProvider
                     ->group(Desk::Administration)
                     ->visibleFor('view-activity'),
             ])
-            // The plugin keeps the old links of the posts. Its pages join the website's settings.
-            ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
+            ->plugins([
+                // It keeps the old links of the posts. Its pages join the website's settings.
+                Redirects::make(PostResource::class)->cluster(WebsiteCluster::class),
+                // Health and Backups are items of their own, so that the sidebar counts what fails.
+                Health::make()->navigationGroup(Desk::Administration->name),
+                Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
+                Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
+                // Both titles share the meetups, so they share the photos and the topics too.
+                MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
+                TagsPlugin::make()->sharedTypes('topic'),
+            ])
             // Only the magazine reads its posts, so it gives the plugin's list their column.
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => $resource instanceof RedirectResource ? $additions->addColumns([
                 TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),

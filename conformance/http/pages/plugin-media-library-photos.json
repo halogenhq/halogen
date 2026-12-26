@@ -8,6 +8,23 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
+                "php": {
+                    "replace": {
+                        "/props/records/data/$contains/0/owner_type": "$absent",
+                        "/props/records/data/$contains/0/collection": "$absent",
+                        "/props/records/data/$contains/0/model_type": "meetup",
+                        "/props/records/data/$contains/0/collection_name": "photos",
+                        "/props/records/data/$contains/1/owner_type": "$absent",
+                        "/props/records/data/$contains/1/collection": "$absent",
+                        "/props/records/data/$contains/1/model_type": "meetup",
+                        "/props/records/data/$contains/1/collection_name": "photos",
+                        "/props/records/data/$contains/2/owner_type": "$absent",
+                        "/props/records/data/$contains/2/collection": "$absent",
+                        "/props/records/data/$contains/2/model_type": "meetup",
+                        "/props/records/data/$contains/2/collection_name": "photos"
+                    },
+                    "note": "The rows are Spatie's own Media model in PHP, so they keep the names of its columns."
+                },
                 "props": {
                     "records": {
                         "total": 3,

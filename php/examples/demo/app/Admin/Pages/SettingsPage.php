@@ -9,9 +9,8 @@ use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\RebuildSearchIndex;
 use App\Admin\Actions\SendTestEmail;
 use App\Admin\Clusters\WebsiteCluster;
-use App\Models\PublicationSettings;
+use App\Settings\PublicationSettings;
 use Halogen\Action\ActionGroup;
-use Halogen\Action\Input;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CodeEditor;
@@ -19,16 +18,15 @@ use Halogen\Form\Form;
 use Halogen\Form\Section;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
-use Halogen\FormPage;
-use Halogen\Notification;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Language;
+use Halogen\Settings\SettingsPage as EditsSettings;
 
-/** @extends FormPage<SettingsData> */
+/** @extends EditsSettings<PublicationSettings> */
 #[Navigation(icon: Icon::Settings, sort: 1)]
-final class SettingsPage extends FormPage
+final class SettingsPage extends EditsSettings
 {
-    protected string $data = SettingsData::class;
+    protected string $data = PublicationSettings::class;
 
     public function ability(): string
     {
@@ -68,32 +66,5 @@ final class SettingsPage extends FormPage
                 CodeEditor::make($settings->structured_data)->language(Language::Json),
             ]),
         ]);
-    }
-
-    public function mount(): SettingsData
-    {
-        $settings = PublicationSettings::current();
-
-        return new SettingsData($settings->site_name, $settings->tagline, $settings->contact_email, $settings->comments_enabled_by_default, $settings->structured_data);
-    }
-
-    public function version(): string
-    {
-        return (string) PublicationSettings::current()->lock_version;
-    }
-
-    public function submit(Input $data): ?Notification
-    {
-        $settings = PublicationSettings::current();
-        $settings->forceFill([
-            'site_name' => $data->site_name,
-            'tagline' => $data->tagline,
-            'contact_email' => $data->contact_email,
-            'comments_enabled_by_default' => $data->comments_enabled_by_default,
-            'structured_data' => $data->structured_data,
-            'lock_version' => $settings->lock_version + 1,
-        ])->save();
-
-        return null;
     }
 }

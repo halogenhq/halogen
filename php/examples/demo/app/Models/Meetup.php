@@ -14,14 +14,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\Tags\HasTags;
 
 /**
  * @property Collection<int, Audience> $audiences
  * @property list<array{name: string, topic: string, minutes: int, email?: string|null, keynote?: bool, github?: string|null, headshot?: string|null}> $speakers
  */
 #[Hidden(['stream_key'])]
-final class Meetup extends Model
+final class Meetup extends Model implements HasMedia
 {
+    use HasTags;
+    use InteractsWithMedia;
+
     /** @return BelongsTo<Venue, $this> */
     public function venue(): BelongsTo
     {
@@ -42,6 +49,17 @@ final class Meetup extends Model
     public function issues(): MorphMany
     {
         return $this->morphMany(Issue::class, 'lead');
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('photos')->useDisk('public')->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /** What the lists and the meetup's page draw. */
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')->performOnCollections('photos')->width(320);
     }
 
     protected function casts(): array

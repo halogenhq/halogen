@@ -75,6 +75,18 @@ final class AdminPolicy
         return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff'));
     }
 
+    /** The admins answer for the website's host and the magazine's data. */
+    public function keepsTheHost(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    /** The editors, who send the issues, watch them go out. */
+    public function viewOperations(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function clearDrafts(User $user): Response
     {
         return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here'));
