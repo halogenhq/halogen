@@ -370,8 +370,9 @@ fn viewing_resource<'a, U: PanelUser>(
     manager: &'a dyn BoundRelation<U>,
 ) -> Option<&'a dyn Resource<U>> {
     let related = addressed(panel, manager)?;
-    let has_infolist = related.schema().infolist().is_some() && manager.join_row_schema().is_none();
-    (has_infolist || manager.schema().form_fields().is_empty()).then_some(related)
+    let fields = manager.schema().form_fields();
+    let has_infolist = related.schema().infolist().is_some() && !fields.iter().any(|field| field.is_join_row());
+    (has_infolist || fields.is_empty()).then_some(related)
 }
 
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
