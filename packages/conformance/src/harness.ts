@@ -302,9 +302,8 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
                 // jsdom lays nothing out, so axe can't measure contrast; the E2E audits measure it.
                 rules: { 'color-contrast': { enabled: false } },
             });
-            expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual(
-                [],
-            );
+            const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`);
+            expect(found, found.join('\n')).toEqual([]);
             expect(errors).toEqual([]);
         },
     };
