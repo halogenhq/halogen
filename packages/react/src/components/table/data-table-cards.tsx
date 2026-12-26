@@ -65,7 +65,9 @@ const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
 // a label would leave the title no room for its words, so it ends the card on a line of its own.
 const BESIDE_MENU =
     'flex h-7 items-center not-has-[:is(a,button)]:hidden has-[+:empty]:-me-1 @max-xs/list:-end-2.5 @max-xs/list:bottom-0 @max-xs/list:has-[:is(a,button):not([aria-label])]:absolute';
-const CONTENT = 'relative block min-w-0 @max-xs/list:has-[[data-beside-menu]_:is(a,button):not([aria-label])]:pb-8';
+// Under a finger the action's target and that of a control on the last line reach past their lines, and keep apart.
+const CONTENT =
+    'relative block min-w-0 @max-xs/list:has-[[data-beside-menu]_:is(a,button):not([aria-label])]:pb-8 @max-xs/list:has-[[data-beside-menu]_:is(a,button):not([aria-label])]:pointer-coarse:pb-10';
 
 type CardProps = {
     state: RowState;

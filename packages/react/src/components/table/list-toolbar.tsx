@@ -233,7 +233,7 @@ export function ListToolbar({
 
     return (
         <>
-            {embedded?.creates && embedded.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
+            {embedded?.actionsAbove && embedded.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             <div
                 ref={toolbar}
                 className={cn(
@@ -241,7 +241,7 @@ export function ListToolbar({
                     // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
                     !hasControls &&
                         !filters &&
-                        (!embedded?.actions ? 'hidden' : embedded.creates && 'hidden @xl/list:grid'),
+                        (!embedded?.actions ? 'hidden' : embedded.actionsAbove && 'hidden @xl/list:grid'),
                     until && HIDDEN_FROM[until],
                 )}
                 data-hidden-from={until ?? undefined}
@@ -293,7 +293,7 @@ export function ListToolbar({
                         <div
                             className={cn(
                                 'min-w-0 @xl/list:block @xl/list:flex-auto',
-                                embedded.creates
+                                embedded.actionsAbove
                                     ? 'hidden'
                                     : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
                             )}

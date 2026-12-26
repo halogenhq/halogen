@@ -919,7 +919,7 @@ describe('what a list lines up', () => {
             prop: 'posts',
             url: '/admin/staff/1/posts',
             recordUrl: () => '/admin/staff/1/posts/1',
-            creates: true,
+            actionsAbove: true,
             runnerFor: () => ({ run: () => {}, running: null }),
         } as unknown as DataTableProps['embedded'];
         await renderTable(undefined, {}, { embedded }, { actions: () => part('button', { type: 'button' }, 'Attach') });

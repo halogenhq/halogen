@@ -182,7 +182,7 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                     url,
                     runner,
                     isCard: true,
-                    creates: !!create,
+                    actionsAbove: !!create,
                     header: heading && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                             {heading}
