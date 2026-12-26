@@ -12,10 +12,12 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin"
 	"demo/models"
 	"demo/policies"
 	"demo/tests"
@@ -32,8 +34,11 @@ func TestAManagerWithoutReadOnlyWritesFromTheViewPage(t *testing.T) {
 	}
 	staff := halogen.For[models.User]()
 	manager := staff.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
+		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		RecordActions(action.NewEditAction()).
+		ToolbarActions(action.NewExportAction(), action.NewBulkAction(admin.PublishSelected{}), action.NewDeleteBulkAction()).
+		Export(func(*models.Post) *export.Exporter { return export.New() }).
 		WithoutReadOnly()
 	members := staff.NewResource[models.User]().Slug("desks").WithoutTenantScope().WithoutCreatePage().
 		Policy(halogen.Policy[models.User, models.User]{
@@ -53,7 +58,7 @@ func TestAManagerWithoutReadOnlyWritesFromTheViewPage(t *testing.T) {
 			ViewAny: allow,
 			Create:  deny,
 			Update:  func(*models.Post) auth.Ability[models.User] { return allow() },
-			Delete:  func(*models.Post) auth.Ability[models.User] { return deny() },
+			Delete:  func(*models.Post) auth.Ability[models.User] { return allow() },
 		}).
 		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
@@ -64,15 +69,32 @@ func TestAManagerWithoutReadOnlyWritesFromTheViewPage(t *testing.T) {
 	}))
 	ctx := client.Context()
 	member := tests.Hire(t, ctx, models.RoleEditor, "desks@forge.test")
-	post := draft(t, ctx, member, nil, "Before")
-	id, base := strconv.FormatInt(post.ID, 10), "/desks/desks/"+strconv.FormatInt(member.ID, 10)
+	post, published := draft(t, ctx, member, nil, "Before"), draft(t, ctx, member, nil, "Out")
+	published.Published = true
+	if err := model.Save(ctx, &published); err != nil {
+		t.Fatal(err)
+	}
+	id, out, base := strconv.FormatInt(post.ID, 10), strconv.FormatInt(published.ID, 10), "/desks/desks/"+strconv.FormatInt(member.ID, 10)
 	as := tests.AsUser(client, member)
 
 	as.Get(base+"?relation=posts").AssertOK().
 		AssertProp("relationManager:posts.resource.table.recordActions.0.name", "edit").
-		AssertProp("relationManager:posts.recordActions."+id+".edit", map[string]any{})
+		AssertProp("relationManager:posts.recordActions."+id+".edit", map[string]any{}).
+		// The toolbar shows the export, so the header doesn't, and only the draft publishes, by its version.
+		AssertProp("relationManager:posts.resource.table.headerActions", []any{}).
+		AssertProp("relationManager:posts.resource.table.toolbarActions.0.name", "export").
+		AssertProp("relationManager:posts.bulkActions."+id, []any{"publish-selected", "delete"}).
+		AssertProp("relationManager:posts.bulkActions."+out, []any{"delete"}).
+		AssertPropCount("relationManager:posts.recordVersions", 1).
+		AssertPropMissing("relationManager:posts.recordVersions." + out)
 	as.Get(base + "/edit?relation=posts").AssertForbidden()
-	as.From(base).PatchJSON(base+"/relations/posts/"+id, map[string]any{"title": "After"}).AssertRedirect(base)
+	tab := halogentest.NewRelationManager(base, "posts")
+	version := tab.Edit(as, post.ID).AssertOK().JSON[struct {
+		Record struct {
+			Version any `json:"version"`
+		} `json:"record"`
+	}]().Record.Version
+	tab.Update(as.WithoutRedirects(), post.ID, map[string]any{"title": "After", "version": version}).AssertFound()
 
 	saved, err := model.Find[models.Post](ctx, post.ID)
 	if err != nil {

@@ -22,8 +22,8 @@ use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
-    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind_for, bind_on, is_write, prop_name, scoped_query,
-    without_writes,
+    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write, prop_name,
+    scoped_query, without_writes,
 };
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
@@ -130,8 +130,12 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation, record))): Params<Segments<(String, String, String, String)>>,
     Query(query): Query<ModalQuery>,
 ) -> laravel::Result<Response> {
+    // The owner refuses the request before its query does.
+    let manager = match &query.action {
+        Some(action) => bind_for(&panel, &user, &slug, (&key, &relation), action).await?,
+        None => bind(&panel, &user, &slug, &key, &relation).await?,
+    };
     let (action, input) = query.into_parts()?;
-    let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
     let modal = manager.actions().action_modal(&user, &record, &action, input).await?;
     Ok(super::uncached(modal))
 }
@@ -205,6 +209,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     };
     if read_only {
         let table = &mut schema.table;
+        table.importer = None;
         for actions in [
             &mut table.header_actions,
             &mut table.record_actions,
@@ -219,12 +224,18 @@ pub(super) async fn manager_page<U: PanelUser>(
             names.retain(|name| !is_write(name));
             !names.is_empty()
         });
-        let sends_versions = table
+        let versioned: Vec<&str> = table
             .toolbar_actions
             .iter()
             .flat_map(schema::ActionItem::actions)
-            .any(|action| action.requires_version);
-        record_versions.retain(|key, _| sends_versions && bulk_actions.contains_key(key));
+            .filter(|action| action.requires_version)
+            .map(|action| action.name.as_str())
+            .collect();
+        record_versions.retain(|key, _| {
+            bulk_actions
+                .get(key)
+                .is_some_and(|names| names.iter().any(|name| versioned.contains(&name.as_str())))
+        });
     }
     schema.icon_nodes = icon_nodes::of(&schema);
     Ok(ManagerPage {

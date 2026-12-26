@@ -314,6 +314,7 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 		return schema.RelationManagerTable{}, err
 	}
 	if mp.readOnly {
+		declared.Table.Importer = nil
 		declared.Table.RecordActions = shownOf(declared.Table.RecordActions, mp.placed(placeRecord))
 		declared.Table.ToolbarActions = shownOf(declared.Table.ToolbarActions, mp.placed(placeToolbar))
 	}
@@ -386,11 +387,11 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 	}
 	table.RecordIconNodes = recordIconNodes(listing.CellIcons, table.RecordActions)
 	table.Resource.IconNodes = icons.Of(table.Resource)
-	versions, err := mp.recordVersions(r, listing.Rows, !mp.readOnly && hasEditableCells(declared.Table))
+	versions, err := mp.recordVersions(r, listing.Rows, table.BulkActions, !mp.readOnly && hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
-	if value, ok := versions.Value(); ok {
+	if value, ok := versions.Value(); ok && len(value) > 0 {
 		table.RecordVersions = &value
 	}
 

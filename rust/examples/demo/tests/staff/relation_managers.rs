@@ -689,13 +689,15 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     };
     let now = || PublishInput { published_at: None };
 
-    // An editor publishes any post, but can't update an admin's staff record, so its manager runs
-    // nothing.
+    // An editor publishes any post, also from the View page of an admin's staff record, which they can't update.
     manager(&admin)
         .call_action::<Publish>(post.id, now())
         .acting_as_past_challenge(&editor)
+        .follow_redirects()
         .await
-        .assert_status(403);
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published");
+    assert!(Post::find_or_fail(post.id).await?.published);
 
     // A contributor's record lists their drafts, but the action leaves publishing them to an editor,
     // as it refuses on the posts list.
@@ -715,7 +717,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
         .await
         .assert_status(404);
 
-    for refused in [&post, &filed, &handed] {
+    for refused in [&filed, &handed] {
         assert!(!Post::find_or_fail(refused.id).await?.published, "{}", refused.title);
     }
     Ok(())
@@ -1133,19 +1135,18 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         "{file}"
     );
 
-    // A writer's scope hides every colleague. A viewer can find the record but cannot edit it.
+    // A viewer exports what they read on the View page, without the fees.
+    let viewer = staff(Role::Viewer).await?;
+    let file = download(&viewer, &posts).await;
+    assert!(file.contains("Paid feature") && !file.contains("Fee"), "{file}");
+
+    // A writer's scope hides every colleague.
     let colleague = staff(Role::Author).await?;
     posts
         .export()
         .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
-    let viewer = staff(Role::Viewer).await?;
-    posts
-        .export()
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_forbidden();
     Ok(())
 }
 

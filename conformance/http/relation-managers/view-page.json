@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A View page's manager offers the application's own actions and leaves out the built-in ones that write: an editor, who may read an admin's staff record but not edit it, finds Publish on the admin's drafts there, beside the list's Export, with no Edit, Delete or New post, and publishes one under the posts' own policy. A delete, an edit and a create there are refused with the owner policy's status and message. A viewer, who may not publish, finds no Publish, and a run of theirs is refused.",
+    "description": "A View page's manager offers the application's own actions and leaves out the built-in ones that write: an editor, who may read an admin's staff record but not edit it, finds Publish on the admin's drafts there, beside the list's Export, with no Edit, Delete or New post, and publishes one under the posts' own policy. They export the admin's posts there too. A delete, an edit and a create there are refused with the owner policy's status and message. A viewer, who may not publish, finds no Publish, and a run of theirs is refused.",
     "persona": "editor",
     "steps": [
         {
@@ -40,7 +40,6 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/staff/1/relations/posts/4/actions/publish",
-                "query": { "version": "0" },
                 "inertia": true,
                 "from": "/admin/forge/staff/1?relation=posts",
                 "json": {}
@@ -66,6 +65,20 @@
                     "$etc": true
                 }
             }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/1/relations/posts/exports",
+                "inertia": true,
+                "from": "/admin/forge/staff/1?relation=posts",
+                "json": { "columns": ["title"] }
+            },
+            "response": { "status": 409, "headers": { "x-inertia-location": { "$capture": "file" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{file}" },
+            "response": { "status": 200 }
         },
         {
             "request": {
@@ -139,7 +152,6 @@
                 "method": "POST",
                 "persona": "viewer",
                 "path": "/admin/forge/staff/1/relations/posts/12/actions/publish",
-                "query": { "version": "0" },
                 "inertia": true,
                 "from": "/admin/forge/staff/1?relation=posts",
                 "json": {}

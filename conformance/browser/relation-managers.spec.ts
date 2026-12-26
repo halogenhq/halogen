@@ -83,6 +83,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await expect(rows(page).first().getByRole('button', { name: 'Publish' }), 'a draft publishes here').toBeVisible();
     await expect(rows(page).first().getByRole('button', { name: 'Edit' }), 'and has no Edit').toHaveCount(0);
     await expect(panel(page).getByRole('button', { name: 'New' }), 'nor a New button above').toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'Export' }), 'where the list exports').toBeVisible();
 
     // An editor's Reviews: the tab loads when it opens, and assigns and releases the writer's post.
     const editor = await editStaff(page, 'editor@example.com');

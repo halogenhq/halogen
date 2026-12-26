@@ -124,7 +124,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(table))
+			return pg.recordVersions(r, read.listing.Rows, read.bulkActions, hasEditableCells(table))
 		})
 	}
 	if hasFilterForms(seen.list) {
@@ -1048,8 +1048,15 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 	return &location, nil
 }
 
-func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
-	if !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+// Every row's version where the table writes cells, or else that of each row that allows a bulk action which requires it.
+func (pg *resourcePages) recordVersions(r *web.Request, rows []any, allowed schema.BulkActionNames, editable bool) (schema.Nullable[schema.RecordVersions], error) {
+	var versioned []string
+	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
+		if requiresVersion(action) {
+			versioned = append(versioned, action.Schema.Name)
+		}
+	}
+	if !editable && len(versioned) == 0 {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}
@@ -1057,6 +1064,9 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable boo
 		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
+		}
+		if !editable && !slices.ContainsFunc(allowed[key], func(name string) bool { return slices.Contains(versioned, name) }) {
+			continue
 		}
 		if versions[key], err = pg.resource.recordVersion(r, row); err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err

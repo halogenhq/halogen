@@ -850,13 +850,16 @@ func (m *relationManager) joinSchema(ctx context.Context) ([]schema.Component, e
 	return access.Form(form).Components, nil
 }
 
+// The export and the import that the toolbar doesn't show.
 func (m *relationManager) defaultTransfers() []action.Item {
 	var items []action.Item
-	if m.declared.exporter != nil {
-		items = append(items, builtinItem(bind.BuiltinExport))
-	}
-	if m.declared.importer != nil {
-		items = append(items, builtinItem(bind.BuiltinImport))
+	toolbar := m.placedActions(placeToolbar)
+	for _, builtin := range []bind.Builtin{bind.BuiltinExport, bind.BuiltinImport} {
+		if builtin == bind.BuiltinExport && m.declared.exporter == nil || builtin == bind.BuiltinImport && m.declared.importer == nil ||
+			slices.ContainsFunc(toolbar, func(action *bind.Action) bool { return action.Builtin == builtin }) {
+			continue
+		}
+		items = append(items, builtinItem(builtin))
 	}
 
 	return items
@@ -893,16 +896,18 @@ func (m *relationManager) transferDisks() [][2]string {
 
 // The checks that depend on the relation read the actions bound over R.
 func (m *relationManager) rowActions() []*bind.Action {
+	return append(m.placedActions(placeRecord), m.placedActions(placeToolbar)...)
+}
+
+func (m *relationManager) placedActions(place actionPlace) []*bind.Action {
+	if !m.declared.actions.set[place] {
+		return nil
+	}
 	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	var actions []*bind.Action
-	for _, place := range []actionPlace{placeRecord, placeToolbar} {
-		if !m.declared.actions.set[place] {
-			continue
-		}
-		for _, item := range m.declared.actions.declared[place] {
-			if bound, err := item.BindAction(target); err == nil {
-				actions = append(actions, bind.Actions([]bind.ActionItem{bound})...)
-			}
+	for _, item := range m.declared.actions.declared[place] {
+		if bound, err := item.BindAction(target); err == nil {
+			actions = append(actions, bind.Actions([]bind.ActionItem{bound})...)
 		}
 	}
 
