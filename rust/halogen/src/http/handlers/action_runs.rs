@@ -135,7 +135,7 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
 
 #[laravel::query]
 pub(crate) struct ModalQuery {
-    action: Option<String>,
+    pub(super) action: Option<String>,
     input: Option<String>,
 }
 

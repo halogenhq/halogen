@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { isCustomEntry, type CustomEntry, type EntryComponent } from '@halogenhq/core';
+    import { inCurrency, isCustomEntry, ownCurrency, type CustomEntry, type EntryComponent } from '@halogenhq/core';
     import BrowserSuspense from '@/components/browser-suspense.svelte';
     import ColorEntryContent from '@/components/entries/color-entry.svelte';
     import FileEntryContent from '@/components/entries/file-entry.svelte';
@@ -40,7 +40,7 @@
 {#if isCustomEntry(component)}
     <HostComponent name={component.component} props={{ component, props: component.props, value }} />
 {:else if component.component === 'TextEntry'}
-    <TextEntryContent {component} {value} {linked} />
+    <TextEntryContent component={inCurrency(component, ownCurrency(values, component.name))} {value} {linked} />
 {:else if component.component === 'IconEntry'}
     <IconEntryContent {component} {value} />
 {:else if component.component === 'KeyValueEntry'}

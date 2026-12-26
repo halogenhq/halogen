@@ -353,6 +353,23 @@ func (c *TextColumn) DivideBy(divisor int64) *TextColumn {
 	return c
 }
 
+// MoneyFunc shows the number as an amount of the currency that currency
+// returns for each record, an ISO 4217 code such as "JPY", in any case, in
+// place of Money's, which shows where it returns "". An amount without either,
+// or of a code that isn't three letters, shows as a plain number:
+//
+//	table.NewTextColumn(&o.Total).MoneyFunc(func(o *models.Order) string { return o.Currency })
+//
+// The column takes no Sum, Average or Range, since amounts of several
+// currencies don't add up.
+func (c *TextColumn) MoneyFunc[M any](currency func(record *M) string) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "MoneyFunc")
+	c.cells.currency = textformat.CurrencyOf(currency)
+	textformat.Number(&c.formatter)
+
+	return c
+}
+
 // Compact shows the number in its short form, as in "1.2K".
 func (c *TextColumn) Compact() *TextColumn {
 	textformat.Number(&c.formatter).Compact = new(true)
@@ -598,7 +615,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	case c.searchable && localeMap && !c.translatable:
 		problems = append(problems, fmt.Errorf("the %s column searches a JSON column, whose text only a translatable column reads: add Translatable", field.Column))
 	}
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, currency: c.cells.currency, link: link, peek: peek, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
 
 	return column, errors.Join(problems...)
 }

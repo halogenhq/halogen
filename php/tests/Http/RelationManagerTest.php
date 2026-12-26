@@ -2,10 +2,24 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\BulkAction;
+use Halogen\Action\CreateAction;
+use Halogen\Action\Definition;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Events\ActionRan;
 use Halogen\Events\RecordCreated;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Panel;
+use Halogen\RelationManager;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
@@ -13,14 +27,96 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withHeaders;
 
 uses(NewsroomTestCase::class);
+
+/** @extends RelationManager<Issue, Series> */
+class OpenSeries extends RelationManager
+{
+    public function relationship(Columns $owner): Relation
+    {
+        return $owner->series;
+    }
+
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
+    public function form(Columns $columns): Form
+    {
+        return Form::make([TextInput::make($columns->title)->required()]);
+    }
+
+    public function table(Columns $columns): Table
+    {
+        return Table::make([TextColumn::make($columns->title)])->recordActions([EditAction::make()])->toolbarActions([CloseSeries::class, DeleteBulkAction::make()]);
+    }
+
+    public function headerActions(Columns $columns): array
+    {
+        return [CreateAction::make()];
+    }
+}
+
+/** @extends BulkAction<Series> */
+class CloseSeries extends BulkAction
+{
+    public function definition(Definition $action): Definition
+    {
+        return $action->requiresVersion()->visibleUsing(fn (Series $series): bool => $series->title !== 'Closed');
+    }
+
+    public function ability(): string
+    {
+        return 'update';
+    }
+
+    public function handle(Series $series): void
+    {
+        $series->update(['title' => 'Closed']);
+    }
+}
+
+/** Anyone reads an issue, and nobody changes it. */
+class OpenIssuePolicy
+{
+    public function viewAny(): bool
+    {
+        return true;
+    }
+
+    public function view(): bool
+    {
+        return true;
+    }
+
+    public function update(): bool
+    {
+        return false;
+    }
+}
+
+class OpenIssueResource extends IssueResource
+{
+    public function slug(): string
+    {
+        return 'open-issues';
+    }
+
+    public function relationManagers(): array
+    {
+        return [OpenSeries::class];
+    }
+}
 
 it('shows the related records on the pages of their owner', function () {
     [$issue, $theirs] = twoIssues();
@@ -47,6 +143,34 @@ it('shows the related records on the pages of their owner', function () {
     $view = manager("/newsroom/forge/issues/{$issue->id}?relation=series", 'series', 'View');
     expect(data_get($view, 'resource.table.headerActions'))->toBe([])->and(data_get($view, 'resource.table.toolbarActions'))->toBe([])
         ->and(data_get($view, 'resource.table.recordActions.*.name'))->toBe(['view']);
+});
+
+it('writes from the View page of an owner that the user may only view, once a manager says that it does more than read', function () {
+    tenantPanel(fn (Panel $panel) => $panel->resources([OpenIssueResource::class]));
+    Gate::policy(Issue::class, OpenIssuePolicy::class);
+    [$issue] = twoIssues();
+    $one = series($issue, 'Alpha');
+    $url = "/desk/forge/open-issues/{$issue->id}";
+
+    $table = manager("{$url}?relation=series", 'series', 'View');
+    expect(data_get($table, 'resource.table.headerActions.*.name'))->toBe(['create'])
+        ->and(array_keys((array) data_get($table, "recordActions.{$one->id}")))->toBe(['edit']);
+
+    from($url)->patchJson("{$url}/relations/series/{$one->id}", ['title' => 'Omega'], ['Accept' => 'text/html'])->assertRedirect($url);
+    from($url)->postJson("{$url}/relations/series", ['title' => 'Beta'], ['Accept' => 'text/html'])->assertRedirect($url);
+    expect($issue->series()->orderBy('id')->pluck('title')->all())->toBe(['Omega', 'Beta']);
+
+    get("{$url}/edit")->assertForbidden();
+});
+
+it('versions the records that a bulk action which compares versions may run on', function () {
+    tenantPanel(fn (Panel $panel) => $panel->resources([OpenIssueResource::class]));
+    [$issue] = twoIssues();
+    [$open, $closed] = [series($issue, 'Alpha'), series($issue, 'Closed')];
+
+    $table = manager("/desk/forge/open-issues/{$issue->id}?relation=series", 'series', 'View');
+    expect(data_get($table, 'bulkActions'))->toBe([$open->id => ['close-series', 'delete'], $closed->id => ['delete']])
+        ->and(array_keys((array) data_get($table, 'recordVersions')))->toBe([$open->id]);
 });
 
 it('counts the badges apart from the page', function () {

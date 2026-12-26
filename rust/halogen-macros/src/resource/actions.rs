@@ -81,19 +81,6 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "action",
         quote!(::halogen::action::BulkActions::<#resource>::new().add::<::halogen::action::DeleteBulkAction>()),
     )?;
-    // The list's header shows the import and the export that the resource configures, unless
-    // the toolbar shows them.
-    let place = |configured: bool, method: TokenStream, name: TokenStream| {
-        configured.then(|| {
-            quote! {
-                let actions = if toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
-                    actions
-                } else {
-                    actions.#method()
-                };
-            }
-        })
-    };
     let (place_import, place_export) = (
         place(import.is_some(), quote!(add_import), quote!(Import)),
         place(export.is_some(), quote!(add_export), quote!(Export)),
@@ -243,6 +230,19 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     })
 }
 
+// A list's header shows the import and the export that are configured, unless the toolbar shows them.
+fn place(configured: bool, method: TokenStream, name: TokenStream) -> Option<TokenStream> {
+    configured.then(|| {
+        quote! {
+            let actions = if toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
+                actions
+            } else {
+                actions.#method()
+            };
+        }
+    })
+}
+
 fn manager_lists(declaration: &Declaration, exchange: &Exchange, uses: &Uses) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
     let compiled = [
@@ -274,8 +274,10 @@ fn manager_lists(declaration: &Declaration, exchange: &Exchange, uses: &Uses) ->
         quote!(::halogen::action::BulkActions::<#resource>::new()),
     )?;
     let (exports, imports) = (exchange.export.is_some(), exchange.import.is_some());
-    let add_export = exports.then(|| quote!(.add_export()));
-    let add_import = imports.then(|| quote!(.add_import()));
+    let (place_export, place_import) = (
+        place(exports, quote!(add_export), quote!(Export)),
+        place(imports, quote!(add_import), quote!(Import)),
+    );
     let header_actions = lists(
         "header_actions",
         "HeaderActions",
@@ -288,7 +290,9 @@ fn manager_lists(declaration: &Declaration, exchange: &Exchange, uses: &Uses) ->
             } else {
                 actions.add::<::halogen::action::CreateAction>()
             };
-            actions #add_export #add_import
+            #place_export
+            #place_import
+            actions
         }),
     )?;
     Ok(quote! {
@@ -303,17 +307,27 @@ fn manager_lists(declaration: &Declaration, exchange: &Exchange, uses: &Uses) ->
                 ::core::stringify!(#resource),
             ));
         }
-        for (action, method, configured) in [
-            (::halogen::relation_manager::ManagerAction::Export, "export", #exports),
-            (::halogen::relation_manager::ManagerAction::Import, "import", #imports),
+        for (action, builtin, method, configured) in [
+            (
+                ::halogen::relation_manager::ManagerAction::Export,
+                ::halogen::schema::BuiltinActionName::Export,
+                "export",
+                #exports,
+            ),
+            (
+                ::halogen::relation_manager::ManagerAction::Import,
+                ::halogen::schema::BuiltinActionName::Import,
+                "import",
+                #imports,
+            ),
         ] {
             match (header_actions.contains(action), configured) {
                 (true, false) => problems.push(::std::format!(
                     "{} shows the {method}, which it doesn't configure: add `fn {method}`",
                     ::core::stringify!(#resource),
                 )),
-                (false, true) => problems.push(::std::format!(
-                    "{}'s `fn {method}` configures the {method}, which its header doesn't show: add \
+                (false, true) if !toolbar_actions.has_builtin(builtin) => problems.push(::std::format!(
+                    "{}'s `fn {method}` configures the {method}, which neither its header nor its toolbar shows: add \
                      `add_{method}()` to `header_actions`",
                     ::core::stringify!(#resource),
                 )),

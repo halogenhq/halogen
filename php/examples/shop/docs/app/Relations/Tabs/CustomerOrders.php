@@ -35,6 +35,13 @@ final class CustomerOrders extends RelationManagers\CustomerOrders
     }
     // #endregion resources/managing-relationships/eager
 
+    // #region resources/managing-relationships/without-read-only
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+    // #endregion resources/managing-relationships/without-read-only
+
     // #region resources/relation-managers/8
     public function badge(Model $customer): ?NavigationBadge
     {

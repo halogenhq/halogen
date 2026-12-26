@@ -604,7 +604,7 @@ async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
-async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Result<()> {
+async fn the_view_pages_managers_leave_out_the_built_in_writes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let writer = staff(Role::Author).await?;
@@ -616,8 +616,10 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
-        .equals("relationManager:posts.resource.table.headerActions", json!([]))
-        .equals("relationManager:posts.resource.table.recordActions", json!([]));
+        .equals("relationManager:posts.resource.table.headerActions.0.name", "export")
+        .missing("relationManager:posts.resource.table.headerActions.1")
+        .equals("relationManager:posts.resource.table.recordActions.0.name", "publish")
+        .missing("relationManager:posts.resource.table.recordActions.1");
     assert_eq!(titles(&view, "relationManager:posts"), ["Read only"]);
 
     // The viewer may view the staff member but not update them, so the manager's writes are forbidden.
@@ -687,13 +689,15 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     };
     let now = || PublishInput { published_at: None };
 
-    // An editor publishes any post, but can't update an admin's staff record, so its manager runs
-    // nothing.
+    // An editor publishes any post, also from the View page of an admin's staff record, which they can't update.
     manager(&admin)
         .call_action::<Publish>(post.id, now())
         .acting_as_past_challenge(&editor)
+        .follow_redirects()
         .await
-        .assert_status(403);
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published");
+    assert!(Post::find_or_fail(post.id).await?.published);
 
     // A contributor's record lists their drafts, but the action leaves publishing them to an editor,
     // as it refuses on the posts list.
@@ -713,7 +717,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
         .await
         .assert_status(404);
 
-    for refused in [&post, &filed, &handed] {
+    for refused in [&filed, &handed] {
         assert!(!Post::find_or_fail(refused.id).await?.published, "{}", refused.title);
     }
     Ok(())
@@ -1131,19 +1135,18 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         "{file}"
     );
 
-    // A writer's scope hides every colleague. A viewer can find the record but cannot edit it.
+    // A viewer exports what they read on the View page, without the fees.
+    let viewer = staff(Role::Viewer).await?;
+    let file = download(&viewer, &posts).await;
+    assert!(file.contains("Paid feature") && !file.contains("Fee"), "{file}");
+
+    // A writer's scope hides every colleague.
     let colleague = staff(Role::Author).await?;
     posts
         .export()
         .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
-    let viewer = staff(Role::Viewer).await?;
-    posts
-        .export()
-        .acting_as_past_challenge(&viewer)
-        .await
-        .assert_forbidden();
     Ok(())
 }
 

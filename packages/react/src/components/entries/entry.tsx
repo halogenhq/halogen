@@ -1,6 +1,8 @@
 import {
+    inCurrency,
     isCustomEntry,
     isSafeUrl,
+    ownCurrency,
     peekUrl,
     unreachable,
     type Alignment,
@@ -177,7 +179,13 @@ function EntryContent({
     }
     switch (component.component) {
         case 'TextEntry':
-            return <TextEntryContent component={component} value={value} linked={linked} />;
+            return (
+                <TextEntryContent
+                    component={inCurrency(component, ownCurrency(values, component.name))}
+                    value={value}
+                    linked={linked}
+                />
+            );
         case 'IconEntry':
             return <IconEntryContent component={component} value={value} />;
         case 'KeyValueEntry':

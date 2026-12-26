@@ -71,6 +71,10 @@ pub const RECORD_LOCALES: &str = "$locales";
 /// the bar of each progress column or entry whose maximum is the record's own, by name.
 pub const MAX_VALUES: &str = "$maxValues";
 
+/// The key under which a record or an infolist's entry states carry the ISO 4217 code of the currency
+/// of each entry whose amount is in the record's own, by name.
+pub const CURRENCIES: &str = "$currencies";
+
 /// The key under which a record or an infolist's entry states carry the URL that answers the
 /// [`RecordPeek`](crate::props::RecordPeek) of the related record of each entry that peeks at it, by
 /// name.

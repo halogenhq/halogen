@@ -194,6 +194,46 @@ Three things to know:
 
 If the cache is in the same database, every page visit writes to it, and most reads then go to the primary. Keep the cache in Redis or on a connection of its own.
 
+## Connecting with a read-only user [#read-only]
+
+Some panels only show data, such as the orders of a system that something else writes. You may then connect with a database user that can't write:
+
+```sql
+CREATE ROLE shop_panel LOGIN PASSWORD 'secret';
+GRANT USAGE ON SCHEMA public TO shop_panel;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO shop_panel;
+```
+
+Lists, searches, View pages and exports that download at once only read. The rest of the panel needs three things:
+
+- **Another place for the session, the cache and the jobs.** By default, all three write to the database. For example, use `SESSION_DRIVER=redis`, `CACHE_STORE=redis` and `QUEUE_CONNECTION=redis`.
+- **Policies that refuse each write.** Your team then sees no button that would fail. See [Authorize a resource](../users/authorization.md).
+- **A right to change three columns of the users.** Laravel changes the row of the person who logs in or out:
+
+  ```sql
+  GRANT UPDATE (password, remember_token, updated_at) ON users TO shop_panel;
+  ```
+
+Those changes are:
+
+- A logout replaces the remember token:php[ if there is one].
+- A login with **Remember me** creates the token if there is none.
+- A login hashes the password again if your app's hashing settings differ from those of the stored hash.:php[ Set `hashing.rehash_on_login` to `false` to turn this off.]
+
+:::rust
+An action that calls a service still works. Use [`without_database_transactions`](../actions/index.md#call-a-service), which reads the record without locking it. A lock needs the right to update the table.
+:::
+
+:::go
+An action that calls a service still works. Use [`WithoutDatabaseTransactions`](../actions/index.md#call-a-service), which reads the record without locking it. A lock needs the right to update the table.
+:::
+
+:::php
+An action on a record locks its row, which needs the right to update that table. Grant it for the tables whose records have an action of yours.
+:::
+
+Leave out what keeps its own rows in the database: the [activity log](../resources/activity-log.md), saved views, notifications, discussions and exports on the queue. Or grant the right to write their tables.
+
 ## Releasing a version
 
 If a release changes the database, pause the panel while you migrate. Then check the release and bring the panel back.

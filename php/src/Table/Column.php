@@ -390,6 +390,7 @@ abstract class Column implements Laid
         );
         $cell = new CellState(
             color: $color instanceof Color || $color instanceof CustomColor ? $color : Absent::Property,
+            currency: ($this instanceof TextColumn ? $this->currencyOf($record) : null) ?? Absent::Property,
             description: is_string($description) && $description !== '' ? $description : Absent::Property,
             icon: $icon instanceof Icon || $icon instanceof CustomIcon ? $icon : Absent::Property,
             tooltip: is_string($tooltip) && $tooltip !== '' ? $tooltip : Absent::Property,
