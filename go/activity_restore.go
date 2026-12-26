@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
@@ -359,6 +360,7 @@ func (pg *resourcePages) previewRestore(r *web.Request) *web.Response {
 	if preview.Changes == nil {
 		preview.Changes = []schema.ActivityChange{}
 	}
+	preview.IconNodes = icons.Of(preview.Changes)
 
 	return web.JSON(preview)
 }

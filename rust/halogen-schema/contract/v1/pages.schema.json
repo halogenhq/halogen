@@ -305,6 +305,10 @@
                         "$ref": "#/$defs/ActivityEntry"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the changes' fields name. Absent without one."
                 }
             },
             "required": [
@@ -322,6 +326,10 @@
                         "$ref": "#/$defs/ActivityChange"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the changes' fields name. Absent without one."
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",

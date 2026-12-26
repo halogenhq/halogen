@@ -21,6 +21,7 @@ import type {
 } from './contract.gen';
 import { describeError } from './errors';
 import type { Translator } from './i18n';
+import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
@@ -283,6 +284,8 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                 url: conversationUrl(options.conversationsUrl, id),
             });
             if (!isCurrent()) return;
+            for (const part of messages.flatMap(({ parts }) => parts))
+                if (part.type === 'dynamic-tool') keepIconNodes(part.approval?.descriptor);
             undone = new Map(
                 messages.flatMap(({ parts }) =>
                     parts.flatMap((part) =>

@@ -12,6 +12,7 @@ use super::steps::Frozen;
 use crate::ai::tools::{Answer, Approval, Proposal, Refusal, Reply, Tool, ToolError, Toolbox};
 use crate::ai::{Grant, Scope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
+use crate::icon_nodes;
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use laravel::time::ToSpan;
@@ -397,6 +398,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 summary: writes.summary,
                 records: writes.records,
                 expires_at,
+                icon_nodes: icon_nodes::of(&(&writes.changes, &writes.input)),
                 changes: writes.changes,
                 count,
                 destructive: writes.is_destructive,

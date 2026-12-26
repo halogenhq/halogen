@@ -21,6 +21,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\SharedPanel;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -129,7 +130,7 @@ final readonly class ActivityReader
             $users = $this->users($entries);
             $sizes = $this->batchSizes($entries);
 
-            return new ActivityPage(array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
+            $shown = array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
                 $changes = $projection->changes($entry->changes);
                 $restorable = array_map(fn (ActivityChange $change): bool => $change->component !== Absent::Property && $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
 
@@ -140,7 +141,9 @@ final readonly class ActivityReader
                     $changes,
                     $restorable,
                 ), restoreUrl: in_array(true, $restorable, true) ? $this->resources->url($resource, 'activity.restore.show', $record, ['entry' => $entry->id]) : null, source: $sources[$entry->restored_from ?? ''] ?? null);
-            }, $entries));
+            }, $entries);
+
+            return new ActivityPage($shown, IconDrawings::in($shown) ?? Absent::Property);
         };
 
         return new OptionalScroll($page, metadata: function () use (&$metadata): ScrollMetadata {

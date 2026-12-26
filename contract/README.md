@@ -77,7 +77,7 @@ A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, 
 | Drawings | The icons they cover |
 |---|---|
 | The page's `iconNodes` | Those of the page's own props, such as `headerActions`, `actionStates` and `subNavigation` |
-| `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget's data, a page of notifications or a JSON answer | Those of the object that holds it |
+| `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget's data, a page of notifications, a page of a record's activity, an assistant's proposal or a JSON answer | Those of the object that holds it |
 | `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions, and that the values of its icon columns name |
 | The View page's `iconNodes`, and a `RecordView`'s in `resource` | Those that the record's values name in the infolist's icon entries, too |
 | `iconNodes` in `EntryStates` | Those that the values of its icon entries name, except in the items of a repeated entry |

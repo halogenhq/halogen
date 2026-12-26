@@ -485,6 +485,10 @@ export interface Proposal {
      */
     expiresAt: string;
     /**
+     * The drawings of the icons that the fields of `changes` and `input` name. Absent without one.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.
      */
     input?: ProposalInput[];
@@ -5347,6 +5351,10 @@ export interface ActivityPage {
      * The page's entries, newest first.
      */
     data: ActivityEntry[];
+    /**
+     * The drawings of the icons that the changes' fields name. Absent without one.
+     */
+    iconNodes?: IconNodes;
 }
 /**
  * What Restore would write on the record as it stands, which `GET {restoreUrl}` answers as a write's preview tells it: each field whose value it changes, with its value now as `old` and the value it puts back as `new`, and the record's version, which the restore sends back.
@@ -5359,6 +5367,10 @@ export interface ActivityRestorePreview {
      * The fields that the restore changes, in the form's order: none when the record holds their old values already.
      */
     changes: ActivityChange[];
+    /**
+     * The drawings of the icons that the changes' fields name. Absent without one.
+     */
+    iconNodes?: IconNodes;
     /**
      * The record's version as the preview read it: none for a resource that checks no versions.
      */

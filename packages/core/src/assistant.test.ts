@@ -15,6 +15,7 @@ import {
 } from './assistant';
 import type { ConversationMessage, Flash, MessageChunk } from './contract.gen';
 import type { Translator } from './i18n';
+import { iconNode } from './icon-nodes';
 import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
 
@@ -224,7 +225,11 @@ describe('createConversation', () => {
     it('opens a conversation and follows the run that goes on, again as the network comes back', async () => {
         const { conversation } = session();
         const messages = { conversation: { id: 'c1', title: 'Hi', lastMessageAt: '' }, messages: [] as unknown[] };
-        const running = { id: 'm1', role: 'assistant', metadata: metadata('running'), parts: [] };
+        const iconNodes = { megaphone: [['path', { d: 'm3 11 18-5v12L3 14v-3z' }]] };
+        const call = { type: 'dynamic-tool', toolCallId: 't1', toolName: 'run-action', input: {} };
+        const approval = { id: 'a1', descriptor: { ...proposal, iconNodes } };
+        const parts = [{ ...call, state: 'approval-requested', approval }];
+        const running = { id: 'm1', role: 'assistant', metadata: metadata('running'), parts };
         vi.spyOn(http, 'getClient').mockReturnValue({
             request: async () => ({
                 status: 200,
@@ -235,6 +240,7 @@ describe('createConversation', () => {
         fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
         await conversation.open('c1');
         expect(asked()).toEqual(['GET /admin/assistant/conversations/c1/run']);
+        expect(iconNode('megaphone')).toEqual(iconNodes.megaphone);
 
         const stop = conversation.start();
         fetch.mockResolvedValueOnce(stream(...answered('Back.')));

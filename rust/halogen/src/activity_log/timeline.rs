@@ -18,6 +18,7 @@ use crate::form::passwords::Passwords;
 use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::i18n::{self, ACTIVITY_EVENT};
+use crate::icon_nodes;
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
 use crate::resource::unseen::Unseen;
@@ -99,7 +100,8 @@ const CURSOR: &str = "activity";
 
 #[derive(Serialize)]
 struct TimelinePage {
-    data: Vec<schema::ActivityEntry>,
+    #[serde(flatten)]
+    page: schema::ActivityPage,
     #[serde(skip)]
     scroll: ScrollMetadata,
 }
@@ -179,7 +181,10 @@ pub(crate) async fn record_props<U: PanelUser>(
             data.push(entry);
         }
         Ok::<_, laravel::Error>(TimelinePage {
-            data,
+            page: schema::ActivityPage {
+                icon_nodes: icon_nodes::of(&data),
+                data,
+            },
             scroll: page.scroll,
         })
     })

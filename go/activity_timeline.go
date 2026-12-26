@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
@@ -108,6 +109,7 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 			}
 			shown.Data = append(shown.Data, entry)
 		}
+		shown.IconNodes = icons.Of(shown.Data)
 
 		return inertia.Scroll(shown), nil
 	})

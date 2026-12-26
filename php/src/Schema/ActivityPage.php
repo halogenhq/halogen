@@ -7,8 +7,12 @@ namespace Halogen\Schema;
 /** @internal */
 final readonly class ActivityPage extends WireObject
 {
-    /** @param  list<ActivityEntry>  $data */
+    /**
+     * @param  list<ActivityEntry>  $data
+     * @param  Map<list<IconElement>>|Absent  $iconNodes
+     */
     public function __construct(
         public array $data,
+        public Map|Absent $iconNodes = Absent::Property,
     ) {}
 }

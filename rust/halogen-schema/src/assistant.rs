@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{ActivityChange, Component, KeyBinding, Notification, ScreenView};
+use crate::{ActivityChange, Component, IconNodes, KeyBinding, Notification, ScreenView};
 
 /// The panel's assistant, as every page of a user who may open it shares it.
 #[serde_with::skip_serializing_none]
@@ -229,6 +229,9 @@ pub struct Proposal {
     /// Whether it destroys or unlinks what it writes, as a delete does.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub destructive: bool,
+    /// The drawings of the icons that the fields of `changes` and `input` name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The values that an action runs with, in its modal's order, under its fields' labels. Empty for
     /// another write, and for an action without a modal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

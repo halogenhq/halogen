@@ -34,6 +34,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/schema"
 )
@@ -1009,6 +1010,7 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 	frozen := frozenProposal{ID: str.ULID(), ToolCallID: call.ID, Tool: call.Name, Arguments: arguments, ExpiresAt: date.Now(x.r).Add(proposalLifetime)}
 	x.steps.Proposals = append(x.steps.Proposals, frozen)
 	proposed.ExpiresAt = frozen.ExpiresAt.UTC().Format(time.RFC3339)
+	proposed.IconNodes = icons.Of(proposed.Changes, proposed.Input)
 	x.emit(assistantstream.Event{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &proposed})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: "The user is asked to approve this call. It hasn't run."}, true
