@@ -63,7 +63,7 @@ If the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-st
 
 To include a column in the table's search, use :rust[`searchable`]:go[`Searchable`]:php[`searchable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search by Email box."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/6]{meta='title="admin/customers.go"'}
 

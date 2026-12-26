@@ -1117,7 +1117,7 @@ describe('the selection bar', () => {
         await nextTick();
         await fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
         await screen.findByRole('region', { name: 'Selected posts' });
-        expect(screen.getByRole('textbox', { name: 'Search Status' })).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Search by Status' })).not.toBeNull();
     });
 });
 
@@ -1724,7 +1724,7 @@ describe('the list’s quiet chrome', () => {
             searchable: true,
             columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
         } as Partial<Resource['table']>);
-        for (const name of [t('table.search'), 'Search Status']) {
+        for (const name of [t('table.search'), 'Search by Status']) {
             expect(classes(screen.getByRole('textbox', { name }))).toContain('text-ellipsis');
         }
     });
