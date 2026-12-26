@@ -43,7 +43,7 @@
     }
 
     function run() {
-        if (options.optimistic) return optimistically({ action, url, slug, options }, () => (open = false), t);
+        if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, () => (open = false), t);
         const { onSuccess } = options;
         postRun(
             action,
@@ -56,7 +56,7 @@
                     onSuccess?.();
                 },
             },
-            { onProcessing: (running) => (processing = running) },
+            { onProcessing: (running) => (processing = running), signal: loaded.signal },
         );
     }
 

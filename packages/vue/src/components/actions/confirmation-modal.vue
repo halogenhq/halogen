@@ -43,7 +43,7 @@ const initialFocus = () => elementOf(action.color === 'danger' ? cancel.value : 
 const close = () => emit('update:open', false);
 
 function run() {
-    if (options.optimistic) return optimistically({ action, url, slug, options }, close, t);
+    if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, close, t);
     const { onSuccess } = options;
     postRun(
         action,
@@ -56,7 +56,7 @@ function run() {
                 onSuccess?.();
             },
         },
-        { onProcessing: (running) => (processing.value = running) },
+        { onProcessing: (running) => (processing.value = running), signal: loaded.signal },
     );
 }
 

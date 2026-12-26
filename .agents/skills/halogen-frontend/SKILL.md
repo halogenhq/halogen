@@ -267,7 +267,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
 | `visitConfirmation(url, data)` | A JSON write that the server refused until the user confirms who they are: asks for it again as a visit, which leads to the confirm page. A form with changes asks before it leaves |
-| `confirmFirst(action, run)`, of `./password-confirmation` | Before the run of an action that requires a confirmation. It asks the server, opens the renderer's dialog if the user has to answer, and runs once. `postRun` and the form session call it |
+| `confirmFirst(action, run, { onWaiting, signal })`, of `./password-confirmation` | Before the run of an action that requires a confirmation. It asks the server, opens the renderer's dialog if the user has to answer, and runs once. Leaving the page or aborting `signal`, which a modal does as it closes, ends the question with its requests, and a late answer does nothing. `postRun` and the form session call it |
 | `requestStream(method, url)`, of `./assistant` | A request whose answer is a stream, with the panel's session and CSRF token, which the conversation reads |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |

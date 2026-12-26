@@ -144,26 +144,27 @@ Give Inertia `visitOptions` as its default options. This function only adds a he
 
 ### Confirming the user
 
-An action with `requiresPasswordConfirmation` runs only for a user who confirmed recently who they are. The actions and forms of core ask before they send the run, at `passwordConfirmationUrl` of the [`panel` prop](page-props.md). Your renderer draws the question. Read it with `getConfirmation` and `subscribeToConfirmation`, and draw the dialog beside the page, above whatever is open:
+An action with `requiresPasswordConfirmation` runs only for a user who confirmed recently who they are. The actions and forms of core ask before they send the run, at `passwordConfirmationUrl` of the [`panel` prop](page-props.md). Your renderer draws the question, in a dialog beside the page and above whatever is open. Read it with these functions:
 
 ```ts
-import {
-    acceptConfirmation,
-    chooseConfirmation,
-    dismissConfirmation,
-    getConfirmation,
-    refuseConfirmation,
-    resendConfirmationCode,
-    subscribeToConfirmation,
-} from '@halogenhq/core/password-confirmation'
+import { getConfirmation, subscribeToConfirmation } from '@halogenhq/core/password-confirmation'
 ```
 
-- `confirmation` holds the props of the [`ConfirmPassword` page](page-props.md#account-pages), so both may use one component.
-- Post the answer to `confirmation.url` as JSON, with Inertia's `useHttp`. Call `acceptConfirmation` after a `201`, which sends the run. Show the errors of a `422` beside the field. Give any other failure to `refuseConfirmation`.
-- `chooseConfirmation` shows another of the user's factors, and `resendConfirmationCode` sends another code.
-- `dismissConfirmation` closes the dialog, and nothing runs.
+`getConfirmation` returns the question, whose methods answer that question alone. Key the dialog's content by its `id`, so that each question starts empty.
 
-If you send the run of an action yourself, wrap it in `confirmFirst(action, run)`. Without a `passwordConfirmationUrl`, it sends the run at once, and the server leads the user to the page.
+| Member | Use |
+|---|---|
+| `confirmation` | The props of the [`ConfirmPassword` page](page-props.md#account-pages), so both may use one component |
+| `open`, `loading` | Whether the dialog is open, and whether another way to confirm is loading |
+| `accept(status, notify)` | Call it with the response's status when the answer succeeds. A `201` sends the run |
+| `refuse(failure, notify)` | Call it with any failure other than a `422`, whose errors you show beside the field |
+| `choose(provider, notify)` | Shows another of the user's factors |
+| `resend(notify)` | Sends another code |
+| `dismiss()` | Closes the dialog, and nothing runs. Leaving the page does the same |
+
+Post the answer to `confirmation.url` as JSON, with Inertia's `useHttp`.
+
+If you send the run of an action yourself, wrap it in `confirmFirst(action, run, { onWaiting, signal })`. `onWaiting` tells you whether to disable the trigger, and `signal` gives the question up when the modal that asked closes. Without a `passwordConfirmationUrl`, it sends the run at once, and the server leads the user to the page.
 
 ### Writing and reloading
 

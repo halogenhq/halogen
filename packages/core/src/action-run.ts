@@ -145,6 +145,8 @@ type RunCallbacks = {
     onProcessing?: (processing: boolean) => void;
     // As the run goes out, which is when the modal of an optimistic one closes.
     onSend?: () => void;
+    // The modal's that runs it (`LoadedModal`).
+    signal?: AbortSignal;
 };
 
 // Posts a run of the `action` at `url`, after the write or the visit in flight, which it would interrupt.
@@ -160,7 +162,7 @@ export function postRun(
     url: string,
     { slug, t, notify }: Runs,
     options: RunOptions,
-    { onProcessing = () => {}, onSend }: RunCallbacks = {},
+    { onProcessing = () => {}, onSend, signal }: RunCallbacks = {},
 ) {
     const { selection, version, input = {}, only, optimistic, onSuccess } = options;
     const post = () =>
@@ -173,13 +175,19 @@ export function postRun(
             invalidateCacheTags: resourceCacheTag(slug),
             onSuccess: (page) => !failed(page) && onSuccess?.(),
         });
+    let waited = false;
+    const onWaiting = (waiting: boolean) => {
+        waited = waiting;
+        onProcessing(waiting);
+    };
     const send = () => {
         onSend?.();
         if (!optimistic) onProcessing(true);
+        else if (waited) onProcessing(false);
         if (optimistic || isVisiting()) void afterVisits().then(post);
         else post();
     };
-    confirmFirst(action, send, onProcessing);
+    confirmFirst(action, send, { onWaiting, signal });
 }
 
 // The endpoint that a run posts to: `url`, with the record's `version` as the page showed it for an action that

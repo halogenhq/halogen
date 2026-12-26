@@ -109,6 +109,8 @@ export type FormSessionOptions = {
     autosave?: { delay: number; except?: ReadonlySet<string> };
     // The action that the form's save runs, which may ask the user to confirm it's them first.
     runs?: ConfirmedAction;
+    // Of the modal that holds the form (`LoadedModal`), which gives up the question as it closes.
+    signal?: AbortSignal;
     // The content locales of a form with translatable fields, the form's `locales`, and the page's address, whose
     // `?locale=` names the one that the form opens in. The page's, so that the server draws the locale that the browser
     // takes over.
@@ -196,6 +198,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
+    let leaving = new AbortController();
     let revision = 0;
 
     const publish = () => {
@@ -481,14 +484,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
-        confirmFirst(
-            action,
-            () => sendAction(action, actions),
-            (waiting) => {
-                runningAction = waiting ? action.name : null;
-                emit();
-            },
-        );
+        // It runs until its answer has applied, so that a save meanwhile waits for the values it sets.
+        const onWaiting = (waiting: boolean) => {
+            runningAction = waiting ? action.name : null;
+            emit();
+        };
+        confirmFirst(action, () => sendAction(action, actions), { onWaiting, signal: askSignal() });
     };
 
     const sendAction = (action: FormAction, actions: ActionsEndpoint) => {
@@ -561,7 +562,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         return true;
     };
 
-    const wait = (waiting: boolean) => {
+    // A form in no modal gives up the question as it leaves the page.
+    const askSignal = () => options.signal ?? leaving.signal;
+
+    const onWaiting = (waiting: boolean) => {
         processing = waiting;
         emit();
     };
@@ -576,8 +580,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             return;
         }
         if (options.runs && !submission.confirmed) {
-            confirmFirst(options.runs, () => send({ ...submission, confirmed: true }), wait);
-            return;
+            const run = () => {
+                processing = false;
+                send({ ...submission, confirmed: true });
+                emit();
+            };
+            return confirmFirst(options.runs, run, { onWaiting, signal: askSignal() });
         }
         last = submission;
         failedSave = null;
@@ -901,6 +909,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
+            if (leaving.signal.aborted) leaving = new AbortController();
             const stops = [subscribeToVisits(pump)];
             if (options.draftKey !== undefined) stops.push(followPage());
             stopFollowing = () => {
@@ -912,6 +921,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             if (!listeners.delete(listener) || listeners.size > 0) return;
             stopFollowing?.();
             stopFollowing = undefined;
+            leaving.abort();
             clearTimeout(waiting?.timer);
             waiting = null;
             clearTimeout(draftTimer);

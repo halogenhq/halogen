@@ -1,13 +1,5 @@
 <script lang="ts">
-    import type { PasswordConfirmation } from '@halogenhq/core';
-    import {
-        acceptConfirmation,
-        chooseConfirmation,
-        confirmationDescription,
-        dismissConfirmation,
-        refuseConfirmation,
-        resendConfirmationCode,
-    } from '@halogenhq/core/password-confirmation';
+    import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
     import { useHttp } from '@inertiajs/svelte';
     import { AuthLinkButton } from '@/components/auth-link';
     import type { ChallengeAnswer, SendAnswer } from '@/components/multi-factor/challenge-answer.svelte';
@@ -16,33 +8,30 @@
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
 
-    // Each time the dialog opens it starts over.
-    let {
-        confirmation,
-        panelPath,
-        loading,
-    }: { confirmation: PasswordConfirmation; panelPath: string; loading: boolean } = $props();
+    // Each question starts over.
+    let { question }: { question: AskedConfirmation } = $props();
     const t = useTranslator();
     let recovery = $state(false);
     const form = useHttp<ChallengeAnswer>({});
     const description = $derived(
-        recovery ? 'auth.multi_factor.challenge.recovery' : confirmationDescription(confirmation),
+        recovery ? 'auth.multi_factor.challenge.recovery' : confirmationDescription(question.confirmation),
     );
 
     const send: SendAnswer = (answer, onError) => {
+        const { confirmation, accept, refuse, choose } = question;
         form.transform(() => answer)
             .post(confirmation.url, {
-                onSuccess: acceptConfirmation,
+                onSuccess: (_, { status }) => accept(status, toast),
                 onError: () => {
                     onError();
-                    if (answer.provider && confirmation.passkeyOptions) void chooseConfirmation(answer.provider, toast);
+                    if (answer.provider && confirmation.passkeyOptions) void choose(answer.provider, toast);
                 },
             })
-            .catch((failure: unknown) => refuseConfirmation(failure, toast));
+            .catch((failure: unknown) => refuse(failure, toast));
     };
-    function choose(provider: string) {
+    function chooseOther(provider: string) {
         form.clearErrors();
-        void chooseConfirmation(provider, toast);
+        void question.choose(provider, toast);
     }
 </script>
 
@@ -51,12 +40,12 @@
     {#if description}<DialogDescription>{t(description)}</DialogDescription>{/if}
 </DialogHeader>
 <PasswordConfirmationForm
-    {confirmation}
-    {panelPath}
-    form={{ errors: form.errors, processing: form.processing || loading }}
+    confirmation={question.confirmation}
+    panelPath={question.panelPath}
+    form={{ errors: form.errors, processing: form.processing || question.loading }}
     bind:recovery
     onSend={send}
-    onResend={() => void resendConfirmationCode(toast)}
-    onChoose={choose}
+    onResend={() => void question.resend(toast)}
+    onChoose={chooseOther}
 />
-<AuthLinkButton onclick={dismissConfirmation}>{t('actions.cancel')}</AuthLinkButton>
+<AuthLinkButton onclick={question.dismiss}>{t('actions.cancel')}</AuthLinkButton>

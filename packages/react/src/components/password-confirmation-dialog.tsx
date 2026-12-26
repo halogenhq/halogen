@@ -1,12 +1,4 @@
-import type { PasswordConfirmation } from '@halogenhq/core';
-import {
-    acceptConfirmation,
-    chooseConfirmation,
-    confirmationDescription,
-    dismissConfirmation,
-    refuseConfirmation,
-    resendConfirmationCode,
-} from '@halogenhq/core/password-confirmation';
+import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
 import { useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import { AuthLinkButton } from '@/components/auth-link';
@@ -17,21 +9,22 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-type Asked = { confirmation: PasswordConfirmation; panelPath: string; loading: boolean };
+type Props = { question: AskedConfirmation };
 
 // Over the page whose action asks for it, with what the confirm page offers.
-export function PasswordConfirmationDialog({ open, ...asked }: Asked & { open: boolean }) {
+export function PasswordConfirmationDialog({ question }: Props) {
     return (
-        <ResponsiveDialog open={open} onOpenChange={(next) => !next && dismissConfirmation()}>
+        <ResponsiveDialog open={question.open} onOpenChange={(next) => !next && question.dismiss()}>
             <ResponsiveDialogContent className="gap-5 sm:max-w-sm! [&_[data-slot=field-separator-content]]:bg-popover">
-                <Asking {...asked} />
+                <Asking key={question.id} question={question} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
 }
 
-// Each time the dialog opens it starts over.
-function Asking({ confirmation, panelPath, loading }: Asked) {
+// Each question starts over.
+function Asking({ question }: Props) {
+    const { confirmation, panelPath, loading } = question;
     const t = useTranslator();
     const [recovery, setRecovery] = useState(false);
     const { errors, processing, transform, post, clearErrors } = useHttp<ChallengeAnswer>({});
@@ -39,12 +32,12 @@ function Asking({ confirmation, panelPath, loading }: Asked) {
     const send = (answer: ChallengeAnswer, onError: () => void) => {
         transform(() => answer);
         post(confirmation.url, {
-            onSuccess: acceptConfirmation,
+            onSuccess: (_, { status }) => question.accept(status, toast),
             onError: () => {
                 onError();
-                if (answer.provider && confirmation.passkeyOptions) void chooseConfirmation(answer.provider, toast);
+                if (answer.provider && confirmation.passkeyOptions) void question.choose(answer.provider, toast);
             },
-        }).catch((failure: unknown) => refuseConfirmation(failure, toast));
+        }).catch((failure: unknown) => question.refuse(failure, toast));
     };
 
     return (
@@ -59,13 +52,13 @@ function Asking({ confirmation, panelPath, loading }: Asked) {
                 form={{ errors, processing: processing || loading, send }}
                 recovery={recovery}
                 onRecovery={setRecovery}
-                onResend={() => void resendConfirmationCode(toast)}
+                onResend={() => void question.resend(toast)}
                 onChoose={(provider) => {
                     clearErrors();
-                    void chooseConfirmation(provider, toast);
+                    void question.choose(provider, toast);
                 }}
             />
-            <AuthLinkButton onClick={dismissConfirmation}>{t('actions.cancel')}</AuthLinkButton>
+            <AuthLinkButton onClick={question.dismiss}>{t('actions.cancel')}</AuthLinkButton>
         </>
     );
 }

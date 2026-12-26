@@ -195,6 +195,16 @@ export function described(element: Element): string {
 // What the page's live regions announce.
 export const announced = () => screen.queryAllByRole('status').map(said);
 
+// An answer with a status of its own, where any other is a `200`. One without data has no body.
+class Reply {
+    constructor(
+        readonly status: number,
+        readonly data?: unknown,
+    ) {}
+}
+
+export const reply = (status: number, data?: unknown) => new Reply(status, data);
+
 type Answer = (config: HttpRequestConfig) => unknown;
 
 type Held = {
@@ -217,7 +227,9 @@ export function server() {
         http.setClient({
             request: async (config) => {
                 requests.push(config);
-                return { status: 200, data: JSON.stringify(await answer(config)), headers: {} };
+                const given = await answer(config);
+                const { status, data } = given instanceof Reply ? given : reply(200, given);
+                return { status, data: data === undefined ? '' : JSON.stringify(data), headers: {} };
             },
         });
     });

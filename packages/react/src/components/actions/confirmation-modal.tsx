@@ -43,7 +43,7 @@ export function ConfirmationModal(props: ModalProps) {
                   url,
                   { slug, t, notify: toast },
                   { ...options, onSuccess: () => succeeded(props) },
-                  { onProcessing: setProcessing },
+                  { onProcessing: setProcessing, signal: loaded.signal },
               );
     return (
         <AlertDialog

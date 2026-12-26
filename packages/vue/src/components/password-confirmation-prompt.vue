@@ -15,11 +15,6 @@ const asked = useSnapshot({ subscribe: subscribeToConfirmation, getSnapshot: get
 
 <template>
     <PartSuspense v-if="asked">
-        <PasswordConfirmationDialog
-            :open="asked.open"
-            :confirmation="asked.confirmation"
-            :panel-path="asked.panelPath"
-            :loading="asked.loading"
-        />
+        <PasswordConfirmationDialog :question="asked" />
     </PartSuspense>
 </template>

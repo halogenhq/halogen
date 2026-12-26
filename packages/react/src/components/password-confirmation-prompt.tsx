@@ -13,11 +13,10 @@ const PasswordConfirmationDialog = lazyExport(
 export function PasswordConfirmationPrompt() {
     const asked = useSyncExternalStore(subscribeToConfirmation, getConfirmation, () => undefined);
     if (!asked) return null;
-    const { locale, ...dialog } = asked;
     return (
-        <LocaleContext value={locale}>
+        <LocaleContext value={asked.locale}>
             <Suspense>
-                <PasswordConfirmationDialog {...dialog} />
+                <PasswordConfirmationDialog question={asked} />
             </Suspense>
         </LocaleContext>
     );

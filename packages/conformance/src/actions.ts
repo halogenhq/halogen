@@ -21,6 +21,7 @@ import {
     message,
     press,
     recordVisits,
+    reply,
     said,
     server,
     settle,
@@ -771,12 +772,17 @@ export function runActions({ mount }: ActionsOptions): void {
                 hasRecovery: true,
             };
             // What the server says of the user, whose right code is 123456.
-            const member = (state: { confirmed: boolean }) =>
+            const member = (state: { confirmed: boolean }, right: (answer: unknown) => unknown = (answer) => answer) =>
                 answers(({ method, url: asked, params, data }) => {
                     if (asked === `${url}/status`) return state;
                     if (method === 'get') return { ...offer, provider: (params?.provider as string) ?? 'app' };
-                    if (JSON.parse(String(data)).code === '123456') return null;
-                    const body = { message: 'Wrong code', errors: { code: ['Wrong or expired code. Try again.'] } };
+                    const given = JSON.parse(String(data)) as Record<string, string>;
+                    if (asked === url && given.provider === 'app' && given.code === '123456') return right(reply(201));
+                    const errors =
+                        given.recovery_code === undefined
+                            ? { code: ['Wrong or expired code. Try again.'] }
+                            : { recovery_code: ['Wrong or used code. Try another one.'] };
+                    const body = { message: 'Wrong code', errors };
                     const response = { status: 422, data: JSON.stringify(body), headers: {} };
                     return Promise.reject(new HttpResponseError('Wrong code', response));
                 });
@@ -868,6 +874,47 @@ export function runActions({ mount }: ActionsOptions): void {
                 await click(within(await asks()).getByRole('button', { name: recovery }));
                 await labelled(message({ message: 'auth.multi_factor.recovery_code' }));
                 expect(visits).toEqual([]);
+            });
+
+            it('takes no right answer for a question that the user closed as one for the next', async () => {
+                let arrive!: () => void;
+                const late = new Promise<void>((resolve) => (arrive = resolve));
+                member({ confirmed: false }, (answer) => late.then(() => answer));
+                await page({ ...header, actions: [feature] });
+                const button = await send();
+                const question = await asks();
+                await answered('123456');
+                await press(question, 'Escape');
+                await waitFor(() => expect(question.isConnected).toBe(false));
+                await click(button);
+                await asks();
+                arrive();
+                await settle();
+                expect(sent()).toEqual([]);
+                await asks();
+            });
+
+            it("takes nothing but the server's 201 for a right answer", async () => {
+                member({ confirmed: false }, () => reply(200, {}));
+                await page({ ...header, actions: [feature] });
+                await send();
+                await answered('123456');
+                await find({ text: { message: 'errors.error' } });
+                await asks();
+                expect(sent()).toEqual([]);
+            });
+
+            it('says that a recovery code is missing where the user types it', async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                await send();
+                const recovery = message({ message: 'auth.multi_factor.challenge.use_recovery_code' });
+                await click(within(await asks()).getByRole('button', { name: recovery }));
+                await labelled(message({ message: 'auth.multi_factor.recovery_code' }));
+                const confirm = message({ message: 'auth.password_confirmation.action' });
+                await click(within(await asks()).getByRole('button', { name: confirm }));
+                await find({ text: 'Wrong or used code. Try another one.' });
+                expect(sent()).toEqual([]);
             });
 
             it('asks before a run that has no modal', async () => {

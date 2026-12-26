@@ -17,8 +17,7 @@
 </script>
 
 {#if asked.current}
-    {@const { open, confirmation, panelPath, loading } = asked.current}
     <Suspense>
-        <PasswordConfirmationDialog {open} {confirmation} {panelPath} {loading} />
+        <PasswordConfirmationDialog question={asked.current} />
     </Suspense>
 {/if}

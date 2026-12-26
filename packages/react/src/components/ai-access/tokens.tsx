@@ -48,6 +48,7 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
     const day = useDay();
     const { url } = usePage();
     const [creating, setCreating] = useState(false);
+    const [pending, setPending] = useState(false);
     const [revoking, setRevoking] = useState<AccessTokenItem | null>(null);
     // Back from the confirm page that New token asked for, the modal opens again, and the URL drops the query in place,
     // so that a reload or a step through the history doesn't open it once more. The URL changes once the visit that
@@ -116,9 +117,19 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
                 </ul>
             )}
             {state.newToken && (
-                <ResponsiveDialog open={creating} onOpenChange={setCreating} container={body}>
+                <ResponsiveDialog
+                    open={creating}
+                    onOpenChange={(next) => !pending && setCreating(next)}
+                    container={body}
+                >
                     <ResponsiveDialogContent>
-                        <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
+                        <NewToken
+                            url={tokensUrl}
+                            options={state.newToken}
+                            pending={pending}
+                            onPending={setPending}
+                            onDone={() => setCreating(false)}
+                        />
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>
             )}
@@ -135,9 +146,18 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
     );
 }
 
+type NewTokenProps = {
+    url: string;
+    options: NewAccessTokenOptions;
+    // While it is, the modal stays, as it alone shows the token.
+    pending: boolean;
+    onPending: (pending: boolean) => void;
+    onDone: () => void;
+};
+
 // The answer alone holds the token, which the modal shows once. The confirm page returns here with the modal open
 // again.
-function NewToken({ url, options, onDone }: { url: string; options: NewAccessTokenOptions; onDone: () => void }) {
+function NewToken({ url, options, pending, onPending, onDone }: NewTokenProps) {
     const t = useTranslator();
     const id = useId();
     const [name, setName] = useState('');
@@ -147,7 +167,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
     const [tenants, setTenants] = useState<string[] | null>(null);
     const [days, setDays] = useState(String(options.defaultExpiresInDays));
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [pending, setPending] = useState(false);
     const [created, setCreated] = useState<CreatedAccessToken | null>(null);
 
     if (created) return <CreatedToken created={created} onDone={onDone} />;
@@ -161,11 +180,11 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             return;
         }
         setErrors({});
-        confirmFirst({ requiresPasswordConfirmation: true }, () => void create(), setPending);
+        confirmFirst({ requiresPasswordConfirmation: true }, () => void create(), { onWaiting: onPending });
     };
 
     const create = async () => {
-        setPending(true);
+        onPending(true);
         await afterVisits();
         try {
             setCreated(
@@ -195,7 +214,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                 void toast({ status: 'danger', title: t('ai.tokens.failed') });
             }
         } finally {
-            setPending(false);
+            onPending(false);
         }
     };
 

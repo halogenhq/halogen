@@ -1,6 +1,6 @@
 import { colorClass, type Action, type Translator } from '@halogenhq/core';
 import { postRun } from '@halogenhq/core/action-run';
-import type { ActionModalProps } from '@/components/actions/action-modal';
+import type { ModalProps } from '@/components/actions/action-modal';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -35,6 +35,7 @@ export function DescriptionSkeleton() {
 }
 
 // The page shows the outcome at once, so the modal closes as the run starts.
-export function optimistically({ action, url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
-    postRun(action, url, { slug, t, notify: toast }, options, { onSend: () => onOpenChange(false) });
+export function optimistically({ action, url, slug, options, loaded, onOpenChange }: ModalProps, t: Translator) {
+    const { signal } = loaded;
+    postRun(action, url, { slug, t, notify: toast }, options, { onSend: () => onOpenChange(false), signal });
 }

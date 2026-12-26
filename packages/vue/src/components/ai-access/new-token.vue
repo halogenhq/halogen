@@ -35,6 +35,8 @@ import { toast } from '@/lib/toast';
 // The answer alone holds the token, which the modal shows once. The confirm page returns here with the modal open
 // again.
 const { url, options } = defineProps<{ url: string; options: NewAccessTokenOptions }>();
+// While it is, the modal stays, as it alone shows the token.
+const pending = defineModel<boolean>('pending', { required: true });
 const emit = defineEmits<{ done: [] }>();
 const t = useTranslator();
 const id = useId();
@@ -45,7 +47,6 @@ const resources = ref<string[] | null>(null);
 const tenants = ref<string[] | null>(null);
 const days = ref(String(options.defaultExpiresInDays));
 const errors = ref<Record<string, string>>({});
-const pending = ref(false);
 const created = shallowRef<CreatedAccessToken>();
 
 function submit() {
@@ -54,7 +55,8 @@ function submit() {
         ...(tenants.value?.length === 0 && { tenants: t('ai.tokens.tenants_required') }),
     };
     if (Object.keys(errors.value).length > 0) return;
-    confirmFirst({ requiresPasswordConfirmation: true }, create, (waiting) => (pending.value = waiting));
+    const onWaiting = (waiting: boolean) => (pending.value = waiting);
+    confirmFirst({ requiresPasswordConfirmation: true }, create, { onWaiting });
 }
 
 async function create() {

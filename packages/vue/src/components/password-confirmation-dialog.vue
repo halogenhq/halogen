@@ -1,22 +1,16 @@
 <script setup lang="ts">
-import type { PasswordConfirmation } from '@halogenhq/core';
-import { dismissConfirmation } from '@halogenhq/core/password-confirmation';
+import type { AskedConfirmation } from '@halogenhq/core/password-confirmation';
 import PasswordConfirmationContent from '@/components/password-confirmation-content.vue';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 
 // Over the page whose action asks for it, with what the confirm page offers.
-const { open, confirmation, panelPath, loading } = defineProps<{
-    open: boolean;
-    confirmation: PasswordConfirmation;
-    panelPath: string;
-    loading: boolean;
-}>();
+const { question } = defineProps<{ question: AskedConfirmation }>();
 </script>
 
 <template>
-    <ResponsiveDialog :open="open" @update:open="(next: boolean) => next || dismissConfirmation()">
+    <ResponsiveDialog :open="question.open" @update:open="(next: boolean) => next || question.dismiss()">
         <ResponsiveDialogContent class="gap-5 sm:max-w-sm! [&_[data-slot=field-separator-content]]:bg-popover">
-            <PasswordConfirmationContent :confirmation="confirmation" :panel-path="panelPath" :loading="loading" />
+            <PasswordConfirmationContent :key="question.id" :question="question" />
         </ResponsiveDialogContent>
     </ResponsiveDialog>
 </template>

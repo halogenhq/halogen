@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import type { PasswordConfirmation } from '@halogenhq/core';
-import {
-    acceptConfirmation,
-    chooseConfirmation,
-    confirmationDescription,
-    dismissConfirmation,
-    refuseConfirmation,
-    resendConfirmationCode,
-} from '@halogenhq/core/password-confirmation';
+import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
 import { useHttp } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { AuthLinkButton } from '@/components/auth-link';
@@ -17,33 +9,30 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-// Each time the dialog opens it starts over.
-const { confirmation, panelPath, loading } = defineProps<{
-    confirmation: PasswordConfirmation;
-    panelPath: string;
-    loading: boolean;
-}>();
+// Each question starts over.
+const { question } = defineProps<{ question: AskedConfirmation }>();
 const t = useTranslator();
 const recovery = ref(false);
 const form = useHttp<ChallengeAnswer>({});
 const description = computed(() =>
-    recovery.value ? 'auth.multi_factor.challenge.recovery' : confirmationDescription(confirmation),
+    recovery.value ? 'auth.multi_factor.challenge.recovery' : confirmationDescription(question.confirmation),
 );
 
 function send(answer: ChallengeAnswer, onError: () => void) {
+    const { confirmation, accept, refuse, choose } = question;
     form.transform(() => answer)
         .post(confirmation.url, {
-            onSuccess: acceptConfirmation,
+            onSuccess: (_, { status }) => accept(status, toast),
             onError: () => {
                 onError();
-                if (answer.provider && confirmation.passkeyOptions) void chooseConfirmation(answer.provider, toast);
+                if (answer.provider && confirmation.passkeyOptions) void choose(answer.provider, toast);
             },
         })
-        .catch((failure: unknown) => refuseConfirmation(failure, toast));
+        .catch((failure: unknown) => refuse(failure, toast));
 }
-function choose(provider: string) {
+function chooseOther(provider: string) {
     form.clearErrors();
-    void chooseConfirmation(provider, toast);
+    void question.choose(provider, toast);
 }
 </script>
 
@@ -54,14 +43,14 @@ function choose(provider: string) {
     </DialogHeader>
     <PasswordConfirmationForm
         v-model:recovery="recovery"
-        :confirmation="confirmation"
-        :panel-path="panelPath"
+        :confirmation="question.confirmation"
+        :panel-path="question.panelPath"
         :errors="form.errors"
-        :processing="form.processing || loading"
+        :processing="form.processing || question.loading"
         in-place
         @send="send"
-        @resend="resendConfirmationCode(toast)"
-        @choose="choose"
+        @resend="question.resend(toast)"
+        @choose="chooseOther"
     />
-    <AuthLinkButton @click="dismissConfirmation">{{ t('actions.cancel') }}</AuthLinkButton>
+    <AuthLinkButton @click="question.dismiss()">{{ t('actions.cancel') }}</AuthLinkButton>
 </template>
