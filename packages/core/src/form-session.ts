@@ -126,8 +126,7 @@ type Submission = {
     options?: UseFormSubmitOptions;
     wrap?: (values: FormValues) => object;
     only?: string[];
-    // Whether what the user changes while the save runs stays, unsaved, over the record as saved.
-    keep?: boolean;
+    isAutosave?: boolean;
 };
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
@@ -526,17 +525,16 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             emit();
             return true;
         }
-        // A save that lands back on this form starts it over from the record as saved, whose passwords start empty.
+        // A save that lands back on this form starts it over from the record as saved, whose passwords start empty. What
+        // the user changed while the save ran stays, unsaved.
         const landed = (page.props as { record?: ResourceRecord }).record;
         if (landed) {
             const saved = initialValues(fields, landed);
-            const { only, keep } = submission;
+            const { only } = submission;
             const since = moves.filter(({ edit }) => edit > sent);
             const kept = only
                 ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only, moves: since })
-                : keep
-                  ? keepLater({ fields, mine, latest: values, saved, moves: since })
-                  : saved;
+                : keepLater({ fields, mine, latest: values, saved, moves: since });
             version = landed.version as Conflict['version'] | undefined;
             recordConflicts = [];
             startFrom(saved, kept);
@@ -556,7 +554,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         }
         last = submission;
         failedSave = null;
-        autosaved = submission.keep ? 'saving' : null;
+        autosaved = submission.isAutosave ? 'saving' : null;
         const mine = values;
         const sent = edits.count;
         saving = sent;
@@ -576,10 +574,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 replaceErrors({});
                 const settled = settle(page, submission, mine, sent);
                 if (settled && failed(page)) failedSave = 'refused';
-                autosaved = settled && submission.keep && failedSave === null ? 'saved' : null;
+                autosaved = settled && submission.isAutosave && failedSave === null ? 'saved' : null;
                 const result = settled ? await visit?.onSuccess?.(page, details) : undefined;
                 if (!defaultsSet) {
-                    defaults = values;
+                    defaults = mine;
                     emit();
                 }
                 return result;
@@ -714,7 +712,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
-            keep: true,
+            isAutosave: true,
             options: { ...endpoint.options, preserveScroll: true, onNetworkError: () => false },
         });
     };
