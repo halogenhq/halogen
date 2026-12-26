@@ -86,14 +86,14 @@ final readonly class NumberedPage
     }
 
     /**
-     * An engine computes what a query selects for the rows that the offset skips too, so past the first rows the keys come
+     * An engine computes what a query selects for the rows that the offset skips too, so past the first page the keys come
      * first and their records after them.
      *
      * @return ($isReversed is true ? Collection<int, Model>|null : Collection<int, Model>) Null for an order that nothing turns around.
      */
     private function from(int $offset, int $limit, bool $isReversed = false): ?Collection
     {
-        $keys = $offset === 0 ? null : ($this->keys)(clone $this->matching);
+        $keys = $offset === 0 && ! $isReversed ? null : ($this->keys)(clone $this->matching);
         $query = $keys ?? ($this->ordered)(clone $this->matching);
         if ($isReversed && ! self::reverse($query)) {
             return null;

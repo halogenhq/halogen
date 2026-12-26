@@ -159,6 +159,7 @@ it('counts the related records of the page\'s rows alone', function () {
 
     expect($page('page=2'))->toBe([[3, 4], 0])
         ->and($page('page=3'))->toBe([[5, 6], 0])
+        ->and($page('page=4'))->toBe([[7], 0])
         ->and($page('sort=-repairs_count&page=2'))->toBe([[5, 4], 1]);
 
     // An order of the host's own may read the count.
