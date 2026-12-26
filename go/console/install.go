@@ -19,6 +19,8 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/date"
 	"go.laravel.com/schema"
+
+	"halogenhq.dev/halogen/internal/safeurl"
 )
 
 // installCommand is halogen:install, which writes the application's admin panel
@@ -40,6 +42,8 @@ type installCommand struct {
 	renderer string
 	stores   map[string]*bool
 	agents   bool
+	// The table of the users that make:halogen-user creates.
+	users string
 }
 
 const (
@@ -255,14 +259,14 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	steps := []string{"go mod tidy", "laravel migrate", "laravel make:halogen-user", "laravel dev"}
-	if !i.migrates() && hasUsers(ctx) {
+	if !i.migrates() && i.hasUsers(ctx) {
 		steps = slices.Delete(steps, 1, 2)
 	}
 	for at, step := range steps {
 		steps[at] = fmt.Sprintf("  %d. %s", at+1, step)
 	}
-	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s/%s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart",
-		strings.Join(steps, "\n"), strings.TrimSuffix(config.From(ctx).App.URL, "/"), i.dir)
+	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart",
+		strings.Join(steps, "\n"), safeurl.Address(config.From(ctx).App.URL, "", "/"+i.dir))
 
 	return nil
 }
@@ -272,8 +276,8 @@ func (i *installCommand) migrates() bool {
 }
 
 // Without a database yet, the migrations come first too.
-func hasUsers(ctx context.Context) bool {
-	has, err := schema.HasTable(ctx, "users")
+func (i *installCommand) hasUsers(ctx context.Context) bool {
+	has, err := schema.HasTable(ctx, i.users)
 
 	return err == nil && has
 }

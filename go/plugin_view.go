@@ -8,8 +8,10 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -66,7 +68,9 @@ func (p *Panel[U]) Info() PanelInfo {
 }
 
 // URL returns the panel's address, as make:halogen-user prints it.
-func (p *panel) URL(ctx context.Context) string { return p.canonicalURL(ctx) }
+func (p *panel) URL(ctx context.Context) string {
+	return safeurl.Address(config.From(ctx).App.URL, p.serving.domain, p.basePath())
+}
 
 func (p *panel) Info() PanelInfo {
 	info := PanelInfo{

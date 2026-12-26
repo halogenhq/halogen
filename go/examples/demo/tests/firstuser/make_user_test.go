@@ -6,12 +6,16 @@ import (
 	"cmp"
 	"context"
 	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/console"
@@ -35,7 +39,7 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 				return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role == models.RoleAdmin) }
 			}).Renderer(halogentest.NewFixtureRenderer()),
 		},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
+	}, laraveltest.Env(map[string]string{"APP_URL": "https://ann:secret@example.com/shop", "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
 	made := func(email string) bool {
 		t.Helper()
 		exists, err := model.Query[models.User]().WhereEq("email", email).Exists(client.Context())
@@ -53,7 +57,7 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 	}
 	client.Command("make:halogen-user --name='Linh Tran' --email=linh@theforge.example --password='a long secret' --role=admin --verified").
 		AssertSuccessful().
-		AssertErrorOutputContains("User linh@theforge.example created. Log in at http://localhost/office")
+		AssertErrorOutputContains("User linh@theforge.example created. Log in at https://example.com/shop/office")
 	linh, err := model.Query[models.User]().WhereEq("email", "linh@theforge.example").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +83,39 @@ func TestTheFirstAdministratorIsMadeWithTheRoleThatOpensThePanel(t *testing.T) {
 	}
 	if made("an@theforge.example") || made("An <an@theforge.example>") {
 		t.Error("a user whom the rules refuse was made")
+	}
+}
+
+type member struct {
+	ID              int64
+	Email, Password string
+}
+
+func (member) TableName() string         { return "members" }
+func (m member) AuthIdentifier() string  { return strconv.FormatInt(m.ID, 10) }
+func (m member) AuthPassword() string    { return m.Password }
+func (member) AuthRememberToken() string { return "" }
+
+func TestTheInstallerLooksForTheTableOfTheUsers(t *testing.T) {
+	for table, migrates := range map[string]bool{"members": false, "users": true} {
+		base := t.TempDir()
+		if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module app\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		client := laraveltest.New(t, laravel.Options{
+			Drivers: bootstrap.Options().Drivers,
+			Migrations: []db.Migration{{Name: "0001_create_table", Run: func(ctx context.Context) error {
+				return schema.Create(ctx, table, func(blueprint *schema.Blueprint) { blueprint.ID() })
+			}}},
+			Packages: []laravel.Package{console.New[member]()},
+		}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "DATABASE_URL": "sqlite::memory:"}), laraveltest.RefreshDatabase)
+
+		ran := client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
+		if migrates {
+			ran.AssertErrorOutputContains("laravel migrate")
+		} else {
+			ran.AssertErrorOutputMissing("laravel migrate")
+		}
 	}
 }
 
