@@ -816,7 +816,10 @@ mod tests {
         let cell = |currency: Option<&'static str>| {
             let own = move |_: &Post| currency.map(str::to_owned);
             let table = Table::<Post>::new().columns([TextColumn::new(Post::RATING).money_with(own).minor_units()]);
-            row(&sheet(table, Vec::<ExportColumn<Post>>::new()), &json!({ "rating": 500 }))
+            row(
+                &sheet(table, Vec::<ExportColumn<Post>>::new()),
+                &json!({ "rating": 500 }),
+            )
         };
         assert_eq!(cell(Some("USD")), "5.00 USD\r\n");
         assert_eq!(cell(Some("JPY")), "500 JPY\r\n");
