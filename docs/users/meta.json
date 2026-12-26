@@ -6,6 +6,7 @@
     "login",
     "registration",
     "password-reset",
+    "inviting-colleagues",
     "profile",
     "social-login",
     "multi-factor-authentication",

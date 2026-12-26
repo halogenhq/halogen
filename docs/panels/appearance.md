@@ -1,6 +1,6 @@
 ---
 title: Appearance
-description: Set the logo, colors, fonts and icons of a panel, choose light or dark, and size the sidebar and the content.
+description: Set the logo, colors, fonts and icons of a panel and the logo of its emails, choose light or dark, and size the sidebar and the content.
 type: how-to
 related:
   - panels/navigation
@@ -24,7 +24,7 @@ You may make a panel look like it belongs to your company without writing any CS
 
 ::include[../../php/examples/shop/docs/app/Appearance/Snippets.php#panels/branding/colors-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-This page covers the name and logo, colors, fonts, icons and the size of the layout. To change more than that, such as the shape of buttons, you may write a [theme](../customization/themes.md).
+This page covers the name and logo, the logo of emails, colors, fonts, icons and the size of the layout. To change more than that, such as the corners of buttons, you may add [a CSS file of your own](../customization/themes.md#adding-a-css-file).
 
 ## Setting the name and logo
 
@@ -71,6 +71,50 @@ You may let your team install the panel on their computer or phone, where it ope
 ::include[../../go/examples/shop/docs/panels/branding/options/panel.go#panels/branding/manifest]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Appearance/Snippets.php#panels/branding/manifest]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+## Setting the logo of emails
+
+The emails of a panel, such as a password reset or a sign-in code, use Laravel's layout. It shows `APP_NAME` at the top, even if the panel has another name.
+
+:::rust
+To show your logo there, set `MAIL_LOGO_URL` to its public address:
+
+```ini {title=".env"}
+MAIL_LOGO_URL=https://shop.example.com/brand/logo-mail.png
+```
+
+Use a PNG image 64 pixels tall and at most 400 pixels wide, because Gmail and Outlook don't show SVG images. The other emails of your application show the logo too.
+:::
+
+:::go
+To show your logo there, set `MAIL_LOGO_URL` to its public address:
+
+```ini {title=".env"}
+MAIL_LOGO_URL=https://shop.example.com/brand/logo-mail.png
+```
+
+Use a PNG image 64 pixels tall and at most 400 pixels wide, because Gmail and Outlook don't show SVG images. The other emails of your application show the logo too.
+:::
+
+:::php
+To show your logo there, copy Laravel's email views to your application:
+
+```shell
+php artisan vendor:publish --tag=laravel-mail
+```
+
+Then replace the content of the link in the header with your logo:
+
+```html {title="resources/views/vendor/mail/html/header.blade.php"}
+<a href="{{ $url }}" style="display: inline-block;">
+    <img src="https://shop.example.com/brand/logo-mail.png" height="32" alt="Shop">
+</a>
+```
+
+Use a PNG image, because Gmail and Outlook don't show SVG images. The other emails of your application show the logo too.
+:::
+
+To change the words of these emails, see [Languages](languages.md#notifications).
 
 ## Changing the colors [#colors]
 
@@ -120,7 +164,20 @@ By default, the panel uses Inter for text, JetBrains Mono for code, and the seri
 
 ::include[../../php/examples/shop/docs/app/Appearance/Fonts/AdminPanelProvider.php#panels/branding/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:rust[`url`]:go[`URL`]:php[`url`] is the address of a stylesheet that loads the font. Host it with your application, because the panel's security policy refuses files from other sites. If you leave the address out, the font must already be on the user's computer.
+:rust[`url`]:go[`URL`]:php[`url`] is the address of a stylesheet that loads the font. Write this stylesheet in `public/`, with the font file beside it:
+
+```css {title="public/fonts/lexend.css"}
+@font-face {
+    font-family: 'Lexend';
+    src: url('lexend.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+```
+
+`font-family` is the name that you give the panel. `100 900` is the range of weights in a variable font. If your font has one file for each weight, write one `@font-face` for each, with a single number.
+
+Keep the font files in your application, because the panel's security policy refuses files from other sites. If you leave the address out, the font must already be on the user's computer.
 
 ## Changing the spacing
 

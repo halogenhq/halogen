@@ -18,11 +18,23 @@ If you have deployed Laravel before, you may start with the [checklist](#checkli
 
 ## Building the application
 
-If you have a theme or components of your own, build your frontend first. Then :rust[build the release binary]:go[build the release binary]:php[install the packages, publish the panel's files and fill Laravel's caches]:
+If your application has a frontend, build it first. Run the lines for the parts that you have:
+
+```sh
+npm ci
+npm run build
+npm run build:halogen
+npm run build:halogen-theme
+```
+
+- `npm run build` is Laravel's, for the pages of your application outside the panel. It empties `public/build`, so run it before the other two.
+- `npm run build:halogen` builds your [own components](../customization/custom-components.md#building-the-javascript).
+- `npm run build:halogen-theme` compiles your [own stylesheet](../customization/themes.md#compiling-your-own-stylesheet). You add this script to `package.json` yourself.
+
+Then :rust[build the release binary]:go[build the release binary]:php[install the packages, publish the panel's files and fill Laravel's caches]:
 
 :::rust
 ```sh
-npm run build
 cargo build --release --locked
 ```
 
@@ -33,7 +45,6 @@ The binary has the name of your package. These pages call it `shop`, and run its
 
 :::go
 ```sh
-npm run build
 go build -o shop .
 ```
 
@@ -44,7 +55,6 @@ The `-o` option names the binary. These pages call it `shop`, and run its comman
 
 :::php
 ```sh
-npm run build
 composer install --no-dev --optimize-autoloader
 php artisan vendor:publish --tag=halogen-assets --force
 php artisan optimize
@@ -540,7 +550,7 @@ The command asks for the password, so your shell's history doesn't keep it. Pass
 
 If no panel would let the user in, the command creates nothing and tells you. This usually means that you still have the rule the installer wrote, which lets nobody in outside local work. [Write your own](../getting-started/installation.md#choosing-who-may-open-the-panel), release it, and run the command again.
 
-You may then create the rest of your team in the panel, or let them [register](../users/registration.md).
+You may then [invite the rest of your team](../users/inviting-colleagues.md) from the panel, or let them [register](../users/registration.md).
 
 ## Deploying to Laravel Cloud
 
@@ -555,7 +565,7 @@ For the queue, use a managed queue through the `cloud` connection, or run a work
 :::
 
 :::php
-For the queue, use a managed queue or run a worker. Add `php artisan optimize` to your build commands, and `php artisan migrate --force` to your deploy commands.
+For the queue, use a managed queue or run a worker. Add `php artisan optimize` to your build commands, after the lines that [build your frontend](#building-the-application), and `php artisan migrate --force` to your deploy commands.
 :::
 
 ## Backing up
@@ -575,6 +585,7 @@ A backup also keeps the [personal data](personal-data.md#what-stays-outside-the-
 Before your team uses the panel, check that:
 
 - The application runs with `APP_ENV=production` and `APP_DEBUG=false`, over HTTPS with `SESSION_SECURE_COOKIE=true`.
+- Your own components and stylesheet are [built in each release](#building-the-application), after `npm run build`.
 - You have [created the first administrator](#creating-the-first-administrator) and can log in.
 - Your own rule decides [who may enter the panel](../users/index.md), instead of the one the installer wrote for local work.
 - Your [tests](../testing/index.md) open every page as each role, and one tenant can't reach another's records.
