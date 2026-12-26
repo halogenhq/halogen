@@ -10,7 +10,7 @@ use super::model::ModelFacts;
 use super::related_values::RelatedValue;
 use super::writes::EditForm;
 use crate::events::{FieldChange, FilesNotDeleted, RecordDeleted};
-use crate::form::{Field, Items, RecordFile, has_uploads, record_files, uploads};
+use crate::form::{Field, Items, RecordFile, delete_record_files, has_uploads, record_files, uploads};
 use crate::macro_support::dispatch_write;
 use crate::model_database::{connection_of, mentions};
 use crate::resource::ErasedRecord;
@@ -93,22 +93,14 @@ impl RecordFiles {
 
     async fn delete(mut self, mut event: FilesNotDeleted) -> laravel::Result<()> {
         let files = std::mem::take(&mut self.files);
-        let mut failed = Vec::new();
-        // Without an answer from the database, another record may hold them.
-        match self.unheld(&files).await {
-            Ok(unheld) => {
-                for file in unheld {
-                    if let Err(error) = file.delete().await {
-                        laravel::report(error);
-                        failed.push(file);
-                    }
-                }
-            }
+        let failed = match self.unheld(&files).await {
+            Ok(unheld) => delete_record_files(unheld).await,
+            // Without an answer from the database, another record may hold them.
             Err(error) => {
                 laravel::report(error);
-                failed.extend(&files);
+                files.iter().collect()
             }
-        }
+        };
         if failed.is_empty() {
             return Ok(());
         }
