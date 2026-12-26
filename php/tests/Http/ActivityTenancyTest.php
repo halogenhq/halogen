@@ -119,6 +119,7 @@ it('names a deleted record in the history of its own tenant alone', function () 
     expect($titles())->toBe([$one->id => 'Grace Hopper', $two->id => 'Alan Turing']);
 
     // A deleted packer keeps the title that the log holds.
+    $one->publications()->detach();
     $one->delete();
     expect($titles())->toBe([$one->id => 'Grace Hopper', $two->id => 'Alan Turing']);
 
