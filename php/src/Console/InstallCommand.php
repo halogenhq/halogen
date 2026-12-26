@@ -14,6 +14,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Ai\AiManager;
+use Laravel\Sanctum\PersonalAccessToken;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\text;
@@ -45,9 +46,11 @@ final class InstallCommand extends Command
             return self::FAILURE;
         }
         $name = Str::studly($id);
+        $path = $this->laravel->path("Providers/{$name}PanelProvider.php");
+        $isInstalled = $files->exists($path);
         if ($this->option('agents')) {
             $this->agents($files);
-            if ($files->exists($this->laravel->path("Providers/{$name}PanelProvider.php"))) {
+            if ($isInstalled) {
                 return self::SUCCESS;
             }
         }
@@ -56,43 +59,26 @@ final class InstallCommand extends Command
 
             return self::FAILURE;
         }
-        $renderer = $this->renderer();
-        if ($renderer === null) {
+        if ($this->option('ai') && ! class_exists(PersonalAccessToken::class)) {
+            $this->components->error('The access tokens are Laravel Sanctum\'s: run [composer require laravel/sanctum].');
+
             return self::FAILURE;
         }
-        $user = $this->user();
         $hasNotifications = $this->option('notifications') || $this->option('discussions');
+        $setters = array_map(fn (string $setter): string => '->'.$setter.(str_ends_with($setter, ')') ? '' : '()'), array_keys(array_filter([
+            'databaseNotifications' => $hasNotifications,
+            'activityLog' => $this->option('activity-log'),
+            'discussions' => $this->option('discussions'),
+            'collaborationDrafts' => $this->option('collaboration'),
+            'accessTokens' => $this->option('ai'),
+            'savedViews' => $this->option('saved-views'),
+            'assistant(Assistant::make()->provider(config()->string(\'ai.default\')))' => $this->option('assistant'),
+            'screens' => $this->option('assistant'),
+        ])));
         $provider = "{$this->laravel->getNamespace()}Providers\\{$name}PanelProvider";
-
-        $this->write($files, $this->laravel->path("Providers/{$name}PanelProvider.php"), 'panel-provider', [
-            '{{ namespace }}' => Str::beforeLast($provider, '\\'),
-            '{{ class }}' => class_basename($provider),
-            '{{ rendererClass }}' => $renderer,
-            '{{ renderer }}' => class_basename($renderer),
-            '{{ userClass }}' => $user,
-            '{{ imports }}' => $this->option('assistant') ? "use Halogen\\Assistant\\Assistant;\n" : '',
-            '{{ user }}' => class_basename($user),
-            '{{ ability }}' => "open-{$id}",
-            '{{ directory }}' => $name,
-            '{{ id }}' => $id,
-            '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}".(str_ends_with($setter, ')') ? '' : '()'), array_keys(array_filter([
-                'databaseNotifications' => $hasNotifications,
-                'activityLog' => $this->option('activity-log'),
-                'discussions' => $this->option('discussions'),
-                'collaborationDrafts' => $this->option('collaboration'),
-                'accessTokens' => $this->option('ai'),
-                'savedViews' => $this->option('saved-views'),
-                'assistant(Assistant::make()->provider(config()->string(\'ai.default\')))' => $this->option('assistant'),
-                'screens' => $this->option('assistant'),
-            ])))),
-        ]);
-        if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
-            $this->components->warn("Register [{$provider}] with the application's other providers.");
+        if (! $isInstalled && ! $this->panel($files, $id, $provider, $path, $setters)) {
+            return self::FAILURE;
         }
-        $this->write($files, $this->laravel->basePath("tests/Feature/{$name}PanelTest.php"), 'panel-test', [
-            '{{ class }}' => "{$name}PanelTest",
-            '{{ id }}' => $id,
-        ]);
         $this->analysis($files, $analysis);
         if ($hasNotifications) {
             // It refuses a table that a migration creates already.
@@ -115,6 +101,15 @@ final class InstallCommand extends Command
             $this->components->info("The migrations for --{$kept} published.");
         }
 
+        if ($isInstalled) {
+            $shown = Str::after($path, $this->laravel->basePath().DIRECTORY_SEPARATOR);
+            $this->components->warn("[{$shown}] exists, and stays as it is.");
+            if ($setters !== []) {
+                $this->components->bulletList(['Add to the panel: '.implode('', $setters)]);
+            }
+
+            return self::SUCCESS;
+        }
         $this->components->info((new Name($id))->label()." is at [/{$id}].");
         $this->components->bulletList([
             "Its provider opens it to every user in local development. Say who gets in with the ability [open-{$id}] before you deploy.",
@@ -123,6 +118,39 @@ final class InstallCommand extends Command
         ]);
 
         return self::SUCCESS;
+    }
+
+    /** @param list<string> $setters */
+    private function panel(Filesystem $files, string $id, string $provider, string $path, array $setters): bool
+    {
+        $renderer = $this->renderer();
+        if ($renderer === null) {
+            return false;
+        }
+        $user = $this->user();
+        $name = Str::studly($id);
+        $this->write($files, $path, 'panel-provider', [
+            '{{ namespace }}' => Str::beforeLast($provider, '\\'),
+            '{{ class }}' => class_basename($provider),
+            '{{ rendererClass }}' => $renderer,
+            '{{ renderer }}' => class_basename($renderer),
+            '{{ userClass }}' => $user,
+            '{{ imports }}' => $this->option('assistant') ? "use Halogen\\Assistant\\Assistant;\n" : '',
+            '{{ user }}' => class_basename($user),
+            '{{ ability }}' => "open-{$id}",
+            '{{ directory }}' => $name,
+            '{{ id }}' => $id,
+            '{{ setters }}' => implode('', array_map(fn (string $setter): string => "\n            {$setter}", $setters)),
+        ]);
+        if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
+            $this->components->warn("Register [{$provider}] with the application's other providers.");
+        }
+        $this->write($files, $this->laravel->basePath("tests/Feature/{$name}PanelTest.php"), 'panel-test', [
+            '{{ class }}' => "{$name}PanelTest",
+            '{{ id }}' => $id,
+        ]);
+
+        return true;
     }
 
     /** @return class-string<Renderer>|null */

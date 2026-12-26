@@ -55,6 +55,19 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
+it('adds a feature to a panel that exists, which it leaves as it is, without asking who draws it', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    $written = File::get(app_path('Providers/AdminPanelProvider.php'));
+
+    ScratchTestCase::command('halogen:install', ['--saved-views' => true, '--activity-log' => true])
+        ->expectsOutputToContain('The migration of the [saved_views] table created.')
+        ->expectsOutputToContain('[app/Providers/AdminPanelProvider.php] exists, and stays as it is.')
+        ->expectsOutputToContain('Add to the panel: ->activityLog()->savedViews()')
+        ->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe($written);
+});
+
 it("writes a coding agent's skill, for a panel that exists too", function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['--agents' => true])
@@ -190,8 +203,8 @@ it('finds what PHPStan lacks on the machine of a developer alone', function () {
 
 it('asks for the renderer, and refuses what is none', function () {
     ScratchTestCase::command('halogen:install')->expectsQuestion('Which class draws the panel?', PlainRenderer::class)->assertSuccessful();
-    ScratchTestCase::command('halogen:install', ['--renderer' => Panels::class])->expectsOutputToContain('is no class that implements')->assertFailed();
-    ScratchTestCase::command('halogen:install', ['--no-interaction' => true])->expectsOutputToContain('with --renderer')->assertFailed();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => Panels::class])->expectsOutputToContain('is no class that implements')->assertFailed();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--no-interaction' => true])->expectsOutputToContain('with --renderer')->assertFailed();
     ScratchTestCase::command('halogen:install', ['panel' => 'Back Office', '--renderer' => PlainRenderer::class])->expectsOutputToContain('kebab case')->assertFailed();
 });
 

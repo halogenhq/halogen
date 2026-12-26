@@ -2,7 +2,7 @@ name: First install
 description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel, and builds what this commit's generators write.
 inputs:
   language:
-    description: The application's language, rust or go.
+    description: The application's language, rust, go or php.
     required: true
   halogen:
     description: commit, this commit's Halogen and pages, or released, the latest release with the pages of its branch.
@@ -47,7 +47,7 @@ runs:
     - shell: bash
       env:
         APP_LANGUAGE: ${{ inputs.language }}
-        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ inputs.language == 'rust' && 'rust/halogen/resources/dev-mcp/docs.json' || 'go/internal/devmcp/resources/docs.json' }}
+        PAGES: ${{ github.workspace }}/${{ inputs.halogen == 'released' && 'released/' || '' }}${{ fromJSON('{"rust":"rust/halogen/resources/dev-mcp/docs.json","go":"go/internal/devmcp/resources/docs.json","php":"php/resources/dev-mcp/docs.json"}')[inputs.language] }}
         HALOGEN: ${{ inputs.halogen == 'commit' && github.workspace || '' }}
       run: |
         mkdir first-install
