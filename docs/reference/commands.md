@@ -526,8 +526,8 @@ It writes `app/Admin/Dashboards/SalesDashboard.php`, where your panel finds it.
 :::rust
 | Option | Does |
 |---|---|
-| `--home` | Make it the first page of the panel. The command also writes a widget that counts the records of your first resources. |
-| `--force`, `-F` | Replace a dashboard that exists. |
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--force`, `-F` | Replace the file of the same dashboard. |
 
 A home goes to `src/admin/dashboard.rs`, where `make:halogen-widget` adds the widgets you write later.
 :::
@@ -535,17 +535,17 @@ A home goes to `src/admin/dashboard.rs`, where `make:halogen-widget` adds the wi
 :::go
 | Option | Does |
 |---|---|
-| `--home` | Make it the first page of the panel. The command also writes a widget that counts the records of your first resources. |
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
 | `--dir` | Name the package of the panel. The default is `admin`. |
-| `--force`, `-F` | Replace a dashboard that exists. |
+| `--force`, `-F` | Replace the file of the same dashboard. |
 :::
 
 :::php
 | Option | Does |
 |---|---|
-| `--home` | Make it the first page of the panel. The command also writes a widget that counts the records of your first resources. |
+| `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
 | `--panel` | Name the panel by its ID. The default is `admin`. |
-| `--force`, `-f` | Replace a dashboard that exists. |
+| `--force`, `-f` | Replace the file of the same dashboard. |
 :::
 
 A panel without a home of your own shows Halogen's.
@@ -563,7 +563,7 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List the five newest records of the resource that you name with `--resource`. It takes no model. |
+| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
 | `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
 
@@ -579,7 +579,7 @@ laravel make:halogen-widget RecentOrders --table --model Order
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List the five newest records of the model that you name with `--model`. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if it has a `created_at` time. |
 | `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 
 The command prints the line that adds the widget to a dashboard.
@@ -594,12 +594,14 @@ php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List the five newest records of the resource that you name with `--resource`. |
+| `--table` | List five records of the resource that you name with `--resource`: the latest, if its model has timestamps. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
 | `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
 
 The command prints the line that adds the widget to a dashboard.
 :::
+
+If a resource of your panel lists the model, only users who may list its records see the count or the chart. If none does, everyone who opens the page sees it.
 
 Without a model, a widget says "No data yet" until you give it your own figures.
 

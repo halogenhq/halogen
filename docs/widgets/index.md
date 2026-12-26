@@ -64,22 +64,24 @@ php artisan make:halogen-widget OrdersToShip --model=Order
 
 By default, you get stats, as you do with `--stats`. To count several models side by side, repeat the option, as in :rust[`--model Order --model Customer`]:go[`--model Order --model Customer`]:php[`--model=Order --model=Customer`]. Pass `--chart` for a chart instead, which counts the records of each day. You may only pass one kind.
 
+If a resource of your panel lists the model, only users who may list its records see the figures. If none does, everyone who opens the page sees them.
+
 If you leave out the model, the widget says "No data yet" until you give it your own figures.
 
 :::rust
-For a table of the newest records, pass `--table --resource OrderResource`, and leave out `--model` and `--path`.
+For a table of five records, pass `--table --resource OrderResource`, and leave out `--model` and `--path`. It shows the latest if the resource's table sorts by `created_at`.
 
 If your panel has a [home of its own](dashboards.md), the command adds the widget there, unless you pass `--without-dashboard`. Otherwise, it prints the line for you to add. If it can't find your model, pass the file, such as `--path src/models/order.rs`. To replace a file that exists, add `--force`.
 :::
 
 :::go
-For a table of the newest records, pass `--table --model Order`.
+For a table of five records, pass `--table --model Order`. It shows the latest if the model has a `created_at` time.
 
 The command writes `admin/widgets/orders_to_ship.go` and prints the line to add to your dashboard. If your panel is in another package, pass the name of that package with `--dir`.
 :::
 
 :::php
-For a table of the newest records, pass `--table --resource=OrderResource`, and leave out `--model`.
+For a table of five records, pass `--table --resource=OrderResource`, and leave out `--model`. It shows the latest if the model has timestamps.
 
 The command writes `app/Admin/Widgets/OrdersToShip.php` and tells you where to add it. In a panel with another ID, name it with `--panel`. To replace a file that exists, add `--force`.
 :::
@@ -91,7 +93,7 @@ The :rust[`content`]:go[`Content`]:php[`content`] method receives a context, whi
 :::warning
 A query that you don't pass through :rust[`scope`]:go[`Scope`]:php[`scope`] only has the conditions that you wrote. :rust[The same is true for a model that has no resource in the panel.]:go[The same is true for a model that has no resource in the panel.]:php[The same is true for a model that has no resource in the panel. In a panel with tenants, `scope` refuses such a model, because nothing says which tenant its records belong to.]
 
-The scope also doesn't ask whether the user may list the records at all. For that, use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`], as [explained below](#choosing-who-sees-a-widget).
+The scope also doesn't ask whether the user may list the records at all. The command writes that check for you. In a query of your own, check the ability first, or use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`], as [explained below](#choosing-who-sees-a-widget).
 :::
 
 The context also gives you:
