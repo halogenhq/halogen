@@ -13,6 +13,7 @@ import {
 } from './action-run';
 import type { Action, ActionItem } from './contract.gen';
 import type { Translator } from './i18n';
+import { onRetry } from './part-load-error';
 
 const action = (name: string, rest: Partial<Action> = {}): Action => ({
     name,
@@ -66,6 +67,17 @@ describe('createActionRun', () => {
         expect(session.getSnapshot()).toEqual({ opened, opening: 1, open: true, running: null });
         session.setOpen(false);
         expect(session.getSnapshot()).toEqual({ opened, opening: 1, open: false, running: null });
+    });
+
+    it('is another opening each time, which loads the code that failed again', () => {
+        const session = page();
+        const reset = vi.fn();
+        const publish = action('publish', { requiresConfirmation: true });
+        session.run(publish, '/admin/posts/7/actions/publish', null);
+        onRetry(reset);
+        session.run(publish, '/admin/posts/7/actions/publish', null);
+        expect(reset).toHaveBeenCalledOnce();
+        expect(session.getSnapshot()).toMatchObject({ opening: 2, open: true });
     });
 
     it('opens the record action that a link names, once the page authorizes it, and no other', () => {

@@ -1,4 +1,4 @@
-import { builtinName, type Action, type Resource } from '@halogenhq/core';
+import { builtinName, resetFailedParts, type Action, type Resource } from '@halogenhq/core';
 import type { RunnerState } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context.svelte';
 
@@ -14,6 +14,8 @@ export type ResourceActionRunner = {
     readonly base: string;
     // A relation manager's own.
     readonly url: string | undefined;
+    // Which opening of either dialog it is.
+    readonly opening: number;
     // The import's action and whether its dialog is open, or `undefined` until it first opens.
     importing: { action: Action; open: boolean } | undefined;
     // The records of the export's open dialog, or `undefined` while it's closed.
@@ -31,14 +33,25 @@ export function useResourceActions(
     const base = $derived(options().url ?? `${panel.current.path}/${options().resource.slug}`);
     let importing = $state.raw<ResourceActionRunner['importing']>();
     let exporting = $state.raw<ExportSelection>();
+    // Each opening draws its dialog anew, so that one whose code didn't load tries again.
+    let opening = $state(0);
+    const opens = () => {
+        resetFailedParts();
+        opening++;
+    };
+    const exportSelection = (selection: ExportSelection) => {
+        opens();
+        exporting = selection;
+    };
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     return {
         run: (action, trigger) => {
             switch (builtinName(action)) {
                 case 'export':
-                    exporting = { action };
+                    exportSelection({ action });
                     return;
                 case 'import':
+                    opens();
                     importing = { action, open: true };
                     return;
                 default:
@@ -46,7 +59,7 @@ export function useResourceActions(
             }
         },
         isRunning: (action) => options().runner.running === actionUrl(action),
-        exportSelection: (selection) => (exporting = selection),
+        exportSelection,
         get resource() {
             return options().resource;
         },
@@ -55,6 +68,9 @@ export function useResourceActions(
         },
         get url() {
             return options().url;
+        },
+        get opening() {
+            return opening;
         },
         get importing() {
             return importing;

@@ -6,6 +6,7 @@ import { resourceCacheTag } from './cache-tags';
 import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
 import { keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
+import { resetFailedParts } from './part-load-error';
 import { afterVisits, failed, isVisiting } from './writes';
 
 export { type ActionModalOptions, type LoadedModal, createActionModal } from './action-modal';
@@ -107,6 +108,7 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
         listeners.forEach((listener) => listener());
     };
     const openModal = (opened: OpenedAction) => {
+        resetFailedParts();
         options.onOpen?.(opened.action);
         show({ opened, opening: snapshot.opening + 1, open: true });
     };

@@ -1,4 +1,4 @@
-import { builtinName, type Action, type Resource } from '@halogenhq/core';
+import { builtinName, resetFailedParts, type Action, type Resource } from '@halogenhq/core';
 import { computed, h, shallowRef, toValue, type FunctionalComponent, type MaybeRefOrGetter } from 'vue';
 import type { RunnerState } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context';
@@ -30,13 +30,24 @@ export function useResourceActions(
     const importing = shallowRef<{ action: Action; open: boolean }>();
     // The records of the export's open dialog, or `undefined` while it's closed.
     const exporting = shallowRef<ExportSelection>();
+    // Each opening draws its dialog anew, so that one whose code didn't load tries again.
+    const opening = shallowRef(0);
+    const opens = () => {
+        resetFailedParts();
+        opening.value++;
+    };
+    const exportSelection = (selection: ExportSelection) => {
+        opens();
+        exporting.value = selection;
+    };
     const actionUrl = (action: Action) => `${base.value}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
             case 'export':
-                exporting.value = { action };
+                exportSelection({ action });
                 return;
             case 'import':
+                opens();
                 importing.value = { action, open: true };
                 return;
             default:
@@ -45,6 +56,7 @@ export function useResourceActions(
     };
     const dialog: FunctionalComponent = () =>
         h(ResourceDialogs, {
+            key: opening.value,
             resource: toValue(resource),
             base: base.value,
             url: toValue(url),
@@ -56,7 +68,7 @@ export function useResourceActions(
     return {
         run,
         isRunning: (action) => toValue(runner).running === actionUrl(action),
-        exportSelection: (selection) => (exporting.value = selection),
+        exportSelection,
         dialog,
     };
 }

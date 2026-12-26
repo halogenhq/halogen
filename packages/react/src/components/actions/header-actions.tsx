@@ -3,6 +3,7 @@ import {
     listOf,
     listUrl,
     recordUrl,
+    resetFailedParts,
     type Action,
     type ActionItem,
     type RecordActionState,
@@ -318,13 +319,24 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const [importing, setImporting] = useState<{ action: Action; open: boolean }>();
     // The records of the export's open dialog, `null` once it closes, or `undefined` until it first opens.
     const [exporting, setExporting] = useState<ExportSelection | null>();
+    // Each opening draws its dialog anew, so that one whose code didn't load tries again.
+    const [opening, setOpening] = useState(0);
+    const opens = () => {
+        resetFailedParts();
+        setOpening((count) => count + 1);
+    };
+    const exportSelection = (selection: ExportSelection) => {
+        opens();
+        setExporting(selection);
+    };
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
             case 'export':
-                setExporting({ action });
+                exportSelection({ action });
                 return;
             case 'import':
+                opens();
                 setImporting({ action, open: true });
                 return;
             default:
@@ -334,7 +346,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
     const isRunning = (action: Action) => runner.running === actionUrl(action);
     const { importer, exporter } = resource.table;
     const dialog = (
-        <>
+        <Fragment key={opening}>
             {importer && importing && (
                 <Suspense>
                     <ImportDialog
@@ -365,7 +377,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                     />
                 </Suspense>
             )}
-        </>
+        </Fragment>
     );
-    return { run, isRunning, exportSelection: setExporting, dialog };
+    return { run, isRunning, exportSelection, dialog };
 }

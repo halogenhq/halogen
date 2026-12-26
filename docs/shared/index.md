@@ -273,10 +273,13 @@ Each suite covers a part of the panel:
 | `runTable`, `runFilters`, `runColumns` | Rows, groups, pages, summaries, the board and the phone's cards work, filters are filled and cleared, and cells can be edited. |
 | `runEntries` | Each entry shows its value on a View page. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. |
+| `runNetwork` | A dialog that the network dropped opens again from its button. |
 | `runWidgets` | Figures, charts and the widgets over a list show their data and reload alone. |
 | `runShell` | The sidebar, the top bar, the menus and the notifications work with the mouse and the keyboard. |
 
 Replace navigation and network requests with stubs, and restore them after each test. The [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/test/mount-scene.tsx), [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/test/mount-scene.ts) and [Svelte](https://github.com/halogenhq/halogen/blob/main/packages/svelte/src/test/mount-scene.ts) renderers have a complete `mount` function.
+
+`runNetwork` also takes `network`, an object with an `isDown` flag. Mock the imports of your dialogs so that they fail while it is `true`. The three renderers show how in `src/conformance/network.test.ts`.
 
 The suites can't tell you how the panel feels. When they pass, open a real panel and try a few things by hand: partial visits, a save that fails, the keyboard, a theme in light and dark mode, and the [accessibility checks](renderer-contract.md#accessibility).
 
