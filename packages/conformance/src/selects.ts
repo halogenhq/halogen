@@ -484,7 +484,7 @@ export function runSelects({ mount }: SelectsOptions): void {
 
             it('loads the options of several parents for all their values, and none while one has no value', async () => {
                 form.answers(({ params }) => {
-                    const [building, floor] = params?.parent as string[];
+                    const [building, floor] = params!.parent as string[];
                     return [{ value: `${building}-${floor}`, label: `Room ${floor}` }];
                 });
                 const building = { component: 'TextInput', name: 'building', label: 'Building', required: false };
