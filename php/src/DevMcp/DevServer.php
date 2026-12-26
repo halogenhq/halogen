@@ -22,6 +22,9 @@ final class DevServer extends Server
 {
     public const string HANDLE = 'halogen';
 
+    /** @var list<class-string<DevTool>> */
+    public const array TOOLS = [SearchDocs::class, ReadDoc::class, ListResources::class, DescribeResource::class, PageSchema::class, Doctor::class];
+
     protected string $name = self::HANDLE;
 
     protected array $capabilities = [self::CAPABILITY_TOOLS => ['listChanged' => false]];
@@ -38,7 +41,7 @@ final class DevServer extends Server
         $this->version = InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
         // The host may register the server itself.
         [$this->instructions, $this->tools] = self::isOpen()
-            ? [$definition->instructions, [SearchDocs::class, ReadDoc::class, ListResources::class, DescribeResource::class, PageSchema::class, Doctor::class]]
+            ? [$definition->instructions, self::TOOLS]
             : [$definition->closed, []];
     }
 }

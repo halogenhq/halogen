@@ -68,7 +68,6 @@ mod boot;
 mod broadcast;
 mod collaboration;
 mod contract;
-#[cfg(feature = "contract-checks")]
 mod custom_props;
 mod database_notifications;
 #[cfg(feature = "dev-mcp")]
@@ -96,7 +95,6 @@ mod panel;
 mod password_confirmation;
 mod plugin;
 mod plugin_app;
-#[cfg(feature = "contract-checks")]
 mod plugin_props;
 mod precognition;
 mod queue;
@@ -124,7 +122,6 @@ pub use self::batches::AssertsQueuedExports;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::AssertsHalogenBroadcasts;
 pub use self::collaboration::AssertsCollaboration;
-#[cfg(feature = "contract-checks")]
 pub use self::custom_props::assert_custom_props;
 pub use self::database_notifications::AssertsDatabaseNotifications;
 #[cfg(feature = "dev-mcp")]

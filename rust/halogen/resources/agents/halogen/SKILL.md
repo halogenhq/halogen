@@ -19,7 +19,7 @@ When your client lists the tools of the `halogen` server, start with them. They 
 | What a user gets of a page | `page-schema` with the user's key as `as`, after the policies |
 | Whether the database fits the panels | `doctor`, after the migrations |
 
-The server answers for the code that it was built from, so start it again after a change. It holds no record. It lists no tool outside the `local` and `testing` environments.
+The server answers for the code that it was built from, so start it again after a change. If you can't, call one tool from the shell, which builds the code first: `npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- cargo run --features halogen/dev-mcp -- halogen:mcp`, with an argument as `--tool-arg panel=admin`. The server holds no record. It lists no tool outside the `local` and `testing` environments.
 
 Without the server, ask the developer to register its command, `cargo run --features halogen/dev-mcp -- halogen:mcp`, from the application's root. Until then, read the documentation on the site.
 

@@ -10,8 +10,7 @@ impl<R> AssertableHalogenPage<R> {
     /// computes in each request, from the page or from the reload that the browser sends, asserts that they are what `schema` describes, the
     /// component's `<name>.schema.json`, and gives them back for the test's own assertions. A hook
     /// whose props are set once has them checked at boot by
-    /// [`assert_custom_props`](crate::testing::assert_custom_props). It needs the `contract-checks`
-    /// feature.
+    /// [`assert_custom_props`](crate::testing::assert_custom_props).
     ///
     /// ```ignore
     /// let page = app.get("/admin").acting_as(&editor).await.assert_halogen();

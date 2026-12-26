@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -145,6 +146,23 @@ describe('the policy of the pages', function () {
         ['local', false, 'Content-Security-Policy'],
         ['production', true, 'Content-Security-Policy'],
         ['production', false, 'Content-Security-Policy'],
+    ]);
+
+    it('loads the client of a running Vite dev server under debug, which reloads the page', function (bool $debugs, string $url, string $socket) {
+        $hot = tempnam(sys_get_temp_dir(), 'hot');
+        file_put_contents($hot, $url);
+        Vite::useHotFile($hot);
+        config(['app.debug' => $debugs]);
+
+        $page = get('/archive/login')->assertOk();
+
+        expect(str_contains((string) $page->getContent(), "src=\"{$url}/@vite/client\""))->toBe($debugs)
+            ->and($page->headers->get('Content-Security-Policy'))->toContain($socket);
+        unlink($hot);
+    })->with([
+        [true, 'http://[::1]:5173', "connect-src 'self' ws:;"],
+        [true, 'https://forge.test:5173', "connect-src 'self' wss:;"],
+        [false, 'http://[::1]:5173', "connect-src 'self';"],
     ]);
 
     it('takes no report where a service does', function () {
