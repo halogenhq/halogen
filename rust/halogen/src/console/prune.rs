@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use laravel::console::{Console, clap};
+use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::storage::{Disk, NotFound};
 use laravel::stream::TryStreamExt;
-use laravel::time::{Span, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
+use laravel::time::{ZonedDateTime, ZonedDateTimeArithmetic};
 
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
@@ -225,28 +225,18 @@ impl Pruned {
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails. One run goes at a time, on
 /// every server that shares the application's cache store: another says that it is already running and stops.
-#[derive(clap::Parser)]
-#[command(name = "halogen:prune")]
-pub(crate) struct Prune;
-
-#[laravel::console::command(isolated)]
-impl Prune {
-    // Past the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most.
-    fn isolation_lock_expires_at(&self) -> Span {
-        6.hours()
+// The lock outlasts the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most.
+#[command("halogen:prune", isolated, isolated_for = 6.hours())]
+pub(super) async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+    let panels = panels.files();
+    let mut failed = false;
+    for (index, files) in panels.iter().enumerate() {
+        // Panels may share a disk, and each has a retention of its own. A panel that the application no longer
+        // has leaves its files to the others.
+        let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
+        failed |= prune_panel(files, &is_own, &nested(&panels, &files.place), console).await;
     }
-
-    async fn handle(self, panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
-        let panels = panels.files();
-        let mut failed = false;
-        for (index, files) in panels.iter().enumerate() {
-            // Panels may share a disk, and each has a retention of its own. A panel that the application no longer
-            // has leaves its files to the others.
-            let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
-            failed |= prune_panel(files, &is_own, &nested(&panels, &files.place), console).await;
-        }
-        Ok(u8::from(failed))
-    }
+    Ok(u8::from(failed))
 }
 
 /// The panel of `panels` that wrote the export's or the import's file at `path`. A panel with a domain answers there

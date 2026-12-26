@@ -15,7 +15,7 @@ import (
 func Options() laravel.Options {
 	options := bootstrap.Options()
 	options.Middleware = func(m *laravel.Middleware, _ *config.Config) {
-		m.Proxies = []string{"10.0.0.0/8"}
+		m.TrustedProxies = []string{"10.0.0.0/8"}
 		m.Replace(middleware.TrustHosts{Hosts: []string{"shop.example.com", "*.shop.example.com"}})
 	}
 

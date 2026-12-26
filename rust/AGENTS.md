@@ -32,7 +32,7 @@ A pull request runs the tests on PostgreSQL. The night runs them on the other en
 
 - **Find the framework's docs** for the resolved version with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Read the source under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
 - **Never use a `#[doc(hidden)]` or `__`-prefixed item from laravel-rust.** They are its internals.
-- **Require Laravel by caret.** `main` builds on `laravel-rust = "0.5.0"` from crates.io, which `Cargo.lock` pins, and `release/0.5` on `"0.4.0"`.
+- **Require Laravel by caret.** `main` builds on `laravel-rust = "0.6.0"` from crates.io.
 - **Mount the panel with `routing().routes()`.** It carries Halogen's own middleware stack.
 - **Leave the database driver to a feature** of the host: `database-postgres`, `database-mysql` or `database-sqlite`. Have the macros generate database code in the host crate.
 
@@ -63,4 +63,4 @@ A pull request runs the tests on PostgreSQL. The night runs them on the other en
 
 Load `writing-halogen-rust-packages` for work in `halogen` and `halogen-react`: provider, renderer, routes, middleware, Inertia, assets and accounts.
 
-`.agents/skills` copies the skills of `laravel/rust`'s `v0.5.0`, `2b825621c61a6118256dcc3186a084f18ef2da4b`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
+`.agents/skills` copies the skills of `laravel/rust`'s `v0.6.0`, `19aacf5cb6877da6361f1ddbe9b42c707e4e5ac0`: `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk`, `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend` and `queues-and-workflows`.
