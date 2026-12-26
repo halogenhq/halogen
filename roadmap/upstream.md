@@ -4,7 +4,7 @@ What Halogen needs from each framework, and how each need is met ([D38](decision
 
 ## Open
 
-Checked on 2026-12-26 against Laravel 0.5.0 and each framework's `0.x` (`cafce43e5a35` in Rust, `d6ab2f445baf` in Go).
+Checked on 2026-12-26 against Laravel 0.6.0.
 
 | Ask | What it is | What waits |
 |---|---|---|
@@ -26,7 +26,7 @@ The fixes are on `0.x`, and no release has them.
 |---|---|---|
 | [rust#1304](https://github.com/laravel/rust-framework/issues/1304), [rust#1320](https://github.com/laravel/rust-framework/issues/1320), [rust#1339](https://github.com/laravel/rust-framework/issues/1339), [go#781](https://github.com/laravel/go-framework/issues/781), [go#782](https://github.com/laravel/go-framework/issues/782) (U41) | fixed on 2026-12-22 | The refusal still keeps the assistant on Halogen's clients |
 | [rust#1235](https://github.com/laravel/rust-framework/issues/1235) (U10) | `queue::retry(id)`, by [#1451](https://github.com/laravel/rust-framework/pull/1451) | The Operations plugin retries a failed job in Rust, on the port's branch (P82 T82.10) |
-| [rust#1223](https://github.com/laravel/rust-framework/issues/1223) (U31) | fixed by [#1456](https://github.com/laravel/rust-framework/pull/1456) | P45 T45.7 runs SQLite's file tests in parallel, once `main` builds on Laravel 1.0 |
+| [rust#1223](https://github.com/laravel/rust-framework/issues/1223) (U31) | fixed by [#1456](https://github.com/laravel/rust-framework/pull/1456) | P45 T45.7 runs SQLite's file tests in parallel, on Laravel 0.6 |
 | [rust#1224](https://github.com/laravel/rust-framework/issues/1224) (U67) | fixed by [#1455](https://github.com/laravel/rust-framework/pull/1455) | Halogen's cache lock has no wait of its own through a deadlock, on the port's branch |
 | [rust#1227](https://github.com/laravel/rust-framework/issues/1227) (U14) | not planned, on 2026-12-23 | nothing: P14 T14.8 has a link of Halogen's own |
 | [rust#1214](https://github.com/laravel/rust-framework/pull/1214) | unmerged. [#1472](https://github.com/laravel/rust-framework/pull/1472) carries it, merged on 2026-12-24 | A login leads to the application's challenge page. Halogen's own factors stay (P82) |

@@ -102,7 +102,7 @@ Use :rust[`login_rate_limit`]:go[`LoginRateLimit`]:php[`loginRateLimit`] to chan
 
 ::include[../../php/examples/shop/docs/app/Users/Login/AdminPanelProvider.php#users-and-access/login/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Over the limit, the form says how many seconds to wait, and even the right password is refused until then. A successful login clears the count of that login, and leaves the failures of the network.:rust[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login. A failure on your application's own login page counts for the login too, because Laravel limits logins across the application.]:go[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]:php[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]
+Over the limit, the form says how many seconds to wait, and even the right password is refused until then. A successful login clears the count of that login, and leaves the failures of the network.:rust[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login. A failure on your application's own login page counts for the login too, because Laravel limits logins across the application.]:go[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login. A failure on your application's own login page counts for the login too, because Laravel limits logins across the application.]:php[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]
 
 :::warning
 Behind a load balancer, all your users may seem to share one address, and one of them can lock out the others. Tell your application which proxies to trust, so that :rust[`request.ip()`]:go[`r.IP()`]:php[`$request->ip()`] gives the address of the user.
@@ -202,6 +202,8 @@ When your page has checked who the user is, log them in. Then call `record_login
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/record-login]{meta='title="src/http.rs"'}
 
 `record_login` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+
+If your application has [Laravel's two-factor authentication](https://laravel.com/rust/docs/0.x/two-factor-authentication), write `auth.login(&user).with_two_factor().await?` instead. A user who turned it on is then asked for their code.
 ::::
 
 ::::go
@@ -210,6 +212,8 @@ When your page has checked who the user is, log them in. Then call `accounts.Rec
 ::include[../../go/examples/shop/docs/users-and-access/login/own/enter.go#users-and-access/login/record-login]{meta='title="handlers/login.go"'}
 
 `accounts.RecordLogin` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+
+If your application has [Laravel's two-factor authentication](https://laravel.com/go/docs/0.x/two-factor-authentication), call `auth.LoginWithTwoFactor` instead of `auth.Login`. A user who turned it on is then asked for their code.
 
 You can't use `Login` and `WithoutLogin` on the same panel.
 ::::

@@ -15,10 +15,10 @@ Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and
 | Step | What | Starts |
 |---|---|---|
 | 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25 |
-| 2 | [Halogen 0.8.0](#2-halogen-080-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
+| 2 | [Halogen 0.8.0](#2-halogen-080), on Laravel 0.6 | in progress |
 | 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
-Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 2 interrupts the first, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
+Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). A tag of Laravel 1.0 interrupts the first, because a Rust application on it can't use a Halogen built for 0.6.
 
 ### 1. Halogen 0.7.0
 
@@ -26,15 +26,11 @@ The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with 
 
 It came out on 2026-12-25, and the eight official plugins' 0.3.0 on the day after, with the PHP half of each. Left: a green night of the browser suite under each renderer, against the three Forges.
 
-### 2. Halogen 0.8.0, on Laravel 1.0
+### 2. Halogen 0.8.0
 
-Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. The port is written against Laravel's `0.x` and waits for the tag ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10).
+Laravel Rust and Laravel Go released 0.6.0 on 2026-12-26, and 0.8.0 runs on it ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10). It also has the breaking changes of the review of that day ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), and the eight plugins at Halogen's version.
 
-1. The eight `spatie-laravel-*` crates, which Halogen's Rust plugins build on.
-2. Halogen, in every language, with its eight plugins.
-3. The breaking changes of the review of 2026-12-26 ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), which are on `main`.
-
-What Laravel has released by then, such as API resources, MCP or password confirmation, replaces Halogen's own where it covers it (T82.9).
+Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. It starts the next minor of Halogen (T82.12).
 
 ### 3. Halogen 1.0
 
