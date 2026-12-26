@@ -47,7 +47,8 @@ it('writes a panel that serves its login, and that every user enters in developm
 });
 
 it('writes a second panel, with its test and the setting that analysis needs', function () {
-    ScratchTestCase::command('halogen:install', ['panel' => 'back-office', '--renderer' => '\\'.PlainRenderer::class])->assertSuccessful();
+    config(['app.url' => 'https://ann:secret@example.com/shop/?theme=dark']);
+    ScratchTestCase::command('halogen:install', ['panel' => 'back-office', '--renderer' => '\\'.PlainRenderer::class])->expectsOutputToContain('1. php artisan make:halogen-user --panel=back-office')->expectsOutputToContain('Then open https://example.com/shop/back-office')->assertSuccessful();
 
     expect(File::get(app_path('Providers/BackOfficePanelProvider.php')))
         ->toContain('class BackOfficePanelProvider extends PanelProvider', "Panel::make('back-office')", "->accessFor('open-back-office')")

@@ -56,11 +56,12 @@ it('asks for the user, with the password hidden, and for the columns that a pane
 });
 
 it('takes the user from its options, and says where the password stays', function () {
+    config(['app.url' => 'https://ann:secret@example.com/shop?theme=dark']);
     openPanelTo(fn (User $user): bool => $user->getAttribute('role') === Role::ChiefEditor);
 
     ScratchTestCase::command('make:halogen-user', [
         '--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--set' => ['role=chief-editor', 'is_admin=false'], '--verified' => true, '--no-interaction' => true,
-    ])->expectsOutputToContain('Your shell keeps --password in its history')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
+    ])->expectsOutputToContain('Your shell keeps --password in its history')->expectsOutputToContain('Log in at https://example.com/shop/admin')->doesntExpectOutputToContain('secret-password')->assertSuccessful();
 
     expect(User::query()->sole()->getAttribute('email_verified_at'))->not->toBeNull();
 });

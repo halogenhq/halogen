@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use BackedEnum;
+use Halogen\Ai\ServerAddress;
 use Halogen\Http\Answers;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
@@ -84,7 +85,7 @@ final class UserMakeCommand extends Command
         }
         $this->components->info("User [{$this->text($values['email'])}] created.");
         if ($panel !== null) {
-            $this->line("  Log in at {$panel->serverUrl()}");
+            $this->line('  Log in at '.ServerAddress::opened($panel->path, $panel->serving->domain));
             $this->newLine();
         }
 

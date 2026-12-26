@@ -6,8 +6,6 @@ namespace Halogen\Console;
 
 use Halogen\Attributes\Slug;
 use Halogen\Dashboard;
-use Halogen\Http\PageResource;
-use Halogen\PanelResources;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -29,13 +27,22 @@ final class DashboardMakeCommand extends GeneratorCommand
 
     public function handle(): ?bool
     {
+        $dashboard = $this->qualifyClass($this->getNameInput());
+        $home = $this->option('home') ? $this->home() : null;
+        if ($home !== null && $home !== $dashboard) {
+            $this->fail("The panel has a home, [{$home}], and a panel has one. Change it, or remove it from the panel first.");
+        }
+        $isKept = ! $this->option('force') && $this->alreadyExists($this->getNameInput());
+        if ($this->option('home') && ! $isKept && ! $this->files->exists($this->getPath($this->stats()))) {
+            $this->callSilently('make:halogen-widget', ['name' => class_basename($this->stats()), '--panel' => $this->panelId(), '--model' => $this->counted()]);
+            // A generator that refuses says so in its output, and exits as one that wrote its file.
+            if ($this->files->missing($this->getPath($this->stats()))) {
+                $this->fail("The widget [{$this->stats()}] can't be written, so the dashboard isn't either. Create it with [php artisan make:halogen-widget] first.");
+            }
+            $this->components->info("Widget [{$this->stats()}] created successfully.");
+        }
         if (parent::handle() === false) {
             return false;
-        }
-        $dashboard = $this->qualifyClass($this->getNameInput());
-        if ($this->option('home') && ! $this->files->exists($this->getPath($this->stats()))) {
-            $this->callSilently('make:halogen-widget', ['name' => class_basename($this->stats()), '--panel' => $this->panelId(), '--model' => $this->counted()]);
-            $this->components->info("Widget [{$this->stats()}] created successfully.");
         }
         $this->components->bulletList([
             ...($this->isDiscovered($this->getPath($dashboard)) ? [] : ["Add [{$dashboard}::class] to the panel's pages()."]),
@@ -80,16 +87,19 @@ final class DashboardMakeCommand extends GeneratorCommand
     /** @return list<class-string<Model>> The models that the home counts: those of the panel's first resources, or its users. */
     private function counted(): array
     {
-        $panel = $this->panel();
-        $models = [];
-        foreach ($panel === null ? [] : PanelResources::build($panel, $this->laravel) as $resource) {
-            if ($resource->recordStore() === null && ! $resource instanceof PageResource) {
-                $models[] = $resource->model();
-            }
-        }
-        $user = $panel?->tenant === null ? $this->user() : null;
+        $user = $this->panel()?->tenant === null ? $this->user() : null;
 
-        return array_slice(array_values(array_unique($models)), 0, 4) ?: array_filter([$user]);
+        return array_slice($this->listed(), 0, 4) ?: array_filter([$user]);
+    }
+
+    /** @return class-string|null The panel's home, when it has one. */
+    private function home(): ?string
+    {
+        return array_find($this->panel()->pages ?? [], function (string $class): bool {
+            $page = is_a($class, Dashboard::class, true) ? $this->laravel->make($class) : null;
+
+            return $page instanceof Dashboard && $page->isHome();
+        });
     }
 
     /** @return array<string, string> */

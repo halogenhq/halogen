@@ -116,12 +116,12 @@ final class InstallCommand extends Command
         }
         $keeps = array_any(['notifications', 'activity-log', 'saved-views', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true);
         $this->components->info('Your panel is ready. Next:');
-        $steps = [...($keeps || ! $this->hasUsersTable() ? ['migrate'] : []), 'make:halogen-user', 'serve'];
+        $steps = [...($keeps || ! $this->hasUsersTable() ? ['migrate'] : []), 'make:halogen-user'.($id === 'admin' ? '' : " --panel={$id}"), 'serve'];
         foreach ($steps as $index => $step) {
             $this->line('  '.($index + 1).". php artisan {$step}");
         }
         $this->newLine();
-        $this->line('  Then open '.ServerAddress::url($id));
+        $this->line('  Then open '.ServerAddress::opened($id));
         $this->line('  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart');
         $this->newLine();
 
