@@ -17,6 +17,7 @@ import {
     RECORD_PROPS,
     searchDebounce,
     searchPlaceholder,
+    headingsSort,
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
@@ -203,9 +204,11 @@ export function ListToolbar({
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd') ||
         // Behind their button at every width, or with a filter or a chip on the row.
         (!!filters && (!beside || promoted.length > 0 || !!chips));
-    // A table's headings sort it, so a Display with nothing but the sort takes no row of its own.
+    // Where the headings give each order, a Display with nothing but the sort takes no row of its own.
     const display =
-        hasLayouts || displaysMore || (sorts && (controls || showsCards(resource, narrow)))
+        hasLayouts ||
+        displaysMore ||
+        (sorts && (controls || showsCards(resource, narrow) || !headingsSort(resource.table, shownColumns)))
             ? {
                   table: resource.table,
                   columns: shownColumns,

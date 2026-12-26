@@ -577,7 +577,7 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.audit();
             });
 
-            it('leaves the sort alone to the headings, but beside other controls or over cards', async () => {
+            it('leaves the sort alone to the headings that give every order, but beside other controls or over cards', async () => {
                 const display = () => screen.queryByRole('button', { name: 'Display' });
                 await show({ columns: sortable, searchable: false });
                 await row('Rust in production');
@@ -591,6 +591,18 @@ export function runTable({ mount }: TableOptions): void {
                 await get('button', 'Display');
             });
 
+            it('offers the default order that no heading gives back', async () => {
+                const defaultSort = { column: 'created_at', descending: true };
+                await show(
+                    { columns: sortable, searchable: false, defaultSort },
+                    queried({ sort: [{ name: 'title', descending: false }] }),
+                );
+                await push('Display');
+                await click(await get('combobox', 'Sort by'));
+                await click(await get('option', 'Default order'));
+                expect(query()).not.toHaveProperty('sort');
+            });
+
             it('shows the sort that the list has, the default order included', async () => {
                 const levels = [
                     { name: 'status', descending: false },
@@ -598,7 +610,6 @@ export function runTable({ mount }: TableOptions): void {
                 ];
                 const defaults = {
                     columns: sortable,
-                    searchable: true,
                     defaultSort: { column: 'status', descending: false },
                     defaultSortThen: [{ column: 'title', descending: true }],
                 };

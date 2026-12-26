@@ -33,6 +33,7 @@ import {
     RECORD_PROPS,
     searchDebounce,
     searchPlaceholder,
+    headingsSort,
     showsCards,
     type Selection,
 } from '@halogenhq/core/table';
@@ -193,9 +194,11 @@ const controls = computed(
         // Behind their button at every width, or with a filter or a chip on the row.
         (!!filters && (!beside || promoted.value.length > 0 || on.hasChips)),
 );
-// A table's headings sort it, so a Display with nothing but the sort takes no row of its own.
+// Where the headings give each order, a Display with nothing but the sort takes no row of its own.
 const display = computed((): DisplayProps | undefined =>
-    hasLayouts.value || displaysMore.value || (sorts.value && (controls.value || showsCards(resource, narrow)))
+    hasLayouts.value ||
+    displaysMore.value ||
+    (sorts.value && (controls.value || showsCards(resource, narrow) || !headingsSort(resource.table, shownColumns)))
         ? {
               table: resource.table,
               columns: shownColumns,

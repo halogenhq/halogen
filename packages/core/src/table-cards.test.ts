@@ -16,4 +16,11 @@ describe('cardPlaces', () => {
         expect(places.badge?.name).toBe('state');
         expect(places.meta.map(({ name }) => name)).toEqual(['priority', 'views']);
     });
+
+    it("keeps a later badge that holds the card's link", () => {
+        const columns = [column('title', 'title'), column('state', 'badge'), column('priority', 'badge')];
+        const record = { id: 1, title: 'Hello', state: 'open', priority: 'high' } as ResourceRecord;
+        const { meta } = cardPlaces(columns, 'priority', ['priority'], record);
+        expect(meta.map(({ name }) => name)).toEqual(['priority']);
+    });
 });

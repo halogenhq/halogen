@@ -87,4 +87,4 @@ export {
     selectionCount,
     isTypedCount,
 } from './table-selection';
-export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, sortChoices } from './table-sort';
+export { MAX_SORT_LEVELS, levelParam, sortParam, defaultLevels, headingsSort, sortChoices } from './table-sort';

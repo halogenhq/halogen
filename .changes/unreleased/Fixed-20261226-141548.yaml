@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'A table whose toolbar would only hold the Display button for its sort has no toolbar, since its headings sort it.'
+body: 'A table has no toolbar when its Display button would only offer the orders that its headings give.'
 time: 2026-12-26T14:15:48.000000+07:00

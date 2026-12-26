@@ -52,13 +52,11 @@ export function cardPlaces(
     // A card's only column titles it, and takes no second place beside or under itself.
     const badge = columns.find((column) => column !== title && column.card === 'badge' && hasValue(column, record));
     const description = columns.find((column) => column !== title && column.card === 'description');
+    const isFact = (column: Column) => column.card === 'meta' || (column.card === 'badge' && column !== badge);
     const meta = columns.filter(
         (column) =>
             column !== title &&
-            (column.name === recordLink
-                ? !column.card || column.card === 'meta'
-                : (column.card === 'meta' || (column.card === 'badge' && column !== badge)) &&
-                  hasValue(column, record)),
+            (column.name === recordLink ? !column.card || isFact(column) : isFact(column) && hasValue(column, record)),
     );
     return { title, badge, description, meta };
 }
