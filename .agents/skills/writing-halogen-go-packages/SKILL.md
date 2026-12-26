@@ -340,7 +340,7 @@ Check settings for `ai`, `api` and `mcp` in `ai_access.go`. Follow credentials, 
 
 A `toolbox` serves a `caller` with a user and an `ai.Grant`. The assistant and MCP share `tools*.go`. The HTTP API and the tools share resource operations in `exposed*.go`. Use the same reads, `store` and `update` for writes, and `actionRun` for actions. Each call carries its own selection and query. Two list calls within one assistant run can search different terms.
 
-Check resource exposure, credential scope, policy, tenant and record scope. The `AI` default offers reads. The `API` default exposes nothing. A closed resource and an out-of-scope record both appear missing. Respect hidden fields when filtering, aggregating or sharing a form too.
+Check resource exposure, credential scope, policy, tenant and record scope. Neither `AI` nor `API` exposes anything by default. `bindAdditions` applies the host's `OpenToAI` for each panel in `p.ai.exposures`, and `resource.exposure` reads the result. A closed resource and an out-of-scope record both appear missing. Respect hidden fields when filtering, aggregating or sharing a form too.
 
 Ask for confirmation after access checks. MCP confirms destructive calls and actions requiring confirmation. The assistant sets `asksEveryWrite` to propose every write. Include only authorized records in a bulk proposal. At approval check the frozen call again.
 
