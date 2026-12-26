@@ -92,7 +92,7 @@ describe('the form', function () {
     it('answers a live field of the related record', function () {
         $answer = postJson('/festival/gigs/form-state', ['field' => 'hall.name', 'action' => 'create', 'state' => ['title' => 'Gig', 'hall' => ['name' => 'Fabric']]])->assertOk();
 
-        expect($answer->json('state'))->toBe(['hall.email' => 'fabric@halls.test', 'title' => 'Gig at Fabric']);
+        expect($answer->json('state'))->toBe(['hall.email' => 'fabric@halls.test']);
     });
 });
 

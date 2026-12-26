@@ -6,12 +6,14 @@ use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Operation;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
+use Halogen\Tests\Fixtures\Festival\Contract;
 use Halogen\Tests\Fixtures\Festival\Cue;
 use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
@@ -26,6 +28,7 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\withoutExceptionHandling;
 
 uses(FestivalTestCase::class);
 
@@ -171,11 +174,11 @@ describe('items in a column', function () {
 });
 
 describe('a live field of an item', function () {
-    it('sets the values of its own item from those of the form', function () {
+    it('sets the values of its own item', function () {
         $state = ['title' => 'Midsummer', 'speakers' => [['name' => 'Ada', 'topic' => 'Kept'], ['name' => 'Grace', 'topic' => null]]];
 
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.1.name', 'state' => $state])->assertOk()
-            ->assertExactJson(['state' => ['speakers.1.topic' => 'Grace at Midsummer']]);
+            ->assertExactJson(['state' => ['speakers.1.topic' => "Grace's talk"]]);
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.2.name', 'state' => $state])->assertNotFound();
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.name', 'state' => $state])->assertNotFound();
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.1.topic', 'state' => $state])->assertNotFound();
@@ -191,6 +194,68 @@ describe('a live field of an item', function () {
         $state['slots'] = [['title' => 'Doors', 'minutes' => 45]];
         postJson('/festival/festivals', $state)->assertRedirect();
         expect(Festival::query()->sole()->minutes)->toBeNull();
+    });
+
+    it('reads and sets the fields of its own item alone', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
+                        TextInput::make($speaker->name)->afterStateUpdated(fn (FormState $state): FormState => $state->set($festival->title, 'Taken')),
+                    ]),
+                ]);
+            }
+        });
+
+        withoutExceptionHandling();
+        expect(fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.0.name', 'state' => ['speakers' => [['name' => 'Ada']]]]))
+            ->toThrow(LogicException::class, "[title] is a column of Festival, and this hook has the fields of Speaker alone. A repeater's own afterStateUpdated() has the form around its items.");
+    });
+
+    it('sets the items of each kind of list from the hook of another field, by what the user may set', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated(fn (FormState $state): FormState => $state
+                        ->eachItem($festival->speakers, fn (FormState $line, Columns $speaker): FormState => $line->set($speaker->topic, "{$line->get($speaker->name)} at {$state->get($festival->title)}")->set($speaker->minutes, 5)->setHidden($speaker->email, true))
+                        ->eachItem($festival->slots, fn (FormState $line, Columns $slot): FormState => $line->set($slot->minutes, 10)->set($slot->room, 'Main')
+                            ->eachItem($slot->cues, fn (FormState $inner, Columns $cue): FormState => $inner->set($cue->name, 'Lights')))
+                        ->eachItem($festival->contracts, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Changed'))
+                        ->set($festival->minutes, $state->items($festival->slots)->sum(fn (Slot $slot): int => $slot->minutes))),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
+                        TextInput::make($speaker->name),
+                        TextInput::make($speaker->topic),
+                        TextInput::make($speaker->minutes)->hiddenOn(Operation::Create),
+                        TextInput::make($speaker->email),
+                    ]),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title),
+                        TextInput::make($slot->minutes),
+                        TextInput::make($slot->room)->editableFor('assignRoom'),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)]),
+                    ]),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [TextInput::make($contract->party)])->disabled(),
+                    TextInput::make($festival->minutes)->readOnly(),
+                ]);
+            }
+        });
+        $state = [
+            'title' => 'Midsummer', 'speakers' => [['name' => 'Ada'], ['name' => 'Grace']], 'contracts' => [['party' => 'Ada']],
+            'slots' => [['title' => 'Doors', 'minutes' => 45, 'cues' => [['name' => 'Sound']]]],
+        ];
+        $change = fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => $state])->assertOk()->json();
+        $set = [
+            'speakers.0.topic' => 'Ada at Midsummer', 'speakers.1.topic' => 'Grace at Midsummer', 'slots.0.minutes' => 10, 'slots.0.cues.0.name' => 'Lights', 'minutes' => 10,
+        ];
+
+        expect($change())->toEqual(['state' => $set, 'fields' => ['speakers.0.email' => ['hidden' => true], 'speakers.1.email' => ['hidden' => true]]]);
+        switchTo(user('admin', 'admin@example.com'));
+        expect($change()['state'])->toEqual([...$set, 'slots.0.room' => 'Main']);
     });
 
     it('works in the modal of an action', function () {

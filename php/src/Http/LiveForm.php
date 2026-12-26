@@ -43,11 +43,11 @@ final readonly class LiveForm
         if (array_any($chain, fn (Field $field): bool => ! $field->writesOn($operation))) {
             throw new AuthorizationException;
         }
-        $state = new FormState($operation, $this->form, $resource, $levels);
+        $state = new FormState($operation, $this->form, $resource, $levels[0]);
         $hook($state);
         // The change of an item is one of its list too.
-        foreach (array_reverse(array_slice($chain, 0, -1)) as $list) {
-            $state->leaveItem();
+        foreach (array_reverse(array_slice($chain, 0, -1)) as $depth => $list) {
+            $state = $state->around($levels[$depth + 1]);
             if ($list->afterStateUpdated !== null) {
                 ($list->afterStateUpdated)($state);
             }
@@ -68,7 +68,7 @@ final readonly class LiveForm
         /** @var array<string, mixed> $values */
         $values = $request->array('state');
 
-        return new FormState($operation, $this->form, $resource, [$this->level($seen, $values, $operation)]);
+        return new FormState($operation, $this->form, $resource, $this->level($seen, $values, $operation));
     }
 
     /**
@@ -77,7 +77,7 @@ final readonly class LiveForm
      * @param  list<Field>  $seen
      * @param  array<string, mixed>  $values
      * @param  class-string|null  $item
-     * @return array{list<Field>, list<FormLevel>}
+     * @return array{list<Field>, list<FormLevel>} The levels from the field's own to the form's.
      */
     private function find(array $seen, array $values, string $asked, Operation $operation, string $path = '', ?string $item = null): array
     {

@@ -53,7 +53,7 @@ class FestivalResource extends Resource
             MarkdownEditor::make($festival->notes)->toolbarButtons([[MarkdownEditorTool::Bold, MarkdownEditorTool::AttachFiles]])->fileAttachmentsDisk('public')->fileAttachmentsDirectory('notes'),
             Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
                 TextInput::make($speaker->name)->required()->afterStateUpdated(fn (FormState $state): FormState => $state
-                    ->set($speaker->topic, "{$state->get($speaker->name)} at {$state->get($festival->title)}")),
+                    ->set($speaker->topic, "{$state->get($speaker->name)}'s talk")),
                 TextInput::make($speaker->topic),
                 TextInput::make($speaker->minutes)->integer()->minValue(5)->maxValue(120),
                 Toggle::make($speaker->keynote)->distinct(),
