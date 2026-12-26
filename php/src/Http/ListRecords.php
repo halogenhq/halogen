@@ -386,6 +386,22 @@ final class ListRecords
     }
 
     /**
+     * The records that a row of the query relates, those that its cell reads.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     * @param  Relation<Model, *, *>  $relation
+     * @return Builder<Model>
+     */
+    public static function rows(Resource $resource, Builder $query, Relation $relation): Builder
+    {
+        return self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
+            ->mergeConstraintsFrom($relation->getQuery()));
+    }
+
+    /**
      * The value of the related record, which a row of the query asks for.
      *
      * @template TModel of Model
@@ -396,14 +412,13 @@ final class ListRecords
     private static function related(Resource $resource, Builder $query, string $relation, string $column): Query
     {
         $relation = Trash::relation($query, $relation);
-        $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
-            ->mergeConstraintsFrom($relation->getQuery()));
+        $related = self::rows($resource, $query, $relation);
 
         return $related->select($related->qualifyColumn($column))->toBase()->reorder()->limit(1);
     }
 
     /**
-     * What the database computes of the records that a row of the query relates, those that its cell reads.
+     * What the database computes of the records that a row of the query relates.
      *
      * @template TModel of Model
      *
@@ -412,9 +427,7 @@ final class ListRecords
      */
     private static function total(Resource $resource, Builder $query, Aggregate $total): Query
     {
-        $relation = $query->getRelation($total->relation());
-        $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
-            ->mergeConstraintsFrom($relation->getQuery()));
+        $related = self::rows($resource, $query, $query->getRelation($total->relation()));
 
         return $related->select($total->over($related))->toBase()->reorder();
     }

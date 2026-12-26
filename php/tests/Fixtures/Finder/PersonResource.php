@@ -12,6 +12,7 @@ use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /** @extends \Halogen\Resource<User> */
 final class PersonResource extends Resource
@@ -30,7 +31,7 @@ final class PersonResource extends Resource
 
     public function globalSearch(Columns $user): GlobalSearch
     {
-        return GlobalSearch::make([$user->name])->withoutSplitTerms();
+        return GlobalSearch::make([$user->name])->withoutSplitTerms()->queryUsing(fn (Builder $query): Builder => $query->orderByDesc('name'));
     }
 
     public function form(Columns $user): Form

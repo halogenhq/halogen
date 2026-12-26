@@ -17,6 +17,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\SafeUrl;
+use Halogen\Http\SearchRanking;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -200,8 +201,11 @@ final readonly class Palette
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
 
-        return array_values(ListSearch::within($resource, $query, $columns, $terms, ListSearch::inTrigrams($resource->resolveTable()))
-            ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
+        $inTrigrams = ListSearch::inTrigrams($resource->resolveTable());
+        ListSearch::within($resource, $query, $columns, $terms, $inTrigrams);
+        SearchRanking::order($resource, $query, $columns, trim(str_replace('"', '', $search)), $inTrigrams);
+
+        return array_values($query->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
     }
 
     /** @param \Halogen\Resource<Model> $resource */

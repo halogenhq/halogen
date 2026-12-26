@@ -9,6 +9,7 @@ use Halogen\Testing\FakeGlobalSearchProvider;
 use Halogen\Tests\FinderTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Finder\HelpCenter;
+use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
@@ -103,6 +104,29 @@ it('shows the last records, up to the limit', function () {
     expect(found('part'))->toBe(['Part four', 'Part three', 'Part two']);
 });
 
+it('puts a whole match first, then a text that starts with the search, and folds both', function () {
+    foreach (['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'] as $title) {
+        article(['title' => $title]);
+    }
+    actingAs(user());
+
+    expect(found('da nang'))->toBe(['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'])
+        ->and(found('  "da nang" '))->toBe(['Đa Nang', 'Da Nang on foot', 'Eating in Da Nang'])
+        // No text holds the words in this order.
+        ->and(found('nang da'))->toBe(['Eating in Da Nang', 'Da Nang on foot', 'Đa Nang']);
+
+    article(['title' => 'By her', 'author_id' => user(email: 'nang@example.com', name: 'Da Nang')->id]);
+    article(['title' => 'Da Nang by night']);
+    expect(found('da nang'))->toBe(['By her', 'Đa Nang', 'Da Nang by night']);
+});
+
+it('keeps the order that a query of the host asks for', function () {
+    [$byron, $ada, $zed] = array_map(fn (string $name): User => user(email: "{$name}@example.com", name: $name), ['Ada Byron', 'Ada', 'Zed Ada']);
+    actingAs(user('admin', 'reader@example.com', 'Reader'));
+
+    expect(found('ada'))->toBe(["user {$zed->id}", "user {$byron->id}", "user {$ada->id}"]);
+});
+
 it('asks nothing of the database for an empty search, and cuts a long one', function () {
     actingAs(user());
     HelpCenter::$searches = [];
@@ -112,11 +136,11 @@ it('asks nothing of the database for an empty search, and cuts a long one', func
     palette(str_repeat('é', 1_200));
     expect(HelpCenter::$searches)->toBe([str_repeat('é', 1_000)]);
 
-    // Many words are one phrase, not a condition for each.
+    // Many words are one phrase, not a condition for each, which the order reads twice more.
     DB::enableQueryLog();
     palette(implode(' ', range(1, 80)));
     $searched = collect(DB::getQueryLog())->pluck('query')->first(fn (mixed $sql): bool => is_string($sql) && str_contains($sql, 'posts'));
-    expect(substr_count(is_string($searched) ? str_replace('`', '"', $searched) : '', '"title"'))->toBe(2);
+    expect(substr_count(is_string($searched) ? str_replace('`', '"', $searched) : '', '"title"'))->toBe(4);
 });
 
 it('takes sixty searches a minute of a user', function () {
