@@ -15,6 +15,7 @@ use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Policies\PostPolicy;
 use Halogen\Tests\Fixtures\Studio\Rival\PostPolicy as RivalPolicy;
 use Halogen\Tests\StudioTestCase;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 
@@ -135,21 +136,49 @@ it('refuses two checks of one name', function () {
 });
 
 describe('the error page of a refusal', function () {
-    $denialAt = fn (string $path): ?array => ($denial = data_get(pageOf(get($path)->assertForbidden()), 'props.denial')) === null ? null : (array) $denial;
+    $propsAt = fn (string $path): array => (array) data_get(pageOf(get($path)->assertForbidden()), 'props');
 
-    it('names the policy that refused in debug, and nothing of it otherwise', function (bool $isDebug) use ($denialAt) {
+    it('names the policy to check in debug, and nothing of it otherwise', function (bool $isDebug) use ($propsAt) {
         config(['app.debug' => $isDebug]);
         $id = article()->id;
         actingAs($user = user('guest-writer'));
-        expect($denialAt('/studio/stories'))->toBe($isDebug ? ['label' => 'Posts', 'policyMethod' => 'PostPolicy::viewAny()'] : null);
-
+        $list = $propsAt('/studio/stories');
         $user->update(['role' => 'proofreader']);
-        expect($denialAt("/studio/stories/{$id}/edit"))->toBe($isDebug ? ['policyMethod' => 'PostPolicy::update()'] : null);
+        $record = $propsAt("/studio/stories/{$id}/edit");
+
+        if ($isDebug) {
+            expect((array) $list['denial'])->toBe(['label' => 'Posts', 'policyMethod' => 'PostPolicy::viewAny()'])
+                ->and((array) $record['denial'])->toBe(['policyMethod' => 'PostPolicy::update()']);
+        } else {
+            expect($list)->not->toHaveKey('denial')->and($record)->not->toHaveKey('denial');
+        }
     })->with(['in debug' => true, 'in production' => false]);
 
-    it("blames no policy for the panel's own answer", function () use ($denialAt) {
-        hooked(fn (User $user, PolicyAbility $ability): ?bool => $ability->name === 'PostPolicy::view_any' ? false : null);
+    it('names the resource of the page, though another has its model', function () use ($propsAt) {
+        config(['app.debug' => true]);
+        actingAs(user('guest-writer'));
+        expect((array) $propsAt('/studio/site/tags')['denial'])->toBe(['label' => 'Tags', 'policyMethod' => 'PostPolicy::viewAny()']);
+    });
+
+    it('names the policy where a hook refuses before it', function (Closure $refuse) use ($propsAt) {
+        config(['app.debug' => true]);
+        $refuse();
         actingAs(user('editor'));
-        expect($denialAt('/studio/stories'))->toBeNull();
+        expect((array) $propsAt('/studio/stories')['denial'])->toBe(['label' => 'Posts', 'policyMethod' => 'PostPolicy::viewAny()']);
+    })->with([
+        "the panel's" => [fn () => hooked(fn (User $user, PolicyAbility $ability): ?bool => $ability->name === 'PostPolicy::view_any' ? false : null)],
+        "the gate's" => [fn () => Gate::before(fn (User $user, string $ability): ?bool => $ability === 'viewAny' ? false : null)],
+    ]);
+
+    it("keeps the policy's status and message", function () {
+        config(['app.debug' => true]);
+        actingAs(user('editor'));
+        Gate::before(fn (User $user, string $ability): ?Response => match ($ability) {
+            'viewAny' => Response::deny('Only staff read the stories.'),
+            'create' => Response::denyAsNotFound(),
+            default => null,
+        });
+        expect(data_get(pageOf(get('/studio/stories')->assertForbidden()), 'props.error.message'))->toBe('Only staff read the stories.');
+        expect((array) data_get(pageOf(get('/studio/stories/create')->assertNotFound()), 'props'))->not->toHaveKey('denial');
     });
 });

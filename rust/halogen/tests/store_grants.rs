@@ -12,6 +12,7 @@ use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PolicyAbility, Row, any_user};
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::json;
@@ -28,6 +29,10 @@ const DENIED: User = User::new(7, "Ada");
 const DECIDED_BY_POLICY: User = User::new(8, "Bob");
 /// A user whom the policy refuses.
 const REFUSED: User = User::new(9, "Cy");
+/// A user whom the policy lets read alone, and tells so.
+const READER: User = User::new(10, "Di");
+/// A user whom the policy hides the create page from.
+const UNAWARE: User = User::new(11, "Ed");
 
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
 pub struct Note {
@@ -107,7 +112,7 @@ impl RecordStore<User> for Shelf {
     }
 }
 
-/// It lets everyone but `REFUSED` do everything, so any other refusal is the hook's.
+/// It lets everyone but `REFUSED`, `READER` and `UNAWARE` do everything, so any other refusal is the hook's.
 pub struct NotePolicy;
 
 impl NotePolicy {
@@ -119,12 +124,18 @@ impl NotePolicy {
         true
     }
 
-    pub fn create(user: &User) -> bool {
-        user.id != REFUSED.id
+    pub fn create(user: &User) -> Access {
+        if user.id == READER.id {
+            return Access::deny("Only writers add notes.");
+        }
+        if user.id == UNAWARE.id {
+            return Access::deny_as_not_found();
+        }
+        Access::from(user.id != REFUSED.id)
     }
 
     pub fn update(user: &User, _note: &Note) -> bool {
-        user.id != REFUSED.id
+        ![REFUSED.id, READER.id].contains(&user.id)
     }
 
     pub fn delete(_user: &User, _note: &Note) -> bool {
@@ -151,19 +162,33 @@ impl halogen::StoreHooks for NoteResource {
     }
 }
 
+#[halogen::resource(store = Shelf, policy = NotePolicy, user = User, slug = "quick-notes", simple, without_version_check)]
+impl halogen::StoreHooks for QuickNoteResource {
+    fn form(form: Form<Note>) -> Form<Note> {
+        form.components((TextInput::new(Note::text).required(),))
+    }
+
+    fn table(table: Table<Note>) -> Table<Note> {
+        table.columns((TextColumn::new(Note::name),))
+    }
+}
+
 /// A roles plugin's hook: the user's roles have none of the policy's abilities.
 async fn denies_the_notes(user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
     Ok((user.id == DENIED.id && ability.owner() == "NotePolicy").then_some(false))
 }
 
-fn application(debug: &str) -> Application {
-    let panel = Panel::new(any_user::<User>)
+fn panel() -> Panel<User> {
+    Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<NoteResource>()
         .access_tokens::<AccessTokens>()
         .api(Api::new())
         .mcp(Mcp::new())
-        .authorize_with(denies_the_notes);
+        .authorize_with(denies_the_notes)
+}
+
+fn application(panel: Panel<User>, debug: &str) -> Application {
     support::configure(panel)
         .with_env("APP_DEBUG", debug)
         .with_services(|app| {
@@ -173,15 +198,15 @@ fn application(debug: &str) -> Application {
 }
 
 fn create() -> Application {
-    application("false")
+    application(panel(), "false")
 }
 
 fn create_in_debug() -> Application {
-    application("true")
+    application(panel().resource::<QuickNoteResource>(), "true")
 }
 
 #[laravel::test(app = create_in_debug)]
-async fn in_debug_a_refusals_page_names_the_policy_that_refused(app: Application) {
+async fn in_debug_a_refusals_page_names_the_policy_to_check(app: Application) {
     for (path, method) in [
         ("/admin/notes", "NotePolicy::view_any"),
         ("/admin/notes/create", "NotePolicy::create"),
@@ -190,13 +215,37 @@ async fn in_debug_a_refusals_page_names_the_policy_that_refused(app: Application
         let page = app.get(path).acting_as(&REFUSED).await;
         page.assert_forbidden();
         page.assert_halogen().equals("denial.policyMethod", method);
-        // The hook refused before the policy was asked.
+        // The hook refuses before the policy, whose method is still the one to check.
         let page = app.get(path).acting_as(&DENIED).await;
         page.assert_forbidden();
-        page.assert_halogen().missing("denial");
+        page.assert_halogen().equals("denial.policyMethod", method);
     }
     let page = app.get("/admin/notes").acting_as(&REFUSED).await;
     page.assert_halogen().equals("denial.label", "Notes");
+}
+
+#[laravel::test(app = create_in_debug)]
+async fn a_refused_create_keeps_the_policys_answer(app: Application) {
+    let page = app.get("/admin/notes/create").acting_as(&READER).await;
+    page.assert_forbidden();
+    page.assert_halogen()
+        .equals("error.message", "Only writers add notes.")
+        .equals("denial.policyMethod", "NotePolicy::create");
+    let page = app.get("/admin/notes/create").acting_as(&UNAWARE).await;
+    page.assert_not_found();
+    page.assert_halogen().missing("denial");
+}
+
+#[laravel::test(app = create_in_debug)]
+async fn a_simple_resources_modals_name_the_policy_as_its_pages_would(app: Application) {
+    for (query, method) in [
+        ("create=1", "NotePolicy::create"),
+        ("edit=welcome", "NotePolicy::update"),
+    ] {
+        let page = app.get(&format!("/admin/quick-notes?{query}")).acting_as(&READER).await;
+        page.assert_forbidden();
+        page.assert_halogen().equals("denial.policyMethod", method);
+    }
 }
 
 #[laravel::test(app = create)]

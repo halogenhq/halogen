@@ -1338,14 +1338,14 @@
         },
         "ErrorDenial": {
             "additionalProperties": false,
-            "description": "The check that refused a resource's page.",
+            "description": "What a refused page of a resource asked of the policy.",
             "properties": {
                 "label": {
-                    "description": "What the policy hides, such as `Products`. Absent unless it refuses the resource's list, and so all of it.",
+                    "description": "What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.",
                     "type": "string"
                 },
                 "policyMethod": {
-                    "description": "The policy's method that refused, as the language writes it, such as `ProductPolicy::view_any`. Absent when no policy\nanswers for the resource's model, which lets nobody in.",
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
                     "type": "string"
                 }
             },
@@ -1363,7 +1363,7 @@
                     "properties": {
                         "denial": {
                             "$ref": "#/$defs/ErrorDenial",
-                            "description": "What refused a resource's page, for the developer: only on a `403`, and only while the application runs in its\nframework's debug mode. Absent everywhere else."
+                            "description": "What a refused page of a resource asked, for the developer: only on a `403`, and only while the application runs in\nits framework's debug mode. Absent everywhere else."
                         },
                         "error": {
                             "$ref": "#/$defs/PageError",

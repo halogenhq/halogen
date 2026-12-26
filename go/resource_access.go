@@ -100,16 +100,18 @@ func (r *resource) asks(ctx context.Context, name string, ability policyAbility,
 func (r *resource) asksAnyone(ctx context.Context, name string, ability policyAbility, record any) error {
 	user := r.users.Current(ctx)
 	ask := func() error {
-		return users.Granted(ctx, user, r.abilityName(name), record != nil, func() error { return r.refused(name, ability(ctx, user, record)) })
+		return users.Granted(ctx, user, r.abilityName(name), record != nil, func() error { return ability(ctx, user, record) })
 	}
 	if record != nil {
-		return ask()
+		return r.refused(name, ask())
 	}
 
-	return decidedOnce(ctx, r.policy.declared, user, name, ask)
+	// Another resource may share the answer with the policy, and is the one that it then refuses.
+	return r.refused(name, decidedOnce(ctx, r.policy.declared, user, name, ask))
 }
 
-// A denial of a resource's own policy, rather than of the panel's hooks, which the error page names in debug.
+// A denial of a resource's ability, by its policy or by a hook of the panel's before that, which the error page names in
+// debug.
 type refusal struct {
 	error
 	resource *resource

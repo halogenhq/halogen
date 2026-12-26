@@ -12,7 +12,7 @@ use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
-use crate::errors::{debug_detail, is_refused_by_policy};
+use crate::errors::debug_detail;
 use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
@@ -267,24 +267,37 @@ async fn authorize_list<U: PanelUser>(
     Ok(())
 }
 
-// The error page names the policy's `method` where that refused, which debug alone notes.
+// In debug, the error page of a `403` names the resource and the policy's `method` that its page asked. A policy without
+// `view` answers with `update`.
 fn naming_refusal<U: PanelUser>(resource: &dyn Resource<U>, method: &str, denial: laravel::Error) -> laravel::Error {
-    let refused = resource
-        .authorization()
-        .abilities()
-        .into_iter()
-        .find(|ability| ability.method() == method && is_refused_by_policy(*ability));
-    let Some(ability) = refused.filter(|_| denial.status() == StatusCode::FORBIDDEN) else {
+    if denial.status() != StatusCode::FORBIDDEN || !laravel::config().app.debug {
         return denial;
-    };
+    }
+    let abilities = resource.authorization().abilities();
+    let asked = |method: &str| abilities.iter().find(|ability| ability.method() == method);
+    let ability = asked(method).or_else(|| asked("update").filter(|_| method == "view"));
     let named = schema::props::ErrorDenial {
         label: (method == "view_any").then(|| resource.navigation().navigation_label()),
-        policy_method: Some(ability.name()),
+        policy_method: ability.map(|ability| ability.name()),
     };
     match inertia::share("denial", named) {
         Ok(()) => denial,
         Err(error) => error,
     }
+}
+
+async fn authorize_create<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<()> {
+    let created = resource.authorization().authorize_create(user).await;
+    created.map_err(|denial| naming_refusal(resource, "create", denial))
+}
+
+async fn record_to_edit<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    key: &str,
+) -> laravel::Result<Seen<PageReader>> {
+    let record = resource.reads().edit_record(user, key).await;
+    record.map_err(|denial| naming_refusal(resource, "update", denial))
 }
 
 async fn guest_list<U: PanelUser>(
@@ -643,9 +656,7 @@ fn record_modal_prop<U: PanelUser>(
     let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
     let modal = async move || {
         let Some(key) = key else {
-            if !resource.authorization().can_create(&user).await? {
-                return Err(laravel::abort(403));
-            }
+            authorize_create(&*resource, &user).await?;
             let access = resource.schema().create_form_access(&user, Map::new()).await?;
             let labels = default_labels(&panel, &user, &*resource, &access).await?;
             return Ok(schema::props::RecordModal {
@@ -653,7 +664,7 @@ fn record_modal_prop<U: PanelUser>(
                 ..schema::props::RecordModal::default()
             });
         };
-        let mut seen = resource.reads().edit_record(&user, &key).await?;
+        let mut seen = record_to_edit(&*resource, &user, &key).await?;
         let mut record = seen.take_values();
         hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
         let labels = option_labels(&panel, Some(&user), &*resource, &record, Operation::Edit).await?;
@@ -693,9 +704,7 @@ async fn create_page<U: PanelUser>(
     if !resource.authorization().has_create_page() {
         return Err(laravel::abort(404));
     }
-    if !resource.authorization().can_create(&user).await? {
-        return Err(naming_refusal(&*resource, "create", laravel::abort(403)));
-    }
+    authorize_create(&*resource, &user).await?;
     render_hook::enter_resource(PageComponent::ResourcesCreate, &*resource, None);
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let access = resource.schema().create_form_access(&user, fill).await?;
@@ -820,15 +829,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
         .await
-        .map_err(|denial| {
-            // `update` stands for a `view` that the policy lacks.
-            let has_view = resource
-                .authorization()
-                .abilities()
-                .iter()
-                .any(|ability| ability.method() == "view");
-            naming_refusal(&**resource, if has_view { "view" } else { "update" }, denial)
-        })?;
+        .map_err(|denial| naming_refusal(&**resource, "view", denial))?;
     let page = boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::View)).await?;
     Ok(page.into_response())
 }
@@ -961,11 +962,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     if !resource.authorization().has_edit_page() {
         return Err(laravel::abort(404));
     }
-    let record = resource
-        .reads()
-        .edit_record(&user, &key)
-        .await
-        .map_err(|denial| naming_refusal(&**resource, "update", denial))?;
+    let record = record_to_edit(&**resource, &user, &key).await?;
     boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::Edit)).await
 }
 

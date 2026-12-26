@@ -2,12 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use laravel::context::Context;
 use laravel::http::StatusCode;
 
+use crate::Notification;
 use crate::i18n::Label;
 use crate::schema::{self, Status};
-use crate::{Notification, PolicyAbility};
 
 #[derive(Debug, Clone)]
 pub(crate) struct ErrorNotifications {
@@ -73,22 +72,6 @@ pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String
         ),
         None => error.to_string(),
     })
-}
-
-// The abilities that a policy itself refused in the request, rather than a hook of the panel's.
-fn refused(ability: PolicyAbility) -> String {
-    format!("halogen.refused.{}", ability.name())
-}
-
-pub(crate) fn note_refusal(ability: PolicyAbility) {
-    if Context::current().is_some() && laravel::config().app.debug {
-        laravel::context::add_hidden(&refused(ability), true);
-    }
-}
-
-// Never without debug.
-pub(crate) fn is_refused_by_policy(ability: PolicyAbility) -> bool {
-    laravel::context::get_hidden(&refused(ability)).unwrap_or(false)
 }
 
 #[cfg(test)]
