@@ -64,7 +64,8 @@ it('offers the columns that the user sees, and those of its own', function () {
 });
 
 it('lists and exports an amount in the currency of its record', function () {
-    OrderResource::$table = fn (Columns $order): Table => Table::make([
+    $order = new Columns(Order::class);
+    OrderResource::$table = fn (): Table => Table::make([
         TextColumn::make($order->reference),
         TextColumn::make($order->total)->money('EUR')->moneyUsing(fn (Order $order): ?string => $order->note),
     ])->toolbarActions([ExportBulkAction::make()]);
