@@ -334,14 +334,14 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
         .collect();
     keys.dedup();
     assert_eq!(keys, [ours.id.to_string()]);
-    assert_eq!(sorted(rows(&page)), [row("posts", "delete"), row("posts", "deleted")]);
+    assert_eq!(rows(&page), [row("posts", "deleted")]);
     let titles = |page: &AssertableHalogenPage<()>| -> Vec<Value> {
         let rows = page.prop("records.data").and_then(Value::as_array).expect("the rows");
         rows.iter().map(|row| row["record"].clone()).collect()
     };
-    assert_eq!(titles(&page), ["Ours", "Ours"]);
+    assert_eq!(titles(&page), ["Ours"]);
     let found = activity(&app, &admin, &[("search", "ours".to_owned())]).await;
-    assert_eq!(titles(&found), ["Ours", "Ours"]);
+    assert_eq!(titles(&found), ["Ours"]);
     let elsewhere = activity(&app, &admin, &[("search", "theirs".to_owned())]).await;
     assert_eq!(titles(&elsewhere), Vec::<Value>::new());
     Ok(())

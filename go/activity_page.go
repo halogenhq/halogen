@@ -247,6 +247,7 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}, members: tenantMembers{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
 	var resources, kinds []form.SelectOption
+	reorders := false
 	for _, written := range writeEvents {
 		kinds = append(kinds, form.Option(written.event, tr("event."+written.event)))
 	}
@@ -275,6 +276,7 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 		}
 		labels := logged.Labels()
 		listing.resources[labels.Slug], listing.projections[labels.Slug] = logged, pr
+		reorders = reorders || logged.resolved.list.Reorder != nil
 		resources = append(resources, form.Option(labels.Slug, labels.In(ctx).NavigationLabel))
 		ran(pr.actions)
 	}
@@ -291,6 +293,9 @@ func (p *panel) activityListing(ctx context.Context, recordKey string) (*activit
 		listing.projections[page.path] = pr
 		resources = append(resources, form.Option(page.path, pr.label))
 		ran(pr.actions)
+	}
+	if reorders {
+		kinds = slices.Insert(kinds, len(writeEvents)+len(securityEvents), form.Option(reorderEvent, tr("event."+reorderEvent)))
 	}
 	own, err := p.ownActionLabels(ctx)
 	if err != nil {

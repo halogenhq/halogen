@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -11,9 +12,38 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
+
+// A loggedRun names the entry of a record event after the action that wrote the record, with the batch that the records of
+// one run share.
+type loggedRun struct {
+	event, batch string
+}
+
+type loggedRunKey struct{}
+
+func loggedRunOf(ctx context.Context) loggedRun {
+	run, _ := ctx.Value(loggedRunKey{}).(loggedRun)
+
+	return run
+}
+
+func loggedAs(ctx context.Context, event, batch string) context.Context {
+	return context.WithValue(ctx, loggedRunKey{}, loggedRun{event, cmp.Or(batch, loggedRunOf(ctx).batch)})
+}
+
+// The record event of these built-ins is their entry.
+func logsItsWrite(action string) bool {
+	switch bind.Builtin(action) {
+	case bind.BuiltinDelete, bind.BuiltinRestore, bind.BuiltinForceDelete:
+		return true
+	}
+
+	return false
+}
 
 // The writes are heard at dispatch, so that a write that rolls back takes its entry with it, and the security events,
 // which have no record, after the commit.
@@ -62,10 +92,19 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return write(ctx, e.Panel, e.Resource, e.Actor, "created", e.Key, e.Title, "", e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordUpdated) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, "updated", e.Key, e.Title, "", e.Changes)
+			run := loggedRunOf(ctx)
+			if run.event == "" {
+				run = loggedRun{event: "updated"}
+			}
+			return write(ctx, e.Panel, e.Resource, e.Actor, run.event, e.Key, e.Title, run.batch, e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordDeleted) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, e.Title, "", e.Changes)
+			run := loggedRunOf(ctx)
+			event := cmp.Or(run.event, "deleted")
+			if run.event == "" && run.batch != "" {
+				event = string(bind.BuiltinDelete)
+			}
+			return write(ctx, e.Panel, e.Resource, e.Actor, event, e.Key, e.Title, run.batch, e.Changes)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e FilesNotDeleted) error {
 			return write(ctx, e.Panel, e.Resource, e.Actor, filesNotDeleted, e.Key, e.Title, "", e.Changes)
@@ -74,9 +113,15 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return record(ctx, Activity{Actor: e.Actor, Panel: e.Panel, Resource: e.Page, Event: pageSaved, Changes: e.Changes})
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ActionRan) error {
+			if logsItsWrite(e.Action) {
+				return nil
+			}
 			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Title, "", withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e BulkActionRan) error {
+			if logsItsWrite(e.Action) {
+				return nil
+			}
 			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Title, e.Batch, withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ResourceActionRan) error {

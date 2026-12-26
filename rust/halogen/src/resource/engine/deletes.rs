@@ -8,12 +8,14 @@ use super::record_files::RecordFiles;
 use super::writer::Writer;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
+use crate::activity_log::runs::dispatch_as;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
 use crate::form::passwords::Passwords;
 use crate::form::word;
 use crate::macro_support::dispatch_write;
 use crate::model_database::is_referenced;
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
 
 /// A write that deletes a record in place of the model's, as `DeleteAction::delete_with` gives one.
@@ -227,7 +229,7 @@ pub async fn restore(
     let before = model.record().copy(&record)?;
     let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
     let (panel, actor, origin) = written_by?;
-    dispatch_write(RecordUpdated {
+    let event = RecordUpdated {
         panel,
         resource: slug.into(),
         key: model.record().key_of(&restored)?,
@@ -235,8 +237,8 @@ pub async fn restore(
         actor,
         origin,
         changes: changes(model, writes, passwords, Some(&before), Some(&restored))?,
-    })
-    .await
+    };
+    dispatch_as(BuiltinActionName::Restore.as_str(), event).await
 }
 
 /// Deletes `record` from the database through the model, and dispatches [`RecordDeleted`] as `writer`'s. The record's
@@ -274,7 +276,7 @@ pub async fn force_delete(
         changes,
     };
     files.delete_after_commit(&event).await?;
-    dispatch_write(event).await
+    dispatch_as(BuiltinActionName::ForceDelete.as_str(), event).await
 }
 
 fn no_trash(slug: &str) -> laravel::Error {

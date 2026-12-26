@@ -9,6 +9,7 @@ use laravel::http::Request;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::runs::REORDER;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
 use crate::form::OPTIONS_LIMIT;
@@ -185,6 +186,12 @@ pub(crate) async fn table<U: PanelUser>(
         .chain(SECURITY)
         .map(|(event, key)| (event.to_owned(), panel.trans(key, &[])))
         .collect();
+    if resources
+        .iter()
+        .any(|resource| resource.schema().declared().table.reorderable)
+    {
+        events.push((REORDER.to_owned(), panel.trans("activity.event.reorder", &[])));
+    }
     let mut actions = Vec::new();
     for resource in &resources {
         let schema = resource.schema().declared();

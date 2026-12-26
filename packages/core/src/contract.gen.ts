@@ -5257,8 +5257,8 @@ export interface ActivityEntry {
      */
     createdAt: string;
     /**
-     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire
-     * name, `page_saved`, or a security event's, such as `logged_in`.
+     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, `reorder` for a
+     * reordering, an action's wire name, `page_saved`, or a security event's, such as `logged_in`.
      */
     event: string;
     /**

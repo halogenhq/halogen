@@ -16,6 +16,7 @@ The activity log keeps a history of what your team does in the panel. Each entry
 The log covers these events:
 
 - creating, updating, deleting and restoring a record
+- [reordering](../tables/reordering.md) the records of a list
 - saving a [page with a form](../panels/custom-pages.md)
 - running an action, on a record or on a whole page
 - starting and finishing an import, and downloading an export
@@ -26,6 +27,8 @@ The log covers these events:
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
+
+Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records".
 
 If a write is inside a database transaction that is undone, it leaves no entry.
 
