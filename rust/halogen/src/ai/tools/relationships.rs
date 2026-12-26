@@ -4,12 +4,13 @@ use laravel::str::Str;
 use serde_json::{Map, Value, json};
 
 use super::run_action::{Output, proposed_input};
-use super::{Answer, Approval, Key, PROPOSED_RECORDS, Proposal, Refusal, Reply, ToolError, Toolbox, Writes};
+use super::{Answer, Approval, Key, NO_RECORD, PROPOSED_RECORDS, Proposal, Refusal, Reply, ToolError, Toolbox, Writes};
 use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::Operation;
 use crate::broadcast::gathered;
 use crate::http::precognition;
+use crate::offered;
 use crate::records::{ActionTarget, ExposedAction, Interface};
 use crate::relation_manager::ManagerAction;
 use crate::resource::engine::managers::BoundRelation;
@@ -74,9 +75,15 @@ pub(super) async fn call<U: PanelUser>(
         return Err(invalid("name the related records in `keys`."));
     }
     let parent_key = parent.clone().map(Key::into_text);
-    let resource = toolbox
+    let resource = match toolbox
         .resource(&slug, parent, Operation::Relationship(&relation))
-        .await?;
+        .await
+    {
+        Err(Refusal::Tool(error)) if error.code == "not_found" && error.message != NO_RECORD => {
+            return Err(unknown_relationship(toolbox, &slug, &relation, error).await?);
+        }
+        resource => resource?,
+    };
     let registered = resource
         .schema()
         .relation_managers()
@@ -89,8 +96,8 @@ pub(super) async fn call<U: PanelUser>(
         return Err(ToolError::new(
             "not_found",
             format!(
-                "The relation `{relation}` of `{slug}` doesn't run `{action}`: describe-resources lists the actions \
-                 that it does."
+                "The relationship `{relation}` of `{slug}` doesn't run `{action}`.{}",
+                offered::names("actions", offered)
             ),
         )
         .into());
@@ -121,13 +128,12 @@ pub(super) async fn call<U: PanelUser>(
         );
         // The related resource names the records, as the manager's rows show them, and finds them by their route keys. A
         // link takes the model's keys, as its form's select holds them.
-        let mut route_keys: Vec<String> = keys.iter().take(PROPOSED_RECORDS).cloned().collect();
-        if !unlinks(&action) {
-            for key in &mut route_keys {
-                let route_key = related.reads().route_key_of(user, key).await?;
-                *key = route_key.ok_or_else(|| laravel::abort(404))?;
-            }
-        }
+        let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
+        let route_keys = if unlinks(&action) {
+            named.to_vec()
+        } else {
+            route_keys_of(toolbox, &**related, named).await?
+        };
         let mut writes = toolbox.writes(&**related, label.clone(), route_keys, &[]).await?;
         writes.keys = keys;
         writes.is_undoable = Some(false);
@@ -142,14 +148,23 @@ pub(super) async fn call<U: PanelUser>(
             writes,
         }));
     }
-    let outcomes = if unlinks(&action) {
-        unlink(toolbox, &*manager, &action, &keys).await?
+    let (mut outcomes, route_keys): (Vec<Value>, Vec<String>) = if unlinks(&action) {
+        let outcomes = unlink(toolbox, &*manager, &action, &keys).await?;
+        let key = |outcome: &Value| outcome["key"].as_str().unwrap_or_default().to_owned();
+        let route_keys = outcomes.iter().map(key).collect();
+        (outcomes, route_keys)
     } else {
         manager.link(user, &action, &keys, &RunInput::new(input)).await?;
-        keys.iter()
-            .map(|key| json!({ "key": key, "outcome": "succeeded" }))
-            .collect()
+        let succeeded = |key: &String| json!({ "key": key, "outcome": "succeeded" });
+        (
+            keys.iter().map(succeeded).collect(),
+            route_keys_of(toolbox, &**related, &keys).await?,
+        )
     };
+    let pages = toolbox.pages(&**related, &route_keys).await?;
+    for (outcome, page) in outcomes.iter_mut().zip(pages) {
+        outcome["url"] = json!(page);
+    }
     Ok(Reply::Answer(Answer {
         about: format!("what `{action}` did to the relation `{relation}`"),
         value: super::payload(Output::Ran {
@@ -159,6 +174,42 @@ pub(super) async fn call<U: PanelUser>(
             data: None,
         }),
     }))
+}
+
+// `refusal` in place of which a caller who reaches some relationships of the resource reads their names.
+async fn unknown_relationship<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    slug: &str,
+    relation: &str,
+    refusal: ToolError,
+) -> laravel::Result<Refusal> {
+    let Some(resource) = toolbox.reachable().find(|resource| resource.identity().slug() == slug) else {
+        return Ok(refusal.into());
+    };
+    let reached = reached(toolbox, resource).await?;
+    if reached.is_empty() {
+        return Ok(refusal.into());
+    }
+    let relationships = offered::names("relationships", reached.iter().map(|(relation, _)| relation));
+    let message = format!("No relationship `{relation}` of `{slug}` is open to you.{relationships}");
+    Ok(ToolError::new("not_found", message).into())
+}
+
+// The route keys of the records of `related` whose model keys are `keys`.
+async fn route_keys_of<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    related: &dyn Resource<U>,
+    keys: &[String],
+) -> laravel::Result<Vec<String>> {
+    if related.identity().record_key_name() == related.identity().record_route_key_name() {
+        return Ok(keys.to_vec());
+    }
+    let mut route_keys = Vec::with_capacity(keys.len());
+    for key in keys {
+        let route_key = related.reads().route_key_of(toolbox.user, key).await?;
+        route_keys.push(route_key.ok_or_else(|| laravel::abort(404))?);
+    }
+    Ok(route_keys)
 }
 
 // What the user is asked, as of a resource's action: the action on the records by their titles, or their keys where the

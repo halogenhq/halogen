@@ -5,17 +5,17 @@ use serde_json::{Map, Value};
 use super::{Answer, Key, Refusal, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
+use crate::offered;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// The record key from list-records, get-record or search-records.
+    /// The record's key.
     key: Key,
-    /// One attribute to read in full.
+    /// One attribute to read whole.
     field: Option<String>,
 }
 
@@ -32,6 +32,7 @@ pub(super) enum Output {
         resource: String,
         key: String,
         title: Option<String>,
+        url: Option<String>,
         attributes: Map<String, Value>,
         version: Option<Value>,
         related: Vec<Related>,
@@ -57,11 +58,10 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
     let about = format!("the record `{}` of `{slug}`", record.key);
     if let Some(field) = field {
         let value = record.attributes.remove(&field).ok_or_else(|| {
+            let attributes = offered::names("attributes", record.attributes.keys());
             ToolError::new(
                 "invalid",
-                format!(
-                    "The record has no attribute `{field}` that you may read: get-record without `field` lists them."
-                ),
+                format!("The record has no attribute `{field}` that you may read.{attributes}"),
             )
         })?;
         return Ok(Answer {
@@ -79,6 +79,11 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         .into_iter()
         .map(|(name, value)| (name, truncated(value)))
         .collect();
+    let url = toolbox
+        .pages(&*resource, std::slice::from_ref(&record.key))
+        .await?
+        .pop()
+        .flatten();
     let related = record
         .related
         .into_iter()
@@ -94,6 +99,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
             resource: slug,
             key: record.key,
             title: record.title,
+            url,
             attributes,
             version: record.version,
             related,

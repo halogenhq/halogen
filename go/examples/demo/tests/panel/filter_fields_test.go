@@ -102,11 +102,13 @@ func TestAFilterLeavesOutTheFieldsThatItsUserMayNotSee(t *testing.T) {
 	if left, _, _ := list(models.RoleEditor, most+"&filter[paid][slug]="+url.QueryEscape(post.Slug)); left != 1 {
 		t.Errorf("an editor's filter by the field that they see keeps %d records", left)
 	}
-	listed := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), models.RoleEditor)).
-		Index("posts?" + most).AssertOK().JSON[struct {
-		Data []any `json:"data"`
-	}]()
-	if len(listed.Data) == 0 {
-		t.Error("an editor's script filters by the fee")
+	// A script hears the same of the fee as of a field that the filter doesn't have.
+	script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), models.RoleEditor))
+	bySlug := "filter[paid][slug]=" + url.QueryEscape(post.Slug)
+	script.Index("posts?" + bySlug).AssertOK()
+	for _, query := range []string{most, "filter[paid][nothing]=1", most + "&" + bySlug, "filter[paid][nothing]=1&" + bySlug} {
+		if refused := script.Index("posts?" + query).AssertUnprocessable(); !strings.Contains(refused.Body, "`filter[paid]`: The filter `paid` doesn't take this value.") {
+			t.Errorf("a script's %s answers %s", query, refused.Body)
+		}
 	}
 }

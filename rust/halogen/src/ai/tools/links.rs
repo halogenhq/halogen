@@ -82,7 +82,7 @@ fn on_resource<U: PanelUser>(
 }
 
 // A panel without UI has no page, and one with tenants none outside them.
-fn shows_pages<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
+pub(super) fn shows_pages<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
     panel.has_ui && !panel.is_outside_tenant()
 }
 

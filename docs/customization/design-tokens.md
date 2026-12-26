@@ -13,7 +13,7 @@ related:
 
 A design token is a CSS variable that many parts of the panel share. For example, cards, buttons and fields all take their corners from `--radius`. Change this one value, and they all change:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 :root {
     --radius: 0.75rem;
 }
@@ -27,9 +27,9 @@ The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/doc
 
 ## Changing a token
 
-Write your values after Halogen's stylesheet, so that they win. Put the values of light mode under `:root` and those of dark mode under `.dark`:
+Write your values in [a CSS file of your application](themes.md#adding-a-css-file). It loads after Halogen's stylesheet, so your values win. Put the values of light mode under `:root` and those of dark mode under `.dark`:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 :root {
     --card: #fffdf7;
 }
@@ -80,7 +80,7 @@ You may read the value of every color, in both modes, in [tokens.css](https://gi
 
 Some users ask their system for more contrast. For them, `--border`, `--input` and `--sidebar-border` take the color of `--control`. If your theme sets one of these three, repeat that rule after it:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 :root {
     --input: #d6cfbf;
 }
@@ -176,7 +176,7 @@ The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it
 
 To change the value for one density only, select its attribute:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 @media (pointer: fine) {
     [data-halogen-density='compact'] {
         --spacing: 0.2rem;
@@ -210,7 +210,7 @@ If the user's system asks for less motion, menus and dialogs only fade, and noth
 
 A CSS hook is an attribute that selects a part of the panel. Some hooks have a value, such as the kind of a field. If a part has states, its current one is in `data-halogen-state` on the same element. This rule marks each text input that has an error:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 [data-halogen-field='TextInput'][data-halogen-state='invalid'] {
     border-inline-start: 2px solid var(--destructive);
 }
@@ -271,7 +271,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 
 The names or dates under a chart are SVG text, so set their color with `fill`:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 [data-halogen-chart-labels] {
     fill: var(--foreground);
     font-weight: 500;

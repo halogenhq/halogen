@@ -155,10 +155,15 @@ async fn a_filter_or_a_sort_that_the_list_doesn_t_offer_is_named_back(app: Appli
         .await;
     refused.assert_tool_error("invalid").assert_structured(json!({
         "fields": {
-            "filters.bio": ["`bio` isn't a filter of these records."],
-            "sort": ["These records can't be sorted by `bio`."],
+            "sort": [format!("These records can't be sorted by `bio`. The sorts are `{}`.", sorts.join("`, `"))],
         },
     }));
+    let filter = refused.structured()["fields"]["filters.bio"][0].clone();
+    let filter = filter.as_str().expect("the filter's error");
+    assert!(
+        filter.starts_with("`bio` isn't a filter of these records. The filters are `") && filter.contains("`verified`"),
+        "{filter}"
+    );
     mcp.tool(
         Tool::ListRecords,
         json!({ "resource": "staff", "filters": { "verified": true } }),

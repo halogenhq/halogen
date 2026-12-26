@@ -1260,10 +1260,10 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 	return r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query.LockForUpdate() })
 }
 
-// linkableRouteKeys are the keys with the route keys of the records that a question or a card names in their place.
+// linkableRouteKeys are the route keys of the records that a link takes by keys.
 func (r *resource) linkableRouteKeys(ctx context.Context, action *bind.Action, keys []string) ([]string, error) {
-	routeKeys := slices.Clone(keys)
-	for i, key := range routeKeys[:min(len(keys), proposedRecords)] {
+	routeKeys := make([]string, len(keys))
+	for i, key := range keys {
 		record, err := r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query })
 		if err != nil {
 			return nil, err

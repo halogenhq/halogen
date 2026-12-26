@@ -7,7 +7,6 @@ namespace Halogen\Http;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
-use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
@@ -31,7 +30,6 @@ use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableQuery;
 use Halogen\Schema\TableSummaries;
 use Halogen\Stores\StorePages;
-use Halogen\Stores\StoreQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Board;
 use Halogen\Table\Column;
@@ -122,6 +120,24 @@ final class RecordList
         return $page;
     }
 
+    /**
+     * How many records match, however the list pages, and whether more do than it counts.
+     *
+     * @return array{int|null, bool} Null for a store that counts none.
+     */
+    public function count(): array
+    {
+        $page = $this->read();
+        $limit = $page instanceof LengthAwarePaginator ? $this->table->declared->countLimit : RecordNeighbours::most($this->table);
+        $count = match (true) {
+            $page instanceof LengthAwarePaginator => $page->total(),
+            $this->resource->recordStore() !== null => null,
+            default => ListRecords::counts([$this->matching()->reorder()], $limit + 1)[0],
+        };
+
+        return $limit !== null && $count > $limit ? [$limit, true] : [$count, false];
+    }
+
     /** @return list<ResourceRecord> */
     public function rows(): array
     {
@@ -175,11 +191,7 @@ final class RecordList
     {
         $records = $this->models(...);
         if ($keys !== []) {
-            $query = $this->base();
-            $model = $query->getModel();
-            $keys = array_values(array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getRouteKeyName(), $key)));
-            $kept = $query instanceof StoreQuery ? $query->whereKey($keys) : $query->whereIn($query->qualifyColumn($model->getRouteKeyName()), $keys);
-            $found = ListRecords::loaded($this->resource, $kept, $this->table, $this->asked)->get();
+            $found = ListRecords::loaded($this->resource, RecordQuery::whereRouteKeysIn($this->base(), $keys), $this->table, $this->asked)->get();
             $records = fn (): array => array_values($found->all());
         }
 

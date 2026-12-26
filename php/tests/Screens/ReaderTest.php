@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\Assistant\OfferedWidget;
 use Halogen\Screens\ScreenSchema;
+use Halogen\Screens\ScreenTool;
 use Halogen\Testing\Reply;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
@@ -13,6 +14,7 @@ use Halogen\Tests\Fixtures\Wire\SectionFigures;
 use Halogen\Tests\Fixtures\Wire\SectionFilters;
 use Halogen\Tests\ScreenTestCase;
 use Halogen\Tests\WireTestCase;
+use Halogen\Widgets\NoFilters;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -136,7 +138,7 @@ it('refuses a part at the path of what it names', function (array $part, string 
         'a resource that is closed to the assistant' => [[...$table, 'resource' => 'tags'], '.resource', 'No resource `tags` is open to you: describe-resources lists those that are.'],
         'a column of no list' => [[...$table, 'columns' => ['title', 'section']], '.columns[1]', 'These records have no column `section` that you may read.'],
         'a withheld column' => [[...$table, 'columns' => ['created_at']], '.columns[0]', 'These records have no column `created_at` that you may read.'],
-        'a filter of no list' => [[...$table, 'filters' => ['nope' => '1']], '.filters.nope', '`nope` isn\'t a filter of these records.'],
+        'a filter of no list' => [[...$table, 'filters' => ['nope' => '1']], '.filters.nope', '`nope` isn\'t a filter of these records. The filters are `section`.'],
         'a withheld date' => [$stat(['date' => 'created_at']), '.stats[0].date', 'These records have no column `created_at` that you may read.'],
         'days of no date' => [$stat(['days' => 7]), '.stats[0].days', '`days` compares the days of a `date`: name the date column.'],
         'too many days' => [$stat(['date' => 'printed_at', 'days' => 400]), '.stats[0].days', 'At most 366.'],
@@ -221,11 +223,16 @@ it('reads a screen as its viewer each time, and computes a part once its data is
     get($url)->assertNotFound();
 });
 
-it('gives the model the contract\'s screen, with the widgets that the user sees', function () {
-    $offered = new OfferedWidget(SectionFigures::make(), SectionFilters::class);
-    $schema = ScreenSchema::input([$offered]);
-    expect(json_encode($schema, JSON_THROW_ON_ERROR))->not->toContain('.schema.json')->toContain('"RecordKey"')
-        ->and(data_get($schema, ['$defs', 'ScreenWidget', 'properties', 'widget', 'enum']))->toBe(['section-figures'])
-        ->and(data_get($schema, ['$defs', 'ScreenWidget', 'properties', 'filters', 'description']))->toContain('`section-figures` takes {')
-        ->and(json_encode(ScreenSchema::input([])))->not->toContain('ScreenWidget');
+it('gives the model the screen\'s tool of every implementation, with the widgets that the user sees', function () {
+    foreach (assistantCases('show-screen') as $case) {
+        $offered = $case->widgets === [] ? [] : [new OfferedWidget(SectionFigures::make(), NoFilters::class)];
+        $input = json_encode(ScreenSchema::input($offered), JSON_THROW_ON_ERROR);
+
+        expect(ScreenTool::DESCRIPTION)->toBe($case->tool->description)
+            ->and(json_decode(str_replace('section-figures', $case->widgets[0] ?? '', $input)))->toEqual($case->tool->parameters);
+    }
+});
+
+it('tells the model what each widget\'s filters take', function () {
+    expect(data_get(ScreenSchema::input([new OfferedWidget(SectionFigures::make(), SectionFilters::class)]), 'properties.parts.items.properties.widget.description'))->toContain('`section-figures` takes {');
 });
