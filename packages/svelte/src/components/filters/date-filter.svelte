@@ -1,13 +1,13 @@
 <script module lang="ts">
-    import { PRESET_LABELS } from '@halogenhq/core/date-filter';
+    import { RANGE_LABELS } from '@halogenhq/core/date-filter';
 </script>
 
 <script lang="ts">
     import {
-        DATE_PRESETS,
+        DATE_RANGES,
         dateRange,
         joinEnd,
-        presetRange,
+        namedRange,
         splitEnd,
         toDateRange,
         todayIn,
@@ -19,7 +19,6 @@
         createDatePickerController,
         DatePicker,
         DatePickerContent,
-        DatePickerPreset,
         DatePickerTrigger,
         type DatePickerValue,
     } from '@ui-sdk/svelte/date-picker';
@@ -45,13 +44,14 @@
     const id = $props.id();
     const today = $derived(todayIn(timeZone.current));
     const range = $derived.by(() => {
-        const [from, until] = dateRange(value).map(splitEnd);
+        const [from, until] = dateRange(value, today).map(splitEnd);
         return { from, until };
     });
     const picked = $derived.by<DatePickerValue>(() => {
         const { from, until } = range;
         return from.date && until.date ? [from.date, until.date] : null;
     });
+    const named = $derived(namedRange(value));
     const hasTime = $derived(filter.time === true);
     // Each end is named by a label of its own, as a form's From and To are, not by its placeholder.
     const ends = $derived([
@@ -145,21 +145,20 @@
             role="group"
             aria-label={t('table.filters.date.presets')}
         >
-            {#each DATE_PRESETS as preset (preset)}
-                <DatePickerPreset value={presetRange(preset, today)}>
-                    {#snippet render({ props, state, children })}
-                        <Button
-                            class="group/preset justify-between data-[selected]:font-medium"
-                            variant="ghost"
-                            size="sm"
-                            {...props}
-                        >
-                            {@render children?.(state)}
-                        </Button>
-                    {/snippet}
-                    {t(PRESET_LABELS[preset])}
-                    <CheckIcon class="invisible group-data-[selected]/preset:visible" aria-hidden="true" />
-                </DatePickerPreset>
+            {#each DATE_RANGES as option (option)}
+                <Button
+                    class="group/range justify-between aria-pressed:font-medium"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={option === named}
+                    onclick={() => {
+                        onChange(option);
+                        controller.close();
+                    }}
+                >
+                    {t(RANGE_LABELS[option])}
+                    <CheckIcon class="invisible group-aria-pressed/range:visible" aria-hidden="true" />
+                </Button>
             {/each}
         </div>
         <CalendarMonths />

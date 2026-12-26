@@ -26,6 +26,7 @@ import {
     searchesServer,
     selectOptions,
     ternaryOptions,
+    unreadFilters,
     toList,
     type FilterOf,
 } from './filters';
@@ -236,6 +237,9 @@ describe('filters', () => {
         expect(indicatorOf(received, '2026-01-01T09:00..2026-01-02', {}, t)).toBe(
             'table.filters.date.range_indicator label=Received from=2026-01-01 09:00 until=2026-01-02',
         );
+        expect(indicatorOf(received, 'last_7_days', {}, t)).toBe(
+            'table.filters.indicator label=Received value=table.filters.date.last_7_days',
+        );
         expect(indicatorOf(received, '..2026-01-02', {}, t)).toBe(
             'table.filters.date.until_indicator label=Received until=2026-01-02',
         );
@@ -253,6 +257,44 @@ describe('filters', () => {
         expect(indicatorOf(segment, { '0': { constraint: 'email', operator: 'contains', value: 'a' } }, {}, t)).toBe(
             'Segment',
         );
+    });
+});
+
+describe('unreadFilters', () => {
+    const received: Filter = { component: 'DateFilter', name: 'created_at', label: 'Received' };
+    const rules = 'filter[builder][0][constraint]=gone&filter[builder][0][operator]=is_date';
+    const builder: Filter = {
+        component: 'QueryBuilder',
+        name: 'builder',
+        label: 'Rules',
+        constraints: [],
+        maxRules: 100,
+        maxDepth: 5,
+    };
+    const filters: Filter[] = [stage, received, builder];
+    const lost = (address: string, kept = {}, namespace?: string) =>
+        unreadFilters({ filters, kept, namespace }, address, t, 'en');
+
+    it('names the filters that the address gives a value and the server left out', () => {
+        expect(lost(`/admin/posts?${rules}`)).toBe('table.filters.unread count=1 filters=Rules');
+        expect(lost(`/admin/posts?${rules}&filter%5Bcreated_at%5D=soon`)).toBe(
+            'table.filters.unread count=2 filters=Received and Rules',
+        );
+        expect(lost('/admin/posts?filter[stage][]=gone')).toBe('table.filters.unread count=1 filters=Stage');
+    });
+
+    it('says nothing of a filter that the server kept, one without a value or one that the table lacks', () => {
+        expect(lost('/admin/posts')).toBeNull();
+        expect(lost(`/admin/posts?${rules}`, { builder: {} })).toBeNull();
+        expect(lost('/admin/posts?filter[]=&filter[stage][]=&filter[created_at]=+')).toBeNull();
+        expect(lost('/admin/posts?filter[unknown]=1&filter[stage_id]=2')).toBeNull();
+    });
+
+    it('reads the filters of a table beside others by its namespace', () => {
+        expect(lost('/admin/users/1?posts[filter][created_at]=soon', {}, 'posts')).toBe(
+            'table.filters.unread count=1 filters=Received',
+        );
+        expect(lost('/admin/users/1?filter[created_at]=soon', {}, 'posts')).toBeNull();
     });
 });
 

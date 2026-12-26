@@ -20,6 +20,7 @@ import {
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
+import { UnreadFilters } from '@/components/filters/unread-filters';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -564,6 +565,9 @@ export function ListTable({
                 {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
                 {!chipsInToolbar && chips}
+                {!embedded?.source && (
+                    <UnreadFilters filters={resource.table.filters} kept={filters} namespace={embedded?.namespace} />
+                )}
             </ListCardBand>
 
             <FileProps value={fileProps}>

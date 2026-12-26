@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dateRange, joinEnd, presetRange, splitEnd, todayIn, toDateRange } from './date-filter';
+import vectors from '../../../conformance/vectors/date-ranges.json';
+import { DATE_RANGES, dateRange, joinEnd, namedRange, splitEnd, todayIn, toDateRange } from './date-filter';
 
 describe('a date filter', () => {
     it('read and write a date range with open ends and times', () => {
-        expect(dateRange('2026-01-01..')).toEqual(['2026-01-01', '']);
-        expect(dateRange(undefined)).toEqual(['', '']);
+        expect(dateRange('2026-01-01..', '2026-03-01')).toEqual(['2026-01-01', '']);
+        expect(dateRange(undefined, '2026-03-01')).toEqual(['', '']);
         expect(toDateRange('', '')).toBeUndefined();
         expect(toDateRange('2026-01-01T09:00', '2026-01-02')).toBe('2026-01-01T09:00..2026-01-02');
         expect(splitEnd('2026-01-01T09:00')).toEqual({ date: '2026-01-01', time: '09:00' });
@@ -14,16 +15,20 @@ describe('a date filter', () => {
         expect(joinEnd(null, '09:00')).toBe('');
     });
 
-    it('compute the presets from today in the panel’s zone', () => {
+    it('knows today in the panel’s zone', () => {
         const now = new Date('2026-03-01T20:00:00Z');
         expect(todayIn('UTC', now)).toBe('2026-03-01');
         expect(todayIn('Asia/Ho_Chi_Minh', now)).toBe('2026-03-02');
-        expect(presetRange('today', '2026-03-01')).toEqual(['2026-03-01', '2026-03-01']);
-        expect(presetRange('yesterday', '2026-03-01')).toEqual(['2026-02-28', '2026-02-28']);
-        expect(presetRange('last_7_days', '2026-03-01')).toEqual(['2026-02-23', '2026-03-01']);
-        expect(presetRange('last_30_days', '2026-03-01')).toEqual(['2026-01-31', '2026-03-01']);
-        expect(presetRange('this_month', '2026-03-15')).toEqual(['2026-03-01', '2026-03-15']);
-        expect(presetRange('last_month', '2026-01-15')).toEqual(['2025-12-01', '2025-12-31']);
-        expect(presetRange('this_year', '2026-03-15')).toEqual(['2026-01-01', '2026-03-15']);
+    });
+
+    it.each(vectors.cases)('gives the days of $range at $now in $timezone', ({ now, timezone, range, from, until }) => {
+        expect(dateRange(range, todayIn(timezone, new Date(now)))).toEqual([from ?? '', until ?? '']);
+    });
+
+    it('lists the ranges that the vectors name', () => {
+        expect(DATE_RANGES).toEqual([...new Set(vectors.cases.map(({ range }) => range))]);
+        expect(namedRange('last_7_days')).toBe('last_7_days');
+        expect(namedRange('2026-01-01..')).toBeNull();
+        expect(namedRange('tomorrow')).toBeNull();
     });
 });

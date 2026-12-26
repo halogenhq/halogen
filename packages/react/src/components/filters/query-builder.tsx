@@ -1,4 +1,5 @@
 import { sameJson, type QueryBuilderProps, type QueryConstraint, type SelectOption } from '@halogenhq/core';
+import { DATE_RANGES, namedRange, RANGE_LABELS } from '@halogenhq/core/date-filter';
 import type { FilterOf } from '@halogenhq/core/filters';
 import {
     canAddRule,
@@ -98,7 +99,12 @@ function changeAndFocus(change: () => void, list: HTMLElement | null, index: num
     (field ?? fallback)?.focus();
 }
 
-type GroupProps = { group: Group; depth: number; context: Context; onChange: (group: Group) => void };
+type GroupProps = {
+    group: Group;
+    depth: number;
+    context: Context;
+    onChange: (group: Group) => void;
+};
 
 function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     const t = useTranslator();
@@ -170,7 +176,12 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     );
 }
 
-type OrProps = { groups: OrGroups; depth: number; context: Context; onChange: (groups: OrGroups | null) => void };
+type OrProps = {
+    groups: OrGroups;
+    depth: number;
+    context: Context;
+    onChange: (groups: OrGroups | null) => void;
+};
 
 // Any of the groups must hold, each one level deeper. A new one starts with a rule to fill in.
 function OrEditor({ groups, depth, context, onChange }: OrProps) {
@@ -230,7 +241,11 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     );
 }
 
-type RuleProps = { rule: Rule; constraints: QueryConstraint[]; onChange: (rule: Rule | null) => void };
+type RuleProps = {
+    rule: Rule;
+    constraints: QueryConstraint[];
+    onChange: (rule: Rule | null) => void;
+};
 
 function RuleEditor({ rule, constraints, onChange }: RuleProps) {
     const t = useTranslator();
@@ -249,68 +264,51 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             aria-label={constraint?.label ?? rule.constraint}
             className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2"
         >
-            <Select
+            <WordSelect
+                label={t('table.filters.query_builder.constraint')}
                 items={constraintItems}
                 value={rule.constraint}
-                onValueChange={(name) => {
+                onChange={(name) => {
                     const next = constraints.find((candidate) => candidate.name === name);
                     if (next && name !== rule.constraint) onChange(newRule(next));
                 }}
-            >
-                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32 flex-1">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectGroup>
-                        {constraintItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectGroup>
-                </SelectContent>
-            </Select>
-            <Select
+            />
+            <WordSelect
+                label={t('table.filters.query_builder.operator')}
                 items={operatorItems}
                 value={rule.operator}
-                onValueChange={(operator) => {
-                    if (!constraint || !operator || operator === rule.operator) return;
+                onChange={(operator) => {
+                    if (!constraint || operator === rule.operator) return;
                     // A value of another kind doesn't carry over, as a month doesn't read as a day.
                     const same = valueKind(constraint, operator) === kind;
                     onChange(same ? { ...rule, operator } : { constraint: rule.constraint, operator });
                 }}
-            >
-                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32 flex-1">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectGroup>
-                        {operatorItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectGroup>
-                </SelectContent>
-            </Select>
-            {kind === 'options' ? (
+            />
+            {kind === 'options' && (
                 <OptionsValue
                     options={constraint?.options ?? []}
                     value={Array.isArray(rule.value) ? rule.value : []}
                     onChange={(value) => onChange({ ...rule, value })}
                 />
-            ) : (
-                kind !== 'none' && (
-                    <Input
-                        type={INPUT_TYPES[kind]}
-                        inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
-                        aria-label={t('table.filters.query_builder.value')}
-                        placeholder={t('table.filters.query_builder.value')}
-                        className="h-8 w-auto min-w-32 flex-1"
-                        value={typeof rule.value === 'string' ? rule.value : ''}
-                        onValueChange={(value) => onChange({ ...rule, value })}
-                    />
-                )
+            )}
+            {kind === 'range' && (
+                <WordSelect
+                    label={t('table.filters.query_builder.value')}
+                    items={DATE_RANGES.map((range) => ({ value: range, label: t(RANGE_LABELS[range]) }))}
+                    value={namedRange(rule.value)}
+                    onChange={(value) => onChange({ ...rule, value })}
+                />
+            )}
+            {kind in INPUT_TYPES && (
+                <Input
+                    type={INPUT_TYPES[kind as keyof typeof INPUT_TYPES]}
+                    inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
+                    aria-label={t('table.filters.query_builder.value')}
+                    placeholder={t('table.filters.query_builder.value')}
+                    className="h-8 w-auto min-w-32 flex-1"
+                    value={typeof rule.value === 'string' ? rule.value : ''}
+                    onValueChange={(value) => onChange({ ...rule, value })}
+                />
             )}
             <Button
                 type="button"
@@ -323,6 +321,35 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                 <XIcon />
             </Button>
         </div>
+    );
+}
+
+function WordSelect({
+    label,
+    items,
+    value,
+    onChange,
+}: {
+    label: string;
+    items: { value: string; label: string }[];
+    value: string | null;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <Select items={items} value={value} onValueChange={(next) => next && onChange(next)}>
+            <SelectTrigger aria-label={label} className="min-w-32 flex-1">
+                <SelectValue placeholder={label} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectGroup>
+                    {items.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectGroup>
+            </SelectContent>
+        </Select>
     );
 }
 
