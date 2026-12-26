@@ -3,7 +3,6 @@ package posts
 import (
 	"context"
 	"errors"
-	"net/http"
 	"reflect"
 	"strconv"
 	"testing"
@@ -11,6 +10,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -50,9 +50,8 @@ type motto struct {
 // Two fields on one column, which The Forge places nowhere: each of its
 // forms shows one field for a column on both pages. A drawers panel of this
 // test's own gives the create page and the edit page each their own select
-// of the parent and of the color, and a page whose version fails to read
-// while *isBroken.
-func drawers(t *testing.T, isBroken *bool) *laraveltest.Client {
+// of the parent and of the color, and a page whose version is version's.
+func drawers(t *testing.T, version func(context.Context) (string, error)) *laraveltest.Client {
 	allow := func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }
 	named := func(name string) func(context.Context, *model.Builder[drawer], *models.User) (*model.Builder[drawer], error) {
 		return func(_ context.Context, query *model.Builder[drawer], _ *models.User) (*model.Builder[drawer], error) {
@@ -90,12 +89,7 @@ func drawers(t *testing.T, isBroken *bool) *laraveltest.Client {
 	page := halogen.NewPage[motto]("Motto", policies.ViewPanel).
 		Form(func(m *motto) *form.Form { return form.New(form.NewTextInput(&m.Text).Required()) }).
 		MountFunc(func(context.Context, *models.User) (*motto, error) { return &motto{Text: "Strike while hot"}, nil }).
-		VersionFunc(func(context.Context, *models.User) (string, error) {
-			if *isBroken {
-				return "", errors.New("the version's store is away")
-			}
-			return "2", nil
-		}).
+		VersionFunc(func(ctx context.Context, _ *models.User) (string, error) { return version(ctx) }).
 		SubmitFunc(func(context.Context, *models.User, motto) (*halogen.Notification, error) { return nil, nil })
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("drawers", policies.ViewPanel).Path("/desk").Renderer(renderer).Resources(resource).Pages(page)
@@ -106,7 +100,7 @@ func drawers(t *testing.T, isBroken *bool) *laraveltest.Client {
 }
 
 func TestEachPageAsksAndShowsItsOwnOfTwoFieldsOnOneColumn(t *testing.T) {
-	client := drawers(t, new(bool))
+	client := drawers(t, func(context.Context) (string, error) { return "2", nil })
 	ctx := client.Context()
 	forge := tests.Forge(t, ctx)
 	section := func(name, slug string, parent *int64, color *string) models.Category {
@@ -129,7 +123,7 @@ func TestEachPageAsksAndShowsItsOwnOfTwoFieldsOnOneColumn(t *testing.T) {
 	editor.GetJSON(fields + "color/options" + of + "&search=chlorine").AssertOK().AssertExactJSON([]map[string]any{{"value": "#c9f31d", "label": "Chlorine, in print"}})
 
 	// The create page's select creates a record, and the edit page's chooses from the table.
-	editor.GetJSON(fields + "parent_id/option-form").AssertOK()
+	editor.GetJSON(fields+"parent_id/option-form").AssertOK().AssertJSONPath("optionLabels", map[string]any{"color": "Chlorine, in draft"})
 	editor.GetJSON(fields + "parent_id/option-form" + of).AssertForbidden()
 	editor.GetJSON(fields + "parent_id/table").AssertForbidden()
 	editor.GetJSON(fields + "parent_id/table" + of).AssertOK()
@@ -157,20 +151,32 @@ func TestEachPageAsksAndShowsItsOwnOfTwoFieldsOnOneColumn(t *testing.T) {
 	if got, want := edit.Prop[map[string]any]("optionLabels"), (map[string]any{"color": "Chlorine, in print", "parent_id": "Anvil"}); !reflect.DeepEqual(got, want) {
 		t.Errorf("the edit page labels %v, not %v", got, want)
 	}
+
+	// A save takes what its own page's select offers.
+	save := func(parent int64) *webtest.Response {
+		return editor.WithoutRedirects().PatchJSON("/desk/drawers/"+key(kiln.ID), map[string]any{"name": "Kiln", "slug": "kiln", "parent_id": parent})
+	}
+	save(edited.ID).AssertUnprocessable().AssertInvalid("parent_id")
+	save(anvil.ID).AssertRedirect("/desk/drawers/" + key(kiln.ID) + "/edit")
 }
 
-func TestAnInvalidPageSaveFailsWhereItsVersionDoes(t *testing.T) {
-	isBroken := false
-	client := drawers(t, &isBroken)
-	editor := tests.AsUser(client, tests.Hire(t, client.Context(), models.RoleEditor, "drawers@forge.test"))
-	save := func(version string) *webtest.Response {
-		return editor.WithoutRedirects().From("/desk/motto").PatchJSON("/desk/motto", map[string]any{"text": "", "version": version})
-	}
+func TestAnInvalidPageSaveReadsItsVersionInItsTransaction(t *testing.T) {
+	const page = "/desk/motto"
+	var broken error
+	isHeld := false
+	client := drawers(t, func(ctx context.Context) (string, error) {
+		isHeld = db.InTransaction(ctx)
+		return "2", broken
+	})
+	editor := tests.AsUser(client, tests.Hire(t, client.Context(), models.RoleEditor, "drawers@forge.test")).From(page)
+	invalid := func(version string) map[string]any { return map[string]any{"text": "", "version": version} }
 
-	save("2").AssertUnprocessable().AssertInvalid("text")
-	save("1").AssertRedirect("/desk/motto").AssertFlash("conflict.version", "2")
-	isBroken = true
-	if failed := save("2"); failed.Status == http.StatusUnprocessableEntity {
-		t.Error("the save answered its errors without its version")
+	editor.PatchJSON(page, invalid("2")).AssertUnprocessable().AssertInvalid("text")
+	if !isHeld {
+		t.Error("the save read its version outside its transaction")
 	}
+	editor.PatchJSON(page, invalid("1")).AssertFlash("conflict.version", "2").AssertFlash("conflict.theirs.text", "Strike while hot")
+
+	broken = errors.New("the version's store is away")
+	editor.WithoutRedirects().PatchJSON(page, invalid("2")).AssertRedirect(page).AssertReported(broken)
 }

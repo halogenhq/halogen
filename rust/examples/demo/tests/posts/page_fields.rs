@@ -3,7 +3,8 @@
 //! section's parent and of its color.
 
 use app::models::{Category, Role, User};
-use halogen::form::{Form, Operation, SearchResults, Select, TextInput};
+use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId, any_user};
@@ -38,12 +39,6 @@ impl DrawerPolicy {
     }
 }
 
-fn color(label: &'static str) -> Select<Category, Option<String>, SearchResults> {
-    Select::new(Category::color)
-        .search_results_with(move |_search| async move { Ok([("#c9f31d", label)]) })
-        .option_label_with(move |_color: String| async move { Ok(Some(label)) })
-}
-
 #[halogen::resource(model = Category, policy = DrawerPolicy, user = User, slug = "drawers", without_tenant_scope)]
 impl halogen::ResourceHooks for DrawerResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -58,8 +53,13 @@ impl halogen::ResourceHooks for DrawerResource {
                 .scope(|query| query.filter(Category::name.eq("Anvil")))
                 .table_select::<DrawerResource>()
                 .hidden_on(Operation::Create),
-            color("Chlorine, in print").hidden_on(Operation::Create),
-            color("Chlorine, in draft")
+            Select::new(Category::color)
+                .search_results_with(|_search| async { Ok([("#c9f31d", "Chlorine, in print")]) })
+                .option_label_with(|_color: String| async { Ok(Some("Chlorine, in print")) })
+                .hidden_on(Operation::Create),
+            Select::new(Category::color)
+                .search_results_with(|_search| async { Ok([("#c9f31d", "Chlorine, in draft")]) })
+                .option_label_with(|_color: String| async { Ok(Some("Chlorine, in draft")) })
                 .default("#c9f31d")
                 .visible_on(Operation::Create),
         ))
@@ -94,13 +94,13 @@ fn with_drawers() -> Application {
 #[laravel::test(app = with_drawers)]
 async fn each_page_asks_and_shows_its_own_of_two_fields_on_one_column(app: Application) -> laravel::Result<()> {
     let (forge, editor) = (forge().await?, staff(Role::Editor).await?);
-    create!(Category::factory() { name: "Kiln", slug: "kiln" })
+    let kiln = create!(Category::factory() { name: "Kiln", slug: "kiln" })
         .recycle(&forge)
         .await?;
     let anvil = create!(Category::factory() { name: "Anvil", slug: "anvil" })
         .recycle(&forge)
         .await?;
-    create!(Category::factory() { name: "Tongs", slug: "tongs", parent: &anvil, color: "#c9f31d" })
+    let tongs = create!(Category::factory() { name: "Tongs", slug: "tongs", parent: &anvil, color: "#c9f31d" })
         .recycle(&forge)
         .await?;
     let on_create = || app.halogen::<User>().panel::<Drawers>();
@@ -141,6 +141,15 @@ async fn each_page_asks_and_shows_its_own_of_two_fields_on_one_column(app: Appli
             .await
             .assert_status(chooses);
     }
+    let modal = on_create()
+        .option_form::<DrawerResource>(Category::parent_id)
+        .acting_as(&editor)
+        .await
+        .assert_option_form();
+    assert_eq!(
+        modal.option_labels.0["color"],
+        OptionLabel::Label("Chlorine, in draft".to_owned())
+    );
 
     let create = on_create()
         .create::<DrawerResource>()
@@ -163,5 +172,23 @@ async fn each_page_asks_and_shows_its_own_of_two_fields_on_one_column(app: Appli
         "optionLabels",
         json!({ "color": "Chlorine, in print", "parent_id": "Anvil" }),
     );
+
+    // A save takes what its own page's select offers.
+    let save = |parent: i64| {
+        let input = FormData::new()
+            .set(Category::name, "Kiln")
+            .set(Category::slug, "kiln")
+            .set(Category::parent_id, Some(parent));
+        on_create()
+            .update::<DrawerResource>("kiln", input)
+            .acting_as(&editor)
+            .header("accept", "application/json")
+    };
+    save(tongs.id)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["parent_id"]);
+    save(anvil.id).await.assert_redirect();
+    assert_eq!(Category::find_or_fail(kiln.id).await?.parent_id, Some(anvil.id));
     Ok(())
 }
