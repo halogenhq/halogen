@@ -1,0 +1,314 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The seed leaves what the staff did in the last week, as the panel logs it. Each title's Activity page lists its own entries, and the venue that both share, newest first, without the login and the logout, one of them the newest, until the filter asks for them. A post's timeline tells how it came to hold what it holds, and an entry offers the values from before it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "reindexed",
+                                "label": "Reindexed",
+                                "actor": "An Pham (Author)",
+                                "record": "The case for TypeScript 6",
+                                "record_key": "53",
+                                "$etc": true
+                            },
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "An Pham (Author)",
+                                "record": "The case for TypeScript 6",
+                                "record_key": "53",
+                                "$etc": true
+                            },
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "The Forge Loft",
+                                "record_key": "1",
+                                "$etc": true
+                            },
+                            {
+                                "event": "deleted",
+                                "label": "Deleted",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "hanoi-meetup-blurred.jpg",
+                                "record_key": "hanoi-meetup-blurred.jpg",
+                                "$etc": true
+                            },
+                            {
+                                "event": "send-test-issue",
+                                "label": "Sent a test",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "WebAssembly beyond the browser",
+                                "record_key": "5",
+                                "$etc": true
+                            },
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "WebAssembly beyond the browser",
+                                "record_key": "5",
+                                "$etc": true
+                            },
+                            {
+                                "event": "created",
+                                "label": "Created",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "WebAssembly beyond the browser",
+                                "record_key": "5",
+                                "$etc": true
+                            },
+                            {
+                                "event": "reindexed",
+                                "label": "Reindexed",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "The case for open-source funding",
+                                "record_key": "60",
+                                "$etc": true
+                            },
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "The case for open-source funding",
+                                "record_key": "60",
+                                "$etc": true
+                            },
+                            {
+                                "event": "submit-for-review",
+                                "label": "Submitted it for review",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "Why open source needs funding",
+                                "record_key": "60",
+                                "$etc": true
+                            },
+                            {
+                                "event": "created",
+                                "label": "Created",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "Why open source needs funding",
+                                "record_key": "60",
+                                "$etc": true
+                            },
+                            {
+                                "event": "mark-as-spam",
+                                "label": "Marked as spam",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "Bình luận của Son Duong về The case for query planning",
+                                "record_key": "30",
+                                "$etc": true
+                            },
+                            {
+                                "event": "publish",
+                                "label": "Published",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "The case for query planning",
+                                "record_key": "59",
+                                "$etc": true
+                            },
+                            {
+                                "event": "submit-for-review",
+                                "label": "Submitted it for review",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "The case for query planning",
+                                "record_key": "59",
+                                "$etc": true
+                            },
+                            {
+                                "event": "page_saved",
+                                "label": "Saved",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "Settings",
+                                "record_key": null,
+                                "$etc": true
+                            },
+                            {
+                                "event": "approve-selected",
+                                "label": "Approved on 3 records",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "record_key": "149",
+                                "$etc": true
+                            },
+                            {
+                                "event": "approve-selected",
+                                "label": "Approved on 3 records",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "Bình luận của Arjun Mehta về The case for property-based testing",
+                                "record_key": "119",
+                                "$etc": true
+                            },
+                            {
+                                "event": "approve-selected",
+                                "label": "Approved on 3 records",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "record_key": "89",
+                                "$etc": true
+                            },
+                            {
+                                "event": "approve",
+                                "label": "Approved",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "record_key": "29",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/activity" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": "The Forge Loft",
+                                "record_key": "1",
+                                "$etc": true
+                            },
+                            {
+                                "event": "created",
+                                "label": "Created",
+                                "actor": "Linh Tran (Admin)",
+                                "record": "Firmware that updates itself",
+                                "record_key": "8",
+                                "$etc": true
+                            },
+                            {
+                                "event": "updated",
+                                "label": "Updated",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "RISC-V",
+                                "record_key": "15",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity", "query": { "filter[logins]": "1" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "logged_out",
+                                "label": "Logged out",
+                                "actor": "Chi Vo (Moderator)",
+                                "record": null,
+                                "record_key": null,
+                                "$etc": true
+                            },
+                            {
+                                "event": "logged_in",
+                                "label": "Logged in",
+                                "actor": "Linh Tran (Admin)",
+                                "record": null,
+                                "record_key": null,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/60" },
+            "response": { "status": 200, "component": "Halogen/Resources/View", "props": { "hasActivity": true, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/60", "partial": { "component": "Halogen/Resources/View", "only": ["activity"] } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": [
+                            { "event": "reindexed", "actor": { "name": "Minh Nguyen (Editor)", "$etc": true }, "changes": [], "$etc": true },
+                            {
+                                "event": "updated",
+                                "actor": { "name": "Minh Nguyen (Editor)", "$etc": true },
+                                "changes": [
+                                    {
+                                        "field": "title",
+                                        "old": "Why open source needs funding",
+                                        "new": "The case for open-source funding",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "field": "excerpt",
+                                        "old": "Maintainers can't live on stars.",
+                                        "new": "Why The Forge thinks open-source funding deserves your next sprint.",
+                                        "$etc": true
+                                    },
+                                    { "field": "reviewer_id", "old": null, "new": 2, "$etc": true },
+                                    { "field": "stage", "old": "in_review", "new": "ready", "$etc": true }
+                                ],
+                                "restoreUrl": { "$capture": "restore" },
+                                "$etc": true
+                            },
+                            {
+                                "event": "submit-for-review",
+                                "actor": { "name": "Linh Tran (Admin)", "$etc": true },
+                                "changes": [{ "field": "stage", "old": "draft", "new": "in_review", "$etc": true }],
+                                "$etc": true
+                            },
+                            { "event": "created", "actor": { "name": "Linh Tran (Admin)", "$etc": true }, "changes": "$any", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{restore}", "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "changes": [
+                        { "field": "title", "old": "The case for open-source funding", "new": "Why open source needs funding", "$etc": true },
+                        {
+                            "field": "excerpt",
+                            "old": "Why The Forge thinks open-source funding deserves your next sprint.",
+                            "new": "Maintainers can't live on stars.",
+                            "$etc": true
+                        },
+                        { "field": "reviewer_id", "old": 2, "new": null, "$etc": true },
+                        { "field": "stage", "old": "ready", "new": "in_review", "$etc": true }
+                    ],
+                    "version": "$any",
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
