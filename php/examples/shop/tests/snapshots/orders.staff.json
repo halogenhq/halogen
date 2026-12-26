@@ -599,5 +599,6 @@
             }
         ]
     },
+    "openToAi": true,
     "recordTitleAttribute": "number"
 }

@@ -11,6 +11,8 @@ use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
+use Halogen\Resource;
+use Halogen\ResourceAdditions;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Dashboards\ClearReports;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
@@ -29,6 +31,7 @@ final class WirePanelProvider extends PanelProvider
             ->api(Api::make()->search()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))
             ->mcp(Mcp::make()->rateLimit(20)->writeRateLimit(6)->allowedOrigins('https://claude.ai:443')->action(ClearReports::class))
             ->userMenuItems([MenuItem::action(ClearReports::class)])
-            ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, WiredTagResource::class, StaffResource::class]);
+            ->resources([WiredArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, WiredTagResource::class, StaffResource::class])
+            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi());
     }
 }

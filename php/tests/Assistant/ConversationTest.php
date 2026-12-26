@@ -29,6 +29,7 @@ use Illuminate\Support\Sleep;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 use function Pest\Laravel\travel;
 
@@ -93,16 +94,23 @@ it('reads what the user shares again, as the user', function () {
         ->shareList('articles')
         ->shareSelection('issues', [$desk->issue, $desk->other])
         ->shareForm('articles', ['title' => 'Unsaved words', 'nope' => 'Smuggled'], $desk->article)
-        ->shareRecord('tags', 1);
+        ->shareRecord('tags', 1)->shareList('tags', 'search=kept')->shareSelection('tags', [1])->shareForm('tags', ['name' => 'Typed']);
     $answer = $chat->send('What is this?')->assertToolCalled('get-shared-context');
 
     $fake->assertOffered(['describe-resources', 'list-records', 'get-record', 'search-records', 'create-record', 'update-record', 'delete-record', 'run-action', 'show-screen', 'get-shared-context', 'suggest-edits'])
-        ->assertPrompted('The user shares a record of `articles`; a record of `articles`; the list of `articles` as they see it; the list of `articles` as they see it; records that they selected in `issues`; the form of `articles` that they are editing; a record of `tags`: call get-shared-context to read it.')
+        ->assertPrompted('The user shares a record of `articles`; a record of `articles`; the list of `articles` as they see it; the list of `articles` as they see it; records that they selected in `issues`; the form of `articles` that they are editing: call get-shared-context to read it.')
         ->assertPrompted('Unsaved words')->assertPrompted('Borrowing')
-        ->assertNotPrompted('Lending')->assertNotPrompted('July')->assertNotPrompted('Smuggled')->assertNotPrompted('secret-in-the-address');
+        ->assertNotPrompted('Lending')->assertNotPrompted('July')->assertNotPrompted('Smuggled')->assertNotPrompted('secret-in-the-address')->assertNotPrompted('tags')->assertNotPrompted('Typed')->assertNotPrompted('kept');
     $read = $chat->request('GET', "/{$chat->conversation()}/calls/call-1-0")->json('result.shared.*.read.error');
-    expect($read)->toBe([null, 'not_found', null, null, null, null, 'not_found']);
-    $chat->show()->assertJsonPath('messages.0.metadata.shared.0.label', 'Borrowing')->assertJsonPath('messages.0.metadata.shared.1.label', (string) $desk->foreign->id)->assertJsonPath('messages.0.metadata.shared.4.label', 'issues · 2');
+    expect($read)->toBe([null, 'not_found', null, null, null, null]);
+    $chat->show()->assertJsonPath('messages.0.metadata.shared.0.label', 'Borrowing')->assertJsonPath('messages.0.metadata.shared.1.label', (string) $desk->foreign->id)->assertJsonPath('messages.0.metadata.shared.4.label', 'issues · 2')->assertJsonCount(6, 'messages.0.metadata.shared');
+});
+
+it('tells the pages which lists the assistant may read', function () {
+    actingAs((new Desk)->ada);
+
+    expect(data_get(propsOf(get('/aide/forge/articles'), 'ResourcesIndexProps'), 'resource.openToAi'))->toBeTrue()
+        ->and(get('/aide/forge/tags')->inertiaProps('resource'))->not->toHaveKey('openToAi');
 });
 
 it('suggests values for the form that the user shares, and saves none', function () {

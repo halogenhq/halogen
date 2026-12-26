@@ -273,3 +273,30 @@ pub mod panel_action {
     }
     //#endregion integrations/resource-access/panel-action
 }
+
+pub mod open_panel {
+    use halogen::Panel;
+
+    use crate::models::User;
+
+    //#region integrations/resource-access/open-panel
+    pub fn panel(panel: Panel<User>) -> Panel<User> {
+        panel.resources_with(|_, additions| additions.open_to_ai())
+    }
+    //#endregion integrations/resource-access/open-panel
+}
+
+pub mod open_plugin {
+    use halogen::Panel;
+
+    use crate::models::User;
+
+    //#region integrations/resource-access/open-plugin
+    pub fn panel(panel: Panel<User>) -> Panel<User> {
+        panel.resources_with(|resource, additions| match resource.slug() {
+            "suppliers" => additions.open_to_ai(),
+            _ => additions,
+        })
+    }
+    //#endregion integrations/resource-access/open-plugin
+}

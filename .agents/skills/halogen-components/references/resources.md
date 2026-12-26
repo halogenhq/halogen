@@ -124,7 +124,7 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 - A nested operation asks the parent's `view` first.
 - A relation manager, an option form and a has-many repeater ask the related resource's policy and use its write path.
 - A queued job asks again, for the panel, the tenant and each record.
-- `fn ai` and `fn api` open the resource beyond the panel's pages: reads to AI and nothing to the HTTP API until the resource says more (D49). Neither widens what the policy allows.
+- `fn ai` and `fn api` open the resource beyond the panel's pages, to the assistant and MCP clients and to the HTTP API: nothing until the resource says so (D49). The host opens many at once, a plugin's among them, with `open_to_ai` of its `resources_with`. Neither widens what the policy allows.
 
 ## Queued work
 

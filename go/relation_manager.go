@@ -993,7 +993,7 @@ func (m *relationManager) boot(related *resource) error {
 	}
 	inner.managed = true
 	// It resolves its own declaration, under the related resource's tenant through its parent.
-	inner.resolved = resolution{parentKeys: related.resolved.parentKeys}
+	inner.resolved = resolution{self: related, parentKeys: related.resolved.parentKeys}
 	if err := inner.boot(); err != nil {
 		return err
 	}

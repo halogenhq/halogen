@@ -1,3 +1,4 @@
+use halogen::ai::AiAccess;
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::{Icon, Width};
@@ -42,5 +43,9 @@ impl halogen::ResourceHooks for TagResource {
             TextColumn::new(Tag::handle).prefix("#").copyable(),
             TextColumn::count(Tag::posts).label("Posts").sortable(),
         ))
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

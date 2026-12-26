@@ -16,6 +16,7 @@ use App\Models\Venue;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -74,6 +75,11 @@ final class VenueResource extends Resource
     public function globalSearch(Columns $venue): GlobalSearch
     {
         return GlobalSearch::make([$venue->name, $venue->city]);
+    }
+
+    public function ai(Columns $venue): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $venue): Form

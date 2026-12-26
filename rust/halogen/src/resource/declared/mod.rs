@@ -35,7 +35,7 @@ use super::capabilities::{
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
-use super::{ErasedRecord, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
+use super::{AiOpening, ErasedRecord, Exposure, LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::action::RecordAction;
 use crate::schema::{Breadcrumb, BuiltinActionName};
@@ -49,6 +49,8 @@ pub struct DeclaredResource<'a, U> {
     place: Place<'a, U>,
     filtered: Option<Arc<Filtered>>,
     added: Option<Arc<Additions<U>>>,
+    // What the panel opens to AI in place of the parts' own access.
+    ai: Option<Arc<Exposure>>,
 }
 
 // The list's table and its lenses' with the filters that the panel adds, in place of the parts', each with the
@@ -84,6 +86,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             place: Place::Own,
             filtered: None,
             added: None,
+            ai: None,
         }
     }
 
@@ -99,6 +102,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             place: Place::Related(related),
             filtered: None,
             added: None,
+            ai: None,
         }
     }
 
@@ -179,6 +183,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
                 self.filtered.clone()
             },
             added: self.added.clone(),
+            ai: self.ai.clone(),
         }))
     }
 
@@ -248,12 +253,13 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             place: Place::Lens(index),
             filtered: self.filtered.clone(),
             added: self.added.clone(),
+            ai: self.ai.clone(),
         }))
     }
 
     /// The resource with what the panel adds to it: its filters after its list's own and each of its lenses', its
-    /// actions and its columns. None but for a resource of its own, and for one that a filter can't narrow, as a
-    /// store's isn't.
+    /// actions, its columns and what it opens to AI. None but for a resource of its own, and for one that a filter can't
+    /// narrow, as a store's isn't.
     pub fn add(&self, additions: ResourceAdditions<U>) -> Option<Self> {
         if !matches!(self.place, Place::Own) {
             return None;
@@ -262,6 +268,7 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             actions,
             columns,
             filters,
+            ai,
         } = additions;
         let filtered = if filters.0.is_empty() {
             self.filtered.clone()
@@ -283,12 +290,18 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             }))
         };
         let added = (!actions.is_empty() || !columns.is_empty()).then(|| Arc::new(Additions { actions, columns }));
+        let ai = match ai {
+            AiOpening::Declared => self.ai.clone(),
+            AiOpening::Opened => Some(Arc::new(self.parts.ai.opened())),
+            AiOpening::Closed => Some(Arc::new(Exposure::none())),
+        };
         Some(DeclaredResource {
             parts: Arc::clone(&self.parts),
             typed: Arc::clone(&self.typed),
             place: Place::Own,
             filtered,
             added,
+            ai,
         })
     }
 }

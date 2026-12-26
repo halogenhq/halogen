@@ -1,4 +1,5 @@
 use halogen::action::{self, EditAction};
+use halogen::ai::AiAccess;
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, SparklineEntry, TextEntry};
 use halogen::form::{
@@ -239,6 +240,10 @@ impl halogen::ResourceHooks for VenueResource {
     /// A venue's page is about its meetups, so their table comes with the page.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add_with::<MeetupsRelationManager>(RelationManager::eager)
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 

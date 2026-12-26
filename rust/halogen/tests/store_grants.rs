@@ -182,6 +182,7 @@ fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<NoteResource>()
+        .resources_with(|_, additions| additions.open_to_ai())
         .access_tokens::<AccessTokens>()
         .api(Api::new())
         .mcp(Mcp::new())

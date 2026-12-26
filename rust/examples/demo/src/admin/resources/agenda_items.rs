@@ -1,4 +1,5 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput, TimePicker, Toggle};
@@ -99,5 +100,9 @@ impl halogen::ResourceHooks for AgendaItemResource {
     /// meetup with a staff member's token.
     fn api() -> ApiAccess<Self> {
         ApiAccess::read()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

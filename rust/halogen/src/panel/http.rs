@@ -141,9 +141,10 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
             let plugins = std::mem::take(&mut panel.plugins);
             if plugins.is_empty() {
                 let hooks = std::mem::take(&mut panel.resources_with);
-                if !hooks.is_empty() {
+                let offered = std::mem::take(&mut panel.checks.plugin_resources);
+                if !hooks.is_empty() || !offered.is_empty() {
                     let any = &mut *panel;
-                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks) {
+                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks, &offered) {
                         any.checks.problem(problem);
                     }
                 }

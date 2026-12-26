@@ -625,6 +625,14 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<
     if let Some(problem) = panel.ai.assistant.as_ref().and_then(Assistant::provider_problem) {
         findings.push(Finding::Advice(format!("{problem}.")));
     }
+    if reaches_nothing(panel) {
+        findings.push(Finding::Advice(
+            "Every resource of the panel is closed to AI, so the assistant and MCP clients read no record: return \
+             `AiAccess::read()` from the `ai` of each resource that they may read, or open all of them with \
+             `resources_with(|_, additions| additions.open_to_ai())`."
+                .to_owned(),
+        ));
+    }
     for (has_table, what, why) in [
         (
             panel.ai.conversations.as_ref().map(|store| store.has_table()),
@@ -712,6 +720,18 @@ fn tokens_without_panel(count: u64) -> Finding {
 fn failed(what: &str, error: &laravel::Error) -> Finding {
     tracing::warn!(%error, "{what}");
     Finding::Blocker(format!("{what}: the application's log has the error."))
+}
+
+// Whether the panel has an assistant or an MCP server that opens no action, and resources that all stay closed to it.
+fn reaches_nothing<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
+    let assistant = panel.ai.assistant.as_ref().map(|assistant| &assistant.actions);
+    let mcp = panel.ai.mcp.as_ref().map(|mcp| &mcp.actions);
+    [assistant, mcp].into_iter().flatten().any(|actions| actions.is_empty())
+        && !panel.resources.is_empty()
+        && !panel
+            .resources
+            .iter()
+            .any(|resource| resource.schema().ai_access().is_open())
 }
 
 /// The tables that the panel's imports need and the database lacks: the `imported_rows` table on

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -20,6 +21,7 @@ func Tags() *Resource[models.Tag] {
 		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
+		AI(func(*models.Tag) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Tag]{
 			Owner:   "PostTagPolicy",
 			ViewAny: policies.ViewAnyTags,

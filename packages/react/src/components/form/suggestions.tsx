@@ -7,7 +7,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { offerContext, sharedFormValues } from '@halogenhq/core/assistant-context';
+import { offerContext, sharedFormValues, sharedPlace } from '@halogenhq/core/assistant-context';
 import { useEffect } from 'react';
 import { chunks } from '@/components/form/form-chunks';
 import { Banner } from '@/components/patterns/banner';
@@ -22,32 +22,33 @@ const FieldValue = lazyExport(chunks.value, 'FieldValue');
 const AnswerText = lazyExport(() => import('@/components/entries/rich-text'), 'AnswerText');
 
 // The form offers its values to a message, and takes the assistant's suggestions for its record while it shows. A locked
-// record's form saves nothing, so it offers nothing.
+// record's form saves nothing, so it offers nothing, and neither does one of a resource that isn't open to the assistant.
 export function useFormOffer(store: FormStore, resource: Resource, record: ResourceRecord | undefined) {
     const t = useTranslator();
     const label = t('assistant.context.form');
-    const slug = resource.slug;
+    const { slug, openToAi } = resource;
     const key = record ? recordKey(resource, record) : undefined;
     const isLocked = !!resource.form.locked;
     useEffect(() => {
-        if (isLocked) return;
+        const place = sharedPlace({ slug, openToAi });
+        if (isLocked || !place) return;
         return offerContext({
             type: 'form',
-            resource: slug,
+            resource: place.resource,
             key,
             label,
             read: () => {
                 const { fields, values } = store.getSnapshot();
                 return {
                     type: 'form',
-                    resource: slug,
+                    ...place,
                     ...(key !== undefined && { key }),
                     values: sharedFormValues(fields, values),
                 };
             },
             suggest: (suggestions) => store.suggest(suggestions),
         });
-    }, [store, label, slug, key, isLocked]);
+    }, [store, label, slug, openToAi, key, isLocked]);
 }
 
 // What the form waits for the user to accept: Accept all writes every value but where the user edited the field since

@@ -27,7 +27,7 @@ The assistant is a side panel where your team asks questions about their records
 
 Your team opens it from any page with a button in the panel or with `Cmd+J` (`Ctrl+J` on Windows and Linux). `Enter` sends a message and `Shift+Enter` starts another line. `Escape` moves the focus back to the page. On a small screen, where the assistant covers the page, `Escape` closes it.
 
-The assistant works as the logged-in user, so it can't see a record that the user can't see. You also decide what it may do on each resource. Read [Choosing What AI Can Do](resource-access.md) before you turn it on.
+The assistant reads only the resources you open to it, so an assistant without any can answer nothing about your records. Read [Choosing What AI Can Do](resource-access.md) to open the first ones. It works as the logged-in user, and can't see a record that the user can't see.
 
 ## Setting up the assistant
 
@@ -195,7 +195,7 @@ You open the actions of a resource on the [resource](resource-access.md). For an
 
 ### Sharing what is on the page
 
-Above the message, the user sees what goes along with it. The record, the list or the [saved screen](assistant-screens.md) they are looking at is included, and they may remove it. A selection or an unsaved form is shared only if the user turns it on.
+Above the message, the user sees what goes along with it. The record, the list or the [saved screen](assistant-screens.md) they are looking at is included, and they may remove it. A selection or an unsaved form is shared only if the user turns it on. The pages of a resource that isn't [open to AI](resource-access.md) share nothing.
 
 A message may share up to ten items. These limits apply:
 

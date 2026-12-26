@@ -2,10 +2,12 @@ package samples
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -39,4 +41,29 @@ func TestAClientTagsAProduct(t *testing.T) {
 	mcp := halogentest.NewMCP(t, client, "admin", "/admin/mcp", &member).Scopes(ai.ScopeRead, ai.ScopeWrite)
 
 	mcp.Tool("run-action", map[string]any{"resource": "products", "action": "attach", "relationship": "tags", "record": product.Slug, "keys": []string{fmt.Sprint(tag.ID)}}).AssertOK()
+}
+
+func TestAPanelOpensEveryResourceButTheClosedOnes(t *testing.T) {
+	described := func(panel *halogen.Panel[models.User]) []string {
+		client := client(t, admin.ForProducts(panel))
+		member := client.Create(factories.User)
+		answer := halogentest.NewMCP(t, client, "admin", "/admin/mcp", &member).Scopes(ai.ScopeRead).Tool("describe-resources", nil).AssertOK().Structured[struct {
+			Resources []struct {
+				Resource string `json:"resource"`
+			} `json:"resources"`
+		}]()
+		slugs := []string{}
+		for _, resource := range answer.Resources {
+			slugs = append(slugs, resource.Resource)
+		}
+		slices.Sort(slugs)
+
+		return slugs
+	}
+	if slugs := described(resourceaccess.OpenPanel()); !slices.Contains(slugs, "tags") || slices.Contains(slugs, "customers") {
+		t.Errorf("the open panel describes %v", slugs)
+	}
+	if slugs := described(resourceaccess.OpenSuppliersPanel()); slices.Contains(slugs, "tags") {
+		t.Errorf("the panel that opens the suppliers alone describes %v", slugs)
+	}
 }

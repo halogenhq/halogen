@@ -10,6 +10,8 @@ use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Permissions\Permissions;
 use Halogen\React\React;
+use Halogen\Resource;
+use Halogen\ResourceAdditions;
 use Illuminate\Support\Facades\Gate;
 
 final class AdminPanelProvider extends PanelProvider
@@ -33,6 +35,7 @@ final class AdminPanelProvider extends PanelProvider
             ->api(Api::make())
             ->mcp(Mcp::make())
             ->resources([MemberResource::class, PostResource::class])
-            ->plugins([Permissions::make()->navigationGroup('Staff')]);
+            ->plugins([Permissions::make()->navigationGroup('Staff')])
+            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi());
     }
 }

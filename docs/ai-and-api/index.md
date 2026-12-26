@@ -41,16 +41,14 @@ If you want an AI tool that helps you write code, see [AI coding agents](../gett
 
 ## Deciding what each one may do
 
-You decide this on each resource, in two separate methods:
+Every resource is closed until you open it. You decide this on each resource, in two separate methods:
 
-- :rust[`ai`]:go[`AI`]:php[`ai`] covers the assistant and the MCP server. Without it, both may read the resource and do nothing else.
-- :rust[`api`]:go[`API`]:php[`api`] covers the HTTP API. Without it, the resource is closed to scripts.
+- :rust[`ai`]:go[`AI`]:php[`ai`] opens the resource to the assistant and the MCP server.
+- :rust[`api`]:go[`API`]:php[`api`] opens it to scripts, through the HTTP API.
 
 For example, you may let the assistant ship one order at a time, and let a script ship a whole pallet. The buttons your team sees on the page stay as they are.
 
-:::warning
-As soon as you turn on the assistant or the MCP server, they can read every resource of the panel. [Choose what AI can do](resource-access.md) first, above all on resources that hold private data.
-:::
+If AI may read most of your panel, you may [open all of it](resource-access.md#opening-the-whole-panel) with one line. Close the resources that hold private data first.
 
 ## How your rules still apply
 
@@ -76,7 +74,7 @@ Two people may change the same record at the same time. Your team then sees a co
 
 ## Where to go next
 
-1. Read [Choosing What AI Can Do](resource-access.md) and go through your resources.
+1. Read [Choosing What AI Can Do](resource-access.md) and open the resources that AI may use.
 2. Add the [assistant](assistant.md), the [MCP server](mcp-server.md) or the [HTTP API](http-api.md).
 3. For the last two, let users connect with [access tokens](access-tokens.md) or [OAuth](oauth.md).
 4. Write a [test](../testing/plugins-and-apis.md) that proves what stays closed.

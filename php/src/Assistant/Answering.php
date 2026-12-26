@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Assistant;
 
 use Closure;
+use Halogen\Ai\ProgramOperation;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Resource;
 use Halogen\Schema\ApprovalAnswer;
 use Halogen\Schema\MessageChunk;
 use Halogen\Screens\ScreenTool;
@@ -47,6 +49,7 @@ final readonly class Answering
     public function ask(?Conversation $conversation, Authenticatable $user, string $text, array $shared): StreamedResponse
     {
         $this->limit($user);
+        $shared = $this->opened($shared);
 
         return $this->slots->hold($user, 'runs', function () use ($conversation, $user, $text, $shared): StreamedResponse {
             $calls = $this->calls($user, $conversation, $shared);
@@ -71,7 +74,7 @@ final readonly class Answering
         return $this->slots->hold($user, 'runs', function () use ($answer, $user, $answers): StreamedResponse {
             $this->conversations->resume($answer);
             $question = $this->conversations->questionOf($answer);
-            $shared = array_map(fn (array $sent): SharedItem => new SharedItem($sent), Steps::read($question->steps)->shared);
+            $shared = $this->opened(array_map(fn (array $sent): SharedItem => new SharedItem($sent), Steps::read($question->steps)->shared));
 
             return $this->run($user, $question, $answer, $shared, $answers);
         }) ?? $this->refuseBusy();
@@ -101,6 +104,26 @@ final readonly class Answering
             /** @param Closure(list<MessageChunk>): void $send */
             fn (Closure $send) => (new Run($settings, $model, $calls, $this->budget, $this->conversations, $answer, $question, $this->conversations->before($answer), $send))->start($answers),
         );
+    }
+
+    /**
+     * What of `$shared` the assistant may read, which is all that it hears of: a page, a selection or a form of a resource
+     * that isn't open to AI shares nothing.
+     *
+     * @param  list<SharedItem>  $shared
+     * @return list<SharedItem>
+     */
+    private function opened(array $shared): array
+    {
+        return array_values(array_filter($shared, function (SharedItem $one): bool {
+            if ($one->type === 'screen') {
+                return true;
+            }
+            $access = array_find($this->resources->all(), fn (Resource $resource): bool => in_array($one->resource(), [$resource->slug(), $resource->declaredPath()], true))?->resolveAi();
+            $write = $one->key() === null ? ProgramOperation::Create : ProgramOperation::Update;
+
+            return $access !== null && ($access->opens(ProgramOperation::View) || $one->type === 'form' && $access->opens($write));
+        }));
     }
 
     /** @param list<SharedItem> $shared */
