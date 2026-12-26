@@ -152,7 +152,15 @@ async fn a_program_s_bulk_run_names_only_the_records_that_its_user_may_view(app:
         )
         .await;
     agent.assert_ok();
-    assert_eq!(agent.structured()["outcomes"], expected);
+    // The user may edit both, so each has the URL of its edit page.
+    let edit = |key: &str| format!("http://localhost/admin/forge/agendas/{key}/edit");
+    assert_eq!(
+        agent.structured()["outcomes"],
+        json!([
+            { "key": keys[0], "title": "Rust Hanoi", "outcome": "succeeded", "url": edit(&keys[0]) },
+            { "key": keys[1], "outcome": "succeeded", "url": edit(&keys[1]) },
+        ])
+    );
 
     // A token that reads no record gets no title at all.
     let blind = panel.api(&user).scopes([Scope::Actions]);
