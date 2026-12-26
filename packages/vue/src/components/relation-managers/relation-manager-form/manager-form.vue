@@ -9,12 +9,22 @@ const ANOTHER = 'another';
 </script>
 
 <script setup lang="ts">
-import { failed, recordKey, recordUrl, resourceCacheTag, type FormEndpoint, type LiveEndpoint } from '@halogenhq/core';
+import {
+    failed,
+    recordKey,
+    recordUrl,
+    resourceCacheTag,
+    type FormEndpoint,
+    type LiveEndpoint,
+    type SaveButton,
+} from '@halogenhq/core';
+import type { Page } from '@inertiajs/core';
 import { usePage } from '@inertiajs/vue3';
 import {
     computed,
     h,
     provide,
+    ref,
     useTemplateRef,
     type Component,
     type FunctionalComponent,
@@ -23,6 +33,7 @@ import {
 import FormSkeleton from '@/components/actions/form-skeleton.vue';
 import FileProps from '@/components/files/file-props.vue';
 import FormRenderer from '@/components/form/form-renderer.vue';
+import SaveButtons from '@/components/form/save-buttons.vue';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import { Button } from '@/components/patterns/button';
 import SubmitButton from '@/components/submit-button.vue';
@@ -87,9 +98,11 @@ const store = useFormStore(() => ({
     endpoint: readOnly ? undefined : endpoint.value,
     live: readOnly ? undefined : live.value,
     locales: form.value.locales,
+    saveButtons: form.value.saveButtons,
     address: page.url,
 }));
 const processing = useFormSelector(store, (form) => form.processing);
+const offered = useFormSelector(store, (form) => form.saveButtons);
 const conflicts = useFormSelector(store, (form) => form.conflicts);
 const changed = useFormSelector(store, (form) => form.isDirty);
 useUnsavedChanges(computed(() => changed.value && !readOnly));
@@ -105,17 +118,27 @@ const files = computed(() => ({
     details: fileDetails,
 }));
 
+// The save button that sent the last save, or none for the form's own.
+const pressed = ref<string>();
+const visit = (again = false) => ({
+    only,
+    preserveScroll: true,
+    invalidateCacheTags: resourceCacheTag(resource.slug),
+    onSuccess: (page: Page) => {
+        if (!failed(page)) emit('saved', again);
+    },
+});
+
 function send(event: Event) {
     if (readOnly || loading.value) return;
     const again = (event as SubmitEvent).submitter?.getAttribute('name') === ANOTHER;
-    store.submit(endpoint.value.method, endpoint.value.url, {
-        only,
-        preserveScroll: true,
-        invalidateCacheTags: resourceCacheTag(resource.slug),
-        onSuccess: (page) => {
-            if (!failed(page)) emit('saved', again);
-        },
-    });
+    pressed.value = undefined;
+    store.submit(endpoint.value.method, endpoint.value.url, visit(again));
+}
+
+function saveWith(button: SaveButton) {
+    pressed.value = button.name;
+    store.saveWith(button, visit());
 }
 
 // A wizard draws the footer's buttons itself, in the modal's footer, so each is a component of its own.
@@ -132,9 +155,15 @@ const SubmitControls: FunctionalComponent<{ label?: string }> = ({ label = submi
                   t('resources.form.create_another'),
               )
             : null,
+        h(SaveButtons, {
+            buttons: offered.value,
+            sent: processing.value ? pressed.value : undefined,
+            disabled: processing.value || loading.value,
+            onPress: saveWith,
+        }),
         h(
             SubmitButton,
-            { pending: processing.value, disabled: loading.value },
+            { pending: processing.value && pressed.value === undefined, disabled: processing.value || loading.value },
             () => label ?? t(record ? 'resources.form.save' : 'resources.form.create'),
         ),
     ];

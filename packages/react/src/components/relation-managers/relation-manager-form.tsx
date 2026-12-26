@@ -20,12 +20,14 @@ import {
 } from '@halogenhq/core';
 import { recordHeading } from '@halogenhq/core/action-items';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
+import type { Page } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { SaveButtons } from '@/components/form/save-buttons';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
@@ -290,6 +292,7 @@ function ManagerForm({
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
         locales: form.locales,
+        saveButtons: form.saveButtons,
         address: url,
     });
     const processing = useFormSelector(store, (form) => form.processing);
@@ -299,6 +302,14 @@ function ManagerForm({
     useUnsavedChanges(isDirty);
     useEffect(() => onBusy(processing), [processing, onBusy]);
     const another = !record && !readOnly && resource.table.createAnother === true;
+    // The save button that sent the last save, or none for the form's own.
+    const [pressed, setPressed] = useState<string>();
+    const visit = (again = false) => ({
+        only,
+        preserveScroll: true,
+        invalidateCacheTags: resourceCacheTag(resource.slug),
+        onSuccess: (page: Page) => !failed(page) && onSaved(again),
+    });
 
     const cancel = (
         <Button type="button" variant="outline" disabled={processing} onClick={onCancel}>
@@ -313,7 +324,16 @@ function ManagerForm({
                         {t('resources.form.create_another')}
                     </Button>
                 )}
-                <SubmitButton pending={processing} disabled={loading}>
+                <SaveButtons
+                    store={store}
+                    sent={processing ? pressed : undefined}
+                    disabled={processing || loading}
+                    onPress={(button) => {
+                        setPressed(button.name);
+                        store.saveWith(button, visit());
+                    }}
+                />
+                <SubmitButton pending={processing && pressed === undefined} disabled={loading || processing}>
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
             </>
@@ -337,12 +357,8 @@ function ManagerForm({
                 if (readOnly || loading) return;
                 const submitter = (event.nativeEvent as SubmitEvent).submitter;
                 const again = submitter?.getAttribute('name') === ANOTHER;
-                store.submit(endpoint.method, endpoint.url, {
-                    only,
-                    preserveScroll: true,
-                    invalidateCacheTags: resourceCacheTag(resource.slug),
-                    onSuccess: (page) => !failed(page) && onSaved(again),
-                });
+                setPressed(undefined);
+                store.submit(endpoint.method, endpoint.url, visit(again));
             }}
         >
             <FieldGroup className={className} aria-busy={loading || undefined}>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
-import { http } from '@inertiajs/vue3';
+import type { Page } from '@inertiajs/core';
+import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { h } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
@@ -203,5 +204,26 @@ describe('RelationManagerForm', () => {
         expect(names()).toEqual(['Cancel', 'Next']);
         expect(next.closest('form')).toBe((await screen.findByLabelText(/Title/)).closest('form'));
         expect(next).toHaveProperty('type', 'submit');
+    });
+
+    it('closes once a save button saved the record with its values', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation((_, __, options) => {
+            void options?.onSuccess?.({ flash: {} } as Page);
+        });
+        const onClosed = vi.fn();
+        const field = { component: 'Toggle', name: 'published', label: 'Published', required: false } as Component;
+        const saveButtons = [{ name: 'publish', label: 'Publish', values: { published: true } }];
+        const props = {
+            resource: { ...resource, form: { components: [title, field], saveButtons } } as Resource,
+            managerUrl: '/admin/staff/1/relations/posts',
+            record: { ...record, published: false },
+            only: ['relationManagers.posts'],
+            onClosed,
+        };
+        await render(() => h(RelationManagerForm, props));
+        await fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        await waitFor(() => expect(onClosed).toHaveBeenCalled());
+        expect(patch.mock.calls[0][0]).toBe('/admin/staff/1/relations/posts/7?_button=publish');
+        patch.mockRestore();
     });
 });

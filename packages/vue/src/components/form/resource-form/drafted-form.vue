@@ -19,6 +19,7 @@ import {
     type Component,
     type FormEndpoint,
     type FormValues,
+    type SaveButton,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
 import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
@@ -108,6 +109,7 @@ const store = useFormStore(() => {
         draftKey,
         autosave: delay === undefined ? undefined : { delay, except: shared.value },
         locales: resource.form.locales,
+        saveButtons: resource.form.saveButtons,
         address: page.url,
     };
 });
@@ -115,6 +117,7 @@ provideHostForm(store);
 const fields = useFormSelector(store, (form) => form.fields);
 const busy = useFormSelector(store, (form) => form.processing || form.uploading);
 const autosave = useFormSelector(store, (form) => form.autosave);
+const offered = useFormSelector(store, (form) => form.saveButtons);
 const { saving: processing, failure, errors, isDirty, saved } = useFormStatus(store);
 const conflicts = useFormSelector(store, (form) => form.conflicts);
 const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
@@ -147,8 +150,8 @@ const saveButtons = shallowRef<InstanceType<typeof SubmitButtons> | null>(null);
 const saveButton = () => saveButtons.value?.element() ?? null;
 // Where the user was before the form's status.
 let focused: Element | null = null;
-// The button that sent the last save.
-const submitter = shallowRef<HTMLElement | null>(null);
+// What sent the last save: the form's own, "Create and add another" or one of the form's save buttons.
+const sender = shallowRef<'save' | 'another' | SaveButton>('save');
 const wizard = computed(() => hasWizard(resource.form.components));
 const operation = computed(() => (record ? 'edit' : 'create'));
 const oneCard = computed(
@@ -170,10 +173,7 @@ useKeyBindings(() =>
 );
 
 // A save that the user sent, rather than the autosave, shows on the button that sent it.
-const sending = computed(() => {
-    if (!processing.value || autosave.value === 'saving') return null;
-    return submitter.value?.getAttribute('name') === ANOTHER ? 'another' : 'save';
-});
+const sent = computed(() => (processing.value && autosave.value !== 'saving' ? sender.value : null));
 const size = computed(() => (wizard.value || oneCard.value ? 'default' : 'lg'));
 
 const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
@@ -185,9 +185,11 @@ const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
               size: size.value,
               edits: !!record,
               createsAnother: !record && !!resource.table.createAnother,
-              sending: sending.value,
+              saveButtons: offered.value,
+              sent: sent.value,
               processing: processing.value,
               busy: busy.value,
+              onPress: saveWith,
           });
 Submit.props = ['label'];
 const Cancel: FunctionalComponent = () =>
@@ -244,9 +246,9 @@ function retry() {
 
 function submit(event: Event) {
     if (locked.value) return;
-    const button = (event as SubmitEvent).submitter;
-    submitter.value = button;
-    if (record || button?.getAttribute('name') !== ANOTHER) {
+    const another = !record && (event as SubmitEvent).submitter?.getAttribute('name') === ANOTHER;
+    sender.value = another ? 'another' : 'save';
+    if (!another) {
         store.submit(endpoint.value.method, endpoint.value.url, options.value);
         return;
     }
@@ -254,6 +256,17 @@ function submit(event: Event) {
     store.submit('post', `${base.value}?_another=1`, {
         ...options.value,
         preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
+    });
+}
+
+function saveWith(button: SaveButton, element: HTMLElement) {
+    sender.value = button;
+    store.saveWith(button, {
+        ...options.value,
+        // The form then holds what the button sets, so the button goes.
+        onSuccess: () => {
+            if (document.activeElement === element) saveButton()?.focus();
+        },
     });
 }
 

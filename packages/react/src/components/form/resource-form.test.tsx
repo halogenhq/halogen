@@ -203,4 +203,41 @@ describe('ResourceForm', () => {
             preserveState: true,
         });
     });
+
+    it('saves with what a save button sets, which it offers until the form holds it', async () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
+        const resource = {
+            ...issues(false),
+            form: {
+                columns: {},
+                components: [
+                    text('title', 'Title'),
+                    {
+                        component: 'Select',
+                        name: 'stage',
+                        label: 'Stage',
+                        options: [
+                            { value: 'draft', label: 'Draft' },
+                            { value: 'published', label: 'Published' },
+                        ],
+                    },
+                ],
+                saveButtons: [
+                    { name: 'publish', label: 'Publish', values: { stage: 'published' } },
+                    { name: 'withdraw', label: 'Withdraw', values: { stage: 'draft' } },
+                ],
+            },
+        } as unknown as Resource;
+        render(<ResourceForm resource={resource} record={{ id: 1, title: 'Spring', stage: 'draft' }} />);
+        const names = () => screen.getAllByRole('button').map((button) => button.textContent.trim());
+        expect(names().slice(-2)).toEqual(['Save changes', 'Publish']);
+        const publish = screen.getByRole('button', { name: 'Publish' });
+        // Enter submits with the form's own save.
+        expect((publish as HTMLButtonElement).type).toBe('button');
+        fireEvent.click(publish);
+        await vi.waitFor(() => expect(patch).toHaveBeenCalledOnce());
+        const [url, data] = patch.mock.calls[0];
+        expect(url).toMatch(/\?_button=publish$/);
+        expect(data).toMatchObject({ title: 'Spring', stage: 'draft' });
+    });
 });

@@ -21,6 +21,7 @@ import {
     type RecordActionState,
     type Resource,
     type ResourceRecord,
+    type SaveButton,
 } from '@halogenhq/core';
 import { fieldOf, focusError } from '@halogenhq/core/form-control';
 import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
@@ -28,6 +29,7 @@ import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { SaveButtons } from '@/components/form/save-buttons';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { FormCard } from '@/components/patterns/form-card';
@@ -154,6 +156,7 @@ function DraftedForm({
         draftKey,
         autosave: delay === undefined ? undefined : { delay, except: shared },
         locales: resource.form.locales,
+        saveButtons: resource.form.saveButtons,
         address: page.url,
     });
     const fields = useFormSelector(store, (form) => form.fields);
@@ -186,8 +189,8 @@ function DraftedForm({
     const form = useRef<HTMLFormElement>(null);
     // Where the user was before the form's status.
     const focused = useRef<Element>(null);
-    // The button that sent the last save.
-    const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
+    // What sent the last save: the form's own, "Create and add another" or one of the form's save buttons.
+    const [sender, setSender] = useState<'save' | 'another' | SaveButton>('save');
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
     const operation = record ? 'edit' : 'create';
@@ -208,8 +211,7 @@ function DraftedForm({
     );
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
-    const sending = processing && autosave !== 'saving';
-    const another = sending && submitter?.getAttribute('name') === ANOTHER;
+    const sent = processing && autosave !== 'saving' ? sender : null;
     const size = wizard || oneCard ? 'default' : 'lg';
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
@@ -218,17 +220,37 @@ function DraftedForm({
                 <SubmitButton
                     ref={save}
                     size={size}
-                    pending={sending && !another}
+                    pending={sent === 'save'}
                     disabled={busy}
                     focusableWhenDisabled={processing}
                 >
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
                 {!record && resource.table.createAnother && (
-                    <SubmitButton name={ANOTHER} size={size} variant="outline" pending={another} disabled={busy}>
+                    <SubmitButton
+                        name={ANOTHER}
+                        size={size}
+                        variant="outline"
+                        pending={sent === 'another'}
+                        disabled={busy}
+                    >
                         {t('resources.form.create_another')}
                     </SubmitButton>
                 )}
+                <SaveButtons
+                    store={store}
+                    size={size}
+                    sent={typeof sent === 'object' ? sent?.name : undefined}
+                    disabled={busy}
+                    onPress={(button, element) => {
+                        setSender(button);
+                        store.saveWith(button, {
+                            ...options,
+                            // The form then holds what the button sets, so the button goes.
+                            onSuccess: () => document.activeElement === element && save.current?.focus(),
+                        });
+                    }}
+                />
             </>
         );
     const cancel = (
@@ -286,9 +308,10 @@ function DraftedForm({
             onSubmit={(event) => {
                 event.preventDefault();
                 if (locked) return;
-                const button = (event.nativeEvent as SubmitEvent).submitter;
-                setSubmitter(button);
-                if (!record && button?.getAttribute('name') === ANOTHER) {
+                const another =
+                    !record && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === ANOTHER;
+                setSender(another ? 'another' : 'save');
+                if (another) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
                         ...options,
