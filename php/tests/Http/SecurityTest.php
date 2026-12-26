@@ -114,6 +114,37 @@ describe('the policy of the pages', function () {
         expect(fn () => Panel::make('vault')->contentSecurityPolicyReportTo('https://a.example.com; script-src *'))->toThrow(InvalidArgumentException::class);
     });
 
+    it("leaves out Laravel's page of an error, whose style and script have no nonce, only where that page shows", function () {
+        app()->instance('fail', new class
+        {
+            public function handle(): never
+            {
+                throw new RuntimeException('The request ends here.');
+            }
+        });
+        vault(fn (Panel $panel) => $panel->middleware(['fail']));
+        $sent = fn (string $path): ?string => get($path)->headers->get('Content-Security-Policy');
+
+        expect($sent('/vault/login'))->toStartWith("default-src 'self'; script-src 'nonce-");
+        config(['app.debug' => true]);
+        get('/vault/login')->assertServerError()->assertHeaderMissing('Content-Security-Policy')->assertSee('The request ends here.');
+        expect($sent('/archive/login'))->toStartWith("default-src 'self'; script-src 'nonce-");
+    });
+
+    it("only reports in the local environment under debug, where Inertia shows Laravel's page of an error in a frame of the page", function (string $environment, bool $debugs, string $header) {
+        app()->instance('env', $environment);
+        config(['app.debug' => $debugs]);
+
+        $headers = get('/archive/login')->assertOk()->headers;
+
+        expect(array_values(array_filter(['Content-Security-Policy', 'Content-Security-Policy-Report-Only'], $headers->has(...))))->toBe([$header]);
+    })->with([
+        ['local', true, 'Content-Security-Policy-Report-Only'],
+        ['local', false, 'Content-Security-Policy'],
+        ['production', true, 'Content-Security-Policy'],
+        ['production', false, 'Content-Security-Policy'],
+    ]);
+
     it('takes no report where a service does', function () {
         vault(fn (Panel $panel) => $panel->contentSecurityPolicyReportToPanel()->contentSecurityPolicyReportTo('https://reports.example.com/csp'));
         expect(get('/vault/login')->headers->get('Content-Security-Policy'))->toContain('report-uri https://reports.example.com/csp;');
