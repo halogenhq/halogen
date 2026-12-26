@@ -2,9 +2,11 @@
 // elements with `runPluginElements` from `@halogenhq/conformance/plugin`, an entry apart from the corpus.
 
 export { runActions, type ActionsOptions } from './actions';
+export { runColumns, type ColumnsOptions } from './columns';
 export { runCorpus, type CorpusOptions } from './corpus';
 export { runDates, type DatesOptions } from './dates';
 export { runElements, type ElementsOptions } from './elements';
+export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';
 export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
