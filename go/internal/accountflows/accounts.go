@@ -16,6 +16,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/config"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -40,6 +41,8 @@ type Accounts struct {
 	GuestAccess             bool
 	Impersonation           bool
 	EmailChangeVerification bool
+	// WithoutPasswordLogin takes no password, at the login or to confirm.
+	WithoutPasswordLogin bool
 	// SocialProviders is the social login's providers, nil without a
 	// social login.
 	SocialProviders []*accounts.Provider
@@ -49,6 +52,8 @@ type Accounts struct {
 	users    users.Users
 	services Services
 	reads    map[string]bool
+
+	socialClients map[social.Provider]*config.OAuthClient
 }
 
 // New returns the flows of a panel of users, whose password confirmations

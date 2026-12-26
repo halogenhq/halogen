@@ -852,8 +852,8 @@ type PasswordConfirmation struct {
 	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
 	CancelURL string `json:"cancelUrl"`
 	// HasPassword is whether the user has a password, which the page asks for without a second
-	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
-	// them.
+	// factor. False for every user of a panel without a password login. With neither, the page offers
+	// to log in again, since a recent login then confirms it's them.
 	HasPassword bool `json:"hasPassword"`
 	// HasRecovery is whether the user may answer with one of their recovery codes instead.
 	HasRecovery bool `json:"hasRecovery"`

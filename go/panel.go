@@ -335,6 +335,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 		return err
 	}
 	p.claimPasskeyEndpoints(app)
+	p.accounts.ReadSocialClients(app.Env())
 	p.siblings = registry.For(app)
 	p.tellsApart(p.siblings.All())
 	if err := p.registerIconSets(); err != nil {
