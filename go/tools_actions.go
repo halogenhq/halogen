@@ -585,7 +585,11 @@ func ranReply(r *web.Request, of *exposed, slug *string, name string, ran ranAct
 		answer.Data, err = truncated(ran.data)
 	}
 	if err == nil && of != nil {
-		err = of.withPages(r, ran.outcomes, answer.Outcomes)
+		keys := ran.routeKeys
+		if keys == nil {
+			keys = namesOf(ran.outcomes, func(outcome schema.RecordOutcome) string { return outcome.Key })
+		}
+		err = of.withPages(r, keys, answer.Outcomes)
 	}
 	if err != nil {
 		return toolReply{}, err

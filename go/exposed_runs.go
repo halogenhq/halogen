@@ -228,10 +228,12 @@ type readyRun struct {
 // it on so many records, under its label.
 type ranAction struct {
 	outcomes []schema.RecordOutcome
-	data     jsontext.Value
-	batch    string
-	label    string
-	records  int
+	// routeKeys find the records of outcomes that name another key, nil when they name the route's.
+	routeKeys []string
+	data      jsontext.Value
+	batch     string
+	label     string
+	records   int
 	// toast is what the panel's own run would have told, with its Undo, for a caller that offers it.
 	toast *offeredToast
 }

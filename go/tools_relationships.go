@@ -225,9 +225,12 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		// select holds them.
 		shownKeys := keys
 		if !isUnlink(action.Builtin) {
-			if shownKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+			named := min(len(keys), proposedRecords)
+			routeKeys, err := mp.resource.linkableRouteKeys(owned, action, keys[:named])
+			if err != nil {
 				return toolReply{}, err
 			}
+			shownKeys = append(routeKeys, keys[named:]...)
 		}
 		message, err := b.runQuestion(owned, of, action, runsOnRecords, shownKeys, place)
 		if err != nil {
@@ -245,6 +248,12 @@ func (b *toolbox) runRelationship(r *web.Request, asked runArguments, approved a
 		// The related records' titles are their own resource's, which may keep them from AI.
 		untitle(ran.outcomes)
 	} else {
+		// A link takes the model's keys, and a page is found by the route's.
+		if related.resolved.keyColumn != related.resolved.routeKey {
+			if ran.routeKeys, err = mp.resource.linkableRouteKeys(owned, action, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
 		if err := mp.linkAll(owned, action, keys, joined); err != nil {
 			return toolReply{}, err
 		}

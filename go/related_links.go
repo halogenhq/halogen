@@ -54,9 +54,9 @@ func (e exposed) pageOf(ctx context.Context, record any) (*string, error) {
 	return &location, nil
 }
 
-// withPages puts into each of shown, the outcomes as the model reads them, the URL of its record's page, null for none.
-func (e exposed) withPages(r *web.Request, outcomes []schema.RecordOutcome, shown []map[string]jsontext.Value) error {
-	keys := namesOf(outcomes, func(outcome schema.RecordOutcome) string { return outcome.Key })
+// withPages puts into each of shown, the outcomes as the model reads them, the URL of the page of its record in keys, null
+// for none.
+func (e exposed) withPages(r *web.Request, keys []string, shown []map[string]jsontext.Value) error {
 	records := map[string]any{}
 	if e.resource.isStored() {
 		for _, key := range keys {
