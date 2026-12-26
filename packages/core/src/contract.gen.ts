@@ -14626,6 +14626,11 @@ export interface Resource {
      */
     navigationLabel: string;
     /**
+     * Whether the assistant may read the resource's records, so that its pages offer themselves to a
+     * message.
+     */
+    openToAi?: boolean;
+    /**
      * What the records are called, such as "blog posts".
      */
     pluralModelLabel: string;

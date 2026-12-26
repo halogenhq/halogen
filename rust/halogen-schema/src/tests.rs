@@ -135,6 +135,7 @@ pub(crate) fn resource() -> Resource {
             title: "Teams".into(),
             url: Some("/admin/teams".into()),
         }],
+        open_to_ai: true,
         icon_nodes: IconNodes::new(),
     }
 }
@@ -148,6 +149,7 @@ fn resource_round_trips_with_camel_case_keys() {
     assert_eq!(json["formActionsAreSticky"], json!(true));
     assert_eq!(json["withoutRecordNavigation"], json!(true));
     assert_eq!(json["autosave"], json!(3000));
+    assert_eq!(json["openToAi"], json!(true));
     assert_eq!(
         json["breadcrumbs"],
         json!([{ "title": "Teams", "url": "/admin/teams" }])

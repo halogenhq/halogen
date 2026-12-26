@@ -1433,6 +1433,9 @@ type Resource struct {
 	ModelLabel string `json:"modelLabel"`
 	// NavigationLabel is the label of the resource's link in the sidebar, such as "Blog Posts".
 	NavigationLabel string `json:"navigationLabel"`
+	// OpenToAI is whether the assistant may read the resource's records, so that its pages offer
+	// themselves to a message.
+	OpenToAI *bool `json:"openToAi,omitzero"`
 	// PluralModelLabel is what the records are called, such as "blog posts".
 	PluralModelLabel string `json:"pluralModelLabel"`
 	// RecordRouteKeyName is the column whose value identifies a record in the resource's URLs, such as
