@@ -165,7 +165,7 @@ To close one row when the user opens another, use :rust[`expand_single`]:go[`Exp
 
 A [table widget](../widgets/dashboards.md#table-widgets) uses the address that you set here. Without one, its rows open the record's own page, even if a click previews or selects a record on the list.
 
-A [relation manager](../resources/managing-relationships.md) has a table of its own, so set the address on that table. Without one, clicking a row opens the related record over the page.
+A [relation manager](../resources/managing-relationships.md) has a table of its own, so set the address on that table. Without one, clicking a row opens the form of its **Edit** button, or else of its **View** button. If the user has neither, a click does nothing.
 
 ## Showing records as cards
 

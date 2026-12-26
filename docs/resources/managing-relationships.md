@@ -77,7 +77,7 @@ The function you pass to `NewRelationManager` returns the owner's slice of relat
 The `relationship` method receives the columns of the owner and returns one of its relationships. It may be a `HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany` or `HasManyThrough`. The `@extends` line names the two models for PHPStan and your editor.
 :::
 
-By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. Clicking a row opens the same form as its **Edit** button, or as its **View** button if there's no **Edit**. An order created here belongs to the customer, so the form needs no customer field.
+By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. Clicking a row opens the same form as its **Edit** button, or as its **View** button if there's no **Edit**. Without either, it does nothing. An order created here belongs to the customer, so the form needs no customer field.
 
 You must also register a resource for the related model in the panel. The manager uses that resource's scope and policy, so your team sees the same orders here as on the Orders list. It doesn't run that resource's lifecycle hooks. It has [its own](#running-code-around-a-write).
 

@@ -650,7 +650,8 @@ pub struct RelationManagerTable {
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub record_icon_nodes: IconNodes,
     /// Where the table's `record_url` leads the rows. None for a table without one, whose rows open
-    /// their Edit action, or their View action, over the page.
+    /// the Edit action that they allow, else their View action, over the page, and lead nowhere without
+    /// either.
     pub record_urls: Option<RecordUrls>,
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
@@ -1183,7 +1184,7 @@ mod tests {
             "unknown field `canEdit`, expected `relationManager:{relation}` or `widget:{name}`"
         );
         let mut renamed = page;
-        renamed["relationManager:posts"]["recordUrls"] = json!({});
+        renamed["relationManager:posts"]["recordUrl"] = json!({});
         assert!(serde_json::from_value::<ResourcesEditProps>(renamed).is_err());
     }
 

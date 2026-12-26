@@ -2612,7 +2612,7 @@
                 },
                 "recordUrls": {
                     "$ref": "./records.schema.json#/$defs/RecordUrls",
-                    "description": "Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open their\nEdit action, or their View action, over the page."
+                    "description": "Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open the\nEdit action that they allow, else their View action, over the page, and lead nowhere without either."
                 },
                 "recordVersions": {
                     "$ref": "./records.schema.json#/$defs/RecordVersions",

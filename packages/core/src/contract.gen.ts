@@ -6162,8 +6162,8 @@ export interface RelationManagerTable {
      */
     recordIconNodes?: IconNodes;
     /**
-     * Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open their
-     * Edit action, or their View action, over the page.
+     * Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open the
+     * Edit action that they allow, else their View action, over the page, and lead nowhere without either.
      */
     recordUrls?: RecordUrls;
     /**
