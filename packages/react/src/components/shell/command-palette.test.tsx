@@ -285,7 +285,10 @@ describe('CommandPalette', () => {
         const searchable = { globalSearch: { debounce: 300, keyBindings: 'mod+k' } };
 
         // The global search's endpoint answers each search with `answer`.
-        function searching(answer: () => Promise<unknown>) {
+        function searching(
+            answer: (request: { url: string }) => Promise<unknown>,
+            panel: Record<string, unknown> = {},
+        ) {
             vi.mocked(usePage).mockReturnValue({
                 props: {
                     panel: {
@@ -294,6 +297,7 @@ describe('CommandPalette', () => {
                         path: '/admin',
                         navigation: [{ items: [{ label: 'Releases', url: '/admin/releases', activePattern: '' }] }],
                         ...searchable,
+                        ...panel,
                     },
                     auth: { user: { id: 1, name: 'Ada', email: null, avatarUrl: null } },
                 },
@@ -340,6 +344,47 @@ describe('CommandPalette', () => {
             expect(screen.getByRole('option', { name: 'View on blog: Zig release notes' })).toBeTruthy();
             expect(screen.getByRole('group', { name: 'meetups' })).toBeTruthy();
             expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('2 results');
+        });
+
+        it("links a group's other matches and the user's saved views to their lists", async () => {
+            const allResultsUrl = '/admin/posts?search=release';
+            const spam = {
+                id: '1',
+                name: 'Release notes to check',
+                listLabel: 'Comments',
+                listUrl: '/admin/comments',
+                isOwn: true,
+                state: { query: 'tab=spam', layout: null },
+            };
+            const answers: Record<string, unknown> = {
+                '/admin/global-search': [{ ...groups[0], allResultsUrl }, groups[1]],
+                '/admin/saved-views': [spam],
+            };
+            const request = searching(async ({ url }) => ({ data: JSON.stringify(answers[url]) }), {
+                hasSavedViews: true,
+            });
+            const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+            function Palette() {
+                const [open, setOpen] = useState(true);
+                return <CommandPalette open={open} onOpenChange={setOpen} onShowShortcuts={() => {}} />;
+            }
+            const choose = async (name: RegExp) => {
+                render(<Palette />);
+                expect(request).not.toHaveBeenCalled();
+                await type('release');
+                // The records are what it counts, whatever leads to their list.
+                expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('2 results');
+                await act(async () => {
+                    fireEvent.click(screen.getByRole('option', { name }));
+                    await vi.advanceTimersByTimeAsync(300);
+                });
+                cleanup();
+                request.mockClear();
+            };
+            await choose(/^All results in posts$/);
+            expect(visit).toHaveBeenLastCalledWith(allResultsUrl);
+            await choose(/^Release notes to check/);
+            expect(visit).toHaveBeenLastCalledWith('/admin/comments?tab=spam');
         });
 
         it('opens a record on Enter, once the palette has closed', async () => {

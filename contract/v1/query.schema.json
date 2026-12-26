@@ -189,6 +189,45 @@
             ],
             "type": "object"
         },
+        "SavedViewLink": {
+            "additionalProperties": false,
+            "description": "A view that the command palette opens, of any list that the user may open.\n`GET {panel}/saved-views` answers them all: the user's own, then those that others share, each in\nname order. A list under one record, such as a relation manager's, has none here.",
+            "properties": {
+                "id": {
+                    "description": "The view's key, a ULID.",
+                    "type": "string"
+                },
+                "isOwn": {
+                    "description": "Whether the view is the user's own.",
+                    "type": "boolean"
+                },
+                "listLabel": {
+                    "description": "What the menu calls the list.",
+                    "type": "string"
+                },
+                "listUrl": {
+                    "description": "The path of the list, without a query.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The view's name.",
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/$defs/TableState",
+                    "description": "What the view applies, through the table's whitelist as it stands."
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "listLabel",
+                "listUrl",
+                "isOwn",
+                "state"
+            ],
+            "type": "object"
+        },
         "SavedViewWrite": {
             "additionalProperties": false,
             "description": "The JSON body that saves a list's state as a view, `POST {resource}/saved-views`, which needs a `name`, or changes one of the user's views, `PATCH {resource}/saved-views/{id}`, which keeps what it leaves out. Sharing a view takes the policy's `share_views`.",

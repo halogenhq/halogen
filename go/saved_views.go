@@ -31,6 +31,9 @@ type SavedViewStore interface {
 	// List returns the views of the list that user sees: their own, and
 	// those that the team shares.
 	List(ctx context.Context, user, scope, resource string) ([]schema.SavedView, error)
+	// ListAll returns the views that user sees of every list of scope, in the
+	// order of List.
+	ListAll(ctx context.Context, user, scope string) ([]savedviews.Listed, error)
 	// Default returns user's default view of the list, or false without one.
 	Default(ctx context.Context, user, scope, resource string) (schema.SavedView, bool, error)
 	// Create stores view as one of user's views of the list and returns its
@@ -259,6 +262,83 @@ func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *ine
 
 		return schema.SavedViews{CanShare: canShare, Views: views}, err
 	})
+}
+
+// savedViewLinks answers the command palette. The route passes the panel's own subscription gate alone.
+func (p *panel) savedViewLinks(r *web.Request) *web.Response {
+	kept, err := p.savedViews.ListAll(r, auth.ID(r), viewScope(r, p.rowsPath()))
+	if err != nil {
+		return web.Fail(err)
+	}
+	links := []schema.SavedViewLink{}
+	if len(kept) > 0 {
+		lists, err := p.viewedLists(r, kept)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, view := range kept {
+			list, ok := lists[view.Resource]
+			if !ok {
+				continue
+			}
+			state, err := list.resource.viewState(r, view.View.State)
+			if err != nil {
+				return web.Fail(err)
+			}
+			links = append(links, schema.SavedViewLink{
+				ID: view.View.ID, IsOwn: view.View.IsOwn, ListLabel: list.label, ListURL: list.url, Name: view.View.Name, State: state,
+			})
+		}
+	}
+
+	return web.JSON(links).WithHeader("Cache-Control", "no-store")
+}
+
+type viewedList struct {
+	resource   *resource
+	label, url string
+}
+
+// The lists of views that the user may open, by the path that a view keeps.
+func (p *panel) viewedLists(ctx context.Context, views []savedviews.Listed) (map[string]viewedList, error) {
+	resources, err := p.subscribedTo(ctx, slices.DeleteFunc(slices.Clone(p.resources), func(r *resource) bool { return r.isNested() || !r.hasPages() }))
+	if err != nil {
+		return nil, err
+	}
+	lists := make(map[string]viewedList)
+	for _, resource := range resources {
+		for _, list := range resource.everyList() {
+			path := list.listPath()
+			if !slices.ContainsFunc(views, func(view savedviews.Listed) bool { return view.Resource == path }) {
+				continue
+			}
+			opens, err := isAllowed(list.authorizeViewAny(ctx))
+			if err != nil {
+				return nil, err
+			}
+			if !opens {
+				continue
+			}
+			table, err := list.tableFor(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if optional.Value(table.settings.WithoutSavedViews) {
+				continue
+			}
+			url, err := pageURL(ctx, list, "index", "")
+			if err != nil {
+				return nil, err
+			}
+			label := list.Labels().In(ctx).NavigationLabel
+			if list.lens != nil {
+				label = message(ctx, list.lens.label, list.lens.labelKey)
+			}
+			lists[path] = viewedList{resource: list, label: label, url: url}
+		}
+	}
+
+	return lists, nil
 }
 
 // A partial reload keeps its URL.

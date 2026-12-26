@@ -132,6 +132,9 @@ func (p *panel) resourceRoutes(route *routing.Router) {
 	gated := route.Middleware(p.panelGate())
 	p.assistantRoutes(gated)
 	p.searchRoute(gated)
+	if p.savedViews != nil {
+		reading(gated).Get("/saved-views", p.savedViewLinks).Name("saved-views")
+	}
 	p.activityRoute(gated)
 	p.dashboardRoutes(gated)
 	p.clusterRoutes(gated)

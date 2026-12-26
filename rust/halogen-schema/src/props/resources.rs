@@ -745,6 +745,26 @@ pub struct SavedView {
     pub is_own: bool,
 }
 
+/// A view that the command palette opens, of any list that the user may open.
+/// `GET {panel}/saved-views` answers them all: the user's own, then those that others share, each in
+/// name order. A list under one record, such as a relation manager's, has none here.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedViewLink {
+    /// The view's key, a ULID.
+    pub id: String,
+    /// The view's name.
+    pub name: String,
+    /// What the menu calls the list.
+    pub list_label: String,
+    /// The path of the list, without a query.
+    pub list_url: String,
+    /// Whether the view is the user's own.
+    pub is_own: bool,
+    /// What the view applies, through the table's whitelist as it stands.
+    pub state: TableState,
+}
+
 /// The state of a list that a saved view keeps: its query and the layout of its columns.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

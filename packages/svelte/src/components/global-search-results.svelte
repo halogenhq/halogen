@@ -8,12 +8,15 @@
     import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right';
     import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
     import FileSearchIcon from '@lucide/svelte/icons/file-search';
+    import ListIcon from '@lucide/svelte/icons/list';
     import CommandRow from '@/components/shell/command-row.svelte';
     import { CommandGroup } from '@/components/ui/command';
+    import { useTranslator } from '@/lib/i18n';
 
     // A group per resource, in the server's order. A screen reader names an action with the record's title.
     let { groups, visit }: { groups: GlobalSearchResultGroup[]; visit: (url: string, newTab?: boolean) => void } =
         $props();
+    const t = useTranslator();
 
     // A resource's group, or a global search provider's, which a resource's slug never matches.
     const sourceOf = (group: GlobalSearchResultGroup) => group.resource ?? `provider:${group.provider}`;
@@ -48,5 +51,13 @@
                 </CommandRow>
             {/each}
         {/each}
+        {#if group.allResultsUrl}
+            {@const url = group.allResultsUrl}
+            {@const label = t('global_search.all_results', { label: group.label })}
+            <CommandRow value={`${RECORD_VALUE}${sourceOf(group)}:all`} {label} onSelect={() => visit(url)}>
+                <ListIcon />
+                <span class="min-w-0 flex-1 truncate">{label}</span>
+            </CommandRow>
+        {/if}
     </CommandGroup>
 {/each}

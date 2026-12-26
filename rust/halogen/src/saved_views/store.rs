@@ -25,6 +25,10 @@ pub trait SavedViewStore<U>: Send + Sync + 'static {
     /// share, each in name order. Their states are as stored, before the table's whitelist.
     fn views(user: &U, panel: &str, resource: &str) -> impl Future<Output = laravel::Result<Vec<SavedView>>> + Send;
 
+    /// The views of every list of the panel that the user may apply, each with the path of its list, in
+    /// the order of [`views`](Self::views).
+    fn all_views(user: &U, panel: &str) -> impl Future<Output = laravel::Result<Vec<(String, SavedView)>>> + Send;
+
     /// The view of the list that the user marked as their default, if any.
     fn default_view(
         user: &U,
@@ -98,6 +102,8 @@ pub struct SavedViewChanges {
 pub(crate) trait UserSavedViews<U>: Send + Sync {
     fn views<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Vec<SavedView>>;
 
+    fn all_views<'a>(&self, user: &'a U, panel: &'a str) -> BoxFuture<'a, Vec<(String, SavedView)>>;
+
     fn default_view<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Option<SavedView>>;
 
     fn create<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str, view: NewSavedView) -> BoxFuture<'a, String>;
@@ -121,6 +127,10 @@ struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 impl<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static> UserSavedViews<U> for Store<S, U> {
     fn views<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Vec<SavedView>> {
         Box::pin(S::views(user, panel, resource))
+    }
+
+    fn all_views<'a>(&self, user: &'a U, panel: &'a str) -> BoxFuture<'a, Vec<(String, SavedView)>> {
+        Box::pin(S::all_views(user, panel))
     }
 
     fn default_view<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Option<SavedView>> {

@@ -48,6 +48,7 @@ export {
     forgetUserStorage,
 } from './user-storage';
 export type { HostForm, HostFormSnapshot } from './host-form';
+export { openSavedView } from './saved-view-links';
 export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl } from './url';

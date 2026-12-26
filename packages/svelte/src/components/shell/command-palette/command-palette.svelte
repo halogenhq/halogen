@@ -35,14 +35,17 @@
 <script lang="ts">
     import {
         isPanelUrl,
+        openSavedView,
         recentRecords,
         recentRecordUrl,
         rememberedUrl,
         trim,
         type NavigationItem,
+        type SavedViewLink,
     } from '@halogenhq/core';
     import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
     import { router, usePage } from '@inertiajs/svelte';
+    import BookmarkIcon from '@lucide/svelte/icons/bookmark';
     import FileTextIcon from '@lucide/svelte/icons/file-text';
     import HistoryIcon from '@lucide/svelte/icons/history';
     import KeyboardIcon from '@lucide/svelte/icons/keyboard';
@@ -66,6 +69,7 @@
         CommandShortcut,
     } from '@/components/ui/command';
     import { cn } from '@/lib/cn';
+    import { useJson } from '@/lib/http.svelte';
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
     import { useGlobalSearch } from '@/lib/use-global-search.svelte';
@@ -132,12 +136,20 @@
     }
 
     const menus = useMenuCommands(() => isSearching, go);
+    const views = useJson<SavedViewLink[]>(() =>
+        isSearching && panel.hasSavedViews ? `${panel.path}/saved-views` : null,
+    );
     const creatable = $derived(panel.creatableResources ?? []);
-    // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
+    // The records' commands, each result's with its actions' and a group's link to the rest, which the status leaves out of
+    // the other commands' count.
     const recordCommands = $derived(
-        search.groups
-            .flatMap((group) => group.results)
-            .reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0),
+        search.groups.reduce(
+            (count, group) =>
+                count +
+                group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0) +
+                (group.allResultsUrl ? 1 : 0),
+            0,
+        ),
     );
 </script>
 
@@ -226,6 +238,21 @@
                     {/each}
                 {/each}
             </CommandGroup>
+            {#if views.data?.length}
+                <CommandGroup heading={t('command_palette.views')}>
+                    {#each views.data as view (view.id)}
+                        <CommandRow
+                            value={`view:${view.id}`}
+                            label={view.name}
+                            keywords={[view.listLabel]}
+                            onSelect={() => select(() => openSavedView(owner, view))}
+                        >
+                            <BookmarkIcon />
+                            <RowText title={view.name} detail={view.listLabel} />
+                        </CommandRow>
+                    {/each}
+                </CommandGroup>
+            {/if}
             <GlobalSearchResults groups={search.groups} {visit} />
             {#if creatable.length > 0 || actions.length > 0}
                 <CommandGroup heading={t('command_palette.actions')}>
