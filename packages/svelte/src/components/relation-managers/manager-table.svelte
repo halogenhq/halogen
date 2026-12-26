@@ -9,6 +9,7 @@
         type FileUrls,
         type Form,
         type OptionLabels,
+        type RecordView,
         type RelationManagerTable,
         type Resource,
         type ResourceRecord,
@@ -37,6 +38,8 @@
         readOnly?: boolean;
         // The read-only form of a record that the manager locks.
         lockedForm?: Form;
+        // The related record as its View page shows it, in place of the manager's form.
+        view?: RecordView;
         // Of the record's files.
         fileUrls?: FileUrls;
         downloadUrls?: FileUrls;
@@ -101,14 +104,13 @@
         reading = controller;
         opened = opening;
         try {
-            const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(
-                relatedUrl(related),
-                {
-                    params: viewing ? { operation: 'view' } : {},
-                    signal: controller.signal,
-                },
-            );
-            opened = { ...opening, ...form, status: undefined };
+            const answer = await getJson<
+                RecordView | Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger' | 'view'>
+            >(relatedUrl(related), {
+                params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
+            });
+            opened = { ...opening, ...('resource' in answer ? { view: answer } : answer), status: undefined };
         } catch {
             if (controller.signal.aborted) return;
             opened = { ...opening, status: 'failed' };
@@ -211,6 +213,7 @@
         action={opened.action}
         readOnly={opened.readOnly}
         lockedForm={opened.lockedForm}
+        view={opened.view}
         fileUrls={opened.fileUrls}
         downloadUrls={opened.downloadUrls}
         fileDetails={opened.fileDetails}

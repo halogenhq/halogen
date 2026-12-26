@@ -2,6 +2,7 @@ use std::any::{TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
 
+use laravel::db::{self, Condition};
 use serde_json::Value;
 
 use super::engine::query::{AnyQuery, ModelQuery};
@@ -116,31 +117,27 @@ impl RecordOptions {
     }
 
     // `query`, a query of the related model, as the relationship narrows it for `user`. A closure that takes the user
-    // has none to run with for a guest.
+    // keeps no record for a guest.
     pub(crate) fn modify_query(&self, query: ModelQuery, user: Option<ErasedUser<'_>>) -> laravel::Result<ModelQuery> {
-        self.modify_query
-            .iter()
-            .filter(|modify| modify.user_type.is_none() || user.is_some())
-            .try_fold(query, |query, modify| {
-                let given = query.type_name();
-                query.through(&|query| (modify.run)(query, user)).ok_or_else(|| {
-                    laravel::Error::msg(format!(
-                        "a relationship's `query_with` takes a `{}` and a `{}`, its related model's query and the \
-                         panel's user, not a `{given}` and a `{}`",
-                        modify.query_type,
-                        modify.user_type.unwrap_or("guest"),
-                        user.map_or("guest", ErasedUser::type_name),
-                    ))
-                })
+        if user.is_none() && self.modify_query.iter().any(|modify| modify.user_type.is_some()) {
+            return Ok(query.filter(db::any(Vec::<Condition>::new())));
+        }
+        self.modify_query.iter().try_fold(query, |query, modify| {
+            let given = query.type_name();
+            query.through(&|query| (modify.run)(query, user)).ok_or_else(|| {
+                laravel::Error::msg(format!(
+                    "a relationship's `query_with` takes a `{}` and a `{}`, its related model's query and the panel's \
+                     user, not a `{given}` and a `{}`",
+                    modify.query_type,
+                    modify.user_type.unwrap_or("guest"),
+                    user.map_or("guest", ErasedUser::type_name),
+                ))
             })
+        })
     }
 
     pub(crate) fn modifies_query(&self) -> bool {
         !self.modify_query.is_empty()
-    }
-
-    pub(crate) fn narrows_by_user(&self) -> bool {
-        self.modify_query.iter().any(|modify| modify.user_type.is_some())
     }
 
     // The option of `record`, a related record, whose JSON is `json` and whose key column is `key`: its key, as text,

@@ -1,3 +1,0 @@
-kind: Added
-body: 'A plugin can show the record that its own row belongs to, with its title and a link that only a user who may open it gets: `halogen::record_links` in Rust, `halogen.RecordLinks` in Go and `RecordLinks` in PHP'
-time: 2026-12-26T20:52:00.000000+07:00

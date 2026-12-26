@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Halogen\Accounts\AccountThrottle;
 use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Appearance\BrandIcon;
 use Halogen\Files\FileType;
@@ -208,6 +209,19 @@ it("words Laravel's rules as Laravel does", function (array $case) {
 
     expect($case['key'])->toBe("validation.{$message}")->and($catalog[$case['key']])->toBe(data_get($laravel, $message));
 })->with(vectorCases('validation-messages', 'rules', 'key'));
+
+it('counts the spellings of a login as one', function (array $case) {
+    /** @var array{login: string, spellings: list<string>} $case */
+    expect(array_unique(array_map(AccountThrottle::login(...), $case['spellings'])))->toBe([AccountThrottle::login($case['login'])]);
+})->with(vectorCases('login-keys', 'same', 'login'));
+
+it('counts the logins of any script apart', function () {
+    /** @var list<string> $apart */
+    $apart = vectors('login-keys')['apart'];
+    $keys = array_map(AccountThrottle::login(...), ['', ...$apart]);
+
+    expect(array_unique($keys))->toHaveCount(count($apart) + 1);
+});
 
 it('embeds the codes that every language offers', function () {
     expect(file_get_contents(dirname(__DIR__).'/resources/codes.json'))->toBe(file_get_contents(Contract::root().'/conformance/vectors/codes.json'));

@@ -8,6 +8,7 @@ use laravel::container::Registrar;
 use laravel::event::Event;
 use serde_json::{Value, json};
 
+use super::names::{LogNames, name_of};
 use super::runs::{self, logs_its_write};
 use super::store::{NewActivity, UserActivity, key_text};
 use super::{PAGE_SAVED, items, restore};
@@ -28,17 +29,18 @@ struct Log<U> {
     place: RowsPlace,
     name: String,
     store: Arc<dyn UserActivity<U>>,
+    names: LogNames,
     without: BTreeSet<String>,
 }
 
 impl<U: PanelUser> Log<U> {
-    // The changes of a write of a record of `resource` as an entry keeps them.
+    // The changes of a write of a record of the resource that entries name `resource`, as an entry keeps them.
     async fn changes(&self, resource: &str, changes: Vec<FieldChange>) -> laravel::Result<Vec<FieldChange>> {
         if changes.is_empty() {
             return Ok(changes);
         }
         let panel = crate::panel::current::<U>().await?;
-        match panel.resources.iter().find(|of| of.identity().slug() == resource) {
+        match panel.resources.iter().find(|of| name_of(&panel, &***of) == resource) {
             Some(resource) => items::logged(&panel, &**resource, changes).await,
             None => Ok(changes),
         }
@@ -63,18 +65,20 @@ pub(crate) fn listen<U: PanelUser>(
         place: panel.rows_place(),
         name: panel.name(),
         store,
+        names: LogNames::of(panel),
         without,
     });
     let events = app.events();
 
     macro_rules! writes {
-        ($($event:ty => |$e:ident| $name:expr, $batch:expr, $changes:expr, $restored_from:expr;)*) => {
+        ($($event:ty => |$e:ident, $resource:ident| $name:expr, $batch:expr, $changes:expr, $restored_from:expr;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen_at_dispatch(move |$e: Event<$event>| {
                     let log = Arc::clone(&log);
                     async move {
-                        if !log.records(&$e.panel, Some(&$e.resource)) {
+                        let $resource = log.names.name(&$e.resource);
+                        if !log.records(&$e.panel, Some(&$resource)) {
                             return Ok(());
                         }
                         let name: Option<String> = $name;
@@ -86,7 +90,7 @@ pub(crate) fn listen<U: PanelUser>(
                             user: $e.actor.clone(),
                             origin: $e.origin.clone(),
                             panel: log.place.key().to_owned(),
-                            resource: Some($e.resource.clone()),
+                            resource: Some($resource.clone()),
                             record_key: Some(key_text(&$e.key)),
                             record_title: $e.title.clone().filter(|title| !title.trim().is_empty()),
                             event: match restored_from {
@@ -95,7 +99,7 @@ pub(crate) fn listen<U: PanelUser>(
                             },
                             batch: $batch,
                             tenant: crate::tenancy::current_key(),
-                            changes: log.changes(&$e.resource, $changes).await?,
+                            changes: log.changes(&$resource, $changes).await?,
                             restored_from,
                         };
                         log.store.record(activity).await
@@ -105,13 +109,13 @@ pub(crate) fn listen<U: PanelUser>(
         };
     }
     writes! {
-        RecordCreated => |event| Some("created".to_owned()), None, event.changes.clone(), None;
-        RecordUpdated => |event| Some(runs::action().unwrap_or_else(|| "updated".to_owned())),
-            runs::action().and_then(|_| runs::batch()), event.changes.clone(), restore::restoring(&event.resource, &event.key);
-        RecordDeleted => |event| Some(runs::action().unwrap_or_else(deleted)), runs::batch(), event.changes.clone(), None;
-        FilesNotDeleted => |event| Some("files_not_deleted".to_owned()), None, event.changes.clone(), None;
-        ActionRan => |event| action(&event.action), None, ran(&event.changes, &event.action_changes), None;
-        BulkActionRan => |event| action(&event.action), runs::batch(), ran(&event.changes, &event.action_changes), None;
+        RecordCreated => |event, resource| Some("created".to_owned()), None, event.changes.clone(), None;
+        RecordUpdated => |event, resource| Some(runs::action().unwrap_or_else(|| "updated".to_owned())),
+            runs::action().and_then(|_| runs::batch()), event.changes.clone(), restore::restoring(&resource, &event.key);
+        RecordDeleted => |event, resource| Some(runs::action().unwrap_or_else(deleted)), runs::batch(), event.changes.clone(), None;
+        FilesNotDeleted => |event, resource| Some("files_not_deleted".to_owned()), None, event.changes.clone(), None;
+        ActionRan => |event, resource| action(&event.action), None, ran(&event.changes, &event.action_changes), None;
+        BulkActionRan => |event, resource| action(&event.action), runs::batch(), ran(&event.changes, &event.action_changes), None;
     }
 
     macro_rules! recordless {
@@ -121,7 +125,8 @@ pub(crate) fn listen<U: PanelUser>(
                 events.listen_at_dispatch(move |$e: Event<$event>| {
                     let log = Arc::clone(&log);
                     async move {
-                        let resource: Option<String> = $resource;
+                        let path: Option<String> = $resource;
+                        let resource = path.map(|path| log.names.name(&path));
                         if !log.records(&$e.panel, resource.as_deref()) {
                             return Ok(());
                         }
@@ -158,7 +163,8 @@ pub(crate) fn listen<U: PanelUser>(
                 events.listen(move |$e: Event<$event>| {
                     let log = Arc::clone(&log);
                     async move {
-                        let resource: Option<String> = $resource;
+                        let path: Option<String> = $resource;
+                        let resource = path.map(|path| log.names.name(&path));
                         if !log.records(&$e.panel, resource.as_deref()) || $e.actor.is_null() {
                             return Ok(());
                         }

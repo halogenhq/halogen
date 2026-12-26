@@ -625,6 +625,14 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if related := mp.viewedResource(); viewing && related != nil {
+		view, err := (&resourcePages{panel: pg.panel, resource: related}).reading().recordViewOf(r, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		view.Resource.IconNodes = icons.Merge(view.Resource.IconNodes, icons.Of(view.Resource))
+		return web.JSON(view)
+	}
 	attributes, err := mp.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
@@ -665,6 +673,26 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(modal)
+}
+
+// viewedResource returns the resource whose View page the manager's View shows: one with an infolist, or any for a
+// manager without a form. The fields of a join row are in the manager's form alone, and the URLs of a resource nested
+// under another name a parent that the manager doesn't know.
+func (mp *managed) viewedResource() *resource {
+	related := mp.resource
+	if mp.manager.nested == nil {
+		found, ok := mp.panel.resourceOf(mp.manager.relatedModel())
+		if !ok || found.isNested() {
+			return nil
+		}
+		related = found
+	}
+	hasInfolist := related.resolved.entries.infolist != nil && mp.manager.joinFields.Inputs == nil
+	if hasInfolist || len(mp.resource.resolved.declared.Form.Components) == 0 {
+		return related
+	}
+
+	return nil
 }
 
 func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
@@ -831,7 +859,7 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 		return err
 	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
@@ -1003,7 +1031,7 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined 
 		return err
 	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func lostRace(err error) bool {

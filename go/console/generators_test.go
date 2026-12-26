@@ -403,7 +403,8 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.Command("make:halogen-resource BlogPost").AssertSuccessful().
+	client.Command("make:halogen-resource BlogPost", laraveltest.Answer("Who may view, create, update and delete blog posts?", "Everyone who may open the panel")).AssertSuccessful().
+		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost` let every panel user in: narrow them to the application's rules before you deploy.").
 		AssertErrorOutputContains("Created `admin/blog_posts_test.go`, whose first run writes the schema's snapshot for you to review and commit.").
 		AssertErrorOutputContains("`admin/blog_posts_test.go` creates its BlogPost records with `factories.BlogPost`: give BlogPost a factory before you run it.").
 		AssertErrorOutputMissing("its User records")
@@ -416,6 +417,24 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 		"// TestBlogPostsKeepTheirSchema keeps what a user sees of the blog posts'\n// form and table in testdata/snapshots/blog-posts.user.json.",
 		`halogentest.AssertSchemaSnapshot(t, client, "admin", admin.BlogPosts(), &user, "user")`,
 	)
+	if tests := read(t, base, "admin/blog_posts_test.go"); strings.Contains(tests, "t.Skip") {
+		t.Errorf("a test of an open policy is skipped:\n%s", tests)
+	}
+}
+
+func TestMakeResourceWritesAPolicyThatRefusesEveryoneWithoutAnAnswer(t *testing.T) {
+	client, base := application(t)
+	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
+		AssertErrorOutputContains("Nobody passes `ViewAnyBlogPost`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` until you write the rules.").
+		AssertErrorOutputContains("Its tests are skipped while the policy refuses everyone: write the policy, then remove `t.Skip`.")
+	policy := read(t, base, "policies/blog_post.go")
+	assertHolds(t, policy, `return auth.Deny("Nobody may list blog posts yet.")`)
+	if strings.Contains(policy, "return nil") || strings.Count(policy, "auth.Deny(") != 5 {
+		t.Errorf("the policy lets someone in:\n%s", policy)
+	}
+	if tests := read(t, base, "admin/blog_posts_test.go"); strings.Count(tests, "\tt.Skip(") != 2 {
+		t.Errorf("a test of a policy that refuses everyone isn't skipped:\n%s", tests)
+	}
 }
 
 func TestMakeResourceSearchesTheTitleInThePalette(t *testing.T) {

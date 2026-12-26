@@ -6,8 +6,9 @@
 use app::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
-use halogen::testing::AssertableHalogenPage;
+use halogen::events::MASKED;
 use halogen::testing::prelude::*;
+use halogen::testing::{ActivityEvent, AssertableHalogenPage};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -45,7 +46,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
-    page.equals("record.api_token", "tok_old")
+    page.missing("record.api_token")
         .equals("formActions.regenerate-api-token", json!({}));
     let field = api_token_field(&page).expect("the API token's field");
     assert_eq!(field["suffixActions"][0]["name"], "regenerate-api-token");
@@ -90,6 +91,16 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
         .await
         .assert_redirect();
     assert_eq!(User::find_or_fail(leaving.id).await?.api_token, Some(token));
+    app.halogen()
+        .tenant(&forge)
+        .assert_activity_logged::<StaffResource>(&leaving.id, |entry| {
+            entry.event == ActivityEvent::Updated
+                && entry
+                    .changes
+                    .iter()
+                    .any(|change| change.field == "api_token" && change.old == MASKED && change.new == MASKED)
+        })
+        .await;
     Ok(())
 }
 

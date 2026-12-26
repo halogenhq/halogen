@@ -1,3 +1,0 @@
-kind: Changed
-body: '**Breaking:** A resource opens nothing to the assistant and to MCP clients until its `ai` says so. To keep a panel open, call `open_to_ai` in `resources_with` (`OpenToAI` in `ResourcesFunc` in Go, `openToAi` in `resourcesUsing` in PHP). See the [upgrade guide](docs/prologue/upgrade/0-8.md#opening-your-resources-to-ai).'
-time: 2026-12-26T21:31:07.000000+07:00

@@ -1,5 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
+use syn::Ident;
 use syn::spanned::Spanned;
 
 use super::Context;
@@ -15,6 +16,54 @@ pub(super) struct Nesting {
     pub(super) typed_value: TokenStream,
     pub(super) typed_methods: TokenStream,
     pub(super) boot_checks: TokenStream,
+}
+
+/// The records of a nested resource outside a request that binds its parent: those under a record of `parent`, the
+/// parent resource, whose policy lets `user` `view` it.
+pub(crate) struct UnderParents {
+    /// The query, which keeps to the parent resource's scope.
+    pub(crate) records: TokenStream,
+    /// The call that loads the parents.
+    pub(crate) load: TokenStream,
+    /// Passes over `model` in a loop when the policy refuses its parent, `owner`.
+    pub(crate) check: TokenStream,
+}
+
+pub(crate) fn under_parents(relation: &Ident) -> UnderParents {
+    UnderParents {
+        records: quote! {{
+            let parents: ::laravel::db::Builder<ParentModel> = parent
+                .authorization()
+                .scope(
+                    ::core::option::Option::Some(user),
+                    ::halogen::ModelQuery::new(<ParentModel>::query()),
+                )
+                .downcast();
+            narrow(ResourceModel::query(), ::core::option::Option::Some(user)).filter(
+                ::laravel::model::Relation::exists_where(
+                    ResourceModel::#relation,
+                    <ParentModel as ::laravel::model::Model>::META
+                        .key
+                        .is_in(parents.select_column(<ParentModel as ::laravel::model::Model>::META.key)),
+                ),
+            )
+        }},
+        load: quote!(with(ResourceModel::#relation)),
+        // `Into` reads the parent of a `BelongsTo<Parent>` and of a `BelongsTo<Option<Parent>>` alike.
+        check: quote! {
+            let ::core::option::Option::Some(owner) = model
+                .#relation
+                .try_loaded()
+                .and_then(::core::convert::Into::<::core::option::Option<&ParentModel>>::into)
+            else {
+                continue;
+            };
+            let erased = ::halogen::ErasedRecord::new(parent.identity().slug(), owner);
+            if !parent.authorization().access(user, &erased, ::halogen::RecordAbility::View).await?.allowed() {
+                continue;
+            }
+        },
+    }
 }
 
 pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
@@ -318,6 +367,27 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 ::core::result::Result::Ok(::std::sync::Arc::new(Typed {
                     parent: ::core::option::Option::Some(parent.downcast()?),
                 }))
+            }
+
+            fn scope_under(
+                &self,
+                user: ::core::option::Option<&#user>,
+                query: ::halogen::ModelQuery,
+                parent: &dyn ::halogen::Resource<#user>,
+                owner: &::halogen::ErasedRecord<'_>,
+            ) -> ::halogen::ModelQuery {
+                let key = <ParentModel as ::laravel::model::Model>::META.key;
+                let parents: ::laravel::db::Builder<ParentModel> = parent
+                    .authorization()
+                    .scope(user, ::halogen::ModelQuery::new(<ParentModel>::query()))
+                    .downcast();
+                let mut reached = key.is_in(parents.select_column(key));
+                // The user is on the owner's page, which the parents' scope leaves out while it is in the trash.
+                if let ::core::result::Result::Ok(owner) = owner.downcast_ref::<ParentModel>() {
+                    reached |= key.eq(::core::clone::Clone::clone(key.get(owner)));
+                }
+                let under_parents = ::laravel::model::Relation::exists_where(ResourceModel::#relation, reached);
+                ::halogen::ModelQuery::new(untrashed(narrow(query.downcast(), user)).filter(under_parents))
             }
         },
         boot_checks: quote! {

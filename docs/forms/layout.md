@@ -160,7 +160,7 @@ Hidden fields are neither validated nor saved, even if a request sends a value f
 
 To show a layout depending on the values in the form, give it a [condition](conditional-fields.md#showing-several-fields-together) using :rust[`visible_when` or `hidden_when`]:go[`VisibleWhen` or `HiddenWhen`]:php[`visibleWhen` or `hiddenWhen`].
 
-In an [infolist](../infolists/entries.md), you may also decide from the record itself, using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]. A form can't use this method.:go[ If it does, the panel doesn't start.]:php[ If it does, the panel doesn't start.]
+An [infolist](../infolists/entries.md) takes the same conditions, and there they read the record. You may also decide in your own code, using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]. A form can't use this method.:go[ If it does, the panel doesn't start.]:php[ If it does, the panel doesn't start.]
 
 ## Showing a callout
 
@@ -175,6 +175,8 @@ You may need to tell your team something before they save. A callout shows a not
 The :rust[`description`]:go[`Description`]:php[`description`] is optional. Without a status, a callout is gray and has no icon. Screen readers announce the status too.
 
 To show a callout only when it matters, give it a [condition](conditional-fields.md#comparing-numbers-and-dates).
+
+You may also place a callout, or any other content on this page, between the entries of an infolist, but without form actions.
 
 ### Changing the icon and color
 
@@ -282,7 +284,7 @@ These methods arrange fields. The form, a grid, a group and a fused group have m
 | Links | `table_of_contents` | `TableOfContents` | `tableOfContents` | List the sections above the form. |
 | Position | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Place a layout in the grid around it. |
 | Pages | `hidden_on` | `HiddenOn` | `hiddenOn` | Hide a layout on a page. |
-| Condition | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Show or hide a layout from the form's values. |
+| Condition | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Show or hide a layout from the form's values, or an infolist's record. |
 | Access | `visible_for` | `VisibleFor` | `visibleFor` | Show a layout to those with an ability. |
 | Record | `visible_with` | `VisibleFunc` | `visibleUsing` | Decide from the record, in an infolist. |
 

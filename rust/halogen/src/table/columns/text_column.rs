@@ -1220,7 +1220,8 @@ impl<M, V, S> TextColumn<M, V, S> {
     ///
     /// # Panics
     ///
-    /// When `divisor` is 0, so that the panel fails to boot.
+    /// When `divisor` is 0, or the column has [`minor_units`](Self::minor_units), so that the panel fails
+    /// to boot.
     #[track_caller]
     pub fn divide_by(mut self, divisor: u32) -> Self
     where
@@ -1232,6 +1233,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             self.spec.column.name()
         );
         self.spec.builtin.numeric.get_or_insert_default().divide_by = Some(divisor);
+        self.spec.check_scale();
         self
     }
 
@@ -1251,6 +1253,22 @@ impl<M, V, S> TextColumn<M, V, S> {
             panic!("the locale of the `{}` column: {problem}", self.spec.column.name());
         }
         self.spec.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        self
+    }
+
+    /// Reads the amount in the minor unit of its currency, as one stored in cents: 500 shows as $5.00
+    /// in US dollars and as ¥500 in yen. An amount without a currency shows as it is.
+    ///
+    /// # Panics
+    ///
+    /// When the column has a [`divide_by`](Self::divide_by), so that the panel fails to boot.
+    #[track_caller]
+    pub fn minor_units(mut self) -> Self
+    where
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default().minor_units = true;
+        self.spec.check_scale();
         self
     }
 
@@ -1286,6 +1304,16 @@ impl TextColumnSpec {
         self.builtin.labels.retain(|entry| entry.value != value);
         let label = self.words.labels.add(value.clone(), label);
         self.builtin.labels.push(ValueLabel { value, label });
+    }
+
+    #[track_caller]
+    fn check_scale(&self) {
+        let is_twice = |numeric: &schema::NumberFormat| numeric.minor_units && numeric.divide_by.is_some();
+        assert!(
+            !self.builtin.numeric.as_ref().is_some_and(is_twice),
+            "the `{}` column has `minor_units` and `divide_by`, which both divide the amount: keep one of the two",
+            self.column.name(),
+        );
     }
 
     #[track_caller]

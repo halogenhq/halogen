@@ -28,8 +28,8 @@ impl ChildFact {
 
     /// Narrows `access` by what the policy of its model's resource lets the writer do with the related record of
     /// `record`, or of a create without one: the layout is read-only where they may view the record and not update it,
-    /// and hidden where they may not view it, or where there is none and they may not create one. A create is refused
-    /// where the record can't do without a related record that the user may not create.
+    /// and hidden where they may not view it, where it is in the trash, whose place a save would give to another, or
+    /// where there is none and they may not create one. A create is refused where the record can't do without a related record that the user may not create.
     pub(super) async fn layout_access(
         &self,
         edit: &EditForm<'_>,
@@ -39,11 +39,17 @@ impl ChildFact {
         access: &mut FieldAccess,
     ) -> laravel::Result<()> {
         let held = match record {
-            Some(record) => self.load_one(record, field, false).await?,
+            Some(record) => self.load_one(record, field, edit.untrashed, false).await?,
             None => None,
         };
         let mut policy = writer.child_policy(self.path())?;
         let Some((held, _)) = held else {
+            if let Some(record) = record
+                && self.is_in_trash(record, field, edit.untrashed).await?
+            {
+                access.hide(self.name());
+                return Ok(());
+            }
             if policy.can_create().await? {
                 return Ok(());
             }
@@ -82,6 +88,7 @@ impl ChildFact {
         &self,
         form: &FormSpec,
         field: &HasMany,
+        writer: &dyn Writer,
         input: &FormInput,
         record: Option<&ErasedRecord<'_>>,
     ) -> laravel::Result<()> {
@@ -102,7 +109,7 @@ impl ChildFact {
             return Ok(());
         }
         let held = match record {
-            Some(record) => self.load_one(record, field, false).await?,
+            Some(record) => self.load_one(record, field, writer.untrashed(), false).await?,
             None => None,
         };
         let held = held.as_ref().map(|(held, _)| held);

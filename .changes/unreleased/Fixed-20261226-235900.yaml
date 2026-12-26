@@ -1,3 +1,0 @@
-kind: Fixed
-body: A file that another record still holds stays when a save replaces it.
-time: 2026-12-26T23:59:00+07:00

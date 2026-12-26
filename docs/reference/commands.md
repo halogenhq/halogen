@@ -285,7 +285,7 @@ php artisan make:halogen-resource Product
 :::
 
 :::rust
-The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers.
+The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
 
 | Option | Does |
 |---|---|
@@ -297,6 +297,8 @@ The command reads the model and the columns of its table, so run your migrations
 :::
 
 :::go
+If the model has no policy, the command writes one in the `policies` package too, and asks whether nobody or everyone in the panel may manage the records.
+
 | Option | Does |
 |---|---|
 | `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
@@ -311,7 +313,7 @@ The command reads the columns of your table, so run your migrations first. It fi
 :::
 
 :::warning
-:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.]
+By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.
 :::
 
 ### make:halogen-relation-manager

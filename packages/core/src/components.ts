@@ -158,6 +158,9 @@ const CONTENTS = [
 
 export type ContentComponent = Extract<BuiltinComponent, { component: (typeof CONTENTS)[number] }>;
 
+// The content without actions, which an infolist shows too.
+export type StaticContent = Exclude<ContentComponent, { component: 'Actions' | 'AiAccess' }>;
+
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
 
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {
@@ -170,6 +173,10 @@ export function isEntry(component: BuiltinComponent): component is EntryComponen
 
 export function isContent(component: BuiltinComponent): component is ContentComponent {
     return (CONTENTS as readonly string[]).includes(component.component);
+}
+
+export function isStaticContent(component: BuiltinComponent): component is StaticContent {
+    return isContent(component) && component.component !== 'Actions' && component.component !== 'AiAccess';
 }
 
 // The default case of a renderer's switch, which `tsc` flags first through `never`.

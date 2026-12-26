@@ -12,34 +12,48 @@ use crate::model_database::{json_text, quote_column};
 use crate::resource::TableQuery;
 use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
 
-// The conditions that keep the records that the table's relation columns show or count out of the trash, by relation,
-// for each relation whose related model's resource in the panel soft-deletes its records.
+// The conditions on the records that the table's relation columns show or count, by relation: out of the trash of the
+// related model's resource in the panel and, of what a total counts, the current tenant's.
 #[derive(Clone, Default)]
-pub(crate) struct RelatedTrash(Vec<(&'static str, Condition)>);
+pub(crate) struct RelatedTrash(Vec<Related>);
+
+#[derive(Clone)]
+struct Related {
+    relation: &'static str,
+    untrashed: Option<Condition>,
+    counted: Option<Condition>,
+}
 
 impl RelatedTrash {
     pub(crate) async fn read(model: &ModelFacts, viewer: &dyn Viewer) -> laravel::Result<Self> {
         let mut read = Vec::new();
-        let mut trash = Vec::new();
+        let mut conditions = Vec::new();
         for name in model.relation_columns.iter().map(|column| column.relation()) {
             if read.contains(&name) {
                 continue;
             }
             read.push(name);
-            if let Some(relation) = model.relation(name)
-                && let Some(untrashed) = viewer.untrashed(relation.related).await?
-            {
-                trash.push((name, untrashed));
+            if let Some(relation) = model.relation(name) {
+                conditions.push(Related {
+                    relation: name,
+                    untrashed: viewer.untrashed(relation.related).await?,
+                    counted: viewer.counted(relation.related, model.tenant_ownership).await?,
+                });
             }
         }
-        Ok(Self(trash))
+        Ok(Self(conditions))
     }
 
     pub(crate) fn of(&self, relation: &str) -> Option<Condition> {
-        self.0
-            .iter()
-            .find(|(name, _)| *name == relation)
-            .map(|(_, untrashed)| untrashed.clone())
+        self.find(relation)?.untrashed.clone()
+    }
+
+    pub(crate) fn counted(&self, relation: &str) -> Option<Condition> {
+        self.find(relation)?.counted.clone()
+    }
+
+    fn find(&self, relation: &str) -> Option<&Related> {
+        self.0.iter().find(|related| related.relation == relation)
     }
 }
 
@@ -347,7 +361,7 @@ impl<'m> Sort<'m> {
             && matches!(shown.value, RelationValue::Count)
             && let Some(relation) = self.model.relation(shown.relation())
         {
-            return relation.count(self.trash.of(relation.name()));
+            return relation.count(self.trash.counted(relation.name()));
         }
         if let Some(locale) = self.translation(name) {
             let text = json_text(self.driver, &self.model.qualified(name), locale);

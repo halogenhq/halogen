@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
@@ -28,7 +29,7 @@ import (
 // meetups online are kept from everyone, and a social has no programme of its own page.
 func programmes() *halogen.Panel[models.User] {
 	titles := func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) }
-	slots := panels.NewRelationManager(func(m *models.Meetup) *[]models.AgendaItem { return &m.AgendaItems }).Table(titles).
+	slots := panels.NewRelationManager(func(m *models.Meetup) *[]models.AgendaItem { return &m.AgendaItems }).Table(titles).RecordActions(action.NewDeleteAction()).
 		VisibleFunc(func(m *models.Meetup) bool { return m.Kind != models.MeetupKindSocial })
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutViewPage().WithoutTenantScope().
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).

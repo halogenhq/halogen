@@ -69,6 +69,9 @@ type NavigationItem struct {
 
 // Problem returns what keeps the item from showing, or nil.
 func (i *NavigationItem) Problem() error {
+	if err := i.Visible.Problem(strings.TrimSpace("the "+i.Label) + " navigation item's VisibleFor"); err != nil {
+		return err
+	}
 	if i.Target != nil {
 		if i.URL != "" || i.URLFunc != nil {
 			return errors.New("a resource's or a page's navigation item leads to its page: remove its URL and URLFunc")
@@ -163,6 +166,9 @@ type MenuItem struct {
 
 // Problem returns what keeps the item from showing, or nil.
 func (m *MenuItem) Problem() error {
+	if err := m.Visible.Problem(strings.TrimSpace("the "+m.Label) + " user menu item's VisibleFor"); err != nil {
+		return err
+	}
 	if m.Action != nil {
 		if m.URL != "" || m.URLFunc != nil {
 			return errors.New("a user menu item runs an action and leads to a URL: give it one of them")

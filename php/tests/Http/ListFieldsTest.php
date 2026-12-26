@@ -6,12 +6,14 @@ use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Operation;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
+use Halogen\Tests\Fixtures\Festival\Contract;
 use Halogen\Tests\Fixtures\Festival\Cue;
 use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
@@ -191,6 +193,35 @@ describe('a live field of an item', function () {
         $state['slots'] = [['title' => 'Doors', 'minutes' => 45]];
         postJson('/festival/festivals', $state)->assertRedirect();
         expect(Festival::query()->sole()->minutes)->toBeNull();
+    });
+
+    it('answers nothing of a field that the user may not see, in an item or beside it', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required()->afterStateUpdated(fn (FormState $state): FormState => $state
+                        ->set($festival->minutes, 90417355)->setHidden($festival->minutes, false)
+                        ->set($festival->contracts, [new Contract('Ada', 90417355)])),
+                    TextInput::make($festival->minutes)->integer()->readOnly()->visibleFor('negotiate'),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [
+                        TextInput::make($contract->party)->required(),
+                        TextInput::make($contract->fee)->integer()->visibleFor('negotiate'),
+                    ]),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->afterStateUpdated(fn (FormState $state): FormState => $state
+                            ->set($slot->minutes, 45)->set($slot->room, 'Vault')->setRequired($slot->room, true)),
+                        TextInput::make($slot->minutes)->integer(),
+                        TextInput::make($slot->room)->visibleFor('assignRoom'),
+                    ]),
+                ]);
+            }
+        });
+        $change = fn (string $field) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => ['title' => 'Midsummer', 'slots' => [['title' => 'Doors']]]])->assertOk();
+
+        $change('slots.0.title')->assertExactJson(['state' => ['slots.0.minutes' => 45]]);
+        expect((string) $change('title')->getContent())->not->toMatch('/90417355|minutes|fee/');
     });
 
     it('works in the modal of an action', function () {

@@ -30,6 +30,9 @@ type Adjustment struct {
 	// the record that the View page shows, which leaves it out with
 	// everything in it otherwise.
 	VisibleOn func(record any) bool
+	// ReadsRecord is whether VisibleOn holds a VisibleWhen or a HiddenWhen of
+	// the component, which only the View page's infolist asks.
+	ReadsRecord bool
 	// Props, when set, returns the props that the component takes for the
 	// request on ctx, or none.
 	Props func(ctx context.Context) (map[string]any, error)

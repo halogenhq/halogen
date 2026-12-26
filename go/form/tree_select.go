@@ -60,7 +60,7 @@ func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) 
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
 		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn}
-		if err := t.narrowed.CheckRelated("the "+column.Column+" tree select", "the relationship's", reflect.TypeFor[R]()); err != nil {
+		if err := t.narrowed.CheckRelated("the "+column.Column+" tree select's", "the relationship's", reflect.TypeFor[R]()); err != nil {
 			return selectSource{}, err
 		}
 		if t.narrowed.IsSet() {
@@ -118,7 +118,7 @@ func (t *TreeSelect) Scope[R any](scope func(query *model.Builder[R]) *model.Bui
 // QueryFunc narrows the records as Scope does, for the request on ctx and
 // its user, as [Select.QueryFunc] does.
 func (t *TreeSelect) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *TreeSelect {
-	t.narrowed.Query = queryOfChoices(narrow)
+	t.narrowed.Query = bind.QueryOf(narrow)
 
 	return t
 }

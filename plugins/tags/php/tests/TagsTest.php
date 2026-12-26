@@ -6,6 +6,8 @@ namespace Halogen\Tags\Tests;
 
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
+use Halogen\Authorization\PanelAbilities;
+use Halogen\Authorization\PanelAbility;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\AiScope;
 use Halogen\Schema\Status;
@@ -53,6 +55,17 @@ final class TagsTest extends TestCase
         $this->meetups()->update($meetup, ['title' => $meetup->title, 'topics' => []])->assertNotified(Status::Success);
         $this->assertSame(['admin'], $this->carried($meetup));
         $this->assertSame(2, Tag::query()->count());
+    }
+
+    public function test_a_role_takes_new_tags_away(): void
+    {
+        $this->actingAs(Member::named('Cleo'));
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['name' => 'Rust']]])->assertInvalid('topics.0');
+        $this->meetups()->store(['title' => 'Rust Hanoi', 'topics' => [['id' => $this->topic('Go')->id, 'name' => 'Go']]])->assertNotified(Status::Success);
+
+        $this->get('/admin/meetups')->assertOk();
+        $ofMeetups = array_filter(app(PanelAbilities::class)->all(), fn (PanelAbility $one): bool => $one->slug === 'meetups');
+        $this->assertContains('TagPolicy::create', array_map(fn (PanelAbility $one): string => $one->ability->name, $ofMeetups));
     }
 
     public function test_a_name_that_the_type_has_is_no_new_tag(): void

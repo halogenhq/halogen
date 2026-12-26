@@ -543,7 +543,7 @@ async fn record<U: PanelUser>(
         }
     };
     let key = key_text(&part.key);
-    match member_record_view(toolbox.panel, toolbox.user, &resource, &key).await {
+    match member_record_view(toolbox.panel, toolbox.user, &*resource, &key).await {
         Ok(view) => {
             let data = ScreenPartData::Record(schema::ScreenRecordData { record: Box::new(view) });
             Ok(Some(Resolved::Data {

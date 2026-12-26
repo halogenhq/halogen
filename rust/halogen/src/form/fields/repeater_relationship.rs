@@ -14,7 +14,7 @@ use crate::form::with_attribute;
 use crate::form::{FormComponent, FormComponentSpec, FormInput, FormSpec, FormValue, relation_name};
 use crate::i18n::Label;
 use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position, Searchable};
-use crate::resource::{BoxFuture, ErasedRecord, RecordOptions};
+use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, ResourceWrites};
 use crate::schema::names;
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
@@ -865,6 +865,17 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     pub(crate) async fn access(&self, record: &ErasedRecord<'_>, ability: RecordAbility) -> laravel::Result<Access> {
         let record = record.of_resource(self.resource.identity().slug());
         self.resource.authorization().access(self.user, &record, ability).await
+    }
+
+    /// Puts `record`, a related record, in the trash of its resource, whose hooks don't run, or gives
+    /// it back when the resource keeps none.
+    pub(crate) async fn trash(&self, record: ErasedRecord<'static>) -> laravel::Result<Option<ErasedRecord<'static>>> {
+        let writes = self.resource.writes().and_then(ResourceWrites::edit_form);
+        let Some(trash) = writes.and_then(|form| form.writes.trash.as_ref()) else {
+            return Ok(Some(record));
+        };
+        trash.put(record).await?;
+        Ok(None)
     }
 }
 

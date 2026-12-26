@@ -1,0 +1,51 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The magazines share the staff, and the list of one counts its own posts alone: the section editor and the admin write for both, and a sort by the count orders by what it shows.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/staff", "query": { "sort": "-posts_count" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 2, "posts_count": 3, "$etc": true },
+                            { "id": 1, "posts_count": 3, "$etc": true },
+                            { "id": 7, "posts_count": 0, "$etc": true },
+                            { "id": 6, "posts_count": 0, "$etc": true },
+                            { "id": 5, "posts_count": 0, "$etc": true },
+                            { "id": 4, "posts_count": 0, "$etc": true },
+                            { "id": 3, "posts_count": 0, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff", "query": { "sort": "-posts_count" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 4, "posts_count": 15, "$etc": true },
+                            { "id": 3, "posts_count": 15, "$etc": true },
+                            { "id": 2, "posts_count": 15, "$etc": true },
+                            { "id": 1, "posts_count": 15, "$etc": true },
+                            { "id": 7, "posts_count": 0, "$etc": true },
+                            { "id": 6, "posts_count": 0, "$etc": true },
+                            { "id": 5, "posts_count": 0, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

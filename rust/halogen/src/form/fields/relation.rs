@@ -121,6 +121,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
 
     /// Narrows the records for the panel's user, as [`scope`](Self::scope) does for everyone, as in
     /// `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
+    /// A guest is offered none, nor reads the label of the record that is chosen.
     /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where

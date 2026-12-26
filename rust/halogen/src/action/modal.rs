@@ -137,7 +137,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         if let Some(problem) = content.problems().first() {
             panic!("an action's modal content can't show: {problem}");
         }
-        if let Some(problem) = content.file_problems("an action's modal").first() {
+        if let Some(problem) = content.page_problems("an action's modal").first() {
             panic!("{problem}");
         }
         self.spec.record_modal.content = Some(content);

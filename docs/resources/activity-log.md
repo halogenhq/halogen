@@ -28,6 +28,8 @@ An entry says what happened, such as "Deleted" or "Restored". For an action of y
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
+An entry names the resource by its whole slug. A resource in a [cluster](../panels/navigation.md) has the cluster's slug first, as in `catalog/products`. A [nested resource](nested-resources.md) has its parent's, as in `orders/order-items`.
+
 Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records".
 
 If a write is inside a database transaction that is undone, it leaves no entry.
@@ -120,7 +122,7 @@ If a resource changes often and nobody needs its history, you may leave it out u
 
 ::include[../../php/examples/shop/docs/app/ActivityLog/CategoryResource.php#resources/activity-log/without]{meta='title="app/Admin/CategoryResource.php"'}
 
-A [page with a form](../panels/custom-pages.md) has the same option.
+A nested resource, a resource in a cluster and a [page with a form](../panels/custom-pages.md) have the same option. If the panel shows one model in two resources, each has its own log, so leave out each of them.
 
 ## Deciding who can read a record's history
 
@@ -201,7 +203,7 @@ The log saves a title that you compose yourself as you return it. Never put a se
 
 ### Recording work outside the panel
 
-The panel doesn't see what a queued job writes, so the job records its own entry. Call :rust[`ActivityEntry::record`]:go[`ActivityLog.Record`]:php[`ActivityLog::record`] with the panel, the record and the person who started the work:
+The panel doesn't see what a queued job writes, so the job records its own entry. Call :rust[`ActivityEntry::record`]:go[`ActivityLog.Record`]:php[`ActivityLog::record`] with the panel, the record and the person who started the work. Name the resource by its whole slug, such as `products` or `orders/order-items`:
 
 ::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 

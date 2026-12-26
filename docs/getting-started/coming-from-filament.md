@@ -86,7 +86,7 @@ The methods aren't static, and each receives the columns of your model. A list g
 
 ### The policy is part of the resource
 
-In Filament, a model without a policy is open to everyone who can use the panel, unless you turn on strict authorization. In Halogen, :rust[a resource always names its [policy](../users/policies.md). A generated policy allows everything until you change it.]:go[a resource always names its [policy](../users/policies.md). A generated policy allows everything until you change it.]:php[a resource always needs a [policy](../users/policies.md), and a method that the policy doesn't have refuses. If the model has no policy, the generator writes one that refuses everyone until you change it.]
+In Filament, a model without a policy is open to everyone who can use the panel, unless you turn on strict authorization. In Halogen, :rust[a resource always names its [policy](../users/policies.md).]:go[a resource always names its [policy](../users/policies.md).]:php[a resource always needs a [policy](../users/policies.md), and a method that the policy doesn't have refuses.] The generator writes one that refuses everyone, unless you choose otherwise.
 
 ## Finding what you know
 

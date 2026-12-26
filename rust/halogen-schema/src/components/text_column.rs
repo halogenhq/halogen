@@ -278,6 +278,10 @@ pub struct NumberFormat {
     /// Whether the number shows in its short form, as in "1.2K" or "₫12M".
     #[serde(default, skip_serializing_if = "is_false")]
     pub compact: bool,
+    /// Whether the value counts the minor unit of its currency, as an amount stored in cents, which
+    /// ISO 4217 gives each currency. It takes no `divide_by`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub minor_units: bool,
 }
 
 #[cfg(test)]
