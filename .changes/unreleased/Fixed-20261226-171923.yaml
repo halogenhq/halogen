@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, the panel sends no content security policy with the page that Laravel draws of an exception in debug, whose styles it blocked.'
+time: 2026-12-26T17:19:23.000000+07:00

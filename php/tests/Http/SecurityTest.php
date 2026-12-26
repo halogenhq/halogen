@@ -26,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -119,6 +120,21 @@ describe('the policy of the pages', function () {
         expect(get('/vault/login')->headers->get('Content-Security-Policy'))->toContain('report-uri https://reports.example.com/csp;');
         sendReport(violated())->assertMethodNotAllowed();
     });
+
+    it("leaves out Laravel's page of an exception in debug, whose styles have no nonce, and nothing else", function (bool $isDebug) {
+        config(['app.debug' => $isDebug]);
+        vault(fn (Panel $panel) => $panel);
+        get('/vault/login')->assertOk()->assertHeader('Content-Security-Policy');
+        actingAs(user('editor'));
+        get('/vault/missing')->assertNotFound()->assertHeader('Content-Security-Policy');
+        Gate::define('open-admin', fn () => throw new LogicException('The shelf fell.'));
+
+        $page = get('/vault')->assertServerError();
+
+        expect($page->headers->has('Content-Security-Policy'))->toBe(! $isDebug)
+            ->and(str_contains((string) $page->getContent(), 'The shelf fell.'))->toBe($isDebug);
+        $isDebug && expect($page->getContent())->toMatch('/<style(?![^>]*nonce)/');
+    })->with(['in debug' => true, 'in production' => false]);
 });
 
 describe('a report of what a browser refused', function () {
