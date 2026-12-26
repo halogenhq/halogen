@@ -12,6 +12,7 @@ export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
 export { runList, type ListOptions } from './list';
 export { runSelects, type SelectsOptions } from './selects';
+export { runShell, type ShellOptions } from './shell';
 export { runTable, type TableOptions } from './table';
 export { runUploads, type UploadsOptions } from './uploads';
 export type { CorpusCase, Message, Query, RoleQuery } from './case.gen';

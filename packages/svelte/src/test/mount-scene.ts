@@ -1,4 +1,4 @@
-import type { Scene } from '@halogenhq/conformance';
+import { isScene, type Scene } from '@halogenhq/conformance';
 import { scenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/svelte';
 import { cleanup } from '@testing-library/svelte';
@@ -32,12 +32,15 @@ beforeEach(() => {
 afterEach(() => void vi.restoreAllMocks());
 
 // The Svelte renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
-// pages draw it with (`preview/scene.svelte`), in the panel's app, on a page without a server.
+// pages draw it with (`preview/scene.svelte`), in the panel's app, on a page without a server. A
+// notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
     const View = await sceneView(scene);
     const { url, props } = scenePage(scene);
     Object.assign(page, { url, props });
-    render(PanelApp, { App: SceneView, props: { scene, View } }, container);
+    const drawn = { scene, View };
+    if (isScene(scene, 'notification')) render(SceneView, drawn, container);
+    else render(PanelApp, { App: SceneView, props: drawn }, container);
     await tick();
     return () => {
         toaster.dismiss();

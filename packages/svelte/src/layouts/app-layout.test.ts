@@ -3,7 +3,7 @@ import type { BreadcrumbItem, NavigationGroup, Panel } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/svelte';
 import { cleanup, screen, waitFor, within } from '@testing-library/svelte';
-import { checkPattern, setPlatform } from '@ui-sdk/core/testing';
+import { setPlatform } from '@ui-sdk/core/testing';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/layouts/app-layout.svelte';
@@ -139,37 +139,6 @@ describe('the page heading', () => {
 });
 
 describe('the sidebar', () => {
-    it('nests a child under its parent and marks it current', () => {
-        renderLayout('/admin/categories/1/edit');
-        const nav = screen.getByRole('navigation', { name: 'Navigation' });
-        const posts = within(nav).getByRole('link', { name: 'Posts' });
-        const categories = within(nav).getByRole('link', { name: 'Categories' });
-        expect(posts.closest('li')?.contains(categories)).toBe(true);
-        expect(categories.getAttribute('aria-current')).toBe('page');
-        expect(posts.hasAttribute('aria-current')).toBe(false);
-    });
-
-    it('marks the item of a visit from the click until it lands or fails', async () => {
-        renderLayout('/admin/posts');
-        const nav = screen.getByRole('navigation', { name: 'Navigation' });
-        const current = () => nav.querySelector('[aria-current="page"]')?.textContent;
-        const visit = { id: 'visit-1', url: new URL('/admin/categories', location.href), method: 'get' };
-        const detail = { visit: { ...visit, only: [], except: [], reset: [] } };
-        expect(current()).toContain('Posts');
-        act(() => void document.dispatchEvent(new CustomEvent('inertia:before', { detail })));
-        await waitFor(() => expect(current()).toContain('Categories'));
-        act(() => void document.dispatchEvent(new CustomEvent('inertia:finish', { detail })));
-        expect(current()).toContain('Posts');
-    });
-
-    it('is a landmark that holds the navigation and that its toggle controls', () => {
-        renderLayout('/admin/posts');
-        const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
-        expect(within(sidebar).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
-        expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
-    });
-
     it('heads the navigation with the tenant menu of a panel with tenants, after the brand', async () => {
         renderLayout(
             '/admin/forge/posts',
@@ -201,39 +170,6 @@ describe('the sidebar', () => {
             await vi.waitFor(() => expect(within(nav).getByRole('link', { name }).querySelector('svg')).not.toBeNull());
         }
         expect(within(nav).getByRole('link', { name: 'Categories' }).querySelector('svg')).toBeNull();
-    });
-
-    it('marks the Dashboard while its filters are in the address', () => {
-        renderLayout('/admin?range=30d');
-        const nav = screen.getByRole('navigation', { name: 'Navigation' });
-        expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
-    });
-
-    it('opens a collapsed group that holds the current page, until the user closes it there', () => {
-        renderLayout('/admin/comments', {
-            navigation: newsroom().map((group) => ({ ...group, collapsible: true, collapsed: true })),
-        });
-        const nav = screen.getByRole('navigation', { name: 'Navigation' });
-        const toggle = within(nav).getByRole('button', { name: 'Newsroom' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(
-            within(nav)
-                .getByRole('link', { name: /^Comments/ })
-                .getAttribute('aria-current'),
-        ).toBe('page');
-        fireEvent.click(toggle);
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        cleanup();
-
-        renderLayout('/admin/tags', {
-            navigation: newsroom().map((group) => ({ ...group, collapsible: true, collapsed: true })),
-        });
-        expect(
-            within(screen.getByRole('navigation', { name: 'Navigation' }))
-                .getByRole('button', { name: 'Newsroom' })
-                .getAttribute('aria-expanded'),
-            'a group without the current page keeps its state',
-        ).toBe('false');
     });
 
     it('heads a group with its label alone', () => {
@@ -298,50 +234,11 @@ describe('the sidebar', () => {
         expect(group).toContain('text-(--tone-text) color-danger');
     });
 
-    it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
-        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-        renderLayout('/admin/posts', {
-            navigation: [
-                {
-                    items: [
-                        { label: 'Activity', url: `${window.location.origin}/admin/activity`, activePattern: '' },
-                        { label: 'Analytics', url: 'https://analytics.example.com/forge', activePattern: '' },
-                    ],
-                },
-                ...newsroom(),
-            ],
-        });
-        const nav = screen.getByRole('navigation', { name: 'Navigation' });
-        fireEvent.click(within(nav).getByRole('link', { name: 'Activity' }));
-        expect(visit).toHaveBeenCalledWith(`${window.location.origin}/admin/activity`, expect.anything());
-        visit.mockClear();
-        const analytics = within(nav).getByRole('link', { name: 'Analytics' });
-        analytics.addEventListener('click', (event) => event.preventDefault());
-        fireEvent.click(analytics);
-        expect(visit).not.toHaveBeenCalled();
-    });
-
     it('shows an item with its active icon while it is current', async () => {
         const { container } = renderLayout('/admin/comments');
         await vi.waitFor(() =>
             expect(container.querySelector('a[aria-current="page"] svg.lucide-message-square-dot')).not.toBeNull(),
         );
-    });
-});
-
-describe('the top navigation', () => {
-    it('draws each group in the topbar as a disclosure of its items, and the breadcrumbs above the heading', async () => {
-        renderLayout('/admin/categories/1/edit', { topNavigation: true });
-        const group = await screen.findByRole('button', { name: 'Newsroom' });
-        expect(group.hasAttribute('data-current')).toBe(true);
-        const navigation = screen.getAllByRole('navigation', { name: 'Navigation' });
-        expect(navigation).toHaveLength(1);
-        fireEvent.click(group);
-        const categories = await within(navigation[0]).findByRole('link', { name: 'Categories' });
-        expect(categories.getAttribute('aria-current')).toBe('page');
-        const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-        expect(screen.getByRole('banner').contains(crumbs)).toBe(false);
-        await checkPattern(group.parentElement!, 'disclosure');
     });
 });
 
@@ -402,24 +299,7 @@ describe("the page's name in the top bar", () => {
 describe('the sidebar beside a docked side panel', () => {
     const state = () => screen.getByRole('complementary', { name: 'Sidebar' }).getAttribute('data-halogen-state');
     const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-    const toggle = () =>
-        fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' }));
     const panel = { assistant: { conversationsUrl: '/admin/assistant/conversations' } } as Partial<Panel>;
-
-    it('collapses to its rail on a narrow window, and comes back as the user left it', () => {
-        renderLayout('/admin/posts', panel, member);
-        press('Open the assistant');
-        expect(state()).toBe('collapsed');
-        press('Close');
-        expect(state()).toBe('expanded');
-        press('Open the assistant');
-        toggle();
-        expect(state(), 'the user opens it all the same').toBe('expanded');
-        toggle();
-        press('Close');
-        expect(state(), 'and what they chose stays').toBe('collapsed');
-        document.cookie = 'sidebar_state=; max-age=0; path=/';
-    });
 
     it('stays open on a window with room for both', () => {
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
@@ -430,12 +310,6 @@ describe('the sidebar beside a docked side panel', () => {
 });
 
 describe('a panel without navigation or without the topbar', () => {
-    it('draws no navigation, and the brand in the topbar', () => {
-        renderLayout('/admin/posts', { withoutNavigation: true });
-        expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull();
-        expect(screen.getByRole('banner').textContent).toContain('The Forge');
-    });
-
     it('puts the tenant menu in the topbar, after the brand', async () => {
         renderLayout(
             '/admin/anvil/posts',
@@ -449,40 +323,9 @@ describe('a panel without navigation or without the topbar', () => {
         expect(trigger.querySelector('[data-slot="avatar"]')).toBeNull();
         expect(trigger.className, "as high as its placeholder's h-10").toMatch(/(^|\s)h-10(\s|$)/);
     });
-
-    it('heads the content with the breadcrumbs after the sidebar toggle', () => {
-        renderLayout('/admin/categories/1/edit', { withoutTopbar: true });
-        expect(screen.queryByRole('banner')).toBeNull();
-        const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-        const heading = screen.getByRole('heading', { name: 'Categories' });
-        expect(crumbs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Toggle sidebar', expanded: true })).toBeTruthy();
-    });
-
-    it('heads the content with the breadcrumbs alone without either', () => {
-        renderLayout('/admin/categories/1/edit', { withoutNavigation: true, withoutTopbar: true });
-        expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
-    });
 });
 
 describe('the topbar (U9)', () => {
-    it("holds the toggle, the breadcrumbs, the search field and the user's avatar last, and the sidebar only the navigation", () => {
-        renderLayout('/admin/categories/1/edit', { userMenu: {} }, member);
-        const banner = screen.getByRole('banner');
-        const order = [
-            within(banner).getByRole('button', { name: 'Toggle sidebar' }),
-            within(banner).getByRole('navigation', { name: 'Breadcrumb' }),
-            within(banner).getByRole('button', { name: 'Search' }),
-            within(banner).getByRole('button', { name: /Linh Tran/ }),
-        ];
-        for (const [index, element] of order.slice(1).entries())
-            expect(order[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(order[3].closest('header > div')?.lastElementChild?.contains(order[3])).toBe(true);
-        expect(order[2].getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
-        expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
-    });
-
     it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {
         const divider = () => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="separator"]');
         const { unmount } = renderLayout('/admin/categories/1/edit');
@@ -494,28 +337,6 @@ describe('the topbar (U9)', () => {
         renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
         expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
         expect(divider()).toBeNull();
-    });
-
-    it("links a phone back up one level, to the record above a record's page, named by its title alone", () => {
-        renderLayout('/admin/posts/1/comments', { userMenu: {} }, member, {}, [
-            { title: 'Posts', href: '/admin/posts' },
-            { title: 'Rust 1.92 in practice', href: '/admin/posts/1' },
-            { title: 'Comments' },
-        ]);
-        const back = within(screen.getByRole('banner')).getByRole<HTMLAnchorElement>('link', {
-            name: 'Back to Rust 1.92 in practice',
-        });
-        expect(back.pathname).toBe('/admin/posts/1');
-        expect(back.textContent.trim()).toBe('Rust 1.92 in practice');
-        cleanup();
-
-        renderLayout('/admin/posts/1', { userMenu: {} }, member, {}, [
-            { title: 'Posts', href: '/admin/posts' },
-            { title: 'Rust 1.92 in practice' },
-            { title: 'View' },
-        ]);
-        const list = within(screen.getByRole('banner')).getByRole<HTMLAnchorElement>('link', { name: 'Back to Posts' });
-        expect(list.pathname).toBe('/admin/posts');
     });
 
     it('names the record of a page of its own above the heading on a phone, and not twice', () => {
@@ -553,23 +374,12 @@ describe('the topbar (U9)', () => {
         fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }));
         expect(await screen.findByRole('dialog')).toBeTruthy();
     });
-
-    it("puts the user menu at the sidebar's foot when the panel places it there", () => {
-        renderLayout('/admin/posts', { userMenu: { position: 'sidebar' } }, member);
-        const avatar = screen.getByRole('button', { name: /Linh Tran/ });
-        expect(screen.getByRole('banner').contains(avatar)).toBe(false);
-    });
 });
 
 describe("the environment's indicator", () => {
     const environment = { label: 'Staging', color: 'warning' } as const;
     const line = () => document.querySelector('[data-halogen-environment="line"]');
     const badge = () => screen.getByText('Environment: Staging').closest('[data-halogen-environment="badge"]');
-
-    it('draws nothing in a panel that marks none', () => {
-        renderLayout('/admin/posts');
-        expect(document.querySelector('[data-halogen-environment]')).toBeNull();
-    });
 
     it('heads the window with a line, and names the environment before the search field', () => {
         renderLayout('/admin/posts', { environment });
@@ -636,85 +446,6 @@ describe("the shell's first paint", () => {
         const layout = container.querySelector('[data-halogen-layout]');
         expect(layout?.getAttribute('data-halogen-density')).toBe('compact');
         expect(screen.getByRole('button', { name: 'Toggle sidebar', expanded: false })).toBeTruthy();
-    });
-});
-
-function windowWidth(px: number) {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
-}
-
-describe("the sidebar's breakpoint", () => {
-    it('opens over the page below lg unless the panel sets it, from the toggle that it then names', async () => {
-        windowWidth(900);
-        renderLayout('/admin/posts');
-        expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(toggle.hasAttribute('aria-controls')).toBe(false);
-        fireEvent.click(toggle);
-        const sheet = await screen.findByRole('dialog', { name: 'Sidebar' });
-        expect(within(sheet).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    });
-
-    it('opens and closes over the page from its shortcut, except where an editor takes the key', async () => {
-        windowWidth(900);
-        renderLayout('/admin/posts');
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
-        const content = screen.getByText('Content');
-        content.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
-        fireEvent.keyDown(content, { key: 'b', ctrlKey: true });
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        fireEvent.keyDown(content, { key: 'b', ctrlKey: true });
-        await screen.findByRole('dialog', { name: 'Sidebar' });
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        fireEvent.keyDown(document.body, { key: 'b', metaKey: true });
-        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
-        // The docked sidebar keeps its state for a wider window.
-        expect(document.cookie).not.toContain('sidebar_state');
-    });
-
-    it('docks from the breakpoint that the panel sets', () => {
-        windowWidth(900);
-        renderLayout('/admin/posts', { sidebar: { breakpoint: 'md' } });
-        expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeTruthy();
-        expect(screen.queryByRole('dialog')).toBeNull();
-    });
-
-    it('closes over the page as a visit to another page starts, so that the tap shows that page', async () => {
-        windowWidth(390);
-        renderLayout('/admin/posts');
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
-        fireEvent.click(toggle);
-        await screen.findByRole('dialog', { name: 'Sidebar' });
-        const visit = {
-            method: 'get',
-            url: new URL('/admin/screens', window.location.href),
-            only: [],
-            except: [],
-            reset: [],
-            async: false,
-            prefetch: false,
-            component: null,
-        };
-        act(
-            () =>
-                void document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit }, cancelable: true })),
-        );
-        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
-    });
-
-    it('keeps a sidebar that never collapses off the page on a phone, and opens and closes it from its toggle', async () => {
-        windowWidth(390);
-        renderLayout('/admin/posts', { sidebar: { collapsible: 'none' } });
-        expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
-        expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
-        fireEvent.click(toggle);
-        const sheet = await screen.findByRole('dialog', { name: 'Sidebar' });
-        expect(within(sheet).getByRole('link', { name: 'Posts' })).toBeTruthy();
-        fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
     });
 });
 

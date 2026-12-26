@@ -1,4 +1,4 @@
-import type { Scene } from '@halogenhq/conformance';
+import { isScene, type Scene } from '@halogenhq/conformance';
 import { scenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/vue3';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -36,11 +36,13 @@ afterEach(() => {
 });
 
 // The Vue renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
-// pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server.
+// pages draw it with (`preview/scene-view.vue`), beside the app's toasts, on a page without a server. A
+// notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
     const { url, props } = scenePage(scene);
     showPage(url, props);
-    await render(() => [h(SceneView, { scene }), h(Toasts)], container);
+    const hasToaster = isScene(scene, 'notification');
+    await render(() => [h(SceneView, { scene }), hasToaster ? null : h(Toasts)], container);
     return () => {
         toaster.dismiss();
         cleanup();

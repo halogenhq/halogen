@@ -1,4 +1,4 @@
-import type { Scene } from '@halogenhq/conformance';
+import { isScene, type Scene } from '@halogenhq/conformance';
 import { scenePage, type ScenePage } from '@halogenhq/conformance/scene';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
@@ -34,12 +34,15 @@ afterEach(() => {
 });
 
 // The React renderer's binding of `@halogenhq/conformance`: it mounts each scene with the components that the panel's
-// pages render it with (`preview/scene.tsx`), in the panel's app, on a page without a server.
+// pages render it with (`preview/scene.tsx`), in the panel's app, on a page without a server. A
+// notification's scene has its own toaster, which the app's would double.
 export async function mount(scene: Scene, container: HTMLElement) {
     Object.assign(page, scenePage(scene));
+    const view = <SceneView scene={scene} />;
+    const shown = isScene(scene, 'notification') ? view : appOptions.withApp(view);
     let unmount = () => {};
     await act(async () => {
-        ({ unmount } = render(appOptions.withApp(<SceneView scene={scene} />), { container }));
+        ({ unmount } = render(shown, { container }));
     });
     return () =>
         act(() => {
