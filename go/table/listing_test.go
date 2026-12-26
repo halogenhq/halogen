@@ -36,6 +36,8 @@ type newsroom struct {
 	StoriesExists *bool    `json:"stories_exists,omitzero" model:"exists=stories"`
 	StoriesSum    *int64   `json:"stories_sum_words,omitzero" model:"sum=stories.words"`
 	StoriesAvg    *float64 `json:"stories_avg_words,omitzero" model:"avg=stories.words"`
+	StoriesMax    *int     `json:"stories_max_words,omitzero" model:"max=stories.words"`
+	StoriesMin    *int     `json:"stories_min_words,omitzero" model:"min=stories.words"`
 }
 
 func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
@@ -46,6 +48,8 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 		table.NewExistsIconColumn(&n.Stories),
 		table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
 		table.NewAvgTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
+		table.NewMaxTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
+		table.NewMinTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
 		table.NewComputedTextColumn("shout", func(ctx context.Context, n *newsroom) any {
 			return strings.ToUpper(n.Name) + ctx.Value(mark{}).(string)
 		}).SortableBy(&n.Name),
@@ -62,7 +66,7 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 		}
 		names = append(names, name)
 	}
-	if want := []string{"name", "writer__name", "stories_exists", "stories_sum_words", "stories_avg_words", "shout"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"name", "writer__name", "stories_exists", "stories_sum_words", "stories_avg_words", "stories_max_words", "stories_min_words", "shout"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("the columns are %v, not %v", names, want)
 	}
 	if related := bound.Related["writer__name"]; related.Relation != "writer" || related.Column != "name" || related.ForeignKey != "writer_id" {
@@ -89,7 +93,7 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"name":"Desk","shout":"DESK!","stories_avg_words":null,"stories_exists":true,"stories_sum_words":0,"writer__name":null}`
+	want := `{"name":"Desk","shout":"DESK!","stories_avg_words":null,"stories_exists":true,"stories_max_words":null,"stories_min_words":null,"stories_sum_words":0,"writer__name":null}`
 	if string(got) != want {
 		t.Errorf("the row is\n%s\nnot\n%s", got, want)
 	}
@@ -101,6 +105,7 @@ func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
 	for name, build := range map[string]*table.Table{
 		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
+		"a sorted maximum":        table.New(table.NewMaxTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
 		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
 		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Stories, func(*story) *string { return new(string) })),
 		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(context.Context, *newsroom) any { return "" }).Sortable()),
