@@ -9,10 +9,10 @@ use laravel::http::Request;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::items;
 use super::runs::REORDER;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
+use super::{items, names};
 use crate::events::FieldChange;
 use crate::form::OPTIONS_LIMIT;
 use crate::i18n::upper_first;
@@ -245,7 +245,7 @@ pub(crate) async fn table<U: PanelUser>(
                         .iter()
                         .map(|resource| {
                             let schema = resource.schema().declared();
-                            (resource.identity().slug().to_owned(), schema.navigation_label)
+                            (names::name_of(panel, &***resource), schema.navigation_label)
                         })
                         .chain(pages.iter().map(|page| (page.slug().to_owned(), page.title()))),
                 )
@@ -333,8 +333,8 @@ impl<U: PanelUser> ActivityUrl<U> {
         self
     }
 
-    pub(crate) fn record(mut self, slug: &str, key: &str) -> Self {
-        self.record = Some((slug.to_owned(), key.to_owned()));
+    pub(crate) fn record(mut self, resource: &str, key: &str) -> Self {
+        self.record = Some((resource.to_owned(), key.to_owned()));
         self
     }
 
@@ -344,8 +344,8 @@ impl<U: PanelUser> ActivityUrl<U> {
             let key = super::key_text(&serde_json::to_value(actor)?);
             pairs.push(format!("filter[user_id][]={}", key_segment(&key)));
         }
-        if let Some((slug, key)) = &self.record {
-            pairs.push(format!("filter[resource][]={}", key_segment(slug)));
+        if let Some((resource, key)) = &self.record {
+            pairs.push(format!("filter[resource][]={}", key_segment(resource)));
             pairs.push(format!("filter[record_key]={}", key_segment(key)));
         }
         Ok(pairs.join("&"))
@@ -402,7 +402,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             panel: self.panel.rows_place().key().to_owned(),
             resources: resources
                 .iter()
-                .map(|resource| resource.identity().slug().to_owned())
+                .map(|resource| names::name_of(&self.panel, &***resource))
                 .chain(pages.iter().map(|page| page.slug().to_owned()))
                 .collect(),
             without_record: true,
@@ -437,7 +437,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             let chunk = self.store.list(&query).await?;
             let is_last = (chunk.len() as u64) < CHUNK;
             query.before = chunk.last().map(|entry| entry.id.clone());
-            let reach = reach(&resources, user, &chunk).await?;
+            let reach = reach(&self.panel, &resources, user, &chunk).await?;
             for (mut entry, reach) in chunk.into_iter().zip(reach) {
                 let is_shown = match &entry.actor {
                     // A login belongs to no tenant, but its user may access some.
@@ -452,7 +452,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 let place = entry.resource.clone().filter(|_| !timeline::is_security(&entry));
                 let resource = resources
                     .iter()
-                    .find(|resource| Some(resource.identity().slug()) == place.as_deref());
+                    .find(|resource| Some(names::name_of(&self.panel, &****resource)) == place);
                 let page = pages.iter().find(|page| Some(page.slug()) == place.as_deref());
                 if place.is_some() && resource.is_none() && page.is_none() {
                     continue;
@@ -579,6 +579,7 @@ fn keep_events(query: &mut ActivityQuery, events: &[String]) {
 }
 
 async fn reach<U: PanelUser>(
+    panel: &AnyPanel<U>,
     resources: &[&Arc<dyn Resource<U>>],
     user: &U,
     chunk: &[StoredActivity<U>],
@@ -594,14 +595,15 @@ async fn reach<U: PanelUser>(
     }
     let mut reached: BTreeMap<(&str, String), ActivityReach> = BTreeMap::new();
     for (slug, keys) in keys {
-        let Some(log) = resources
+        let Some((resource, log)) = resources
             .iter()
-            .find(|resource| resource.identity().slug() == slug)
-            .and_then(|resource| resource.activity_log())
+            .find(|resource| names::name_of(panel, &****resource) == slug)
+            .and_then(|resource| Some((resource, resource.activity_log()?)))
         else {
             continue;
         };
-        for (key, reach) in keys.iter().zip(log.activity_reach(user, &keys).await?) {
+        let parent = panel.parent_of(&***resource).map(|parent| &**parent);
+        for (key, reach) in keys.iter().zip(log.activity_reach(user, &keys, parent).await?) {
             reached.insert((slug, key.clone()), reach);
         }
     }

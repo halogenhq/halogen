@@ -167,7 +167,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		return nil, err
 	}
 
-	return record, dispatchWrite(withWritten(ctx, record), RecordCreated{
+	return record, dispatchWrite(withWritten(r.logged(ctx), record), RecordCreated{
 		Panel:    panelOf(ctx),
 		Resource: r.labels.Slug,
 		Key:      key,
@@ -381,7 +381,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		return err
 	}
 
-	return dispatchWrite(withWritten(ctx, record), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(withWritten(r.logged(ctx), record), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // The save of the action that writes, if it has its own, comes before the resource's.
@@ -493,11 +493,11 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 			return err
 		}
 	}
-	if err := files.deleteAfterCommit(ctx, deleted); err != nil {
+	if err := files.deleteAfterCommit(r.logged(ctx), deleted); err != nil {
 		return err
 	}
 
-	return dispatchWrite(ctx, deleted)
+	return dispatchWrite(r.logged(ctx), deleted)
 }
 
 // inUse is a 409 that says so for the error of a delete that a foreign key refused, and err as it is otherwise.

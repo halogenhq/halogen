@@ -134,8 +134,21 @@ func merged(patch, over schema.FormStatePatch) schema.FormStatePatch {
 // Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
 func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
 	maps.DeleteFunc(patch.State, func(path string, _ jsontext.Value) bool { return !r.isSettable(path) })
-	r.access.HideItems(patch.State)
+	for path, value := range patch.State {
+		// An item's own list is set whole as the form's are.
+		of, name := r.holding(path)
+		set := map[string]jsontext.Value{name: value}
+		of.access.Hide(set)
+		patch.State[path] = set[name]
+	}
 	maps.DeleteFunc(patch.Fields, func(path string, _ schema.FieldPatch) bool { return !r.isShown(path) })
+	// An empty map would tell that the hook changed what the user may not see.
+	if len(patch.State) == 0 {
+		patch.State = nil
+	}
+	if len(patch.Fields) == 0 {
+		patch.Fields = nil
+	}
 	patch.IconNodes = icons.Of(patch.Fields)
 
 	return patch
@@ -233,6 +246,15 @@ func (r reach) items(path string) (list string, items reach, name string, nested
 	_, name, _ = strings.Cut(rest, ".")
 
 	return list, reach{inputs: r.inputs[at].Items.Kinds[0].Inputs, access: r.access.Items(list, ""), operation: r.operation}, name, true
+}
+
+// The reach of the innermost items that hold the field at path, or the form's own, with the field's name there.
+func (r reach) holding(path string) (reach, string) {
+	if _, items, name, nested := r.items(path); nested {
+		return items.holding(name)
+	}
+
+	return r, path
 }
 
 func (r reach) isShown(path string) bool {

@@ -22,7 +22,7 @@ If `make:halogen-resource` finds a text column that names the records, the resou
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/CustomerResource.php#resources/global-search/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the page that the record's row in the list opens: the Edit page, or the View page if the user may only view the record.
+Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the page that the record's row in the list opens: the Edit page, or the View page if the user may only view the record. If a resource has neither page, its records are results once you give them [a link of your own](#changing-the-title-and-link).
 
 Users only find records they could reach from the list. They need permission to list the resource, and to view or update the record. The [resource's scope](../users/authorization.md) applies too.
 
@@ -81,6 +81,8 @@ You may build the title yourself using :rust[`global_search_result_title`]:go[`G
 ::include[../../go/examples/shop/docs/resources/global-search/titles/orders.go#resources/global-search/5]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Titles/OrderResource.php#resources/global-search/5]{meta='title="app/Admin/OrderResource.php"'}
+
+If you return no link for a record, its result opens the record's own page. A record without a page is then left out.
 
 A link must use `http`, `https`, `mailto` or `tel`, or be a path in your application. Any other kind could run code in the browser, so Halogen drops the result.
 

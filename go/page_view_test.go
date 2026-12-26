@@ -147,6 +147,34 @@ func TestAViewPageLeavesOutTheLayoutsAndTheMissingImagesOfItsRecord(t *testing.T
 		AssertPropMissing("resource.infolist.components.1")
 }
 
+func TestAViewPageShowsACalloutWhileItsConditionHoldsOnTheRecord(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png"}}},
+		versions:  map[string]string{},
+	}
+	resource := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions().ViewHeaderActions().
+		Infolist(func(c *clipping) *infolist.Infolist {
+			return infolist.New(
+				infolist.NewTextEntry(&c.Name),
+				form.NewCallout("Without a caption").HiddenWhen(form.Field(&c.Note).Filled()),
+				form.NewSection("Caption").VisibleWhen(form.Field(&c.Note).Filled()).Schema(infolist.NewTextEntry(&c.Note)),
+			)
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Resources(resource)
+	editor := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings/hanoi.png").AssertOK().
+		AssertProp("record.note", "Old Quarter").
+		AssertProp("resource.infolist.components.1.heading", "Caption").
+		AssertPropMissing("resource.infolist.components.1.visibleWhen").
+		AssertPropMissing("resource.infolist.components.2")
+	editor.Get("/admin/clippings/hue.png").AssertOK().
+		AssertPropMissing("record.note").
+		AssertProp("resource.infolist.components.1.heading", "Without a caption").
+		AssertPropMissing("resource.infolist.components.2")
+}
+
 func TestAnHTMLEntryShowsItsImagesByTheURLsOfTheirDisk(t *testing.T) {
 	note := `<p>Old Quarter</p><img data-id="notes/map.png" alt="Map"><script>alert(1)</script>`
 	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: note}}}}

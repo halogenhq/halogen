@@ -329,7 +329,7 @@ func (i *Item) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) *
 }
 
 func (i *Item) bindWidget(target bind.WidgetTarget) (bind.Widget, error) {
-	problems := slices.Clone(i.problems)
+	problems := append(slices.Clone(i.problems), i.bound.Visible.Problem("the "+i.bound.Name+" widget's VisibleFor"))
 	if target.User != nil && target.User != i.user {
 		problems = append(problems, fmt.Errorf("the %s widget is for %s users, but its page is for %s users", i.bound.Name, i.user.Name(), target.User.Name()))
 	}

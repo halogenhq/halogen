@@ -37,8 +37,8 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 
 // layoutAccess narrows access by what the user may do with the related record that input, a layout, edits: of record,
 // or of one that a create makes without it. A layout whose save the related resource's policy would refuse is
-// read-only, or hidden from a user who may not view its record or has none to view. It fails with the policy's denial
-// of a related record that a new one can't do without.
+// read-only, or hidden from a user who may not view its record or has none to view. One whose record is in the trash is
+// hidden too. It fails with the policy's denial of a related record that a new one can't do without.
 func (r *resource) layoutAccess(ctx context.Context, input bind.Input, access bind.Access, record any) (bind.Access, error) {
 	column := input.Field.Column
 	if access.IsHidden(column) {
@@ -53,6 +53,15 @@ func (r *resource) layoutAccess(ctx context.Context, input bind.Input, access bi
 		held = related.heldChildren(input.Children, record)
 	}
 	if len(held) == 0 {
+		if record != nil {
+			inTrash, err := related.hasChildInTrash(ctx, input.Children, record)
+			if err != nil {
+				return bind.Access{}, err
+			}
+			if inTrash {
+				return access.Without(column), nil
+			}
+		}
 		denial := related.authorizeChildCreate(ctx)
 		creates, err := isAllowed(denial)
 		if err != nil {

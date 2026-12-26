@@ -7,6 +7,7 @@ import {
     type FileUrls,
     type Form,
     type OptionLabels,
+    type RecordView,
     type RelationManagerTable as Table,
     type Resource,
     type ResourceRecord,
@@ -44,6 +45,8 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // The related record as its View page shows it, in place of the manager's form.
+    view?: RecordView;
     // Of the record's files.
     fileUrls?: FileUrls;
     downloadUrls?: FileUrls;
@@ -95,14 +98,13 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
         reading.current = controller;
         setOpened(opening);
         try {
-            const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(
-                relatedUrl(related),
-                {
-                    params: viewing ? { operation: 'view' } : {},
-                    signal: controller.signal,
-                },
-            );
-            setOpened({ ...opening, ...form, status: undefined });
+            const answer = await getJson<
+                RecordView | Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger' | 'view'>
+            >(relatedUrl(related), {
+                params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
+            });
+            setOpened({ ...opening, ...('resource' in answer ? { view: answer } : answer), status: undefined });
         } catch {
             if (controller.signal.aborted) return;
             setOpened({ ...opening, status: 'failed' });
@@ -214,6 +216,7 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                     action={opened.action}
                     readOnly={opened.readOnly}
                     lockedForm={opened.lockedForm}
+                    view={opened.view}
                     fileUrls={opened.fileUrls}
                     downloadUrls={opened.downloadUrls}
                     fileDetails={opened.fileDetails}

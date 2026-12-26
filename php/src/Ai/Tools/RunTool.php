@@ -10,6 +10,7 @@ use Halogen\Ai\AiAccess;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\RecordQuery;
+use Halogen\Http\RelatedCells;
 use Halogen\Records\Exposed;
 use Halogen\Records\InsufficientScope;
 use Halogen\Records\NothingToRunOn;
@@ -21,10 +22,14 @@ use Halogen\Records\Selection;
 use Halogen\Records\ShownRun;
 use Halogen\Records\StaleVersion;
 use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Resource;
 use Halogen\Schema\ActionRunResult;
 use Halogen\Schema\AiScope;
 use Halogen\Schema\Outcome;
 use Halogen\Schema\RecordOutcome;
+use Halogen\Support\Offered;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +47,7 @@ final readonly class RunTool
         private ProgramRecords $records,
         private ActionSchema $schema,
         private PanelPages $pages,
+        private RelatedCells $urls,
         private Questions $questions,
         private WriteCards $cards,
     ) {}
@@ -80,7 +86,7 @@ final readonly class RunTool
             // A wider token changes nothing for a call that wouldn't run.
             throw $this->mayRun($asked, $slug, $name) ? $lacking : ToolError::unknownResource($slug);
         }
-        $action = $this->actions->opened($at)[$name] ?? throw new ToolError('not_found', "No action `{$name}` of `{$slug}` is open to you: describe-resources lists those that are.");
+        $action = $this->actions->opened($at)[$name] ?? throw new ToolError('not_found', "No action `{$name}` of `{$slug}` is open to you.".Offered::names('actions', array_keys($this->reach->actions($at))));
         $isApproved = ! $approval->isMissing($this->reach->confirms($at->resource, $action));
         $shown = $approval->ofEveryWrite ? new ShownRun : null;
         $input = fn (): array => $this->input($at, $action, $asked->map('input'));
@@ -98,7 +104,7 @@ final readonly class RunTool
         $record = $action->kind === ActionKind::Record ? $this->records->find($at, $ready->keys[0]) : null;
         $title = $record === null ? null : $this->records->title($at, $record);
         if ($isApproved) {
-            return $this->reply($slug, $ready, $this->schema->one($at->resource, $action)->label, $title, $shown);
+            return $this->reply($at, $ready, $this->schema->one($at->resource, $action)->label, $title, $shown);
         }
         $ready->check();
         $label = $this->schema->one($at->resource, $action)->label;
@@ -127,11 +133,11 @@ final readonly class RunTool
 
     private function ofPanel(Arguments $asked, Approval $approval): ToolReply
     {
-        if (array_intersect(['parent', 'keys', 'selection', 'version', 'versions'], $asked->names()) !== []) {
-            throw ToolError::invalidArguments('An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or versions.');
-        }
         $name = $asked->required('action');
-        [$page, $action] = $this->reach->openedOfPanel()[$name] ?? throw new ToolError('not_found', "No action `{$name}` of the admin panel is open to you: describe-resources lists those that are.");
+        [$page, $action] = $this->reach->openedOfPanel()[$name] ?? throw $this->unknownOfPanel($name);
+        if (array_intersect(['parent', 'keys', 'selection', 'version', 'versions'], $asked->names()) !== []) {
+            throw ToolError::invalidArguments("`{$name}` is an action of the admin panel, which runs on no record: send it without `parent`, `keys`, `selection` or versions.");
+        }
         if (! $this->reach->program->grant->covers(AiScope::Actions, null)) {
             throw new InsufficientScope(AiScope::Actions->value);
         }
@@ -145,6 +151,16 @@ final readonly class RunTool
         $writes = $approval->ofEveryWrite ? $this->cards->ofPanel($page, $action, $label, $asked->map('input')) : null;
 
         return ToolReply::asks(new Proposal($this->questions->run($label), $this->pages->ofPage($page, $name), [], writes: $writes));
+    }
+
+    /** A call that leaves the resource out hears which has the action. */
+    private function unknownOfPanel(string $name): ToolError
+    {
+        $slugs = array_keys(array_filter($this->reach->resources(), fn (Exposed $at): bool => isset($this->reach->actions($at)[$name])));
+
+        return $slugs === []
+            ? new ToolError('not_found', "No action `{$name}` of the admin panel is open to you.".Offered::names('actions', array_keys($this->reach->panelActions())))
+            : ToolError::invalidArguments("`{$name}` is an action of `".implode('`, `', $slugs).'`: name the resource in `resource`.');
     }
 
     private function ofRelation(Arguments $asked, Approval $approval): ToolReply
@@ -161,12 +177,12 @@ final readonly class RunTool
         }
         $at = $this->reach->target($asked, ProgramOperation::Relate);
         [$slug, $relation, $name] = [$at->resource->slug(), $asked->required('relationship'), $asked->required('action')];
-        $unknown = new ToolError('not_found', "The relation `{$relation}` of `{$slug}` doesn't run `{$name}`: describe-resources lists the actions that it does.");
         if (! in_array($relation, $this->relations->opened($at), true)) {
-            throw $unknown;
+            throw new ToolError('not_found', "No relationship `{$relation}` of `{$slug}` is open to you.".Offered::names('relationships', array_map(fn (RegisteredManager $manager): string => $manager->name, $this->reach->relations($at))));
         }
         $managed = $this->relations->bound($at, $asked->required('record'), $relation);
-        $action = $this->relations->actions($managed)[$name] ?? throw $unknown;
+        $open = $this->relations->actions($managed);
+        $action = $open[$name] ?? throw new ToolError('not_found', "The relationship `{$relation}` of `{$slug}` doesn't run `{$name}`.".Offered::names('actions', array_keys($open)));
         $links = ProgramRelations::links($action);
         if ($approval->isMissing(! $links)) {
             $question = $links ? $this->links($managed, $action, $keys, $asked->map('input')) : $this->unlinks($at, $managed, $action, $keys);
@@ -176,10 +192,10 @@ final readonly class RunTool
         if ($links) {
             $this->relations->link($managed, $keys, $asked->map('input'));
 
-            return $this->ran($slug, $name, new ActionRunResult(null, array_map(fn (string $key): RecordOutcome => new RecordOutcome($key, Outcome::Succeeded), $keys)), $this->schema->one($managed, $action)->label);
+            return $this->ran($slug, $managed->related, $name, new ActionRunResult(null, array_map(fn (string $key): RecordOutcome => new RecordOutcome($key, Outcome::Succeeded), $keys)), $this->schema->one($managed, $action)->label);
         }
 
-        return $this->ran($slug, $name, new ActionRunResult(null, $this->relations->unlink($managed, $keys)), $this->schema->one($managed, $action)->label);
+        return $this->ran($slug, $managed->related, $name, new ActionRunResult(null, $this->relations->unlink($managed, $keys)), $this->schema->one($managed, $action)->label);
     }
 
     /**
@@ -246,26 +262,30 @@ final readonly class RunTool
         }
         $version = $asked->map('versions')[$key] ?? null;
 
-        return is_int($version) || is_string($version) ? (string) $version : throw ToolError::invalidArguments("This action requires the `versions` of its records, as get-record gave them, and has none for {$key}.");
+        return is_int($version) || is_string($version) ? (string) $version : throw ToolError::invalidArguments("This action requires the `versions` of its records, as list-records and get-record give them, and has none for {$key}.");
     }
 
-    private function reply(?string $slug, ReadyRun $ready, string $label, ?string $title = null, ?ShownRun $shown = null): ToolReply
+    private function reply(?Exposed $at, ReadyRun $ready, string $label, ?string $title = null, ?ShownRun $shown = null): ToolReply
     {
+        $slug = $at?->resource->slug();
         $name = $ready->action->name;
         $ran = $ready->run();
         if (is_string($ran)) {
             return ToolReply::of("the queued run of `{$name}`", ['resource' => $slug, 'action' => $name, 'queued' => true, 'run' => $ran, 'label' => $label, 'records' => count($ready->keys)], $ran, $label);
         }
 
-        return $this->ran($slug, $name, $title === null ? $ran : new ActionRunResult($ran->data, array_map(fn (RecordOutcome $one): RecordOutcome => new RecordOutcome($one->key, $one->outcome, $one->reason, $title), $ran->records)), $label, $shown);
+        return $this->ran($slug, $at?->resource, $name, $title === null ? $ran : new ActionRunResult($ran->data, array_map(fn (RecordOutcome $one): RecordOutcome => new RecordOutcome($one->key, $one->outcome, $one->reason, $title), $ran->records)), $label, $shown);
     }
 
-    private function ran(?string $slug, string $name, ActionRunResult $ran, string $label, ?ShownRun $shown = null): ToolReply
+    /** @param \Halogen\Resource<Model>|null $of The resource of the records that it ran on. */
+    private function ran(?string $slug, ?Resource $of, string $name, ActionRunResult $ran, string $label, ?ShownRun $shown = null): ToolReply
     {
+        $urls = $of === null ? [] : $this->urls->pages($of, array_map(fn (RecordOutcome $one): string => $one->key, $ran->records));
+
         return ToolReply::of("what the action `{$name}` did", [
             'resource' => $slug,
             'action' => $name,
-            'outcomes' => array_map(ShownComponents::cut(...), $ran->records),
+            'outcomes' => array_map(fn (RecordOutcome $one): array => [...(array) ShownComponents::cut($one), 'url' => $urls[$one->key] ?? null], $ran->records),
             'data' => ShownComponents::cut($ran->data),
         ], label: $label, shown: $shown);
     }

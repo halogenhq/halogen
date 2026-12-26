@@ -24,6 +24,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `names.json` | Wire names |
 | `ability-names.json` | The names of the abilities that a panel checks |
 | `stored-names.json` | The names and keys that a backend stores in the framework's string columns |
+| `login-keys.json` | The spellings of a login that a throttle counts as one |
 | `averages.json` | A decimal column's average |
 | `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |

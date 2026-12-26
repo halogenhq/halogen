@@ -28,6 +28,14 @@ describe('the drawings of a response', () => {
         }
     });
 
+    it("leave out the record's own columns, whatever their names", () => {
+        keepPageIconNodes({
+            record: { id: 1, iconNodes: { ship: drawing('ship') }, content: { iconNodes: { sun: drawing('sun') } } },
+        });
+        expect(iconNode('ship')).toBeUndefined();
+        expect(iconNode('sun')).toBeUndefined();
+    });
+
     it('stay for the next pages, whose kept props the server leaves out', () => {
         keepPageIconNodes({ panel: { navigation: [{ items: [], iconNodes: { folder: drawing('folder') } }] } });
         keepPageIconNodes({ panel: {}, iconNodes: {} });

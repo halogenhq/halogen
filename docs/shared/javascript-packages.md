@@ -177,7 +177,8 @@ formatNumber('1250.5', { locale: panel.formattingLocale, currency: 'EUR' }) // â
 | `locale` | The language to write it in. This one is required. |
 | `currency` | Shows an amount of money, such as `EUR`. |
 | `decimalPlaces` | Always shows this many decimals. |
-| `divideBy` | Divides the number first, for example by 100 when you store cents. |
+| `divideBy` | Divides the number first, for example by 1000 to show grams in kilograms. |
+| `minorUnits` | Reads an amount stored in cents, or in the smallest unit of its currency. |
 | `compact` | Shortens it, as in 1.2K. |
 
 If the value isn't a number, it returns `null`. Pass a large or exact decimal as text, because a JavaScript number may already have lost digits. The result is still rounded to the decimals that it shows. `divideBy` is exact for 10, 100 and other powers of ten.

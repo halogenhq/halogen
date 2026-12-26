@@ -445,12 +445,30 @@ impl<'a> Reach<'a> {
         patch
             .state
             .retain(|path, _| self.holds(path, |reach, name| reach.is_settable(name)));
+        for (path, value) in &mut patch.state {
+            self.access.leave_out_of_change(path, value);
+        }
         patch
             .fields
             .retain(|path, _| self.holds(path, |reach, name| reach.is_shown(name)));
         let options = patch.fields.values().filter_map(|field| field.options.as_ref());
         patch.icon_nodes = icon_nodes::of_icons(options.flatten().filter_map(|option| option.icon));
         patch
+    }
+}
+
+impl FieldAccess {
+    // An item's own list is set whole as the form's are.
+    fn leave_out_of_change(&self, path: &str, value: &mut Value) {
+        if let Some((list, item)) = path.split_once('.') {
+            if let Some((_, name)) = item.split_once('.') {
+                self.items(list).leave_out_of_change(name, value);
+            }
+            return;
+        }
+        let mut change = Map::from_iter([(path.to_owned(), value.take())]);
+        self.unseen().leave_out_of(&mut change);
+        *value = change.remove(path).unwrap_or_default();
     }
 }
 
@@ -861,6 +879,37 @@ mod tests {
                 "fields": { "speakers.1.bio": { "hidden": true } },
             }),
             "the patch is keyed by the item's path"
+        );
+    }
+
+    async fn announce(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        let ada = Speaker {
+            name: "Ada".to_owned(),
+            role: Some("host".to_owned()),
+            bio: Some("Unpublished".to_owned()),
+        };
+        state.set(Speakers, vec![ada]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_hook_answers_no_field_of_an_item_that_the_user_may_not_see() {
+        let access = FieldAccess::hiding_item_fields(&["speakers"], &["bio"]);
+        let of_item = update(&agenda(), &access, "speakers.1.name", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_item).unwrap(),
+            json!({ "state": { "speakers.1.role": "Grace speaks" } })
+        );
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).after_state_updated(announce),
+            Repeater::new(Speakers)
+                .schema(|item| item.components((TextInput::new(Speaker::NAME), TextInput::new(Speaker::BIO)))),
+        ));
+        let of_list = update(&form, &access, "title", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_list).unwrap(),
+            json!({ "state": { "speakers": [{ "name": "Ada", "role": "host" }] } }),
+            "a list that the hook sets whole leaves it out too"
         );
     }
 

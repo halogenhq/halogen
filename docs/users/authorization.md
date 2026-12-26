@@ -316,6 +316,14 @@ Take a `?User` in `viewAny` and `view`. A method that takes a `User` refuses a g
 
 A guest may only open the list and the View page. If the resource has no infolist, the View page shows its form, so check every field in it. Guests don't get actions, saved views, widgets, or filters on a relationship. The dashboard and every change still need a login.
 
+:::rust
+A `query_with` on a tab, a filter or a select needs a user, so it leaves a guest no records. A select then shows a guest no label for the chosen record. Use `scope` for what everyone may see.
+:::
+
+:::go
+Except on a resource, a `QueryFunc` needs a user, so on a tab, a filter or a select it leaves a guest no records. A select then shows a guest no label for the chosen record. Use `Scope` for what everyone may see.
+:::
+
 A panel with [tenants](tenancy.md) can't have guests, as a guest belongs to no tenant.
 
 Test what a guest may open, and that the other pages stay closed:

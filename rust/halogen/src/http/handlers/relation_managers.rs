@@ -31,7 +31,7 @@ use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{list_query, offer_related, summarizes};
 use crate::resource::{
     IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind, default_labels,
-    key_segment, option_labels,
+    key_segment, option_labels, record_view,
 };
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
@@ -64,13 +64,13 @@ pub(super) async fn manager_props<U: PanelUser>(
         .filter(|registered| !registered.is_page() && registered.is_shown_on(page))
     {
         let manager = registered.manager();
-        let Some(related) = panel.resource_of(manager.related_model()) else {
+        let Some(related) = panel.managed_resource_of(manager.related_model()) else {
             continue;
         };
-        if !related.authorization().can_view_any(Some(user)).await? {
+        if !related.resource.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() && !manager.bind(owner.record(), &**related)?.is_visible() {
+        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible() {
             continue;
         }
         combined |= registered.is_combined_with_form_tabs();
@@ -349,6 +349,10 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         Operation::View => manager.reads().view_record(Some(&user), &related_key, &[]).await?,
         _ => manager.reads().edit_record(&user, &related_key).await?,
     };
+    if let Some(related) = viewing_resource(&panel, &*manager).filter(|_| viewing) {
+        let view = record_view(&panel, Some(&user), related, &related_key).await?;
+        return Ok(Json(serde_json::to_value(view)?));
+    }
     let record = seen.take_values();
     let option_labels = option_labels(&panel, Some(&user), &*manager, &record, page).await?;
     let fields = manager.schema().form_fields();
@@ -368,6 +372,18 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         modal["lockedForm"] = serde_json::to_value(form)?;
     }
     Ok(Json(modal))
+}
+
+// The resource whose View page the manager's View shows: one with an infolist, or any for a manager without a form. The
+// fields of a join row are in the manager's form alone.
+fn viewing_resource<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    manager: &'a dyn BoundRelation<U>,
+) -> Option<&'a dyn Resource<U>> {
+    let related = addressed(panel, manager)?;
+    let fields = manager.schema().form_fields();
+    let has_infolist = related.schema().infolist().is_some() && !fields.iter().any(|field| field.is_join_row());
+    (has_infolist || fields.is_empty()).then_some(related)
 }
 
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
@@ -449,7 +465,7 @@ pub(crate) mod actions {
             }
             ran => ran,
         };
-        let undoes = undoing(&panel, &*manager);
+        let undoes = addressed(&panel, &*manager);
         if action == BuiltinActionName::Delete.as_str() {
             let restore = match (ran.is_ok(), undoes) {
                 (true, Some(related)) => {
@@ -583,7 +599,7 @@ pub(crate) mod bulk_actions {
         let actions = manager.actions();
         let outcome =
             gathered(actions.run_bulk_action(&user, &action, &keys, versions, RunInput::new(run.input))).await?;
-        let undo = match undoing(&panel, &*manager) {
+        let undo = match addressed(&panel, &*manager) {
             Some(related) => undo::offer_bulk(&panel, &user, related, &action, &outcome.succeeded_keys()).await?,
             None => None,
         };
@@ -598,9 +614,9 @@ pub(crate) mod bulk_actions {
     }
 }
 
-// The resource whose URL undoes a run of the manager: itself for one over a nested resource, which its owner binds, and
+// The resource whose URLs reach the manager's records: itself for one over a nested resource, which its owner binds, and
 // none for a related resource nested under another, whose URL would name no parent record.
-fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &'a dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
+fn addressed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &'a dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
     if manager.identity().parent_model().is_some() {
         return Some(manager);
     }

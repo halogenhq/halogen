@@ -179,10 +179,7 @@ func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Das
 // the users whom ability allows; any other gets a 403.
 func (d *Dashboard[U, F]) VisibleFor[A ~func() auth.Ability[U]](ability A) *Dashboard[U, F] {
 	engine := d.engine
-	if engine.visibleFor = users.NamedOf(ability); engine.visibleFor == nil {
-		engine.visible = nil
-		return d
-	}
+	engine.visibleFor = users.NamedOf(ability)
 	engine.visible = func(ctx context.Context) error {
 		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return engine.visibleFor.Check(ctx) })
 	}
@@ -283,7 +280,7 @@ func (d *dashboard) boot() error {
 		return d.bootErr
 	}
 	d.booted = true
-	var problems []error
+	problems := []error{d.visibleFor.Problem("its VisibleFor")}
 	if !d.isHome() && strings.TrimSpace(d.title) == "" {
 		problems = append(problems, fmt.Errorf("it is at %s and has no title, which its page and sidebar item show: give it one with Title", d.slug))
 	}

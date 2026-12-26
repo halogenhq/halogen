@@ -21,7 +21,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Spatie\Tags\HasTags;
 use Spatie\Tags\Tag;
@@ -57,8 +56,8 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
     }
 
     /**
-     * Lets those create a tag by its name whom the ability allows, which the gate answers for the tag's model: `create` is
-     * the policy's method. Everyone else chooses among the tags that exist.
+     * Lets those create a tag by its name whom the ability allows, which the panel asks for the tag's model and lists among
+     * its own: `create` is the policy's method. Everyone else chooses among the tags that exist.
      */
     public function createsTagsFor(string $ability): self
     {
@@ -137,7 +136,7 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
             $refusal = match (true) {
                 $id !== null => $known->has($id) ? null : __('The tag isn\'t one of this field\'s.'),
                 self::nameOf($tag) === '' => __('A new tag needs a name.'),
-                default => ($mayCreate ??= $this->mayCreate()) ? null : __('Choose one of the tags that exist.'),
+                default => ($mayCreate ??= $this->mayCreate($check)) ? null : __('Choose one of the tags that exist.'),
             };
             if ($refusal !== null) {
                 $refused["{$check->field}.{$at}"] = $refusal;
@@ -206,6 +205,11 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
         ]));
     }
 
+    public function abilities(): array
+    {
+        return $this->createAbility === null ? [] : [[$this->createAbility, TagNames::model()]];
+    }
+
     public function problems(): array
     {
         $model = TagNames::model();
@@ -216,9 +220,9 @@ final class Tags extends RelatedValue implements ImportsValue, SearchesOptions
         ];
     }
 
-    private function mayCreate(): bool
+    private function mayCreate(Check $check): bool
     {
-        return $this->createAbility !== null && Gate::allows($this->createAbility, TagNames::model());
+        return $this->createAbility !== null && $check->allows($this->createAbility, TagNames::model());
     }
 
     /** @return Builder<Tag> */

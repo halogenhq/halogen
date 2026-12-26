@@ -27,8 +27,11 @@ s3 = ["laravel-rust/s3", "spatie-laravel-backup/s3"]
 
 [dependencies]
 halogen = { path = "../../../rust/halogen", version = "0.8.0-dev.0", default-features = false }
+hex = "0.4.3"
+hmac = "0.13.0"
 laravel-rust = { version = "0.6.0", default-features = false }
 serde.workspace = true
+sha2.workspace = true
 spatie-laravel-backup = "0.1.8"
 tokio = { workspace = true, features = ["sync"] }
 tokio-util = { version = "0.7", features = ["rt"] }

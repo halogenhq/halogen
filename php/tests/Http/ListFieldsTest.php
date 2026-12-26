@@ -258,6 +258,35 @@ describe('a live field of an item', function () {
         expect($change()['state'])->toEqual([...$set, 'slots.0.room' => 'Main']);
     });
 
+    it('answers nothing of a field that the user may not see, in an item or beside it', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required()->afterStateUpdated(fn (FormState $state): FormState => $state
+                        ->set($festival->minutes, 90417355)->setHidden($festival->minutes, false)
+                        ->set($festival->contracts, [new Contract('Ada', 90417355)])),
+                    TextInput::make($festival->minutes)->integer()->readOnly()->visibleFor('negotiate'),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [
+                        TextInput::make($contract->party)->required(),
+                        TextInput::make($contract->fee)->integer()->visibleFor('negotiate'),
+                    ]),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->afterStateUpdated(fn (FormState $state): FormState => $state
+                            ->set($slot->minutes, 45)->set($slot->room, 'Vault')->setRequired($slot->room, true)),
+                        TextInput::make($slot->minutes)->integer(),
+                        TextInput::make($slot->room)->visibleFor('assignRoom'),
+                    ]),
+                ]);
+            }
+        });
+        $change = fn (string $field) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => ['title' => 'Midsummer', 'slots' => [['title' => 'Doors']]]])->assertOk();
+
+        $change('slots.0.title')->assertExactJson(['state' => ['slots.0.minutes' => 45]]);
+        expect((string) $change('title')->getContent())->not->toMatch('/90417355|minutes|fee/');
+    });
+
     it('works in the modal of an action', function () {
         $festival = festival();
 

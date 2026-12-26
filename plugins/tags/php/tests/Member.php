@@ -11,7 +11,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
 /**
- * Ada names new topics and keeps their list, and Bao chooses among the topics that exist.
+ * Ada names new topics and keeps their list, and Bao chooses among the topics that exist. So does Cleo, whose role lacks new
+ * topics, though the policy allows her.
  *
  * @property int $id
  * @property string $name

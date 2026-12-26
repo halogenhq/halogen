@@ -18,6 +18,15 @@ type Callback struct {
 	Model, User reflect.Type
 }
 
+// setter names the builder's method that took the function.
+func (c Callback) setter() string {
+	if c.User == nil {
+		return "Scope"
+	}
+
+	return "QueryFunc"
+}
+
 // Check returns the problem of a callback of owner, such as "the mine
 // filter", over another model or user than the resource's.
 func (c Callback) Check(owner string, model, user reflect.Type) error {
@@ -34,55 +43,53 @@ func (c Callback) Check(owner string, model, user reflect.Type) error {
 
 // Narrowing is a host's function over the query of Callback's model. Apply
 // groups what it adds, so that its OrWhere widens nothing but its own
-// conditions, and an error of its own fails the query.
+// conditions, and an error of its own fails the query. It is nil for a
+// setter that was given no function, which [Narrowed.Problem] refuses.
 type Narrowing struct {
 	Callback Callback
 	Apply    func(ctx context.Context, query rows.Rows) rows.Rows
 }
 
-// ScopeOf returns the narrowing of scope, nil without one.
+// ScopeOf returns the narrowing of scope.
 func ScopeOf[M any](scope func(query *model.Builder[M]) *model.Builder[M]) *Narrowing {
-	if scope == nil {
-		return nil
+	narrowing := &Narrowing{Callback: Callback{Model: reflect.TypeFor[M]()}}
+	if scope != nil {
+		narrowing.Apply = func(_ context.Context, query rows.Rows) rows.Rows { return query.Scope(rows.Narrowed(scope)) }
 	}
 
-	return &Narrowing{
-		Callback: Callback{Model: reflect.TypeFor[M]()},
-		Apply:    func(_ context.Context, query rows.Rows) rows.Rows { return query.Scope(rows.Narrowed(scope)) },
-	}
+	return narrowing
 }
 
-// QueryOf returns the narrowing of narrow, which takes the user on ctx, nil
-// without one.
+// QueryOf returns the narrowing of narrow, which takes the user on ctx. It
+// keeps no record for a guest.
 func QueryOf[M, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Narrowing {
-	if narrow == nil {
-		return nil
+	narrowing := QueryOfAnyone(narrow)
+	if apply := narrowing.Apply; apply != nil {
+		narrowing.Apply = func(ctx context.Context, query rows.Rows) rows.Rows {
+			if auth.User[U](ctx) == nil {
+				return query.WhereRaw("1 = 0")
+			}
+
+			return apply(ctx, query)
+		}
 	}
 
-	return &Narrowing{
-		Callback: Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
-		Apply: func(ctx context.Context, query rows.Rows) rows.Rows {
+	return narrowing
+}
+
+// QueryOfAnyone is [QueryOf] for a function that also runs for a guest,
+// with a nil user, as a resource's does.
+func QueryOfAnyone[M, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Narrowing {
+	narrowing := &Narrowing{Callback: Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}}
+	if narrow != nil {
+		narrowing.Apply = func(ctx context.Context, query rows.Rows) rows.Rows {
 			user := auth.User[U](ctx)
 
 			return query.Scope(rows.NarrowedOr(func(q *model.Builder[M]) (*model.Builder[M], error) { return narrow(ctx, q, user) }))
-		},
-	}
-}
-
-// ForUsersAlone returns q for a request with a user, and what guest makes of
-// the query for one without.
-func (q *Narrowing) ForUsersAlone[U any](guest func(query rows.Rows) rows.Rows) *Narrowing {
-	if q == nil {
-		return nil
-	}
-
-	return &Narrowing{Callback: q.Callback, Apply: func(ctx context.Context, query rows.Rows) rows.Rows {
-		if auth.User[U](ctx) == nil {
-			return guest(query)
 		}
+	}
 
-		return q.Apply(ctx, query)
-	}}
+	return narrowing
 }
 
 // ValuedNarrowing is a [Narrowing] whose function also takes a value, such
@@ -102,6 +109,9 @@ func ValuedQueryOf[M, U, V any](narrow func(ctx context.Context, query *model.Bu
 		Callback: Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
 		Apply: func(ctx context.Context, query rows.Rows, value V) rows.Rows {
 			user := auth.User[U](ctx)
+			if user == nil {
+				return query.WhereRaw("1 = 0")
+			}
 
 			return query.Scope(rows.NarrowedOr(func(q *model.Builder[M]) (*model.Builder[M], error) { return narrow(ctx, q, user, value) }))
 		},
@@ -151,20 +161,31 @@ func (n Narrowed) Callbacks() []Callback {
 	return callbacks
 }
 
+// Problem refuses the nil function that a setter of owner, such as "the
+// select's", was given.
+func (n Narrowed) Problem(owner string) error {
+	for _, narrowing := range []*Narrowing{n.Scope, n.Query} {
+		if narrowing != nil && narrowing.Apply == nil {
+			return fmt.Errorf("%s %s has a nil function: give it one that narrows the query, or remove it", owner, narrowing.Callback.setter())
+		}
+	}
+
+	return nil
+}
+
 // CheckRelated returns the problem of a function of owner, such as "the
-// select", over a query of another model than related, whose records are
-// those of records, such as "the relationship's".
+// select's", that is nil or narrows a query of another model than related,
+// whose records are those of records, such as "the relationship's".
 func (n Narrowed) CheckRelated(owner, records string, related reflect.Type) error {
+	if err := n.Problem(owner); err != nil {
+		return err
+	}
 	for _, callback := range n.Callbacks() {
 		if callback.Model == related {
 			continue
 		}
-		method := "QueryFunc"
-		if callback.User == nil {
-			method = "Scope"
-		}
 
-		return fmt.Errorf("%s's %s narrows a query of %s, but %s records are %s", owner, method, callback.Model, records, related)
+		return fmt.Errorf("%s %s narrows a query of %s, but %s records are %s", owner, callback.setter(), callback.Model, records, related)
 	}
 
 	return nil

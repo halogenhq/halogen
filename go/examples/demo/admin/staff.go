@@ -331,8 +331,8 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 
 // Reviews is the posts a staff member reviews, which their record assigns to
 // them and releases, among the posts that the posts resource gives the user,
-// paged by cursor. A row opens the draft's title and excerpt in a modal, so
-// the reviewer reads what they review without leaving the staff record. The
+// paged by cursor. A row opens the draft as its View page shows it in a modal,
+// so the reviewer reads what they review without leaving the staff record. The
 // tab counts the drafts that still await their review.
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
@@ -345,12 +345,6 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 				return nil, err
 			}
 			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new(lang.Get(ctx, "Awaiting review"))}, nil
-		}).
-		Form(func(p *models.Post) *form.Form {
-			return form.New(
-				form.NewTextInput(&p.Title).Required().MaxLength(255),
-				form.NewTextarea(&p.Excerpt).Rows(3),
-			)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(

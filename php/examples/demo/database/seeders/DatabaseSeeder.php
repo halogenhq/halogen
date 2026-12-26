@@ -14,6 +14,7 @@ final class DatabaseSeeder extends Seeder
         $this->call([
             StaffSeeder::class,
             PublicationSeeder::class,
+            RoleSeeder::class,
             NewsroomSeeder::class,
             EventSeeder::class,
             AudienceSeeder::class,

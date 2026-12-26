@@ -149,7 +149,7 @@ final readonly class Descriptions
         $sorts = array_filter($table->columns, fn (Column $column): bool => $column->isSortable && $at->tellsColumn($column));
 
         return [
-            'filters' => $this->schemas->filters($table),
+            'filters' => $this->schemas->filters($table, $this->slugOf(...)),
             'sorts' => array_values(array_map(fn (Column $column): string => $column->name(), $sorts)),
             'groups' => array_map(fn (Group $group): array => ['name' => $group->name(), 'label' => $group->toSchema()->label], $table->groups),
             'search' => [

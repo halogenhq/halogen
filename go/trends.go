@@ -16,9 +16,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// listTrends returns what the sparkline columns draw of each of items, by column, as JSON. As a list's counts do, they
-// leave out the related records in the trash and ask no policy of the related resource.
-func listTrends(ctx context.Context, items []any, trends []bind.Trend) (map[string][]jsontext.Value, error) {
+// listTrends returns what the sparkline columns draw of each of items, by column, as JSON. They draw the related records
+// that a list's counts count, and ask no policy of the related resource.
+func (r *resource) listTrends(ctx context.Context, items []any, trends []bind.Trend) (map[string][]jsontext.Value, error) {
 	if len(items) == 0 || len(trends) == 0 {
 		return nil, nil
 	}
@@ -28,7 +28,7 @@ func listTrends(ctx context.Context, items []any, trends []bind.Trend) (map[stri
 		related := trend.Related.Scoped(trend.Related.Query(), trend.Relation.Scope)
 		if panel != nil {
 			if of, ok := panel.resourceOf(trend.Related.Type()); ok {
-				related = of.untrashed(related)
+				related = r.countedRows(ctx, of, related)
 			}
 		}
 		points, err := trendPoints(ctx, trend, related.Select().Reorder(), items)

@@ -246,6 +246,9 @@ final class AbilityList
     {
         foreach ($fields as $field) {
             $this->addAll([...$field->abilitiesToSee(), ...array_filter([$field->editableAbility])], $subject);
+            foreach ($field->related?->abilities() ?? [] as [$ability, $model]) {
+                $this->add($ability, $model);
+            }
             $this->ofActions($this->actions->inLayout($resource, $field->actions())->all(), $subject);
             if ($field instanceof ListField) {
                 $holder = $this->holderOf($field) ?? $subject;

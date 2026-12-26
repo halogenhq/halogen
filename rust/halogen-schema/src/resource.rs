@@ -219,7 +219,8 @@ pub struct Infolist {
     /// The columns that the infolist lays its components out in. Each spans all of them unless it
     /// sets its `columnSpan`.
     pub columns: Responsive<u8>,
-    /// The infolist's entries and layouts, in order.
+    /// The infolist's entries, layouts and content, such as a callout, in order. A condition of theirs reads the
+    /// record, so the backend answers it and leaves out what it hides.
     pub components: Vec<Component>,
     /// The content locales of an infolist with translatable entries, which a switcher above it
     /// offers. The page's `?locale=` names the one that the entries show, or else `active`.

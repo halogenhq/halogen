@@ -8,6 +8,10 @@ use Halogen\Action\InputClass;
 use Halogen\Assistant\Fields;
 use Halogen\Assistant\OfferedWidget;
 use Halogen\Records\JsonSchemas;
+use Halogen\Schema\ScreenAggregate;
+use Halogen\Schema\ScreenChartType;
+use Halogen\Schema\ScreenInterval;
+use Halogen\Schema\ScreenPartWidth;
 use LogicException;
 
 /**
@@ -42,29 +46,58 @@ final class ScreenSchema
     }
 
     /**
-     * As the model writes it, which names the widgets that it may show.
+     * As the model writes it: the members of every part side by side, in few of its tokens. The contract's own schema refuses
+     * a member of another part.
      *
      * @param  list<OfferedWidget<*>>  $widgets
      * @return JsonSchema
      */
     public static function input(array $widgets): array
     {
-        $schema = self::schema();
-        $definitions = Fields::of($schema['$defs'])->values;
-        if ($widgets === []) {
-            unset($definitions['ScreenWidget']);
-            $definitions['ScreenPart'] = ['oneOf' => array_values(array_filter(Fields::of($definitions['ScreenPart'])->list('oneOf'), fn (mixed $part): bool => $part !== ['$ref' => '#/$defs/ScreenWidget']))];
-        } else {
-            $widget = Fields::of($definitions['ScreenWidget'])->values;
-            $filters = array_map(fn (OfferedWidget $offered): string => "`{$offered->name()}` takes ".json_encode(JsonSchemas::ofInput($offered->filters), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), array_filter($widgets, fn (OfferedWidget $offered): bool => InputClass::types($offered->filters) !== []));
-            $definitions['ScreenWidget'] = [...$widget, 'properties' => [
-                ...Fields::of($widget)->map('properties'),
-                'widget' => ['type' => 'string', 'enum' => array_map(fn (OfferedWidget $offered): string => $offered->name(), $widgets), 'description' => 'The widget\'s name.'],
-                'filters' => ['type' => 'object', 'description' => 'The values of its filters, by name.'.($filters === [] ? '' : ' '.implode(' ', $filters).'.')],
-            ]];
-        }
+        $object = fn (array $required, array $properties): array => ['type' => 'object', 'required' => $required, 'additionalProperties' => false, 'properties' => $properties];
+        [$text, $key, $count] = [['type' => 'string'], ['type' => ['string', 'integer']], ['type' => 'integer', 'minimum' => 1, 'maximum' => 366]];
+        $words = fn (int $most, int $least = 0): array => ['type' => 'string', ...($least === 0 ? [] : ['minLength' => $least]), 'maxLength' => $most];
+        $list = fn (array $items, ?int $most = null): array => ['type' => 'array', 'minItems' => 1, ...($most === null ? [] : ['maxItems' => $most]), 'items' => $items];
+        $query = ['resource' => $text, 'parent' => $key, 'tab' => $text, 'lens' => $text, 'search' => $words(1000), 'filters' => ['type' => 'object']];
+        $aggregate = ['enum' => array_column(ScreenAggregate::cases(), 'value')];
 
-        return [...$schema, '$defs' => $definitions];
+        return $object(['title', 'parts'], [
+            'title' => $words(120, 1),
+            'description' => $words(500),
+            'parts' => $list($object(['type'], [
+                'type' => ['enum' => ['table', 'stats', 'chart', 'record', 'text', ...($widgets === [] ? [] : ['widget'])]],
+                'width' => ['enum' => array_column(ScreenPartWidth::cases(), 'value')],
+                'heading' => $words(120),
+                ...$query,
+                'sort' => $text,
+                'group' => $text,
+                'columns' => $list($text),
+                'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+                'stats' => $list($object(['label', 'resource', 'aggregate'], ['label' => $words(120, 1), ...$query, 'aggregate' => $aggregate, 'column' => $text, 'date' => $text, 'days' => $count]), 6),
+                'chart' => ['enum' => array_column(ScreenChartType::cases(), 'value')],
+                'aggregate' => $aggregate,
+                'column' => $text,
+                'date' => $text,
+                'interval' => ['enum' => array_column(ScreenInterval::cases(), 'value')],
+                'last' => $count,
+                'by' => $text,
+                'key' => $key,
+                'text' => $words(5000, 1),
+                ...($widgets === [] ? [] : ['widget' => self::widget($widgets)]),
+            ]), 12),
+        ]);
+    }
+
+    /**
+     * @param  non-empty-list<OfferedWidget<*>>  $widgets
+     * @return JsonSchema
+     */
+    private static function widget(array $widgets): array
+    {
+        $filtered = array_filter($widgets, fn (OfferedWidget $offered): bool => InputClass::types($offered->filters) !== []);
+        $filters = array_map(fn (OfferedWidget $offered): string => "`{$offered->name()}` takes ".json_encode(JsonSchemas::ofInput($offered->filters), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).' in `filters`.', $filtered);
+
+        return ['enum' => array_map(fn (OfferedWidget $offered): string => $offered->name(), $widgets), ...($filters === [] ? [] : ['description' => implode(' ', $filters)])];
     }
 
     /** @return list<Fault> Each value past what a screen holds. */

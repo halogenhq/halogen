@@ -151,8 +151,34 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     fn bind<'a>(
         &'a self,
         owner: &ErasedRecord<'_>,
-        related: &'a dyn Resource<U>,
+        related: RelatedResource<'a, U>,
     ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>>;
+}
+
+/// The panel's resource of a manager's related records, with the resource that it nests under, if any.
+pub struct RelatedResource<'a, U> {
+    /// The resource of the related model.
+    pub resource: &'a dyn Resource<U>,
+    /// The resource whose records' pages hold its own, for a nested one.
+    pub parent: Option<&'a dyn Resource<U>>,
+}
+
+impl<U> Clone for RelatedResource<'_, U> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<U> Copy for RelatedResource<'_, U> {}
+
+impl<U> std::fmt::Debug for RelatedResource<'_, U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RelatedResource")
+            .field("resource", &self.resource.identity().slug())
+            .field("parent", &self.parent.map(|parent| parent.identity().slug()))
+            .finish()
+    }
 }
 
 /// A relation manager bound to its owner record: a [`Resource`] of the owner's related records,

@@ -57,6 +57,8 @@ trait FormatsText
 
     private ?int $divisor = null;
 
+    private bool $isInMinorUnits = false;
+
     private bool $isCompact = false;
 
     private ?string $locale = null;
@@ -207,6 +209,18 @@ trait FormatsText
         return $this;
     }
 
+    /**
+     * Reads the amount in the minor unit of its currency, as one that the column keeps in cents: 500 shows as $5.00 in US
+     * dollars and as ¥500 in yen. An amount without a currency shows as it is.
+     */
+    public function minorUnits(): static
+    {
+        $this->numeric ??= new NumberFormat;
+        $this->isInMinorUnits = true;
+
+        return $this;
+    }
+
     /** Shows the number in its short form, as in `1.2K`. */
     public function compact(): static
     {
@@ -236,6 +250,7 @@ trait FormatsText
             decimalPlaces: $format->decimalPlaces,
             divideBy: $this->divisor ?? Absent::Property,
             locale: $this->locale ?? Absent::Property,
+            minorUnits: $this->isInMinorUnits ?: Absent::Property,
         );
     }
 
@@ -468,6 +483,7 @@ trait FormatsText
     private function formatProblems(): array
     {
         return array_keys(array_filter([
+            'has minorUnits() and divideBy(), which both divide the amount: keep one of the two.' => $this->isInMinorUnits && $this->divisor !== null,
             'has a limitList() of no values.' => $this->listLimit !== null && $this->listLimit < 1,
             'has expandableLimitedList() without a limitList().' => $this->isExpandable && $this->listLimit === null,
             'shows a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && $this->showsDay(),

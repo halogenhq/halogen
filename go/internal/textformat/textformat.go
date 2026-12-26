@@ -94,6 +94,9 @@ func Bind[Self any](f *Formatter[Self], shown reflect.Type, exempt bool, what st
 	if format.Timezone != nil {
 		problems = append(problems, zoneProblem(*format.Timezone, shown, exempt, what))
 	}
+	if number := format.Numeric; number != nil && number.MinorUnits != nil && number.DivideBy != nil {
+		problems = append(problems, fmt.Errorf("%s has MinorUnits and DivideBy, which both divide the amount: keep one of the two", what))
+	}
 	if !exempt {
 		// A time of day is text, HH:MM:SS, as a TimePicker writes it, which Time
 		// and TimeStyle show.
@@ -361,6 +364,15 @@ func CurrencyOf[M any](currency func(record *M) string) func(record any) string 
 
 		return code
 	}
+}
+
+// MinorUnits reads the amount in the minor unit of its currency, as one
+// stored in cents: 500 shows as $5.00 in US dollars and as ¥500 in yen. An
+// amount without a currency shows as it is.
+func (f *Formatter[Self]) MinorUnits() Self {
+	Number(f).MinorUnits = new(true)
+
+	return f.self
 }
 
 // Locale writes the number in the BCP 47 locale locale, such as vi-VN,

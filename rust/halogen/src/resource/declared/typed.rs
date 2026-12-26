@@ -15,7 +15,7 @@ use crate::navigation::Badge;
 use crate::records::search::FoundRecord;
 use crate::resource::engine::ResourceEngine;
 use crate::resource::engine::writes::RecordVersions;
-use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering};
+use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering, Resource};
 use crate::schema;
 
 /// The resource that a declared resource's capabilities hand the typed code of `#[halogen::resource]`.
@@ -33,6 +33,18 @@ pub trait TypedResource<U>: Send + Sync {
 
     /// `query` narrowed to the records that `user`, or a guest, reaches through the resource.
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
+
+    /// As [`ResourceAuthorization::scope_under`](crate::resource::ResourceAuthorization::scope_under).
+    fn scope_under(
+        &self,
+        user: Option<&U>,
+        query: ModelQuery,
+        parent: &dyn Resource<U>,
+        owner: &ErasedRecord<'_>,
+    ) -> ModelQuery {
+        let _ = (parent, owner);
+        self.scope(user, query)
+    }
 
     /// The record of `key` that `user` reaches, as a record of `slug`, locked for update when `locked`, or a 404.
     fn find<'a>(
@@ -206,14 +218,15 @@ pub trait TypedResource<U>: Send + Sync {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    /// What `user` reaches of the records of `keys` in the activity log.
+    /// What `user` reaches of the records of `keys` in the activity log, under `parent` for a nested resource.
     fn activity_reach<'a>(
         &'a self,
         resource: Declared<'a, U>,
         user: &'a U,
         keys: &'a [String],
+        parent: Option<&'a dyn crate::Resource<U>>,
     ) -> BoxFuture<'a, Vec<ActivityReach>> {
-        let _ = (resource, user);
+        let _ = (resource, user, parent);
         Box::pin(async move { Ok(vec![ActivityReach::Gone; keys.len()]) })
     }
 

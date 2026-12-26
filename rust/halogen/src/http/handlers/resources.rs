@@ -909,8 +909,8 @@ pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     let view = match request.user::<U>().await? {
-        Some(user) => member_record_view(&panel, &user, &panel.resource_at(&user, &slug).await?, &key).await?,
-        None if panel.auth.guest_access => guest_record_view(&panel, panel.find(&slug)?, &key).await?,
+        Some(user) => member_record_view(&panel, &user, &*panel.resource_at(&user, &slug).await?, &key).await?,
+        None if panel.auth.guest_access => guest_record_view(&panel, &**panel.find(&slug)?, &key).await?,
         None => return Err(laravel::abort(401)),
     };
     Ok(super::uncached(view))

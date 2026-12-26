@@ -22,7 +22,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::panel::AnyPanel;
 use crate::resource::engine::record_files::FileHolders;
-use crate::resource::{BoxFuture, ErasedRecord, Write};
+use crate::resource::{BoxFuture, ErasedRecord, Write, outside_trash};
 use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
@@ -344,11 +344,11 @@ where
         key: &str,
         mut write: Write,
     ) -> laravel::Result<laravel::Result<Submitted>> {
-        let record: Model<P> = resource
+        let owner = resource
             .authorization()
             .owner(user, crate::ResourcePage::View(key))
-            .await?
-            .downcast()?;
+            .await?;
+        let record: Model<P> = outside_trash(resource, owner)?.downcast()?;
         authorize_submit::<P>(user, &record).await?;
         write.values.remove("version");
         let sent = write.version.take();
@@ -358,7 +358,8 @@ where
         let mut stored = StoredFiles::default();
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
-            let record: Model<P> = resource.authorization().locked_owner(user, key).await?.downcast()?;
+            let owner = resource.authorization().locked_owner(user, key).await?;
+            let record: Model<P> = outside_trash(resource, owner)?.downcast()?;
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
             // Validating isn't saving, so a save since the page opened is no conflict yet.

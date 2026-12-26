@@ -25,6 +25,7 @@ use Halogen\Schema\ToolSummary;
 use Halogen\Schema\ToolUndo;
 use Halogen\Screens\ScreenTool;
 use Halogen\Support\Dispatch;
+use Halogen\Support\Offered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
@@ -85,6 +86,12 @@ final readonly class Calls
         }
 
         return $tools;
+    }
+
+    /** Whether one of the tools changes something. */
+    public function writes(): bool
+    {
+        return $this->form() !== null || array_any($this->toolbox->offered(), fn (array $offered): bool => $offered[0]->writes());
     }
 
     /** The resources that the user reaches, one line each. */
@@ -149,7 +156,7 @@ final readonly class Calls
 
                 return CallOutcome::ran($this->result($id, $name, $figures), $screen);
             }
-            $tool = Tool::tryFrom($name) ?? throw new ToolError('not_found', "No tool `{$name}` is open to you.");
+            $tool = Tool::tryFrom($name) ?? throw new ToolError('not_found', "No tool `{$name}` is open to you.".Offered::names('tools', array_map(fn (ModelTool $offered): string => $offered->name(), $this->tools())));
             $reply = $this->toolbox->call($tool, $sent, Approval::ofEveryWrite($isApproved));
 
             return $reply->proposal === null ? $this->ran($id, $tool, $sent, $reply) : $this->asks($id, $tool, $sent, $reply->proposal);
@@ -283,8 +290,12 @@ final readonly class Calls
             $record = Fields::of($record);
             $key = $record->text('key');
             $of = $record->textOr('resource') ?? $slug;
-            [$title, $url] = $of === null ? [$key, null] : $this->toolbox->named($of, $key);
-            $records[] = new ProposalRecord($record->textOr('title') ?? $title, url: $url ?? Absent::Property);
+            $title = $record->textOr('title');
+            $url = $record->textOr('url');
+            if ($title === null && $of !== null) {
+                [$title, $url] = $this->toolbox->named($of, $key);
+            }
+            $records[] = new ProposalRecord($title ?? $key, url: $url ?? Absent::Property);
         }
 
         return $records;

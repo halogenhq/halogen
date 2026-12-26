@@ -23,7 +23,8 @@ use crate::resource::unseen::Unseen;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn, Related};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
-/// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
+/// A component of an `Infolist<M>`: an entry, a layout that holds entries, or content such as a
+/// [`Callout`](crate::form::Callout).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a component of an `Infolist<{M}>`",
     label = "an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`",
@@ -93,6 +94,9 @@ pub struct InfolistLayout<'a> {
     shown: &'a Shown,
     entries: Vec<&'static str>,
     header: Option<(&'a str, &'a [ShownAction])>,
+    // Whether its `visible_with` holds a `visible_when` or a `hidden_when`, and whether it shows form actions.
+    pub(super) asks_record: bool,
+    pub(super) has_form_actions: bool,
 }
 
 impl<'a> InfolistLayout<'a> {
@@ -105,6 +109,17 @@ impl<'a> InfolistLayout<'a> {
             shown,
             entries: entries.into_iter().map(|shown| shown.entry.base().name()).collect(),
             header,
+            asks_record: false,
+            has_form_actions: false,
+        }
+    }
+
+    // A callout, a text or another component without entries.
+    pub(crate) fn content(shown: &'a Shown, has_form_actions: bool) -> Self {
+        Self {
+            asks_record: shown.visible_with.is_some(),
+            has_form_actions,
+            ..Self::new(shown, Vec::new(), None)
         }
     }
 }
@@ -370,7 +385,7 @@ fn named_icons<'v>(
     }
 }
 
-fn layouts_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistLayout<'_>> {
+pub(super) fn layouts_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistLayout<'_>> {
     components.iter().flat_map(|component| component.layouts())
 }
 
@@ -547,18 +562,32 @@ impl InfolistSpec {
                     format!("the infolist has two entries of `{name}`, one of which opens its files: keep one")
                 }),
         );
+        if self.all_layouts().any(|layout| layout.has_form_actions) {
+            problems.push(
+                "the infolist has a callout with form actions, which run beside a form's fields: show a record action \
+                 with an entry's `suffix_action`"
+                    .into(),
+            );
+        }
         problems
     }
 
     /// What it can't show outside the View page, as `place` is.
-    pub(crate) fn file_problems(&self, place: &str) -> Vec<String> {
-        self.all_entries()
+    pub(crate) fn page_problems(&self, place: &str) -> Vec<String> {
+        let files = self
+            .all_entries()
             .filter(|shown| shown.entry.opens_files())
             .map(|shown| {
                 let name = shown.entry.base().name();
                 format!("{place} opens the files of its `{name}` entry: open them on the View page")
-            })
-            .collect()
+            });
+        let conditions = self.all_layouts().any(|layout| layout.asks_record).then(|| {
+            format!(
+                "{place} has a component with `visible_when` or `hidden_when`, which read the record of a View page: \
+                 show it in the resource's `infolist()`"
+            )
+        });
+        files.chain(conditions).collect()
     }
 
     /// What keeps its suffix and header actions from running: each names a record action of the
@@ -1114,7 +1143,9 @@ mod tests {
     use crate::action::{ActionName, UrlAction};
     use crate::entries::tests::record;
     use crate::entries::{InfolistActions, TextEntry};
-    use crate::form::{Fieldset, Grid, Group, Section, Tab, Tabs};
+    use crate::form::prime::Text;
+    use crate::form::{Callout, Fieldset, Grid, Group, Section, Tab, Tabs, field};
+    use crate::model_column::ModelColumn;
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
 
@@ -1289,6 +1320,55 @@ mod tests {
         );
         let states = ready(infolist.spec.entry_states(&record(&Post), &attributes(), &access)).unwrap();
         assert_eq!(Value::Object(states.values), json!({ "title": "Hello" }));
+    }
+
+    #[test]
+    fn a_callout_shows_while_its_condition_holds_on_the_record() {
+        struct Reader;
+        #[derive(Clone, Copy)]
+        struct Body;
+        #[derive(Serialize)]
+        struct Note {
+            body: &'static str,
+        }
+        impl ModelColumn<Note> for Body {
+            type Value = String;
+
+            fn name(&self) -> &'static str {
+                "body"
+            }
+        }
+        let infolist = Infolist::new().components((
+            Callout::new("Empty").hidden_when(field(Body).filled()),
+            Section::new("Notes").schema((Text::new("Written").visible_when(field(Body).filled()),)),
+        ));
+        let shown = |body| {
+            let note = Note { body };
+            let access = ready(
+                infolist
+                    .spec
+                    .access_to(None::<&Reader>, &ErasedRecord::new("notes", &note)),
+            )
+            .unwrap();
+            let schema = serde_json::to_value(infolist.spec.to_schema_for(&access)).unwrap();
+            schema["components"].as_array().unwrap().clone()
+        };
+        assert_eq!(shown(""), [json!({ "component": "Callout", "heading": "Empty" })]);
+        let [section] = &shown("Hello")[..] else {
+            panic!("the callout leaves")
+        };
+        assert_eq!(
+            section["children"],
+            json!([{ "component": "Text", "content": "Written" }])
+        );
+        assert!(infolist.spec.problems().is_empty());
+        assert_eq!(
+            infolist.spec.page_problems("the row expansion"),
+            [
+                "the row expansion has a component with `visible_when` or `hidden_when`, which read the record of a View \
+                 page: show it in the resource's `infolist()`"
+            ]
+        );
     }
 
     #[test]

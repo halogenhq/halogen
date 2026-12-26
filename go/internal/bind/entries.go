@@ -3,8 +3,10 @@ package bind
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
@@ -121,6 +123,16 @@ type Infolist struct {
 	Adjustments []Adjustment
 	// Icons are the icon entries whose values name their icons.
 	Icons []icons.Entry
+}
+
+// ConditionProblem refuses the VisibleWhen and the HiddenWhen of an infolist
+// that the browser gets before the record it shows.
+func (i Infolist) ConditionProblem(what string) error {
+	if slices.ContainsFunc(i.Adjustments, func(adjustment Adjustment) bool { return adjustment.ReadsRecord }) {
+		return fmt.Errorf("%s has a component with VisibleWhen or HiddenWhen, which read the record of a View page: show it in the resource's Infolist", what)
+	}
+
+	return nil
 }
 
 // AddEntry records entry, which the form or the infolist that binds it

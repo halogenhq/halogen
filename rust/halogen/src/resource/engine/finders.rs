@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use laravel::db::{self, Builder, Expr};
+use laravel::db::{self, Builder, Condition, Expr};
 use laravel::model::Model;
 use serde::Serialize;
 use serde_json::Value;
@@ -134,6 +134,25 @@ pub fn viewable_links<'a, U: PanelUser>(
             .iter()
             .map(|key| links.get(&records.key_text(key)?).cloned())
             .collect())
+    })
+}
+
+/// [`record_links`] of the records whose route keys are `keys`.
+pub fn page_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    facts: &'a ResourceFacts,
+    keys: &'a [String],
+) -> BoxFuture<'a, Vec<Option<String>>> {
+    Box::pin(async move {
+        let source = engine.source();
+        let mut links = HashMap::new();
+        let reached = source.find_all(keys).await?;
+        for record in reached.iter(engine.slug()) {
+            if let Some(url) = link_of::<U>(&*engine, facts, &record).await? {
+                links.insert(source.record().route_key_of(&record)?, url);
+            }
+        }
+        Ok(keys.iter().map(|key| links.get(key).cloned()).collect())
     })
 }
 
@@ -350,7 +369,12 @@ pub fn key_value<M: Model>(record: &M) -> db::Value<'_> {
 /// `builder` matching no record: what a guest reaches through a hook that takes `&User`, and a
 /// nested resource that no parent record binds.
 pub fn reaches_nothing<M: Model>(builder: Builder<M>) -> Builder<M> {
-    builder.filter(M::META.key.is_in(Vec::<M::Key>::new()))
+    builder.filter(no_record::<M>())
+}
+
+/// The condition that no record of `M` meets.
+pub fn no_record<M: Model>() -> Condition {
+    M::META.key.is_in(Vec::<M::Key>::new())
 }
 
 /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one `in (..)`

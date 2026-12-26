@@ -98,7 +98,7 @@ func (p policyDraft) write(c *console.Console, base string) error {
 	}
 	c.Successf("Policy written to `%s`.", p.file)
 	if p.denies {
-		c.Warnf("%s lets nobody in yet: write its rule.", p.functions)
+		c.Warnf("Nobody passes %s until you write the rules.", p.functions)
 	} else {
 		c.Warnf("%s let every panel user in: narrow them to the application's rules before you deploy.", p.functions)
 	}

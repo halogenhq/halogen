@@ -1,3 +1,0 @@
-kind: Removed
-body: 'In Rust, the `contract-checks` feature. The test kit always checks each answer against the contract, and an application and its tests share one build of `halogen`. Remove the feature from your dev-dependencies: the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-8#updating-the-packages) has the step.'
-time: 2026-12-26T21:55:00.000000+07:00

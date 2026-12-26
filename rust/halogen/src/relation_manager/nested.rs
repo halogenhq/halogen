@@ -15,7 +15,7 @@ use super::ManagerAction;
 use crate::action::run::RunInput;
 use crate::page::NestedResource;
 use crate::resource::engine::finders::route_key_of;
-use crate::resource::engine::managers::{BoundRelation, ManagesRelation, exchange_actions};
+use crate::resource::engine::managers::{BoundRelation, ManagesRelation, RelatedResource, exchange_actions};
 use crate::resource::{
     BoxFuture, ErasedRecord, ModelResource, Narrowing, ParentRecord, Resource, ResourceAbility, ResourceActions,
     ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
@@ -100,7 +100,7 @@ where
     fn bind<'a>(
         &'a self,
         owner: &ErasedRecord<'_>,
-        related: &'a dyn Resource<U>,
+        RelatedResource { resource: related, .. }: RelatedResource<'a, U>,
     ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
         if related.identity().parent_model() != Some(self.owner_model()) {
             return Err(laravel::Error::msg(format!(

@@ -79,8 +79,8 @@ pub struct NewActivity {
     pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
-    /// The resource or the page that it happened on, by slug: none for what concerns neither, such as
-    /// a login or an action of the user menu.
+    /// The resource or the page that it happened on, by slug, a nested resource's under its parent's, as
+    /// `meetups/agenda-items`: none for what concerns neither, such as a login or an action of the user menu.
     pub resource: Option<String>,
     /// The record's primary key, as text: none for what concerns no record, such as a page's save or
     /// an action of a list's header.
@@ -107,7 +107,7 @@ pub struct NewActivity {
 pub struct ActivityRecord<'a> {
     /// The panel's path.
     pub panel: &'a str,
-    /// The record's resource, by slug.
+    /// The record's resource, by slug, as [`NewActivity`] names it.
     pub resource: &'a str,
     /// The record's primary key, as text.
     pub key: &'a str,
@@ -125,7 +125,7 @@ pub struct ActivityQuery {
     /// The key of the tenant whose entries the query keeps, as text, with those that no tenant wrote and those of
     /// `shared_resources`: any tenant's when `None`.
     pub tenant: Option<String>,
-    /// The resources whose records more than one tenant may reach, by slug: the query keeps their entries whatever
+    /// The resources whose records more than one tenant may reach, by name: the query keeps their entries whatever
     /// `tenant` is.
     pub shared_resources: Vec<String>,
     /// The keys of the actors whose entries the query keeps, as the query string has them: any actor's
@@ -158,7 +158,7 @@ pub struct StoredActivity<U> {
     pub actor: Option<U>,
     /// Where it comes from.
     pub origin: Origin,
-    /// The resource or the page that it happened on, by slug.
+    /// The resource or the page that it happened on, by slug, as [`NewActivity`] names it.
     pub resource: Option<String>,
     /// The record's primary key, as text.
     pub record_key: Option<String>,

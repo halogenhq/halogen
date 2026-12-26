@@ -1160,6 +1160,16 @@ On 2026-12-26 the maintainer chose what a panel without a dashboard of the host'
 
 Why: a guide that goes by state is right on every visit and has nothing to switch off. A count is a query for each resource on the page that opens most, and a figure that nobody asked for. The panel belongs to the host and its team.
 
+### D102: Halogen has an aim of its own beside Filament
+
+On 2026-12-18 Filament announced [Neo](https://filamentphp.com/neo), its next generation for Laravel PHP, Rust and Go on React and Inertia. The two overlap in most of what they offer, so on 2026-12-27 the maintainer settled what Halogen is for:
+
+- **A panel to rely on from the first install.** Stable releases, upgrade guides, docs and applications that run on it come before the next feature.
+- **No frontend to build.** The panel ships its own, and the host needs no Node.
+- **React, Vue or Svelte.** The three draw the same panel (D57), and a feature is done when all three have it.
+- **No race with Neo.** A feature goes in because the people who run a panel need it, never because Filament has it or lacks it.
+- **Filament is credited.** Many names and ideas come from it, and the README says so. Halogen claims neither to be first nor to have thought of them alone, and doesn't compare itself to an unfinished Neo.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc

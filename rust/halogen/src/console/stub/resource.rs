@@ -492,28 +492,37 @@ pub(in crate::console) fn import_method(project: &Project, model: &str, columns:
     )
 }
 
-/// A policy that lets every panel user manage the model's records, and with `view`, view them.
+/// A policy of the model's records, and with `view`, of their View page, which lets every panel user or nobody manage
+/// them.
 pub(in crate::console) fn policy(
     project: &Project,
     model: &str,
     model_module: &str,
     user_module: &str,
     view: bool,
+    allowed: bool,
 ) -> String {
     let mut uses = Uses::default();
     uses.add(model_module, model);
     uses.add(user_module, "User");
     let view = if view {
-        format!("\n{}", view_method(project, model))
+        format!("\n{}", view_method(project, model, allowed))
     } else {
         String::new()
+    };
+    let records = label_for(&model.plural().snake()).to_lowercase();
+    let summary = if allowed {
+        format!("Lets every user who may open the panel manage {records}. Narrow it to your rules.")
+    } else {
+        format!("Refuses everyone. Say who may view, create, update and delete {records}.")
     };
     project.render(
         "policy.rs.stub",
         &[
             ("uses", &uses.lines()),
             ("policy", &format!("{model}Policy")),
-            ("records", &label_for(&model.plural().snake()).to_lowercase()),
+            ("summary", &summary),
+            ("allowed", &allowed.to_string()),
             ("model", model),
             ("view", &view),
         ],
@@ -522,8 +531,11 @@ pub(in crate::console) fn policy(
 
 /// The policy method that authorizes a resource's View page, which the resource asks in place of
 /// `update` once the policy has it.
-pub(in crate::console) fn view_method(project: &Project, model: &str) -> String {
-    project.render("policy.view.rs.stub", &[("model", model)])
+pub(in crate::console) fn view_method(project: &Project, model: &str, allowed: bool) -> String {
+    project.render(
+        "policy.view.rs.stub",
+        &[("model", model), ("allowed", &allowed.to_string())],
+    )
 }
 
 /// The modules of the builders that the generated code imports.
@@ -969,6 +981,7 @@ impl halogen::ResourceHooks for TagResource {
             "crate::models",
             "crate::models",
             false,
+            true,
         );
         assert!(policy.contains("use crate::models::User;\n"));
         assert!(policy.contains("manage users."));
@@ -1001,6 +1014,7 @@ impl halogen::ResourceHooks for TagResource {
                 "Tag",
                 "crate::models",
                 "crate::models",
+                true,
                 true
             )
             .ends_with("    }\n\n    pub fn view(_user: &User, _record: &Tag) -> bool {\n        true\n    }\n}\n")

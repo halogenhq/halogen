@@ -11,7 +11,7 @@ import (
 )
 
 type describeArguments struct {
-	Resource *string `json:"resource,omitzero" jsonschema:"The resource slug from describe-resources."`
+	Resource *string `json:"resource,omitzero"`
 }
 
 type describeOutput struct {
@@ -165,6 +165,9 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 	if err != nil {
 		return resourceDescription{}, err
 	}
+	if err := b.tellRelated(r, e, list); err != nil {
+		return resourceDescription{}, err
+	}
 	labels, kept := e.resource.labels.In(r), e.exposure().KeptOut
 	described := resourceDescription{
 		Resource: labels.Slug, Label: labels.NavigationLabel, RecordLabel: labels.ModelLabel, Key: e.resource.resolved.routeKey,
@@ -183,7 +186,11 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 		described.Tabs = append(described.Tabs, namedLabel{tab.Name, tab.Label})
 	}
 	for _, listed := range e.resource.resolved.lensLists {
-		offered, err := exposed{panel: e.panel, resource: listed, at: e.at}.describedList(r)
+		of := exposed{panel: e.panel, resource: listed, at: e.at}
+		offered, err := of.describedList(r)
+		if err == nil {
+			err = b.tellRelated(r, of, offered)
+		}
 		if err != nil {
 			return resourceDescription{}, err
 		}
@@ -269,6 +276,35 @@ func (e exposed) describedList(r *web.Request) (listDescription, error) {
 	})
 
 	return described, err
+}
+
+// tellRelated says of each filter of a relationship which resource's records its keys are, to a caller who may ask for
+// it.
+func (b *toolbox) tellRelated(r *web.Request, e exposed, list listDescription) error {
+	seen, err := e.resource.tableFor(r)
+	if err != nil {
+		return err
+	}
+	filters, _ := list.Filters["properties"].(map[string]any)
+	for _, filter := range seen.list.Filters {
+		described, _ := filters[filter.Name].(map[string]any)
+		if filter.Related == nil || described == nil {
+			continue
+		}
+		related, ok := b.panel.linkedResourceOf(filter.Related)
+		if !ok || related.resolved.routeKey != related.resolved.keyColumn {
+			continue
+		}
+		open, err := b.describes(r, related)
+		if err != nil {
+			return err
+		}
+		if open {
+			described["description"] = "The key of a `" + related.labels.Slug + "` record."
+		}
+	}
+
+	return nil
 }
 
 func searchOf(list *bind.Table) searchDescription {

@@ -955,7 +955,7 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	if err := picked.Search.Check(m.of.Type()); err != nil {
 		return bind.Records{}, callsite.Within("its SearchColumns", err)
 	}
-	if err := picked.Narrowed.CheckRelated("the action", "the manager's", m.of.Type()); err != nil {
+	if err := picked.Narrowed.CheckRelated("its", "the manager's", m.of.Type()); err != nil {
 		return bind.Records{}, err
 	}
 	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {
@@ -1039,6 +1039,12 @@ func (m *relationManager) bind(related *resource, owner any) (*resource, error) 
 	}
 	bound := *inner
 	bound.relation = m.binding(owner)
+	if related.nested != nil {
+		var err error
+		if bound.relation.underParents, err = related.nested.managedBy(owner); err != nil {
+			return nil, err
+		}
+	}
 
 	return &bound, nil
 }
@@ -1099,6 +1105,8 @@ func (m *relationManager) binding(owner any) *relationBinding {
 
 type relationBinding struct {
 	related func() rows.Rows
+	// Set over a nested resource, by its managedBy.
+	underParents func(ctx context.Context, query rows.Rows) rows.Rows
 	// Runs before a create inserts the record, and created after it.
 	fill                  func(record any) error
 	created               func(ctx context.Context, key any) error
@@ -1252,10 +1260,10 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 	return r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query.LockForUpdate() })
 }
 
-// linkableRouteKeys are the keys with the route keys of the records that a question or a card names in their place.
+// linkableRouteKeys are the route keys of the records that a link takes by keys.
 func (r *resource) linkableRouteKeys(ctx context.Context, action *bind.Action, keys []string) ([]string, error) {
-	routeKeys := slices.Clone(keys)
-	for i, key := range routeKeys[:min(len(keys), proposedRecords)] {
+	routeKeys := make([]string, len(keys))
+	for i, key := range keys {
 		record, err := r.findLinkable(ctx, action, key, func(query rows.Rows) rows.Rows { return query })
 		if err != nil {
 			return nil, err

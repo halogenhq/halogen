@@ -27,6 +27,7 @@ use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::schema::Interval;
 use crate::table::{MAX_RELATED_MATCHES, SearchMode};
+use crate::tenancy::TenantOwnership;
 use crate::widgets::{Aggregate, Aggregates, GroupRow, TrendRow, Within, grouped};
 
 /// What the engine knows of a resource's model: its records, its table, the columns and the relations
@@ -37,6 +38,7 @@ pub struct ModelFacts {
     pub(crate) table: &'static str,
     pub(crate) connection: Option<&'static str>,
     pub(crate) deleted_at: Option<&'static str>,
+    pub(crate) tenant_ownership: TenantOwnership,
     fields: Vec<FieldFact>,
     queries: Box<dyn TypedModel>,
     columns: Vec<ColumnFact>,
@@ -285,6 +287,7 @@ impl ModelFacts {
             table: meta.table,
             connection: meta.connection,
             deleted_at: None,
+            tenant_ownership: TenantOwnership::Undeclared,
             fields: meta
                 .columns
                 .iter()
@@ -307,6 +310,13 @@ impl ModelFacts {
     #[must_use]
     pub fn deleted_at<M: Model>(mut self, column: Column<M, Option<Timestamp>>) -> Self {
         self.deleted_at = Some(column.name());
+        self
+    }
+
+    /// With how a tenant owns the resource's records.
+    #[must_use]
+    pub fn tenant_ownership(mut self, ownership: TenantOwnership) -> Self {
+        self.tenant_ownership = ownership;
         self
     }
 
@@ -616,13 +626,19 @@ impl ModelFacts {
         self.relations.iter().find(|relation| relation.name() == name)
     }
 
-    // `query` with the relations of the relation columns that `shown` names, or their aggregates, without the related
-    // records in `trash`.
+    // `query` with the relations of the relation columns that `shown` names, or their aggregates, of the related records
+    // that `trash` leaves.
     pub(crate) fn with_relations(&self, query: ModelQuery, shown: &[&str], trash: &RelatedTrash) -> ModelQuery {
         self.relation_columns
             .iter()
             .filter(|column| shown.contains(&column.key()))
-            .fold(query, |query, column| column.load(query, trash.of(column.relation())))
+            .fold(query, |query, column| {
+                let condition = match column.value {
+                    RelationValue::Column(_) => trash.of(column.relation()),
+                    _ => trash.counted(column.relation()),
+                };
+                column.load(query, condition)
+            })
     }
 
     // The values of the relation columns that `shown` names, from the relations that `with_relations` loaded.

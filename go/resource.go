@@ -398,7 +398,7 @@ func (r *Resource[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builde
 // A record outside it is a 404, as if it didn't exist, and an error fails
 // the read or the write.
 func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Resource[M, U] {
-	r.engine.narrowed.Query = bind.QueryOf(narrow)
+	r.engine.narrowed.Query = bind.QueryOfAnyone(narrow)
 
 	return r
 }
@@ -1049,6 +1049,9 @@ func (r *resource) bootProblems() []error {
 	var err error
 
 	problems := r.policyProblems()
+	if err := r.narrowed.Problem("its"); err != nil {
+		problems = append(problems, err)
+	}
 	probe := bind.ProbeOfNew(r.model.New())
 	if store := r.stored(); store != nil {
 		key, err := store.key(probe)
@@ -1505,7 +1508,12 @@ func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], er
 }
 
 func (r *resource) scope(ctx context.Context) rows.Rows {
-	return r.narrow(ctx, r.model.Query())
+	query := r.narrow(ctx, r.model.Query())
+	if r.relation != nil && r.relation.underParents != nil {
+		query = r.relation.underParents(ctx, query)
+	}
+
+	return query
 }
 
 // Outside a tenant, a resource that tenants own has no records.
@@ -1637,7 +1645,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
 		return recordList{}, err
 	}
-	trends, err := listTrends(req, items, list.Trends)
+	trends, err := r.listTrends(req, items, list.Trends)
 	if err != nil {
 		return recordList{}, err
 	}

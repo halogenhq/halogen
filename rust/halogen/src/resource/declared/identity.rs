@@ -198,6 +198,10 @@ impl<U: PanelUser> ResourceTenancy for DeclaredResource<'_, U> {
         self.parts.facts.tenant_ownership
     }
 
+    fn tenant_condition(&self) -> Option<laravel::db::Condition> {
+        self.parts.facts.tenant_condition.map(|condition| condition())
+    }
+
     fn requires_tenant_subscription(&self) -> Option<bool> {
         self.parts.facts.requires_tenant_subscription
     }

@@ -59,6 +59,8 @@ pub struct IndexRecords {
     pub scroll: Option<laravel::inertia::ScrollMetadata>,
     /// Whether the search engine found more records than the list reads of it.
     pub search_capped: bool,
+    /// How many records match, and whether more do than that, for a client of a list whose pages count none.
+    pub count: Option<(u64, bool)>,
     /// The option of each record of the page, in the page's order, when a relationship select's table
     /// reads the list.
     pub options: Vec<schema::SelectOption>,
