@@ -27,6 +27,11 @@ final class ToolError extends RuntimeException
         parent::__construct($message);
     }
 
+    public function saying(string $more): self
+    {
+        return new self($this->error, $this->message.$more, $this->details);
+    }
+
     public static function invalidArguments(string $problem): self
     {
         return new self('invalid', "The arguments aren't valid: {$problem}");

@@ -184,7 +184,7 @@ func (t *SourceTable[R, U]) Query(r *web.Request) schema.TableQuery {
 
 func (t *sourceTable) query(list *bind.Table, hidden []string, q schema.TableQuery) SourceQuery {
 	asked := SourceQuery{Page: max(1, int(optional.Value(q.Page))), PerPage: list.PageSizes[0], Filters: map[string]schema.FilterValue{}}
-	if size := int(optional.Value(q.PerPage)); slices.Contains(list.PageSizes, size) {
+	if size := int(optional.Value(q.PerPage)); size > 0 {
 		asked.PerPage = size
 	}
 	if len(list.Searchable) > 0 {

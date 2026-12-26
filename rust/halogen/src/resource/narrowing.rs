@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::engine::query::ModelQuery;
 use super::{Narrow, RecordOptions};
-use crate::table::LazyStates;
+use crate::table::{LazyStates, TableSpec};
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
@@ -20,6 +20,7 @@ pub struct Narrowing {
     max_per_page: Option<u64>,
     interface: Option<crate::records::Interface>,
     client_summaries: bool,
+    is_counted: bool,
     choices: Option<Choices>,
 }
 
@@ -41,6 +42,7 @@ impl Narrowing {
             max_per_page: None,
             interface: None,
             client_summaries: false,
+            is_counted: false,
             choices: None,
         }
     }
@@ -121,9 +123,13 @@ impl Narrowing {
         self.interface == Some(crate::records::Interface::Api)
     }
 
-    /// The page size that the list reads of the table's `size`: at most the client's most.
-    pub fn per_page(&self, size: u64) -> u64 {
-        self.max_per_page.map_or(size, |most| size.min(most))
+    /// The size of the page that a request for `asked` records reads of `table`: one that it offers, or for a client,
+    /// as many as it asks for up to its most.
+    pub(crate) fn per_page(&self, table: &TableSpec, asked: Option<u64>) -> u64 {
+        match self.max_per_page {
+            Some(most) => asked.unwrap_or_else(|| table.per_page(None)).clamp(1, most),
+            None => table.per_page(asked),
+        }
     }
 
     /// The model columns that the list withholds whoever reads it, as
@@ -153,6 +159,16 @@ impl Narrowing {
     pub(crate) fn summarizing(mut self) -> Self {
         self.client_summaries = true;
         self
+    }
+
+    /// Counts the records that match, however the list pages them.
+    pub(crate) fn counting(mut self) -> Self {
+        self.is_counted = true;
+        self
+    }
+
+    pub(crate) fn is_counted(&self) -> bool {
+        self.is_counted
     }
 
     /// Whether the list reads the summaries of its page and groups, or for a table widget, of its page and all
@@ -190,6 +206,7 @@ impl fmt::Debug for Narrowing {
             .field("max_per_page", &self.max_per_page)
             .field("interface", &self.interface)
             .field("client_summaries", &self.client_summaries)
+            .field("is_counted", &self.is_counted)
             .field("choices", &self.choices.as_ref().map(|choices| &choices.options))
             .finish()
     }

@@ -159,7 +159,7 @@ type ListQuery struct {
 	Group string
 	// Summaries reads the columns' summaries too.
 	Summaries bool
-	// PerPage is the size of the page, of those that the list offers up to 50.
+	// PerPage is the size of the page, from 1 to 50. The list's own when it is 0.
 	PerPage int
 	// Cursor is the Next of the page before this one. It carries the rest of
 	// the query, so that it goes alone or with Summaries.
@@ -204,7 +204,8 @@ func jsonMembers(values map[string]any) (map[string]jsontext.Value, error) {
 type RecordList struct {
 	// Records are the page's, in the list's order.
 	Records []ListedRecord
-	// Count is how many records match, nil for a list that doesn't count them.
+	// Count is how many records match, however the list pages them. nil for a
+	// store that doesn't count its records.
 	Count *int64
 	// IsCountCapped is whether more records match than Count, the most that
 	// the list counts up to.
@@ -251,7 +252,9 @@ func (u *UserRecords) List(ctx context.Context, query ListQuery) (*RecordList, e
 		cursor = &query.Cursor
 	}
 
-	return u.of.listPage(r, asked, cursor, query.Summaries)
+	listed, _, err := u.of.listPage(r, asked, cursor, query.Summaries)
+
+	return listed, err
 }
 
 // RecordValues is a record as its View page shows it to the user.

@@ -10,6 +10,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -75,6 +76,69 @@ func answered(about string, value any) (toolReply, error) {
 }
 
 func (b *toolbox) call(r *web.Request, tool aiTool, arguments jsontext.Value, approved approval) (toolReply, error) {
+	reply, err := b.answer(r, tool, arguments, approved)
+	if err != nil {
+		return reply, b.advised(r, tool, arguments, err)
+	}
+
+	return reply, nil
+}
+
+// advised is err with what the model corrects the call by, from the tools that the caller is offered alone.
+func (b *toolbox) advised(r *web.Request, tool aiTool, arguments jsontext.Value, err error) error {
+	var asked struct {
+		Resource *string `json:"resource"`
+	}
+	if json.Unmarshal(arguments, &asked) != nil || asked.Resource == nil {
+		return err
+	}
+	if _, ok := errors.AsType[*missingScope](err); ok {
+		return err
+	}
+	refused, ok := toolErrorOf(r, err)
+	if !ok || refused.code != "not_found" && refused.code != "invalid" {
+		return err
+	}
+	slug := *asked.Resource
+	offered := map[string][]string{}
+	for _, res := range b.panel.reachable(r) {
+		reach, failed := b.reach(r, res)
+		if failed != nil {
+			return failed
+		}
+		for _, name := range reach.tools {
+			if !slices.Contains(offered[name], res.labels.Slug) {
+				offered[name] = append(offered[name], res.labels.Slug)
+			}
+		}
+	}
+	takes := func(name string) bool { return slices.Contains(offered[name], slug) }
+	_, own := errors.AsType[*toolError](err)
+	switch {
+	case refused.code == "not_found" && !takes(tool.name):
+		if len(offered[tool.name]) == 0 {
+			return err
+		}
+		return refused.saying(" " + tool.name + " takes `" + strings.Join(offered[tool.name], "`, `") + "`.")
+	case refused.code == "not_found" && !own:
+		var finds []string
+		if takes(searchRecords) {
+			finds = append(finds, "search-records finds a record by its words")
+		}
+		if takes(listRecords) {
+			finds = append(finds, "list-records lists those of `"+slug+"`")
+		}
+		if len(finds) > 0 {
+			return refused.saying(" " + strings.Join(finds, ", and ") + ".")
+		}
+	case refused.code == "invalid" && refused.namesValue() && takes(describeResources):
+		return refused.saying(" describe-resources says what `" + slug + "` takes.")
+	}
+
+	return err
+}
+
+func (b *toolbox) answer(r *web.Request, tool aiTool, arguments jsontext.Value, approved approval) (toolReply, error) {
 	switch tool.name {
 	case describeResources:
 		return withArguments(r, tool, arguments, b.describeResources)
@@ -127,12 +191,12 @@ type aiTool struct {
 var aiTools = []aiTool{
 	{
 		name: describeResources, title: "Describe resources", kind: bind.OperationDescribe,
-		description: "Describes the admin panel's resources that you may reach, or the one you name: what each holds, its fields with the JSON Schema of their values and their options, the filters, sorts and search of its list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that apply to it. Call it before you list, read or write a resource's records.",
+		description: "Describes the resources that you may reach, or the one you name: its fields, its list's tabs, lenses, filters, sorts and groups, what a create and an update take, its actions and relationships, and the tools that apply to it, with JSON Schemas. Call it before you filter or sort a list, write a record or run an action.",
 		schemas:     schemasOf[describeArguments](nil, reflect.TypeFor[describeOutput]()),
 	},
 	{
 		name: listRecords, title: "List records", kind: bind.OperationList,
-		description: "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title and its attributes, and with `summaries`, its columns' summaries of the page and of every record that matches. To count the records that match, ask for one with `per_page` 1 and read `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.",
+		description: "Lists a page of a resource's records, as its list in the admin panel does, each with its key, title, `url` and attributes. To count the records that match, ask for one with `per_page` 1 and read `count`. A long text comes cut, with its length.",
 		schemas: schemasOf[listArguments](func(takes map[string]*jsonschema.Schema) {
 			takes["search"].MaxLength = new(longestSearch)
 			takes["per_page"].Minimum, takes["per_page"].Maximum = new(1.0), new(float64(maxExposedPage))
@@ -140,34 +204,34 @@ var aiTools = []aiTool{
 	},
 	{
 		name: getRecord, title: "Get a record", kind: bind.OperationRead,
-		description: "Reads one record of a resource as the admin panel's View page shows it, with its `version`, which update-record takes, and the related records that get-record reads in turn. Long texts come cut, with their length: name one attribute in `field` to read it whole.",
+		description: "Reads one record as its View page shows it, with its `url`, its `version`, which a write sends back, and its related records. A long text comes cut, with its length: name the attribute in `field` to read it whole.",
 		schemas:     schemasOf[getArguments](nil, reflect.TypeFor[fieldOutput](), reflect.TypeFor[recordOutput]()),
 	},
 	{
 		name: searchRecords, title: "Search records", kind: bind.OperationSearch,
-		description: "Searches the records of every resource that you may search, as the admin panel's global search does, and gives each record found with its resource and key, which get-record reads.",
+		description: "Searches every resource that you may search for records by their words, and gives the resource, key, title and `url` of each.",
 		schemas: schemasOf[searchArguments](func(takes map[string]*jsonschema.Schema) {
 			takes["query"].MinLength, takes["query"].MaxLength = new(1), new(longestSearch)
 		}, reflect.TypeFor[searchOutput]()),
 	},
 	{
 		name: createRecord, title: "Create a record", kind: bind.OperationCreate,
-		description: "Creates a record of a resource from `values`, by field name, as the JSON Schema of the resource's `create` in describe-resources describes them. Invalid values answer each field's error, and nothing is written.",
+		description: "Creates a record from `values`, as the resource's `create` schema describes them. An invalid value is refused with its field's error, and nothing is written.",
 		schemas:     schemasOf[createArguments](nil, reflect.TypeFor[savedOutput]()),
 	},
 	{
 		name: updateRecord, title: "Update a record", kind: bind.OperationUpdate, idempotent: true,
-		description: "Saves the fields in `values` of a record, and leaves its others as they are, as the JSON Schema of the resource's `update` in describe-resources describes them. `version` is the one get-record gave: when someone saved the record since, nothing is written, and the error holds the record's current values and version to read before you try again. Invalid values answer each field's error.",
+		description: "Saves the fields in `values` of a record, as the resource's `update` schema describes them, and leaves its others as they are. When someone saved the record since `version`, nothing is written, and the error holds its current values and version. An invalid value is refused with its field's error.",
 		schemas:     schemasOf[updateArguments](nil, reflect.TypeFor[savedOutput]()),
 	},
 	{
 		name: deleteRecord, title: "Delete a record", kind: bind.OperationDelete, idempotent: true,
-		description: "Deletes a record of a resource, as the admin panel's delete action does, once the user confirms it.",
+		description: "Deletes a record, once the user confirms it.",
 		schemas:     schemasOf[deleteArguments](nil, reflect.TypeFor[deletedOutput]()),
 	},
 	{
 		name: runAction, title: "Run an action", kind: bind.OperationAction,
-		description: "Runs an action of a resource, as describe-resources lists it with the JSON Schema of its `input`: one that runs on a record takes its key in `keys`, a bulk action takes the keys of its records in `keys` or a `selection`, and one of the resource as a whole takes none. Without `resource`, it runs an action of the admin panel that describe-resources lists in `panelActions`. With `relationship` and `record`, it links the related records in `keys` to the record or unlinks them, by one of the relationship's actions that describe-resources lists, and an attach takes the join row's values in `input`. An action that requires versions takes the `version` that get-record gave, or the `versions` of a selection by key. An action that can't be undone, and an unlink, asks the user to confirm it first. The result holds the action's outcome on each record and its data.",
+		description: "Runs an action of a resource: one on a record takes its key in `keys`, a bulk action takes `keys` or a `selection`, and one of the resource as a whole takes neither. Without `resource`, it runs one of the admin panel's own `panelActions`. With `relationship` and `record`, it links the related records in `keys` to the record or unlinks them. An action that requires versions takes `version`, or `versions` by key for a bulk action. The user confirms an unlink and what can't be undone first. The answer gives the outcome on each record.",
 		schemas: schemasOf[runArguments](func(takes map[string]*jsonschema.Schema) {
 			takes["selection"].Properties["search"].MaxLength = new(longestSearch)
 		}, reflect.TypeFor[queuedOutput](), reflect.TypeFor[ranOutput]()),

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -152,6 +153,11 @@ impl TableSpec {
         json_schema::object(properties, Vec::new(), true)
     }
 
+    pub(crate) fn filter_models(&self) -> Vec<(&'static str, TypeId)> {
+        let model = |filter: &Arc<dyn FilterSpec>| Some((filter.filter().name(), filter.record_options()?.model()?));
+        self.filters.iter().filter_map(model).collect()
+    }
+
     pub(crate) fn filter_names(&self) -> impl Iterator<Item = &'static str> {
         self.filters.iter().map(|filter| filter.filter().name())
     }
@@ -165,7 +171,7 @@ impl TableSpec {
         self.filters.retain(|filter| !lists_trash(&**filter));
     }
 
-    fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
+    pub(crate) fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)
             .map(|filter| &**filter)

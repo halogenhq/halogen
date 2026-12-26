@@ -2,14 +2,13 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, Writes};
+use super::{Approval, Key, Proposal, Refusal, Reply, Toolbox, Writes};
 use crate::PanelUser;
 use crate::ai::Operation;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Arguments {
-    /// The resource slug from describe-resources.
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
@@ -50,13 +49,6 @@ pub(super) async fn call<U: PanelUser>(
         }));
     }
     let saved = records.create(values).await?;
-    Ok(Answer {
-        about: format!("the record that was created in `{slug}`"),
-        value: super::payload(super::Saved {
-            resource: slug,
-            key: saved.key,
-            title: saved.title.filter(|_| toolbox.reads(&*resource)),
-        }),
-    }
-    .into())
+    let about = format!("the record that was created in `{slug}`");
+    Ok(toolbox.saved(&*resource, slug, about, saved).await?.into())
 }

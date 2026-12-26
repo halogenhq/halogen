@@ -5,9 +5,11 @@ declare(strict_types=1);
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\PumpStream;
 use GuzzleHttp\Psr7\Response as HttpResponse;
+use Halogen\Ai\Tools\Tool;
 use Halogen\Assistant\AnswerStatus;
 use Halogen\Assistant\Conversation;
 use Halogen\Assistant\ConversationMessage;
+use Halogen\Assistant\Run;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Schema\MessageStatus;
 use Halogen\Testing\AssistantAnswer;
@@ -44,6 +46,12 @@ function askedOverHttp(): void
     AidePanelProvider::$assistant?->provider('desk');
 }
 
+it('tells the model what every implementation tells it, by the tools of the step', function () {
+    foreach (assistantCases('instructions') as $case) {
+        expect(Run::own(array_any($case->tools, fn (string $name): bool => Tool::tryFrom($name)?->writes() === true)))->toBe($case->instructions);
+    }
+});
+
 it('answers with a stream that its row keeps', function () {
     /** @var ConversationTestCase $this */
     $desk = new Desk;
@@ -56,9 +64,7 @@ it('answers with a stream that its row keeps', function () {
         ->and($answer->chunks[2]['toolCallId'])->toBe('call-1-0')
         ->and($answer->chunks[3]['output'])->toMatchArray(['summary' => 'Read 1 article']);
     $answer->response->assertHeader('x-vercel-ai-ui-message-stream', 'v1');
-    $said = data_get(json_decode((string) file_get_contents(dirname(__DIR__, 3).'/conformance/assistant/instructions.json')), 'instructions');
-    assert(is_string($said));
-    $fake->assertSteps(2)->assertPrompted($said)->assertPrompted('- `articles`: articles. What an issue prints.')->assertPrompted('Borrowing')->assertNotPrompted('Lending')->assertNotPrompted('`tags`');
+    $fake->assertSteps(2)->assertPrompted(assistantCases('instructions')[0]->instructions)->assertPrompted('- `articles`: articles. What an issue prints.')->assertPrompted('Borrowing')->assertNotPrompted('Lending')->assertNotPrompted('`tags`');
     $chat->show()->assertOk()
         ->assertJsonPath('conversation.title', 'Which articles are there?')
         ->assertJsonMissingPath('conversation.status')

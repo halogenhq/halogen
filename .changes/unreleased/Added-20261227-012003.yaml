@@ -1,0 +1,3 @@
+kind: Added
+body: 'The assistant''s tools and the MCP server give the `url` of each record that they name, and a save answers with `saved` and the record''s `version`.'
+time: 2026-12-27T01:20:03.000000+07:00

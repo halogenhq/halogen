@@ -54,10 +54,11 @@ func (p *panel) openedContext(context []schema.SharedContext) []schema.SharedCon
 
 // ownTools are show-screen, and what the message shares makes the model
 // reach: the shared context, and suggestions for a shared form.
-func (x *run) ownTools() []assistant.ToolDefinition {
-	tools := []assistant.ToolDefinition{screenTool(x.panel.ai.widgets)}
-	if len(x.steps.Shared) == 0 {
-		return tools
+func (x *run) ownTools() ([]assistant.ToolDefinition, error) {
+	screen, err := screenTool(x.panel.ai.widgets)
+	tools := []assistant.ToolDefinition{screen}
+	if err != nil || len(x.steps.Shared) == 0 {
+		return tools, err
 	}
 	tools = append(tools, assistant.ToolDefinition{
 		Name: getSharedContext, Parameters: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
@@ -73,7 +74,7 @@ func (x *run) ownTools() []assistant.ToolDefinition {
 		})
 	}
 
-	return tools
+	return tools, nil
 }
 
 func (x *run) sharedForm() *schema.SharedForm {

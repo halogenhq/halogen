@@ -15,7 +15,8 @@ use crate::schema::props::RecordNavigation;
 use crate::table::{Nulls, TableSpec};
 use crate::trace::Trace;
 
-// The most records that a page counts for its record's place, where the table's `count_limit` isn't lower (D42).
+// The most records that a page counts for its record's place, and a client's list where its pages count none, unless the
+// table's `count_limit` is lower (D42).
 const COUNT_LIMIT: u64 = 10_000;
 
 // The most keys that a page reads of a list whose order SQL only sorts by, to find its record among them.
@@ -61,7 +62,7 @@ pub(crate) fn record_navigation<'a>(
     })
 }
 
-fn count_limit(table: &TableSpec) -> u64 {
+pub(super) fn count_limit(table: &TableSpec) -> u64 {
     table.counts_up_to().map_or(COUNT_LIMIT, |limit| limit.min(COUNT_LIMIT))
 }
 

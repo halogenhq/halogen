@@ -429,7 +429,7 @@ func (mp *managed) joinedFrom(ctx context.Context, action *bind.Action, input js
 		if len(values) > 0 {
 			var invalid validation.Errors
 			for _, name := range slices.Sorted(maps.Keys(values)) {
-				invalid.Add("input."+name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
+				invalid.Add("input."+name, fmt.Sprintf("`%s` isn't a field that this write takes.%s", name, offered("fields", nil)))
 			}
 			return nil, &web.InputError{Fields: invalid}
 		}

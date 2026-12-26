@@ -137,6 +137,25 @@ pub fn viewable_links<'a, U: PanelUser>(
     })
 }
 
+/// [`record_links`] of the records whose route keys are `keys`.
+pub fn page_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    facts: &'a ResourceFacts,
+    keys: &'a [String],
+) -> BoxFuture<'a, Vec<Option<String>>> {
+    Box::pin(async move {
+        let source = engine.source();
+        let mut links = HashMap::new();
+        let reached = source.find_all(keys).await?;
+        for record in reached.iter(engine.slug()) {
+            if let Some(url) = link_of::<U>(&*engine, facts, &record).await? {
+                links.insert(source.record().route_key_of(&record)?, url);
+            }
+        }
+        Ok(keys.iter().map(|key| links.get(key).cloned()).collect())
+    })
+}
+
 /// For each of `keys`, the URL that answers a peek at its record, when [`viewable_records`] gives it.
 pub fn peek_links<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
