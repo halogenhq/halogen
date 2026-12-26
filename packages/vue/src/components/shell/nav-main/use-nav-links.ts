@@ -102,7 +102,7 @@ export function useNavLinks(): { url: ComputedRef<string>; links: ComputedRef<Li
         return [
             keep({
                 url: root,
-                label: t('pages.dashboard.title'),
+                label: panel.value.homeLabel ?? t('pages.dashboard.title'),
                 isDashboard: true,
                 active: matches(root, url.value),
                 childActive: false,

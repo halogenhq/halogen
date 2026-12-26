@@ -52,6 +52,13 @@ it('adds the panel\'s widgets to the home alone', function () {
         ->and(data_get(dashboard('/admin'), 'panel.navigation.0.items.*.label'))->toBe(['Posts', 'Users', 'Desk', 'Reports']);
 });
 
+it('names the home as its dashboard is titled, to members alone', function () {
+    expect(data_get(pageOf(get('/admin/login')), 'props.panel.homeLabel'))->toBeNull();
+    actingAs(user('admin'));
+
+    expect(data_get(dashboard('/admin/desk'), 'panel.homeLabel'))->toBe('Newsroom');
+});
+
 it('reads the filters of the query string, each as its field takes it', function () {
     actingAs($ada = user('admin'));
     [$own] = [article(['author_id' => $ada->id]), article()];

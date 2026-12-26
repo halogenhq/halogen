@@ -30,8 +30,8 @@ use crate::{PanelId, PolicyAbility};
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
 /// an item in the sidebar, a policy and actions in its header. A panel has as many as it needs, each
 /// at its [`SLUG`](PanelPage::SLUG) under the panel, and the one whose slug is empty is its home page,
-/// at the panel's own path, whose heading is the panel's own "Dashboard", translated, unless its
-/// [`title`](PanelPage::title) says otherwise. A dashboard at a slug of its own has a title, which
+/// at the panel's own path, whose heading and sidebar item are the panel's own "Dashboard", translated,
+/// unless its [`title`](PanelPage::title) says otherwise. A dashboard at a slug of its own has a title, which
 /// its page and its sidebar item show, and its [`PanelPage`] sets its item as a custom page's does. It
 /// joins a [`Cluster`](crate::Cluster) with its [`CLUSTER`](PanelPage::CLUSTER), as
 /// `const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<AudienceCluster>());`, under the
@@ -140,6 +140,9 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
     fn props<'a>(&'a self, panel: &'a Arc<AnyPanel<U>>, user: &'a U, request: &'a Request) -> BoxFuture<'a, Props>;
+
+    // What the sidebar calls the home dashboard, unless the catalog names it.
+    fn home_label(&self) -> Option<String>;
 
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
 
@@ -330,6 +333,10 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             props.insert("filterErrors", filters.errors);
             Ok(props)
         })
+    }
+
+    fn home_label(&self) -> Option<String> {
+        Some(D::navigation_label().text()).filter(|label| !label.is_empty())
     }
 
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<D::User>]) -> Vec<String> {

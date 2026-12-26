@@ -89,7 +89,7 @@ final readonly class FirstPaint
         $first = [];
         if ($this->text('homeUrl') === '') {
             $icon = $this->text('icons.dashboardNavigationItem');
-            $first[] = ['label' => $this->catalog->message('pages.dashboard.title'), 'icon' => self::drawing(self::held($this->panel['iconNodes'] ?? null)[$icon] ?? null), 'isChild' => false];
+            $first[] = ['label' => $this->text('homeLabel') ?: $this->catalog->message('pages.dashboard.title'), 'icon' => self::drawing(self::held($this->panel['iconNodes'] ?? null)[$icon] ?? null), 'isChild' => false];
         }
         $groups = [];
         foreach (self::held($this->panel['navigation'] ?? null) as $group) {

@@ -27,7 +27,7 @@ A dashboard is a page of [widgets](index.md). Most panels have one as their home
 
 :rust[The dashboard is a type that implements `PanelPage` and `Dashboard`. Its `widgets` method adds each widget, and they appear in that order.]:go[You create a dashboard by passing its slug to `NewDashboard`. The `Widgets` method takes the widgets, and they appear in that order.]:php[A dashboard is a class that extends `Dashboard`. Its `widgets` method returns the widgets, and they appear in that order.] An empty slug makes the dashboard the home page.
 
-The page is headed "Dashboard", unless you set another :rust[`title`]:go[`Title`]:php[`title`]. Its item in the menu is always the first one, named "Dashboard":rust[, and every user sees it]:go[, and every user sees it].
+The page is headed "Dashboard", unless you set another :rust[`title`]:go[`Title`]:php[`title`]. Its item is always the first one in the menu:rust[, and every user sees it]:go[, and every user sees it]. The item has the same name as the page. To give it a shorter one, use :rust[`navigation_label`]:go[`NavigationLabel`]:php[`navigationLabel`].
 
 ## Adding another dashboard
 

@@ -98,6 +98,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const panel = usePanel();
     const auth = useAuth();
     const t = useTranslator();
+    const homeLabel = panel.homeLabel ?? t('pages.dashboard.title');
     const announcement = useListAnnouncement();
     const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
@@ -209,11 +210,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             {!panel.homeUrl && (
                                 <CommandRow
                                     value={`page:${panel.path}`}
-                                    label={t('pages.dashboard.title')}
+                                    label={homeLabel}
                                     onSelect={() => visit(panel.path || '/')}
                                 >
                                     <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                    <Title>{t('pages.dashboard.title')}</Title>
+                                    <Title>{homeLabel}</Title>
                                 </CommandRow>
                             )}
                             {(panel.navigation ?? []).flatMap((group) =>

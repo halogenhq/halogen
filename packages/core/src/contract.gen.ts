@@ -16334,6 +16334,12 @@ export interface Panel {
      */
     hasNavigationBadges?: boolean;
     /**
+     * What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
+     * `title` or a `navigation_label` of its own. Absent for a guest, and for a dashboard named by the catalog's
+     * `pages.dashboard.title`.
+     */
+    homeLabel?: string;
+    /**
      * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
      * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.
      */

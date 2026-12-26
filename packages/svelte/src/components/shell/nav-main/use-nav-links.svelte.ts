@@ -100,7 +100,7 @@ export function useNavLinks() {
             return [
                 {
                     url: root,
-                    label: t('pages.dashboard.title'),
+                    label: panel.current.homeLabel ?? t('pages.dashboard.title'),
                     isDashboard: true,
                     active: matches(root, url),
                     childActive: false,
