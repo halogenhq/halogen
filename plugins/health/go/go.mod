@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/spatie/laravel-health-go v0.1.3
-	go.laravel.com v0.5.0
+	go.laravel.com v0.5.1-0.20261225200603-d6ab2f445baf
 	halogenhq.dev/halogen v0.7.0
 )
 
@@ -18,7 +18,6 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.4 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
-	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
