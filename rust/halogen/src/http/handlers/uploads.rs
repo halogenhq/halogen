@@ -191,10 +191,7 @@ async fn manager_upload<U: PanelUser>(
     let manager = bind_for(panel, user, slug, (&key, &relation), action).await?;
     let operation = if let Some(record) = record {
         check_row_action(&*manager, user, record, BuiltinActionName::Edit).await?;
-        manager
-            .authorization()
-            .owner(user, crate::ResourcePage::Edit(record))
-            .await?;
+        manager.reads().edit_record(user, record).await?;
         Operation::Edit
     } else {
         laravel::abort_unless(offers(&manager.header_actions_for(user).await?, action), 403)?;
