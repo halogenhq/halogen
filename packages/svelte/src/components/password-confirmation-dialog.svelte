@@ -8,7 +8,7 @@
 </script>
 
 <ResponsiveDialog bind:open={() => question.open, (next) => next || question.dismiss()}>
-    <ResponsiveDialogContent class="gap-5 sm:max-w-sm! [&_[data-slot=field-separator-content]]:bg-popover">
+    <ResponsiveDialogContent class="sm:max-w-sm!">
         {#key question.id}
             <PasswordConfirmationContent {question} />
         {/key}

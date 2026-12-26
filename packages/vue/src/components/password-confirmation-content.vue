@@ -2,10 +2,11 @@
 import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
 import { useHttp } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { AuthLinkButton } from '@/components/auth-link';
 import type { ChallengeAnswer } from '@/components/multi-factor/challenge-answer';
 import PasswordConfirmationForm from '@/components/password-confirmation-form.vue';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/patterns/button';
+import SubmitButton from '@/components/submit-button.vue';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -47,10 +48,15 @@ function chooseOther(provider: string) {
         :panel-path="question.panelPath"
         :errors="form.errors"
         :processing="form.processing || question.loading"
-        in-place
         @send="send"
         @resend="question.resend(toast)"
         @choose="chooseOther"
-    />
-    <AuthLinkButton @click="question.dismiss()">{{ t('actions.cancel') }}</AuthLinkButton>
+    >
+        <template #footer="{ button }">
+            <DialogFooter>
+                <Button type="button" variant="outline" @click="question.dismiss()">{{ t('actions.cancel') }}</Button>
+                <SubmitButton v-if="button" v-bind="button.props">{{ button.label }}</SubmitButton>
+            </DialogFooter>
+        </template>
+    </PasswordConfirmationForm>
 </template>

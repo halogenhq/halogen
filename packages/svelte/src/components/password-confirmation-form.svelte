@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PasswordConfirmation } from '@halogenhq/core';
     import { router } from '@inertiajs/svelte';
-    import Challenge, { type ChallengeProps } from '@/components/multi-factor/challenge.svelte';
+    import Challenge, { type ChallengeButton, type ChallengeProps } from '@/components/multi-factor/challenge.svelte';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
 
@@ -18,10 +18,18 @@
     const t = useTranslator();
     const hasFactor = $derived(confirmation.providers.length > 0);
     const logOut = () => router.post(`${panelPath}/logout`, {}, { onSuccess: () => router.flushAll() });
+    const logIn = $derived<ChallengeButton>({
+        label: t('auth.password_confirmation.log_in_again'),
+        props: { type: 'button', onclick: logOut },
+    });
 </script>
 
 {#if !hasFactor && !confirmation.hasPassword}
-    <Button class="w-full" onclick={logOut}>{t('auth.password_confirmation.log_in_again')}</Button>
+    {#if challenge.footer}
+        {@render challenge.footer(logIn)}
+    {:else}
+        <Button {...logIn.props} class="w-full">{logIn.label}</Button>
+    {/if}
 {:else}
     <Challenge
         challenge={confirmation}

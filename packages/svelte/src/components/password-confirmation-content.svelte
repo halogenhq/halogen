@@ -1,10 +1,11 @@
 <script lang="ts">
     import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
     import { useHttp } from '@inertiajs/svelte';
-    import { AuthLinkButton } from '@/components/auth-link';
     import type { ChallengeAnswer, SendAnswer } from '@/components/multi-factor/challenge-answer.svelte';
     import PasswordConfirmationForm from '@/components/password-confirmation-form.svelte';
-    import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+    import { Button } from '@/components/patterns/button';
+    import SubmitButton from '@/components/submit-button.svelte';
+    import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
 
@@ -47,5 +48,11 @@
     onSend={send}
     onResend={() => void question.resend(toast)}
     onChoose={chooseOther}
-/>
-<AuthLinkButton onclick={question.dismiss}>{t('actions.cancel')}</AuthLinkButton>
+>
+    {#snippet footer(button)}
+        <DialogFooter>
+            <Button type="button" variant="outline" onclick={question.dismiss}>{t('actions.cancel')}</Button>
+            {#if button}<SubmitButton {...button.props}>{button.label}</SubmitButton>{/if}
+        </DialogFooter>
+    {/snippet}
+</PasswordConfirmationForm>

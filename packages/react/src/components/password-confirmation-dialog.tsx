@@ -1,11 +1,11 @@
 import { confirmationDescription, type AskedConfirmation } from '@halogenhq/core/password-confirmation';
 import { useHttp } from '@inertiajs/react';
 import { useState } from 'react';
-import { AuthLinkButton } from '@/components/auth-link';
 import type { ChallengeAnswer } from '@/components/multi-factor/challenge';
 import { PasswordConfirmationForm } from '@/components/password-confirmation-form';
+import { Button } from '@/components/patterns/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -15,7 +15,7 @@ type Props = { question: AskedConfirmation };
 export function PasswordConfirmationDialog({ question }: Props) {
     return (
         <ResponsiveDialog open={question.open} onOpenChange={(next) => !next && question.dismiss()}>
-            <ResponsiveDialogContent className="gap-5 sm:max-w-sm! [&_[data-slot=field-separator-content]]:bg-popover">
+            <ResponsiveDialogContent className="sm:max-w-sm!">
                 <Asking key={question.id} question={question} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
@@ -53,12 +53,19 @@ function Asking({ question }: Props) {
                 recovery={recovery}
                 onRecovery={setRecovery}
                 onResend={() => void question.resend(toast)}
+                footer={(button) => (
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={question.dismiss}>
+                            {t('actions.cancel')}
+                        </Button>
+                        {button}
+                    </DialogFooter>
+                )}
                 onChoose={(provider) => {
                     clearErrors();
                     void question.choose(provider, toast);
                 }}
             />
-            <AuthLinkButton onClick={question.dismiss}>{t('actions.cancel')}</AuthLinkButton>
         </>
     );
 }

@@ -912,6 +912,14 @@ export function runActions({ mount }: ActionsOptions): void {
                 await click(within(await asks()).getByRole('button', { name: recovery }));
                 await labelled(message({ message: 'auth.multi_factor.recovery_code' }));
                 const confirm = message({ message: 'auth.password_confirmation.action' });
+                const buttons = within(await asks()).getAllByRole('button');
+                const cancel = message({ message: 'actions.cancel' });
+                expect(
+                    buttons
+                        .map((button) => button.textContent.trim())
+                        .filter(Boolean)
+                        .slice(-2),
+                ).toEqual([cancel, confirm]);
                 await click(within(await asks()).getByRole('button', { name: confirm }));
                 await find({ text: 'Wrong or used code. Try another one.' });
                 expect(sent()).toEqual([]);

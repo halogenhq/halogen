@@ -9,7 +9,7 @@ const { question } = defineProps<{ question: AskedConfirmation }>();
 
 <template>
     <ResponsiveDialog :open="question.open" @update:open="(next: boolean) => next || question.dismiss()">
-        <ResponsiveDialogContent class="gap-5 sm:max-w-sm! [&_[data-slot=field-separator-content]]:bg-popover">
+        <ResponsiveDialogContent class="sm:max-w-sm!">
             <PasswordConfirmationContent :key="question.id" :question="question" />
         </ResponsiveDialogContent>
     </ResponsiveDialog>

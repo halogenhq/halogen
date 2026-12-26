@@ -14,15 +14,17 @@ type Props = Omit<ComponentProps<typeof Challenge>, 'challenge' | 'submit' | 'wi
 export function PasswordConfirmationForm({ confirmation, panelPath, ...challenge }: Props) {
     const t = useTranslator();
     const { hasPassword, providers } = confirmation;
+    const { footer } = challenge;
     if (!hasPassword && providers.length === 0) {
-        return (
+        const button = (
             <Button
-                className="w-full"
+                className={footer ? undefined : 'w-full'}
                 onClick={() => router.post(`${panelPath}/logout`, {}, { onSuccess: () => router.flushAll() })}
             >
                 {t('auth.password_confirmation.log_in_again')}
             </Button>
         );
+        return footer ? footer(button) : button;
     }
     return (
         <Challenge
