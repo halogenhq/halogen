@@ -7,13 +7,16 @@ use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\Repeater;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Schema\Operation;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
 use Halogen\Tests\Fixtures\Festival\Cue;
 use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
+use Halogen\Tests\Fixtures\Festival\Speaker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -117,6 +120,33 @@ describe('items in a column', function () {
         switchTo(user('admin', 'admin@example.com'));
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
         expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 950]]);
+    });
+
+    it('searches the select of an item that finds its options, of two on one column', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::make($festival->speakers, Speaker::class, fn (Columns $speaker): array => [
+                        TextInput::make($speaker->name)->required(),
+                        Select::make($speaker->topic)->options(['iron' => 'Iron'])->hiddenOn(Operation::Edit),
+                        Select::make($speaker->topic)->searchResultsUsing(fn (string $search): array => ['steel' => 'Steel'])->optionLabelsUsing(fn (array $topics): array => ['steel' => 'Steel'])->hiddenOn(Operation::Create),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival();
+
+        foreach (['', "?record={$festival->id}"] as $page) {
+            expect(getJson("/festival/festivals/fields/speakers.topic/options{$page}")->assertOk()->json('*.value'))->toBe(['steel']);
+        }
+        $speaks = fn (string $topic): array => ['title' => 'Midsummer', 'speakers' => [['name' => 'Ada', 'topic' => $topic]]];
+        postJson('/festival/festivals', $speaks('steel'))->assertJsonValidationErrors('speakers.0.topic');
+        postJson('/festival/festivals', $speaks('iron'))->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", $speaks('iron'))->assertJsonValidationErrors('speakers.0.topic');
+        patchJson("/festival/festivals/{$festival->id}", $speaks('steel'))->assertRedirect();
     });
 
     it('offers and takes the records that the user lists alone', function () {

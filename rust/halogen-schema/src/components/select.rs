@@ -254,7 +254,7 @@ pub struct OptionForm {
     /// The route key of the record that the form edits, which its file fields upload for, or none
     /// for a create.
     pub record_key: Option<String>,
-    /// The labels of the records that the edited record's relationship fields have chosen.
+    /// The labels of the choices that the form starts with: the edited record's, or a create's defaults.
     #[serde(default)]
     pub option_labels: crate::props::OptionLabels,
     /// The URLs of the files that the edited record's file fields hold.

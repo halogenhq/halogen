@@ -133,6 +133,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = embedded?.url || listBase;
     const phone = useIsBelow('sm');
     const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
@@ -206,7 +208,7 @@ export function ListTable({
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const filters = query.filters;
-    const labels = useFilterLabels(resource.table.filters, filters, listBase);
+    const labels = useFilterLabels(resource.table.filters, filters, filtersUrl);
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -346,7 +348,7 @@ export function ListTable({
             values: filters,
             labels,
             forms: filterForms ?? undefined,
-            optionsUrl: listBase,
+            optionsUrl: filtersUrl,
             onApply: session.filter,
             onReset: session.reset,
         },
@@ -492,7 +494,7 @@ export function ListTable({
             forms={filterForms ?? undefined}
             indicators={filterIndicators ?? undefined}
             promoted={promotedFilters(resource.table)}
-            optionsUrl={listBase}
+            optionsUrl={filtersUrl}
             onChange={session.changeFilter}
             onReset={session.reset}
         />

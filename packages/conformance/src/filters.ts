@@ -1,4 +1,4 @@
-import type { FilterValue, Resource } from '@halogenhq/core';
+import type { Action, FilterValue, Resource } from '@halogenhq/core';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SceneProps } from './case.gen';
@@ -139,6 +139,46 @@ export function runFilters({ mount }: FiltersOptions): void {
                     '/admin/posts/filters/review/fields/reviewer_id/options',
                 ]);
                 await waitFor(() => expect(applied()).toEqual(['filter[review][reviewer_id]=8']));
+            });
+        });
+
+        describe('of a relation manager', () => {
+            // The related resource's own list may have no filter of the name.
+            it("names its choice, and searches its options, at the manager's address", async () => {
+                answers(({ url }) => [{ value: '8', label: url.includes('/author/') ? 'Lan' : 'Minh' }]);
+                const select = {
+                    component: 'Select',
+                    name: 'reviewer_id',
+                    label: 'Reviewer',
+                    relationship: { titleAttribute: 'name' },
+                    searchable: true,
+                };
+                const filters = [
+                    {
+                        component: 'SelectFilter',
+                        name: 'author',
+                        label: 'Author',
+                        relationship: { titleAttribute: 'name' },
+                        searchable: true,
+                    },
+                    { component: 'QueryFilter', name: 'review', label: 'Review', form: { components: [select] } },
+                ];
+                const attach: Action = { name: 'attach', label: 'Add existing', requiresConfirmation: false };
+                const table = { ...posts.table, filters, filtersLayout: 'beforeContent', headerActions: [attach] };
+                await scene.show({
+                    resource: { ...posts, table } as unknown as Resource,
+                    records,
+                    props: { query: { filters: { author: '8' } } } as SceneProps,
+                });
+                const manager = '/admin/staff/1/relations/posts/filters';
+                await waitFor(() => expect(requests.map(({ url }) => url)).toEqual([`${manager}/author/options`]));
+                await push('Author Lan');
+                await get('option', 'Lan');
+                await click(await get('combobox', 'Reviewer'));
+                await get('option', 'Minh');
+                expect(new Set(requests.map(({ url }) => url))).toEqual(
+                    new Set([`${manager}/author/options`, `${manager}/review/fields/reviewer_id/options`]),
+                );
             });
         });
 

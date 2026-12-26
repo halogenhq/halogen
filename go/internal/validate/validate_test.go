@@ -337,6 +337,38 @@ func TestEachBlockChecksItsMorphsKeyAgainstItsOwnType(t *testing.T) {
 	}
 }
 
+func TestAnItemsChoiceIsCheckedByThePagesOwnSelect(t *testing.T) {
+	type guest struct {
+		Role string `json:"role"`
+	}
+	type gig struct {
+		Guests db.JSON[[]guest] `json:"guests"`
+	}
+	probe, g := bind.NewProbe[gig]()
+	bound, err := form.New(form.NewRepeater(&g.Guests).Schema(func(g *guest) []form.Component {
+		of := func(role string) *form.Select {
+			offered := []schema.SelectOption{{Value: role, Label: role}}
+			return form.NewSelect(&g.Role).
+				SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return offered, nil }).
+				OptionLabelsFunc(func(context.Context, []string) ([]schema.SelectOption, error) { return offered, nil })
+		}
+		return []form.Component{of("member").HiddenOn(schema.OperationEdit), of("owner").HiddenOn(schema.OperationCreate)}
+	})).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for operation, own := range map[schema.Operation]string{schema.OperationCreate: "member", schema.OperationEdit: "owner"} {
+		for _, role := range []string{"member", "owner"} {
+			values := sent(t, fmt.Sprintf(`{"guests":[{"role":%q}]}`, role))
+			_, err := validate.Check(run("").Context(), validate.Form{Inputs: bound.Inputs, Operation: operation, Values: values})
+			invalid, ok := errors.AsType[*web.InputError](err)
+			if role == own && err != nil || role != own && (!ok || invalid.Fields[0].Field != "guests.0.role") {
+				t.Errorf("%s on %s answers %v", role, operation, err)
+			}
+		}
+	}
+}
+
 func TestAPrecognitiveRequestKeepsTheErrorsOfTheFieldsThatItNames(t *testing.T) {
 	var invalid validation.Errors
 	for _, path := range []string{"name", "members", "members.0.name", "members.1.name", "members.1.tags.0"} {

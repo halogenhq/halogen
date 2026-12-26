@@ -636,14 +636,15 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		labels, err := formLabels(r, pg.inputs, record)
+		operation := pg.operation(true, denial == nil)
+		labels, err := formLabels(r, pg.inputs, operation, record)
 		if err != nil {
 			return web.Fail(err)
 		}
 		if len(labels) > 0 {
 			props.OptionLabels = schema.NewNullable(labels)
 		}
-		if err := pg.showEntries(r, data, access, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+		if err := pg.showEntries(r, data, access, record, props.EntryURLs, operation); err != nil {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
@@ -859,16 +860,9 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err == nil {
 		err = checkCurrentPasswords(r, checked.Fields(), values)
 	}
-	if err != nil {
-		// The errors of a save that another overtook wait for its merge.
-		if versioned {
-			_, overtaken := pg.keepsVersion(r, sent, versioned)
-			if conflict, ok := errors.AsType[*conflictError](overtaken); ok {
-				inertia.Flash(r, "conflict", conflict.Conflict)
-				return web.Back()
-			}
-		}
-		return pg.failed(p, r, err)
+	invalid := err
+	if invalid != nil && !versioned {
+		return pg.failed(p, r, invalid)
 	}
 	var notification *Notification
 	locks := pg.record != nil
@@ -878,6 +872,10 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			if r, err = pg.keepsVersion(r, sent, versioned); err != nil {
 				return err
 			}
+		}
+		// The errors of a save that another overtook wait for its merge.
+		if invalid != nil {
+			return invalid
 		}
 		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
 		settled, _, err := upload.StoreForm(r, upload.SessionOf(r), files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored, nil)

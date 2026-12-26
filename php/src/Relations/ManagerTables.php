@@ -22,6 +22,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RelationManagerTab;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -108,7 +109,7 @@ final readonly class ManagerTables
 
         return [
             'resource' => $this->schema->of($resource, $this->actionSchema->form($resource, $fields, null), $table, $this->choices->grant()),
-            'optionLabels' => $resource->isReadOnly ? new Map : $this->form->optionLabels($fields, null),
+            'optionLabels' => $resource->isReadOnly ? new Map : $this->form->optionLabels($fields, null, Operation::Create),
             'records' => $list->records(),
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),

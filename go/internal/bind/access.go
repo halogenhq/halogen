@@ -340,46 +340,37 @@ func (a Access) itemsForm(column string, component *schema.Component) {
 	}
 }
 
-// GrantSelectModals returns form with the modals that grants give the
-// relationship selects, by column, marked on their props: those of a
-// polymorphic relationship's type, by TypeModalsKey, as its record select's
-// typeModals.
-func GrantSelectModals(form schema.Form, grants map[string]SelectModals) schema.Form {
-	form.Components = eachField(form.Components, func(column string, component *schema.Component) bool {
-		grant := grants[column]
+// ModalProps returns the props of a relationship select that opens the modals
+// of grants: its own, under "", and each type's of a polymorphic
+// relationship's record select, under the type's name, as its typeModals.
+func ModalProps(grants map[string]SelectModals) map[string]any {
+	props := map[string]any{}
+	typed := map[string]schema.OptionModals{}
+	for kind, grant := range grants {
+		if kind != "" {
+			typed[kind] = schema.OptionModals{
+				CreateOptionForm: shown(grant.CreateOptionForm),
+				EditOptionForm:   shown(grant.EditOptionForm),
+				TableSelect:      shown(grant.TableSelect),
+			}
+			continue
+		}
 		for name, granted := range map[string]bool{
 			"createOptionForm": grant.CreateOptionForm,
 			"editOptionForm":   grant.EditOptionForm,
 			"tableSelect":      grant.TableSelect,
 		} {
 			if granted {
-				setProp(component, name, jsontext.Value("true"))
+				props[name] = true
 			}
 		}
-		typed := map[string]schema.OptionModals{}
-		for key, grant := range grants {
-			kind, ok := strings.CutPrefix(key, column+typeModalsSeparator)
-			if !ok || !grant.Any() {
-				continue
-			}
-			typed[kind] = schema.OptionModals{
-				CreateOptionForm: shown(grant.CreateOptionForm),
-				EditOptionForm:   shown(grant.EditOptionForm),
-				TableSelect:      shown(grant.TableSelect),
-			}
-		}
-		if len(typed) > 0 {
-			if encoded, err := json.Marshal(typed, json.Deterministic(true)); err == nil {
-				setProp(component, "typeModals", encoded)
-			}
-		}
-		return true
-	})
+	}
+	if len(typed) > 0 {
+		props["typeModals"] = typed
+	}
 
-	return form
+	return props
 }
-
-const typeModalsSeparator = "@"
 
 // shown is a flag of the wire that is true or absent.
 func shown(on bool) *bool {
@@ -388,13 +379,6 @@ func shown(on bool) *bool {
 	}
 
 	return new(true)
-}
-
-// TypeModalsKey is the key of the modals of the type kind of the
-// polymorphic relationship whose record select is column, beside the
-// columns' own.
-func TypeModalsKey(column, kind string) string {
-	return column + typeModalsSeparator + kind
 }
 
 // ResolveDefaults returns the defaults, by column, of the inputs that

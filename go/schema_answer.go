@@ -491,10 +491,11 @@ func shownExpansion(table schema.Table, access bind.InfolistAccess) (schema.Tabl
 
 // A formAnswer is what a request decides of a resource's form.
 type formAnswer struct {
-	Adjusted bind.Adjusted                `json:"adjusted"`
-	Access   bind.Access                  `json:"access"`
-	Defaults map[string]jsontext.Value    `json:"defaults,omitempty"`
-	Grants   map[string]bind.SelectModals `json:"grants,omitempty"`
+	Adjusted bind.Adjusted             `json:"adjusted"`
+	Access   bind.Access               `json:"access"`
+	Defaults map[string]jsontext.Value `json:"defaults,omitempty"`
+	// The modals of the relationship selects, on their components.
+	Grants bind.Adjusted `json:"grants,omitzero"`
 	// The panel's content locales as the request labels them, for a form with a translatable field.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
 }
@@ -515,36 +516,43 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(bind.Translatable(d.inputs)) > 0 {
 		answer.Locales = &locales
 	}
-	granted, err := resource.selectModals(ctx)
-	if err != nil {
-		return formAnswer{}, err
-	}
-	for column, modals := range granted {
-		if answer.Grants == nil {
-			answer.Grants = map[string]bind.SelectModals{}
+	var grants []bind.Adjustment
+	for _, adjustment := range d.adjustments {
+		if adjustment.Select == nil {
+			continue
 		}
-		answer.Grants[column] = modals.grant
+		modals, err := resource.selectModals(ctx, answer.Access, *adjustment.Select)
+		if err != nil {
+			return formAnswer{}, err
+		}
+		granted := make(map[string]bind.SelectModals, len(modals))
+		for kind, of := range modals {
+			granted[kind] = of.grant
+		}
+		grants = append(grants, bind.Adjustment{Path: adjustment.Path, Props: func(context.Context) (map[string]any, error) { return bind.ModalProps(granted), nil }})
 	}
+	answer.Grants, err = bind.ResolveAdjustments(ctx, grants)
 
-	return answer, nil
+	return answer, err
 }
 
 func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
-	form, err := a.Adjusted.Form(declared)
+	// The components that an adjustment drops would move the others from their places.
+	form, err := a.Grants.Form(declared)
 	if err != nil {
+		return schema.Form{}, err
+	}
+	if form, err = a.Adjusted.Form(form); err != nil {
 		return schema.Form{}, err
 	}
 	form = bind.Fill(a.Access.Form(form), a.Defaults)
 	form.Locales = a.Locales
-	if len(a.Grants) == 0 {
-		return form, nil
-	}
 
-	return bind.GrantSelectModals(form, a.Grants), nil
+	return form, nil
 }
 
 func (a formAnswer) locked(inputs []bind.Input) formAnswer {
-	a.Access, a.Grants = a.Access.LockAll(inputs), nil
+	a.Access, a.Grants = a.Access.LockAll(inputs), bind.Adjusted{}
 
 	return a
 }

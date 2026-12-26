@@ -22,6 +22,7 @@ use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
@@ -226,7 +227,7 @@ final class RecordList
             if ($input !== null) {
                 $values = array_intersect_key(app(PageForm::class)->shown($filter->shownFields(), $input), $asked);
                 $values = array_filter($values, fn (mixed $value): bool => $value !== null);
-                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values), new Map($values));
+                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values, Operation::Create), new Map($values));
             }
         }
 

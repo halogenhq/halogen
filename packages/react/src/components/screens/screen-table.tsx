@@ -1,4 +1,10 @@
-import { recordUrl, type Records, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import {
+    listUrl as listAddress,
+    recordUrl,
+    type Records,
+    type ResourceRecord,
+    type TableWidgetData,
+} from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -44,7 +50,7 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         isNarrow: inAnswer && isNarrow,
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => NO_RUNNER,
-        url: base,
+        url: listAddress(panel.path, resource),
         runner: NO_RUNNER,
         source,
         // An answer's parts sit under its screen's title, as the other parts' headings do.

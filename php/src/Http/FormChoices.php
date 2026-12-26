@@ -8,7 +8,6 @@ use Closure;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
-use Halogen\Form\ListField;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RelatedRecord;
@@ -33,25 +32,32 @@ final readonly class FormChoices
 {
     public function __construct(private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
 
-    /** The page whose field the request asks about, which names the record that it edits. */
-    public static function operation(Request $request): Operation
+    /**
+     * The page whose field the request asks about, which names the record that it edits. A page of its own form has one.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function operation(Resource $resource, Request $request): Operation
     {
-        return ListQuery::text($request->query('record')) === null ? Operation::Create : Operation::Edit;
+        return match (true) {
+            $resource instanceof PageResource => $resource->operation(),
+            ListQuery::text($request->query('record')) === null => Operation::Create,
+            default => Operation::Edit,
+        };
     }
 
     /**
      * The field at a place after the lists that hold it: of two on one column that answer, the one that the operation's
      * page shows.
      *
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields
      * @return list<Field>
      */
-    public static function chain(Resource $resource, string $name, Operation $operation): array
+    public static function chain(array $fields, string $name, Operation $operation): array
     {
-        $fields = $resource->resolveForm()->fields;
-        $answering = array_values(array_filter($fields, self::answers(...)));
-
-        return FormTree::chain($answering, $name, shownOn: $operation) ?: FormTree::chain($answering, $name) ?: FormTree::chain($fields, $name);
+        return FormTree::chain($fields, $name, shownOn: $operation, answers: self::answers(...))
+            ?: FormTree::chain($fields, $name, answers: self::answers(...))
+            ?: FormTree::chain($fields, $name);
     }
 
     /**
@@ -64,7 +70,7 @@ final readonly class FormChoices
     public function field(Resource $resource, string $name, Operation $operation): Field
     {
         // A field of an item is at `sections.story.post_id`, whatever the item.
-        $chain = self::chain($resource, $name, $operation) ?: throw new NotFoundHttpException;
+        $chain = self::chain($resource->resolveForm()->fields, $name, $operation) ?: throw new NotFoundHttpException;
         foreach ($chain as $field) {
             // A field that the policy decides on each record is on some record's page.
             if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
@@ -137,7 +143,7 @@ final readonly class FormChoices
 
     private static function answers(Field $field): bool
     {
-        return $field instanceof ChoosesRecords || $field instanceof RichEditor || $field instanceof ListField
+        return $field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof RichEditor
             || $field->related instanceof OffersOptions || FieldOptions::offers($field);
     }
 

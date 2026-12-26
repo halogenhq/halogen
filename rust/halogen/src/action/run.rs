@@ -275,7 +275,17 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     )?;
     Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
     if let Some(panel) = relating_panel::<U>(form).await? {
-        check_relationships(form, user, &values, &related_resources(&panel, form), None, None, check).await?;
+        check_relationships(
+            form,
+            user,
+            &values,
+            &related_resources(&panel, form),
+            None,
+            None,
+            check,
+            Operation::Create,
+        )
+        .await?;
     }
     stop_precognition_after_step(form, Operation::Create, user, &values, check).await?;
     Ok(values)
@@ -298,7 +308,7 @@ pub(super) async fn option_labels<U: Send + Sync + 'static>(
         return Ok(OptionLabels::default());
     };
     let panel = relating_panel::<U>(form).await?;
-    form_option_labels(panel.as_deref(), user, form, values).await
+    form_option_labels(panel.as_deref(), user, form, values, Operation::Create).await
 }
 
 // A run that takes no uploads fails here: its files can't be ones that the user uploaded.

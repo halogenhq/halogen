@@ -2,14 +2,23 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
+use Halogen\FormPage;
+use Halogen\Notification;
+use Halogen\Schema\Operation;
 use Halogen\Testing\HalogenPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
 use Halogen\Tests\Fixtures\Studio\SettingsData;
 use Halogen\Tests\Fixtures\Studio\SettingsPage;
+use Halogen\Tests\Fixtures\Studio\SiteCluster;
 use Halogen\Tests\StudioTestCase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -20,6 +29,7 @@ use PHPUnit\Framework\ExpectationFailedException;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
@@ -40,6 +50,77 @@ it('shows widgets around the form to those who may see them', function () {
     expect($page->inertiaProps('headerWidgets'))->toBe([])->and($page->inertiaProps('footerWidgets'))->toBe([])
         ->and((array) $page->inertiaProps())->not->toHaveKey('widget:release-figures');
 });
+
+/**
+ * Binds a page of the settings that offers a tagline by the field of each operation, which names it.
+ *
+ * @param  Closure(Closure(string): Select): list<Select>  $taglines
+ */
+function settingsOf(?SettingsData $mounted, Closure $taglines): void
+{
+    app()->bind(SettingsPage::class, fn () => new /** @extends FormPage<SettingsData> */ class($mounted, $taglines) extends FormPage
+    {
+        protected string $data = SettingsData::class;
+
+        /** @param Closure(Closure(string): Select): list<Select> $taglines */
+        public function __construct(private readonly ?SettingsData $mounted, private readonly Closure $taglines) {}
+
+        public function ability(): string
+        {
+            return 'open-settings';
+        }
+
+        public function submitAbility(): string
+        {
+            return 'change-settings';
+        }
+
+        public function slug(): string
+        {
+            return 'settings';
+        }
+
+        public function cluster(): string
+        {
+            return SiteCluster::class;
+        }
+
+        public function form(Columns $settings): Form
+        {
+            return Form::make([
+                TextInput::make($settings->name)->required(),
+                ...($this->taglines)(fn (string $label): Select => Select::make($settings->tagline)->searchResultsUsing(fn (string $search): array => ['iron' => $label])->optionLabelsUsing(fn (array $taglines): array => ['iron' => $label])),
+            ]);
+        }
+
+        public function mount(): ?SettingsData
+        {
+            return $this->mounted;
+        }
+
+        public function submit(Input $data): ?Notification
+        {
+            return null;
+        }
+    });
+}
+
+it('searches the field that a page shows, of two on one column, by whether it mounts something', function (?SettingsData $mounted, string $label) {
+    settingsOf($mounted, fn (Closure $tagline): array => [$tagline('Iron, at first')->hiddenOn(Operation::Edit), $tagline('Iron, since')->hiddenOn(Operation::Create)]);
+    actingAs(user('admin'));
+
+    getJson('/studio/site/settings/fields/tagline/options')->assertOk()->assertExactJson([['label' => $label, 'value' => 'iron']]);
+})->with([
+    'nothing' => [null, 'Iron, at first'],
+    'its data' => [new SettingsData('The Forge', 'iron'), 'Iron, since'],
+]);
+
+it('labels what a page holds by the field that it shows, of two on one column, by whether the user may save it', function (string $role, string $label) {
+    settingsOf(new SettingsData('The Forge', 'iron'), fn (Closure $tagline): array => [$tagline('Iron, to change')->hiddenOn(Operation::View), $tagline('Iron, to read')->visibleOn(Operation::View)]);
+    actingAs(user($role));
+
+    expect(get('/studio/site/settings')->assertOk()->inertiaProps('optionLabels'))->toBe(['tagline' => $label]);
+})->with(['who may' => ['admin', 'Iron, to change'], 'who may not' => ['editor', 'Iron, to read']]);
 
 it('shows what a page mounts to those who may read it, and why they can\'t save it', function () {
     actingAs(user('admin'));

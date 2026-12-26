@@ -58,7 +58,7 @@ final readonly class RecordViews
             entryUrls: $states->urls,
             record: $values,
             resource: $this->schema->of($resource, $this->actionSchema->form($resource, $fields, $record), $this->tables->of($resource)),
-            optionLabels: $this->form->optionLabels($fields, $record),
+            optionLabels: $this->form->optionLabels($fields, $record, Operation::View),
         );
     }
 }

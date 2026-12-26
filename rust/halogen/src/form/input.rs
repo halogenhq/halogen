@@ -14,13 +14,13 @@ use serde_json::{Map, Value, json};
 
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
-use super::fields::repeater::item_fields;
+use super::fields::repeater::{item_fields, item_fields_of_page};
 use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
 use super::item_passwords::ItemPasswords;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
-use super::{Field, FormData, FormSpec, Operation, Written};
+use super::{Field, FormData, FormSpec, Operation, Written, fields_of_page};
 use crate::Resource;
 use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::form::Wording;
@@ -834,7 +834,7 @@ impl FormInput {
                 writable.push(name);
             }
         }
-        mutate_dehydrated(form, &mut input, |field| {
+        mutate_dehydrated(form, operation, &mut input, |field| {
             check.as_ref().is_none_or(|check| check.covers(field))
         })?;
         let inputs: Vec<&str> = form
@@ -885,8 +885,19 @@ impl FormInput {
         related: &[(&str, &dyn Resource<U>)],
         record: Option<&Map<String, Value>>,
         except: Option<&str>,
+        operation: Operation,
     ) -> laravel::Result<()> {
-        check_relationships(form, user, &self.values, related, record, except, self.check()).await
+        check_relationships(
+            form,
+            user,
+            &self.values,
+            related,
+            record,
+            except,
+            self.check(),
+            operation,
+        )
+        .await
     }
 
     /// Stops the save of a Precognition request once its input is valid, before anything is written
@@ -1101,10 +1112,12 @@ async fn check_current_passwords<U: Send + Sync + 'static>(
 // A Precognition request doesn't validate the other fields, whose values may not decode yet.
 fn mutate_dehydrated(
     form: &FormSpec,
+    operation: Operation,
     input: &mut Map<String, Value>,
     validates: impl Fn(&str) -> bool,
 ) -> laravel::Result<()> {
-    for field in form.fields().filter(|field| validates(field.name())) {
+    let fields = fields_of_page(form.fields(), operation).into_iter();
+    for field in fields.filter(|field| validates(field.name())) {
         if let Some(value) = input.remove(field.name()) {
             input.insert(field.name().to_owned(), field.mutate_dehydrated_state(value)?);
         }
@@ -1137,6 +1150,7 @@ async fn can_choose<U: Sync + 'static>(
 }
 
 // The check of `FormInput::check_relationships`, which an action's modal runs on its input too.
+#[expect(clippy::too_many_arguments, reason = "each is one of the save's")]
 pub(crate) async fn check_relationships<U: Sync + 'static>(
     form: &FormSpec,
     user: &U,
@@ -1145,9 +1159,10 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
     record: Option<&Map<String, Value>>,
     except: Option<&str>,
     check: Option<&Precognition>,
+    operation: Operation,
 ) -> laravel::Result<()> {
     let mut errors = InvalidInput::new();
-    for field in form.fields() {
+    for field in fields_of_page(form.fields(), operation) {
         let name = field.name();
         if let Some(morph) = field.morph() {
             let allowed = match morph.written(name, values, record) {
@@ -1198,7 +1213,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
     let held = record
         .map(|record| item_fields(form.fields(), record))
         .unwrap_or_default();
-    for item in item_fields(form.fields(), values) {
+    for item in item_fields_of_page(form.fields(), values, operation) {
         let name = item.field.name();
         if let Some(morph) = item.field.morph() {
             // The type and the key make one choice, which an item keeps from any of the record's items.
@@ -1421,13 +1436,13 @@ mod tests {
         let Value::Object(mut values) = json!({ "title": "rust", "views": "not yet a number" }) else {
             unreachable!()
         };
-        mutate_dehydrated(&form.spec, &mut values, |field| field == "title").unwrap();
+        mutate_dehydrated(&form.spec, Operation::Create, &mut values, |field| field == "title").unwrap();
         assert_eq!(
             Value::Object(values.clone()),
             json!({ "title": "RUST", "views": "not yet a number" })
         );
         assert_eq!(
-            mutate_dehydrated(&form.spec, &mut values, |_| true)
+            mutate_dehydrated(&form.spec, Operation::Create, &mut values, |_| true)
                 .unwrap_err()
                 .status(),
             500

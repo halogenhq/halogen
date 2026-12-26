@@ -2,17 +2,22 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
-use Halogen\Form\TextInput;
 use Halogen\Icons\IconDrawings;
 use Halogen\Schema\Operation;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\Move;
+use Halogen\Tests\Fixtures\Newsroom\MoveInput;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Room;
 use Halogen\Tests\Fixtures\Newsroom\Series;
@@ -197,7 +202,7 @@ it('answers for the field of the page that asks, of two on one column', function
             return Form::make([
                 Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Next'))->tableSelect()->hiddenOn(Operation::Edit),
                 Select::relationship($series->issue->title)->nullable()->queryUsing(fn (Builder $issues): Builder => $issues->where('title', 'Last'))->tableSelect()->hiddenOn(Operation::Create),
-                TextInput::make($series->city)->nullable()->hiddenOn(Operation::Edit),
+                Select::make($series->city)->nullable()->options(['hanoi' => 'Hanoi'])->hiddenOn(Operation::Edit),
                 Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => self::CITIES)->hiddenOn(Operation::Create),
             ]);
         }
@@ -214,6 +219,46 @@ it('answers for the field of the page that asks, of two on one column', function
     // The create page's field has no options, so the other answers for both pages.
     expect(offeredBy("{$fields}/city/options"))->toBe(['hanoi', 'hue', 'oslo'])
         ->and(offeredBy("{$fields}/city/options?{$record}"))->toBe(['hanoi', 'hue', 'oslo']);
+});
+
+it("searches the select that an action's modal shows, of two on one column", function () {
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextColumn::make($article->title)])->recordActions([Move::using(function (Definition $action): Definition {
+                $searches = fn (Select $number, string $label): Select => $number->searchResultsUsing(fn (string $search): array => [7 => $label])->optionLabelsUsing(fn (array $numbers): array => [7 => $label]);
+
+                return $action->schema(MoveInput::class, fn (Columns $input): array => [
+                    $searches(Select::make($input->number), 'Hidden')->hiddenOn(Operation::Create),
+                    $searches(Select::make($input->number), 'Shown')->hiddenOn(Operation::Edit),
+                ]);
+            })]);
+        }
+    });
+    [$forge] = newsrooms();
+
+    getJson("/newsroom/forge/articles/{$forge->article->id}/actions/move/fields/number/options")->assertOk()->assertExactJson([['value' => '7', 'label' => 'Shown']]);
+});
+
+it("labels what a page starts with by the page's own field, of two on one column", function () {
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function form(Columns $series): Form
+        {
+            $beat = fn (string $label): Select => Select::make($series->beat)->nullable()->searchResultsUsing(fn (string $search): array => ['local' => $label])->optionLabelsUsing(fn (array $beats): array => ['local' => $label]);
+
+            return Form::make([
+                $beat('Local, in print')->hiddenOn(Operation::Create),
+                $beat('Local, in draft')->default('local')->hiddenOn(Operation::Edit),
+            ]);
+        }
+    });
+    [$forge] = newsrooms();
+    $forge->series->forceFill(['beat' => 'local'])->save();
+
+    expect(data_get(seriesPage($forge->series), 'optionLabels'))->toBe(['beat' => 'Local, in print'])
+        ->and(data_get(wire(propsOf(get('/newsroom/forge/series/create'), 'ResourcesCreateProps')), 'optionLabels'))->toBe(['beat' => 'Local, in draft']);
 });
 
 it('links what the page sends, with the values of the join table, and tells of the change', function () {

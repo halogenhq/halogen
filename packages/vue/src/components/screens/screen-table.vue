@@ -26,7 +26,7 @@ function useNarrow(measured: () => HTMLElement | null) {
 </script>
 
 <script setup lang="ts">
-import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import { listUrl as listAddress, recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/patterns/button';
@@ -68,7 +68,7 @@ const embedded = computed((): EmbeddedTable => ({
     isNarrow: inAnswer && isNarrow.value,
     recordUrl: (record: ResourceRecord) => recordUrl(base.value, resource.value, record),
     runnerFor: () => NO_RUNNER,
-    url: base.value,
+    url: listAddress(panel.value.path, resource.value),
     runner: NO_RUNNER,
     source,
     // An answer's parts sit under its screen's title, as the other parts' headings do.

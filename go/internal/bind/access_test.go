@@ -297,29 +297,18 @@ func TestALensWithholdsWhatItsResourcesTableWithholdsUnlessItHasTheColumn(t *tes
 	}
 }
 
-func TestAPolymorphicRecordSelectShowsTheModalsGrantedForEachOfItsTypes(t *testing.T) {
-	var form schema.Form
-	if err := json.Unmarshal([]byte(`{"components":[{"component":"FusedGroup","children":[
-		{"component":"Select","name":"lead_type"},
-		{"component":"Select","name":"lead_id"}
-	]}]}`), &form); err != nil {
-		t.Fatal(err)
-	}
-	got, err := json.Marshal(bind.GrantSelectModals(form, map[string]bind.SelectModals{
-		bind.TypeModalsKey("lead_id", "post"):    {TableSelect: true},
-		bind.TypeModalsKey("lead_id", "meetup"):  {CreateOptionForm: true, EditOptionForm: true},
-		bind.TypeModalsKey("lead_id", "venue"):   {},
-		bind.TypeModalsKey("lead_type", "post"):  {},
-		bind.TypeModalsKey("speaker_id", "post"): {TableSelect: true},
-	}).Components)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `[{"component":"FusedGroup","children":[{"component":"Select","name":"lead_type"},{"component":"Select","name":"lead_id",` +
-		`"typeModals":{"meetup":{"createOptionForm":true,"editOptionForm":true},"post":{"tableSelect":true}}}]}]`
-	var a, b any
-	if json.Unmarshal(got, &a) != nil || json.Unmarshal([]byte(want), &b) != nil || !equal(a, b) {
-		t.Errorf("the form is\n%s\nnot\n%s", got, want)
+func TestASelectShowsTheModalsGrantedToItAndToEachOfItsTypes(t *testing.T) {
+	for want, grants := range map[string]map[string]bind.SelectModals{
+		`{}`: {"": {}},
+		`{"createOptionForm":true,"tableSelect":true}`: {"": {CreateOptionForm: true, TableSelect: true}},
+		`{"typeModals":{"meetup":{"createOptionForm":true,"editOptionForm":true},"post":{"tableSelect":true}}}`: {
+			"meetup": {CreateOptionForm: true, EditOptionForm: true},
+			"post":   {TableSelect: true},
+		},
+	} {
+		if got, err := json.Marshal(bind.ModalProps(grants), json.Deterministic(true)); err != nil || string(got) != want {
+			t.Errorf("%v shows %s, not %s: %v", grants, got, want, err)
+		}
 	}
 }
 

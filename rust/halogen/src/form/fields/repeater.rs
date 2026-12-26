@@ -19,7 +19,8 @@ use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::with_attribute;
 use crate::form::{
-    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field, field_of_page,
+    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
+    fields_of_page,
 };
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
@@ -854,6 +855,7 @@ impl Items {
         path: &str,
         access: &'a FieldAccess,
         operation: Operation,
+        answers: &dyn Fn(&Field) -> bool,
     ) -> Option<(&'a Field, bool)> {
         let (kind, rest) = match self.form.values_key() {
             Some(_) => {
@@ -867,6 +869,7 @@ impl Items {
             access.items(&item_key(list, kind.block)),
             rest,
             operation,
+            answers,
         )
     }
 
@@ -1059,24 +1062,31 @@ fn is_restricted(access: &FieldAccess) -> bool {
     !access.hidden.is_empty() || !access.read_only.is_empty() || access.items.values().any(is_restricted)
 }
 
-/// The field at `path` on `operation`'s page, such as `members.photo`, and whether the user may not write it.
+/// The field at `path` that `answers`, such as `members.photo`, and whether the user may not write it: of two, the one
+/// that `operation`'s page shows.
 pub(crate) fn located<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     access: &'a FieldAccess,
     path: &str,
     operation: Operation,
+    answers: &dyn Fn(&Field) -> bool,
 ) -> Option<(&'a Field, bool)> {
     let (name, rest) = match path.split_once('.') {
         Some((name, rest)) => (name, Some(rest)),
         None => (path, None),
     };
-    let holds = |field: &&Field| rest.is_none() || field.items().is_some();
-    let field = field_of_page(fields.into_iter().filter(holds), name, operation)?;
+    let mut named: Vec<&'a Field> = fields.into_iter().filter(|field| field.name() == name).collect();
+    named.sort_by_key(|field| field.is_hidden_on(operation));
     let locked = access.is_locked(name);
     match rest {
-        None => Some((field, locked)),
+        None => named
+            .into_iter()
+            .find(|field| answers(field))
+            .map(|field| (field, locked)),
         Some(rest) => {
-            let (found, item_locked) = field.items()?.field(name, rest, access, operation)?;
+            let (found, item_locked) = named
+                .into_iter()
+                .find_map(|field| field.items()?.field(name, rest, access, operation, answers))?;
             Some((found, locked || item_locked))
         }
     }
@@ -1273,18 +1283,58 @@ pub(crate) fn item_fields<'a>(
     values: &'a Map<String, Value>,
 ) -> Vec<ItemField<'a>> {
     let mut found = Vec::new();
-    collect_item_fields(fields, values, "", "", &mut found);
+    collect_item_fields(fields, values, &|fields| fields, "", "", &mut found);
+    found
+}
+
+/// Those that `operation`'s page shows, of the lists that it shows.
+pub(crate) fn shown_item_fields<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+    operation: Operation,
+) -> Vec<ItemField<'a>> {
+    let mut found = Vec::new();
+    collect_item_fields(
+        fields,
+        values,
+        &|mut fields| {
+            fields.retain(|field| !field.is_hidden_on(operation));
+            fields
+        },
+        "",
+        "",
+        &mut found,
+    );
+    found
+}
+
+/// Those that a write of `operation`'s page fills: one for each column, as [`fields_of_page`] chooses it.
+pub(crate) fn item_fields_of_page<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+    operation: Operation,
+) -> Vec<ItemField<'a>> {
+    let mut found = Vec::new();
+    collect_item_fields(
+        fields,
+        values,
+        &|fields| fields_of_page(fields, operation),
+        "",
+        "",
+        &mut found,
+    );
     found
 }
 
 fn collect_item_fields<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    keep: &dyn Fn(Vec<&'a Field>) -> Vec<&'a Field>,
     path: &str,
     item: &str,
     found: &mut Vec<ItemField<'a>>,
 ) {
-    for field in fields {
+    for field in keep(fields.into_iter().collect()) {
         let (Some(items), Some(list)) = (field.items(), values.get(field.name())) else {
             continue;
         };
@@ -1298,7 +1348,7 @@ fn collect_item_fields<'a>(
                 None => format!("{list_path}."),
             };
             let item_path = items.item_path(&format!("{item}{}", field.name()), index);
-            for item_field in kind.form.fields() {
+            for item_field in keep(kind.form.fields().collect()) {
                 found.push(ItemField {
                     field: item_field,
                     path: format!("{kind_path}{}", item_field.name()),
@@ -1309,6 +1359,7 @@ fn collect_item_fields<'a>(
             collect_item_fields(
                 kind.form.fields(),
                 item_values,
+                keep,
                 &kind_path,
                 &format!("{item_path}."),
                 found,
@@ -1648,7 +1699,7 @@ mod tests {
         ));
         let access = FieldAccess::default();
         for (operation, shown) in [(Operation::Create, "Draft"), (Operation::Edit, "Headline")] {
-            let (field, _) = located(form.fields(), &access, "title", operation).unwrap();
+            let (field, _) = located(form.fields(), &access, "title", operation, &|_| true).unwrap();
             assert_eq!(field.label(), shown);
         }
     }
@@ -1665,7 +1716,7 @@ mod tests {
             }),
         ));
         let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
-        let at = |access, path| located(form.fields(), access, path, Operation::Create);
+        let at = |access, path| located(form.fields(), access, path, Operation::Create, &|_| true);
         let (photo, locked) = at(&admin, "members.photo").unwrap();
         assert!(photo.upload().is_some() && !locked);
         let editor = ready(form.spec.access(&Editor { admin: false })).unwrap();
@@ -1855,8 +1906,14 @@ mod tests {
             ))
         }),));
         let access = FieldAccess::default();
-        let (select, locked) =
-            located(form.fields(), &access, "members.role", Operation::Create).expect("the items' select");
+        let (select, locked) = located(
+            form.fields(),
+            &access,
+            "members.role",
+            Operation::Create,
+            &Field::loads_options,
+        )
+        .expect("the items' select");
         assert!(!locked);
         let found = ready(search_results(select, "own")).unwrap().unwrap();
         let values: Vec<_> = found.iter().map(|option| option.value.as_str()).collect();
@@ -1867,7 +1924,7 @@ mod tests {
             { "name": "Bob", "role": "member" },
         ] }));
         assert_eq!(
-            ready(item_search_result_labels(form.fields(), &members)).unwrap(),
+            ready(item_search_result_labels(form.fields(), &members, Operation::Edit)).unwrap(),
             [(
                 "members.role".to_owned(),
                 json!([{ "value": "owner", "label": "OWNER" }, { "value": "member", "label": "MEMBER" }]),
@@ -1884,5 +1941,43 @@ mod tests {
         assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), ["members.1.role"]);
         // An item that the record holds as it is keeps its role.
         assert!(ready(form.spec.check_search_results(Operation::Edit, &chosen, Some(&chosen))).is_ok());
+    }
+
+    #[test]
+    fn an_items_choice_is_found_and_checked_by_the_pages_own_select() {
+        let of = |role: &'static str| {
+            Select::new(Member::ROLE)
+                .search_results_with(move |_search: String| async move { Ok([(role, role)]) })
+                .option_label_with(move |chosen: String| async move { Ok((chosen == role).then_some(role)) })
+        };
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                of("member").hidden_on(Operation::Edit),
+                of("owner").hidden_on(Operation::Create),
+            ))
+        }),));
+        for (operation, own, other) in [
+            (Operation::Create, "member", "owner"),
+            (Operation::Edit, "owner", "member"),
+        ] {
+            let chosen = |role: &str| input(json!({ "members": [{ "role": role }] }));
+            assert!(ready(form.spec.check_search_results(operation, &chosen(own), None)).is_ok());
+            assert!(ready(form.spec.check_search_results(operation, &chosen(other), None)).is_err());
+        }
+
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                Select::new(Member::ROLE)
+                    .options([("member", "Member")])
+                    .hidden_on(Operation::Edit),
+                of("owner").hidden_on(Operation::Create),
+            ))
+        }),));
+        for operation in [Operation::Create, Operation::Edit] {
+            let access = FieldAccess::default();
+            let (select, _) = located(form.fields(), &access, "members.role", operation, &Field::loads_options)
+                .expect("the one select that finds its options");
+            assert!(select.search_options().is_some());
+        }
     }
 }

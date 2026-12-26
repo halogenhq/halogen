@@ -198,7 +198,7 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if !form.EveryChoice {
 		choices = form.Fields(checked.Validated)
 	}
-	if err := asked.FailuresOf(Choices(ctx, choices, submitted, form.Stored)); err != nil {
+	if err := asked.FailuresOf(Choices(ctx, bind.OfPage(choices, form.Operation), submitted, form.Stored)); err != nil {
 		return Checked{}, err
 	}
 

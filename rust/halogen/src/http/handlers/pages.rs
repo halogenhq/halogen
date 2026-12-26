@@ -80,7 +80,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     };
     let option_labels = match &record {
         Some(record) if has_option_labels(page.form()) => {
-            Some(form_option_labels(Some(&panel), &user, page.form(), record).await?)
+            Some(form_option_labels(Some(&panel), &user, page.form(), record, operation).await?)
         }
         _ => None,
     };

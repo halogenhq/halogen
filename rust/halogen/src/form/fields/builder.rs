@@ -953,7 +953,8 @@ mod tests {
             }),));
         let fields: Vec<&Field> = form.fields().collect();
         let access = FieldAccess::default();
-        let located = |path| super::super::repeater::located(fields.iter().copied(), &access, path, Operation::Create);
+        let located =
+            |path| super::super::repeater::located(fields.iter().copied(), &access, path, Operation::Create, &|_| true);
         assert!(located("content.spacer.image").is_some_and(|(field, _)| field.upload().is_some()));
         assert!(located("content.heading.content").is_some());
         for missing in ["content.image", "content.heading.image", "content.quote.image"] {
@@ -1073,8 +1074,14 @@ mod tests {
             },
         ),));
         let access = FieldAccess::default();
-        let (select, locked) =
-            located(form.fields(), &access, "content.heading.level", Operation::Create).expect("the block's select");
+        let (select, locked) = located(
+            form.fields(),
+            &access,
+            "content.heading.level",
+            Operation::Create,
+            &Field::loads_options,
+        )
+        .expect("the block's select");
         assert!(!locked);
         let found = ready(search_results(select, "3")).unwrap().unwrap();
         let values: Vec<_> = found.iter().map(|option| option.value.as_str()).collect();
@@ -1084,7 +1091,7 @@ mod tests {
             unreachable!()
         };
         assert_eq!(
-            ready(item_search_result_labels(form.fields(), &content)).unwrap(),
+            ready(item_search_result_labels(form.fields(), &content, Operation::Edit)).unwrap(),
             [(
                 "content.heading.level".to_owned(),
                 json!([{ "value": "h3", "label": "Heading 3" }]),

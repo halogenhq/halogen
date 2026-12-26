@@ -440,7 +440,7 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		return modal, err
 	}
 	if len(modal.Fill) > 0 {
-		labels, err := formLabels(r, action.Inputs, modal.Fill)
+		labels, err := formLabels(r, action.Inputs, schema.OperationCreate, modal.Fill)
 		if err != nil {
 			return modal, err
 		}
@@ -488,7 +488,7 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if blank.LockedForm, err = pg.resource.lockedForm(r, record); err != nil {
 			return blank, err
 		}
-		blank.OptionLabels, err = pg.optionLabels(r, record)
+		blank.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationEdit, record)
 		if err != nil {
 			return blank, err
 		}
@@ -682,7 +682,9 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		Resource:                 pg.viewSchemaProp(r, record),
 		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
-		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+			return pg.resource.optionLabels(r, schema.OperationView, record)
+		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
 		}),
@@ -787,7 +789,9 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		FormActions:              inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return formActions() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
 		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return isAllowed(pg.authorizeViewPage(r, record)) }),
-		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+			return pg.resource.optionLabels(r, schema.OperationEdit, record)
+		}),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			viewer, err := mayRead()
 			if err != nil {
@@ -841,10 +845,6 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 
 func (pg *resourcePages) find(r *web.Request, trace trace) (any, error) {
 	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
-}
-
-func (pg *resourcePages) optionLabels(r *web.Request, record any) (schema.OptionLabels, error) {
-	return pg.resource.optionLabels(r, record)
 }
 
 // A save that another save overtook writes nothing, and goes back with the conflict flash, which the form merges.

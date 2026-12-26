@@ -459,6 +459,48 @@ func ShownOn(operation schema.Operation) func(Input) bool {
 	return func(input Input) bool { return !slices.Contains(input.HiddenOn, operation) }
 }
 
+// On returns the fields of inputs that operation's page shows, with those of
+// each list's items.
+func On(inputs []Input, operation schema.Operation) []Input {
+	shown := slices.DeleteFunc(slices.Clone(inputs), func(input Input) bool { return !ShownOn(operation)(input) })
+	for i, input := range shown {
+		if input.Items == nil {
+			continue
+		}
+		items := *input.Items
+		items.Kinds = slices.Clone(items.Kinds)
+		for at, kind := range items.Kinds {
+			items.Kinds[at].Inputs = On(kind.Inputs, operation)
+		}
+		shown[i].Items = &items
+	}
+
+	return shown
+}
+
+// OfPage returns inputs, and those of each list's items, with one for each
+// column: of two that share it, the one that operation's page shows.
+func OfPage(inputs []Input, operation schema.Operation) []Input {
+	var chosen []Input
+	for _, input := range inputs {
+		if slices.ContainsFunc(chosen, func(other Input) bool { return other.Field.Column == input.Field.Column }) {
+			continue
+		}
+		input, _ = InputAt(inputs, input.Field.Column, ShownOn(operation))
+		if input.Items != nil {
+			items := *input.Items
+			items.Kinds = slices.Clone(items.Kinds)
+			for at, kind := range items.Kinds {
+				items.Kinds[at].Inputs = OfPage(kind.Inputs, operation)
+			}
+			input.Items = &items
+		}
+		chosen = append(chosen, input)
+	}
+
+	return chosen
+}
+
 // Writes reports whether the input writes its column on operation.
 func (i Input) Writes(operation schema.Operation) bool {
 	return !slices.Contains(i.Unwritten, operation)
