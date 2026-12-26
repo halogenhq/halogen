@@ -37,3 +37,19 @@ func TestALinesProductFillsItsPriceAlone(t *testing.T) {
 		AssertSet("items.1.unit_price", product.Price).
 		AssertNotSet("items.0.unit_price")
 }
+
+func TestTheCustomersCountryFillsTheAddressesWithoutOne(t *testing.T) {
+	client := serve(t, shop.Customers().Form(live.AddressesForm))
+	staff := client.Create(factories.User.State(factories.Staff))
+	addresses := []map[string]any{
+		{"label": "Home", "street": "Unter den Linden 1", "city": "Berlin", "country": "Austria"},
+		{"label": "Office", "street": "", "city": "", "country": ""},
+	}
+
+	halogentest.ResourceAt("/admin/customers").
+		FormState(map[string]any{"addresses": addresses}).
+		Set("country", "Germany").
+		Send(t, client.ActingAs(&staff).Client).
+		AssertSet("addresses.1.country", "Germany").
+		AssertNotSet("addresses.0.country")
+}

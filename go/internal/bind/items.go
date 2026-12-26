@@ -100,6 +100,7 @@ func ItemProbeOf(t reflect.Type) *Probe {
 	value := reflect.New(t)
 	if t.Kind() == reflect.Struct {
 		allocateRelated(value.Elem())
+		allocateLists(value.Elem())
 	}
 
 	return itemProbe(value)
@@ -175,11 +176,17 @@ func (p *Probe) jsonList(list reflect.Value) (string, bool) {
 	}
 	for _, field := range p.fields {
 		value, err := p.value.Elem().FieldByIndexErr(field.Index)
-		if err != nil || value.Addr().UnsafePointer() != list.UnsafePointer() {
+		if err != nil {
 			continue
 		}
-		// The V of a db.JSON is its first field, at its own address.
-		if t := value.Type(); t == list.Type().Elem() || t.Kind() == reflect.Struct && t.NumField() == 1 && t.Field(0).Type == list.Type().Elem() {
+		if value.Kind() == reflect.Pointer && !value.IsNil() {
+			value = value.Elem()
+		}
+		if value.Addr().UnsafePointer() != list.UnsafePointer() {
+			continue
+		}
+		// The V of a db.JSON is its only field, at its own address.
+		if t := value.Type(); t == list.Type().Elem() || holdsList(t) && t.Field(0).Type == list.Type().Elem() {
 			return field.Column, true
 		}
 	}

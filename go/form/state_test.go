@@ -196,8 +196,8 @@ func TestAHookSetsTheFieldsOfTheItemsOfAJSONColumn(t *testing.T) {
 		Label string `json:"label"`
 	}
 	type page struct {
-		ID    int64           `json:"id"`
-		Links db.JSON[[]link] `json:"links"`
+		ID    int64            `json:"id"`
+		Links *db.JSON[[]link] `json:"links"`
 	}
 	probe, p := bind.NewProbe[page]()
 	bound, err := form.New(
