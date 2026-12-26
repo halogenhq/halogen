@@ -19,14 +19,17 @@ From 1.0, features go to the latest major release. The major release before it r
 
 Each minor release of Halogen runs on one minor release of Laravel Rust and Laravel Go, and on one major release of Laravel PHP:
 
-| Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support |
-|---|---|---|---|---|
-| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported |
-| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 |
-| 0.5 | 0.4 | 0.4 | None | Ended |
-| 0.4 | 0.4 | None | None | Ended |
-| 0.3 and 0.2 | 0.3 | None | None | Ended |
-| 0.1 | 0.2 | None | None | Ended |
+| Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
+|---|---|---|---|---|---|
+| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
+| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
+| 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
+| 0.4 | 0.4 | None | None | Ended | [0.4.1](https://github.com/halogenhq/halogen/tree/v0.4.1/docs/rust) |
+| 0.3 | 0.3 | None | None | Ended | [0.3.0](https://github.com/halogenhq/halogen/tree/v0.3.0/docs/rust) |
+| 0.2 | 0.3 | None | None | Ended | [0.2.0](https://github.com/halogenhq/halogen/tree/v0.2.0/docs) |
+| 0.1 | 0.2 | None | None | Ended | [0.1.0](https://github.com/halogenhq/halogen/blob/v0.1.0/README.md), a README |
+
+The last column leads to the docs of that release on GitHub. A page there may name the file of a sample instead of showing it. Open the file at the same tag to read the code.
 
 To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. :rust[If it's older than the one in the table, update Laravel first.]:go[If it's older than the one in the table, update Laravel first.]:php[If it's older than 13.47, update Laravel first.] A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
 
@@ -91,7 +94,7 @@ The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lis
 | 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
 | 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
 
-This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development.
+This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development. For an older release, open its docs from the [table above](#laravel-versions).
 
 ## Reporting a vulnerability [#security-policy]
 
