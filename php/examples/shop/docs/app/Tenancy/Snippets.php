@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Tenancy;
 
+use App\Admin\Actions\RefreshStorefront;
 use App\Models\Store;
 use Docs\Tenancy\Billing\Subscriptions;
 use Docs\Tenancy\Pages\EditStoreProfilePage;
