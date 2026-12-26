@@ -36,16 +36,16 @@ fn origin_of(url: &str, domain: Option<&str>) -> String {
 }
 
 // Where a person opens `path`: below `APP_URL` with its base path, on `domain` in place of its host if one is given, and
-// without the user, the query and the fragment that it may hold.
+// without the user, the query and the fragment that it may hold. Without a host in `APP_URL`, it is `path` alone.
 pub(crate) fn app_address(domain: Option<&str>, path: &str) -> String {
     address_of(&laravel::config().app.url, domain, path)
 }
 
 fn address_of(url: &str, domain: Option<&str>, path: &str) -> String {
-    let Ok(mut parsed) = Url::parse(url) else {
-        return format!("{}{path}", url.trim_end_matches('/'));
+    let Some(mut parsed) = Url::parse(url).ok().filter(Url::has_host) else {
+        return path.to_owned();
     };
-    // A URL that takes none of these has no host to open.
+    // Only a URL without a host refuses these.
     let _ = parsed.set_username("");
     let _ = parsed.set_password(None);
     let _ = domain.map(|domain| parsed.set_host(Some(domain)));
@@ -75,6 +75,7 @@ mod tests {
                 "",
                 "https://desk.example.com:8443/shop",
             ),
+            ("https://ann:secret@example.com:port", None, "/admin", "/admin"),
             ("", None, "/admin", "/admin"),
         ] {
             assert_eq!(address_of(url, domain, path), address, "{url}");
