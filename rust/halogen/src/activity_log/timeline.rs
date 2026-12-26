@@ -692,7 +692,7 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
         name,
         label,
         component: component.clone(),
-        related: Some(children),
+        related: Some(one_for_each_column(children)),
     });
 }
 
@@ -963,6 +963,26 @@ mod tests {
         let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))], &[]);
         assert_eq!(created.len(), 2);
         assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
+    }
+
+    #[test]
+    fn a_related_records_column_with_a_field_on_each_page_changes_once() {
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "Group",
+            "relationship": { "name": "venue", "key": "id", "label": "Venue" },
+            "children": [
+                { "component": "TextInput", "name": "name", "label": "First name", "hiddenOn": ["edit"] },
+                { "component": "TextInput", "name": "name", "label": "Name", "hiddenOn": ["create"] },
+            ],
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing { fields, ..narrowing() };
+        let venue = |name: &str| json!({ "id": 4, "name": name });
+        let changes = narrowing.changes(&[change("venue", venue("Hall"), venue("Barn"))], &[]);
+        let labels: Vec<_> = changes.iter().map(|change| change.label.as_str()).collect();
+        assert_eq!(labels, ["Venue: Name"]);
     }
 
     #[test]

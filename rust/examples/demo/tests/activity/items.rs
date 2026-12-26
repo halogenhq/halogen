@@ -225,3 +225,27 @@ async fn a_deleted_colleague_is_named_to_nobody_since_the_staff_list_keeps_them_
     assert!(!names(&changes_of_post(&app, &admin, &post).await?));
     Ok(())
 }
+
+#[laravel::test]
+async fn an_entry_of_a_field_that_held_text_still_reads(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let post =
+        create!(Post::factory().recycle(&forge) { user: &admin, title: "In review", stage: Stage::InReview }).await?;
+    for (field, old, new) in [
+        ("tags", json!(["rust"]), json!(["2.5"])),
+        ("reviewer_id", json!("draft"), json!("published")),
+    ] {
+        let change = FieldChange {
+            field: field.to_owned(),
+            old: old.clone(),
+            new: new.clone(),
+            ..FieldChange::default()
+        };
+        log("posts", post.id, forge.id, change).await?;
+        let changes = changes_of_post(&app, &admin, &post).await?;
+        assert_eq!((&changes[0]["old"], &changes[0]["new"]), (&old, &new));
+        assert!(changes[0].get("optionLabels").is_none(), "{changes}");
+    }
+    Ok(())
+}

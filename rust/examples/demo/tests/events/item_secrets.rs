@@ -1,6 +1,9 @@
 //! What a write's changes tell of a password: one in a column that the model serializes, in the items of a JSON list, in
 //! related records and in the one of a layout. The Forge has no use for such a field, so the resource is this test's.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::models::{ActivityEntry, AgendaItem, Meetup, MeetupPolicy, Role, Speaker, User, Venue, VenuePolicy};
 use halogen::action::{Actions, DeleteAction};
 use halogen::ai::{AiAccess, Tool};
@@ -95,6 +98,9 @@ impl halogen::ResourceHooks for StreamingVenueResource {
                 meetup.components((
                     TextInput::new(Meetup::title).required(),
                     TextInput::new(Meetup::stream_key),
+                    Repeater::has_many(Meetup::agenda_items).schema(|slot: Form<AgendaItem>| {
+                        slot.components((TextInput::new(AgendaItem::title).required(),))
+                    }),
                 ))
             }),
         ))
@@ -547,5 +553,42 @@ async fn a_list_masks_a_column_that_its_records_do_not_serialize(app: Applicatio
         let meetups = event.changes.iter().find(|change| change.field == "meetups");
         meetups.is_some_and(|change| change.old == "[redacted]" && change.new == "[redacted]")
     });
+    Ok(())
+}
+
+#[laravel::test(app = with_keyed_meetups)]
+async fn the_history_of_a_save_reads_the_items_of_an_item_once_on_each_side_of_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let venue = create!(Venue::factory() { name: "Toong" }).await?;
+    let mut sent = Vec::new();
+    for title in ["Rust Hanoi", "Rust Hue"] {
+        let mut meetup = meetup(title).await?;
+        meetup.update().venue_id(Some(venue.id)).await?;
+        create!(AgendaItem::factory() { meetup_id: meetup.id }).await?;
+        sent.push(json!({ "id": meetup.id, "title": title }));
+    }
+    sent[0]["title"] = "Rust Hanoi, again".into();
+    let sent_meetups = sent.len();
+
+    let reads = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&reads);
+    laravel::db::listen(move |query| {
+        let sql = query.sql.to_lowercase();
+        seen.fetch_add(
+            usize::from(sql.starts_with("select") && sql.contains("agenda_items")),
+            Ordering::Relaxed,
+        );
+    });
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<StreamingVenueResource>(venue.id, json!({ "name": "Toong", "meetups": sent }))
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    // The write reads them too, to pair them with those sent.
+    assert_eq!(reads.load(Ordering::Relaxed), sent_meetups * (2 + 1));
     Ok(())
 }

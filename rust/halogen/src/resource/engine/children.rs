@@ -99,9 +99,12 @@ impl ChildFact {
         Ok(self.records.load(parent, field, lock).await?.into_iter().next())
     }
 
-    // `child`, a related record, as the field's item, with those of the repeaters in it.
-    pub(super) async fn item(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<Value> {
-        item_of(self, child, self.records.json(child)?, field, false).await
+    // `child`, a related record, as the field's item, with those of the repeaters in it and what they leave out.
+    async fn item(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<(Value, LeftOut)> {
+        let mut left_out = LeftOut::default();
+        let json = self.records.json(child)?;
+        let item = item_of(self, child, json, field, false, &mut left_out, "").await?;
+        Ok((item, left_out))
     }
 
     pub(super) fn key_of(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<Value> {
@@ -409,7 +412,7 @@ impl RelatedValue for ChildFact {
     ) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             match edit.form.has_many(self.name) {
-                Some(field) => Ok(Some(load_children(self, record, field, lock).await?)),
+                Some(field) => Ok(Some(load_children(self, record, field, lock).await?.0)),
                 None => Ok(None),
             }
         })
@@ -474,24 +477,22 @@ impl RelatedValue for ChildFact {
                 return Ok(None);
             };
             let (old, before) = if write.created {
-                (Value::Null, RelatedPasswords::default())
+                (Value::Null, LeftOut::default())
             } else {
-                let old = load_children(self, write.record, field, false).await?;
-                let before = RelatedPasswords::of(self, write.edit.form, write.record, &old).await?;
-                (old, before)
+                load_children(self, write.record, field, false).await?
             };
             let checked = write.checked.map(|checked| checked.list(self.name));
             if !write_items(write.writer, self, write.record, items, field, write.created, checked).await? {
                 return Ok(None);
             }
+            let (new, after) = load_children(self, write.record, field, false).await?;
             let mut change = FieldChange {
                 field: self.name.to_owned(),
                 label: None,
                 old,
-                new: load_children(self, write.record, field, false).await?,
+                new,
                 ..FieldChange::default()
             };
-            let after = RelatedPasswords::of(self, write.edit.form, write.record, &change.new).await?;
             after.tell(&before, write.edit.form, &mut change);
             Ok(Some(change))
         })
@@ -515,16 +516,12 @@ impl RelatedValue for ChildFact {
             let Some(field) = write.edit.form.has_many(self.name) else {
                 return Ok(None);
             };
-            let (stored, old) = match write.record {
+            let (stored, (old, before)) = match write.record {
                 Some(record) => (
                     self.load_one(record, field, false).await?,
                     load_children(self, record, field, false).await?,
                 ),
-                None => (None, Value::Null),
-            };
-            let before = match write.record {
-                Some(record) => RelatedPasswords::of(self, write.edit.form, record, &old).await?,
-                None => RelatedPasswords::default(),
+                None => (None, (Value::Null, LeftOut::default())),
             };
             let creates = stored.is_none();
             let Some(item) = items.pair_one(stored, field.key()) else {
@@ -534,14 +531,14 @@ impl RelatedValue for ChildFact {
             let mut policy = write.writer.child_policy(self.path)?;
             let (related, wrote) = write_item(write.writer, self, None, item, field, &mut *policy, checked).await?;
             let change = if wrote {
+                let (new, after) = self.item(&related, field).await?;
                 let mut change = FieldChange {
                     field: self.name.to_owned(),
                     label: None,
                     old,
-                    new: self.item(&related, field).await?,
+                    new,
                     ..FieldChange::default()
                 };
-                let after = RelatedPasswords::of_one(self, write.edit.form, &related, &change.new).await?;
                 after.tell(&before, write.edit.form, &mut change);
                 Some(change)
             } else {
@@ -557,112 +554,28 @@ impl RelatedValue for ChildFact {
     }
 }
 
-// The passwords of the related records that a field edits, and the columns that the items leave out, each by its path: the record's
-// key and the field's name in a list, and the name alone in a layout.
+// The columns of the related records that a field edits and that their items leave out, a password's and one that the
+// model doesn't serialize, each by its path: the record's key and the field's name in a list, and the name alone in a
+// layout.
 #[derive(Default)]
-struct RelatedPasswords {
-    values: BTreeMap<String, Option<db::Value<'static>>>,
-    // Whether an item lacks a column that its model doesn't serialize, which counts as a password does.
-    reads_unserialized: bool,
-}
+struct LeftOut(BTreeMap<String, Option<db::Value<'static>>>);
 
-impl RelatedPasswords {
-    // Of the records that `parent` relates, whose items are `items`.
-    async fn of(fact: &ChildFact, form: &FormSpec, parent: &ErasedRecord<'_>, items: &Value) -> laravel::Result<Self> {
-        let mut passwords = Self::reading(fact, form, items);
-        if let Some(field) = field_of(form, fact.name) {
-            passwords.add(fact, field, parent, String::new()).await?;
-        }
-        Ok(passwords)
-    }
-
-    // Of `record`, the one of a layout.
-    async fn of_one(
-        fact: &ChildFact,
-        form: &FormSpec,
-        record: &ErasedRecord<'_>,
-        item: &Value,
-    ) -> laravel::Result<Self> {
-        let mut passwords = Self::reading(fact, form, item);
-        if let Some(field) = field_of(form, fact.name) {
-            let json = fact.records.json(record)?;
-            passwords
-                .add_record(fact, field, (record, &json), String::new())
-                .await?;
-        }
-        Ok(passwords)
-    }
-
-    fn reading(fact: &ChildFact, form: &FormSpec, items: &Value) -> Self {
-        Self {
-            values: BTreeMap::new(),
-            reads_unserialized: form
-                .has_many(fact.name)
-                .is_some_and(|field| lacks_column(fact, field, items)),
-        }
-    }
-
-    fn add<'a>(
-        &'a mut self,
-        fact: &'a ChildFact,
-        field: &'a Field,
-        parent: &'a ErasedRecord<'a>,
-        path: String,
-    ) -> BoxFuture<'a, ()> {
-        Box::pin(async move {
-            let Some(has_many) = field.items().and_then(Items::has_many) else {
-                return Ok(());
-            };
-            // Most repeaters take no password, and need no second read.
-            if !self.reads_unserialized && !takes_password(field) {
-                return Ok(());
-            }
-            for (record, json) in fact.records.load(parent, has_many, false).await? {
-                let path = if has_many.is_one() {
-                    path.clone()
-                } else {
-                    format!("{path}{}/", json[has_many.key()])
-                };
-                self.add_record(fact, field, (&record, &json), path).await?;
-            }
-            Ok(())
-        })
-    }
-
-    async fn add_record(
-        &mut self,
-        fact: &ChildFact,
-        field: &Field,
-        (record, json): (&ErasedRecord<'_>, &Value),
-        path: String,
-    ) -> laravel::Result<()> {
-        for field in item_fields(field) {
-            let name = format!("{path}{}", field.name());
-            if let Some(nested) = fact.nested.iter().find(|nested| nested.name == field.name()) {
-                self.add(nested, field, record, format!("{name}/")).await?;
-            } else if field.is_password() || json.get(field.name()).is_none() {
-                self.values
-                    .insert(name, fact.records.column_value(record, field.name())?);
-            }
-        }
-        Ok(())
-    }
-
-    // Whether the write changed a password under `path` from `before`. The password of a record that it deleted went
-    // with the record.
+impl LeftOut {
+    // Whether the write changed a column under `path` from `before`. That of a record that it deleted went with the
+    // record.
     fn changed(&self, before: &Self, path: &str) -> bool {
-        self.values
+        self.0
             .iter()
             .filter(|(name, _)| name.starts_with(path))
             .any(|(name, value)| before.held(name) != value.as_ref())
     }
 
     fn held(&self, name: &str) -> Option<&db::Value<'static>> {
-        self.values.get(name)?.as_ref()
+        self.0.get(name)?.as_ref()
     }
 
-    // Masks what `change` says of the related records, once the write changed a password of theirs from `before`: a list
-    // whole, and in a layout's record each password that changed.
+    // Masks what `change` says of the related records, once the write changed such a column of theirs from `before`: a
+    // list whole, and in a layout's record each column that changed.
     fn tell(&self, before: &Self, form: &FormSpec, change: &mut FieldChange) {
         let Some(field) = field_of(form, &change.field) else {
             return;
@@ -677,7 +590,7 @@ impl RelatedPasswords {
         for field in item_fields(field) {
             let name = field.name();
             if before.held(name) != self.held(name) {
-                let held = |passwords: &Self| passwords.held(name).map_or(Value::Null, |_| MASKED.into());
+                let held = |left_out: &Self| left_out.held(name).map_or(Value::Null, |_| MASKED.into());
                 put_redacted(&mut change.old, name, held(before));
                 put_redacted(&mut change.new, name, held(self));
             } else if self.changed(before, &format!("{name}/")) {
@@ -699,37 +612,37 @@ fn item_fields(field: &Field) -> Vec<&Field> {
     kinds.into_iter().flat_map(|kind| kind.form.fields()).collect()
 }
 
-// Whether one of `items` lacks a column of its form, which the related model doesn't serialize.
-fn lacks_column(fact: &ChildFact, field: &HasMany, items: &Value) -> bool {
-    let items = match items {
-        Value::Array(items) => items.as_slice(),
-        item => std::slice::from_ref(item),
-    };
-    items.iter().filter_map(Value::as_object).any(|item| {
-        field.fields().iter().any(|name| !item.contains_key(*name))
-            || fact.nested.iter().any(|nested| {
-                let list = item.get(nested.name).zip(field.has_many(nested.name));
-                list.is_some_and(|(list, field)| lacks_column(nested, field, list))
-            })
-    })
-}
-
-fn takes_password(field: &Field) -> bool {
-    field.is_password() || item_fields(field).into_iter().any(takes_password)
-}
-
 // The related records of the repeater that `field` describes, which `parent` has, as its items, each with those of the
-// repeaters in its items, locked for the update when `lock`. A layout's one record is that item alone, or `null`.
-pub(super) fn load_children<'a>(
+// repeaters in its items, locked for the update when `lock`, and what they leave out. A layout's one record is that
+// item alone, or `null`.
+async fn load_children(
+    fact: &ChildFact,
+    parent: &ErasedRecord<'_>,
+    field: &HasMany,
+    lock: bool,
+) -> laravel::Result<(Value, LeftOut)> {
+    let mut left_out = LeftOut::default();
+    let items = load_items(fact, parent, field, lock, &mut left_out, "").await?;
+    Ok((items, left_out))
+}
+
+fn load_items<'a>(
     fact: &'a ChildFact,
     parent: &'a ErasedRecord<'a>,
     field: &'a HasMany,
     lock: bool,
+    left_out: &'a mut LeftOut,
+    path: &'a str,
 ) -> BoxFuture<'a, Value> {
     Box::pin(async move {
         let mut items = Vec::new();
         for (record, json) in fact.records.load(parent, field, lock).await? {
-            items.push(item_of(fact, &record, json, field, lock).await?);
+            let path = if field.is_one() {
+                path.to_owned()
+            } else {
+                format!("{path}{}/", json[field.key()])
+            };
+            items.push(item_of(fact, &record, json, field, lock, left_out, &path).await?);
         }
         Ok(if field.is_one() {
             items.pop().unwrap_or_default()
@@ -745,11 +658,18 @@ async fn item_of(
     json: Value,
     field: &HasMany,
     lock: bool,
+    left_out: &mut LeftOut,
+    path: &str,
 ) -> laravel::Result<Value> {
     let mut item = field.project(json);
+    for name in field.fields().iter().filter(|name| item.get(**name).is_none()) {
+        let value = fact.records.column_value(record, name)?;
+        left_out.0.insert(format!("{path}{name}"), value);
+    }
     for nested in &fact.nested {
         if let (Value::Object(values), Some(nested_field)) = (&mut item, field.has_many(nested.name)) {
-            let loaded = load_children(nested, record, nested_field, lock).await?;
+            let path = format!("{path}{}/", nested.name);
+            let loaded = load_items(nested, record, nested_field, lock, left_out, &path).await?;
             values.insert(nested.name.to_owned(), loaded);
         }
     }

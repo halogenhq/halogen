@@ -240,8 +240,17 @@ impl Choices {
     }
 }
 
+// The items that `others` doesn't hold, each as often as it holds it.
 fn without(items: &[Value], others: &[Value]) -> Value {
-    items.iter().filter(|item| !others.contains(item)).cloned().collect()
+    let mut left: Vec<&Value> = others.iter().collect();
+    let is_added = |item: &&Value| match left.iter().position(|other| other == item) {
+        Some(at) => {
+            left.swap_remove(at);
+            false
+        }
+        None => true,
+    };
+    items.iter().filter(is_added).cloned().collect()
 }
 
 /// The fields of the form of `resource`, then those of its record pages.
@@ -472,5 +481,20 @@ impl Shown<'_> {
             }
         }
         sides
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn an_added_item_that_equals_another_is_added_all_the_same() {
+        let (one, two) = (json!({ "product_id": 7 }), json!({ "product_id": 8 }));
+        let (was, is) = ([one.clone(), two.clone()], [one.clone(), one.clone()]);
+        assert_eq!(without(&is, &was), json!([one]));
+        assert_eq!(without(&was, &is), json!([two]));
     }
 }
