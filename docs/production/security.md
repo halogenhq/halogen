@@ -114,7 +114,7 @@ The assistant asks before it changes anything. An approval counts for one change
 
 A content security policy tells the browser which scripts, styles and images a page may load. If somebody manages to add a script to a page, the browser refuses to run it.
 
-The panel sends a strict policy with every page. By default, it allows:
+The panel sends a strict policy with every page:php[, except the page that Laravel shows for an exception while `APP_DEBUG` is on]. By default, it allows:
 
 - Scripts that carry the page's nonce, and the scripts that those load. A nonce is a random value that changes with each page.
 - Stylesheets from your own domain, and `<style>` elements with the nonce. An inline `style` attribute is allowed too.
