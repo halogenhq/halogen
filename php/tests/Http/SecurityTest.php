@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Declarations;
+use Halogen\Doctor\Checkup;
+use Halogen\Doctor\Finding;
 use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AiGrantRefused;
@@ -252,6 +254,14 @@ it('encrypts the history of the browser, unless the panel says otherwise', funct
     $encrypts = fn (string $panel): mixed => getJson("/{$panel}/login", ['X-Inertia' => 'true', 'X-Inertia-Version' => version($panel)])->json('encryptHistory');
 
     expect($encrypts('archive'))->toBeTrue()->and($encrypts('vault'))->not->toBeTrue();
+});
+
+it('tells the doctor of a history that is readable after a logout', function () {
+    vault(fn (Panel $panel) => $panel->withoutHistoryEncryption());
+    $findings = array_column(app(Checkup::class)->reports()['panels'], 'findings', 'id');
+    $told = fn (string $panel): bool => array_any($findings[$panel], fn (Finding $finding): bool => str_contains($finding->text, 'withoutHistoryEncryption()'));
+
+    expect($told('vault'))->toBeTrue()->and($told('archive'))->toBeFalse();
 });
 
 it('logs who came and who was refused, and never a password', function () {
