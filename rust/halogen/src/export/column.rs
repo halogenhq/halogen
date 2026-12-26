@@ -817,7 +817,7 @@ mod tests {
             sheet
                 .columns
                 .iter()
-                .map(|column| column.text(&record[column.name], &hanoi))
+                .map(|column| column.text(&record[column.name], &hanoi, None))
                 .collect()
         };
         assert_eq!(
