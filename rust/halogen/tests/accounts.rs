@@ -263,6 +263,7 @@ fn create() -> Application {
 fn staff_only() -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_URL", "https://ann:secret@example.com/shop?theme=dark")
         .with_services(|app| {
             app.instance(Members(Mutex::new(Vec::new())));
         })
@@ -280,7 +281,7 @@ async fn a_new_user_can_open_a_panel_whose_access_rule_lets_them_in(_app: Applic
     assert!(halogen::can_open_a_panel(&Member::new(1, "ada")).await?);
     assert!(!halogen::can_open_a_panel(&eve()).await?);
     let url = halogen::panel_url_for(&Member::new(1, "ada")).await?;
-    assert!(url.is_some_and(|url| url.starts_with("http") && url.ends_with("/admin")));
+    assert_eq!(url.as_deref(), Some("https://example.com/shop/admin"));
     assert_eq!(halogen::panel_url_for(&eve()).await?, None);
     Ok(())
 }

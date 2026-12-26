@@ -91,13 +91,14 @@ pub(super) async fn install(
         if console.is_interactive() {
             star::offer(console).await;
         }
-        console.success(next_steps(&Project { base: &base }, &laravel::config().app.url));
+        let address = crate::url::app_address(None, "/admin");
+        console.success(next_steps(&Project { base: &base }, &address));
     }
     code
 }
 
-/// The commands that lead from the installed panel to a login in it, and its address under `url`.
-fn next_steps(project: &Project<'_>, url: &str) -> String {
+/// The commands that lead from the installed panel to a login in it, and its `address`.
+fn next_steps(project: &Project<'_>, address: &str) -> String {
     let mut steps = vec!["laravel migrate"];
     if project.exists(USER_COMMAND) {
         steps.push(if project.has_verified_users() {
@@ -112,10 +113,7 @@ fn next_steps(project: &Project<'_>, url: &str) -> String {
         .enumerate()
         .map(|(at, step)| format!("  {}. {step}\n", at + 1))
         .collect();
-    format!(
-        "Your panel is ready. Next:\n\n{steps}\nThen open {}/admin\nDocs: {QUICKSTART}",
-        url.trim_end_matches('/')
-    )
+    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}")
 }
 
 /// What `halogen:install` writes besides the panel.

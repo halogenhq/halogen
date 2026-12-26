@@ -303,7 +303,7 @@ pub async fn can_open_a_panel<U: PanelUser>(user: &U) -> laravel::Result<bool> {
 pub async fn panel_url_for<U: PanelUser>(user: &U) -> laravel::Result<Option<String>> {
     for panel in laravel::resolve::<Panels>().await?.all::<U>() {
         if panel.access.rule.check(user).await?.allowed() {
-            return Ok(Some(panel.canonical_url("")));
+            return Ok(Some(panel.address()));
         }
     }
     Ok(None)

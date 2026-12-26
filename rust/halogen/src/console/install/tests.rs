@@ -264,7 +264,7 @@ fn the_next_steps_lead_to_a_login() {
     let project = skeleton();
     install(&project, Options::default());
     assert_eq!(
-        next_steps(&project.project(), "http://localhost:8000/"),
+        next_steps(&project.project(), "http://localhost:8000/admin"),
         "Your panel is ready. Next:\n\n  1. laravel migrate\n  2. laravel make:halogen-user --verified\n  \
          3. laravel dev\n\nThen open http://localhost:8000/admin\n\
          Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
@@ -323,7 +323,7 @@ fn the_user_command_takes_the_columns_that_an_access_rule_may_read() {
         "    is_owner: bool,\n",
         "console.choice(\"Role\", labels)",
         "            role,\n            is_owner,\n",
-        "halogen::can_open_a_panel(&user)",
+        "halogen::panel_url_for(&user)",
     ] {
         assert!(command.contains(expected), "{expected} isn't in {command}");
     }
