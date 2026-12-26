@@ -166,6 +166,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 recordVersions={table.recordVersions ?? undefined}
                 query={table.query}
                 filterForms={table.filterForms}
+                filterIndicators={table.filterIndicators}
                 groups={table.groups}
                 summaries={table.summaries}
                 embedded={{

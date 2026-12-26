@@ -162,6 +162,7 @@ function closed() {
         :record-versions="table.recordVersions ?? undefined"
         :query="table.query"
         :filter-forms="table.filterForms"
+        :filter-indicators="table.filterIndicators"
         :groups="table.groups"
         :summaries="table.summaries"
         :embedded="embedded"

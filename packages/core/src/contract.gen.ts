@@ -6134,6 +6134,13 @@ export interface RelationManagerTable {
         [k: string]: FilterForm;
     };
     /**
+     * What the custom filters that the query sets keep, by filter name, as their `indicators`
+     * say: none for a filter without them, whose chip shows its label. Absent when no filter has any.
+     */
+    filterIndicators?: {
+        [k: string]: FilterIndicator[];
+    };
+    /**
      * The groups of the page's records, in order, when the query groups them.
      */
     groups?: RecordGroup[];

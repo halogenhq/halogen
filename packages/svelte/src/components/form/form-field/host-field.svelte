@@ -20,7 +20,7 @@
         $props();
     const panel = usePanel();
     const path = $derived((context.fieldPath ?? '') + component.name);
-    const options = $derived(fieldOptions(context.optionsUrl, path));
+    const options = $derived(fieldOptions(context.optionsUrl, path, context.recordKey));
     const upload = $derived(
         fieldUpload({
             panelPath: panel.current.path,

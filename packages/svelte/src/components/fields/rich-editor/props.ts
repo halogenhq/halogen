@@ -11,4 +11,5 @@ export type RichEditorProps = FieldProps<RichEditor> & {
     trackUpload?: () => () => void;
     // The editor searches mentions and previews blocks under it.
     resourceUrl?: string;
+    recordKey?: string;
 };

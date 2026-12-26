@@ -14,7 +14,7 @@ use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
 use crate::schema::props::{OptionLabel, OptionLabels};
-use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, SelectOption};
+use crate::schema::{CheckboxListOptions, Icon, IconNodes, IconOptions, Operation, SelectOption};
 use crate::{PanelUser, Resource};
 
 #[derive(Debug, Serialize)]
@@ -31,8 +31,7 @@ pub(crate) enum FieldOptions {
 pub(crate) struct OptionsQuery {
     pub(crate) search: Option<String>,
     pub(crate) page: Option<u64>,
-    // The route key of the record that a select with `ignore_record` leaves out, or whose related value's options a
-    // checkbox list loads.
+    // The route key of the record that the form edits, whose page's field answers.
     pub(crate) record: Option<String>,
     // One parent's value, or a list of several parents', in order.
     pub(crate) parent: Value,
@@ -67,20 +66,32 @@ impl OptionsQuery {
         }
         query
     }
+
+    pub(crate) fn operation(&self) -> Operation {
+        operation_of(self.record.as_deref())
+    }
+}
+
+/// The page whose field a request asks about: the edit page when it names the `record` that the form edits.
+pub(crate) fn operation_of(record: Option<&str>) -> Operation {
+    match record.map(str::trim) {
+        None | Some("") => Operation::Create,
+        Some(_) => Operation::Edit,
+    }
 }
 
 pub(crate) async fn form_options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     form: &FormSpec,
-    access: &FieldAccess,
+    (access, operation): (&FieldAccess, Operation),
     field: &str,
     query: OptionsQuery,
 ) -> laravel::Result<FieldOptions> {
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    let (found, locked) = located(form.fields(), access, field).ok_or_else(|| laravel::abort(404))?;
+    let (found, locked) = located(form.fields(), access, field, operation).ok_or_else(|| laravel::abort(404))?;
     if !found.loads_options() {
         return Err(laravel::abort(404));
     }
@@ -116,10 +127,10 @@ pub(crate) async fn form_options<U: PanelUser>(
     if let Some(found) = search_results(found, query.search.as_deref().unwrap_or_default()).await? {
         return Ok(FieldOptions::List(found));
     }
-    form.dependent_options(field, query.parent)
-        .await?
-        .map(FieldOptions::List)
-        .ok_or_else(|| laravel::abort(404))
+    match found.options_from() {
+        Some(options) => Ok(FieldOptions::List(options.options(query.parent).await?)),
+        None => Err(laravel::abort(404)),
+    }
 }
 
 pub(crate) fn icon_options<U: PanelUser>(panel: &AnyPanel<U>, only: &[Icon], query: &OptionsQuery) -> IconOptions {

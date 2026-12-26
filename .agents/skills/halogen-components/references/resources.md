@@ -31,7 +31,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 
 - **Paths are checked.** `record_title_attribute = Post::title`, `soft_deletes = Comment::deleted_at`, `parent_relationship = AgendaItem::meetup` and `navigation_parent_item = PostResource` are read through their types.
 - **`simple`** creates and edits in a modal of the list, without pages of their own.
-- **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster`, `configuration` and `soft_deletes`.
+- **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster` and `configuration`. With `soft_deletes`, the trash is the nested list's: a manager over the resource leaves out its trash filter.
 - **`soft_deletes`** takes an `Option<Timestamp>` column, and asks the policy for `restore` and `force_delete`.
 - **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query`, `configured_table`, `index_header_actions` and the headings then take the configuration last, and another registration than the default may leave out the import and the export.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.

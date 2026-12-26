@@ -17,8 +17,8 @@ use crate::codes::CodeOptions;
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
-    RuleKind, SchemaError, field, item_fields, located,
+    Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation, RuleKind,
+    SchemaError, field, item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -1073,7 +1073,9 @@ pub(crate) struct OptionsFrom {
 }
 
 impl OptionsFrom {
-    async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
+    /// The options for `parent`: the value of the field that they depend on, or a list of the values of several, in
+    /// order.
+    pub(crate) async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
         let inputs = match (self.parents.len(), parent) {
             (1, parent) => vec![parent],
             (_, Value::Array(parents)) => parents,
@@ -1252,20 +1254,6 @@ impl FormSpec {
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
-    }
-
-    /// The options of the select at `field` for `parent`, the value of the field they depend on, or
-    /// a list of the values of the fields they depend on, in order (see [`Select::options_with`]),
-    /// which the field-options endpoint serves. A select in a list's items is at its path, as
-    /// `speakers.track`, and depends on the fields of its own item. `None` when `field` isn't such a
-    /// select.
-    pub async fn dependent_options(&self, field: &str, parent: Value) -> laravel::Result<Option<Vec<SelectOption>>> {
-        let access = FieldAccess::default();
-        let options = located(self.fields(), &access, field).and_then(|(field, _)| field.options_from());
-        match options {
-            Some(options) => Ok(Some(options.options(parent).await?)),
-            None => Ok(None),
-        }
     }
 
     // The choice that the record holds is checked too when the input changes a parent, so that a category can't change
@@ -1472,7 +1460,8 @@ mod tests {
 
     use super::*;
     use crate::form::{
-        CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput, Wording,
+        CheckboxList, FieldAccess, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater,
+        TextInput, Wording, located,
     };
     use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
@@ -2102,7 +2091,9 @@ mod tests {
     }
 
     fn options(form: &Form<Post>, field: &str, parent: Value) -> Option<Vec<(String, String)>> {
-        let options = ready(form.spec.dependent_options(field, parent)).unwrap()?;
+        let access = FieldAccess::default();
+        let (select, _) = located(form.fields(), &access, field, Operation::Create)?;
+        let options = ready(select.options_from()?.options(parent)).unwrap();
         Some(options.into_iter().map(|option| (option.value, option.label)).collect())
     }
 

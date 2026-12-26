@@ -19,7 +19,7 @@ use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::with_attribute;
 use crate::form::{
-    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
+    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field, field_of_page,
 };
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
@@ -848,7 +848,13 @@ impl Items {
         Some((item, rest))
     }
 
-    fn field<'a>(&'a self, list: &str, path: &str, access: &'a FieldAccess) -> Option<(&'a Field, bool)> {
+    fn field<'a>(
+        &'a self,
+        list: &str,
+        path: &str,
+        access: &'a FieldAccess,
+        operation: Operation,
+    ) -> Option<(&'a Field, bool)> {
         let (kind, rest) = match self.form.values_key() {
             Some(_) => {
                 let (block, rest) = path.split_once('.')?;
@@ -856,7 +862,12 @@ impl Items {
             }
             None => (self.kinds().into_iter().next()?, path),
         };
-        located(kind.form.fields(), access.items(&item_key(list, kind.block)), rest)
+        located(
+            kind.form.fields(),
+            access.items(&item_key(list, kind.block)),
+            rest,
+            operation,
+        )
     }
 
     // A JSON list is written whole, so a user who may not see or change one of its items' fields may not change the
@@ -1048,21 +1059,24 @@ fn is_restricted(access: &FieldAccess) -> bool {
     !access.hidden.is_empty() || !access.read_only.is_empty() || access.items.values().any(is_restricted)
 }
 
+/// The field at `path` on `operation`'s page, such as `members.photo`, and whether the user may not write it.
 pub(crate) fn located<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     access: &'a FieldAccess,
     path: &str,
+    operation: Operation,
 ) -> Option<(&'a Field, bool)> {
     let (name, rest) = match path.split_once('.') {
         Some((name, rest)) => (name, Some(rest)),
         None => (path, None),
     };
-    let field = fields.into_iter().find(|field| field.name() == name)?;
+    let holds = |field: &&Field| rest.is_none() || field.items().is_some();
+    let field = field_of_page(fields.into_iter().filter(holds), name, operation)?;
     let locked = access.is_locked(name);
     match rest {
         None => Some((field, locked)),
         Some(rest) => {
-            let (found, item_locked) = field.items()?.field(name, rest, access)?;
+            let (found, item_locked) = field.items()?.field(name, rest, access, operation)?;
             Some((found, locked || item_locked))
         }
     }
@@ -1625,6 +1639,21 @@ mod tests {
     }
 
     #[test]
+    fn each_page_finds_its_own_field_of_two_on_one_column() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).label("Draft").hidden_on(Operation::Edit),
+            TextInput::new(Post::TITLE)
+                .label("Headline")
+                .hidden_on(Operation::Create),
+        ));
+        let access = FieldAccess::default();
+        for (operation, shown) in [(Operation::Create, "Draft"), (Operation::Edit, "Headline")] {
+            let (field, _) = located(form.fields(), &access, "title", operation).unwrap();
+            assert_eq!(field.label(), shown);
+        }
+    }
+
+    #[test]
     fn an_item_field_is_found_by_its_path_with_whether_it_is_locked() {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
@@ -1635,22 +1664,22 @@ mod tests {
                 ))
             }),
         ));
-        let fields: Vec<&Field> = form.fields().collect();
         let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
-        let (photo, locked) = located(fields.iter().copied(), &admin, "members.photo").unwrap();
+        let at = |access, path| located(form.fields(), access, path, Operation::Create);
+        let (photo, locked) = at(&admin, "members.photo").unwrap();
         assert!(photo.upload().is_some() && !locked);
         let editor = ready(form.spec.access(&Editor { admin: false })).unwrap();
-        assert!(located(fields.iter().copied(), &editor, "members.photo").unwrap().1);
-        assert!(!located(fields.iter().copied(), &admin, "title").unwrap().1);
+        assert!(at(&editor, "members.photo").unwrap().1);
+        assert!(!at(&admin, "title").unwrap().1);
         for missing in ["members.missing", "title.name", "members", "gallery.photo"] {
             assert!(
-                located(fields.iter().copied(), &admin, missing).is_none_or(|(field, _)| field.items().is_some()),
+                at(&admin, missing).is_none_or(|(field, _)| field.items().is_some()),
                 "{missing}"
             );
         }
 
         let values = input(json!({ "members": [member("Ann"), { "name": "Bo", "photo": "a.png" }] }));
-        let found: Vec<(String, String)> = item_fields(fields.iter().copied(), &values)
+        let found: Vec<(String, String)> = item_fields(form.fields(), &values)
             .into_iter()
             .map(|item| (item.path, item.item))
             .collect();
@@ -1826,7 +1855,8 @@ mod tests {
             ))
         }),));
         let access = FieldAccess::default();
-        let (select, locked) = located(form.fields(), &access, "members.role").expect("the items' select");
+        let (select, locked) =
+            located(form.fields(), &access, "members.role", Operation::Create).expect("the items' select");
         assert!(!locked);
         let found = ready(search_results(select, "own")).unwrap().unwrap();
         let values: Vec<_> = found.iter().map(|option| option.value.as_str()).collect();

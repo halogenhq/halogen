@@ -119,6 +119,7 @@ where
             record: ErasedRecord::owned(owner.resource(), parent.clone()),
             path,
             breadcrumbs: Vec::new(),
+            is_managed: true,
         })?;
         Ok(Box::new(Nested { resource }))
     }

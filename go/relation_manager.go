@@ -1010,7 +1010,12 @@ func (m *relationManager) bind(related *resource, owner any) (*resource, error) 
 		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.name(), related.Labels().Slug)
 	}
 	if m.nested != nil {
-		return inner.boundUnder(owner)
+		bound, err := inner.boundUnder(owner)
+		if err != nil {
+			return nil, err
+		}
+		bound.withoutTrashedFilter()
+		return bound, nil
 	}
 	bound := *inner
 	bound.relation = m.binding(owner)

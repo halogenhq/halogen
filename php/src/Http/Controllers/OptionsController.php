@@ -49,11 +49,12 @@ final readonly class OptionsController
 
     public function field(Request $request, FormChoices $choices, FieldOptions $options, RecordForm $form, string $field): JsonResponse
     {
-        $offered = array_find($this->resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $field);
+        $operation = FormChoices::operation($request);
+        [$offered] = FormChoices::chain($this->resource, $field, $operation) ?: [null];
         if ($offered?->related instanceof OffersOptions) {
             return $this->offered($request, $form, $offered->related, $field);
         }
-        $choice = $choices->field($this->resource, $field);
+        $choice = $choices->field($this->resource, $field, $operation);
         // Related records are asked about by their own resource.
         if (! ($choice instanceof ChoosesRecords && $choice->relatedRecords(FieldOptions::parents($request)[0] ?? null) !== null)
             && FieldOptions::offers($choice) && ! $this->access->allows($this->resource, 'viewAny') && ! $this->access->allows($this->resource, 'create')) {

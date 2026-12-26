@@ -2,7 +2,7 @@ use serde_json::{Map, Value};
 
 use super::RecordOptions;
 use crate::form::options::{icon_labels, item_option_labels};
-use crate::form::{FieldAccess, item_search_result_labels, search_result_labels};
+use crate::form::{Field, FieldAccess, field_of_page, item_search_result_labels, search_result_labels};
 use crate::panel::AnyPanel;
 use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
@@ -23,12 +23,11 @@ pub(crate) async fn option_labels<U: PanelUser>(
         };
         // A form may declare the column twice, such as a hidden field that fills it on create beside the select that
         // shows it on edit.
-        if !fields
-            .iter()
-            .any(|field| field.name() == name && !field.is_hidden_on(operation))
-        {
+        let field =
+            field_of_page(fields.iter().copied(), name, operation).filter(|field| !field.is_hidden_on(operation));
+        let Some(offered) = field.and_then(Field::relationship) else {
             continue;
-        }
+        };
         let Some(related) = panel.related(user, resource, name).await? else {
             continue;
         };
@@ -37,9 +36,9 @@ pub(crate) async fn option_labels<U: PanelUser>(
             Value::Array(keys) => keys.as_slice(),
             value => std::slice::from_ref(value),
         };
-        let mut options = resource
+        let mut options = related
             .reads()
-            .relationship_options_for(user, name, related, keys)
+            .record_options_for(user, offered, keys)
             .await?
             .into_iter()
             .flatten();

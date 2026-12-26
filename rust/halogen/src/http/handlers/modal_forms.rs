@@ -42,7 +42,8 @@ async fn options<U: PanelUser>(
 ) -> laravel::Result<Json<FieldOptions>> {
     let access = form.access(user).await?;
     let query = OptionsQuery::of(request);
-    Ok(Json(form_options(panel, user, form, &access, field, query).await?))
+    let found = form_options(panel, user, form, (&access, Operation::Create), field, query).await?;
+    Ok(Json(found))
 }
 
 pub(crate) mod record_actions {

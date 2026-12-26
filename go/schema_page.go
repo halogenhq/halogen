@@ -846,20 +846,28 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if asked != nil {
 		return prepared(r, values, pg.inputs, pg.stepHooks, operation, *asked, err)
 	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	filled := checked.Fields()
 	// A record page's save holds its record locked until it ends, and asks
 	// about it again there. A save that carries the version that the page
 	// showed compares it with the current one.
 	sent, versioned := "", false
 	if pg.record != nil || pg.version != nil {
-		if sent, versioned, err = versionIn(values); err != nil {
-			return web.Fail(err)
+		var malformed error
+		if sent, versioned, malformed = versionIn(values); malformed != nil {
+			return web.Fail(malformed)
 		}
 	}
-	if err := checkCurrentPasswords(r, filled, values); err != nil {
+	if err == nil {
+		err = checkCurrentPasswords(r, checked.Fields(), values)
+	}
+	if err != nil {
+		// The errors of a save that another overtook wait for its merge.
+		if versioned {
+			_, overtaken := pg.keepsVersion(r, sent, versioned)
+			if conflict, ok := errors.AsType[*conflictError](overtaken); ok {
+				inertia.Flash(r, "conflict", conflict.Conflict)
+				return web.Back()
+			}
+		}
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
