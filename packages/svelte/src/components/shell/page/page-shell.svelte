@@ -2,7 +2,6 @@
     import { lazyPart } from '@/lib/lazy';
     import { chunks } from '@/lib/page-chunks';
 
-    const CommandPalette = lazyPart(chunks.commandPalette, 'CommandPalette');
     const ShortcutSheet = lazyPart(chunks.shortcutSheet, 'ShortcutSheet');
 
     // Field ids are column names, so the skip link's target is prefixed.
@@ -27,6 +26,7 @@
     import { RenderHook, useRenderHook } from '@/components/render-hook';
     import { AppSidebar } from '@/components/shell/app-sidebar';
     import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
+    import CommandPalette from '@/components/shell/command-palette/command-palette.svelte';
     import ShellSidebarProvider from '@/components/shell/shell-sidebar-provider.svelte';
     import Suspense from '@/components/suspense.svelte';
     import { SidebarInset } from '@/components/ui/sidebar';
@@ -88,14 +88,10 @@
     const headingProps = { id: CONTENT_ID, tabindex: -1, [createAttachmentKey()]: holdHeading };
     const isHeadingPast = useScrolledPast(() => heading);
 
-    const palette = $state({ open: false, loaded: false });
+    let isPaletteOpen = $state(false);
     const sheet = $state({ open: false, loaded: false });
-    onMount(() => {
-        // Built closed, so that opening it only draws its list before the field takes the next letter.
-        void chunks.commandPalette().then(() => (palette.loaded = true));
-        void chunks.shortcutSheet();
-    });
-    const openPalette = () => void Object.assign(palette, { open: true, loaded: true });
+    onMount(() => void chunks.shortcutSheet());
+    const openPalette = () => void (isPaletteOpen = true);
     const openSheet = () => void Object.assign(sheet, { open: true, loaded: true });
     useKeyBindings(() => [
         {
@@ -233,9 +229,8 @@
         </SidebarInset>
         <EnvironmentLine />
         <AssistantOwner />
-        {#if palette.loaded}
-            <Suspense><CommandPalette bind:open={palette.open} onShowShortcuts={openSheet} /></Suspense>
-        {/if}
+        <!-- In the layout's own code: a letter typed after the shortcut has no field until the palette draws. -->
+        <CommandPalette bind:open={isPaletteOpen} onShowShortcuts={openSheet} />
         {#if sheet.loaded}<Suspense><ShortcutSheet bind:open={sheet.open} /></Suspense>{/if}
     </ShellSidebarProvider>
     <RenderHook hook="bodyEnd" />
