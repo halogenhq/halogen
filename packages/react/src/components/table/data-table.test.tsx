@@ -1031,7 +1031,7 @@ describe('the query that the browser remembers', () => {
 
 describe('the selection as the assistant shares it', () => {
     it('offers a list’s selection while it has records, which a message reads as a bulk action sends it', async () => {
-        const table = renderTable();
+        const table = renderTable(undefined, {}, { resource: { ...resource(), openToAi: true } });
         const offered = () => contextOffers().filter((offer) => offer.type === 'selection');
         expect(offered()).toEqual([]);
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
@@ -1047,6 +1047,13 @@ describe('the selection as the assistant shares it', () => {
         await waitFor(() => expect(offered()).toEqual([]));
     });
 
+    it('offers none of a resource that isn’t open to the assistant', async () => {
+        const table = renderTable();
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(contextOffers()).toEqual([]);
+    });
+
     it('offers none of a table that another page embeds', async () => {
         const runner = { run: () => {}, running: null, modal: null };
         const embedded = {
@@ -1057,7 +1064,7 @@ describe('the selection as the assistant shares it', () => {
             url: '/admin/staff/1/posts',
             runner,
         };
-        const table = renderTable(undefined, {}, { embedded });
+        const table = renderTable(undefined, {}, { embedded, resource: { ...resource(), openToAi: true } });
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
         await screen.findByRole('region', { name: 'Selected posts' });
         expect(contextOffers()).toEqual([]);
