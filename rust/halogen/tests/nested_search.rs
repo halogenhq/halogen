@@ -1,5 +1,5 @@
 //! The global search of a nested resource, whose policy lets the user edit a record under a parent that they can't
-//! open. The Forge has no such role.
+//! open, and of a resource without pages of its records. The Forge has neither.
 
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -96,6 +96,62 @@ impl halogen::ResourceHooks for TalkResource {
     fn table(table: Table<Talk>) -> Table<Talk> {
         table.columns((TextColumn::new(Talk::title),))
     }
+}
+
+// A programme's poster, which the site shows and the panel has no page of.
+#[halogen::resource(
+    model = Programme,
+    policy = ProgrammePolicy,
+    user = User,
+    slug = "posters",
+    without_view_page,
+    without_edit_page,
+    without_create_page,
+    record_title_attribute = Programme::name,
+    globally_searchable_attributes = [Programme::name]
+)]
+impl halogen::ResourceHooks for PosterResource {
+    fn global_search_result_url(programme: &Programme) -> Option<String> {
+        (programme.name != "Printed").then(|| format!("/posters/{}", programme.id))
+    }
+
+    fn table(table: Table<Programme>) -> Table<Programme> {
+        table.columns((TextColumn::new(Programme::name),))
+    }
+}
+
+fn foyer() -> Application {
+    support::configure(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<PosterResource>(),
+    )
+    .with_migrations(migrations())
+    .refresh_database()
+    .create()
+}
+
+#[laravel::test(app = foyer)]
+async fn a_record_without_a_page_is_a_result_by_its_own_url(app: Application) -> laravel::Result<()> {
+    let open = create!(Programme {
+        name: "Print fair",
+        is_embargoed: false
+    })
+    .await?;
+    for (name, is_embargoed) in [("Print week", true), ("Printed", false)] {
+        create!(Programme { name, is_embargoed }).await?;
+    }
+
+    let search = app
+        .halogen::<User>()
+        .global_search("print")
+        .acting_as(&EDITOR)
+        .await
+        .assert_global_search();
+    let found: Vec<_> = search.groups().iter().flat_map(|group| &group.results).collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].url, format!("/posters/{}", open.id));
+    Ok(())
 }
 
 fn desk() -> Application {

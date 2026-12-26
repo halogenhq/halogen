@@ -1546,8 +1546,9 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
     /// search first and then those of the highest keys, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
-    /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
-    /// records are found under their parent records, through [`search_nested`](Self::search_nested).
+    /// resource's `global_search_result_url` gives another. A record without a page and without that
+    /// URL is left out. A nested resource finds none here: its records are found under their parent
+    /// records, through [`search_nested`](Self::search_nested).
     fn search<'a>(
         &'a self,
         user: &'a U,

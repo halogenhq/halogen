@@ -42,6 +42,15 @@ func (r *resource) openURL(ctx context.Context, record any) (string, error) {
 	return pageURL(ctx, r, verb, key)
 }
 
+// Whether the user on ctx may view record, or else update it, on a page or not.
+func (r *resource) reaches(ctx context.Context, record any) (bool, error) {
+	if allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record)); allowed || err != nil {
+		return allowed, err
+	}
+
+	return isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record))
+}
+
 // What gives the user on ctx a URL of record, or "" for none.
 type recordURL func(r *resource, ctx context.Context, record any) (string, error)
 

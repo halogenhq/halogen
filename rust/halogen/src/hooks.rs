@@ -442,7 +442,8 @@ pub trait ResourceHooks: ModelResource + Sized {
         Vec::new()
     }
 
-    /// Where `record`'s result leads, in place of its edit or View page. `None` by default.
+    /// Where `record`'s result leads, in place of its edit or View page. `None` by default, which leaves out
+    /// a record without either page.
     fn global_search_result_url(record: &Self::Model) -> Option<String> {
         let _ = record;
         None

@@ -227,18 +227,21 @@ pub(super) fn global_search(
             let mut results = ::std::vec::Vec::new();
             for record in &records {
                 #parent_check
-                let can_view = pages.view
-                    && #policy.declares_view
+                let can_view = #policy.declares_view
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
-                let page = if can_view {
-                    ::halogen::ResourcePage::View(record)
-                } else if pages.edit
-                    && allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
-                    ::halogen::ResourcePage::Edit(record)
+                let page = if can_view && pages.view {
+                    ::core::option::Option::Some(::halogen::ResourcePage::View(record))
+                } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
+                    pages.edit.then_some(::halogen::ResourcePage::Edit(record))
+                } else if can_view {
+                    ::core::option::Option::None
                 } else {
                     continue;
                 };
-                let page = #page_url;
+                let page = match page {
+                    ::core::option::Option::Some(page) => ::core::option::Option::Some(#page_url),
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
                 let title: ::std::string::String = #title;
                 let custom: ::core::option::Option<::std::string::String> = #url;
                 let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
