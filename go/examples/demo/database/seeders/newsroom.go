@@ -285,8 +285,8 @@ func newsroom(ctx context.Context) error {
 		return err
 	}
 
-	// Three published posts were retitled once they ran, and the website's
-	// feed moved.
+	// Three published posts were retitled once they ran, and the writers'
+	// guide became the style guide.
 	for _, p := range published[:3] {
 		to := postPath + p.Slug
 		redirect := redirects.Redirect{PostID: &p.ID, FromPath: to + "-first-look", ToPath: to}
@@ -294,8 +294,8 @@ func newsroom(ctx context.Context) error {
 			return err
 		}
 	}
-	feed := redirects.Redirect{FromPath: "/rss", ToPath: "/feed", Status: redirects.StatusPermanentRedirect}
-	if err := model.Create(ctx, &feed); err != nil {
+	guide := redirects.Redirect{FromPath: "/writers-guide", ToPath: "/style-guide", Status: redirects.StatusPermanentRedirect}
+	if err := model.Create(ctx, &guide); err != nil {
 		return err
 	}
 
