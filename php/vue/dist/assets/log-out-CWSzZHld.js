@@ -1,0 +1,1 @@
+import{os as e}from"./app-D-sovUYV.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

@@ -7,18 +7,18 @@ export default function {{ name }}({
     value,
     onChange,
     onBlur,
-    id,
-    ariaDescribedBy,
+    controlId,
+    describedBy,
     error,
     disabled,
 }: CustomFieldProps<{{ name }}Props, {{ name }}Value>) {
     return (
         <Input
-            id={id}
+            id={controlId}
             value={value ?? ''}
             onChange={(event) => onChange(event.target.value)}
             onBlur={onBlur}
-            aria-describedby={ariaDescribedBy}
+            aria-describedby={describedBy}
             aria-invalid={!!error}
             disabled={disabled}
         />
