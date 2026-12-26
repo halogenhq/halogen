@@ -19,7 +19,8 @@ func {{.Function}}() *Resource[models.{{.Model}}] {
 
 	return panels.NewResource[models.{{.Model}}]().{{if .Simple}}
 		Simple().{{end}}{{if .Title}}
-		RecordTitleAttribute({{.Title}}).{{end}}
+		RecordTitleAttribute({{.Title}}).{{end}}{{if .Searched}}
+		GloballySearchableAttributes(func(p *models.{{.Model}}) []any { return []any{&p.{{.Searched}}} }).{{end}}
 		// Every user whom the panel lets in may view, create, edit and delete
 		// every {{.Label}}: narrow each ability to the application's rules
 		// before deploying.

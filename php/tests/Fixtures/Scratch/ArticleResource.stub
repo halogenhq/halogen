@@ -12,6 +12,7 @@ use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
 use Halogen\Table\IconColumn;
 use Halogen\Table\SelectFilter;
@@ -80,5 +81,10 @@ class ArticleResource extends Resource
     public function recordTitle(Columns $article): Column
     {
         return $article->title;
+    }
+
+    public function globalSearch(Columns $article): GlobalSearch
+    {
+        return GlobalSearch::make([$article->title]);
     }
 }

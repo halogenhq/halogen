@@ -137,12 +137,13 @@ it('writes a resource that the panel serves', function () {
     get('/admin/articles?'.http_build_query(['search' => 'rust', 'sort' => '-title', 'filter' => ['featured' => 1, 'author' => $user->getKey()]]))->assertOk()->assertSee('Rust in production');
     get('/admin/articles?filter[featured]=0')->assertOk()->assertDontSee('Rust in production');
     expect(Article::query()->sole()->getAttributes())->toMatchArray(['editor_id' => null, 'form_id' => null, 'subtitle' => null, 'featured' => 1, 'words' => 2]);
+    expect($this->panel('admin')->globalSearch('rust')[0]->results[0]->title)->toBe('Rust in production');
 });
 
 it('keeps a model\'s name apart from a builder\'s', function () {
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->assertSuccessful();
 
-    expect(File::get(app_path('Admin/FormResource.php')))->toContain('extends \Halogen\Resource<\App\Models\Form>')->not()->toContain('use App\Models\Form;', '$model');
+    expect(File::get(app_path('Admin/FormResource.php')))->toContain('extends \Halogen\Resource<\App\Models\Form>')->not()->toContain('use App\Models\Form;', '$model', 'globalSearch');
 });
 
 it('leaves a resource that exists alone, unless forced', function () {

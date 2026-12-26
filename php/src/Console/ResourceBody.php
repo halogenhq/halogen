@@ -58,6 +58,9 @@ final class ResourceBody
 
     public readonly ?string $title;
 
+    /** Whether the database holds the title as the user reads it, and not encrypted or as JSON. */
+    public readonly bool $isTitleSearchable;
+
     /** @var array<string, BelongsTo<Model, Model>> By foreign key. */
     private readonly array $relations;
 
@@ -73,6 +76,7 @@ final class ResourceBody
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($model->getTable());
         $this->title = self::titleOf($model);
+        $this->isTitleSearchable = $this->title !== null && in_array(ModelCast::of($model, $this->title), [null, 'string'], true);
         $this->unique = array_merge([], ...array_map(
             fn (array $index): array => $index['unique'] && ! $index['primary'] && count($index['columns']) === 1 ? $index['columns'] : [],
             $schema->getIndexes($model->getTable()),

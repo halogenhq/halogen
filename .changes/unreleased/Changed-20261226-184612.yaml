@@ -1,0 +1,3 @@
+kind: Changed
+body: '`make:halogen-resource` puts a resource in the global search, by the text column that names its records. To leave it out, remove `globally_searchable_attributes` in Rust, `GloballySearchableAttributes` in Go or `globalSearch()` in PHP.'
+time: 2026-12-26T18:46:12.000000+07:00
