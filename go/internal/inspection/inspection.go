@@ -109,6 +109,16 @@ func (i Resource) Growth(ctx context.Context) ([]string, error) {
 
 func (i Resource) advice() []string {
 	var advice []string
+	for _, column := range i.Sorted {
+		if i.sortsByAnIndex(column) {
+			continue
+		}
+		if i.TenantKey != "" {
+			advice = append(advice, fmt.Sprintf("`%s.%s` sorts the list with no index on it after `%s`, so each sort reads the whole table.", i.Table, column, i.TenantKey))
+		} else {
+			advice = append(advice, fmt.Sprintf("`%s.%s` sorts the list with no index, so each sort reads the whole table.", i.Table, column))
+		}
+	}
 	// An order that an index holds in part still sorts the rows that tie on what it holds.
 	if i.OrderIndex != "" {
 		advice = append(advice, fmt.Sprintf("`%s` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `(%s)`.", i.Table, i.OrderIndex))
@@ -171,16 +181,6 @@ func (i Resource) Findings() []doctor.Finding {
 	for _, key := range keys {
 		if !i.isLookedUpBy(key) {
 			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", "))))
-		}
-	}
-	for _, column := range i.Sorted {
-		if i.sortsByAnIndex(column) {
-			continue
-		}
-		if i.TenantKey != "" {
-			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` sorts the list with no index on it after `%s`, so each sort reads the whole table.", name, column, i.TenantKey)))
-		} else {
-			findings = append(findings, doctor.Advice(fmt.Sprintf("`%s.%s` sorts the list with no index, so each sort reads the whole table.", name, column)))
 		}
 	}
 	if i.WholeRecords {

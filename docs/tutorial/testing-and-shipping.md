@@ -175,7 +175,7 @@ php artisan halogen:doctor
 ```
 :::
 
-Counting a customer's orders and sorting products by price both get slow without an index. Create a migration for the columns it names:
+Counting a customer's orders gets slow without an index, and so does sorting products by price once the store has many. The doctor names the first kind right away, and the second when a table reaches 100,000 rows. Create a migration for both:
 
 :::rust
 ```sh

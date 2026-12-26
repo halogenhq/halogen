@@ -55,14 +55,13 @@ final readonly class TableInspection
         return array_map(fn (string $text): Finding => new Finding($text), [
             ...$this->unique(),
             ...$this->relations(),
-            ...$this->sorts(),
         ]);
     }
 
     /** @return list<string> What a table of many rows makes slow, which is advice, and no problem of the panel's. */
     public function growth(): array
     {
-        $advice = $this->large();
+        $advice = [...$this->sorts(), ...$this->large()];
 
         return $advice !== [] && $this->isLarge() ? $advice : [];
     }
@@ -149,15 +148,15 @@ final readonly class TableInspection
         ];
         $translated = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable));
         $after = $this->owner === null ? 'no index' : "no index on it after [{$this->owner}]";
-        $problems = [];
+        $advice = [];
         foreach ($sorted as $column) {
             // The list sorts a translated column by the value of one language, which no index of the whole column helps.
             if ($column instanceof ModelColumn && ! in_array($column->name(), $translated, true) && ! $this->leadsAnIndex([...array_filter([$this->owner]), $column->name()])) {
-                $problems[$column->name()] = "{$this->at($column->name())} sorts the list with {$after}, so each sort reads the whole table.";
+                $advice[$column->name()] = "{$this->at($column->name())} sorts the list with {$after}, so each sort reads the whole table.";
             }
         }
 
-        return array_values($problems);
+        return array_values($advice);
     }
 
     /** @param list<string> $columns */
