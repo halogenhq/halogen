@@ -37,7 +37,6 @@ pub mod usage {
                     .visible_from(ContainerSize::Md),
                 TextColumn::count(Customer::orders)
                     .label("Orders")
-                    .alignment(Alignment::End)
                     .sortable(),
                 TextColumn::sum(Customer::orders, Order::total)
                     .label("Spent")
@@ -231,7 +230,7 @@ pub mod alignment {
             table.columns((
                 TextColumn::new(Customer::name),
                 //#region tables/column-basics/12
-                TextColumn::count(Customer::orders).alignment(Alignment::End),
+                TextColumn::new(Customer::country).alignment(Alignment::End),
                 //#endregion tables/column-basics/12
             ))
         }

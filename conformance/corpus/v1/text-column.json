@@ -366,6 +366,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "alignment": "end",
                             "card": "meta"
                         },
                         {
@@ -375,6 +376,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "alignment": "end",
                             "card": "meta"
                         }
                     ],

@@ -274,6 +274,7 @@
                 "searchable": false,
                 "sortable": false,
                 "toggleable": false,
+                "alignment": "end",
                 "card": "meta"
             },
             {

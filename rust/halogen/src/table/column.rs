@@ -238,6 +238,15 @@ impl Column {
         matches!(self.source, Source::Relation(source) if matches!(source.value(), RelationValue::Trend(_)))
     }
 
+    /// Whether the column shows how many records a relation relates, or their sum or average.
+    pub(crate) fn is_number_of_relation(&self) -> bool {
+        matches!(
+            self.source,
+            Source::Relation(source)
+                if matches!(source.value(), RelationValue::Count | RelationValue::Sum(_) | RelationValue::Avg(_))
+        )
+    }
+
     /// The `TypeId` of the join row whose column the column shows, for a column of a relation
     /// manager's join row.
     pub fn join_row_type(&self) -> Option<TypeId> {

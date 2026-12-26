@@ -1277,7 +1277,8 @@ impl TextColumnSpec {
 
     fn to_builtin(&self) -> schema::TextColumn {
         let mut column = self.column.clone();
-        if self.builtin.numeric.is_some() {
+        // Digits line up at the end.
+        if self.builtin.numeric.is_some() || column.is_number_of_relation() {
             column.default_alignment(Alignment::End);
         }
         let mut builtin = schema::TextColumn {
@@ -1699,7 +1700,10 @@ mod tests {
         );
         assert_eq!(table.spec.searchable_columns(), ["title", "user__name"]);
         assert_eq!(table.spec.sortable_columns(), ["user__name", "comments_count"]);
-        assert_eq!(schema["columns"][4]["alignment"], json!("end"));
+        let aligned: Vec<_> = (0..names.len())
+            .filter(|&at| schema["columns"][at]["alignment"] == json!("end"))
+            .collect();
+        assert_eq!(aligned, [2, 4, 5]);
     }
 
     #[test]

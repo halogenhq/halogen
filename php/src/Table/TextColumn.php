@@ -318,7 +318,7 @@ final class TextColumn extends Column
     public function toSchema(CardRole|Absent $card): Schema
     {
         // Digits line up at the end.
-        $this->alignment ??= $this->numeric === null ? null : Alignment::End;
+        $this->alignment ??= $this->numeric === null && ! $this->column instanceof Aggregate ? null : Alignment::End;
 
         return new Schema(
             $this->base($card),
