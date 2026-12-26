@@ -27,7 +27,6 @@ use Halogen\Schema\GlobalSearchResult;
 use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
-use Halogen\Schema\SearchMode;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\Subscription;
 use Halogen\Tenancy\TenantOwnership;
@@ -201,7 +200,7 @@ final readonly class Palette
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
 
-        return array_values(ListSearch::within($resource, $query, $columns, $terms, $resource->resolveTable()->searchMode === SearchMode::Trigram)
+        return array_values(ListSearch::within($resource, $query, $columns, $terms, ListSearch::inTrigrams($resource->resolveTable()))
             ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
     }
 

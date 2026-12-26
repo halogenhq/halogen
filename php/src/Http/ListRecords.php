@@ -191,9 +191,11 @@ final class ListRecords
      */
     public static function sortedKeys(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): ?Builder
     {
-        $base = $query->getQuery();
+        // With what the model's global scopes add.
+        $base = $query->toBase();
         $columns = array_merge([], ...array_map(fn (SortLevel $level): array => $table->sortOf($level->name, $asked->locale), self::levels($table, $asked)));
-        if ($base->columns !== null || $base->joins !== null || $base->groups !== null || $base->distinct !== false || array_any($columns, fn (mixed $column): bool => $column instanceof Closure)) {
+        $isPlain = $base->distinct === false && array_filter([$base->columns, $base->joins, $base->groups, $base->havings, $base->unions, $base->orders]) === [];
+        if (! $isPlain || array_any($columns, fn (mixed $column): bool => $column instanceof Closure)) {
             return null;
         }
         $query->select($query->getModel()->getQualifiedKeyName());

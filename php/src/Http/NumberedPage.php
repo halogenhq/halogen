@@ -23,11 +23,11 @@ final readonly class NumberedPage
      * @param  Builder<Model>  $matching
      * @param  Closure(Builder<Model>): Builder<Model>  $ordered  With what the columns show of other tables.
      * @param  Closure(Builder<Model>): (Builder<Model>|null)  $keys  In the same order, where it needs no more than the keys.
-     * @param  Closure(): Builder<Model>  $reached  The records that a key may be of, with what the columns show of other tables.
+     * @param  Closure(Builder<Model>): Builder<Model>  $loaded  With what the columns show of other tables, in no order.
      * @param  int|null  $carried  The total that another page of the list counted.
      * @param  int|null  $limit  The most records to count.
      */
-    public function __construct(private Builder $matching, private Closure $ordered, private Closure $keys, private Closure $reached, private int $size, private ?int $carried, private ?int $limit) {}
+    public function __construct(private Builder $matching, private Closure $ordered, private Closure $keys, private Closure $loaded, private int $size, private ?int $carried, private ?int $limit) {}
 
     /** @return LengthAwarePaginator<int, Model> */
     public function read(int $number): LengthAwarePaginator
@@ -114,7 +114,7 @@ final readonly class NumberedPage
         }
         $places = array_flip(array_filter($keys, fn (mixed $key): bool => is_int($key) || is_string($key)));
 
-        return ($this->reached)()->whereKey($keys)->get()->sortBy(fn (Model $record): int => $places[RecordKey::of($record->getRawOriginal($record->getKeyName()))] ?? 0)->values();
+        return ($this->loaded)(clone $this->matching)->whereKey($keys)->get()->sortBy(fn (Model $record): int => $places[RecordKey::of($record->getRawOriginal($record->getKeyName()))] ?? 0)->values();
     }
 
     /** Past the last page is the last, since the records that filled one may be gone. */

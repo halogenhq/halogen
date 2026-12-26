@@ -530,7 +530,7 @@ final class RecordList
             $query,
             $this->ordered(...),
             fn (Builder $query): ?Builder => ListRecords::sortedKeys($this->resource, $query, $this->table, $this->asked),
-            fn (): Builder => ListRecords::loaded($this->resource, $this->base(), $this->table, $this->asked),
+            fn (Builder $query): Builder => ListRecords::loaded($this->resource, $query, $this->table, $this->asked),
             $perPage,
             $this->asked->total,
             $this->table->declared->countLimit,
