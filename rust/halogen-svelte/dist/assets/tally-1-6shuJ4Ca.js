@@ -1,1 +1,0 @@
-import"./svelte-BsVf1Cz3.js";var e={name:`tally-1`,size:24,node:[[`path`,{d:`M4 4v16`}]]};e.node;export{e as __iconData};

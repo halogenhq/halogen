@@ -88,9 +88,9 @@ class MediaUpload extends HTMLElement {
     /** @type {HTMLParagraphElement} */
     #status;
 
-    /** @param {Field['component']} component */
-    set component(component) {
-        this.#props = component?.props;
+    /** @param {Props} props */
+    set props(props) {
+        this.#props = props;
         this.#render();
     }
 
