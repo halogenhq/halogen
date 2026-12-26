@@ -32,7 +32,7 @@ If a resource does, or if you add a [provider](#searching-somewhere-else), you m
 Type the name of a page or of its group in the sidebar, and press `Enter` to open it. The palette also offers:
 
 - **Records** that match, from each resource that allows global search.
-- **Recent records**, up to five. The browser remembers them for each user and tenant, and choosing one opens it again.
+- **Recent records**, up to five. The browser remembers them for each user and tenant, and choosing one opens it again. A panel [without a dashboard](../widgets/dashboards.md#the-page-you-get-without-a-dashboard) lists them on its first page too.
 - **Create**, for each resource where the user may create a record. This includes resources that aren't in the sidebar.
 - **The user menu**: your links and actions, light or dark, the language and logging out. The palette finds these once the user types, such as "dark" or "log out".
 - **The tenant menu**, also once the user types: the user's other tenants, your links and actions, and the tenant's profile and billing.

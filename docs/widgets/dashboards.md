@@ -94,7 +94,20 @@ You don't need a home dashboard. If your team starts with the orders, you may se
 
 :rust[`home_url_with`]:go[`HomeURLFunc`]:php[`homeUrlUsing`] receives the user, so different people may start on different pages. In a panel with tenants, the address belongs to the current tenant.
 
-If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`]. A panel can't have both a home dashboard and a home address. If it has neither, the first page shows a card for each item in the menu.
+If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`]. A panel can't have both a home dashboard and a home address.
+
+### The page you get without a dashboard
+
+If a panel has neither a home dashboard nor a home address, Halogen draws the first page itself. It follows what the panel has and what the user may open:
+
+- **Recently opened** lists the last five records that the user opened in this browser, with the time.
+- Each page of the menu has a card, under its group and in the menu's order. A card also has a **New** button if the user may create a record there.
+
+The page counts no records, so it costs no query of its own.
+
+While a panel has no resource at all, the page shows the commands that write the first one and a dashboard, and the file that decides who can log in. The guide appears in every environment, and goes away once you register a resource.
+
+If a policy hides a resource from you, its card is missing. In debug mode, the page names the resource and the policy's method that refused you. Without debug mode, the server sends neither.
 
 ## Arranging the widgets [#grid]
 
