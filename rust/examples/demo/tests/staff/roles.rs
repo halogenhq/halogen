@@ -77,6 +77,7 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
         .acting_as(&admin)
         .with_cookies_from(&confirmed)
+        .header("referer", "http://localhost/admin/forge/staff?search=An")
         .follow_redirects()
         .await
         .assert_halogen()
