@@ -166,7 +166,7 @@ it('writes only the fields that the user sees', function () {
     $post = Post::query()->where('title', 'Hello')->sole();
     expect([$post->featured, $post->settings, $post->fee, $post->id === 99])->toBe([false, null, null, false]);
 
-    patchJson("/admin/posts/{$other->id}", ['fee' => 900, 'featured' => true])->assertStatus(302);
+    patchJson("/admin/posts/{$other->id}", ['title' => $other->title, 'author_id' => $other->author_id, 'fee' => 900, 'featured' => true])->assertStatus(302);
     expect($other->refresh()->fee)->toBe('10.00')->and($other->featured)->toBeFalse();
     $props = wire(propsOf(get("/admin/posts/{$other->id}/edit"), 'ResourcesEditProps'));
     expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', 'version'])
@@ -196,12 +196,12 @@ it('saves the fields that the page sends, from the version that it read', functi
     actingAs($admin = user('admin'));
     $version = data_get(wire(propsOf(get("/admin/posts/{$post->id}/edit"), 'ResourcesEditProps')), 'record.version');
 
-    $save = fn (string $title, mixed $version) => from("/admin/posts/{$post->id}/edit")->patch("/admin/posts/{$post->id}", ['title' => $title, 'version' => $version], ['X-Inertia' => 'true']);
+    $save = fn (string $title, mixed $version) => from("/admin/posts/{$post->id}/edit")->patch("/admin/posts/{$post->id}", ['title' => $title, 'author_id' => $post->author_id, 'version' => $version], ['X-Inertia' => 'true']);
     $save('First', $version)->assertStatus(303)->assertRedirect("/admin/posts/{$post->id}/edit")->assertSessionHas('inertia.flash_data.toasts.0.title', 'Post saved');
     $save('Second', $version)->assertStatus(303)->assertRedirect("/admin/posts/{$post->id}/edit")
         ->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'First');
 
-    patchJson("/admin/posts/{$post->id}", ['fee' => 'much'])->assertStatus(422)->assertJsonValidationErrors(['fee']);
+    patchJson("/admin/posts/{$post->id}", ['title' => 'First', 'author_id' => $post->author_id, 'fee' => 'much'])->assertStatus(422)->assertJsonValidationErrors(['fee']);
     expect($post->refresh()->title)->toBe('First')->and($post->fee)->toBe('10.00');
     Event::assertDispatchedTimes(RecordUpdated::class, 1);
     Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes['title'] === 'First' && ! isset($event->changes['fee']) && $event->actor === $admin->id);
@@ -211,7 +211,7 @@ it('writes nothing for a live validation', function () {
     $post = article();
     actingAs(user());
 
-    patch("/admin/posts/{$post->id}", ['title' => 'x'], ['Precognition' => 'true'])->assertNoContent()->assertHeader('Precognition-Success', 'true');
+    patch("/admin/posts/{$post->id}", ['title' => 'x', 'author_id' => $post->author_id], ['Precognition' => 'true'])->assertNoContent()->assertHeader('Precognition-Success', 'true');
     post('/admin/posts', ['title' => 'x', 'author_id' => $post->author_id], ['Precognition' => 'true'])->assertNoContent();
     expect($post->refresh()->title)->toBe('Rust in production');
     assertDatabaseCount('posts', 1);

@@ -157,6 +157,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         let count = records.len();
                         let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = <ResourceModel as ::laravel::model::Model>::META.key;
+                        let batch = ::halogen::macro_support::Batch::begin();
                         for (index, record) in records.iter_mut().enumerate() {
                             let position = reorder_position(ResourceModel::#column, &order, index, count)?;
                             let current = #current;
@@ -169,7 +170,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                                 .#write;
                             trace.write(write).await?;
                             #moved
-                            ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
+                            ::halogen::macro_support::dispatch_as(::halogen::macro_support::REORDER, ::halogen::events::RecordUpdated {
                                 panel: ::core::clone::Clone::clone(&panel),
                                 resource: ::std::string::String::from(resource.slug()),
                                 key: key_value(record)?,
@@ -185,6 +186,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                             })
                             .await?;
                         }
+                        ::core::mem::drop(batch);
                         #read_again
                         #after
                         ::core::result::Result::Ok(::halogen::macro_support::Reordering::Reordered)

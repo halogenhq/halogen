@@ -91,16 +91,17 @@ final readonly class UploadController
             default => $this->access->authorizeAction($resource, $action, $record),
         };
         $fields = $action === null ? $this->form->fields($resource, $record) : $this->actionForm->fields($resource, $action);
-        // A field of an item is at `speakers.headshot`, whatever the item.
-        $chain = is_string($name) ? FormTree::chain($fields, $name) : [];
-        $field = $chain === [] ? null : $chain[count($chain) - 1];
-        abort_unless($field instanceof TakesUploads && $field->takesFiles(), 404);
         $operation = match (true) {
             $action !== null => Operation::Create,
             $resource instanceof PageResource => $resource->operation(),
             default => $record === null ? Operation::Create : Operation::Edit,
         };
-        abort_unless(array_all($chain, fn (Field $one): bool => $one->writesOn($operation)), 403);
+        // A field of an item is at `speakers.headshot`, whatever the item. Of two on one column, each page may write its own.
+        $written = is_string($name) ? FormTree::chain($fields, $name, $operation) : [];
+        $chain = $written === [] && is_string($name) ? FormTree::chain($fields, $name) : $written;
+        $field = $chain === [] ? null : $chain[count($chain) - 1];
+        abort_unless($field instanceof TakesUploads && $field->takesFiles(), 404);
+        abort_if($written === [], 403);
 
         return [$resource, $field, (string) $name, $action, $record];
     }

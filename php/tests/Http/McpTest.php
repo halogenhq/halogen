@@ -17,6 +17,7 @@ use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
+use Halogen\Tests\Fixtures\Wire\CountArticles;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
@@ -408,4 +409,24 @@ it('tells no record from no selection, and what an action runs on to who may run
     config(['wire.feature' => 'nobody']);
     travel(61)->seconds();
     tool($token, 'run-action', ['resource' => 'articles', 'action' => 'feature-selected'], client: FORMS)->assertJsonPath('result.structuredContent.error', 'forbidden');
+});
+
+it('refuses a selection for an action on no record, even an empty one', function () {
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function indexHeaderActions(): array
+        {
+            return [CountArticles::class];
+        }
+
+        public function ai(Columns $article): AiAccess
+        {
+            return AiAccess::read()->action(CountArticles::class);
+        }
+    });
+    $token = WireTestCase::token((new Desk)->ada);
+
+    foreach ([['keys' => []], ['all' => true]] as $selection) {
+        expect(refusedRun($token, ['action' => 'count-articles', 'selection' => $selection]))->toBe("The arguments aren't valid: `count-articles` runs on no record: send it without `keys` or `selection`.");
+    }
 });

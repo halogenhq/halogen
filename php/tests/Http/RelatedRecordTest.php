@@ -59,7 +59,7 @@ function layoutsOf(Gig $gig): array
  */
 function saveGig(Gig $gig, array $input): TestResponse
 {
-    return patchJson("/festival/gigs/{$gig->id}", $input);
+    return patchJson("/festival/gigs/{$gig->id}", ['title' => $gig->title, ...$input]);
 }
 
 describe('the form', function () {

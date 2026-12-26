@@ -189,7 +189,10 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             panel = panel.with("assetModules", inertia::lazy(modules));
         }
         if !render_hooks.is_empty() {
-            panel = panel.with("renderHooks", render_hooks);
+            panel = panel.with(
+                "renderHooks",
+                inertia::lazy(async move || render_hook::on_page(render_hooks)),
+            );
         }
         if let Some(broadcasting) = broadcasting {
             panel = panel.with("broadcasting", broadcasting);

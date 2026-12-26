@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust and Go, a component that you place on the pages of a nested resource shows there. In Go, one on the pages of a resource in a cluster gets its data too.'
+time: 2026-12-26T12:04:17.000000+07:00

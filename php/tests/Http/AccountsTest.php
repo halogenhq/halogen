@@ -375,7 +375,7 @@ describe('a new password', function () {
     it('is tried five times a minute, with the form\'s current password', function () {
         actingAs(Patron::join());
         $input = ['password' => 'a-new-password', 'password_confirmation' => 'a-new-password'];
-        patchJson('/lounge/profile', ['email' => 'new@example.com', 'current_password' => 'wrong']);
+        patchJson('/lounge/profile', ['name' => 'Ada', 'email' => 'new@example.com', 'current_password' => 'wrong']);
         foreach (range(2, 5) as $ignored) {
             putJson('/lounge/password', [...$input, 'current_password' => 'wrong'])->assertUnprocessable();
         }

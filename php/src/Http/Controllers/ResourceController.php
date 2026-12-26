@@ -297,7 +297,7 @@ final readonly class ResourceController
         $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $found, $request->all(), write: $edit?->write);
+            $saved = $this->writer->update($this->resource, $found, $request->all(), write: $edit?->write, isWhole: RecordForm::isWhole($request));
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

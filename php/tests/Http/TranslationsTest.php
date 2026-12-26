@@ -73,7 +73,7 @@ function newTerm(string $name, array $summary): Term
 /** @return TestResponse<Response> */
 function translate(Term $term, mixed $summary): TestResponse
 {
-    return patchJson("/lexicon/terms/{$term->id}", ['summary' => $summary]);
+    return patchJson("/lexicon/terms/{$term->id}", ['name' => $term->name, 'summary' => $summary]);
 }
 
 /** @return list<string> */
@@ -188,10 +188,10 @@ it('reads the first language in a condition', function () {
     lexicon();
     // The switch of a term without an English summary is hidden, so its value isn't written.
     $term = newTerm('Dash', ['en' => 'A mark']);
-    patchJson("/lexicon/terms/{$term->id}", ['summary' => ['vi' => 'Dấu'], 'is_featured' => true])->assertRedirect();
+    patchJson("/lexicon/terms/{$term->id}", ['name' => $term->name, 'summary' => ['vi' => 'Dấu'], 'is_featured' => true])->assertRedirect();
     expect($term->refresh()->is_featured)->toBeTrue();
     $blank = newTerm('Colon', ['vi' => 'Hai chấm']);
-    patchJson("/lexicon/terms/{$blank->id}", ['is_featured' => true])->assertRedirect();
+    patchJson("/lexicon/terms/{$blank->id}?_section=1", ['is_featured' => true])->assertRedirect();
     expect($blank->refresh()->is_featured)->toBeFalse();
 });
 

@@ -130,6 +130,7 @@ final readonly class Checkup
         $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
+            "`withoutHistoryEncryption()` lets a browser's history restore the pages a user saw after they log out." => ! $panel->security->encryptsHistory,
             '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],

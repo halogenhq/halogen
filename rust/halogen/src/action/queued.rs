@@ -575,7 +575,7 @@ async fn keep(ended: Option<Arc<Ended>>) {
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
     let panel = run.workplace.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
-    laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
+    crate::activity_log::runs::enter_batch(run.id.clone());
     // laravel-rust sets a job's timeout by its type alone (laravel/rust-framework#1292), so each run keeps its action's.
     let timeout = run.options.timeout.unwrap_or(DEFAULT_TIMEOUT);
     let ended = Arc::new(Ended {

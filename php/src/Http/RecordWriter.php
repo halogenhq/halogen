@@ -172,13 +172,14 @@ final readonly class RecordWriter
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
+     * @param  bool  $isWhole  Whether the values are those of a whole form, which leaves no required field out.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null): Model
+    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write): array {
+        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -189,7 +190,7 @@ final readonly class RecordWriter
                 $cell->authorize($record, $seen, $values);
             }
             $this->refuseOvertaken($resource, $record, $values);
-            $attributes = $this->form->validate($values, $resource, $record, imported: $imported);
+            $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole);
             $this->refuseStale($resource, $record, $sent['version'] ?? null);
             $cell?->refuse($record, $attributes);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);

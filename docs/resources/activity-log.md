@@ -16,6 +16,7 @@ The activity log keeps a history of what your team does in the panel. Each entry
 The log covers these events:
 
 - creating, updating, deleting and restoring a record
+- [reordering](../tables/reordering.md) the records of a list
 - saving a [page with a form](../panels/custom-pages.md)
 - running an action, on a record or on a whole page
 - starting and finishing an import, and downloading an export
@@ -26,6 +27,8 @@ The log covers these events:
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
+
+Each write leaves one entry. When someone deletes ten selected records, each record has an entry of its own that says "Deleted on 10 records".
 
 If a write is inside a database transaction that is undone, it leaves no entry.
 
@@ -257,7 +260,8 @@ Your team signs in every day, and these entries would hide the others. By defaul
 Someone who opens the page doesn't see every entry:
 
 - For a record, they must be able to list the resource, view that record and [read its history](#deciding-who-can-read-a-records-history).
-- For a deleted record, permission to list the resource is enough.
+- For a record in the trash, the same rules hold.
+- For a record that is deleted for good, permission to list the resource is enough.
 - For a page with a form, they need access to that page.
 
 A login or a [change to an account](#changes-to-an-account) belongs to no record, so everyone who opens the page can read those. Only give the page's ability to people who may.

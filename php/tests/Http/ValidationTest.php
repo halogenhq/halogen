@@ -125,9 +125,9 @@ it('runs a tag\'s rules on each tag, and on none of a list that is too long', fu
 it('compares with what the record keeps, and with nothing of a field that submits none', function () {
     $booking = booking(['capacity' => 4]);
 
-    patchJson("/community/bookings/{$booking->id}", ['reserved' => 5, 'backup_email' => 'x'])->assertJsonValidationErrors('reserved');
-    patchJson("/community/bookings/{$booking->id}", ['reserved' => 5, 'capacity' => null, 'backup_email' => 'x'])->assertSessionHasNoErrors()->assertRedirect();
-    patchJson("/community/bookings/{$booking->id}", ['remarks' => 'Bye'])->assertJsonValidationErrors(['remarks' => 'The remarks field must start with one of the following: Hi, Hello.']);
+    patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'reserved' => 5, 'backup_email' => 'x'])->assertJsonValidationErrors('reserved');
+    patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'reserved' => 5, 'capacity' => null, 'backup_email' => 'x'])->assertSessionHasNoErrors()->assertRedirect();
+    patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'remarks' => 'Bye'])->assertJsonValidationErrors(['remarks' => 'The remarks field must start with one of the following: Hi, Hello.']);
 });
 
 it('shows a field that the policy keeps from the user, and writes nothing of it', function () {
@@ -187,10 +187,10 @@ it('gives live validation and live fields one budget a minute, which no save spe
 
 it('takes the current password of the user five times a minute', function () {
     $booking = booking();
-    $save = fn (string $password) => patchJson("/community/bookings/{$booking->id}", ['pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => $password]);
+    $save = fn (string $password) => patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => $password]);
 
     // Neither a live validation nor a form with another error spends a try.
-    patchJson("/community/bookings/{$booking->id}", ['pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => 'wrong'], ['Precognition' => 'true'])->assertNoContent();
+    patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => 'wrong'], ['Precognition' => 'true'])->assertNoContent();
     patchJson("/community/bookings/{$booking->id}", ['title' => '', 'pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => 'wrong'])->assertOnlyJsonValidationErrors('title');
     foreach (range(1, 4) as $ignored) {
         expect(refusals($save('wrong'), 'current_password'))->toBe(['The password is incorrect.']);
@@ -200,7 +200,7 @@ it('takes the current password of the user five times a minute', function () {
     expect(Hash::check('1234', (string) $booking->refresh()->pin))->toBeTrue();
     $save('secret-password')->assertTooManyRequests()->assertHeader('Retry-After');
 
-    $response = from("/community/bookings/{$booking->id}/edit")->patch("/community/bookings/{$booking->id}", ['pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'secret-password'], ['X-Inertia' => 'true']);
+    $response = from("/community/bookings/{$booking->id}/edit")->patch("/community/bookings/{$booking->id}", ['title' => $booking->title, 'pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'secret-password'], ['X-Inertia' => 'true']);
     $response->assertRedirect("/community/bookings/{$booking->id}/edit");
     expect(data_get(session('inertia.flash_data'), 'toasts.0.title'))->toBe('Too many attempts');
 });
@@ -222,9 +222,9 @@ it('counts a try where the cache is in the write\'s database', function () {
     app(RateLimiter::class)->for(LiveRequests::LIMITER, LiveRequests::limit(...));
     $booking = booking();
     foreach (range(1, 5) as $ignored) {
-        patchJson("/community/bookings/{$booking->id}", ['pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'wrong'])->assertUnprocessable();
+        patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'wrong'])->assertUnprocessable();
     }
-    patchJson("/community/bookings/{$booking->id}", ['pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'secret-password'])->assertTooManyRequests();
+    patchJson("/community/bookings/{$booking->id}", ['title' => $booking->title, 'pin' => '1', 'pin_confirmation' => '1', 'current_password' => 'secret-password'])->assertTooManyRequests();
     expect(DB::table('cache')->count())->toBeGreaterThan(0);
 });
 
@@ -287,14 +287,14 @@ it('takes the form of a related record as its own page does', function () {
     // The field keeps its spaces, as `withoutTrim()` says, and the title doesn't.
     postJson($url, ['title' => ' Spaced ', 'backup_email' => ' b '])->assertStatus(302);
     assertDatabaseHas('bookings', ['title' => 'Spaced', 'backup_email' => ' b ']);
-    patchJson("{$url}/{$booking->id}", ['backup_email' => ' c '])->assertStatus(302);
+    patchJson("{$url}/{$booking->id}", ['title' => $booking->title, 'backup_email' => ' c '])->assertStatus(302);
     expect($booking->refresh()->backup_email)->toBe(' c ');
 });
 
 it('counts the tries and the live validations of a related record with those of the page', function () {
     $booking = booking();
     $url = "/community/bookings/fields/rebooked_id/option-form/{$booking->id}";
-    $pin = fn (string $password): array => ['pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => $password];
+    $pin = fn (string $password): array => ['title' => $booking->title, 'pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => $password];
 
     patchJson($url, $pin('wrong'), ['Precognition' => 'true'])->assertNoContent();
     foreach (range(1, 4) as $ignored) {
@@ -303,7 +303,7 @@ it('counts the tries and the live validations of a related record with those of 
     expect($booking->refresh()->pin)->toBeNull();
     patchJson("/community/bookings/{$booking->id}", $pin('secret-password'))->assertRedirect();
     patchJson($url, $pin('secret-password'))->assertTooManyRequests();
-    postJson('/community/bookings/fields/rebooked_id/option-form', ['title' => 'Fine', ...$pin('secret-password')])->assertTooManyRequests();
+    postJson('/community/bookings/fields/rebooked_id/option-form', [...$pin('secret-password'), 'title' => 'Fine'])->assertTooManyRequests();
     assertDatabaseCount('bookings', 1);
 
     foreach (range(1, 59) as $ignored) {

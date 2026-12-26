@@ -21,7 +21,7 @@ use crate::page::{
     transaction,
 };
 use crate::panel::AnyPanel;
-use crate::render_hook::{self, HookPage};
+use crate::render_hook;
 use crate::resource::{Write, WriteKind};
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
@@ -162,7 +162,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
             }),
         );
     }
-    render_hook::enter(PageComponent::PagesShow, HookPage::default());
+    render_hook::enter(PageComponent::PagesShow);
     Ok(inertia::render(PageComponent::PagesShow, props))
 }
 

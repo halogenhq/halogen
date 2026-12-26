@@ -5261,8 +5261,8 @@ export interface ActivityEntry {
      */
     createdAt: string;
     /**
-     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire
-     * name, `page_saved`, or a security event's, such as `logged_in`.
+     * The event: `created`, `updated` or `deleted`, `values_restored` for a restore, `reorder` for a
+     * reordering, an action's wire name, `page_saved`, or a security event's, such as `logged_in`.
      */
     event: string;
     /**
@@ -16478,7 +16478,9 @@ export interface RenderHookComponent {
      */
     propsKey?: string;
     /**
-     * The slugs of the resources on whose pages it renders, or every page's when empty.
+     * The slugs of the resources on whose pages it renders, or every page's when empty. On the pages of a nested
+     * resource, its slug is its path under the parent record, such as `meetups/12/agenda-items`, as the page's
+     * `resource` gives it.
      */
     resources?: string[];
 }

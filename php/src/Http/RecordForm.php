@@ -125,13 +125,14 @@ final readonly class RecordForm
      * @param  array<mixed>  $sent
      * @param  Resource<*>  $resource
      * @param  list<string>  $imported
+     * @param  bool  $isWhole  Whether the update sends a whole form, which leaves no required field out.
      * @return array<string, mixed>
      */
-    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
 
-        return array_diff_key($this->validated($resource, $seen, $sent, $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
+        return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**
@@ -144,15 +145,22 @@ final readonly class RecordForm
     public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null): void
     {
         $seen = $this->fields($resource, $record, $form);
+        $isWhole = self::isWhole($request);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record);
+            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole);
 
             return;
         }
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
-            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record));
+            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole));
         }
+    }
+
+    /** A section of the edit page saves alone, and every other form is sent whole. */
+    public static function isWhole(Request $request): bool
+    {
+        return ! $request->query->getBoolean('_section');
     }
 
     /**
@@ -169,7 +177,7 @@ final readonly class RecordForm
      */
     public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null, ?BoundAction $action = null): array
     {
-        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action);
+        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action, isWhole: true);
         $asked = self::passwords($seen);
         $this->confirm($asked, $values);
 
@@ -188,12 +196,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = true): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action);
+            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $isWhole);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => CheckedForm::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -335,7 +343,7 @@ final readonly class RecordForm
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = false): array
     {
         $isNew = $record === null && $stored === null;
         $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
@@ -364,7 +372,7 @@ final readonly class RecordForm
             }
         }
         $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action);
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
 

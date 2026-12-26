@@ -192,7 +192,7 @@ Send the records in `selection` and the values of the modal in `input`. This bod
 What you send in `selection` depends on the action:
 
 - For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `except` and either `tab` or `lens`.
-- For an action on the whole resource, leave out `selection` or send an empty one.
+- For an action on the whole resource, leave out `selection` or send an empty one. If you name records, the answer is a `422`.
 
 A bulk action always needs `selection`. Without it, the answer is a `422` that names `selection`. If the selection is empty or nothing matches it, the answer is a `200` with an empty list of records, and nothing runs.
 

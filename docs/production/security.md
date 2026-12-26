@@ -68,7 +68,7 @@ A page never sends the other columns, so a closure that formats a value may read
 
 The browser keeps the pages you visited so that the back button works. Halogen encrypts them, so nobody can read them on a shared computer after you log out. This needs HTTPS.
 
-You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]:php[`withoutHistoryEncryption`].:rust[ The [health checks](health-checks.md) then remind you of it.]:go[ The [health checks](health-checks.md) then remind you of it.]
+You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]:php[`withoutHistoryEncryption`]. The [health checks](health-checks.md) then remind you of it.
 
 ### Keeping files private
 

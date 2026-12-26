@@ -9,12 +9,16 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/str"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
+
+// The event of the entries that a reorder leaves, which share its batch.
+const reorderEvent = "reorder"
 
 type reorderHooks struct {
 	before func(ctx context.Context, records []any) error
@@ -102,8 +106,9 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 				return err
 			}
 		}
+		placing := loggedAs(ctx, reorderEvent, str.ULID())
 		for index, record := range ordered {
-			if err := r.place(ctx, trace, record, order.Position(index, len(keys))); err != nil {
+			if err := r.place(placing, trace, record, order.Position(index, len(keys))); err != nil {
 				return err
 			}
 		}

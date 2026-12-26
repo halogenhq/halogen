@@ -1008,7 +1008,7 @@
                     "type": "string"
                 },
                 "resources": {
-                    "description": "The slugs of the resources on whose pages it renders, or every page's when empty.",
+                    "description": "The slugs of the resources on whose pages it renders, or every page's when empty. On the pages of a nested\nresource, its slug is its path under the parent record, such as `meetups/12/agenda-items`, as the page's\n`resource` gives it.",
                     "items": {
                         "type": "string"
                     },

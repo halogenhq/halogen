@@ -24,7 +24,7 @@ it('shows the photo that the community team adds to a meetup', function () {
     $crowd = UploadedFile::fake()->image('crowd.png', 64, 48);
 
     $token = post("/admin/forge/uploads?resource=meetups&field=photos&record={$meetup->id}", ['file' => $crowd], ['Accept' => 'application/json'])->assertOk()->json('token');
-    patch("/admin/forge/meetups/{$meetup->id}", ['photos' => [['upload' => $token, 'name' => 'The crowd']]])->assertSessionHasNoErrors();
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'photos' => [['upload' => $token, 'name' => 'The crowd']]])->assertSessionHasNoErrors();
 
     expect(get("/admin/forge/meetups/{$meetup->id}")->assertOk()->inertiaProps('record.photos.0.name'))->toBe('The crowd')
         ->and(collect((array) get('/admin/forge/meetups')->inertiaProps('records.data'))->firstWhere('id', $meetup->id))->toHaveKey('thumbnails.0.name', 'The crowd');

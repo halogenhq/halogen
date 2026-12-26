@@ -131,7 +131,7 @@
                     "type": "string"
                 },
                 "event": {
-                    "description": "The event: `created`, `updated` or `deleted`, `values_restored` for a restore, an action's wire\nname, `page_saved`, or a security event's, such as `logged_in`.",
+                    "description": "The event: `created`, `updated` or `deleted`, `values_restored` for a restore, `reorder` for a\nreordering, an action's wire name, `page_saved`, or a security event's, such as `logged_in`.",
                     "type": "string"
                 },
                 "id": {
