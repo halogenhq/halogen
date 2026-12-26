@@ -86,7 +86,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if !home.IsZero() {
 		shared["homeUrl"] = home
 	}
-	hooks, err := p.visibleHooks(r, member)
+	hooks, err := p.visibleHooks(r, hookPath(r, base), member)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member {
-		maps.Copy(props, p.hookProps(r, logged, "", p.hookPage(r.URL.Path, base)))
+		maps.Copy(props, p.hookProps(r, logged, p.hookPlace(hookPath(r, base))))
 	}
 	if member {
 		p.notifications.share(r, props, p.users.Type(), logged.AuthIdentifier(), p.broadcasting.isConnected())
