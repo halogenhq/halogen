@@ -344,61 +344,103 @@ If a release fails in production, you may put the last version back. Its code ex
 | Renamed something, or changed how data is stored | Undo the migration. |
 | Dropped a table or a column, or wrote over data | Undo the migration, and take the lost data from the backup. |
 
+Then pause the panel, empty the queue, undo the migrations and start the last version, in this order.
+
 :::rust
-Migrations in Laravel Rust only run forward. To undo one, write another migration that puts the database back, and add it to the code of the last version. Then build that version and release it:
+Migrations in Laravel Rust only run forward. To undo one, write another migration that puts the database back, add it to the code of the last version and build that version. Copy the build of the last version over the one on the server. A process that runs keeps the code it started with, so stop the web server's processes before you copy, and start them again after the migrations:
 
 ```sh
 ./shop halogen:down --retry=60
+
+# Stop the scheduler and the workers here
+
 ./shop queue:work --stop-when-empty
 
-# Stop the workers and copy the build of the last version here
+# Stop the web server's processes and copy the build of the last version here
 
 ./shop migrate --force
 ./shop halogen:doctor --strict
+
+# Start the web server's processes here
+
 ./shop halogen:up
+
+# Start the workers and the scheduler here
 ```
 
 `migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
 :::
 
 :::go
-Migrations in Laravel Go only run forward. To undo one, write another migration that puts the database back, and add it to the code of the last version. Then build that version and release it:
+Migrations in Laravel Go only run forward. To undo one, write another migration that puts the database back, add it to the code of the last version and build that version. Copy the build of the last version over the one on the server. A process that runs keeps the code it started with, so stop the web server's processes before you copy, and start them again after the migrations:
 
 ```sh
 ./shop halogen:down --retry=60
+
+# Stop the scheduler and the workers here
+
 ./shop queue:work --stop-when-empty
 
-# Stop the workers and copy the build of the last version here
+# Stop the web server's processes and copy the build of the last version here
 
 ./shop migrate --force
 ./shop halogen:doctor --strict
+
+# Start the web server's processes here
+
 ./shop halogen:up
+
+# Start the workers and the scheduler here
 ```
 
 `migrate:status` lists the migrations of the failed release as `ran, not registered`. Laravel doesn't run them again, so give a migration another name if it has to run in your next try.
 :::
 
 :::php
-Undo the migrations while the code of the release is still on the server, because their `down` methods are in it:
+Undo the migrations while the code of the release is still on the server, because their `down` methods are in it. First ask which batch they ran in:
 
 ```sh
 php artisan down --retry=60
-php artisan queue:work --stop-when-empty --force
-php artisan migrate:rollback --force
 
-# Stop the workers and check out the last version here
+# Stop the scheduler and the workers here
+
+php artisan queue:work --stop-when-empty --force
+php artisan migrate:status
+```
+
+The number in brackets is the batch. If the migrations of the release are in batch 12, undo that one:
+
+```sh
+php artisan migrate:rollback --batch=12 --force
+```
+
+Skip this command if the release ran no migration. Without `--batch`, `migrate:rollback` undoes whatever ran last, even if an earlier release did it. Undoing a batch also drops the tables and columns it added. To undo one migration of the batch, add its file, as in `--path=database/migrations/2026_12_26_090000_name_tabs_and_lenses_apart.php`.
+
+Then return to the last version:
+
+```sh
+# Check out the last version here
 
 composer install --no-dev --optimize-autoloader
 php artisan vendor:publish --tag=halogen-assets --force
 php artisan optimize
 php artisan halogen:doctor --strict
 php artisan up
+
+# Start the workers and the scheduler here
 ```
 
-`migrate:rollback` undoes everything that the last `migrate` ran, which also drops the tables and columns it added. To undo only the latest migration, add `--step=1`. If you use Octane, run `php artisan octane:reload` after `optimize`.
+If you use Octane, run `php artisan octane:reload` before `up`.
 :::
 
-The second command runs the jobs that wait in the queue, since the last version may not understand a job from the release. Pass it the queues that your workers listen to, and start the workers again at the end. Keep the same `APP_KEY`, or the panel can't read its encrypted columns.
+`queue:work --stop-when-empty` runs the jobs that wait, with the code that queued them. The last version may not understand a job from the release. Two things to know:
+
+- Pass it the connection and the queues that your workers listen to.
+- It doesn't wait for a job with a delay, or for one that runs again later. If the last version can't run such a job, wait until it has run, or delete what is left with `queue:clear`.
+
+Stop a worker with the signal that your process manager sends, so that it finishes its job first. `queue:restart` isn't enough here, because the process manager starts the worker again.
+
+Keep the same `APP_KEY`, or the panel can't read its encrypted columns.
 
 Restore the whole backup only if nothing else brings the data back. You lose everything that your users saved after it was made. To get back one dropped column, restore the backup to another database and copy the column from there.
 
@@ -482,7 +524,7 @@ A backup of your panel has three parts:
 - **The disks with uploads**, both the public one and the [private one](queues-and-files.md#files). Exports and imports are on the private disk too. You may leave them out, because the panel deletes them after a week.
 - **`APP_KEY`**, with the keys in `APP_PREVIOUS_KEYS`. Without it you can't read encrypted columns, such as the assistant's conversations. Keep it somewhere other than the backup, so that nobody gets both at once.
 
-Take the database and the disks at the same time, since a record names its files. Restore a backup to a test server now and then, open the panel there and look at a record with a file. Somebody should also hear when a backup fails. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
+Take the database and the disks at the same time, since a record names its files. Regularly restore a backup to a test server, open the panel there and look at a record with a file. Somebody should also hear when a backup fails. The [Backup plugin](https://halogenhq.dev/plugins/backup) shows your backups in the panel.
 
 A backup also keeps the [personal data](personal-data.md#what-stays-outside-the-panel) of people you have removed since.
 

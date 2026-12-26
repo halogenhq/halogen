@@ -1,3 +1,4 @@
+//#region upgrade/0-8/tab-or-lens-undo
 use laravel::crypt::{self, Encrypted};
 use laravel::db::{self, Transaction, col, values};
 use laravel::stream::TryStreamExt;
@@ -42,7 +43,6 @@ pub async fn migrate(_: &mut Transaction<'_>) -> laravel::Result<()> {
     Ok(())
 }
 
-//#region upgrade/0-8/tab-or-lens-undo
 fn name_together(value: &mut Value) {
     match value {
         Value::Array(items) => items.iter_mut().for_each(name_together),
