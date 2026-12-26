@@ -22,8 +22,9 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     let attribute = match &declaration.args.record_title_attribute {
         Some(column) => {
             let name = column_name(column);
-            quote_spanned! {column.span()=>
-                if (&Mask(ResourceModel::#column)).is_masked() || passwords().holds(#name) {
+            let is_masked = quote_spanned!(column.span()=> (&Mask(ResourceModel::#column)).is_masked());
+            quote! {
+                if #is_masked || passwords().holds(#name) {
                     ::core::option::Option::None
                 } else {
                     ::halogen::macro_support::option_text(&::halogen::macro_support::attribute_of(record, #name)?)
