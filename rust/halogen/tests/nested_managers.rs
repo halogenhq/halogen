@@ -125,6 +125,10 @@ impl halogen::ResourceHooks for TalkResource {
 
 #[halogen::relation_manager(relationship = Programme::talks, user = User)]
 impl halogen::RelationManagerHooks for ProgrammeTalksRelationManager {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::title).required(),))
+    }
+
     fn table(table: Table<Talk>) -> Table<Talk> {
         table.columns((TextColumn::new(Talk::title),))
     }
@@ -132,6 +136,10 @@ impl halogen::RelationManagerHooks for ProgrammeTalksRelationManager {
 
 #[halogen::relation_manager(relationship = Speaker::talks, user = User)]
 impl halogen::RelationManagerHooks for SpeakerTalksRelationManager {
+    fn form(form: Form<Talk>) -> Form<Talk> {
+        form.components((TextInput::new(Talk::title).required(),))
+    }
+
     fn table(table: Table<Talk>) -> Table<Talk> {
         table.columns((TextColumn::new(Talk::title),))
     }
