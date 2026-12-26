@@ -17,6 +17,7 @@ import {
     closingPattern,
     expect,
     hold,
+    nextMeetup,
     openAssistant,
     records,
     runRowAction,
@@ -73,7 +74,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.goto('/admin/forge/website/settings');
             await audit(page, 'the Settings page');
             for (const view of ['month', 'week', 'agenda']) {
-                await page.goto(`/admin/forge/meetups?layout=calendar&calendar=${view}`);
+                await page.goto(`/admin/forge/meetups?layout=calendar&calendar=${view}&date=${nextMeetup()}`);
                 await page.locator('[data-date]').first().waitFor();
                 await audit(page, `the meetups' ${view}`);
             }
