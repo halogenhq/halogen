@@ -35,6 +35,20 @@ export function defaultLevels(table: {
     }));
 }
 
+// Whether the headings give every order that Display does: each stays in view, and a click gives the default back, which
+// a table with a default sort never leaves by a third one.
+export function headingsSort(
+    table: { defaultSort?: DefaultSort | null; defaultSortThen?: DefaultSort[] },
+    columns: Pick<Column, 'name' | 'sortable' | 'visibleFrom'>[],
+): boolean {
+    const sortable = columns.filter((column) => column.sortable);
+    const [first, ...then] = defaultLevels(table);
+    return (
+        sortable.every((column) => !column.visibleFrom) &&
+        (!first || (then.length === 0 && sortable.some(({ name }) => name === first.name)))
+    );
+}
+
 // `value` is `''` for the default order.
 export type SortChoice = { value: string; label: string };
 

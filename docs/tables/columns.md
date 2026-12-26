@@ -45,7 +45,7 @@ A long heading can take up more room than the values below it. To let it continu
 
 To let your team sort the table by clicking a heading, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a Display button above the list."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/5]{meta='title="admin/orders.go"'}
 
@@ -175,7 +175,7 @@ By default, values sit in the middle of a tall row. To line up a date with the f
 
 When the table is too narrow for rows, such as on a phone, Halogen shows a card for each record. By default, the card's heading is the record title or the first plain text column. The card also shows a badge, an image and up to two more values if the table has them.
 
-You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line, and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it:
+You may choose the heading and the line below it using :rust[`card_title`]:go[`CardTitle`]:php[`cardTitle`] and :rust[`card_description`]:go[`CardDescription`]:php[`cardDescription`]. Use :rust[`card_badge`]:go[`CardBadge`]:php[`cardBadge`] for the badge that starts the last line, and :rust[`card_meta`]:go[`CardMeta`]:php[`cardMeta`] for each fact after it. If several columns have a badge, the first one with a value starts the line and the others follow it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]{meta='preview="Order 10263 with its destination, status badge and total. On a narrow screen, they form a card."'}
 

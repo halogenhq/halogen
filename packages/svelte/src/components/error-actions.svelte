@@ -17,8 +17,8 @@
 
     // The navigation's item that the panel's home leads to, such as a portal's drafts, the dashboard when the home is
     // the panel's own, or else the panel.
-    function homeLabel({ homeUrl, navigation, brandName }: Panel, t: Translator) {
-        if (homeUrl === undefined) return t('pages.dashboard.title');
+    function homeName({ homeUrl, homeLabel, navigation, brandName }: Panel, t: Translator) {
+        if (homeUrl === undefined) return homeLabel ?? t('pages.dashboard.title');
         return navigationItems(navigation ?? []).find((item) => item.url === homeUrl)?.label ?? brandName;
     }
 </script>
@@ -33,7 +33,7 @@
         <Button>
             {#snippet render({ props })}
                 <PanelLink {...props} href={list?.url ?? panel.homeUrl ?? (panel.path || '/')}>
-                    {t('errors.actions.go_to', { label: list?.label ?? homeLabel(panel, t) })}
+                    {t('errors.actions.go_to', { label: list?.label ?? homeName(panel, t) })}
                 </PanelLink>
             {/snippet}
         </Button>

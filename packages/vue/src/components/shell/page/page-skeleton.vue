@@ -11,9 +11,9 @@ const t = useTranslator();
 const panel = usePanel();
 const pathname = (address: string) => pathOf(address).split('?')[0];
 const title = computed(() => {
-    const { path, homeUrl, navigation = [] } = panel.value;
+    const { path, homeUrl, homeLabel, navigation = [] } = panel.value;
     const target = pathname(url);
-    if (!homeUrl && target === (path || '/')) return t('pages.dashboard.title');
+    if (!homeUrl && target === (path || '/')) return homeLabel ?? t('pages.dashboard.title');
     return navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
 });
 </script>

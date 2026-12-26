@@ -2610,6 +2610,10 @@
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the records' cells and record actions name, from the closures of\nthe columns and the actions."
                 },
+                "recordUrls": {
+                    "$ref": "./records.schema.json#/$defs/RecordUrls",
+                    "description": "Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open the\nEdit action that they allow, else their View action, over the page, and lead nowhere without either."
+                },
                 "recordVersions": {
                     "$ref": "./records.schema.json#/$defs/RecordVersions",
                     "description": "The version of each record that a toolbar action requiring versions may select."

@@ -69,9 +69,13 @@ export function peekUrl(values: Readonly<Record<string, unknown>>, name: string)
 // `only` reloads the page's props alone, as a simple resource's row does to open its modal, with no prefetch.
 export type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
+// What the rows of a table that another page embeds open: a widget's their record's page, and a relation manager's their
+// Edit or View action, since a record there has no page.
+export type EmbeddedRows = 'page' | 'action';
+
 // A row leads where the table's record URL says, or else to the record's edit page, or its View page when the user
-// may only view it, which carries `list`. An embedded table's rows open their actions instead, and so do the rows of a
-// table whose rows do something else on a click.
+// may only view it, which carries `list`. The rows of a table whose rows do something else on a click lead nowhere, but
+// in a widget, which has no selection, expansion or preview.
 export function rowTarget({
     resource,
     record,
@@ -81,7 +85,7 @@ export function rowTarget({
     can,
     list,
     editInModal,
-    embedded = false,
+    embedded,
 }: {
     resource: Resource;
     record: ResourceRecord;
@@ -91,9 +95,9 @@ export function rowTarget({
     can: RecordAbilities;
     list?: string;
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
-    embedded?: boolean;
+    embedded?: EmbeddedRows;
 }): RowTarget | null {
-    if (embedded || (resource.table.recordClick ?? 'page') !== 'page') return null;
+    if (embedded !== 'page' && (resource.table.recordClick ?? 'page') !== 'page') return null;
     const key = recordKey(resource, record);
     const page = recordUrl(base, resource, record);
     if (Object.hasOwn(recordUrls, key)) {
@@ -101,6 +105,7 @@ export function rowTarget({
         if (url === null || !isSafeUrl(url)) return null;
         return { url: withList(url, page, list), cacheTags: linkCacheTags(panelPath, url) };
     }
+    if (embedded === 'action') return null;
     const allows = (ability: RecordAbility) => can[key]?.includes(ability) ?? false;
     const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, key)];
     if (editInModal && allows('update')) return { url: editInModal.url(record), cacheTags: [], only: editInModal.only };

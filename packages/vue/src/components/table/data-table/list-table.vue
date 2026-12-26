@@ -15,7 +15,7 @@ const ContentLocaleSwitcher = lazyPart(() => import('@/components/form/content-l
 </script>
 
 <script setup lang="ts">
-import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
@@ -127,7 +127,7 @@ const rules = computed(() =>
         bulkActions: props.bulkActions,
         base: base.value,
         panelPath: panel.value.path,
-        embedded: isEmbedded.value,
+        embedded: props.embedded?.rows,
         editInModal: props.editInModal,
         expands: expansion.expands.value,
     }),
@@ -179,8 +179,11 @@ watch(canReorder, (can) => {
     if (!can) reorderingOn.value = false;
 });
 // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-const preview = ref<{ key: string; open: boolean } | null>(null);
-const onPreview = (key: string) => (preview.value = { key, open: true });
+const preview = ref<{ key: string; title?: string; open: boolean } | null>(null);
+function onPreview(key: string) {
+    const row = shownRows.value.find(({ id }) => id === key);
+    preview.value = { key, title: row && recordTitle(resource.value, row.original), open: true };
+}
 
 const views = computed(() => (props.embedded ? null : props.savedViews));
 const session = useListSession(() => ({
@@ -456,6 +459,7 @@ const selectsPage = computed(
                 v-model:open="preview.open"
                 :resource-url="base"
                 :record-key="preview.key"
+                :record="preview.title"
                 :final-focus="() => null"
                 @closed="preview = null"
             />

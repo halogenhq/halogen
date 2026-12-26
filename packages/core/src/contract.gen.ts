@@ -6162,6 +6162,11 @@ export interface RelationManagerTable {
      */
     recordIconNodes?: IconNodes;
     /**
+     * Where the table's `record_url` leads the rows. Absent for a table without one, whose rows open the
+     * Edit action that they allow, else their View action, over the page, and lead nowhere without either.
+     */
+    recordUrls?: RecordUrls;
+    /**
      * The version of each record that a toolbar action requiring versions may select.
      */
     recordVersions?: RecordVersions;
@@ -15152,6 +15157,11 @@ export interface TableWidgetData {
      */
     recordIconNodes?: IconNodes;
     /**
+     * Where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View page: where the table's
+     * `record_url` says, to the list that opens a simple resource's modal, or nowhere for a nested resource's.
+     */
+    recordUrls?: RecordUrls;
+    /**
      * The page of records that the widget's query asks for.
      */
     records: Records;
@@ -16346,6 +16356,12 @@ export interface Panel {
      * `navigationBadges`.
      */
     hasNavigationBadges?: boolean;
+    /**
+     * What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
+     * `title` or a `navigation_label` of its own. Absent for a guest, and for a dashboard named by the catalog's
+     * `pages.dashboard.title`.
+     */
+    homeLabel?: string;
     /**
      * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
      * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.

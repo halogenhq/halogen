@@ -56,6 +56,7 @@ const page = usePage();
 const panel = usePanel();
 const auth = useAuth();
 const t = useTranslator();
+const homeLabel = computed(() => panel.value.homeLabel ?? t('pages.dashboard.title'));
 const announcement = useListAnnouncement();
 const { isEnabled, groups: found, count, state, status, setQuery } = useGlobalSearch();
 const owner = () => ({ auth: auth.value, panel: panel.value });
@@ -196,11 +197,11 @@ function searchStatus(shown: number): string {
                     <CommandRow
                         v-if="!panel.homeUrl"
                         :value="`page:${panel.path}`"
-                        :label="t('pages.dashboard.title')"
+                        :label="homeLabel"
                         @select="() => visit(panel.path || '/')"
                     >
                         <AliasedIcon alias="dashboardNavigationItem" :fallback="LayoutGridIcon" />
-                        <RowTitle>{{ t('pages.dashboard.title') }}</RowTitle>
+                        <RowTitle>{{ homeLabel }}</RowTitle>
                     </CommandRow>
                     <NavigationRow
                         v-for="{ item, place } in navigation"

@@ -87,6 +87,7 @@
     const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
     const panel = $derived(context.current);
+    const homeLabel = $derived(panel.homeLabel ?? t('pages.dashboard.title'));
     const owner = $derived({ auth: auth.current, panel });
     const actions = $derived(pageKeyBindings(bindings.current.filter((binding) => !binding.onRow)));
     // The records as they were when the palette opened.
@@ -203,11 +204,11 @@
                 {#if !panel.homeUrl}
                     <CommandRow
                         value={`page:${panel.path}`}
-                        label={t('pages.dashboard.title')}
+                        label={homeLabel}
                         onSelect={() => visit(panel.path || '/')}
                     >
                         <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                        <RowText title={t('pages.dashboard.title')} />
+                        <RowText title={homeLabel} />
                     </CommandRow>
                 {/if}
                 {#each panel.navigation ?? [] as group, index (index)}

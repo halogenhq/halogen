@@ -513,6 +513,10 @@
                     "description": "Whether an item has a badge, which the page then asks for as the optional prop\n`navigationBadges`.",
                     "type": "boolean"
                 },
+                "homeLabel": {
+                    "description": "What the sidebar, the command palette and a link back to the home dashboard call it, when it has a\n`title` or a `navigation_label` of its own. Absent for a guest, and for a dashboard named by the catalog's\n`pages.dashboard.title`.",
+                    "type": "string"
+                },
                 "homeUrl": {
                     "description": "Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's\npath: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.",
                     "type": [

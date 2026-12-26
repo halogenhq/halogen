@@ -44,6 +44,7 @@
         prop,
         isCard: true,
         withoutPagination: !data.paginated,
+        rows: 'page' as const,
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => runner,
         url: base,
@@ -58,6 +59,7 @@
         records={data.records}
         can={data.can}
         recordActions={data.recordActions}
+        recordUrls={data.recordUrls}
         query={data.query}
         summaries={data.summaries}
         {embedded}

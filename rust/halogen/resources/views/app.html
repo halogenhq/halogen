@@ -81,7 +81,7 @@
                     {% if panel.tenant and panel.tenant.menu %}<div class="tenant">{{ panel.tenant.name }}</div>{% endif %}
                 </div>
                 <div class="group">
-                    {% if not panel.homeUrl %}<div class="item">{{ icon((panel.icons or {}).dashboardNavigationItem, panel.iconNodes) }}{{ dashboard_title }}</div>{% endif %}
+                    {% if not panel.homeUrl %}<div class="item">{{ icon((panel.icons or {}).dashboardNavigationItem, panel.iconNodes) }}{{ panel.homeLabel or dashboard_title }}</div>{% endif %}
                     {% for group in panel.navigation or [] if not group.label %}{% for item in group.items %}<div class="item">{{ icon(item.icon, group.iconNodes) }}{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}{% endfor %}
                 </div>
                 {% for group in panel.navigation or [] if group.label %}

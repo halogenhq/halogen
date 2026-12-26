@@ -223,6 +223,33 @@ func TestAHeadersBadgeLoadsAfterItsDashboard(t *testing.T) {
 	member.Get("/admin/plain").AssertOK().ReloadOnly("actionBadges").AssertPropMissing("actionBadges")
 }
 
+func TestAPanelsHomeIsNamedByItsDashboard(t *testing.T) {
+	home := func() *halogen.Dashboard[staffer, struct{}] {
+		return halogen.For[staffer]().NewDashboard[struct{}]("").Widgets(widgets.New(figures{}))
+	}
+	for name, test := range map[string]struct {
+		dashboard *halogen.Dashboard[staffer, struct{}]
+		want      any
+	}{
+		"its title":            {home().Title("Newsroom"), "Newsroom"},
+		"its navigation label": {home().Title("Newsroom").NavigationLabel("Desk"), "Desk"},
+		"the panel's words":    {home(), nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Dashboards(test.dashboard)
+			client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
+
+			page := member.Get("/admin").AssertOK()
+			if test.want == nil {
+				page.AssertPropMissing("panel.homeLabel")
+			} else {
+				page.AssertProp("panel.homeLabel", test.want)
+			}
+			client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertPropMissing("panel.homeLabel")
+		})
+	}
+}
+
 func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	each := func(*post) auth.Ability[staffer] { return all() }

@@ -2443,7 +2443,7 @@
                 },
                 {
                     "const": "badge",
-                    "description": "A badge at the card's end, beside the title."
+                    "description": "A badge at the card's end, beside the title. Of several, the first with a value, and the others join the\nfacts at the foot."
                 },
                 {
                     "const": "meta",
@@ -10274,6 +10274,10 @@
                 "recordIconNodes": {
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the records' cells and record actions name, from the closures of\nthe columns and the actions."
+                },
+                "recordUrls": {
+                    "$ref": "./records.schema.json#/$defs/RecordUrls",
+                    "description": "Where the rows lead that don't lead to `{resource}/{key}/edit`, or to the View page: where the table's\n`record_url` says, to the list that opens a simple resource's modal, or nowhere for a nested resource's."
                 },
                 "records": {
                     "$ref": "./paginator.schema.json#/$defs/Records",
