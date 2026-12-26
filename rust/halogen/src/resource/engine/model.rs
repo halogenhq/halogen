@@ -369,6 +369,12 @@ impl ModelFacts {
             RelationValue::Sum(_) | RelationValue::Avg(_) => {
                 return json_schema::schema(json!({ "type": ["number", "string", "null"] }));
             }
+            RelationValue::Max(_) | RelationValue::Min(_) => {
+                let values = shown
+                    .described
+                    .map_or_else(json_schema::any, |(_, schema)| json_schema::as_read(schema()));
+                return json_schema::nullable(values);
+            }
             RelationValue::Column(_) => (
                 shown
                     .column

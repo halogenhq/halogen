@@ -333,7 +333,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
-| Aggregates of a relation | `TextColumn::sum(Order::lines, Line::total)` | `TextColumn::sum($order->lines->total)`, and `TextColumn::count($order->lines)`. The path names both |
+| Aggregates of a relation | `TextColumn::sum(Order::lines, Line::total)`, and `count`, `exists`, `avg`, `max` and `min` | `TextColumn::sum($order->lines->total)`, and `TextColumn::count($order->lines)`. The path names both |
 | A filter with a form | A struct that derives `halogen::Input` | `FormFilter::make('reading_time', ReadingTime::class, fn (Columns $input) => [...])`, where `ReadingTime` implements `Input` |
 | A group by a relation, an enum or a day | Constructors by the column's type | `Group::relationship($post->category->name)`, `Group::enum($post->stage)` and `Group::date($comment->created_at)` |
 | A sort that no column holds | `Sort::named("next", SortDirection::Asc).order_with(...)` | `Sort::using('next', fn ($query, $direction) => ...)` |

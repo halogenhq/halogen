@@ -152,4 +152,4 @@ These methods control which records your team can delete, find and restore.
 | Filter | `TrashedFilter::new` | `NewTrashedFilter` | `TrashedFilter::make` | Show active records, deleted records or both. |
 | Filter display | `name`, `label`, `filters_layout`, `always_visible` | `Name`, `Label`, `FiltersLayout`, `AlwaysVisible` | `name`, `label`, `filtersLayout`, `alwaysVisible` | Set the key, label and placement. |
 | Related records | `TextColumn::count`, `TextColumn::exists`, `IconColumn::exists` | `NewCountTextColumn`, `NewExistsTextColumn`, `NewExistsIconColumn` | `TextColumn::count`, `IconColumn::exists` | Count active records or check for one. |
-| Related values | `TextColumn::sum`, `TextColumn::avg` | `NewSumTextColumn`, `NewAvgTextColumn` | `TextColumn::sum`, `TextColumn::avg` | Total or average active records' values. |
+| Related values | `TextColumn::sum`, `avg`, `max`, `min` | `NewSumTextColumn`, `NewAvgTextColumn`, `NewMaxTextColumn`, `NewMinTextColumn` | `TextColumn::sum`, `avg`, `max`, `min` | Total, average or compare active records' values. |

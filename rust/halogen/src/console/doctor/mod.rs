@@ -155,9 +155,8 @@ impl Inspection {
         })
     }
 
-    /// The problems of the resource whose form has `fields` and whose list is `table`, whose
-    /// `translatable` columns sort by a locale's text, which no index on the column holds.
-    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table, translatable: &[&str]) -> Vec<Finding> {
+    /// The problems of the resource whose form has `fields`.
+    pub(crate) fn findings(&self, fields: &[&Field]) -> Vec<Finding> {
         let name = self.table;
         if self.columns.is_empty() {
             return vec![Finding::Blocker(format!(
@@ -212,6 +211,22 @@ impl Inspection {
                 key.join(", ")
             )));
         }
+        if !self.is_projected {
+            findings.push(Finding::Advice(
+                "`without_projection` sends the pages whole records, every column a user may not see included."
+                    .to_owned(),
+            ));
+        }
+        findings
+    }
+
+    /// What the many rows of a large table make slow in the resource's list, `table`. It is advice, which counts as no
+    /// problem, since the rows alone bring it.
+    ///
+    /// `translatable` columns sort by a locale's text, which no index on the column holds.
+    fn growth(&self, table: &schema::Table, translatable: &[&str]) -> Vec<String> {
+        let name = self.table;
+        let mut advice = Vec::new();
         let own = |column: &&str| self.model_columns.contains(column);
         let mut sorts: Vec<&str> = table
             .columns
@@ -231,33 +246,19 @@ impl Inspection {
             .filter(|column| !translatable.contains(column))
             .filter(|column| !self.sorts_by_an_index(column))
         {
-            findings.push(Finding::Advice(match scope.as_slice() {
+            advice.push(match scope.as_slice() {
                 [] => format!("`{name}.{column}` sorts the list with no index, so each sort reads the whole table."),
                 scope => format!(
                     "`{name}.{column}` sorts the list with no index on it after `{}`, so each sort reads the whole table.",
                     scope.join("`, `")
                 ),
-            }));
+            });
         }
-        if !self.is_projected {
-            findings.push(Finding::Advice(
-                "`without_projection` sends the pages whole records, every column a user may not see included."
-                    .to_owned(),
-            ));
-        }
-        findings
-    }
-
-    /// What the many rows of a large table make slow in the resource's list, `table`. It is advice, which counts as no
-    /// problem, since the rows alone bring it.
-    fn growth(&self, table: &schema::Table) -> Vec<String> {
-        let name = self.table;
-        let mut advice = Vec::new();
         // An order that an index holds in part still sorts the rows that tie on what it holds.
         if let Some(index) = self
             .default_order
             .as_ref()
-            .and_then(|order| order.missing_index(&self.scope()))
+            .and_then(|order| order.missing_index(&scope))
         {
             advice.push(format!(
                 "`{name}` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `({index})`."
@@ -470,9 +471,9 @@ async fn resource_report<U>(resource: &dyn Resource<U>, depth: Depth) -> laravel
         Some(inspection) => {
             let inspection = inspection.await?;
             let translatable = resource.schema().translatable_names();
-            let findings = inspection.findings(&resource.schema().form_fields(), &schema.table, &translatable);
+            let findings = inspection.findings(&resource.schema().form_fields());
             let mut growth = match depth {
-                Depth::Doctor if !inspection.columns.is_empty() => inspection.growth(&schema.table),
+                Depth::Doctor if !inspection.columns.is_empty() => inspection.growth(&schema.table, &translatable),
                 _ => Vec::new(),
             };
             if !growth.is_empty() && !resource.schema().holds_rows(LARGE_TABLE).await? {
@@ -1095,18 +1096,27 @@ mod tests {
         }
     }
 
-    fn findings(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<String> {
-        found(inspection, fields, table)
+    fn findings(inspection: &Inspection, fields: Vec<Field>) -> Vec<String> {
+        found(inspection, fields)
             .iter()
             .map(|finding| finding.text().to_owned())
             .collect()
     }
 
-    fn found(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<Finding> {
-        let fields: Vec<&Field> = fields.iter().collect();
+    fn found(inspection: &Inspection, fields: Vec<Field>) -> Vec<Finding> {
+        inspection.findings(&fields.iter().collect::<Vec<_>>())
+    }
+
+    fn growth(inspection: &Inspection, table: Table<Post>) -> Vec<String> {
         let table = TableSpec::from(table);
         let translatable: Vec<&str> = table.translatable_column_names().collect();
-        inspection.findings(&fields, &table.to_schema(), &translatable)
+        inspection.growth(&table.to_schema(), &translatable)
+    }
+
+    fn sorts(inspection: &Inspection, table: Table<Post>) -> Vec<String> {
+        let mut advice = growth(inspection, table);
+        advice.retain(|advice| advice.contains(" sorts the list with no index"));
+        advice
     }
 
     fn fields_of(input: impl FormComponent<Post>) -> Vec<Field> {
@@ -1115,9 +1125,8 @@ mod tests {
 
     #[test]
     fn a_table_that_matches_its_resource_has_no_problems() {
-        let table = Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable().searchable()]);
         let fields = fields_of(TextInput::new(Post::TITLE));
-        assert_eq!(findings(&inspection(), fields, table), Vec::<String>::new());
+        assert_eq!(findings(&inspection(), fields), Vec::<String>::new());
     }
 
     #[test]
@@ -1125,7 +1134,7 @@ mod tests {
         let mut posts = inspection();
         posts.indexes.retain(|index| index.columns[0] != "user_id");
         assert_eq!(
-            findings(&posts, Vec::new(), Table::new()),
+            findings(&posts, Vec::new()),
             [
                 "`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
             ]
@@ -1143,12 +1152,12 @@ mod tests {
         };
         for indexed in [["lead_type", "lead_id"], ["lead_id", "lead_type"]] {
             posts.indexes.push(index(indexed));
-            assert_eq!(findings(&posts, Vec::new(), Table::new()), Vec::<String>::new());
+            assert_eq!(findings(&posts, Vec::new()), Vec::<String>::new());
             posts.indexes.pop();
         }
         posts.indexes.push(index(["lead_id", "title"]));
         assert_eq!(
-            findings(&posts, Vec::new(), Table::new()),
+            findings(&posts, Vec::new()),
             [
                 "`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
             ]
@@ -1156,18 +1165,16 @@ mod tests {
     }
 
     #[test]
-    fn missing_columns_nullability_unique_and_sorts_are_flagged() {
+    fn missing_columns_nullability_and_unique_are_flagged() {
         let mut posts = inspection();
         posts.columns.retain(|column| column.name != "id");
         posts.columns[1].nullable = true;
         let fields = fields_of(TextInput::new(Post::TITLE).unique());
-        let table = Table::<Post>::new().columns([TextColumn::new(Post::BODY).sortable()]);
-        let found = findings(&posts, fields, table);
-        assert_eq!(found.len(), 4, "{found:#?}");
+        let found = findings(&posts, fields);
+        assert_eq!(found.len(), 3, "{found:#?}");
         assert!(found[0].starts_with("`posts.id` is missing"));
         assert!(found[1].starts_with("`posts.title` allows `NULL`"));
         assert!(found[2].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
-        assert!(found[3].starts_with("`posts.body` sorts the list with no index"));
 
         // A composite unique index allows the same title twice, once per user.
         let mut composite = inspection();
@@ -1176,17 +1183,14 @@ mod tests {
             unique: true,
         });
         let unique_title = fields_of(TextInput::new(Post::TITLE).unique());
-        let found = findings(&composite, unique_title, Table::new());
+        let found = findings(&composite, unique_title);
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
 
         // A `unique_where` is a partial or composite index's to enforce.
         let mut scoped = fields_of(TextInput::new(Post::BODY).unique()).remove(0);
         scoped.set_unique_where(|rule: ()| rule);
-        assert_eq!(
-            findings(&inspection(), vec![scoped], Table::new()),
-            Vec::<String>::new()
-        );
+        assert_eq!(findings(&inspection(), vec![scoped]), Vec::<String>::new());
     }
 
     #[test]
@@ -1194,7 +1198,7 @@ mod tests {
         let sorted = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable()]);
         let mut nested = inspection();
         nested.parent_key = Some("user_id");
-        assert_eq!(findings(&nested, Vec::new(), sorted()), Vec::<String>::new());
+        assert_eq!(sorts(&nested, sorted()), Vec::<String>::new());
 
         // Neither the parent key's own index nor the column's serves both the filter and the sort.
         nested.indexes.retain(|index| index.columns[0] != "user_id");
@@ -1202,7 +1206,7 @@ mod tests {
             columns: vec!["user_id".to_owned()],
             unique: false,
         });
-        let found = findings(&nested, Vec::new(), sorted());
+        let found = sorts(&nested, sorted());
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` sorts the list with no index"));
     }
@@ -1216,7 +1220,7 @@ mod tests {
             nullable: true,
         });
         let sorted = Table::<Post>::new().columns([TextColumn::new(Post::HEADLINE).translatable().sortable()]);
-        assert_eq!(findings(&posts, Vec::new(), sorted), Vec::<String>::new());
+        assert_eq!(sorts(&posts, sorted), Vec::<String>::new());
     }
 
     #[test]
@@ -1230,7 +1234,8 @@ mod tests {
         let mut owned = inspection();
         owned.tenant_key = Some("user_id");
         owned.indexes = vec![index(&["id"], true), index(&["user_id", "title"], true)];
-        assert_eq!(findings(&owned, unique_title(), sorted()), Vec::<String>::new());
+        assert_eq!(findings(&owned, unique_title()), Vec::<String>::new());
+        assert_eq!(sorts(&owned, sorted()), Vec::<String>::new());
 
         // The title's own index serves neither the tenant's sort nor its check.
         owned.indexes = vec![
@@ -1238,27 +1243,29 @@ mod tests {
             index(&["user_id"], false),
             index(&["title"], false),
         ];
-        let found = findings(&owned, unique_title(), sorted());
-        assert_eq!(found.len(), 2, "{found:#?}");
+        let found = findings(&owned, unique_title());
+        assert_eq!(found.len(), 1, "{found:#?}");
         assert!(
             found[0]
                 .starts_with("`posts.title` is `.unique()` with no unique index on it alone or on `(user_id, title)`")
         );
-        assert!(found[1].starts_with("`posts.title` sorts the list with no index on it after `user_id`"));
+        assert!(
+            sorts(&owned, sorted())[0].starts_with("`posts.title` sorts the list with no index on it after `user_id`")
+        );
 
         // A nested resource that a tenant owns sorts after both columns, in either order.
         owned.parent_key = Some("body");
         owned.indexes = vec![index(&["id"], true), index(&["user_id", "body", "title"], false)];
-        assert_eq!(findings(&owned, Vec::new(), sorted()), Vec::<String>::new());
+        assert_eq!(sorts(&owned, sorted()), Vec::<String>::new());
         owned.indexes = vec![index(&["id"], true), index(&["user_id", "title"], false)];
-        assert!(findings(&owned, Vec::new(), sorted())[0].contains("after `body`, `user_id`"));
+        assert!(sorts(&owned, sorted())[0].contains("after `body`, `user_id`"));
     }
 
     #[test]
     fn whole_records_are_flagged() {
         let mut posts = inspection();
         posts.is_projected = false;
-        let found = findings(&posts, Vec::new(), Table::new());
+        let found = findings(&posts, Vec::new());
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`without_projection`"));
     }
@@ -1267,7 +1274,6 @@ mod tests {
     fn what_many_rows_make_slow_is_advice_until_the_host_answers_it() {
         let mut posts = inspection();
         let searched = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).searchable()]);
-        let growth = |posts: &Inspection, table: Table<Post>| posts.growth(&TableSpec::from(table).to_schema());
         let found = growth(&posts, searched());
         assert_eq!(found.len(), 2, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` is searched in 100,000 rows or more"));
@@ -1283,7 +1289,7 @@ mod tests {
         let mut posts = inspection();
         posts.columns.clear();
         assert_eq!(
-            findings(&posts, Vec::new(), Table::new()),
+            findings(&posts, Vec::new()),
             ["The table `posts` doesn't exist: run its migration."]
         );
     }
@@ -1291,8 +1297,7 @@ mod tests {
     #[test]
     fn only_a_missing_table_or_column_keeps_a_resource_from_serving() {
         let is_ready = |inspection: &Inspection| {
-            let table = Table::<Post>::new().columns([TextColumn::new(Post::BODY).sortable().searchable()]);
-            let findings = found(inspection, fields_of(TextInput::new(Post::TITLE).unique()), table);
+            let findings = found(inspection, fields_of(TextInput::new(Post::TITLE).unique()));
             assert!(!findings.is_empty());
             let resource = ResourceReport {
                 slug: "posts".to_owned(),

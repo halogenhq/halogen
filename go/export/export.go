@@ -218,6 +218,8 @@ const (
 	kindCount
 	kindSum
 	kindAvg
+	kindMax
+	kindMin
 )
 
 // Column is a column of an export's file: one that the table doesn't show,
@@ -285,6 +287,20 @@ func NewSumColumn[T, R, V any](relation *T, column func(record *R) *V) *Column {
 // its field tagged model:"avg=relation.column".
 func NewAvgColumn[T, R, V any](relation *T, column func(record *R) *V) *Column {
 	return ofRelated(kindAvg, relation, bind.RelatedBy(column))
+}
+
+// NewMaxColumn returns a column that writes the largest value of column of
+// the records that relation relates to each record, which the model holds in
+// its field tagged model:"max=relation.column".
+func NewMaxColumn[T, R, V any](relation *T, column func(record *R) *V) *Column {
+	return ofRelated(kindMax, relation, bind.RelatedBy(column))
+}
+
+// NewMinColumn returns a column that writes the smallest value of column of
+// the records that relation relates to each record, which the model holds in
+// its field tagged model:"min=relation.column".
+func NewMinColumn[T, R, V any](relation *T, column func(record *R) *V) *Column {
+	return ofRelated(kindMin, relation, bind.RelatedBy(column))
 }
 
 // Label sets the column's header in the dialog and in the file, which reads in
@@ -434,7 +450,7 @@ func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportCo
 		column.Name = field.Column
 		exporter.Aggregates = append(exporter.Aggregates, bind.Aggregate{Fn: "count", Relation: relation, Field: field})
 	default:
-		fn := map[columnKind]string{kindSum: "sum", kindAvg: "avg"}[c.kind]
+		fn := map[columnKind]string{kindSum: "sum", kindAvg: "avg", kindMax: "max", kindMin: "min"}[c.kind]
 		field, err := probe.Aggregate(relation, fn, c.related)
 		if err != nil {
 			return column, fmt.Errorf("an export column: %w", err)

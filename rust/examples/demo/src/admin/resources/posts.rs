@@ -561,6 +561,11 @@ impl halogen::ResourceHooks for PostResource {
                     TextEntry::computed("word_count", word_count)
                         .label("Words")
                         .tooltip("Counted from the content"),
+                    // Whether readers still talk about it, which the Comments section doesn't single out.
+                    TextEntry::max(Post::comments, Comment::created_at)
+                        .label("Last comment")
+                        .since()
+                        .placeholder("No comments yet"),
                     TextEntry::new(Post::created_at).label("Created").since(),
                     TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 )),

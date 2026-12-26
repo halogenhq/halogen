@@ -11,4 +11,6 @@ enum AggregateFunction: string
     case Exists = 'exists';
     case Sum = 'sum';
     case Avg = 'avg';
+    case Max = 'max';
+    case Min = 'min';
 }

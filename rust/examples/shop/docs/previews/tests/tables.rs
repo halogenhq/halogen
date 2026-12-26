@@ -190,6 +190,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/relationship-columns/3", list_scene::<tables_columns::relationship_columns::textcolumncount::CustomerResource>()),
         ("tables/relationship-columns/4", list_scene::<tables_columns::relationship_columns::textcolumnexists::ProductResource>()),
         ("tables/relationship-columns/5", list_scene::<tables_columns::relationship_columns::textcolumnsum::CustomerResource>()),
+        ("tables/relationship-columns/max", list_scene::<tables_columns::relationship_columns::textcolumnmax::CustomerResource>()),
         ("tables/relationship-columns/6", list_scene::<tables_columns::relationship_columns::textcolumnavg::CustomerResource>()),
         ("tables/editable-cells/select-column-1", list_scene::<tables_columns::editable_cells::select_column::usage::OrderResource>()),
         ("tables/editable-cells/select-column-4", preview!(table: Order, OrderPolicy, tables_columns::editable_cells::select_column::options_1::table)),
