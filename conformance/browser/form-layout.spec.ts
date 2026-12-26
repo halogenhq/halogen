@@ -97,7 +97,8 @@ test("the profile's AI access is one card, after the profile's fields and their 
         await access.evaluate((element) => element.parentElement?.closest('[data-slot="card"]') === null),
         'no card wraps its own card (UX-022)',
     ).toBe(true);
-    const save = page.getByRole('button', { name: 'Save changes', exact: true });
+    const profile = page.locator('form').filter({ has: page.getByRole('group', { name: 'Account' }) });
+    const save = profile.getByRole('button', { name: 'Save changes', exact: true });
     expect((await box(save)).y, 'the profile saves before its AI access begins').toBeLessThan((await box(access)).y);
 });
 

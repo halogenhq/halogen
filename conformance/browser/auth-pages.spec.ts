@@ -84,13 +84,13 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('Current password').fill('wrong-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Save' }).click();
+    await passwordForm.getByRole('button', { name: 'Save changes' }).click();
     await passwordForm.getByText('The password is incorrect.').waitFor();
     await expect(passwordForm.getByLabel('New password'), 'a failed update clears the passwords').toHaveValue('');
     await passwordForm.getByLabel('Current password').fill('second-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Save' }).click();
+    await passwordForm.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Password updated').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/forge/profile');
 
@@ -102,7 +102,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await account.getByLabel('Email', { exact: true }).fill(newEmail);
     await account.getByLabel('Current password').fill('third-password');
     const sentToNew = emailedLinks(changeLinks).length;
-    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.locator('form').filter({ has: account }).getByRole('button', { name: 'Save changes' }).click();
     await toast(page, `Open the link sent to ${newEmail} to finish the change`).waitFor();
     await expect(account.getByLabel('Email', { exact: true }), 'the old address stays').toHaveValue(email);
     await page.goto(await nextLink(changeLinks, sentToNew));
