@@ -51,6 +51,6 @@ async fn a_screen_saved_in_0_7_opens_with_its_tab(
     assert_eq!(screen.screen["parts"][1]["stats"][0]["lens"], "low-stock");
 
     laravel::db::transaction(async |tx| undo::migrate(tx).await).await?;
-    assert_eq!(Screen::find_or_fail(saved.id).await?.screen, before);
+    assert_eq!(*Screen::find_or_fail(saved.id).await?.screen, before);
     Ok(())
 }
