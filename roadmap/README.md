@@ -74,7 +74,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-25 |
-| 0.8.0 | 1.0 | Step 2 | |
+| 0.8.0 | 0.6, PHP 13.47 | The breaking changes of a review of every language | |
 | 1.0.0 | 1.x | Step 3 | |
 
 The crates, the npm packages, the Go module, the Composer package and the official plugins share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
