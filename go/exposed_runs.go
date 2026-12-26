@@ -650,33 +650,23 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 		asked.Set("search", *selected.search)
 	}
 	var invalid validation.Errors
-	refuse := func(name string) {
-		invalid.Add(name, "The list can't read this, and the selection would hold more records without it.")
-	}
 	for name, value := range selected.filters {
 		if !holdsFilter(value) {
-			refuse("filters." + name)
+			invalid.Add("filters."+name, "The list can't read this, and the selection would hold more records without it.")
 			continue
 		}
 		filterParams(asked, "filter["+name+"]", value)
+	}
+	if len(invalid) > 0 {
+		return nil, under("selection", &web.InputError{Fields: invalid})
 	}
 	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	query, _, err := list.clientQuery(seen.list, asked)
+	query, _, err := list.clientQuery(r, seen.list, asked)
 	if err != nil {
 		return nil, under("selection", err)
-	}
-	unread, err := seen.list.Unread(r, asked.Encode())
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range unread {
-		refuse(name)
-	}
-	if len(invalid) > 0 {
-		return nil, under("selection", &web.InputError{Fields: invalid})
 	}
 	keys, fits, err := list.resource.matchingKeys(r, query, selected.except, most)
 	if err != nil {

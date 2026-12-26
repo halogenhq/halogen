@@ -9,9 +9,9 @@ use crate::form::OPTIONS_LIMIT;
 use crate::form::item_passwords::leave_item_passwords_out;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{
-    find_key, peek_links, record_links, related_options, tree_node, viewable_records,
+    find_key, page_links, peek_links, record_links, related_options, tree_node, viewable_records,
 };
-use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
+use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts, unread_filters};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::engine::record_navigation::record_navigation;
 use crate::resource::{
@@ -84,6 +84,10 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>> {
         matching_keys(self.engine(Some(user)), query, except, limit)
+    }
+
+    fn unread_filters<'a>(&'a self, user: &'a U, query: &'a TableQuery) -> BoxFuture<'a, Vec<String>> {
+        unread_filters(self.engine(Some(user)), query)
     }
 
     fn record_navigation<'a>(
@@ -311,6 +315,13 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
             record_links::<U>(self.engine(Some(user)), declares_view, &self.parts.facts, keys).await
+        })
+    }
+
+    fn page_links<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<Option<String>>> {
+        Box::pin(async move {
+            let declares_view = self.policy()?.declares_view;
+            page_links::<U>(self.engine(Some(user)), declares_view, &self.parts.facts, keys).await
         })
     }
 

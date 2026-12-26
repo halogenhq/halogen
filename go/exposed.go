@@ -176,7 +176,7 @@ func (e exposed) listFor(asked url.Values) (exposed, url.Values) {
 // don't know: a program learns what it asked for that the records don't have. A program reads what it asks for, with
 // none of the tab, the group and the filters that the list opens with. It answers the query and whether the program
 // asked for the summaries.
-func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQuery, bool, error) {
+func (e exposed) clientQuery(ctx context.Context, list *bind.Table, asked url.Values) (schema.TableQuery, bool, error) {
 	text := func(name string) string { return strings.TrimSpace(asked.Get(name)) }
 	var invalid validation.Errors
 	kept := url.Values{}
@@ -185,12 +185,12 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 	case tab != "" && lens != "":
 		invalid.Add("lens", "A list takes a `tab` or a `lens`, not both.")
 	case lens != "":
-		invalid.Add("lens", fmt.Sprintf("These records have no lens `%s`.", lens))
+		invalid.Add("lens", fmt.Sprintf("These records have no lens `%s`.%s", lens, offered("lenses", namesOf(e.resource.resolved.lensLists, func(listed *resource) string { return listed.lens.name }))))
 	case tab != "":
 		if slices.ContainsFunc(list.Tabs, func(offered bind.Tab) bool { return offered.Name == tab }) {
 			kept.Set("tab", tab)
 		} else {
-			invalid.Add("tab", fmt.Sprintf("These records' list has no tab `%s`.", tab))
+			invalid.Add("tab", fmt.Sprintf("These records' list has no tab `%s`.%s", tab, offered("tabs", namesOf(list.Tabs, func(tab bind.Tab) string { return tab.Name }))))
 		}
 	}
 	// An empty group= and an empty filter[] stand for the list's default group and default filters.
@@ -201,7 +201,7 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 		if slices.ContainsFunc(list.Groups, func(offered bind.Group) bool { return offered.Name == name }) {
 			kept.Set("group", group)
 		} else {
-			invalid.Add("group", fmt.Sprintf("These records can't be grouped by `%s`.", group))
+			invalid.Add("group", fmt.Sprintf("These records can't be grouped by `%s`.%s", group, offered("groups", namesOf(list.Groups, func(group bind.Group) string { return group.Name }))))
 		}
 	}
 	if search := text("search"); search != "" {
@@ -217,7 +217,7 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 			continue
 		}
 		if !slices.ContainsFunc(list.Filters, func(filter bind.Filter) bool { return filter.Name == name }) {
-			invalid.Add("filters."+name, fmt.Sprintf("`%s` isn't a filter of these records.", name))
+			invalid.Add("filters."+name, fmt.Sprintf("`%s` isn't a filter of these records.%s", name, offered("filters", namesOf(list.Filters, func(filter bind.Filter) string { return filter.Name }))))
 			continue
 		}
 		for _, value := range asked[key] {
@@ -226,10 +226,19 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 			}
 		}
 	}
+	unread, err := list.Unread(ctx, kept.Encode())
+	if err != nil {
+		return schema.TableQuery{}, false, err
+	}
+	for _, field := range unread {
+		if name, ok := strings.CutPrefix(field, "filters."); ok {
+			invalid.Add(field, fmt.Sprintf("The filter `%s` doesn't take this value.%s", name, offeredValues(list, name)))
+		}
+	}
 	if sort := text("sort"); sort != "" {
 		for level := range strings.SplitSeq(sort, ",") {
 			if name := strings.TrimLeft(strings.TrimSpace(level), "-"); !slices.Contains(list.Sortable, name) {
-				invalid.Add("sort", fmt.Sprintf("These records can't be sorted by `%s`.", name))
+				invalid.Add("sort", fmt.Sprintf("These records can't be sorted by `%s`.%s", name, offered("sorts", list.Sortable)))
 			}
 		}
 		kept.Set("sort", sort)
@@ -239,8 +248,6 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 			kept.Set(name, value)
 		}
 	}
-	size := exposedPageSize(list.PageSizes, text("per_page"))
-	kept.Set("per_page", strconv.Itoa(size))
 	if len(invalid) > 0 {
 		return schema.TableQuery{}, false, &web.InputError{Fields: invalid}
 	}
@@ -248,10 +255,44 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 	if !kept.Has("tab") {
 		query.Tab = nil
 	}
+	size, err := strconv.Atoi(text("per_page"))
+	if err != nil || size <= 0 {
+		size = list.PageSizes[0]
+	}
+	if size <= 0 {
+		size = maxExposedPage
+	}
 	query.PerPage = new(int64(min(size, maxExposedPage)))
 	summaries := text("summaries") == "true" || text("summaries") == "1"
 
 	return query, summaries, nil
+}
+
+func namesOf[T any](offered []T, name func(T) string) []string {
+	names := make([]string, len(offered))
+	for i, one := range offered {
+		names[i] = name(one)
+	}
+
+	return names
+}
+
+// offeredValues are the values of the filter that its refusal names, none for one that takes others.
+func offeredValues(list *bind.Table, name string) string {
+	index := slices.IndexFunc(list.Filters, func(filter bind.Filter) bool { return filter.Name == name })
+	filter := list.Filters[index]
+	values := filter.Choices
+	if shown := slices.IndexFunc(list.Schema.Filters, func(filter schema.Filter) bool { return filter.Name == name }); shown >= 0 {
+		switch list.Schema.Filters[shown].Component {
+		case "TernaryFilter", "TrashedFilter":
+			values = []string{"true", "false"}
+		}
+	}
+	if len(values) == 0 || len(values) > mostOfferedValues || filter.Related != nil {
+		return ""
+	}
+
+	return offered("values", values)
 }
 
 // filter[status] and filter[status][] name the filter status.
@@ -288,7 +329,8 @@ func exposedPageSize(offered []int, asked string) int {
 type exposedList struct {
 	// The list's paginator as it writes it, with the groups beside it for a grouped list and the summaries for a program
 	// that asked.
-	page *schema.RecordPage
+	page  *schema.RecordPage
+	query schema.TableQuery
 	// Each row with the record that it shows, which a store's page may lack.
 	rows    []schema.ResourceRecord
 	records []any
@@ -301,7 +343,7 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	if err != nil {
 		return nil, err
 	}
-	query, summaries, err := list.clientQuery(seen.list, asked)
+	query, summaries, err := list.clientQuery(r, seen.list, asked)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +351,7 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	if err != nil {
 		return nil, err
 	}
-	listed := &exposedList{page: &schema.RecordPage{}, records: listing.Rows}
+	listed := &exposedList{page: &schema.RecordPage{}, query: query, records: listing.Rows}
 	if err := remarshal(listing.Records, &listed.page.Page); err != nil {
 		return nil, err
 	}
@@ -575,7 +617,7 @@ func (e exposed) writeBody(body jsontext.Value, takes map[string]any) (map[strin
 	var invalid validation.Errors
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		if _, ok := takes[name]; !ok {
-			invalid.Add(name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
+			invalid.Add(name, fmt.Sprintf("`%s` isn't a field that this write takes.%s", name, offered("fields", slices.Sorted(maps.Keys(takes)))))
 		}
 	}
 	if len(invalid) > 0 {

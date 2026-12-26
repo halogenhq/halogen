@@ -78,6 +78,7 @@ mod model_column;
 mod model_database;
 mod navigation;
 mod notification;
+mod offered;
 mod options;
 mod page;
 mod panel;

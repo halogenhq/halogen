@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,22 +20,28 @@ import (
 )
 
 type listArguments struct {
-	Resource  string                    `json:"resource" jsonschema:"The resource slug from describe-resources."`
+	Resource  string                    `json:"resource"`
 	Parent    *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Tab       *string                   `json:"tab,omitzero" jsonschema:"A tab from describe-resources, by name."`
-	Lens      *string                   `json:"lens,omitzero" jsonschema:"A lens from describe-resources, by name, in place of a tab."`
+	Tab       *string                   `json:"tab,omitzero" jsonschema:"A tab, by name."`
+	Lens      *string                   `json:"lens,omitzero" jsonschema:"A lens, by name, in place of a tab."`
 	Search    *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
-	Filters   map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
-	Sort      *string                   `json:"sort,omitzero" jsonschema:"Comma-separated columns. Prefix a column with - for descending order."`
-	Group     *string                   `json:"group,omitzero" jsonschema:"A group name. Prefix it with - for descending order."`
-	Summaries bool                      `json:"summaries,omitzero" jsonschema:"Include column summaries."`
+	Filters   map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, as describe-resources gives their schemas."`
+	Sort      *string                   `json:"sort,omitzero" jsonschema:"Comma-separated columns, each after a - for descending order."`
+	Group     *string                   `json:"group,omitzero" jsonschema:"A group, by name, after a - for descending order."`
+	Summaries bool                      `json:"summaries,omitzero" jsonschema:"Include the columns' summaries."`
 	PerPage   *int                      `json:"per_page,omitzero"`
 	Cursor    *string                   `json:"cursor,omitzero" jsonschema:"The previous page's next value. Omit the other list options."`
 }
 
+// listedRecord is a record of a list, with the page where the user opens it, null for none.
+type listedRecord struct {
+	ListedRecord
+	URL *string `json:"url"`
+}
+
 type listOutput struct {
 	Resource      string                 `json:"resource"`
-	Records       []ListedRecord         `json:"records"`
+	Records       []listedRecord         `json:"records"`
 	Count         *int64                 `json:"count"`
 	CountIsCapped bool                   `json:"countIsCapped"`
 	Next          *string                `json:"next"`
@@ -68,12 +75,19 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	if err != nil {
 		return toolReply{}, err
 	}
-	listed, err := e.listPage(r, asked.query(), asked.Cursor, asked.Summaries)
+	listed, models, err := e.listPage(r, asked.query(), asked.Cursor, asked.Summaries)
 	if err != nil {
 		return toolReply{}, err
 	}
+	records := make([]listedRecord, len(listed.Records))
+	for i, record := range listed.Records {
+		records[i].ListedRecord = record
+		if records[i].URL, err = e.pageOf(e.within(r), models[i]); err != nil {
+			return toolReply{}, err
+		}
+	}
 	answer := listOutput{
-		Resource: asked.Resource, Records: listed.Records, Count: listed.Count, CountIsCapped: listed.IsCountCapped, Summaries: listed.Summaries,
+		Resource: asked.Resource, Records: records, Count: listed.Count, CountIsCapped: listed.IsCountCapped, Summaries: listed.Summaries,
 	}
 	if listed.Next != "" {
 		answer.Next = &listed.Next
@@ -172,10 +186,10 @@ func (l valueLabels) attributes(record schema.ResourceRecord) (schema.ResourceRe
 }
 
 type getArguments struct {
-	Resource string     `json:"resource" jsonschema:"The resource slug from describe-resources."`
+	Resource string     `json:"resource"`
 	Parent   *recordKey `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Key      recordKey  `json:"key" jsonschema:"The record key from list-records, get-record or search-records."`
-	Field    *string    `json:"field,omitzero" jsonschema:"One attribute to read in full."`
+	Key      recordKey  `json:"key" jsonschema:"The record's key."`
+	Field    *string    `json:"field,omitzero" jsonschema:"One attribute to read whole."`
 }
 
 type fieldOutput struct {
@@ -189,6 +203,7 @@ type recordOutput struct {
 	Resource   string                `json:"resource"`
 	Key        string                `json:"key"`
 	Title      string                `json:"title"`
+	URL        *string               `json:"url"`
 	Attributes schema.ResourceRecord `json:"attributes"`
 	Version    *schema.RecordVersion `json:"version"`
 	Related    []RelatedRecord       `json:"related"`
@@ -214,7 +229,7 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 	if asked.Field != nil {
 		value, ok := read.attributes[*asked.Field]
 		if !ok {
-			return toolReply{}, newToolError("invalid", "The record has no attribute `%s` that you may read: get-record without `field` lists them.", *asked.Field)
+			return toolReply{}, newToolError("invalid", "The record has no attribute `%s` that you may read.%s", *asked.Field, offered("attributes", slices.Sorted(maps.Keys(read.attributes))))
 		}
 		if value, err = labels.value(*asked.Field, value); err != nil {
 			return toolReply{}, err
@@ -229,6 +244,9 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 		answer.Version = &read.version
 	}
 	if answer.Title, err = e.title(r, read.record); err != nil {
+		return toolReply{}, err
+	}
+	if answer.URL, err = e.pageOf(e.within(r), read.record); err != nil {
 		return toolReply{}, err
 	}
 	answer.Related, err = e.related(r, read.record, func(related *resource, one any) (bool, error) {
@@ -254,6 +272,7 @@ type searchHit struct {
 	Resource string            `json:"resource"`
 	Key      string            `json:"key"`
 	Title    string            `json:"title"`
+	URL      *string           `json:"url"`
 	Details  map[string]string `json:"details"`
 }
 
@@ -307,6 +326,9 @@ func (e exposed) search(ctx context.Context, text string) ([]searchHit, error) {
 		if hit.Key, err = e.resource.routeKeyOf(one.record); err != nil {
 			return nil, err
 		}
+		if hit.URL, err = e.pageOf(ctx, one.record); err != nil {
+			return nil, err
+		}
 		if whole && shown.title != nil {
 			hit.Title = shown.title(ctx, one.record)
 		} else if hit.Title, err = e.title(ctx, one.record); err != nil {
@@ -324,7 +346,7 @@ func (e exposed) search(ctx context.Context, text string) ([]searchHit, error) {
 }
 
 type createArguments struct {
-	Resource string                    `json:"resource" jsonschema:"The resource slug from describe-resources."`
+	Resource string                    `json:"resource"`
 	Parent   *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
 	Values   map[string]jsontext.Value `json:"values" jsonschema:"The fields to save, by name."`
 }
@@ -333,6 +355,11 @@ type savedOutput struct {
 	Resource string `json:"resource"`
 	Key      string `json:"key"`
 	Title    string `json:"title"`
+	// URL is the page where the user opens the record, null for none, and Version what the next write of it sends back,
+	// null for a record that keeps none.
+	URL     *string               `json:"url"`
+	Saved   bool                  `json:"saved"`
+	Version *schema.RecordVersion `json:"version"`
 }
 
 func (e exposed) saved(ctx context.Context, about, slug string, record any) (toolReply, error) {
@@ -345,7 +372,19 @@ func (e exposed) saved(ctx context.Context, about, slug string, record any) (too
 		return toolReply{}, err
 	}
 
-	return answered(about, savedOutput{Resource: slug, Key: key, Title: title})
+	answer := savedOutput{Resource: slug, Key: key, Title: title, Saved: true}
+	if answer.URL, err = e.pageOf(ctx, record); err != nil {
+		return toolReply{}, err
+	}
+	if !e.resource.withoutVersionCheck {
+		version, err := e.resource.formVersion(ctx, record)
+		if err != nil {
+			return toolReply{}, err
+		}
+		answer.Version = &version
+	}
+
+	return answered(about, answer)
 }
 
 func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply, error) {
@@ -366,10 +405,10 @@ func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply
 }
 
 type updateArguments struct {
-	Resource string                    `json:"resource" jsonschema:"The resource slug from describe-resources."`
+	Resource string                    `json:"resource"`
 	Parent   *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Key      recordKey                 `json:"key" jsonschema:"The record key from list-records, get-record or search-records."`
-	Version  jsontext.Value            `json:"version" jsonschema:"The version from get-record."`
+	Key      recordKey                 `json:"key" jsonschema:"The record's key."`
+	Version  jsontext.Value            `json:"version" jsonschema:"The record's version, as it was read."`
 	Values   map[string]jsontext.Value `json:"values" jsonschema:"The fields to save, by name."`
 }
 
@@ -441,11 +480,11 @@ func (e exposed) staleRecord(r *web.Request, key string) error {
 }
 
 type deleteArguments struct {
-	Resource string     `json:"resource" jsonschema:"The resource slug from describe-resources."`
+	Resource string     `json:"resource"`
 	Parent   *recordKey `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Key      recordKey  `json:"key" jsonschema:"The record key from list-records, get-record or search-records."`
+	Key      recordKey  `json:"key" jsonschema:"The record's key."`
 	// Version is the record's as get-record gave it, whose change since refuses the delete.
-	Version jsontext.Value `json:"version,omitzero" jsonschema:"The version from get-record. The delete fails as stale once the record changed since."`
+	Version jsontext.Value `json:"version,omitzero" jsonschema:"The record's version, as it was read. A change since then refuses the delete."`
 }
 
 type deletedOutput struct {

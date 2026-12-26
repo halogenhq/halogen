@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -24,56 +25,68 @@ import (
 
 const showScreen = "show-screen"
 
-// The screen as show-screen takes it, with the parts' members side by side, which the server checks by each part's type.
-var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":false,"required":["title","parts"],"properties":{` +
-	`"title":{"type":"string","minLength":1,"maxLength":120},` +
-	`"description":{"type":"string","maxLength":500},` +
-	`"parts":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["type"],"properties":{` +
-	`"type":{"enum":["table","stats","chart","record","widget","text"]},` +
-	`"width":{"enum":["full","half","third"]},` +
-	`"heading":{"type":"string","maxLength":120},` +
-	`"resource":{"type":"string","description":"A resource's slug, from describe-resources."},` +
-	`"parent":{"type":"string","description":"For a nested resource, the key of the parent record."},` +
-	`"tab":{"type":"string","description":"A tab from describe-resources, by name."},` +
-	`"lens":{"type":"string","description":"A lens from describe-resources, by name, in place of a tab."},` +
-	`"search":{"type":"string","maxLength":1000},` +
-	`"filters":{"type":"object","description":"Values by filter name, as list-records takes them."},` +
-	`"sort":{"type":"string","description":"A table's columns apart by commas, each after a - for a descending order."},` +
-	`"group":{"type":"string"},` +
-	`"columns":{"type":"array","items":{"type":"string"},"minItems":1,"description":"A table's columns, the list's own unless set."},` +
-	`"per_page":{"type":"integer","minimum":1,"maximum":50},` +
-	`"stats":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["label","resource","aggregate"],"properties":{` +
-	`"label":{"type":"string","minLength":1,"maxLength":120},"resource":{"type":"string"},"parent":{"type":"string"},"tab":{"type":"string"},"lens":{"type":"string"},` +
-	`"search":{"type":"string","maxLength":1000},"filters":{"type":"object"},"aggregate":{"enum":["count","sum","avg","min","max"]},` +
-	`"column":{"type":"string"},"date":{"type":"string"},"days":{"type":"integer","minimum":1,"maximum":366}}}},` +
-	`"chart":{"enum":["line","bar","area","pie"]},` +
-	`"aggregate":{"enum":["count","sum","avg","min","max"]},` +
-	`"column":{"type":"string","description":"The number column that sum, avg, min and max compute over. count takes none."},` +
-	`"date":{"type":"string","description":"A chart's date column, bucketed by interval over the last buckets."},` +
-	`"interval":{"enum":["day","week","month","year"]},` +
-	`"last":{"type":"integer","minimum":1,"maximum":366},` +
-	`"by":{"type":"string","description":"A chart's column whose values name a group each, in place of date."},` +
-	`"key":{"type":"string","description":"A record's key."},` +
-	`"widget":{"type":"string","description":"A widget that the panel offers, by name, with its filters' values in filters."},` +
-	`"text":{"type":"string","minLength":1,"maxLength":5000,"description":"A text's Markdown."}}}}}}`)
-
-// screenTool is show-screen, which every run lists, with the widgets that the panel offers.
-func screenTool(offered []bind.Widget) assistant.ToolDefinition {
-	description := "Shows the user a screen of up to 12 parts, each a table, a row of stats, a chart, a record, a widget or a text, over the resources that describe-resources lists. " +
-		"A part carries a query, never data: a resource with its tab or lens, search and filters as list-records takes them, an aggregate (count, sum, avg, min or max) and its number column, " +
-		"and for a chart either a date column with an interval and how many buckets, or a column to group `by`. The answer gives each part's figures as the user sees them: quote those."
-	if len(offered) > 0 {
-		names := make([]string, len(offered))
-		for i, widget := range offered {
-			names[i] = "`" + widget.Name + "`"
+// screenTool is show-screen, which every run lists, with the widgets that the panel offers. Its parts' members lie side by
+// side, in few of the model's tokens, and the server checks each part by its type.
+func screenTool(offered []bind.Widget) (assistant.ToolDefinition, error) {
+	type members = map[string]any
+	object := func(required []string, properties members) members {
+		return members{"type": "object", "required": required, "additionalProperties": false, "properties": properties}
+	}
+	words := func(least, most int) members {
+		described := members{"type": "string", "maxLength": most}
+		if least > 0 {
+			described["minLength"] = least
 		}
-		description += " The widgets that a widget part shows: " + strings.Join(names, ", ") + "."
-	}
 
-	return assistant.ToolDefinition{
-		Name: showScreen, Parameters: screenParameters, Description: description,
+		return described
 	}
+	text, key := members{"type": "string"}, members{"type": []string{"string", "integer"}}
+	days := members{"type": "integer", "minimum": 1, "maximum": 366}
+	aggregate := members{"enum": []schema.ScreenAggregate{schema.ScreenAggregateCount, schema.ScreenAggregateSum, schema.ScreenAggregateAvg, schema.ScreenAggregateMin, schema.ScreenAggregateMax}}
+	query := members{"resource": text, "parent": key, "tab": text, "lens": text, "search": words(0, 1000), "filters": members{"type": "object"}}
+	stat := members{"label": words(1, 120), "aggregate": aggregate, "column": text, "date": text, "days": days}
+	maps.Copy(stat, query)
+	kinds := []schema.ScreenPartKind{schema.ScreenPartKindTable, schema.ScreenPartKindStats, schema.ScreenPartKindChart, schema.ScreenPartKindRecord, schema.ScreenPartKindText}
+	part := members{
+		"width":     members{"enum": []schema.ScreenPartWidth{schema.ScreenPartWidthFull, schema.ScreenPartWidthHalf, schema.ScreenPartWidthThird}},
+		"heading":   words(0, 120),
+		"sort":      text,
+		"group":     text,
+		"columns":   members{"type": "array", "minItems": 1, "items": text},
+		"per_page":  members{"type": "integer", "minimum": 1, "maximum": maxExposedPage},
+		"stats":     members{"type": "array", "minItems": 1, "maxItems": 6, "items": object([]string{"label", "resource", "aggregate"}, stat)},
+		"chart":     members{"enum": []schema.ScreenChartType{schema.ScreenChartTypeLine, schema.ScreenChartTypeBar, schema.ScreenChartTypeArea, schema.ScreenChartTypePie}},
+		"aggregate": aggregate,
+		"column":    text,
+		"date":      text,
+		"interval":  members{"enum": []schema.ScreenInterval{schema.ScreenIntervalDay, schema.ScreenIntervalWeek, schema.ScreenIntervalMonth, schema.ScreenIntervalYear}},
+		"last":      days,
+		"by":        text,
+		"key":       key,
+		"text":      words(1, 5000),
+	}
+	maps.Copy(part, query)
+	if len(offered) > 0 {
+		kinds = append(kinds, schema.ScreenPartKindWidget)
+		part["widget"] = members{"enum": namesOf(offered, func(widget bind.Widget) string { return widget.Name })}
+	}
+	part["type"] = members{"enum": kinds}
+	parameters, err := json.Marshal(object([]string{"title", "parts"}, members{
+		"title": words(1, 120), "description": words(0, 500),
+		"parts": members{"type": "array", "minItems": 1, "maxItems": 12, "items": object([]string{"type"}, part)},
+	}), json.Deterministic(true))
+
+	return assistant.ToolDefinition{Name: showScreen, Parameters: parameters, Description: showScreenDescription}, err
 }
+
+const showScreenDescription = "Shows the user a screen of tables, figures, charts, records, texts and the panel's widgets. " +
+	"A part carries a query, never data: a `resource` with what its list takes, as describe-resources gives it. " +
+	"The panel reads each part as the user and answers with the figures that the screen shows, which you quote as they are. " +
+	"`column` is what every `aggregate` but `count` computes over. " +
+	"A stat with a `date` column covers its last `days`. " +
+	"A chart takes either a `date` column, with an `interval` and how many of them in `last`, or a column to group `by`. " +
+	"A record takes its `key`, and a text its Markdown in `text`. " +
+	"A fault names its path, such as `parts[1].date`: correct that part and show the screen again."
 
 // screenFault is a fault of a screen, which the model corrects by its path.
 type screenFault struct {

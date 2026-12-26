@@ -295,7 +295,7 @@ func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolved
 		resolved.faults.Add("resource", fmt.Sprintf("No resource `%s` is open to you.", part.Resource))
 		return resolved
 	}
-	if _, _, err := list.clientQuery(seen.list, query); err != nil {
+	if _, _, err := list.clientQuery(e.within(r), seen.list, query); err != nil {
 		if input, ok := errors.AsType[*web.InputError](err); ok {
 			resolved.faults = append(resolved.faults, input.Fields...)
 		}

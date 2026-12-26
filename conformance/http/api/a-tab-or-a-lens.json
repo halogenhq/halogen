@@ -77,7 +77,7 @@
                     "detail": "$any",
                     "errors": [
                         {
-                            "detail": "`tab`: These records' list has no tab `best-writers`."
+                            "detail": "`tab`: These records' list has no tab `best-writers`. The tabs are `pending`, `approved`, `spam`."
                         }
                     ]
                 }
@@ -105,7 +105,7 @@
                     "detail": "$any",
                     "errors": [
                         {
-                            "detail": "`lens`: These records have no lens `best-writers`."
+                            "detail": "`lens`: These records have no lens `best-writers`. There are no lenses."
                         }
                     ]
                 }

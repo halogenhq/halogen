@@ -102,6 +102,23 @@ final readonly class RelatedCells
     }
 
     /**
+     * Where the user opens each of the records.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $keys  Their route keys.
+     * @return array<string, string> By route key, without a record that they can't open.
+     */
+    public function pages(Resource $resource, array $keys): array
+    {
+        $pages = [];
+        foreach ($keys === [] ? [] : RecordQuery::whereRouteKeysIn($resource->reachedQuery(), $keys)->get() as $record) {
+            $pages[(string) RecordKey::of($record->getRouteKey())] = $this->page($resource, $record);
+        }
+
+        return array_filter($pages, is_string(...));
+    }
+
+    /**
      * Where the user opens the record: its page, or else the form that they may save. A nested resource's is under its
      * parent's, whose policy answers first.
      *

@@ -67,7 +67,7 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 		return nil, nil, err
 	}
 	var invalid validation.Errors
-	tableQuery, _, err := list.clientQuery(seen.list, query)
+	tableQuery, _, err := list.clientQuery(e.within(r), seen.list, query)
 	if input, ok := errors.AsType[*web.InputError](err); ok {
 		invalid = append(invalid, input.Fields...)
 	} else if err != nil {

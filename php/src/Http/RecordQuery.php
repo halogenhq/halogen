@@ -34,6 +34,22 @@ final class RecordQuery
     }
 
     /**
+     * Of a query, those whose route keys these are.
+     *
+     * @param  Builder<Model>  $query
+     * @param  list<string>  $keys
+     * @return Builder<Model>
+     */
+    public static function whereRouteKeysIn(Builder $query, array $keys): Builder
+    {
+        $model = $query->getModel();
+        $name = $query instanceof StoreQuery ? $model->getKeyName() : $model->getRouteKeyName();
+        $keys = array_values(array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $name, $key)));
+
+        return $query instanceof StoreQuery ? $query->whereKey($keys) : $query->whereIn($query->qualifyColumn($name), $keys);
+    }
+
+    /**
      * Finds nothing by text for a numeric key, which PostgreSQL refuses and MySQL reads as the number that it starts with.
      *
      * @template TModel of Model

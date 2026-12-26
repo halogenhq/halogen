@@ -43,6 +43,7 @@ use Halogen\Schema\EntryStates;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RecordGroup;
 use Halogen\Stores\StoredRecord;
+use Halogen\Support\Offered;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Lens;
@@ -101,9 +102,13 @@ final readonly class ProgramRecords
      *
      * @throws ValidationException
      */
-    public function listed(Exposed $at, array $asked, string $list): ListedPage
+    public function listed(Exposed $at, array $asked, string $list, bool $isCounted = false): ListedPage
     {
         $this->gate->authorize($at, ProgramOperation::ViewAny);
+        // A page reads a blank filter as none. A selection, which it would widen, refuses it.
+        if (is_array($asked['filter'] ?? null)) {
+            $asked['filter'] = array_filter($asked['filter'], fn (mixed $value): bool => $value !== null && $value !== [] && (! is_string($value) || trim($value) !== ''));
+        }
         [$at, $table, $query] = $this->asked($at, $asked, $list);
         $page = new RecordList($at->resource, $table, $query, $this->access, $this->values, $this->states, BoundActions::none(), BoundActions::none(), perPage: $query->perPage);
         $represent = $at->representation();
@@ -116,7 +121,7 @@ final readonly class ProgramRecords
         $isSummed = in_array($asked['summaries'] ?? null, [true, 'true', '1'], true);
         $groups = $page->groups($isSummed);
 
-        return new ListedPage($at, $table, $page->pagination(), $rows, $groups === null ? null : self::groupsOf($groups, array_keys($records)), $isSummed ? $page->tableSummaries() : null);
+        return new ListedPage($at, $table, $page->pagination(), $rows, $groups === null ? null : self::groupsOf($groups, array_keys($records)), $isSummed ? $page->tableSummaries() : null, $isCounted ? $page->count() : [null, false]);
     }
 
     /**
@@ -158,7 +163,8 @@ final readonly class ProgramRecords
      */
     public function asked(Exposed $at, array $asked, string $list): array
     {
-        $lens = isset($asked['tab']) ? null : array_find($at->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === ($asked['lens'] ?? null));
+        $lenses = $at->resource->resolveLenses();
+        $lens = isset($asked['tab']) ? null : array_find($lenses, fn (Lens $lens): bool => $lens->name === ($asked['lens'] ?? null));
         if ($lens !== null) {
             unset($asked['lens']);
             $at = new Exposed($at->resource->through($lens), $at->access, $at->program);
@@ -166,7 +172,7 @@ final readonly class ProgramRecords
         $table = $this->tables->of($at->resource);
         $table = $table->asRows()->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, $at->tellsColumn(...)))));
 
-        return [$at, $table, ListQuery::ofProgram($asked, $table, $lens === null ? $list : "{$list}#{$lens->name}")];
+        return [$at, $table, ListQuery::ofProgram($asked, $table, $lens === null ? $list : "{$list}#{$lens->name}", array_map(fn (Lens $one): string => $one->name, $lenses))];
     }
 
     /** @return array<string, mixed> */
@@ -467,7 +473,7 @@ final readonly class ProgramRecords
         if ($unknown !== []) {
             throw ValidationException::withMessages(array_combine(
                 array_map(fn (string $name): string => $under === null ? '' : $under.$name, $unknown),
-                array_map(fn (string $name): string => "`{$name}` isn't a field that this takes.", $unknown),
+                array_map(fn (string $name): string => "`{$name}` isn't a field that this write takes.".Offered::names('fields', $names), $unknown),
             ));
         }
     }

@@ -60,9 +60,8 @@ pub fn record_links<'a, U: PanelUser>(
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
-        let (query, slug) = (engine.query()?, engine.slug());
-        let (pages, simple) = (facts.record_pages, facts.is_simple);
-        let (model, facts) = (query.model(), query.model().record());
+        let query = engine.query()?;
+        let (model, resource, facts) = (query.model(), facts, query.model().record());
         let mut wanted = HashSet::new();
         let wanted: Vec<Expr> = keys
             .iter()
@@ -72,19 +71,11 @@ pub fn record_links<'a, U: PanelUser>(
         let mut links = HashMap::new();
         if !wanted.is_empty() {
             let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
-            for record in records.iter(slug) {
-                let opens_view =
-                    pages.view && declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
+            for record in records.iter(engine.slug()) {
                 let route_key = facts.route_key_of(&record)?;
-                let page = if opens_view {
-                    ResourcePage::View(route_key.as_str())
-                } else if pages.edit && engine.allows(&record, RecordAbility::Update).await?.allowed() {
-                    ResourcePage::Edit(route_key.as_str())
-                } else {
-                    continue;
-                };
-                if let Some(key) = facts.key_text(&facts.key_of(&record)?) {
-                    links.insert(key, crate::resource_url::current_url::<U, str>(page, slug, simple)?);
+                let page = page_of::<U>(&*engine, declares_view, resource, &record, &route_key).await?;
+                if let (Some(page), Some(key)) = (page, facts.key_text(&facts.key_of(&record)?)) {
+                    links.insert(key, page);
                 }
             }
         }
@@ -93,6 +84,46 @@ pub fn record_links<'a, U: PanelUser>(
             .map(|key| links.get(&facts.key_text(key)?).cloned())
             .collect())
     })
+}
+
+/// [`record_links`] of the records whose route keys are `keys`.
+pub fn page_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    declares_view: bool,
+    facts: &'a ResourceFacts,
+    keys: &'a [String],
+) -> BoxFuture<'a, Vec<Option<String>>> {
+    Box::pin(async move {
+        let source = engine.source();
+        let mut links = HashMap::new();
+        let records = source.find_all(keys).await?;
+        for record in records.iter(engine.slug()) {
+            let key = source.record().route_key_of(&record)?;
+            if let Some(page) = page_of::<U>(&*engine, declares_view, facts, &record, &key).await? {
+                links.insert(key, page);
+            }
+        }
+        Ok(keys.iter().map(|key| links.get(key).cloned()).collect())
+    })
+}
+
+async fn page_of<U: PanelUser>(
+    engine: &dyn ResourceEngine,
+    declares_view: bool,
+    facts: &ResourceFacts,
+    record: &ErasedRecord<'_>,
+    route_key: &str,
+) -> laravel::Result<Option<String>> {
+    let pages = facts.record_pages;
+    let opens_view = pages.view && declares_view && engine.allows(record, RecordAbility::View).await?.allowed();
+    let page = if opens_view {
+        ResourcePage::View(route_key)
+    } else if pages.edit && engine.allows(record, RecordAbility::Update).await?.allowed() {
+        ResourcePage::Edit(route_key)
+    } else {
+        return Ok(None);
+    };
+    crate::resource_url::current_url::<U, str>(page, engine.slug(), facts.is_simple).map(Some)
 }
 
 /// For each of `keys`, the URL that answers a peek at its record, when [`viewable_records`] gives it.
