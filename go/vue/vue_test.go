@@ -81,15 +81,11 @@ func TestTheRendererIsItsModulesTarget(t *testing.T) {
 }
 
 // A browser gets the scripts and the stylesheets as the build compressed them, and the route
-// compresses the rest, the icons' small chunks included, as the browser suite's asset-delivery
-// scenario checks.
+// compresses the rest, such as the entry, which only imports the shell, as the browser suite's
+// asset-delivery scenario checks.
 func TestTheBundleArrivesCompressed(t *testing.T) {
 	renderer := vue.New()
 	files := renderer.Bundle().Assets
-	anvil, err := fs.Glob(files, "assets/anvil-*.js")
-	if err != nil || len(anvil) != 1 {
-		t.Fatalf("the bundle has %d chunks of the anvil's icon: %v", len(anvil), err)
-	}
 	content, err := fs.ReadFile(files, "manifest.json")
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +102,7 @@ func TestTheBundleArrivesCompressed(t *testing.T) {
 	for _, test := range []struct{ file, accepts, want string }{
 		{shell, "gzip, deflate, br, zstd", "br"},
 		{"app.css", "gzip, deflate, br, zstd", "br"},
-		{anvil[0], "gzip, deflate, br, zstd", "gzip"},
+		{"app.js", "gzip, deflate, br, zstd", "gzip"},
 		{shell, "gzip", "gzip"},
 		{"app.css", "br;q=0, gzip", "gzip"},
 		{shell, "identity", ""},
