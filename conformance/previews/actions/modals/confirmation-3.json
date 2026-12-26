@@ -508,7 +508,8 @@
                                 "is_before",
                                 "is_date",
                                 "is_month",
-                                "is_year"
+                                "is_year",
+                                "is_range"
                             ]
                         },
                         {
@@ -521,6 +522,7 @@
                                 "is_date",
                                 "is_month",
                                 "is_year",
+                                "is_range",
                                 "is_filled"
                             ]
                         },

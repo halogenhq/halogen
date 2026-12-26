@@ -3754,7 +3754,7 @@
             "additionalProperties": false
         },
         "DateFilter": {
-            "description": "A filter of the records whose date or instant column falls in a range of days,\n`filter[name]=from..until`, either end of which may be open, or with `time`, of minutes.",
+            "description": "A filter of the records whose date or instant column falls in a range of days,\n`filter[name]=from..until`, either end of which may be open, or with `time`, of minutes. The name\nof a `DateRange` stands for its days, `filter[name]=last_7_days`.",
             "type": "object",
             "allOf": [
                 {
@@ -3763,6 +3763,10 @@
                 {
                     "type": "object",
                     "properties": {
+                        "default": {
+                            "$ref": "#/$defs/DateRange",
+                            "description": "The range that the list keeps while its query string sets none of the table's filters."
+                        },
                         "time": {
                             "description": "Whether either end takes a time of day, to the minute, beside its day.",
                             "type": "boolean"
@@ -3789,6 +3793,63 @@
                 {
                     "const": "since",
                     "description": "How long ago the moment was, or how far ahead it is, as in \"3 days ago\". More than 30 days away, it is the day, as in \"Mar 4\", with its year when it isn't this one."
+                }
+            ]
+        },
+        "DateRange": {
+            "description": "A range of days by its name, which moves with the calendar: the server works out its days on\neach request, in the time zone that the page shows its dates in.",
+            "oneOf": [
+                {
+                    "const": "today",
+                    "description": "Today."
+                },
+                {
+                    "const": "yesterday",
+                    "description": "Yesterday."
+                },
+                {
+                    "const": "last_7_days",
+                    "description": "Seven days, of which today is the last."
+                },
+                {
+                    "const": "last_30_days",
+                    "description": "Thirty days, of which today is the last."
+                },
+                {
+                    "const": "next_7_days",
+                    "description": "Seven days, of which today is the first."
+                },
+                {
+                    "const": "next_30_days",
+                    "description": "Thirty days, of which today is the first."
+                },
+                {
+                    "const": "this_month",
+                    "description": "The whole month that holds today."
+                },
+                {
+                    "const": "last_month",
+                    "description": "The whole month before this one."
+                },
+                {
+                    "const": "this_quarter",
+                    "description": "The whole quarter that holds today, the first of which starts in January."
+                },
+                {
+                    "const": "last_quarter",
+                    "description": "The whole quarter before this one."
+                },
+                {
+                    "const": "this_year",
+                    "description": "The whole year that holds today."
+                },
+                {
+                    "const": "before_today",
+                    "description": "Every day before today."
+                },
+                {
+                    "const": "after_today",
+                    "description": "Every day after today."
                 }
             ]
         },
@@ -7776,6 +7837,10 @@
                     "description": "The date is in the rule's year."
                 },
                 {
+                    "const": "is_range",
+                    "description": "The date is in the days that the rule's `DateRange` names."
+                },
+                {
                     "const": "is_true",
                     "description": "The boolean is true."
                 },
@@ -9632,7 +9697,7 @@
             "additionalProperties": false
         },
         "StatComparison": {
-            "description": "How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the\n`days` before them, which the renderer words as \"+12% vs the previous 30 days\". Under a stat's `range`\nof `mtd` or `ytd`, the value covers the month or the year so far, and the period before it the same\nstretch of the month or the year before, which the renderer words as \"+12% vs the same period last\nmonth\".",
+            "description": "How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the\n`days` before them, which the renderer words as \"+12% vs the previous 30 days\". Under a stat's `range`\nof `mtd`, `qtd` or `ytd`, the value covers the month, the quarter or the year so far, and the period\nbefore it the same stretch of the one before, which the renderer words as \"+12% vs the same period last\nmonth\".",
             "properties": {
                 "change": {
                     "description": "The change as a fraction of the previous value, as `0.12` for 12% more, or none when the\nprevious value was zero or none.",
@@ -9642,7 +9707,7 @@
                     ]
                 },
                 "days": {
-                    "description": "How many days each of the two periods spans, or under a `range` of `mtd` or `ytd`, the days of\nthe month or the year so far, today's included.",
+                    "description": "How many days each of the two periods spans, or under a `range` of `mtd`, `qtd` or `ytd`, the\ndays of the month, the quarter or the year so far, today's included.",
                     "minimum": 0,
                     "type": "integer"
                 }
@@ -9676,8 +9741,8 @@
             "additionalProperties": false
         },
         "StatRange": {
-            "description": "A range that a stat covers, up to the current moment, in UTC: `{n}d` for the last `n` days, as\n`30d`, `mtd` for the month so far and `ytd` for the year so far.",
-            "pattern": "^([1-9][0-9]*d|mtd|ytd)$",
+            "description": "A range that a stat covers, up to the current moment: `{n}d` for the last `n` times 24 hours, as\n`30d`, `mtd` for the month so far, `qtd` for the quarter so far and `ytd` for the year so far. The\nlast three start at midnight in the time zone that the page shows its dates in.",
+            "pattern": "^([1-9][0-9]*d|mtd|qtd|ytd)$",
             "type": "string"
         },
         "StatsOverview": {
