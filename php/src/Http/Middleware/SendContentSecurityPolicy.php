@@ -25,7 +25,7 @@ final readonly class SendContentSecurityPolicy
         $response = $next($request);
         $isDebugged = config()->boolean('app.debug');
         // Laravel's page of an error has no nonce on its style and script.
-        if ($isDebugged && $response->isServerError()) {
+        if ($isDebugged && $response->isServerError() && isset($response->exception)) {
             return $response;
         }
         $policy = $this->panel->security->contentSecurityPolicy;
