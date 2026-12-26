@@ -53,6 +53,11 @@ return [
         TextColumn::sum($customer->orders->total)->label('Spent')->money('USD'),
         // #endregion tables/relationship-columns/5
     ]),
+    'tables/relationship-columns/sort-total' => Table::make([
+        // #region tables/relationship-columns/sort-total
+        TextColumn::sum($customer->orders->total)->label('Spent')->money('USD')->sortable(),
+        // #endregion tables/relationship-columns/sort-total
+    ]),
     'tables/relationship-columns/6' => Table::make([
         // #region tables/relationship-columns/6
         TextColumn::avg($customer->orders->total)->label('Average order')->money('USD'),

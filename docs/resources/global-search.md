@@ -118,7 +118,31 @@ By default, each resource shows up to ten results. You may change this using :ru
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Limits/OrderResource.php#resources/global-search/7]{meta='title="app/Admin/OrderResource.php"'}
 
-Inside a group, :rust[a full-text search puts the closest matches first. After that comes]:go[a full-text search puts the closest matches first. After that comes]:php[the first thing that counts is] the order you set in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`], and then the highest primary keys.
+### Finding the closest record first
+
+Inside a group, the closest records come first. For the search "INV-10":
+
+1. A record that has exactly "INV-10" in one of the searched columns.
+2. A record with a searched column that starts with it, such as "INV-1042".
+3. The other matches. :rust[A [full-text search](../tables/searching.md) puts the best of them first.]:go[A [full-text search](../tables/searching.md) puts the best of them first.]
+
+Between two records that are equally close, the one with the highest primary key comes first.
+
+To use an order of your own, sort the query in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`]. It comes before the closest match.
+
+To compare the matches, the database reads all of them. On a table with hundreds of thousands of records, a search for a single letter may take a second or more. A [trigram index](../tables/searching.md#trigram) helps on PostgreSQL.
+
+### Opening every match in the list
+
+If a resource has more matches than its limit, its group ends with a link such as **All results in Customers**. It opens the list with the same search.
+
+The list must show the same records as the search, so the link only appears if the list:
+
+- searches the same columns, without a search function of your own.
+- splits the search into words the same way.
+- has no tabs, or has a tab that keeps every record. The link opens that tab.
+
+If the table has [filters with a default](../tables/filters.md#setting-default-values), the link opens the list without them. A [nested resource](nested-resources.md) has no link, because its list shows the records of one parent.
 
 ## Including nested records [#include-nested-records]
 

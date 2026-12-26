@@ -193,7 +193,7 @@ Finally, :rust[register the store on your panel]:go[register the store on your p
 
 ::include[../../php/examples/shop/docs/app/Tables/Views/AdminPanelProvider.php#tables/saved-views/3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Every list in the panel then has a **Views** menu.
+Every list in the panel then has a **Views** menu, and the [command palette](../panels/command-palette.md) finds the views from any page. The palette leaves out the views of a relation manager and of a [nested resource](../resources/nested-resources.md), whose list shows the records of one parent.
 
 ### Testing a view
 
