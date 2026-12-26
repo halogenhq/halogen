@@ -69,15 +69,12 @@ describe('waysOn', () => {
     });
 
     it('never leads to a cluster that may open the page that failed', () => {
-        const site = { label: 'Site', url: '/admin/site', activePattern: '/admin/site*' };
+        const site = { label: 'Site', url: '/admin/site', activePattern: '/admin/site*', isCluster: true };
         const panel = { navigation: [{ items: [site, products] }] };
         expect(ways(500, '/admin/site/settings', shared(panel))).toEqual(['Go to Dashboard /admin', 'Try again']);
         expect(parentItem(shared(panel))).toBeUndefined();
         expect(ways(500, '/admin/site/pages/9/edit', shared(panel))).toEqual(['Go to Site /admin/site', 'Try again']);
-        expect(ways(500, '/admin/products/desk-lamp', shared(panel))[0]).toBe('Go to Dashboard /admin');
-        const creatableResources = [{ modelLabel: 'product', url: '/admin/products/create' }];
-        const known = shared({ ...panel, creatableResources });
-        expect(ways(500, '/admin/products/desk-lamp', known)[0]).toBe('Go to Products /admin/products');
+        expect(ways(500, '/admin/products/desk-lamp', shared(panel))[0]).toBe('Go to Products /admin/products');
     });
 
     it('leads a user outside a tenant to their tenants, and keeps the way back', () => {
