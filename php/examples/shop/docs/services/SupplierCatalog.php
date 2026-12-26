@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\Tables\EmptyList;
+namespace App\Services;
 
 /** The supplier's products, which the page of the sample leaves to the application. */
 final class SupplierCatalog
