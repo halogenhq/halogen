@@ -87,10 +87,7 @@ describe('statRangeMessage', () => {
     it('reads the last days, and the month, the quarter and the year so far', () => {
         expect(statRangeMessage('7d')).toEqual({ key: 'widgets.stats.ranges.days', replacements: { count: 7 } });
         expect(statRangeMessage('mtd')).toEqual({ key: 'widgets.stats.ranges.month_to_date', replacements: {} });
-        expect(statRangeMessage('qtd')).toEqual({
-            key: 'widgets.stats.ranges.quarter_to_date',
-            replacements: {},
-        });
+        expect(statRangeMessage('qtd')).toEqual({ key: 'widgets.stats.ranges.quarter_to_date', replacements: {} });
         expect(statRangeMessage('ytd')).toEqual({ key: 'widgets.stats.ranges.year_to_date', replacements: {} });
         expect(statRangeMessage('07d')).toBeNull();
     });

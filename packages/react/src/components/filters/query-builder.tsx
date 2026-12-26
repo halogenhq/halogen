@@ -99,12 +99,7 @@ function changeAndFocus(change: () => void, list: HTMLElement | null, index: num
     (field ?? fallback)?.focus();
 }
 
-type GroupProps = {
-    group: Group;
-    depth: number;
-    context: Context;
-    onChange: (group: Group) => void;
-};
+type GroupProps = { group: Group; depth: number; context: Context; onChange: (group: Group) => void };
 
 function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     const t = useTranslator();
@@ -176,12 +171,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     );
 }
 
-type OrProps = {
-    groups: OrGroups;
-    depth: number;
-    context: Context;
-    onChange: (groups: OrGroups | null) => void;
-};
+type OrProps = { groups: OrGroups; depth: number; context: Context; onChange: (groups: OrGroups | null) => void };
 
 // Any of the groups must hold, each one level deeper. A new one starts with a rule to fill in.
 function OrEditor({ groups, depth, context, onChange }: OrProps) {
@@ -241,11 +231,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     );
 }
 
-type RuleProps = {
-    rule: Rule;
-    constraints: QueryConstraint[];
-    onChange: (rule: Rule | null) => void;
-};
+type RuleProps = { rule: Rule; constraints: QueryConstraint[]; onChange: (rule: Rule | null) => void };
 
 function RuleEditor({ rule, constraints, onChange }: RuleProps) {
     const t = useTranslator();

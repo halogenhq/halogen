@@ -147,10 +147,7 @@ export function unreadFilters(
         )
         .map(({ label }) => label);
     if (!labels.length) return null;
-    return t('table.filters.unread', {
-        count: labels.length,
-        filters: new Intl.ListFormat(locale).format(labels),
-    });
+    return t('table.filters.unread', { count: labels.length, filters: new Intl.ListFormat(locale).format(labels) });
 }
 
 // The label of the choice that doesn't filter.
@@ -286,11 +283,7 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
                 return filter.label;
             case 'DateFilter': {
                 const named = namedRange(value);
-                if (named)
-                    return t('table.filters.indicator', {
-                        label: filter.label,
-                        value: t(RANGE_LABELS[named]),
-                    });
+                if (named) return t('table.filters.indicator', { label: filter.label, value: t(RANGE_LABELS[named]) });
                 const [from, until] = dateRange(value, '').map((end) => end.replace('T', ' '));
                 if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
                 if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });

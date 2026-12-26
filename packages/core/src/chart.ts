@@ -135,10 +135,7 @@ export function comparisonChange(
 // A stat's range as the contract writes it: the last days, as `30d`, or the month, the quarter or the year so far.
 const TO_DATE: Record<string, { range: MessageKey; compared: MessageKey }> = {
     mtd: { range: 'widgets.stats.ranges.month_to_date', compared: 'widgets.stats.compared_month' },
-    qtd: {
-        range: 'widgets.stats.ranges.quarter_to_date',
-        compared: 'widgets.stats.compared_quarter',
-    },
+    qtd: { range: 'widgets.stats.ranges.quarter_to_date', compared: 'widgets.stats.compared_quarter' },
     ytd: { range: 'widgets.stats.ranges.year_to_date', compared: 'widgets.stats.compared_year' },
 };
 

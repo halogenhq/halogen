@@ -183,12 +183,7 @@ export function runFilters({ mount }: FiltersOptions): void {
                         relationship: { titleAttribute: 'name' },
                         searchable: true,
                     },
-                    {
-                        component: 'QueryFilter',
-                        name: 'review',
-                        label: 'Review',
-                        form: { components: [select] },
-                    },
+                    { component: 'QueryFilter', name: 'review', label: 'Review', form: { components: [select] } },
                 ];
                 const attach: Action = { name: 'attach', label: 'Add existing', requiresConfirmation: false };
                 const table = { ...posts.table, filters, filtersLayout: 'beforeContent', headerActions: [attach] };
