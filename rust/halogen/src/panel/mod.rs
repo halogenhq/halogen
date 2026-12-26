@@ -539,6 +539,24 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_without_a_password_login_refuses_what_needs_one() {
+        for (panel, problem) in [
+            (
+                admin(),
+                "has no way to log in: add `social_login([..])` or `passkey_login()`",
+            ),
+            (
+                admin().without_login(),
+                "has no login page of its own: drop `without_password_login()` or `without_login()`",
+            ),
+        ] {
+            let error = panel.without_password_login().check().unwrap_err().to_string();
+            let problem = format!("it has `without_password_login()` and {problem}");
+            assert!(error.contains(&problem), "{error}");
+        }
+    }
+
+    #[test]
     fn the_id_carries_the_default_login_over() {
         let panel = write();
         assert!(panel.bound.is_empty());

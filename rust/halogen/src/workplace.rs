@@ -130,11 +130,9 @@ impl Workplace {
 
     // Then puts back the workplace that the context held, for work that shares its caller's context.
     pub(crate) async fn scope<F: Future>(&self, work: F) -> F::Output {
-        let before = Self::current();
+        let _before = Before(Self::current());
         self.enter();
-        let output = work.await;
-        before.restore();
-        output
+        work.await
     }
 
     fn restore(&self) {
@@ -160,6 +158,17 @@ impl Workplace {
         }
         if let Some(locale) = &self.locale {
             crate::i18n::set_locale(locale);
+        }
+    }
+}
+
+// Dropped also by work that a timeout or a panic ends early.
+struct Before(Workplace);
+
+impl Drop for Before {
+    fn drop(&mut self) {
+        if Context::current().is_some() {
+            self.0.restore();
         }
     }
 }

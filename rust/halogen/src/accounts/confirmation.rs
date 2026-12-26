@@ -3,6 +3,7 @@
 
 use laravel::auth::Authenticatable;
 use laravel::context;
+use laravel::hash::PasswordHash;
 use laravel::session::Session;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -59,10 +60,15 @@ struct Resume {
     query: Vec<(String, String)>,
 }
 
+// A panel without a password login has users who have only the others.
+pub(crate) fn password_of<'a, U: PanelUser>(panel: &AnyPanel<U>, user: &'a U) -> Option<&'a PasswordHash> {
+    user.auth_password().filter(|_| panel.auth.password_login)
+}
+
 // A user with neither a password nor a second factor has only their login to show.
 pub(crate) async fn is_recent<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<bool> {
     Ok(is_within_timeout(panel, session, CONFIRMED, user).await?
-        || (user.auth_password().is_none()
+        || (password_of(panel, user).is_none()
             && !has_second_factor(panel, user)
             && is_within_timeout(panel, session, LOGGED_IN, user).await?))
 }
