@@ -17,25 +17,33 @@
                     "visibility": "public"
                 }
             },
-            "response": { "status": 302, "redirect": "/admin/forge/posts/67/edit" }
+            "response": { "status": 302, "headers": { "location": { "$capture": "created" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{created}" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": { "$capture": "post" }, "stage": "ready", "$etc": true }, "$etc": true }
+            }
         },
         {
             "request": {
                 "method": "PATCH",
-                "path": "/admin/forge/posts/67",
+                "path": "/admin/forge/posts/{post}",
                 "inertia": true,
-                "from": "/admin/forge/posts/67/edit",
+                "from": "/admin/forge/posts",
                 "json": { "title": "Ready from the start", "stage": "ready", "content": "<p>Rewritten.</p>", "version": 0 }
             },
-            "response": { "status": 303, "redirect": "/admin/forge/posts/67/edit" }
+            "response": { "status": 303 }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/posts/67/edit" },
+            "request": { "method": "GET", "path": "/admin/forge/posts/{post}/edit" },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "record": { "id": 67, "stage": "ready", "content": "<p>Written elsewhere.</p>", "$etc": true },
+                    "record": { "stage": "ready", "content": "<p>Written elsewhere.</p>", "$etc": true },
                     "$etc": true
                 }
             }

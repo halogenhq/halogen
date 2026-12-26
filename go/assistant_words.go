@@ -274,7 +274,17 @@ func (p *panel) namedRecords(r *web.Request, slug string, keys []string) ([]sche
 		if err != nil {
 			return nil, nil, err
 		}
-		shown = append(shown, schema.ProposalRecord{Title: cmp.Or(title, key), URL: viewed.URL})
+		named := schema.ProposalRecord{Title: cmp.Or(title, key)}
+		if res.nested == nil {
+			page, err := res.openURL(r.Context(), record)
+			if err != nil {
+				return nil, nil, err
+			}
+			if page != "" {
+				named.URL = &page
+			}
+		}
+		shown = append(shown, named)
 	}
 
 	return shown, records, nil

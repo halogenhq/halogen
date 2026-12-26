@@ -822,12 +822,12 @@ Why: each slow path has one root cause in how Halogen declares its data, cuts it
 ### D75: Each Halogen minor names the Laravel minor it requires
 
 The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
-- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 and 0.7 on Laravel 0.5 (D98). Halogen's number doesn't follow Laravel's.
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, Halogen 0.6 and 0.7 on Laravel 0.5 (D98), and Halogen 0.8 on Laravel 0.6. Halogen's number doesn't follow Laravel's.
 - **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
 - **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
-- **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on its `0.x`, at a commit that the lock files hold. From the tag on, `main` builds on the release, as it has on 0.5.0 since 2026-12-23, so that a package and a first install resolve as a host's do. `nightly.yml` keeps testing `0.x`. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
+- **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on its `0.x`, at a commit that the lock files hold. From the tag on, `main` builds on the release, as it has since 0.5.0, so that a package and a first install resolve as a host's do. `nightly.yml` keeps testing `0.x`. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
 - **0.4.0 was cut from `main`** on 2026-12-17 with P74 and P75. 0.5.0 is the Go edition's first release, one commit with two tags (D8, P70 T70.44). An emergency 0.4 patch is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
 
 D8, D20 and D29 carry it, and D79 adds 1.0.
@@ -1095,7 +1095,7 @@ Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order f
 
 On 2026-12-25 the maintainer decided:
 - **Halogen 0.7.0 runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later 13 releases.** It is the first release for Laravel PHP and the first with the Vue and Svelte renderers.
-- **Laravel 1.0 goes to the next minor,** 0.8.0, as soon as Laravel tags it.
+- **The next Laravel release goes to the next minor,** 0.8.0, as soon as Laravel tags it. It was 0.6.0, on 2026-12-26, so Laravel 1.0 goes to the minor after.
 - **A Halogen minor names one major of Laravel PHP,** with the oldest minor it runs on, since a minor of Laravel PHP doesn't break a host.
 
 Why: the PHP package and both renderers are written, and Laravel 1.0 has a target and no tag. Waiting would hold finished work for a date that Halogen doesn't set.
@@ -1134,7 +1134,7 @@ Amends:
 
 ### D100: 0.8.0 takes the breaking changes that a review of every language found
 
-On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 1.0:
+On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 0.6:
 - **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records. The compiler checks both. A string checked nothing.
 - **A function that narrows a query has two forms** in Rust and Go. `scope` and `Scope` take the query alone, so a model's scope fits as it is. `query_with` and `QueryFunc` also take the user, and Go's returns an error. A builder that has both applies both, since a narrowing must not go missing. PHP's `queryUsing` takes the parameters that the closure names.
 - **A Rust action names its model and its user,** and not a resource, so every resource of the model may use it.

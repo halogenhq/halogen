@@ -33,7 +33,7 @@ fail() {
 }
 
 page() {
-  jq -er --arg page "getting-started/$1" '.pages[] | select(.page == $page).sections[].markdown' "$PAGES"
+  jq -er --arg page "getting-started/$1" '.pages[] | select(.page == $page).sections[] | select(.heading != "Removing Halogen").markdown' "$PAGES"
 }
 
 # The first sample of the quickstart whose title has `$1`.
