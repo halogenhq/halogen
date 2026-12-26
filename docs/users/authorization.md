@@ -63,7 +63,7 @@ How the answer looks depends on the request:
 |---|---|
 | Opens a page | An error page with your sentence and the status `403`. |
 | Saves a create or an edit form | A redirect back to the form, with your sentence in a toast. They keep what they typed. |
-| Runs an action, such as **Delete** | A `403`. The page stays open and shows your sentence in a toast. |
+| Runs an action, such as **Delete** | An error page with your sentence and the status `403`. If the action [changes the row right away](../actions/results-and-undo.md#optimistic), the page stays open, the row goes back and a toast shows your sentence. |
 | Sends a request to the [HTTP API](../ai-and-api/http-api.md) | A `403` with your sentence in `detail`. |
 
 So a test of a refused save checks for a redirect, and that nothing changed in the database. To get the error page for a save too, [turn the toasts off](../panels/index.md#errors).
