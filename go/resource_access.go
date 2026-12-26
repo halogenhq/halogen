@@ -125,11 +125,19 @@ func (r *refusal) denial(ctx context.Context) schema.ErrorDenial {
 	if r.ability == "view_any" {
 		denial.Label = new(r.resource.labels.In(ctx).NavigationLabel)
 	}
-	if method := r.resource.abilityName(r.ability); method != "" {
-		denial.PolicyMethod = new(method)
-	}
+	denial.PolicyMethod = r.resource.policyMethod(r.ability)
 
 	return denial
+}
+
+// The policy's method to check once ability has refused, for the error page and the default home in debug.
+func (r *resource) policyMethod(ability string) *string {
+	name := r.abilityName(ability)
+	if name == "" {
+		return nil
+	}
+
+	return &name
 }
 
 func (r *resource) refused(ability string, err error) error {

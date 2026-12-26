@@ -4158,9 +4158,9 @@ export type DashboardProps = SharedProps & {
      */
     guide?: HomeGuide;
     /**
-     * The resources that the menu leaves out because their policies refuse the user, only while the application runs in
-     * its framework's debug mode. Absent when no policy does, when the host builds the menu itself, and on the page of a
-     * dashboard.
+     * The resources that the menu leaves out because the user may not list their records, only while the application runs
+     * in its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page
+     * of a dashboard.
      */
     hiddenResources?: HiddenResource[];
     /**
@@ -5859,7 +5859,7 @@ export interface HomeGuide {
     resourceCommand: string;
 }
 /**
- * A resource whose policy doesn't let the user list its records.
+ * A resource whose records the user may not list.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "HiddenResource".
@@ -5870,9 +5870,10 @@ export interface HiddenResource {
      */
     label: string;
     /**
-     * The policy's method that refuses the user, as the language writes it, such as `ProductPolicy::view_any`.
+     * The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may
+     * have refused before it. Absent when the policy has no such method, which lets nobody in.
      */
-    policyMethod: string;
+    policyMethod?: string;
 }
 /**
  * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where

@@ -16,7 +16,7 @@ use crate::errors::debug_detail;
 use crate::form::{FieldAccess, download_urls, file_details, file_urls, hydrate_extra_inputs, opens_files};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
-use crate::http::{memo, partial};
+use crate::http::{memo, partial, policy_method};
 use crate::icon_nodes;
 use crate::macro_support::boxed;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
@@ -267,18 +267,14 @@ async fn authorize_list<U: PanelUser>(
     Ok(())
 }
 
-// In debug, the error page of a `403` names the resource and the policy's `method` that its page asked. A policy without
-// `view` answers with `update`.
+// In debug, the error page of a `403` names the resource and the policy's `method` that its page asked.
 fn naming_refusal<U: PanelUser>(resource: &dyn Resource<U>, method: &str, denial: laravel::Error) -> laravel::Error {
     if denial.status() != StatusCode::FORBIDDEN || !laravel::config().app.debug {
         return denial;
     }
-    let abilities = resource.authorization().abilities();
-    let asked = |method: &str| abilities.iter().find(|ability| ability.method() == method);
-    let ability = asked(method).or_else(|| asked("update").filter(|_| method == "view"));
     let named = schema::props::ErrorDenial {
         label: (method == "view_any").then(|| resource.navigation().navigation_label()),
-        policy_method: ability.map(|ability| ability.name()),
+        policy_method: policy_method(resource, method),
     };
     match inertia::share("denial", named) {
         Ok(()) => denial,

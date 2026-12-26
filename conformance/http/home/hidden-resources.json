@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "In debug mode, the home names each resource that the menu leaves out because its policy refuses the reader, with the method that does.",
+    "description": "In debug mode, the home names each resource that the menu leaves out because its policy refuses the reader, with the method to check.",
     "persona": "staff",
     "env": { "APP_DEBUG": "true" },
     "steps": [

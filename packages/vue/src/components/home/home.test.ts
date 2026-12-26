@@ -107,16 +107,14 @@ describe('the home of a panel with resources', () => {
         }
     });
 
-    it("names each hidden resource with its policy's method", async () => {
-        const hiddenResources = ['Product', 'Brand'].map((name) => ({
-            label: `${name}s`,
-            policyMethod: `${name}Policy::viewAny()`,
-        }));
-        await draw({ hiddenResources }, menu);
+    it("names each hidden resource with the policy's method to check", async () => {
+        const hiddenResources = [{ label: 'Products', policyMethod: 'ProductPolicy::viewAny()' }, { label: 'Brands' }];
+        await draw({ hiddenResources });
         expect(screen.getByText('ProductPolicy::viewAny()').tagName).toBe('CODE');
-        expect(screen.getByText('BrandPolicy::viewAny()').parentElement?.textContent?.trim()).toBe(
-            'Brands is hidden from you. BrandPolicy::viewAny() refuses it.',
-        );
+        expect(screen.getAllByRole('listitem').map((line) => line.textContent?.trim())).toEqual([
+            'Products is hidden from you. Check ProductPolicy::viewAny().',
+            'Brands is hidden from you. No policy allows it.',
+        ]);
     });
 
     it('says in one sentence that there is nothing to open', async () => {

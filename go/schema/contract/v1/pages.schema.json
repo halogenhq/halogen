@@ -1118,7 +1118,7 @@
                             "description": "The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once\nit registers one, whoever reads the page, and on the page of a dashboard."
                         },
                         "hiddenResources": {
-                            "description": "The resources that the menu leaves out because their policies refuse the user, only while the application runs in\nits framework's debug mode. Absent when no policy does, when the host builds the menu itself, and on the page of a\ndashboard.",
+                            "description": "The resources that the menu leaves out because the user may not list their records, only while the application runs\nin its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page\nof a dashboard.",
                             "items": {
                                 "$ref": "#/$defs/HiddenResource"
                             },
@@ -1500,20 +1500,19 @@
         },
         "HiddenResource": {
             "additionalProperties": false,
-            "description": "A resource whose policy doesn't let the user list its records.",
+            "description": "A resource whose records the user may not list.",
             "properties": {
                 "label": {
                     "description": "Its label in the menu, such as `Products`.",
                     "type": "string"
                 },
                 "policyMethod": {
-                    "description": "The policy's method that refuses the user, as the language writes it, such as `ProductPolicy::view_any`.",
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
                     "type": "string"
                 }
             },
             "required": [
-                "label",
-                "policyMethod"
+                "label"
             ],
             "type": "object"
         },

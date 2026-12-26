@@ -68,7 +68,7 @@ func (p *panel) hiddenResources(r *web.Request) ([]schema.HiddenResource, error)
 		}
 		hidden = append(hidden, schema.HiddenResource{
 			Label:        resource.navigationItem(r, "").Label,
-			PolicyMethod: resource.abilityName("view_any"),
+			PolicyMethod: resource.policyMethod("view_any"),
 		})
 	}
 

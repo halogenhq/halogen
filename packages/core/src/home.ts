@@ -1,5 +1,4 @@
-import type { CreatableResource, HiddenResource, Icon, NavigationItem, Panel } from './contract.gen';
-import type { Translator } from './i18n';
+import type { CreatableResource, Icon, NavigationItem, Panel } from './contract.gen';
 import { navigationItems } from './navigation';
 import { recentRecords, recentRecordUrl, type RecentRecord } from './recent-records';
 import type { StorageOwner } from './user-storage';
@@ -34,10 +33,4 @@ export function homeRecords(owner: StorageOwner & { panel: HomePanel }): HomeRec
         const item = items.get(`${path}/${record.slug}`);
         return item ? [{ ...record, url: recentRecordUrl(path, record), icon: item.icon }] : [];
     });
-}
-
-// The sentence around the policy's method, which a renderer writes as code.
-export function hiddenResourceText(t: Translator, { label }: HiddenResource): [before: string, after: string] {
-    const [before = '', after = ''] = t('home.hidden', { label, policy: '\0' }).split('\0');
-    return [before, after];
 }

@@ -9,6 +9,6 @@ final readonly class HiddenResource extends WireObject
 {
     public function __construct(
         public string $label,
-        public string $policyMethod,
+        public string|Absent $policyMethod = Absent::Property,
     ) {}
 }

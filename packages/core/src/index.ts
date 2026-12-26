@@ -136,7 +136,7 @@ export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIco
 export { hasLoadedProp } from './loaded-prop';
 export { clearLoginError, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
-export { hiddenResourceText, homeGroups, homeRecords, type HomeGroup, type HomeItem, type HomeRecord } from './home';
+export { homeGroups, homeRecords, type HomeGroup, type HomeItem, type HomeRecord } from './home';
 export { isMember } from './member';
 export {
     activeItem,

@@ -1,5 +1,4 @@
 import {
-    hiddenResourceText,
     homeGroups,
     homeRecords,
     type DashboardProps,
@@ -8,9 +7,11 @@ import {
     type HomeItem,
     type HomeRecord,
 } from '@halogenhq/core';
+import { denialParts } from '@halogenhq/core/error-page';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { ArrowUpRightIcon, CopyIcon, EyeOffIcon, PlusIcon } from 'lucide-react';
 import { useId, useMemo, type ReactNode } from 'react';
+import { ErrorText } from '@/components/error-text';
 import { PanelLink } from '@/components/panel-link';
 import { Button } from '@/components/patterns/button';
 import { linkElement, NavIcon } from '@/components/shell/nav-main';
@@ -158,16 +159,11 @@ function HiddenResources({ resources }: { resources: HiddenResource[] }) {
                 <EyeOffIcon aria-hidden="true" />
             </ItemMedia>
             <ItemContent role="list" className="min-w-0">
-                {resources.map((resource, index) => {
-                    const [before, after] = hiddenResourceText(t, resource);
-                    return (
-                        <p key={index} role="listitem" className="wrap-anywhere">
-                            {before}
-                            <code className="font-mono">{resource.policyMethod}</code>
-                            {after}
-                        </p>
-                    );
-                })}
+                {resources.map((resource, index) => (
+                    <p key={index} role="listitem" className="wrap-anywhere">
+                        <ErrorText parts={denialParts(t, resource)} />
+                    </p>
+                ))}
             </ItemContent>
         </Item>
     );

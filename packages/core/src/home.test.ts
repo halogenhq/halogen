@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavigationItem, Resource, ResourceRecord } from './contract.gen';
-import { hiddenResourceText, homeGroups, homeRecords } from './home';
-import { replacePlaceholders, type Translator } from './i18n';
+import { homeGroups, homeRecords } from './home';
 import { recentRecords, rememberRecord } from './recent-records';
 
 const item = (label: string, url: string, children?: NavigationItem[]): NavigationItem => ({
@@ -108,15 +107,5 @@ describe('homeRecords', () => {
         const record = { slug: 'orders', label: 'Order', key: '1', title: '#1', edit: false };
         stored.set(KEY, JSON.stringify({ owner: '1', records: [record] }));
         expect(homeRecords(owner)).toEqual([]);
-    });
-});
-
-describe('hiddenResourceText', () => {
-    it("splits the sentence at the policy's method", () => {
-        const t: Translator = (_, words = {}) => replacePlaceholders(':label is hidden. :policy refuses it.', words);
-        expect(hiddenResourceText(t, { label: 'Products', policyMethod: 'ProductPolicy::viewAny()' })).toEqual([
-            'Products is hidden. ',
-            ' refuses it.',
-        ]);
     });
 });

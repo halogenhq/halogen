@@ -230,7 +230,6 @@
     "home.recent": "Recently opened",
     "home.new": "New",
     "home.empty": "Nothing to open here yet.",
-    "home.hidden": ":label is hidden from you. :policy refuses it.",
     "home.resource": "Add your first resource",
     "home.resource_description": "Name one of your models to get its list, form and pages.",
     "home.dashboard": "Build a dashboard",

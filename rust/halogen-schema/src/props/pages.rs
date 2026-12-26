@@ -67,9 +67,9 @@ pub struct DashboardProps {
     /// tenant's own. Absent once it registers one, whoever reads the page, and on the page of a
     /// dashboard.
     pub guide: Option<HomeGuide>,
-    /// The resources that the menu leaves out because their policies refuse the user, only while the
-    /// application runs in its framework's debug mode. Absent when no policy does, when the host builds
-    /// the menu itself, and on the page of a dashboard.
+    /// The resources that the menu leaves out because the user may not list their records, only while the
+    /// application runs in its framework's debug mode. Absent when it leaves out none, when the host
+    /// builds the menu itself, and on the page of a dashboard.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_resources: Vec<HiddenResource>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
@@ -94,15 +94,16 @@ pub struct HomeGuide {
     pub docs_url: String,
 }
 
-/// A resource whose policy doesn't let the user list its records.
+/// A resource whose records the user may not list.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HiddenResource {
     /// Its label in the menu, such as `Products`.
     pub label: String,
-    /// The policy's method that refuses the user, as the language writes it, such as
-    /// `ProductPolicy::view_any`.
-    pub policy_method: String,
+    /// The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel
+    /// may have refused before it. Absent when the policy has no such method, which lets nobody in.
+    pub policy_method: Option<String>,
 }
 
 /// The props of the page of a visit that failed, `Halogen/Error`.

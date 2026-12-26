@@ -61,7 +61,7 @@ final readonly class DefaultHome
 
         return array_map(fn (Resource $resource): HiddenResource => new HiddenResource(
             $resource->navigationLabel(),
-            Str::afterLast($this->abilities->decider('viewAny', $resource->model()), '\\'),
+            $this->abilities->policyMethod('viewAny', $resource->model()) ?? Absent::Property,
         ), array_values($hidden));
     }
 }

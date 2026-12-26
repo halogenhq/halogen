@@ -1,10 +1,11 @@
 use laravel::config::app::Environment;
 use laravel::inertia::Props;
 
+use crate::PanelUser;
+use crate::http::policy_method;
 use crate::navigation::has_place;
 use crate::panel::AnyPanel;
 use crate::schema::props::{HiddenResource, HomeGuide};
-use crate::{PanelUser, ResourceAbility};
 
 /// What the home of a panel without a dashboard says beside the menu that every page has.
 pub(super) async fn props<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Props> {
@@ -48,16 +49,13 @@ fn guide(panel: &str, is_local: bool) -> HomeGuide {
 async fn hidden_resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<HiddenResource>> {
     let mut hidden = Vec::new();
     for resource in &panel.resources {
-        let authorization = resource.authorization();
-        if !has_place(panel, user, &**resource).await? || authorization.can_view_any(Some(user)).await? {
+        let resource = &**resource;
+        if !has_place(panel, user, resource).await? || resource.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        let Some(ability) = authorization.policy_ability(ResourceAbility::ViewAny) else {
-            continue;
-        };
         hidden.push(HiddenResource {
             label: resource.navigation().navigation_label(),
-            policy_method: ability.name(),
+            policy_method: policy_method(resource, "view_any"),
         });
     }
     Ok(hidden)

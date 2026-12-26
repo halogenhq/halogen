@@ -1149,7 +1149,7 @@ On 2026-12-26 the maintainer chose what a panel without a dashboard of the host'
 
 - **With no resource and no page registered, a guide** to the first resource, in every environment. A panel of the host's own pages alone is finished, so its users never read a command. The profile and a tenant's own pages don't count. It goes by the panel and never by the reader's menu, so a user who may open nothing gets no guide either. It can't be dismissed, stores nothing and has no setting.
 - **With either, what the reader may open:** the records opened last, from the command palette's store in the browser, then the menu's pages. It counts no records and runs no query of its own.
-- **In the framework's debug mode, the policies that hide a resource from the reader.** It names only what the panel's own menu would list, never a resource that the host left out. The server decides, and sends nothing otherwise.
+- **In the framework's debug mode, the resources hidden from the reader,** each with the policy's method to check. It names only what the panel's own menu would list, never a resource that the host left out. The server decides, and sends nothing otherwise.
 - **Nothing advertises Halogen** in a panel, neither its version nor a link to its repository.
 
 Why: a guide that goes by state is right on every visit and has nothing to switch off. A count is a query for each resource on the page that opens most, and a figure that nobody asked for. The panel belongs to the host and its team.
