@@ -214,7 +214,7 @@
     const columnSearches = $derived(shownColumns.filter((column) => column.searchableIndividually));
     const hasControls = $derived(
         resource.table.searchable ||
-            !!live ||
+            (!!live && !live.auto) ||
             (!!polling && !!resource.table.pollingToggle) ||
             !!reorder ||
             !!display ||

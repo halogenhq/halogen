@@ -3,6 +3,8 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    focusList,
+    isBareList,
     isBlankList,
     isNarrowed,
     isSelecting,
@@ -55,6 +57,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useKept } from '@/hooks/use-kept';
+import { useKeptFocus } from '@/hooks/use-kept-focus';
 import { useListSession } from '@/hooks/use-list-session';
 import { useClearOnEscape, useSelection } from '@/hooks/use-selection';
 import { useSlot } from '@/hooks/use-slot';
@@ -311,14 +314,6 @@ export function ListTable({
         toolbar && !reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable)
             ? slot
             : undefined;
-    // A board has no caption, so one of its cards takes the focus.
-    const focusList = (key?: string) => {
-        const cards = [...(list.current?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
-        const card = cards.find((card) => card.getAttribute('data-record-row') === key) ?? cards[0];
-        const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
-        const place = elements.tableElement.current?.caption ?? control;
-        place?.focus();
-    };
     // The focus stays where it is, but in the bar, which goes with the selection.
     const clearSelection = (fromBar: boolean) => {
         if (!isSelecting(selection.getSnapshot())) return;
@@ -328,12 +323,14 @@ export function ListTable({
         if (!fromBar) return;
         const checkbox = list.current?.querySelector<HTMLElement>('[data-select-page]');
         if (checkbox) checkbox.focus();
-        else focusList(selected);
+        else focusList(list.current, selected);
     };
     useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
     const narrowed = toolbar && isNarrowed(query, resource.table);
+    const isBare = isBareList(resource, records, query);
     const isBlank = !embedded && isBlankList(resource, records, query);
-    const toolbarResource = useMemo(() => (isBlank ? withoutTools(resource) : resource), [isBlank, resource]);
+    const toolbarResource = useMemo(() => (isBare ? withoutTools(resource) : resource), [isBare, resource]);
+    useKeptFocus(list, isBare);
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =
@@ -347,7 +344,7 @@ export function ListTable({
     const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
-            table: resource.table,
+            table: toolbarResource.table,
             layout: filtersLayout,
             values: filters,
             labels,
@@ -356,7 +353,7 @@ export function ListTable({
             onApply: session.filter,
             onReset: session.reset,
         },
-        toolbar && !isBlank,
+        toolbar,
     );
     // The view that the list was last in, which a change of the list leaves the user in.
     const [chosenView, setChosenView] = useState<string>();
@@ -365,7 +362,7 @@ export function ListTable({
         : undefined;
     if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
     const hasTabs = !!tabs?.length;
-    const viewsMenu = views && !isBlank && (
+    const viewsMenu = views && (!isBare || views.views.length > 0) && (
         <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
             <SavedViewsMenu
                 views={views}
@@ -493,7 +490,7 @@ export function ListTable({
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
-    const chips = toolbar && filtered && !isBlank && (
+    const chips = toolbar && filtered && !isBare && (
         <FilterIndicators
             filters={resource.table.filters}
             values={filters}
@@ -537,13 +534,13 @@ export function ListTable({
                         bulkActions={bulkActions}
                         bar={bar}
                         onClear={() => clearSelection(true)}
-                        onDeselected={() => focusList()}
+                        onDeselected={() => focusList(list.current)}
                         reorder={
-                            reorderable && !isBlank ? { reordering, onToggle: setReordering, inTableOrder } : undefined
+                            reorderable && !isBare ? { reordering, onToggle: setReordering, inTableOrder } : undefined
                         }
                         filters={listed.props}
                         beside={beside}
-                        shownColumns={isBlank ? NO_COLUMNS : shownColumns}
+                        shownColumns={isBare ? NO_COLUMNS : shownColumns}
                         layout={layout}
                         onLayout={setLayout}
                         measure={elements.widthOf}

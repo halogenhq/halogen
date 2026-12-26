@@ -5,7 +5,8 @@
 // comments, each post's comments in one state. It files two comments from
 // readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
 // selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, selecting a card
-// moves no card, and the bar stays in view, under the top bar, as the moderator scrolls the queue.
+// moves no card, and the bar stays in view, under the top bar, as the moderator scrolls the queue. A draft that led no
+// issue lists none, without a search.
 import type { Page } from '@playwright/test';
 
 import {
@@ -178,4 +179,15 @@ test('on a phone, the selection bar stays in view as the queue scrolls', async (
     await expect(bar, 'the bar stays').toBeInViewport({ ratio: 1 });
     // A trial click fails where the top bar or a card covers the button.
     await bar.getByRole('button', { name: 'Approve' }).click({ trial: true });
+});
+
+test('a list without records shows its empty state alone', async ({ page }) => {
+    await page.goto('/admin/forge/posts/7');
+    const issues = page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByRole('heading', { name: 'Issues that led with it', exact: true }) });
+    await issues.scrollIntoViewIfNeeded();
+    await expect(issues.getByText('No issues', { exact: true })).toBeVisible();
+    await expect(issues.getByRole('textbox'), 'nothing to search').toHaveCount(0);
+    await expect(issues.getByRole('button', { name: 'Display' }), 'nothing to lay out').toHaveCount(0);
 });

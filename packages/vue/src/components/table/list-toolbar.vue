@@ -202,7 +202,7 @@ const columnSearches = computed(() => shownColumns.filter((column) => column.sea
 const hasControls = computed(
     () =>
         resource.table.searchable ||
-        !!live.value ||
+        (!!live.value && !live.value.auto) ||
         (!!polling.value && !!resource.table.pollingToggle) ||
         !!on.reorder ||
         !!display.value ||

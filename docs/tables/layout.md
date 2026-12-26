@@ -247,7 +247,9 @@ The ability covers the table, not the record's own pages. If the edit page offer
 
 ## Wording an empty table
 
-Before the first product, the resource's list reads "No products yet". Users who may add one see a **New product** button there, and the search, the filters and **Display** come with the first record. In any other table, such as one on a record's page, the words are "No products".
+Before the first product, the resource's list reads "No products yet". Users who may add one see a **New product** button there. In any other table, such as one on a record's page, the words are "No products".
+
+A table without records shows no search, filters or **Display**. They come with the first record. If the list has [tabs](tabs-and-saved-views.md), saved views or a filter for deleted records, those stay, so users can look there.
 
 You may explain what belongs in the list using :rust[`empty_state_heading`, `empty_state_description` and `empty_state_icon`]:go[`EmptyStateHeading`, `EmptyStateDescription` and `EmptyStateIcon`]:php[`emptyStateHeading`, `emptyStateDescription` and `emptyStateIcon`]:
 
@@ -257,7 +259,7 @@ You may explain what belongs in the list using :rust[`empty_state_heading`, `emp
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/empty-state-1]{meta='title="app/Admin/ProductResource.php"'}
 
-When a search or a filter finds nothing, Halogen keeps the tools, and shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values), with [tabs](tabs-and-saved-views.md) or with a filter for deleted records keeps its tools too, as it may have records that the page doesn't show. It reads "No products" until someone searches or changes a filter.
+When a search or a filter finds nothing, Halogen keeps the tools, and shows a different message and a button to clear them. A list that opens with [default filters](filters.md#setting-default-values) keeps its tools too, and reads "No products" until someone searches or changes a filter.
 
 ### Offering an action
 
