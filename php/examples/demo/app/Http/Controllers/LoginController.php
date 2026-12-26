@@ -30,7 +30,7 @@ final class LoginController
             throw ValidationException::withMessages(['email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)])]);
         }
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            RateLimiter::hit($key);
+            RateLimiter::increment($key);
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
         RateLimiter::clear($key);

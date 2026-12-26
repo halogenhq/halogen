@@ -31,7 +31,7 @@ final readonly class LoginThrottle
     {
         $waits = [];
         foreach ($this->keys($request, $login) as $key => $limit) {
-            if ($this->limiter->hit($key) > $limit) {
+            if ($this->limiter->increment($key) > $limit) {
                 $waits[] = $this->limiter->availableIn($key);
             }
         }

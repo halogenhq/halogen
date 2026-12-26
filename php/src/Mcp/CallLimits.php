@@ -33,7 +33,7 @@ final readonly class CallLimits
             }
         }
         foreach (array_keys($limits) as $key) {
-            RateLimiter::hit($key, self::SECONDS);
+            RateLimiter::increment($key, self::SECONDS);
         }
     }
 }

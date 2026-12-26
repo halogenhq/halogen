@@ -118,7 +118,7 @@ final readonly class Answering
         $key = "halogen.{$this->panel->id}.assistant:".json_encode($user->getAuthIdentifier());
         try {
             // The limiter's first counts of a minute reset one another when they come at once.
-            $sent = Cache::lock("{$key}:count", self::COUNT_SECONDS)->block(self::COUNT_SECONDS, fn (): int => $this->limiter->hit($key));
+            $sent = Cache::lock("{$key}:count", self::COUNT_SECONDS)->block(self::COUNT_SECONDS, fn (): int => $this->limiter->increment($key));
         } catch (LockTimeoutException) {
             $this->refuseBusy();
         }

@@ -148,7 +148,7 @@ final readonly class DiscussionController
     {
         $limiter = app(RateLimiter::class);
         $key = 'halogen-discussion:'.hash('sha256', serialize([$this->panel->guard, DiscussionUsers::keyOf($this->user()), $context->type]));
-        if ($limiter->hit($key) > self::PER_MINUTE) {
+        if ($limiter->increment($key) > self::PER_MINUTE) {
             throw new ThrottleRequestsException(headers: ['Retry-After' => max(1, $limiter->availableIn($key)), 'X-RateLimit-Limit' => self::PER_MINUTE, 'X-RateLimit-Remaining' => 0]);
         }
     }

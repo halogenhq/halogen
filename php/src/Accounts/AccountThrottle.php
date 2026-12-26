@@ -47,7 +47,7 @@ final readonly class AccountThrottle
     {
         $key = $this->key($flow, $by);
 
-        return $this->limiter->hit($key, $seconds) > $limit ? max(1, $this->limiter->availableIn($key)) : null;
+        return $this->limiter->increment($key, $seconds) > $limit ? max(1, $this->limiter->availableIn($key)) : null;
     }
 
     public function clear(string $flow, string $by): void
