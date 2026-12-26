@@ -62,10 +62,10 @@ function isDocument(value: unknown): value is JSONContent {
 }
 
 // The image of the upload `token`, which shows from this page's preview, which no other browser of a shared document
-// could open.
+// could open. It is decorative until the user writes its alternative text: a file's name describes nothing.
 export function insertUpload(editor: Editor, token: string, file: File): void {
     previews.set(token, URL.createObjectURL(file));
-    const image = { type: 'image', attrs: { alt: file.name, id: token } };
+    const image = { type: 'image', attrs: { alt: '', id: token } };
     editor.chain().focus().insertContentAt(editor.state.selection.to, image).run();
     leaveImage(editor);
 }

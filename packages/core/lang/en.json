@@ -795,6 +795,8 @@
     "forms.fields.editor.link_url": "Link address",
     "forms.fields.editor.link_placeholder": "https://example.com",
     "forms.fields.editor.unlink": "Remove link",
+    "forms.fields.editor.alt_text": "Alternative text",
+    "forms.fields.editor.alt_text_help": "Describe the image for people who can't see it. Leave it empty if it is only decoration.",
     "forms.fields.editor.apply": "Apply",
     "forms.fields.editor.attach_files": "Attach images",
     "forms.fields.editor.uploading": "Uploading images…",

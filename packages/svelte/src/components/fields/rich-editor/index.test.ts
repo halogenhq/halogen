@@ -335,4 +335,23 @@ describe('RichEditorField', () => {
             ),
         );
     });
+
+    it('asks for the alternative text of the image that the user selects', async () => {
+        const { onChange } = controlled('<p>One</p><img src="/a.png" alt="a.png">', (props) =>
+            part(RichEditorField, { component: body, ...props }),
+        );
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        await act(() => void (editor as HTMLElement & { editor: Editor }).editor.commands.setNodeSelection(5));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Alternative text' }));
+        const popover = await screen.findByRole('dialog', { name: 'Alternative text' });
+        const text = within(popover).getByRole('textbox', { name: 'Alternative text' }) as HTMLInputElement;
+        expect(text.value).toBe('a.png');
+        await fireEvent.input(text, { target: { value: 'A map of the venue' } });
+        await fireEvent.click(within(popover).getByRole('button', { name: 'Apply' }));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<img src="/a.png" alt="A map of the venue">'),
+            ),
+        );
+    });
 });

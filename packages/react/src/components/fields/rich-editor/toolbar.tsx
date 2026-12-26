@@ -7,6 +7,8 @@ import {
     isToolGroup,
     itemKey,
     nodeLabel,
+    ALT_TEXT_PROMPT,
+    LINK_PROMPT,
     RICH_TEXT_TOOLS,
     visibleGroups,
 } from '@halogenhq/core/rich-editor';
@@ -160,7 +162,7 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
 
 function ToolbarTool({ tool }: { tool: RichEditorTool }) {
     const t = useTranslator();
-    const { editor, states, onAttach, openLink } = useTools();
+    const { editor, states, onAttach, ask } = useTools();
     const { label, keys, run, isActive } = RICH_TEXT_TOOLS[tool];
     const ToolIcon = TOOL_ICONS[tool];
     const { active, available } = states[tool] ?? { active: false, available: true };
@@ -177,7 +179,7 @@ function ToolbarTool({ tool }: { tool: RichEditorTool }) {
                         aria-haspopup="dialog"
                         className={toolClassName}
                         onMouseDown={keepSelection}
-                        onClick={(event) => openLink(event.currentTarget)}
+                        onClick={(event) => ask(LINK_PROMPT, event.currentTarget)}
                     />
                 }
             >
@@ -266,10 +268,26 @@ export function FloatingToolbars({
                     {toolbars[node].map((tool) => (
                         <ToolbarTool key={tool} tool={tool} />
                     ))}
+                    {node === 'image' && <AltTextTool />}
                 </Toolbar>
             </SharedTips>
         </BubbleMenu>
     ));
+}
+
+function AltTextTool() {
+    const t = useTranslator();
+    const { ask } = useTools();
+    return (
+        <ToolbarButton
+            aria-haspopup="dialog"
+            className={toolClassName}
+            onMouseDown={keepSelection}
+            onClick={(event) => ask(ALT_TEXT_PROMPT, event.currentTarget)}
+        >
+            {t('forms.fields.editor.alt_text')}
+        </ToolbarButton>
+    );
 }
 
 // A sticky toolbar gives the editor its height, which the content's blocks keep clear of as the browser moves the caret

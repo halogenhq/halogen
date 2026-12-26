@@ -11,6 +11,7 @@ import {
     floatingOptions,
     insertMergeTag,
     nodeLabel,
+    ALT_TEXT_PROMPT,
     setLink,
     toolStates,
     toolsOf,
@@ -144,6 +145,15 @@ describe('what a menu inserts', () => {
         expect(editor.getAttributes('link').href).toBe('https://forge.test');
         setLink(editor, ' ');
         expect(editor.getHTML()).toBe('<p>One</p>');
+    });
+
+    it("describes the image that the selection holds, or says that it's decorative", () => {
+        open('<p>One</p><img src="/a.png" alt="a.png">').commands.setNodeSelection(5);
+        expect(ALT_TEXT_PROMPT.read(editor)).toBe('a.png');
+        ALT_TEXT_PROMPT.write(editor, ' A map of the venue ');
+        expect(editor.getHTML()).toContain('<img src="/a.png" alt="A map of the venue">');
+        ALT_TEXT_PROMPT.write(editor, ' ');
+        expect(editor.getHTML()).toContain('<img src="/a.png" alt="">');
     });
 
     it('writes a merge tag with a space after it', () => {
