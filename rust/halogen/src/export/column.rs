@@ -344,6 +344,7 @@ struct SheetColumn {
     is_protected: bool,
     selected: bool,
     computed: Option<Arc<dyn ColumnSpec>>,
+    shown: Option<Arc<dyn ColumnSpec>>,
     state: Option<RecordFn<Value>>,
     format: Option<FormatFn>,
     prefix: Option<String>,
@@ -376,6 +377,7 @@ impl Sheet {
                     is_protected: true,
                     selected: selected && !schema.toggled_hidden_by_default,
                     computed: column.column().is_computed().then(|| Arc::clone(column)),
+                    shown: Some(Arc::clone(column)),
                     state: None,
                     format: None,
                     prefix: None,
@@ -405,6 +407,7 @@ impl Sheet {
                         is_protected: true,
                         selected,
                         computed: None,
+                        shown: None,
                         state: None,
                         format: None,
                         prefix: None,
@@ -503,7 +506,8 @@ impl Sheet {
                     (None, Some(locale)) => stored.get(locale).unwrap_or(&Value::Null),
                     (None, None) => stored,
                 };
-                let text = column.text(value, &zone);
+                let currency = column.shown.as_ref().and_then(|shown| shown.currency_of(record));
+                let text = column.text(value, &zone, currency.as_deref());
                 match value {
                     Value::Number(number) if number.to_string() == text => Value::Number(number.clone()),
                     _ => Value::String(text),
@@ -534,7 +538,7 @@ impl SheetColumn {
         }
     }
 
-    fn text(&self, value: &Value, zone: &TimeZone) -> String {
+    fn text(&self, value: &Value, zone: &TimeZone, currency: Option<&str>) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
         let text = match &self.format {
             Some(format) => match (format(value), value) {
@@ -548,7 +552,7 @@ impl SheetColumn {
                 }
                 (None, value) => raw(value, separator),
             },
-            None => self.table.text(value, zone, separator),
+            None => self.table.text(value, zone, separator, currency),
         };
         if text.is_empty() {
             return text;
@@ -596,7 +600,7 @@ impl Format {
         }
     }
 
-    // An amount's currency is in the header, so that its cells stay numbers.
+    // An amount's currency is in the header, so that its cells stay numbers, unless each record has its own.
     fn label(&self, label: String) -> String {
         let currency = match self {
             Self::Text(text) => text.numeric.as_ref().and_then(|numeric| numeric.currency.as_deref()),
@@ -608,7 +612,7 @@ impl Format {
         }
     }
 
-    fn text(&self, value: &Value, zone: &TimeZone, separator: &str) -> String {
+    fn text(&self, value: &Value, zone: &TimeZone, separator: &str, currency: Option<&str>) -> String {
         let Self::Text(column) = self else {
             return raw(value, separator);
         };
@@ -621,15 +625,21 @@ impl Format {
             Value::Array(items) => {
                 let items: Vec<String> = items
                     .iter()
-                    .map(|item| Self::item(column, item, zone, separator))
+                    .map(|item| Self::item(column, item, zone, separator, currency))
                     .collect();
                 items.join(separator)
             }
-            value => Self::item(column, value, zone, separator),
+            value => Self::item(column, value, zone, separator, currency),
         }
     }
 
-    fn item(column: &schema::TextColumn, value: &Value, zone: &TimeZone, separator: &str) -> String {
+    fn item(
+        column: &schema::TextColumn,
+        value: &Value,
+        zone: &TimeZone,
+        separator: &str,
+        currency: Option<&str>,
+    ) -> String {
         let divided = column
             .numeric
             .as_ref()
@@ -647,7 +657,8 @@ impl Format {
             Value::String(text) if column.format.is_some() => text.parse::<Timestamp>().ok(),
             _ => None,
         };
-        let text = match column.labels.iter().find(|label| label.value == *value) {
+        let label = column.labels.iter().find(|label| label.value == *value);
+        let text = match label {
             Some(label) => label.label.clone(),
             None => match (
                 value,
@@ -659,6 +670,10 @@ impl Format {
                     None => raw(value, separator),
                 },
             },
+        };
+        let text = match currency {
+            Some(currency) if label.is_none() => format!("{text} {currency}"),
+            _ => text,
         };
         let (prefix, suffix) = (column.prefix.as_deref(), column.suffix.as_deref());
         format!("{}{text}{}", prefix.unwrap_or_default(), suffix.unwrap_or_default())
@@ -752,6 +767,16 @@ mod tests {
         assert_eq!(header(&sheet), "\u{feff}Headline,Published,Shout\r\n");
         let record = json!({ "title": "Hello, world", "published": true, "body": "covers/a.png" });
         assert_eq!(row(&sheet, &record), "\"Hello, world\",true,HELLO\r\n");
+    }
+
+    #[test]
+    fn an_amount_in_its_records_currency_is_followed_by_its_code() {
+        let table =
+            Table::<Post>::new().columns([TextColumn::new(Post::RATING).money_with(|_: &Post| "jpy".to_owned())]);
+        let sheet = sheet(table, Vec::<ExportColumn<Post>>::new());
+        assert_eq!(header(&sheet), "\u{feff}Rating\r\n");
+        assert_eq!(row(&sheet, &json!({ "rating": 500 })), "500 JPY\r\n");
+        assert_eq!(row(&sheet, &json!({ "rating": null })), "\r\n");
     }
 
     #[test]

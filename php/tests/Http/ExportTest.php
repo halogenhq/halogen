@@ -63,6 +63,20 @@ it('offers the columns that the user sees, and those of its own', function () {
     expect(data_get($schema, 'resource.table.exporter'))->toBeNull()->and(array_column((array) data_get($schema, 'headerActions'), 'name'))->not->toContain('export');
 });
 
+it('lists and exports an amount in the currency of its record', function () {
+    OrderResource::$table = fn (Columns $order): Table => Table::make([
+        TextColumn::make($order->reference),
+        TextColumn::make($order->total)->money('EUR')->moneyUsing(fn (Order $order): ?string => $order->note),
+    ])->toolbarActions([ExportBulkAction::make()]);
+    [$publication] = depot();
+    order($publication, 'F-1', ['total' => 500, 'note' => 'jpy']);
+    order($publication, 'F-2', ['total' => 20]);
+
+    $rows = (array) data_get(wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps')), 'records.data');
+    expect(array_map(fn (mixed $row): mixed => data_get($row, '$cells.total.currency'), array_column($rows, null, 'reference')))->toEqual(['F-1' => 'JPY', 'F-2' => null])
+        ->and(streamed(export(['columns' => ['reference', 'total'], 'query' => 'sort=reference'])))->toBe([['Reference', 'Total (EUR)'], ['F-1', '500 JPY'], ['F-2', '20']]);
+});
+
 it('streams what the list shows, for a spreadsheet to read', function () {
     Event::fake([ExportDownloaded::class]);
     [$publication, $editor] = depot();

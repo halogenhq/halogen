@@ -37,6 +37,36 @@ func TestARepeatedItemsBarKeepsTheMaximumOfAnEntryThatTheUserMayNotSee(t *testin
 	}
 }
 
+func TestARepeatedItemsAmountIsInTheCurrencyOfItsRecord(t *testing.T) {
+	currency := func(c *comment) string {
+		if c.AuthorID == 7 {
+			return "jpy"
+		}
+
+		return ""
+	}
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component {
+				return []form.Component{entries.NewTextEntry(&c.PostID).MoneyFunc(currency)}
+			}))
+	})
+
+	value, err := shown.Entries[0].State(t.Context(), &post{Comments: []comment{{ID: 1, PostID: 500, AuthorID: 7}, {ID: 2, PostID: 20}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, _ := json.Marshal(value, json.Deterministic(true))
+	if want := `[{"urls":{},"values":{"$currencies":{"post_id":"JPY"},"post_id":500}},{"urls":{},"values":{"post_id":20}}]`; string(states) != want {
+		t.Errorf("the items are %s, want %s", states, want)
+	}
+
+	_, err = infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.ID).MoneyFunc(currency))
+	})
+	wantProblem(t, err, "MoneyFunc takes a *comment, but it shows the records of post")
+}
+
 func TestACountsBarIsAnInfolistsAndNamesItsMaximum(t *testing.T) {
 	probe, d := bind.NewProbe[desk]()
 	shown, err := entries.New(entries.NewCountProgressEntry(&d.Posts).MaxFunc(func(*desk) float64 { return 12 })).BindInfolist(probe)

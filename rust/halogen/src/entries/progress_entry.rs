@@ -205,6 +205,18 @@ mod tests {
     }
 
     #[test]
+    fn an_infolist_sends_the_currency_of_a_records_own_amount() {
+        let infolist = Infolist::new().components((
+            TextEntry::new(Seats("capacity")).money_with(|_: &Meetup| "jpy".to_owned()),
+            TextEntry::new(Seats("reserved_seats")).money_with(|_: &Meetup| None::<String>),
+        ));
+        let record = ErasedRecord::new("meetups", &MEETUP);
+        let access = ready(infolist.spec.access_to(Some(&Reader { is_staff: true }), &record)).unwrap();
+        let states = ready(infolist.spec.entry_states(&record, &attributes(), &access)).unwrap();
+        assert_eq!(states.values["$currencies"], json!({ "capacity": "JPY" }));
+    }
+
+    #[test]
     fn a_form_keeps_the_maximum_of_a_field_that_the_user_may_not_see() {
         let form = Form::<Meetup>::new().components((TextInput::new(Seats("capacity")).visible_for(staff), seats()));
         let record = ErasedRecord::new("meetups", &MEETUP);
