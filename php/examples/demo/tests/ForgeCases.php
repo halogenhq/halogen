@@ -12,9 +12,9 @@ final class ForgeCases
 
     public static function read(): HttpCases
     {
-        // Shop runs the cases of `smoke` and `samples`.
+        // Shop runs the cases of `home`, `smoke` and `samples`.
         return self::$cases ??= HttpCases::read(__DIR__.'/../../../../conformance/http')
             ->knownMissing(__DIR__.'/known-missing.json')
-            ->except('smoke', 'samples');
+            ->except('home', 'smoke', 'samples');
     }
 }

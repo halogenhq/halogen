@@ -100,7 +100,7 @@ func (ScreensShow) Component() string { return string(schema.PageComponentScreen
 
 // Dashboard is the props of a dashboard's page, Halogen/Dashboard, whose
 // widgets' data are keyed props: the panel's home without a dashboard
-// sends none.
+// sends its guide or the resources that a policy hides instead.
 type Dashboard struct {
 	ActionBadges        *inertia.Prop                              `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState        `json:"actionStates,omitzero"`
@@ -108,6 +108,8 @@ type Dashboard struct {
 	Dashboard           schema.Nullable[schema.Dashboard]          `json:"dashboard,omitzero"`
 	FilterErrors        schema.Nullable[map[string]string]         `json:"filterErrors,omitzero"`
 	Filters             schema.Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
+	Guide               *schema.HomeGuide                          `json:"guide,omitzero"`
+	HiddenResources     []schema.HiddenResource                    `json:"hiddenResources,omitzero"`
 	IconNodes           *inertia.Prop                              `json:"iconNodes,omitzero"`
 	OptionLabels        schema.Nullable[schema.OptionLabels]       `json:"optionLabels,omitzero"`
 	SubNavigation       []schema.SubNavigationItem                 `json:"subNavigation,omitzero"`

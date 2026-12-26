@@ -23,7 +23,7 @@ export function matches(pattern: string, url: string): boolean {
     return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(url.split(end, 1)[0] ?? '');
 }
 
-export function navigationItems(groups: NavigationGroup[]): NavigationItem[] {
+export function navigationItems(groups: NavigationGroup[] = []): NavigationItem[] {
     return groups.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])]));
 }
 

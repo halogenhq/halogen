@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "In debug mode, the home names each resource that the menu leaves out because its policy refuses the reader, with the method that does.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "true" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/catalog" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": [{ "label": "Tags", "policyMethod": "TagPolicy::view_any" }],
+                    "panel": {
+                        "navigation": [{ "items": [{ "label": "Categories", "url": "/catalog/categories", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": { "/props/hiddenResources/0/policyMethod": "TagPolicy::viewAny()" },
+                    "note": "The method is written as the language writes it."
+                }
+            }
+        }
+    ]
+}

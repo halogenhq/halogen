@@ -136,6 +136,7 @@ export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIco
 export { hasLoadedProp } from './loaded-prop';
 export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
+export { hiddenResourceText, homeGroups, homeRecords, type HomeGroup, type HomeItem, type HomeRecord } from './home';
 export { isMember } from './member';
 export {
     activeItem,
@@ -150,6 +151,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState, peekUrl } from './record';
 export { listOf, withList } from './record-navigation';
+export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, type PagePart, pageStarter, startControls } from './page-parts';
 export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';

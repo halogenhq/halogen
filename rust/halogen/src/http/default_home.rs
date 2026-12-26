@@ -1,0 +1,78 @@
+use laravel::config::app::Environment;
+use laravel::inertia::Props;
+
+use crate::panel::AnyPanel;
+use crate::schema::props::{HiddenResource, HomeGuide};
+use crate::{PanelUser, ResourceAbility};
+
+/// What the home of a panel without a dashboard says beside the menu that every page has.
+pub(super) async fn props<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Props> {
+    let app = &laravel::config().app;
+    if panel.resources.is_empty() {
+        return Ok(Props::new().with("guide", guide(panel.id(), matches!(app.env, Environment::Local))));
+    }
+    let hidden = if app.debug {
+        hidden_resources(panel, user).await?
+    } else {
+        Vec::new()
+    };
+    Ok(if hidden.is_empty() {
+        Props::new()
+    } else {
+        Props::new().with("hiddenResources", hidden)
+    })
+}
+
+fn guide(panel: &str, is_local: bool) -> HomeGuide {
+    HomeGuide {
+        resource_command: "laravel make:halogen-resource Product".to_owned(),
+        dashboard_command: "laravel make:halogen-dashboard Overview --home".to_owned(),
+        // `halogen:install` writes the admin panel's rule, and `make:halogen-panel` leaves another's to its own module.
+        access_file: if panel == "admin" {
+            "src/policies/admin.rs".to_owned()
+        } else {
+            format!("src/{}/mod.rs", panel.replace('-', "_"))
+        },
+        is_local,
+        docs_url: "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart".to_owned(),
+    }
+}
+
+// Those that the menu would list for a user whom their policies let in.
+async fn hidden_resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<HiddenResource>> {
+    let mut hidden = Vec::new();
+    for resource in &panel.resources {
+        let authorization = resource.authorization();
+        if resource.identity().parent_model().is_some()
+            || !resource.navigation().should_register_navigation()
+            || authorization.can_view_any(Some(user)).await?
+        {
+            continue;
+        }
+        let Some(ability) = authorization.policy_ability(ResourceAbility::ViewAny) else {
+            continue;
+        };
+        hidden.push(HiddenResource {
+            label: resource.navigation().navigation_label(),
+            policy_method: ability.name(),
+        });
+    }
+    Ok(hidden)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guide;
+
+    #[test]
+    fn the_guide_says_when_the_application_runs_locally() {
+        assert!(guide("admin", true).is_local);
+        assert!(!guide("admin", false).is_local);
+    }
+
+    #[test]
+    fn the_guide_names_the_file_that_the_panels_own_generator_wrote() {
+        assert_eq!(guide("admin", false).access_file, "src/policies/admin.rs");
+        assert_eq!(guide("back-office", false).access_file, "src/back_office/mod.rs");
+    }
+}

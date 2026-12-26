@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import type { DashboardProps } from '@halogenhq/core';
+import { fireEvent, screen, within } from '@testing-library/vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
+import { Home } from '@/components/home';
+import { english } from '@/test/catalog';
+import { cleanup, render, showPage } from '@/test/draw';
+
+afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+});
+
+function draw(props: Pick<DashboardProps, 'guide' | 'hiddenResources'>, panel: object = {}) {
+    showPage('/admin', {
+        panel: { path: '/admin', locale: 'en', catalogUrl: english, navigation: [], ...panel },
+        auth: { user: { id: 1 } },
+    });
+    return render(() => h(Home, props));
+}
+
+const orders = { label: 'Orders', url: '/admin/orders', activePattern: '/admin/orders*' };
+const staff = { label: 'Staff', url: '/admin/staff', activePattern: '/admin/staff*' };
+const menu = {
+    navigation: [
+        { label: 'Shop', items: [orders] },
+        { label: 'Team', items: [staff] },
+    ],
+    creatableResources: [{ modelLabel: 'order', url: '/admin/orders/create' }],
+};
+
+describe('the home of a panel without a resource', () => {
+    const guide = {
+        resourceCommand: 'make resource Product',
+        dashboardCommand: 'make dashboard Overview',
+        accessFile: 'app/access.txt',
+        docsUrl: 'https://example.com/quickstart',
+    };
+
+    it('gives the command, which its button copies, and the file of who can log in', async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+        await draw({ guide });
+        expect(screen.getByRole('heading', { level: 2, name: 'Add your first resource' })).toBeTruthy();
+        for (const text of [guide.resourceCommand, guide.dashboardCommand, guide.accessFile]) {
+            await fireEvent.click(screen.getByRole('button', { name: `Copy ${text}` }));
+            expect(writeText).toHaveBeenLastCalledWith(text);
+        }
+        expect(screen.getByRole('link', { name: 'Read the docs' }).getAttribute('href')).toBe(guide.docsUrl);
+        expect(screen.queryByText('Only local development is open now.')).toBeNull();
+    });
+
+    it('says that only local development is open while the server says so', async () => {
+        await draw({ guide: { ...guide, isLocal: true } });
+        expect(screen.getByText('Only local development is open now.')).toBeTruthy();
+    });
+});
+
+describe('the home of a panel with resources', () => {
+    it("draws the menu's pages under their groups, with New only where the user may create", async () => {
+        await draw({}, menu);
+        const shop = screen.getByRole('region', { name: 'Shop' });
+        expect(within(shop).getByRole('link', { name: 'Orders' }).getAttribute('href')).toBe('/admin/orders');
+        expect(within(shop).getByRole('link', { name: 'New order' }).getAttribute('href')).toBe('/admin/orders/create');
+        const team = screen.getByRole('region', { name: 'Team' });
+        expect(within(team).getAllByRole('link')).toHaveLength(1);
+        expect(screen.queryByRole('region', { name: 'Recently opened' })).toBeNull();
+        expect(screen.queryByText('Add your first resource')).toBeNull();
+    });
+
+    it('lists the records that the user opened last, with a time only where one was kept', async () => {
+        const record = { slug: 'orders', label: 'Order', edit: true };
+        const records = [
+            { ...record, key: '2', title: '#2', openedAt: new Date(Date.now() - 120_000).toISOString() },
+            { ...record, key: '1', title: '#1' },
+        ];
+        localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1', records }));
+        await draw({}, menu);
+        const recent = within(screen.getByRole('region', { name: 'Recently opened' })).getAllByRole('link');
+        expect(recent.map((row) => row.getAttribute('href'))).toEqual(['/admin/orders/2/edit', '/admin/orders/1/edit']);
+        expect(recent[0]?.querySelector('time')?.textContent).toBe('2 minutes ago');
+        expect(recent[1]?.querySelector('time')).toBeNull();
+    });
+
+    it("names each hidden resource with its policy's method", async () => {
+        const hiddenResources = ['Product', 'Brand'].map((name) => ({
+            label: `${name}s`,
+            policyMethod: `${name}Policy::viewAny()`,
+        }));
+        await draw({ hiddenResources }, menu);
+        expect(screen.getByText('ProductPolicy::viewAny()').tagName).toBe('CODE');
+        expect(screen.getByText('BrandPolicy::viewAny()').parentElement?.textContent?.trim()).toBe(
+            'Brands is hidden from you. BrandPolicy::viewAny() refuses it.',
+        );
+    });
+
+    it('says in one sentence that there is nothing to open', async () => {
+        const { container } = await draw({});
+        expect(container.textContent?.trim()).toBe('Nothing to open here yet.');
+    });
+});

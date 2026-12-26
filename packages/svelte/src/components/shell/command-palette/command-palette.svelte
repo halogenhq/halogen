@@ -33,7 +33,15 @@
 </script>
 
 <script lang="ts">
-    import { isPanelUrl, rememberedUrl, storageOwnerKey, trim, type NavigationItem } from '@halogenhq/core';
+    import {
+        isPanelUrl,
+        recentRecords,
+        recentRecordUrl,
+        rememberedUrl,
+        storageOwnerKey,
+        trim,
+        type NavigationItem,
+    } from '@halogenhq/core';
     import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
     import { router, usePage } from '@inertiajs/svelte';
     import FileTextIcon from '@lucide/svelte/icons/file-text';
@@ -64,7 +72,6 @@
     import { useGlobalSearch } from '@/lib/use-global-search.svelte';
     import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
-    import { recentRecords, recentRecordUrl } from '@/lib/use-recent-records.svelte';
     import KeyHints from './key-hints.svelte';
     import { useMenuCommands } from './menu-commands.svelte';
     import RowText from './row-text.svelte';

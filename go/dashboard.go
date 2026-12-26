@@ -448,7 +448,12 @@ func (p *panel) dashboard(r *web.Request) *web.Response {
 		return web.Redirect(url)
 	}
 
-	return inertia.RenderPage(pages.Dashboard{})
+	page, err := p.defaultHome(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.RenderPage(page)
 }
 
 func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {

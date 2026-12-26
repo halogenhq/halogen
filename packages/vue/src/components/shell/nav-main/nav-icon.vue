@@ -4,7 +4,7 @@ import AliasedIcon from '@/components/aliased-icon.vue';
 import Icon from '@/components/icon.vue';
 import type { NavLink } from './use-nav-links';
 
-const { link } = defineProps<{ link: NavLink }>();
+const { link } = defineProps<{ link: Pick<NavLink, 'icon' | 'isDashboard'> }>();
 </script>
 
 <template>

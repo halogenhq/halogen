@@ -1,3 +1,4 @@
+mod default_home;
 mod handlers;
 pub(crate) mod memo;
 pub(crate) mod middleware;

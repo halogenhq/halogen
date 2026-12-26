@@ -1,4 +1,6 @@
 import {
+    recentRecords,
+    recentRecordUrl,
     rememberedUrl,
     startsWords,
     storageOwnerKey,
@@ -44,7 +46,6 @@ import { DialogClose } from '@/components/ui/dialog';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
-import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
