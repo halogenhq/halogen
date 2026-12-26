@@ -156,7 +156,7 @@ func TestTheMediaPageNamesAndLinksTheOwnerForWhoeverMayReadIt(t *testing.T) {
 	open, secret := newMeetup(t, client, "Rust meetup"), newMeetup(t, client, "Secret meetup")
 	photo(t, client, &open, "stage.png")
 	photo(t, client, &secret, "crowd.png")
-	page := func(m meetup) string { return "http://localhost/admin/meetups/" + strconv.FormatInt(m.ID, 10) }
+	page := func(m meetup) string { return "http://example.com/admin/meetups/" + strconv.FormatInt(m.ID, 10) }
 
 	halogentest.LoadTable(t, browser(client, &bao).Get("/admin/media-library").AssertOK()).
 		AssertProp("records.data.0.owner", "Secret meetup").
@@ -168,7 +168,7 @@ func TestTheMediaPageNamesAndLinksTheOwnerForWhoeverMayReadIt(t *testing.T) {
 	halogentest.LoadTable(t, browser(client, &cam).Get("/admin/media-library").AssertOK()).
 		AssertProp("records.data.0.owner", "meetup").
 		AssertProp("records.data.0.$cells.owner.description", strconv.FormatInt(secret.ID, 10)).
-		AssertProp("records.data.0.$cells.owner.url", nil).
+		AssertPropMissing("records.data.0.$cells.owner.url").
 		AssertProp("records.data.1.owner", "Rust meetup")
 }
 
