@@ -121,6 +121,7 @@ mod tests {
     fn schema() -> ExposedSchema {
         ExposedSchema {
             fields: Vec::new(),
+            columns: vec!["title"],
             filters: json!({ "type": "object", "properties": { "stage": { "type": "string" } } }),
             sorts: vec!["title", "published_at"],
             groups: Vec::new(),
