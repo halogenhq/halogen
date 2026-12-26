@@ -347,8 +347,8 @@ it('searches what the caller reads, and nothing that a resource withholds', func
     $search = fn (string $token, string $query): mixed => tool($token, 'search-records', ['query' => $query])->assertOk()->json('result.structuredContent.results');
 
     expect($search($token, 'borrow'))->toEqual([
-        ['resource' => 'articles', 'key' => (string) $desk->article->id, 'title' => 'Borrowing', 'details' => ['Section' => 'news'], 'url' => "http://localhost/wire/forge/articles/{$desk->article->id}"],
-        ['resource' => 'series', 'key' => '1', 'title' => 'Borrowed', 'details' => [], 'url' => 'http://localhost/wire/forge/series/1'],
+        ['resource' => 'articles', 'key' => (string) $desk->article->id, 'title' => 'Borrowing', 'details' => ['Section' => 'news'], 'url' => "http://localhost/wire/forge/articles/{$desk->article->id}/edit"],
+        ['resource' => 'series', 'key' => '1', 'title' => 'Borrowed', 'details' => [], 'url' => 'http://localhost/wire/forge/series/1/edit'],
     ])
         ->and($search($token, 'film'))->toBe([])
         ->and($search($token, 'lending'))->toBe([])
