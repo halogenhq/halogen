@@ -202,15 +202,21 @@ GRANT USAGE ON SCHEMA public TO shop_panel;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO shop_panel;
 ```
 
-Lists, searches, View pages and exports that download at once only read. Login does too. The rest of the panel needs three things:
+Lists, searches, View pages and exports that download at once only read. The rest of the panel needs three things:
 
 - **Another place for the session, the cache and the jobs.** By default, all three write to the database. For example, use `SESSION_DRIVER=redis`, `CACHE_STORE=redis` and `QUEUE_CONNECTION=redis`.
 - **Policies that refuse each write.** Your team then sees no button that would fail. See [Authorize a resource](../users/authorization.md).
-- **A right to change two columns of the users.** When somebody logs out, Laravel replaces their remember token:php[ if they have one]:
+- **A right to change three columns of the users.** Laravel changes the row of the person who logs in or out:
 
   ```sql
-  GRANT UPDATE (remember_token, updated_at) ON users TO shop_panel;
+  GRANT UPDATE (password, remember_token, updated_at) ON users TO shop_panel;
   ```
+
+Those changes are:
+
+- A logout replaces the remember token:php[ if there is one].
+- A login with **Remember me** creates the token if there is none.
+- A login hashes the password again if your app's hashing settings differ from those of the stored hash.:php[ Set `hashing.rehash_on_login` to `false` to turn this off.]
 
 :::rust
 An action that calls a service still works. Use [`without_database_transactions`](../actions/index.md#call-a-service), which reads the record without locking it. A lock needs the right to update the table.
