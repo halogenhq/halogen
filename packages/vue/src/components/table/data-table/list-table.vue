@@ -1,8 +1,7 @@
 <script lang="ts">
+import FilterIndicators from '@/components/filters/filter-indicators.vue';
 import { lazyPart } from '@/lib/lazy';
 
-// The filters' chips show only on some visits, so the list's first load leaves their code out.
-const FilterIndicators = lazyPart(() => import('@/components/filters/filter-indicators.vue'));
 // A list's filters above, below or in a sidebar load with the first list that has them there.
 const FiltersPanel = lazyPart(() => import('@/components/filters/table-filters/filters-panel.vue'));
 // A board's columns and the drag and drop of its cards.
@@ -468,7 +467,7 @@ const selectsPage = computed(
                     :value="query.locale ?? schema.locales.active"
                     @change="session.showLocale"
                 />
-                <template #fallback><Skeleton aria-hidden="true" class="h-8 w-48" /></template>
+                <template #fallback><Skeleton aria-hidden="true" class="h-7 w-48" /></template>
             </PartSuspense>
             <ListToolbar
                 v-if="toolbar"
@@ -511,10 +510,7 @@ const selectsPage = computed(
                     </PartSuspense>
                 </template>
                 <template #chips>
-                    <PartSuspense>
-                        <FilterIndicators v-bind="chips" />
-                        <template #fallback><Skeleton aria-hidden="true" class="h-6 w-32" /></template>
-                    </PartSuspense>
+                    <FilterIndicators v-bind="chips" />
                 </template>
             </ListToolbar>
 
@@ -529,10 +525,7 @@ const selectsPage = computed(
                 </PartSuspense>
             </div>
 
-            <PartSuspense v-if="!chipsInToolbar && hasChips">
-                <FilterIndicators v-bind="chips" />
-                <template #fallback><Skeleton aria-hidden="true" class="h-6 w-32" /></template>
-            </PartSuspense>
+            <FilterIndicators v-if="!chipsInToolbar && hasChips" v-bind="chips" />
         </ListCardBand>
 
         <FileProps :value="fileProps">

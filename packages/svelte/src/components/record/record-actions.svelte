@@ -9,6 +9,7 @@
     import type { ResourcesEditProps, ResourcesViewProps, WithOnceProps } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { HeaderActions } from '@/components/actions/header-actions';
+    import DiscussionPlaceholder from '@/components/discussions/discussion-placeholder.svelte';
     import RecordNavigation from '@/components/record-navigation.svelte';
     import Suspense from '@/components/suspense.svelte';
 
@@ -19,7 +20,12 @@
 </script>
 
 {#snippet controls()}
-    {#if discussion}<Suspense><DiscussionButton {discussion} /></Suspense>{/if}
+    {#if discussion}
+        <Suspense>
+            <DiscussionButton {discussion} />
+            {#snippet fallback()}<DiscussionPlaceholder />{/snippet}
+        </Suspense>
+    {/if}
 {/snippet}
 
 <HeaderActions

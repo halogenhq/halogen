@@ -9,6 +9,7 @@ import {
 import { withHeading } from '@halogenhq/core/heading';
 import { formPageWidth } from '@halogenhq/core/page-cards';
 import { use, useState, type ReactNode } from 'react';
+import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { chunks, preload } from '@/components/form/form-chunks';
@@ -168,7 +169,7 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                             choice="edit"
                             controls={
                                 discussion && (
-                                    <Suspense fallback={null}>
+                                    <Suspense fallback={<DiscussionPlaceholder />}>
                                         <DiscussionButton discussion={discussion} />
                                     </Suspense>
                                 )

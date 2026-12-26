@@ -12,6 +12,8 @@ const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-s
 </script>
 
 <script setup lang="ts">
+import { PauseIcon } from '@lucide/vue';
+import { Button } from '@/components/patterns/button';
 import {
     userStorageKey,
     type BulkActionNames,
@@ -303,6 +305,11 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                     :storage-key="userStorageKey('polling', { auth, panel }, base)"
                     :held="scrolledOn"
                 />
+                <template v-if="resource.table.pollingToggle" #fallback>
+                    <Button variant="outline" size="icon" aria-hidden="true" disabled>
+                        <PauseIcon aria-hidden="true" />
+                    </Button>
+                </template>
             </PartSuspense>
             <ReorderToggle v-if="reorder" v-bind="reorder" @toggle="(next) => emit('reorder', next)" />
             <slot v-if="!narrow && hasViewsMenu" name="viewsMenu" />

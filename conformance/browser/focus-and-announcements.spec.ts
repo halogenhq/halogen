@@ -362,3 +362,14 @@ test.describe('on a phone', () => {
             .toBe(true);
     });
 });
+
+test('a page that goes with the focus in a field leaves no warning', async ({ page }) => {
+    const warnings: string[] = [];
+    page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
+    await page.goto('/admin/forge/posts');
+    await navigation(page).getByRole('link', { name: 'New post', exact: true }).click();
+    await page.getByLabel('Title', { exact: true }).focus();
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts', exact: true })).toBeVisible();
+    expect(warnings).toEqual([]);
+});

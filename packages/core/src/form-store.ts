@@ -91,6 +91,8 @@ export type FormStore = {
     // Shows the translatable fields in `locale`, keeping every locale's unsaved input.
     setLocale: (locale: string) => void;
     setErrors: (errors: Record<string, string>) => void;
+    // Takes away the errors of the field at `path` once its value changed (`errorsAfterChange`).
+    clearErrors: (path: string, field: FormField) => void;
     // `wrap` places the values in a larger body, such as a bulk action's beside its selection.
     submit: (
         method: 'post' | 'patch',

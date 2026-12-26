@@ -183,7 +183,7 @@ export function FormRenderer({
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
         <div className="flex flex-col gap-3 sm:gap-5">
-            <Suspense fallback={<Skeleton className="h-8 w-48" />}>
+            <Suspense fallback={<Skeleton className="h-7 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
