@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -1220,7 +1221,7 @@ func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows 
 func (r *resource) linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error) {
 	records := r.relation.pickers[action.Schema.Name]
 
-	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Search: search})
+	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Trigrams: cmp.Or(r.activitySource, r).resolved.list.Trigrams(), Search: search})
 }
 
 func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {

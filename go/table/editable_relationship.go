@@ -51,8 +51,8 @@ func (c *SelectColumn) Relationship[R, V any](relation **R, title *V) *SelectCol
 			return schema.SelectOption{Value: fmt.Sprint(v.FieldByIndex(id.Index).Interface()), Label: v.FieldByIndex(field.Index).String()}
 		}
 		return &bind.CellRelationship{Model: related.Related, Title: name,
-			Page: func(ctx context.Context, base rows.Rows, search string, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
-				query, _, err := bind.Search(ctx, base, bind.Searched{Columns: []string{name}}, search)
+			Page: func(ctx context.Context, asked bind.OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
+				query, _, err := bind.Search(ctx, asked.Base, bind.Searched{Columns: []string{name}, Trigrams: asked.Trigrams}, asked.Search)
 				if err != nil {
 					return nil, err
 				}

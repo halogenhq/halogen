@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 
 uses(WorkshopTestCase::class);
@@ -190,10 +191,16 @@ it('loads the values of a slow column once the list shows', function () {
         ->and(data_get(again('lazy[]=3&lazy[]=99&lazy[]=x', 'lazyStates'), 'props.lazyStates'))->toEqual([3 => ['reach' => 'Reach of Radio', 'views' => 5]]);
 });
 
-it('searches by words that an index finds', function (SearchMode $mode) {
+/** What the migration of a trigram index creates. */
+function withTrigrams(): void
+{
     if (DB::getDriverName() === 'pgsql') {
         DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
     }
+}
+
+it('searches by words that an index finds', function (SearchMode $mode) {
+    withTrigrams();
     if ($mode === SearchMode::FullText && DB::getDriverName() !== 'sqlite') {
         MigratedTables::$paths = [];
         Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
@@ -222,9 +229,7 @@ it('looks in each table of a search on its own', function (SearchMode $mode) {
     if (! in_array(DB::getDriverName(), $mode === SearchMode::Trigram ? ['pgsql'] : ['pgsql', 'mysql', 'mariadb'], true)) {
         $this->markTestSkipped('The database has no index for the mode.');
     }
-    if (DB::getDriverName() === 'pgsql') {
-        DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
-    }
+    withTrigrams();
     if ($mode === SearchMode::FullText) {
         MigratedTables::$paths = [];
         Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
@@ -248,6 +253,23 @@ it('looks in each table of a search on its own', function (SearchMode $mode) {
         // No key holds a letter.
         ->not->toContain('id" as text')->not->toContain('id` using');
 })->with([SearchMode::Trigram, SearchMode::FullText]);
+
+it('searches a select\'s records through the indexes of their table', function () {
+    withTrigrams();
+    mechanic('Ấda');
+    mechanic('Grace');
+    $search = function (): string {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        getJson('/workshop/repairs/fields/mechanic_id/options?search=ada')->assertOk()->assertJsonCount(1);
+
+        return implode(' ', array_column(DB::getQueryLog(), 'query'));
+    };
+    expect($search())->not->toContain('immutable_unaccent');
+
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()])->searchMode(SearchMode::Trigram));
+    expect($search())->toContain('immutable_unaccent("mechanics"."name") ilike');
+})->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
 
 it('puts what a full-text search finds best first, until the user sorts', function () {
     if (DB::getDriverName() === 'sqlite') {

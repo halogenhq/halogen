@@ -180,6 +180,7 @@ pub mod trigram_2 {
              AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$",
             "CREATE INDEX customers_email_trigram ON customers \
              USING gin (immutable_unaccent(email) gin_trgm_ops)",
+            "ANALYZE customers",
         ] {
             tx.query(statement).statement().await?;
         }

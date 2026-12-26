@@ -279,6 +279,20 @@ impl TableSpec {
         }
     }
 
+    // How a search of the same records from elsewhere, such as a relationship's options, matches the column `name`:
+    // through its trigram index, where the table's own search reads one.
+    pub(crate) fn column_search_mode(&self, name: &str) -> SearchMode {
+        let is_indexed = self.search_mode == SearchMode::Trigram
+            && self.is_search_folded(name)
+            && !self.is_translatable(name)
+            && self.searchable_columns().contains(&name);
+        if is_indexed {
+            SearchMode::Trigram
+        } else {
+            SearchMode::Contains
+        }
+    }
+
     // An engine matches a word in every text field of its index, so what it finds would tell the value of a withheld
     // column, or of one that only a withheld computed column searches.
     fn withholds_engine_field(&self) -> bool {
@@ -608,6 +622,19 @@ mod tests {
         assert_eq!(table.spec.full_text_language(), Some("english_unaccent"));
         assert!(table.spec.orders_by_relevance(Some("rust")));
         assert!(!table.spec.orders_by_relevance(Some("  ")) && !table.spec.orders_by_relevance(None));
+    }
+
+    #[test]
+    fn a_search_from_elsewhere_reads_the_columns_that_the_table_searches_by_trigram() {
+        let table = || Table::<Post>::new().columns((TextColumn::new(Post::TITLE).searchable(),));
+        assert_eq!(table().spec.column_search_mode("title"), SearchMode::Contains);
+        let by_trigram = table().search_mode(SearchMode::Trigram).spec;
+        assert_eq!(by_trigram.column_search_mode("title"), SearchMode::Trigram);
+        assert_eq!(by_trigram.column_search_mode("id"), SearchMode::Contains);
+        let exact = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE).searchable().without_search_folding(),))
+            .search_mode(SearchMode::Trigram);
+        assert_eq!(exact.spec.column_search_mode("title"), SearchMode::Contains);
     }
 
     #[test]

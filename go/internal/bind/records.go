@@ -189,7 +189,7 @@ func NewRecords(choices Choices) (Records, error) {
 			return parsed, nil
 		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			q, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			q, _, err := Search(ctx, base(ctx, query.Base), searched.through(query.Trigrams), query.Search)
 			if err != nil {
 				return nil, err
 			}
@@ -197,7 +197,7 @@ func NewRecords(choices Choices) (Records, error) {
 			return of(ctx, found), err
 		},
 		Page: func(ctx context.Context, query OptionsQuery, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
-			q, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			q, _, err := Search(ctx, base(ctx, query.Base), searched.through(query.Trigrams), query.Search)
 			if err != nil {
 				return nil, err
 			}

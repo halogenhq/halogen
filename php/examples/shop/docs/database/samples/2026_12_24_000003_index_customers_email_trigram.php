@@ -23,6 +23,7 @@ return new class extends Migration
             as $$ select public.unaccent('public.unaccent'::regdictionary, $1) $$
             SQL);
         DB::statement('create index customers_email_trigram on customers using gin (immutable_unaccent(email) gin_trgm_ops)');
+        DB::statement('analyze customers');
     }
 };
 // #endregion tables/search/9

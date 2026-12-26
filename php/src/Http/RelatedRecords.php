@@ -248,16 +248,19 @@ final readonly class RelatedRecords
      */
     private function matching(OfferedRecords $offered, ?string $search, ?string $record): Builder
     {
-        $query = $this->authorized($offered)->scopedQuery();
+        $resource = $this->authorized($offered);
+        $query = $resource->scopedQuery();
         $settings = $offered->settings;
         if ($settings->query !== null) {
             $query = Conditions::narrowed($query, $settings->query);
         }
         $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
-        foreach (ListSearch::terms($search ?? '') as $term) {
-            $query->where(function (Builder $query) use ($names, $term): void {
+        $terms = ListSearch::terms($search ?? '');
+        $inTrigrams = $terms === [] ? [] : ListSearch::inTrigrams($resource->ownTable());
+        foreach ($terms as $term) {
+            $query->where(function (Builder $query) use ($names, $term, $inTrigrams): void {
                 foreach ($names as $name) {
-                    Dialect::whereContains($query, $name, $term, 'or');
+                    Dialect::whereContains($query, $name, $term, 'or', byTrigrams: in_array($name, $inTrigrams, true));
                 }
             });
         }

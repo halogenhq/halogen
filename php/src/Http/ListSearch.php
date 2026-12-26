@@ -13,6 +13,8 @@ use Halogen\Eloquent\Trash;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Resource;
 use Halogen\Schema\SearchMode;
+use Halogen\Table\Column;
+use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -91,6 +93,18 @@ final readonly class ListSearch
         $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ! $column->isExact && ! str_contains($column->name(), '->') && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
 
         return array_values(array_unique(array_map(fn (ModelColumn|RelatedColumn $column): string => $column->name(), $texts)));
+    }
+
+    /**
+     * The model's columns that a table in trigram mode searches, each through an index of its own.
+     *
+     * @return list<string>
+     */
+    public static function inTrigrams(Table $table): array
+    {
+        return $table->searchMode === SearchMode::Trigram
+            ? self::indexed(array_merge($table->searchable, ...array_map(fn (Column $column): array => $column->searchColumns(), $table->columns)))
+            : [];
     }
 
     /**
