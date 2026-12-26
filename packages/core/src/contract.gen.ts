@@ -8575,6 +8575,10 @@ export type Radio = FieldBase & {
      */
     boolean?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the options are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -8592,6 +8596,12 @@ export type Radio = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * Whether the options are laid out in a row rather than stacked.
      */
@@ -9059,6 +9069,10 @@ export type CheckboxList = FieldBase & {
      */
     bulkToggleable?: boolean;
     /**
+     * Whether each option is drawn as a card, with its icon beside its label and its description under it.
+     */
+    cards?: boolean;
+    /**
      * How many columns the checkboxes are laid out in at each size of their container. One below the first.
      */
     columns?: ResponsiveCount;
@@ -9076,6 +9090,12 @@ export type CheckboxList = FieldBase & {
      * The order the options fill the columns in. It defaults to across, row by row.
      */
     gridDirection?: GridDirection;
+    /**
+     * The icon on an option's card, keyed by the option's value.
+     */
+    icons?: {
+        [k: string]: Icon;
+    };
     /**
      * The most options that may be checked. The renderer stops offering more once they are.
      */
@@ -16932,7 +16952,7 @@ export type UploadRequest = UploadTarget & {
     field: string;
 };
 /**
- * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
+ * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; the form of a relation manager, which is a `resource` by its path, with the related `record` that it edits; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadTarget".
@@ -16940,7 +16960,7 @@ export type UploadRequest = UploadTarget & {
 export type UploadTarget =
     | {
           /**
-           * The resource's slug.
+           * The resource's slug, or a relation manager's path under the panel, as `customers/12/relations/documents`.
            */
           resource: string;
           /**

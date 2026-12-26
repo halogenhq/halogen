@@ -8,6 +8,7 @@ use App\Admin\Items\Tip;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Supply;
@@ -277,5 +278,22 @@ return [
             TextInput::make($item->unit_price)->prefix('$')->required(),
         ]),
         // #endregion forms/expressions/live-fields-3
+    ]),
+    'forms/expressions/running-total' => Form::make([
+        // #region forms/expressions/running-total
+        Repeater::hasMany($order->items, fn (Columns $item): array => [
+            Select::relationship($item->product->name)->required(),
+            TextInput::make($item->quantity)->required()->minValue(1),
+            TextInput::make($item->unit_price)->prefix('$')->required(),
+        ])
+            ->table([TableColumn::make('Product'), TableColumn::make('Quantity'), TableColumn::make('Unit price')])
+            ->liveDebounced(500)
+            ->afterStateUpdated(fn (FormState $state) => $state->set(
+                $order->total,
+                $state->items($order->items)
+                    ->sum(fn (OrderItem $item): float => $item->quantity * $item->unit_price),
+            )),
+        TextInput::make($order->total)->prefix('$')->default(0)->readOnly(),
+        // #endregion forms/expressions/running-total
     ]),
 ];

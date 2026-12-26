@@ -378,6 +378,10 @@ The items of a has-many repeater may hold another one. In this example, a custom
 
 When an order is removed, its items are deleted first. If the inner repeater has :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`], nobody can remove an order that still has items, and the save is refused.
 
+### Showing a total
+
+A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form.
+
 ### Uploading files
 
 An item may hold a [file upload](file-upload.md) too. This form edits the manuals of the products in a category:

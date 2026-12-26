@@ -8,6 +8,7 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\CreateAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
+use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordEntries;
@@ -47,6 +48,7 @@ final readonly class RelationManagerController
         private RecordWriter $writer,
         private RecordEntries $entries,
         private ActionSchema $schema,
+        private RecordFiles $files,
         #[RouteParameter('resource')] string $resource,
     ) {
         $managed = $resources->get($resource);
@@ -75,8 +77,11 @@ final readonly class RelationManagerController
         $entries = $this->entries->form($this->resource, $form->entries(), $found, $operation);
         $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
 
+        $values = $this->values->form($this->resource, $found, $fields, $entries->values->entries);
+
         return response()->json([
-            'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
+            'record' => $values,
+            ...$this->files->ofForm($this->resource, $found, $fields, $values->attributes),
             'optionLabels' => $this->form->optionLabels($fields, $found, $operation),
             ...($shown?->isLocked === true ? ['lockedForm' => $form->toSchema($shown)] : []),
         ])->header('Cache-Control', 'no-store');

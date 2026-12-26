@@ -105,6 +105,7 @@ export {
     characterCount,
     hasError,
     descriptionId,
+    titleId,
     hintId,
     errorId,
 } from './field-text';

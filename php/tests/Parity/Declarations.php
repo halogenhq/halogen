@@ -390,6 +390,11 @@ final class Declarations
                         ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.']),
                     Radio::boolean($post->sponsored)->inline(),
                 ]),
+                Form::make([
+                    Radio::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->default('draft')
+                        ->descriptions(['draft' => 'Only staff see it.', 'published' => 'Everyone sees it.'])
+                        ->cards()->icons(['draft' => Icon::Pencil, 'published' => Icon::Globe])->columns(2),
+                ]),
             ],
             'checkbox-list' => [
                 Form::make([
@@ -401,6 +406,10 @@ final class Declarations
                         'Email' => ['newsletter' => 'Newsletter', 'digest' => 'Weekly digest'],
                         'Paper' => ['print' => 'Print'],
                     ])->disabledOptions('print'),
+                ]),
+                Form::make([
+                    CheckboxList::make($post->channels)->options(['web' => 'Website', 'newsletter' => 'Newsletter'])
+                        ->descriptions(['newsletter' => 'Every Friday.'])->cards()->icons(['newsletter' => Icon::Mail]),
                 ]),
             ],
             'toggle-buttons' => [

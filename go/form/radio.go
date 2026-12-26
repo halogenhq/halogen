@@ -22,6 +22,8 @@ type Radio struct {
 	choices
 
 	descriptions optionTexts
+	cards        bool
+	icons        map[string]schema.Icon
 	inline       bool
 }
 
@@ -69,6 +71,29 @@ func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
 	r.descriptions = optionTextsOf("descriptions", given)
 
 	return r
+}
+
+// Cards draws each option as a card, with its icon, its label and its
+// description. The whole card chooses it, and Columns sets cards beside each
+// other.
+func (r *Radio) Cards() *Radio {
+	r.cards = true
+
+	return r
+}
+
+// Icons shows an icon on the cards of the options of their values, which
+// needs Cards.
+func (r *Radio) Icons(icons map[string]schema.Icon) *Radio {
+	r.icons = icons
+
+	return r
+}
+
+// EnumIcons shows an icon on the card of each of values, such as each
+// constant of an enum type, from their Icon method.
+func (r *Radio) EnumIcons[E schema.Iconed](values ...E) *Radio {
+	return r.Icons(byOption(values, E.Icon))
 }
 
 func (r *Radio) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
@@ -139,7 +164,8 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if !r.boolean && !r.fixed {
 		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
-	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words)})...)
+	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words), "icon": keysOf(r.icons)})...)
+	problems = append(problems, cardsProblem(column.Column, r.cards, r.icons))
 	own := []validation.Rule{r.rule()}
 	if r.boolean {
 		own = r.booleanRules()
@@ -161,15 +187,26 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		Columns:       r.columns,
 		Descriptions:  r.descriptions.words,
 		GridDirection: r.gridDirection,
+		Icons:         r.icons,
 		Options:       r.options,
 	}
-	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
+	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Cards: r.cards, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
 	input := resolved.input
 	input.Choice = true
 	withoutEmptyChoice(&input, column.Type, r.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Radio: radio})
 
 	return component, []bind.Input{input}, err
+}
+
+// cardsProblem reports icons that no card draws: a plain radio button or
+// checkbox has no place for one.
+func cardsProblem(column string, cards bool, icons map[string]schema.Icon) error {
+	if cards || len(icons) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("the %s field gives its options icons, which only cards show: draw the options as cards with Cards", column)
 }
 
 func keysOf[V any](keyed map[string]V) map[string]bool {

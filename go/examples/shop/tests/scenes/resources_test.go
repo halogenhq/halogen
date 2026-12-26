@@ -61,6 +61,9 @@ var relatedScenes = map[string]relatedPage{
 	"resources/managing-relationships/join-row": {
 		beside(func() resource { return managers.Suppliers(managers.DeliveriesManager()) }), "/admin/suppliers/1/edit?relation=products", manager + "products.resource.table",
 	},
+	"resources/managing-relationships/files": {
+		beside(func() resource { return managers.Suppliers(managers.ManualsManager()) }), "/admin/suppliers/1/edit?relation=products", manager + "products.resource.form",
+	},
 	"resources/relation-managers/customer-items": {
 		beside(buyers(purchases.ItemsManager())), "/admin/customers/2/edit?relation=items", manager + "items.resource.table",
 	},

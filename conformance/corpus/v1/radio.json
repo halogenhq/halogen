@@ -1,5 +1,5 @@
 {
-    "description": "Radio.",
+    "description": "Radio: buttons, and cards with icons.",
     "cases": [
         {
             "name": "options with descriptions, and a yes or no choice on one line",
@@ -57,6 +57,66 @@
                 {
                     "role": "radiogroup",
                     "name": "Sponsored"
+                }
+            ]
+        },
+        {
+            "name": "options as cards beside each other, with their icons and descriptions",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Radio",
+                        "cards": true,
+                        "columns": {
+                            "default": 1,
+                            "md": 2
+                        },
+                        "descriptions": {
+                            "draft": "Only staff see it.",
+                            "published": "Everyone sees it."
+                        },
+                        "icons": {
+                            "draft": "pencil",
+                            "published": "globe"
+                        },
+                        "name": "status",
+                        "label": "Status",
+                        "required": false,
+                        "default": "draft",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "radiogroup",
+                    "name": "Status"
+                },
+                {
+                    "role": "radio",
+                    "name": "Draft"
+                },
+                {
+                    "role": "radio",
+                    "name": "Published"
+                },
+                {
+                    "text": "Everyone sees it."
                 }
             ]
         }

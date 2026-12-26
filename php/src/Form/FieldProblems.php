@@ -239,7 +239,7 @@ final readonly class FieldProblems
             }
             $isOfPage = $resource instanceof PageResource;
             // A page keeps the path of an upload in its data, and its item or its text has none that it could serve.
-            $isTaken = ! ($resource instanceof ManagedResource && ! $resource->isNested()) && ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
+            $isTaken = ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
             $this->check->hasUploads = $this->check->hasUploads || $isTaken;
             if ($isTaken || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
@@ -248,9 +248,7 @@ final readonly class FieldProblems
             $this->check->problems[] = match (true) {
                 $resource instanceof AccountResource => "{$of} uploads a file, which only a user who logged in can.",
                 $field instanceof FileUpload && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
-                $isOfPage => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
-                $field instanceof FileUpload || $field->related !== null => "{$of} uploads files, which a relation manager doesn't take. Upload them on the related resource's own page.",
-                default => "{$of} attaches images, which a relation manager doesn't take. Leave the attachFiles tool out of its toolbarButtons().",
+                default => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
             };
         }
     }

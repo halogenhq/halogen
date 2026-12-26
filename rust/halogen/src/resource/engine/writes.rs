@@ -802,6 +802,9 @@ async fn update_or_preview(
         let key = edit.record.key_of(&record)?;
         if previewed.is_none() {
             files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+            if let Some(holders) = writer.file_holders(edit).await? {
+                files.keep_held(holders);
+            }
         }
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {

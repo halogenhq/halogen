@@ -35,4 +35,21 @@ describe('RadioField', () => {
         expect(legend.className.split(' ')).toContain('mb-2');
         expect(legend.className.split(' ')).not.toContain('mb-1.5');
     });
+
+    it('draws its options as cards that their titles alone name, and chooses one from anywhere on its card', async () => {
+        const cards = {
+            ...base,
+            options,
+            cards: true,
+            icons: { draft: 'pencil' as const },
+            descriptions: { published: 'Everyone.' },
+        };
+        const { onChange } = controlled('draft', (props) => h(RadioField, { component: cards, ...props }));
+        const published = screen.getByRole('radio', { name: 'Published' });
+        expect(published.getAttribute('aria-describedby')).toBe(screen.getByText('Everyone.').id);
+        expect(screen.getByRole('radio', { name: 'Draft' }).closest('label')?.querySelector('svg')).not.toBeNull();
+        expect(published.closest('label')?.querySelector('svg')).toBeNull();
+        await fireEvent.click(screen.getByText('Everyone.'));
+        expect(onChange).toHaveBeenCalledWith('published');
+    });
 });

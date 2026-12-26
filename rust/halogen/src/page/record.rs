@@ -20,6 +20,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::panel::AnyPanel;
+use crate::resource::engine::record_files::FileHolders;
 use crate::resource::{BoxFuture, ErasedRecord, Write};
 use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
@@ -425,7 +426,7 @@ where
         let mut values = validated.into_values();
         let stored = Value::Object(mounted.clone());
         let target = UploadTarget::RecordPage(path.to_owned());
-        let files = store_files(
+        let mut files = store_files(
             &self.form,
             &target,
             &mut values,
@@ -434,6 +435,7 @@ where
             &ItemKeys::default(),
         )
         .await?;
+        files.keep_held(FileHolders::of(panel.edit_forms()));
         for (name, value) in mounted {
             values.entry(name).or_insert(value);
         }

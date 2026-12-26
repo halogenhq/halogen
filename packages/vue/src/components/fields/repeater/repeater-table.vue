@@ -32,7 +32,7 @@ const t = useTranslator();
                             cn(
                                 column.alignment && ALIGNMENTS[column.alignment],
                                 column.wrapHeader && 'whitespace-normal',
-                                !column.width && 'min-w-56',
+                                !column.width && 'min-w-48',
                             )
                         "
                         :style="column.width ? { width: column.width, minWidth: column.width } : undefined"

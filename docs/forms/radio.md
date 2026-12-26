@@ -101,6 +101,30 @@ If a label isn't enough, you may show a line of text under each option using the
 
 You may leave out the options that need no explanation.
 
+## Drawing the options as cards
+
+If a choice matters, you may give each option a card of its own using the :rust[`cards`]:go[`Cards`]:php[`cards`] method. The :rust[`enum_icons` method]:go[`EnumIcons` method]:php[`icons` method] adds an icon to each card:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-cards]{meta='title="src/admin/resources/orders.rs" preview="Standard, Express and Pickup as cards, each with an icon and a description, and Express chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-cards]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-cards]{meta='title="app/Admin/OrderResource.php"'}
+
+A click anywhere on a card chooses its option. The cards are stacked, and you may put them in [columns](#showing-the-options-in-columns) too.
+
+:::rust
+The enum must derive `HasIcon`. If your options aren't an enum, pass pairs to the `icons` method instead, such as `[("standard", Icon::Truck)]`. An icon needs `cards`, so the panel refuses to start if you leave it out.
+:::
+
+:::go
+Each icon comes from the enum's `Icon` method. If your options aren't an enum, pass a map to the `Icons` method instead, such as `map[string]schema.Icon{"standard": schema.IconTruck}`. An icon needs `Cards`, so the panel refuses to start if you leave it out.
+:::
+
+:::php
+Each key is an option's value. If your enum implements `HasIcon`, `Radio::enum` puts its icons on the cards without this call. An icon needs `cards`, so the panel refuses to start if you leave it out.
+:::
+
 ## Disabling options
 
 Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`] method. In this example, nobody can collect an order while the counter is closed:
@@ -169,6 +193,8 @@ A radio also has the [methods that all fields share](fields.md).
 | Yes and no | `boolean` | `Boolean` | `Radio::boolean` | Offer both states of a boolean. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |
 | Details | `descriptions` | `Descriptions` | `descriptions` | Explain each option under its label. |
+| Cards | `cards` | `Cards` | `cards` | Draw each option as a card. |
+| Icons | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon on each card. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can choose or save. |
 | Row | `inline` | `Inline` | `inline` | Put the options beside each other. |
 | Columns | `columns` | `Columns`, `ResponsiveColumns` | `columns` | Split the options into columns. |

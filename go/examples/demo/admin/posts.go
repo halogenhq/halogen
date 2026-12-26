@@ -243,6 +243,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Descriptions(descriptionsOf([]models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}, models.Visibility.Description)).
+									Cards().
+									EnumIcons(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Default(models.VisibilityPublic),
 								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).

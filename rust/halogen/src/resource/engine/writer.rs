@@ -4,7 +4,7 @@ use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
 use super::model::ModelFacts;
-use super::record_files::RecordFiles;
+use super::record_files::{FileHolders, RecordFiles};
 use super::viewer::ErasedUser;
 use super::writes::EditForm;
 use crate::events::Origin;
@@ -75,6 +75,9 @@ pub trait Writer: Send + Sync {
         model: &'a ModelFacts,
         record: &'a ErasedRecord<'a>,
     ) -> BoxFuture<'a, RecordFiles>;
+
+    /// Where the panel's records, and those of `form`, hold their files, or `None` without a panel of the user's.
+    fn file_holders<'a>(&'a self, form: EditForm<'a>) -> BoxFuture<'a, Option<FileHolders>>;
 }
 
 /// What the user may do to the related records of a has-many repeater, or of a layout.
@@ -180,6 +183,13 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
                 return Ok(RecordFiles::default());
             };
             RecordFiles::of(panel.edit_forms().chain(form), model, record).await
+        })
+    }
+
+    fn file_holders<'a>(&'a self, form: EditForm<'a>) -> BoxFuture<'a, Option<FileHolders>> {
+        Box::pin(async move {
+            let panel = crate::panel::current::<U>().await.ok();
+            Ok(panel.map(|panel| FileHolders::of(panel.edit_forms().chain([form]))))
         })
     }
 }

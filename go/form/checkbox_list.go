@@ -28,6 +28,8 @@ type CheckboxList struct {
 	groups         []schema.OptionGroup
 	groupKeys      messages.Labels
 	descriptions   optionTexts
+	cards          bool
+	icons          map[string]schema.Icon
 	bulkToggleable bool
 	searchable     bool
 	minItems       *int
@@ -90,7 +92,7 @@ func NewBelongsToManyCheckboxList[R, V any](relation *[]R, title func(record *R)
 // refuses a value that is neither an option nor held by the record, or a
 // disabled option that the record doesn't hold, before the value's Check.
 // The options are the value's alone, so the list takes no Options,
-// EnumOptions, OptionGroups, Descriptions or DisabledOptionsFunc.
+// EnumOptions, OptionGroups, Descriptions, Icons or DisabledOptionsFunc.
 func NewRelatedCheckboxList[M, V any](field *V, value RelatedValue[M, V]) *CheckboxList {
 	c := &CheckboxList{processing: maxItemsForProcessing, related: relatedOf[M, V]{value}}
 	c.field = newField(c, field)
@@ -155,6 +157,29 @@ func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxL
 	c.descriptions = optionTextsOf("descriptions", given)
 
 	return c
+}
+
+// Cards draws each option as a card, with its icon, its label and its
+// description. The whole card chooses it, and Columns sets cards beside each
+// other.
+func (c *CheckboxList) Cards() *CheckboxList {
+	c.cards = true
+
+	return c
+}
+
+// Icons shows an icon on the cards of the options of their values, which
+// needs Cards.
+func (c *CheckboxList) Icons(icons map[string]schema.Icon) *CheckboxList {
+	c.icons = icons
+
+	return c
+}
+
+// EnumIcons shows an icon on the card of each of values, such as each
+// constant of an enum type, from their Icon method.
+func (c *CheckboxList) EnumIcons[E schema.Iconed](values ...E) *CheckboxList {
+	return c.Icons(byOption(values, E.Icon))
 }
 
 // The descriptions, the groups and the disabled options as a request reads
@@ -308,8 +333,8 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		if c.recordOptions == nil {
 			problems = append(problems, fmt.Errorf("the %s checkbox list offers the options of its related value, which offers none: implement form.RelatedOptioner, its Options method", column.Column))
 		}
-		if c.fixed || c.disabledFunc != nil || len(c.descriptions.words) > 0 {
-			problems = append(problems, fmt.Errorf("the %s checkbox list offers its related value's options, with their descriptions and disabled ones: drop Options, EnumOptions, OptionGroups, Descriptions and DisabledOptionsFunc", column.Column))
+		if c.fixed || c.disabledFunc != nil || len(c.descriptions.words) > 0 || len(c.icons) > 0 {
+			problems = append(problems, fmt.Errorf("the %s checkbox list offers its related value's options, with their descriptions, icons and disabled ones: drop Options, EnumOptions, OptionGroups, Descriptions, Icons and DisabledOptionsFunc", column.Column))
 		}
 		if c.relatedProblems != nil {
 			for _, problem := range c.relatedProblems() {
@@ -323,7 +348,8 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		fixed = append(fixed, group.Options...)
 	}
 	offered := choices{options: fixed}
-	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
+	problems = append(problems, offered.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words), "icon": keysOf(c.icons)})...)
+	problems = append(problems, cardsProblem(column.Column, c.cards, c.icons))
 	var own []validation.Rule
 	own = append(own, itemsCap{max: c.processing})
 	own = append(own, rule.List)
@@ -361,12 +387,13 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		Columns:       c.columns,
 		Descriptions:  c.descriptions.words,
 		GridDirection: c.gridDirection,
+		Icons:         c.icons,
 		OptionGroups:  c.groups,
 		Options:       c.options,
 	}
 	list.MinItems = c.minItems
 	list.MaxItems = c.maxItems
-	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
+	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Cards: c.cards, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
 	input := resolved.input
 	input.Choice = true
 	switch {

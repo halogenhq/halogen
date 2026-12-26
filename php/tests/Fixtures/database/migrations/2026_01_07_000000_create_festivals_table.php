@@ -14,6 +14,7 @@ return new class extends Migration
             $table->string('title');
             $table->text('programme')->nullable();
             $table->text('notes')->nullable();
+            $table->integer('minutes')->nullable();
             $table->json('speakers')->default(new Expression("('[]')"));
             $table->json('sections')->default(new Expression("('[]')"));
             $table->json('contracts')->default(new Expression("('[]')"));
