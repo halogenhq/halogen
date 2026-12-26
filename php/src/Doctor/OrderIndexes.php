@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 final readonly class OrderIndexes
 {
     /** @param list<non-empty-list<string>> $indexes */
-    private function __construct(private array $indexes, private bool $namesExpressions) {}
+    private function __construct(private array $indexes) {}
 
     public static function of(Model $model): self
     {
@@ -40,9 +40,11 @@ final readonly class OrderIndexes
                 [$table],
             ),
             'sqlite' => $connection->select(<<<'SQL'
-                select l.name as name, case when l.partial then (select sql from sqlite_master where type = 'index' and name = l.name) end as kept,
-                    coalesce(x.name, '') as part, x."desc" as is_descending, 1 - x."desc" as is_nulls_first
-                from pragma_index_list(?) l, pragma_index_xinfo(l.name) x where x.key = 1 order by l.name, x.seqno
+                select l.name as name, case when l.partial then m.sql end as kept, m.sql as declared, x.seqno as place,
+                    x.name || case lower(x.coll) when 'binary' then '' else ' collate ' || x.coll end as part,
+                    x."desc" as is_descending, 1 - x."desc" as is_nulls_first
+                from pragma_index_list(?) l join pragma_index_xinfo(l.name) x left join sqlite_master m on m.type = 'index' and m.name = l.name
+                where x.key = 1 order by l.name, x.seqno
                 SQL, [$table]),
             default => [],
         };
@@ -54,18 +56,20 @@ final readonly class OrderIndexes
             if ($row['kept'] !== '' && (! is_string($trashed) || self::comparable(Str::afterLast(strtolower($row['kept']), 'where ')) !== "{$trashed} is null")) {
                 continue;
             }
+            // SQLite names a column alone, and its expressions stand in what made the index.
+            $part = $row['part'] !== '' ? $row['part'] : self::part($row['declared'] ?? '', (int) ($row['place'] ?? 0));
             $isDescending = $row['is_descending'] === '1';
             $isPlaced = ($row['is_nulls_first'] === '1') !== ($isDescending === ($engine === 'pgsql'));
-            $indexes[$row['name']][] = self::comparable($row['part']).($isPlaced ? ' nulls' : '').($isDescending ? ' desc' : '');
+            $indexes[$row['name']][] = self::comparable($part).($isPlaced ? ' nulls' : '').($isDescending ? ' desc' : '');
         }
 
         $key = self::comparable($model->getKeyName());
-        if ($engine !== 'pgsql') {
-            // These end each index in the key, and SQLite lists none for the key itself.
+        // MySQL, MariaDB and SQLite end each index in the key, SQLite where the key counts its rows, and SQLite lists none for it.
+        if ($engine !== 'pgsql' && ($engine !== 'sqlite' || $model->getIncrementing())) {
             $indexes = array_map(fn (array $index): array => in_array($key, $index, true) || in_array("{$key} desc", $index, true) ? $index : [...$index, $key], [...array_values($indexes), [$key]]);
         }
 
-        return new self(array_values($indexes), $engine !== 'sqlite');
+        return new self(array_values($indexes));
     }
 
     /**
@@ -77,9 +81,6 @@ final readonly class OrderIndexes
     public function hold(?string $owner, array $order): bool
     {
         $order = array_map(self::comparable(...), $order);
-        if (! $this->namesExpressions) {
-            $order = array_map(fn (string $part): string => preg_replace('/^.* is null/', '', $part) ?? $part, $order);
-        }
         $reversed = array_map(fn (string $part): string => str_ends_with($part, ' desc') ? Str::chopEnd($part, ' desc') : "{$part} desc", $order);
 
         return array_any($this->indexes, function (array $index) use ($owner, $order, $reversed): bool {
@@ -90,6 +91,14 @@ final readonly class OrderIndexes
 
             return $parts === $order || $parts === $reversed;
         });
+    }
+
+    /** The expression at a place of a `create index`, without its direction. */
+    private static function part(string $sql, int $place): string
+    {
+        $parts = preg_split('/,(?![^(]*\))/', preg_replace('/^[^(]*\((.*)\).*$/s', '$1', $sql) ?? '') ?: [];
+
+        return preg_replace('/\s+(asc|desc)\s*$/i', '', $parts[$place] ?? '') ?? '';
     }
 
     private static function comparable(string $sql): string

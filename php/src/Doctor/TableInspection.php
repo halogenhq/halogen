@@ -6,6 +6,7 @@ namespace Halogen\Doctor;
 
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
+use Halogen\Eloquent\TableColumns;
 use Halogen\Form\Field;
 use Halogen\Form\RuleKind;
 use Halogen\Resource;
@@ -202,6 +203,7 @@ final readonly class TableInspection
      */
     private function defaultOrder(array $levels): ?array
     {
+        $engine = Dialect::engine($this->model->newQuery());
         $order = [];
         $direction = '';
         foreach ($levels as $level) {
@@ -210,13 +212,13 @@ final readonly class TableInspection
             }
             $name = $level->column->name();
             if (Dialect::placesNulls($this->model, $name, $level->direction)) {
-                if (Dialect::engine($this->model->newQuery()) === 'mariadb') {
+                if ($engine === 'mariadb') {
                     return null;
                 }
                 $order["{$name} is null"] ??= "({$name} is null)";
             }
             $direction = $level->direction === SortDirection::Descending ? ' desc' : '';
-            $order[$name] ??= $name.$direction;
+            $order[$name] ??= $name.($engine === 'sqlite' && TableColumns::isText($this->model, $name) ? ' collate nocase' : '').$direction;
         }
         $key = $this->model->getKeyName();
 
