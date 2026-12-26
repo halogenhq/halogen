@@ -1,0 +1,1 @@
+import{G as e,Ut as t,Y as n,it as r}from"./vue-CK_2_lpH.js";import{n as i}from"./markdown-DpHstFn-.js";import{dr as a}from"./app-CY766waD.js";var o=[`innerHTML`],s=r({__name:`answer-text`,props:{source:{}},setup(r){let s=a(),c=e(()=>i(r.source,s.value.path));return(e,r)=>(t(),n(`div`,{class:`rich-content`,innerHTML:c.value},null,8,o))}});export{s as default};
