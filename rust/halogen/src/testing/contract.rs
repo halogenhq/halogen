@@ -218,7 +218,12 @@ mod tests {
 
     #[test]
     fn a_partial_reload_has_the_props_that_a_page_shares_with_another_answer() {
-        let page = |props| check(&Wire::PartialPageProps("Halogen/Auth/ConfirmPassword".to_owned()), &props);
+        let page = |props| {
+            check(
+                &Wire::PartialPageProps("Halogen/Auth/ConfirmPassword".to_owned()),
+                &props,
+            )
+        };
         assert!(page(json!({ "provider": "app" })).is_ok());
         assert!(page(json!({ "provider": 3 })).is_err());
     }
