@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Admin\PersonaRoles;
 use App\Enums\Role;
 use Halogen\Accounts\HasImpersonation;
 use Halogen\Accounts\HasSocialLogin;
@@ -24,6 +25,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @implements HasDefaultTenant<Publication>
@@ -32,6 +34,7 @@ use Illuminate\Support\Str;
 #[Hidden(['password', 'remember_token'])]
 final class User extends Authenticatable implements HasDefaultTenant, HasImpersonation, HasLocalePreference, HasSocialLogin, HasTenants, KeepsLinks, MustVerifyEmail
 {
+    use HasRoles;
     use MultiFactorAuthenticatable;
     use Notifiable;
 
@@ -42,6 +45,13 @@ final class User extends Authenticatable implements HasDefaultTenant, HasImperso
         self::updating(function (User $user): void {
             if ($user->isDirty('email') && ! $user->isDirty('email_verified_at')) {
                 $user->email_verified_at = null;
+            }
+        });
+        self::created(fn (User $user) => app(PersonaRoles::class)->follow($user));
+        self::updated(function (User $user): void {
+            $previous = $user->getOriginal('role');
+            if ($user->wasChanged('role') && $previous instanceof Role) {
+                app(PersonaRoles::class)->follow($user, $previous);
             }
         });
     }

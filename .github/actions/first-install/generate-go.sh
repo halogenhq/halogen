@@ -6,6 +6,9 @@ set -euo pipefail
 # One build runs the rest.
 go run . make:halogen-resource User --generate </dev/null
 grep 'Resources(Products(), Users())' admin/panel.go
+# The tests of the resource need a policy that lets them in.
+sed -i 's/return auth\.Deny("Nobody may .* yet\.")/return nil/' policies/user.go
+sed -i '/^\tt\.Skip(/d' admin/users_test.go
 go mod tidy
 go build -o "$RUNNER_TEMP/my-app" .
 while read -r command; do

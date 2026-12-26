@@ -43,7 +43,6 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('share-screens', [AdminPolicy::class, 'shareScreens']);
         Gate::define('invite-staff', [AdminPolicy::class, 'inviteStaff']);
         Gate::define('clear-drafts', [AdminPolicy::class, 'clearDrafts']);
-        Gate::define('reset-demo', [AdminPolicy::class, 'viewPanel']);
         foreach (['viewHealth', 'runHealthChecks', 'viewBackups', 'manageBackups', 'downloadBackups', 'manageOperations'] as $ability) {
             Gate::define($ability, [AdminPolicy::class, 'keepsTheHost']);
         }

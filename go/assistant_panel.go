@@ -41,6 +41,12 @@ func (p *panel) assistantProblems() []error {
 	if users := p.users.Type(); settings.ShareScreensUser != nil && settings.ShareScreensUser != users {
 		problem("its assistant's ShareScreensFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.ShareScreensUser, users)
 	}
+	if err := settings.VisibleFor.Problem("its assistant's VisibleFor"); err != nil {
+		problem("%w", err)
+	}
+	if err := settings.ShareScreens.Problem("its assistant's ShareScreensFor"); err != nil {
+		problem("%w", err)
+	}
 	if len(settings.Suggestions) > maxSuggestions {
 		problem("its assistant offers %d suggestions, and an empty conversation shows %d at most: keep the questions that matter most", len(settings.Suggestions), maxSuggestions)
 	}

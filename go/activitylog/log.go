@@ -60,7 +60,7 @@ func (l *Log[U]) Record(ctx context.Context, activity halogen.Activity) error {
 
 	return db.Table(l.table).Insert(ctx, db.Values{
 		"id": str.ULID(), "user_id": optional.Of(activity.Actor), "panel": activity.Panel, "resource": optional.Of(activity.Resource),
-		"record_key": optional.Of(activity.RecordKey), "record_title": optional.Of(activity.RecordTitle), "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
+		"record_key": optional.Of(activity.RecordKey), "record_title": activity.RecordTitle, "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
 		"batch": optional.Of(activity.Batch), "changes": db.NewJSON(activity.Changes), "restored_from": optional.Of(activity.RestoredFrom),
 		"created_at": date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision()),
 	})
@@ -205,7 +205,7 @@ func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.Stor
 			activity.Origin = entry.Origin.V
 		}
 
-		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt}
+		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt, Titled: entry.RecordTitle != nil}
 	}, nil
 }
 

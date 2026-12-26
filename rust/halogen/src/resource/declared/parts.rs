@@ -1,6 +1,7 @@
 use std::any::TypeId;
 use std::fmt;
 
+use laravel::db::Condition;
 use serde_json::Value;
 
 use super::Policy;
@@ -195,6 +196,8 @@ pub struct ResourceFacts {
     pub default_registration_slug: Option<String>,
     /// How a tenant owns its records.
     pub tenant_ownership: TenantOwnership,
+    /// The condition of the request's tenant's records, of a resource that tenants own.
+    pub tenant_condition: Option<fn() -> Condition>,
     /// Whether its pages need the tenant's subscription, unless the panel says.
     pub requires_tenant_subscription: Option<bool>,
     /// Whether it words the heading of a record's pages.

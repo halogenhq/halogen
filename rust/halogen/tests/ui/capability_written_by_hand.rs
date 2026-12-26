@@ -8,6 +8,10 @@ impl ResourceTenancy for Pages {
         TenantOwnership::Undeclared
     }
 
+    fn tenant_condition(&self) -> Option<laravel::db::Condition> {
+        None
+    }
+
     fn requires_tenant_subscription(&self) -> Option<bool> {
         None
     }

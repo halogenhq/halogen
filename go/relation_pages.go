@@ -859,7 +859,7 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 		return err
 	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
@@ -1031,7 +1031,7 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined 
 		return err
 	}
 
-	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(mp.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Title: title, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func lostRace(err error) bool {

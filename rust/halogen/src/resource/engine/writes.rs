@@ -6,7 +6,7 @@ use laravel::validation::{InvalidInput, Rule};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
-use super::children::ChildFact;
+use super::children::{ChildFact, Untrashed};
 use super::deletes::Trash;
 use super::facts::RecordFacts;
 use super::finders::{find, find_locked};
@@ -84,6 +84,8 @@ pub struct EditForm<'a> {
     pub join_row: Option<&'a JoinRowValue>,
     /// The versions that the records keep themselves, as a store's may.
     pub versions: Option<&'a dyn RecordVersions>,
+    /// What keeps the related records that the form edits out of the trash of their resource.
+    pub untrashed: Untrashed,
 }
 
 impl std::fmt::Debug for EditForm<'_> {

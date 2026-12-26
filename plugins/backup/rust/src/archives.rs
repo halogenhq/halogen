@@ -2,10 +2,12 @@ use std::cmp::Ordering;
 
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
+use hmac::{Hmac, KeyInit, Mac};
 use laravel::lang;
 use laravel::storage::Disk;
 use laravel::time::Timestamp;
 use serde::Serialize;
+use sha2::Sha256;
 use spatie_backup::commands::BackupManager;
 use spatie_backup::monitor::BackupDestinationStatus;
 use tokio::sync::Mutex;
@@ -16,7 +18,7 @@ use crate::destinations::{self, destinations};
 /// An archive on a disk, as it was read.
 #[derive(halogen::Row, Serialize, Clone, Debug)]
 pub struct Archive {
-    /// The disk and the path in hexadecimal, since a path has slashes and a route's key has none.
+    /// A hash of the disk and the path under the application's key.
     #[row(key)]
     pub id: String,
     /// The file's name.
@@ -54,7 +56,7 @@ fn archives(statuses: Vec<BackupDestinationStatus>) -> laravel::Result<Vec<Archi
     for status in statuses {
         for (index, stored) in status.backups.iter().enumerate() {
             archives.push(Archive {
-                id: key(&status.disk_name, &stored.path),
+                id: id_of(&status.disk_name, &stored.path)?,
                 name: stored.path.rsplit('/').next().unwrap_or(&stored.path).to_owned(),
                 backup: status.backup_name.clone(),
                 disk: status.disk_name.clone(),
@@ -68,11 +70,16 @@ fn archives(statuses: Vec<BackupDestinationStatus>) -> laravel::Result<Vec<Archi
     Ok(archives)
 }
 
-fn key(disk: &str, path: &str) -> String {
-    format!("{disk}:{path}")
-        .bytes()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+fn id_of(disk: &str, path: &str) -> laravel::Result<String> {
+    let app = &laravel::config().app;
+    let Some(key) = &app.key else {
+        return Err(laravel::Error::msg(
+            "the application has no `APP_KEY`: run `key:generate`",
+        ));
+    };
+    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("HMAC takes a key of any length");
+    mac.update(format!("{disk}:{path}").as_bytes());
+    Ok(hex::encode(mac.finalize().into_bytes()))
 }
 
 /// The archives of every monitored destination.

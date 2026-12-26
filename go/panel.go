@@ -460,7 +460,7 @@ func (p *panel) problems() []error {
 	if !names.IsKebab(p.id) {
 		problems = append(problems, fmt.Errorf("halogen: the panel's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as admin", p.id))
 	}
-	if p.access == nil {
+	if p.access.Problem("access") != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no access ability: pass NewPanel the ability that lets its users in", p.id))
 	}
 	if p.renderer == nil && !p.withoutUI {

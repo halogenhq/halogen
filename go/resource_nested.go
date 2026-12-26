@@ -35,6 +35,29 @@ type nesting struct {
 	unnamed error
 }
 
+// managedBy narrows the records of owner's relation manager to those under a parent that the user reaches, as the nested
+// resource's own pages do. The user is on owner's page, so owner is one whatever the parent resource's scope.
+func (n *nesting) managedBy(owner any) (func(ctx context.Context, query rows.Rows) rows.Rows, error) {
+	var own any
+	if reflect.TypeOf(owner) == reflect.PointerTo(n.parent.modelType()) {
+		var err error
+		if own, err = n.owner(owner, n.ownerKey); err != nil {
+			return nil, err
+		}
+	}
+
+	return func(ctx context.Context, query rows.Rows) rows.Rows {
+		parents := n.parent.scope(ctx).Select(n.ownerKey)
+		if own == nil {
+			return query.WhereIn(n.foreignKey, parents)
+		}
+
+		return query.WhereGroup(func(group rows.Rows) rows.Rows {
+			return group.WhereIn(n.foreignKey, parents).OrWhere(n.foreignKey, "=", own)
+		})
+	}, nil
+}
+
 // ParentResource nests the resource under the records of parent, through
 // the belongs-to relationship that relationship points at: its list is at
 // {parent}/{record}/{slug}, as meetups/6/agenda-items, and each of its
@@ -138,6 +161,9 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 		return nil, err
 	}
 	if err := parent.authorize(ctx, schema.RecordAbilityView, record); err != nil {
+		return nil, err
+	}
+	if err := parent.outsideTrash(record); err != nil {
 		return nil, err
 	}
 	title, err := r.nested.title(ctx, record)

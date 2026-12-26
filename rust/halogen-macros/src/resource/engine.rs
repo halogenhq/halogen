@@ -100,6 +100,7 @@ pub(super) fn model_facts(
             || {
                 ::halogen::macro_support::ModelFacts::of(ResourceModel::query)
                     #deleted_at
+                    .tenant_ownership(tenant_ownership())
                     .columns(::std::vec![#(#columns),*])
                     .relations(::std::vec![#(#relations),*])
                     .relation_columns(::std::vec![#(#relation_columns),*])

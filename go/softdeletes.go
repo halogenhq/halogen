@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 	"time"
@@ -85,6 +86,14 @@ func (r *resource) hasSoftDeletes() bool { return r.trash.field != nil }
 
 func (r *resource) isTrashed(record any) bool {
 	return r.hasSoftDeletes() && !reflect.ValueOf(record).Elem().FieldByIndex(r.trash.index).IsNil()
+}
+
+// outsideTrash refuses what lives under record, a nested resource and its record pages, while record is in the trash.
+func (r *resource) outsideTrash(record any) error {
+	if r.isTrashed(record) {
+		return web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	return nil
 }
 
 func (r *resource) untrashed(q rows.Rows) rows.Rows {
@@ -242,7 +251,7 @@ func (r *resource) restore(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
-	return dispatchWrite(loggedAs(ctx, string(bind.BuiltinRestore), ""), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx)})
+	return dispatchWrite(loggedAs(r.logged(ctx), string(bind.BuiltinRestore), ""), RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx)})
 }
 
 func (r *resource) forceDelete(ctx context.Context, record any) error {
@@ -260,10 +269,10 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err = inUse(ctx, r.model.Delete(ctx, record)); err != nil {
 		return err
 	}
-	if err = files.deleteAfterCommit(ctx, deleted); err != nil {
+	if err = files.deleteAfterCommit(r.logged(ctx), deleted); err != nil {
 		return err
 	}
-	return dispatchWrite(loggedAs(ctx, string(bind.BuiltinForceDelete), ""), deleted)
+	return dispatchWrite(loggedAs(r.logged(ctx), string(bind.BuiltinForceDelete), ""), deleted)
 }
 
 func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {

@@ -3,6 +3,7 @@ use std::fmt;
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
+use super::children::Untrashed;
 use super::model::ModelFacts;
 use super::record_files::{FileHolders, RecordFiles};
 use super::viewer::ErasedUser;
@@ -10,7 +11,7 @@ use super::writes::EditForm;
 use crate::activity_log::runs::Written;
 use crate::events::Origin;
 use crate::form::{ChildPolicy, FormSpec, Operation};
-use crate::macro_support::{FormInput, written_by};
+use crate::macro_support::{FormInput, untrashed_condition, written_by};
 use crate::resource::writes::database_transactions;
 use crate::resource::{BoxFuture, ErasedRecord, Resource, Write};
 use crate::{PanelUser, RecordAbility};
@@ -71,6 +72,9 @@ pub trait Writer: Send + Sync {
     /// The policy of the related records of the has-many repeater, or the layout, at `path`.
     fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>>;
 
+    /// What keeps the records of a model out of the trash of its resource in the panel.
+    fn untrashed(&self) -> Untrashed;
+
     /// The files that go with `record`, a record of `model`'s, as the panel's forms hold them, and as `form` does, the
     /// form of a relation manager.
     fn record_files<'a>(
@@ -97,6 +101,9 @@ pub trait ChildAccess: Send + Sync {
 
     /// Fails with the policy's denial unless it lets the user `ability` `record`.
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, ()>;
+
+    /// Puts `record` in the trash of its model's resource, or gives it back when that keeps none.
+    fn trash(&self, record: ErasedRecord<'static>) -> BoxFuture<'_, Option<ErasedRecord<'static>>>;
 }
 
 /// The writer of `user`, with `related`, the resources of the relationships' related models by field.
@@ -179,6 +186,10 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
         Ok(Box::new(ChildPolicy::new(self.related, path, self.user)?))
     }
 
+    fn untrashed(&self) -> Untrashed {
+        untrashed_condition::<U>
+    }
+
     fn record_files<'a>(
         &'a self,
         form: Option<EditForm<'a>>,
@@ -217,5 +228,9 @@ impl<U: PanelUser> ChildAccess for ChildPolicy<'_, U> {
 
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, ()> {
         Box::pin(ChildPolicy::authorize(self, record, ability))
+    }
+
+    fn trash(&self, record: ErasedRecord<'static>) -> BoxFuture<'_, Option<ErasedRecord<'static>>> {
+        Box::pin(ChildPolicy::trash(self, record))
     }
 }

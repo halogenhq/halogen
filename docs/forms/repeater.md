@@ -345,7 +345,7 @@ A repeater may also edit the records of a has-many relationship, such as the ite
 When someone saves the form, Halogen updates these records and creates one for each item that they added or copied. This happens in the same transaction as the order, so a failure undoes everything.
 
 :::warning
-A record that is missing from the list is deleted. If your team should only see part of the records, use a [relation manager](../resources/managing-relationships.md) instead.
+A record that is missing from the list is deleted. If its resource keeps a [trash](../resources/deleting-records.md), the record moves there, and the list leaves out the records that are already in it. If your team should only see part of the records, use a [relation manager](../resources/managing-relationships.md) instead.
 :::
 
 If you call :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`], missing records stay in the database.

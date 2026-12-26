@@ -494,7 +494,8 @@ func (f *field[Self]) resolve(probe *bind.Probe, own ...validation.Rule) (resolv
 	if err != nil {
 		return resolved{}, err
 	}
-	problems := slices.Clone(f.problems)
+	problems := append(slices.Clone(f.problems),
+		f.visibleFor.Problem("the "+column.Column+" field's VisibleFor"), f.editableFor.Problem("the "+column.Column+" field's EditableFor"))
 	label := f.label
 	f.attributeLabel = nil
 	if label == "" {

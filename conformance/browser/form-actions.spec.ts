@@ -43,5 +43,5 @@ test("an admin regenerates a staff member's API token in the form", async ({ con
     await landed;
     await page.goto(edit);
     await page.getByRole('tab', { name: 'Security' }).click();
-    await expect(page.getByLabel('API token', { exact: true }), 'the save writes the token').toHaveValue(regenerated);
+    await expect(page.getByLabel('API token', { exact: true }), 'the form shows a token once').toHaveValue('');
 });

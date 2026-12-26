@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In Rust and Go, the fields of a related record in a form are left out while that record is in the trash, and saving the form creates no other in its place.'
+time: 2026-12-26T21:43:00.000000+07:00

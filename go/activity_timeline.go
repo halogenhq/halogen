@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
-	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -69,7 +68,7 @@ func (t timelinePage) ScrollMetadata() pagination.ScrollMetadata { return t.scro
 // The twenty most recent entries load once the View page asks for them, with a cursor of their own.
 func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any) *inertia.Prop {
 	p, res := pg.panel, pg.resource
-	subject := ActivityRecord{Panel: p.rowsPath(), Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
+	subject := ActivityRecord{Panel: p.rowsPath(), Resource: res.logName(), Key: key}
 	page := r.PageNamed("activity", 20)
 
 	return inertia.Optional(func(ctx context.Context) (*inertia.Prop, error) {
@@ -96,6 +95,9 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 		shown := timelinePage{scroll: entries.ScrollMetadata()}
 		var named []shownChange
 		for _, stored := range entries.Items() {
+			if p.isUncertain(stored) {
+				continue
+			}
 			entry, err := p.activityEntry(ctx, stored, projection, opens)
 			if err != nil {
 				return nil, err

@@ -143,11 +143,25 @@ If the model already has a policy without a `view` method, the command prints on
 ### Reviewing the policy
 
 :::rust
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `view` if you passed `--view`. Add the optional ones you want, such as `replicate`.
+If the model has no policy, the command writes one and asks who may manage the records:
+
+- **Nobody** is the default. The policy refuses everything, and nobody sees the resource until you decide [who may do what](../users/policies.md). In a script, where nobody can answer, the command writes this one.
+- **Everyone who may open the panel** lets your team start at once. Before you deploy, narrow it.
+
+The generated tests need a user who may manage the records. If the policy refuses everyone, they have an `#[ignore]` line. Remove it once you have written the policy.
+
+The policy only has the abilities that every resource needs, plus `view` if you passed `--view`. Add the optional ones you want, such as `replicate`.
 :::
 
 :::go
-If the model has no policy, the command writes one in the `policies` package that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
+If the model has no policy, the command writes one in the `policies` package and asks who may manage the records:
+
+- **Nobody** is the default. The policy refuses everything, and nobody sees the resource until you decide [who may do what](../users/policies.md). In a script, where nobody can answer, the command writes this one.
+- **Everyone who may open the panel** lets your team start at once. Before you deploy, narrow it.
+
+If the package has some of the functions already, the command asks about the others and adds them to the model's file. The generated tests need a user who may manage the records. If the functions refuse everyone, they start with `t.Skip`. Remove it once you have written the policy.
+
+The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
 :::
 
 :::php

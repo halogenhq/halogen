@@ -3,6 +3,8 @@ package backup
 import (
 	"cmp"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
+	"go.laravel.com/config"
 	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
@@ -22,8 +25,7 @@ import (
 
 // Archive is an archive on a disk, as it was read.
 type Archive struct {
-	// ID is the disk and the path in hexadecimal, since a path has slashes and
-	// a route's key has none.
+	// ID is a hash of the disk and the path under the application's key.
 	ID string `json:"id"`
 	// Name is the file's name.
 	Name string `json:"name"`
@@ -69,12 +71,12 @@ func (a *Archive) delete(ctx context.Context) error {
 	return disk.Delete(ctx, a.stored.Path)
 }
 
-func archivesOf(statuses []spatie.Status) []Archive {
+func archivesOf(ctx context.Context, statuses []spatie.Status) []Archive {
 	var archives []Archive
 	for _, status := range statuses {
 		for i, stored := range status.Backups {
 			archives = append(archives, Archive{
-				ID:   hex.EncodeToString([]byte(status.Disk + ":" + stored.Path)),
+				ID:   idOf(ctx, status.Disk, stored.Path),
 				Name: path.Base(stored.Path), Backup: status.Name, Disk: status.Disk,
 				Size: stored.Size, MadeAt: stored.Date, IsNewest: i == 0, stored: stored,
 			})
@@ -82,6 +84,13 @@ func archivesOf(statuses []spatie.Status) []Archive {
 	}
 
 	return archives
+}
+
+func idOf(ctx context.Context, disk, path string) string {
+	mac := hmac.New(sha256.New, []byte(config.From(ctx).App.Key))
+	mac.Write([]byte(disk + ":" + path))
+
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // Archives lists, finds and deletes the archives of every monitored
@@ -102,7 +111,7 @@ func (Archives[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *U)
 		return page, err
 	}
 	search := strings.ToLower(query.Search)
-	found := slices.DeleteFunc(archivesOf(statuses), func(a Archive) bool {
+	found := slices.DeleteFunc(archivesOf(ctx, statuses), func(a Archive) bool {
 		return !strings.Contains(strings.ToLower(a.Name+"\n"+a.Backup+"\n"+a.Disk), search)
 	})
 	slices.SortFunc(found, func(a, b Archive) int {
@@ -147,7 +156,7 @@ func (Archives[U]) Find(ctx context.Context, key string, _ *U) (*Archive, error)
 		return nil, err
 	}
 
-	return withID(archivesOf(statuses), key), nil
+	return withID(archivesOf(ctx, statuses), key), nil
 }
 
 // Exists reports whether an archive's ID is key. Whoever may list the
@@ -158,7 +167,7 @@ func (Archives[U]) Exists(ctx context.Context, key string) (bool, error) {
 		return false, err
 	}
 
-	return withID(archivesOf(statuses), key) != nil, nil
+	return withID(archivesOf(ctx, statuses), key) != nil, nil
 }
 
 func withID(archives []Archive, id string) *Archive {
@@ -178,7 +187,7 @@ func (Archives[U]) Delete(ctx context.Context, key string, _ *U) error {
 	if err != nil {
 		return err
 	}
-	archive := withID(archivesOf(statuses), key)
+	archive := withID(archivesOf(ctx, statuses), key)
 	if archive == nil {
 		return &web.Error{Status: http.StatusNotFound}
 	}

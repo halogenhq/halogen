@@ -73,8 +73,8 @@ const forges: Record<string, Forge> = {
         // It polls the cache for a restart, and ends where the seed has just dropped the cache's table.
         reverb: { CACHE_STORE: 'array' },
         ssr: 'INERTIA_SSR_ENABLED',
-        missing: [/roles\.spec/],
-        missingPages: ['/roles', '/roles/create', '/roles/{record}/edit', '/operations/workflow-runs'],
+        missing: [],
+        missingPages: ['/operations/workflow-runs'],
     },
 };
 

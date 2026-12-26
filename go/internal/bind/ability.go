@@ -17,6 +17,8 @@ type Ability struct {
 	// Checks are the policy's functions that decide it, which the panel
 	// lists, its grants answer and halogen:mcp names.
 	Checks []*users.Named
+	// asked is the function that a setter was given.
+	asked *users.Named
 }
 
 // AbilityOf returns the ability that a policy's function without a record
@@ -24,14 +26,26 @@ type Ability struct {
 func AbilityOf[U any, A ~func() auth.Ability[U]](ability A) *Ability {
 	check := users.NamedOf(ability)
 
-	return &Ability{Allows: check.Allows, Checks: []*users.Named{check}}
+	return &Ability{Allows: check.Allows, Checks: []*users.Named{check}, asked: check}
 }
 
 // RestrictionOf returns the ability whose allowing restricts the user, such
 // as a read-only table's, which its policy's function decides alone, with no
 // check that the panel lists or its grants answer.
 func RestrictionOf[U any, A ~func() auth.Ability[U]](ability A) *Ability {
-	return &Ability{Allows: users.RestrictionOf(ability).Allows}
+	check := users.RestrictionOf(ability)
+
+	return &Ability{Allows: check.Allows, asked: check}
+}
+
+// Problem refuses an ability that what, such as a field's VisibleFor, was
+// given as a nil function, and returns nil for any other and for none.
+func (a *Ability) Problem(what string) error {
+	if a == nil {
+		return nil
+	}
+
+	return a.asked.Problem(what)
 }
 
 // AllOf returns the ability that a user has who has every one of abilities,

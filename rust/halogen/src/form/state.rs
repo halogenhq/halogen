@@ -287,6 +287,7 @@ impl<'a> Reach<'a> {
     pub(crate) fn patch(&self, state: FormState<()>) -> FormStatePatch {
         let mut patch = state.patch;
         patch.state.retain(|name, _| self.is_settable(name));
+        self.access.unseen().leave_out_of(&mut patch.state);
         patch.fields.retain(|name, _| self.is_shown(name));
         let options = patch.fields.values().filter_map(|field| field.options.as_ref());
         patch.icon_nodes = icon_nodes::of_icons(options.flatten().filter_map(|option| option.icon));
@@ -697,6 +698,37 @@ mod tests {
                 "fields": { "speakers.1.bio": { "hidden": true } },
             }),
             "the patch is keyed by the item's path"
+        );
+    }
+
+    async fn announce(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        let ada = Speaker {
+            name: "Ada".to_owned(),
+            role: Some("host".to_owned()),
+            bio: Some("Unpublished".to_owned()),
+        };
+        state.set(Speakers, vec![ada]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_hook_answers_no_field_of_an_item_that_the_user_may_not_see() {
+        let access = FieldAccess::hiding_item_fields(&["speakers"], &["bio"]);
+        let of_item = update(&agenda(), &access, "speakers.1.name", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_item).unwrap(),
+            json!({ "state": { "speakers.1.role": "Grace speaks" } })
+        );
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).after_state_updated(announce),
+            Repeater::new(Speakers)
+                .schema(|item| item.components((TextInput::new(Speaker::NAME), TextInput::new(Speaker::BIO)))),
+        ));
+        let of_list = update(&form, &access, "title", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&of_list).unwrap(),
+            json!({ "state": { "speakers": [{ "name": "Ada", "role": "host" }] } }),
+            "a list that the hook sets whole leaves it out too"
         );
     }
 

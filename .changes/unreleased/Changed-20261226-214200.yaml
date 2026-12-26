@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In Rust, a repeater of related records leaves out those in the trash, and moves a record that you remove there if its resource has `soft_deletes`.'
+time: 2026-12-26T21:42:00.000000+07:00

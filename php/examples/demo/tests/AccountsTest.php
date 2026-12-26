@@ -247,7 +247,7 @@ it('puts a new API token in an admin\'s form, and writes it with the save', func
     $leaving->forceFill(['api_token' => $old = Str::random(40)])->save();
     $url = "/admin/forge/staff/{$leaving->id}";
     $edit = get("{$url}/edit")->assertOk();
-    expect($edit->inertiaProps('record.api_token'))->toBe($old)->and($edit->inertiaProps('formActions'))->toHaveKey('regenerate-api-token');
+    expect($edit->getContent())->not->toContain($old)->and($edit->inertiaProps('formActions'))->toHaveKey('regenerate-api-token');
 
     $token = postJson('/admin/forge/staff/form-actions/regenerate-api-token', ['action' => 'update', 'key' => $leaving->id, 'state' => ['api_token' => $old]])->assertOk()->json('state.api_token');
     assert(is_string($token));

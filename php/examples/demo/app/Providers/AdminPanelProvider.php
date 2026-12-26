@@ -17,6 +17,7 @@ use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
 use App\Admin\Pages\StaffLogin;
+use App\Admin\PersonaRoles;
 use App\Admin\PostResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
@@ -46,6 +47,7 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Operations\Operations;
 use Halogen\Panel;
 use Halogen\PanelProvider;
+use Halogen\Permissions\Permissions;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\RedirectResource;
 use Halogen\Redirects\Redirects;
@@ -202,6 +204,7 @@ final class AdminPanelProvider extends PanelProvider
                 Health::make()->navigationGroup(Desk::Administration->name),
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
                 Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
+                Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
                 TagsPlugin::make()->sharedTypes('topic'),
