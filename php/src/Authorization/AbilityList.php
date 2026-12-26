@@ -7,6 +7,7 @@ namespace Halogen\Authorization;
 use Halogen\Action\BoundAction;
 use Halogen\Action\PageAction;
 use Halogen\Action\UrlAction;
+use Halogen\Assistant\OfferedWidget;
 use Halogen\Dashboard;
 use Halogen\Entries\Entry;
 use Halogen\Entries\Infolist;
@@ -104,6 +105,10 @@ final class AbilityList
             }
         }
         $this->ofWidgets(WidgetProps::placed($this->panel->widgets), []);
+        $assistant = $this->panel->assistant;
+        $this->add($assistant?->ability, []);
+        $this->add($this->panel->keepsScreens ? $assistant?->shareAbility : null, []);
+        $this->ofWidgets(array_map(fn (OfferedWidget $offered): Placement => $offered->placed, $assistant->widgets ?? []), []);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
