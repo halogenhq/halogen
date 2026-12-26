@@ -8,6 +8,7 @@ export { runDates, type DatesOptions } from './dates';
 export { runElements, type ElementsOptions } from './elements';
 export { runEntries, type EntriesOptions } from './entries';
 export { runFields, type FieldsOptions } from './fields';
+export { runFilters, type FiltersOptions } from './filters';
 export { runForms, type FormsOptions } from './forms';
 export { runItems, type ItemsOptions } from './items';
 export { runLayouts, type LayoutsOptions } from './layouts';

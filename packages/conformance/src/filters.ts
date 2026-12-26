@@ -1,0 +1,262 @@
+import type { FilterValue, Resource } from '@halogenhq/core';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SceneProps } from './case.gen';
+import {
+    announced,
+    click,
+    find,
+    focus,
+    get,
+    inVietnamese,
+    recordVisits,
+    said,
+    sayVietnamese,
+    server,
+    stage,
+    type,
+} from './harness';
+import { posts, records } from './posts';
+import type { Mount } from './scene';
+
+const stages = {
+    component: 'SelectFilter',
+    name: 'stage',
+    label: 'Stage',
+    options: { draft: 'Draft', published: 'Published' },
+};
+const segment = {
+    component: 'QueryBuilder',
+    name: 'segment',
+    label: 'Segment',
+    maxRules: 2,
+    maxDepth: 2,
+    constraints: [
+        { name: 'email', label: 'Email', kind: 'text', operators: ['contains', 'equals'] },
+        {
+            name: 'status',
+            label: 'Status',
+            kind: 'select',
+            operators: ['is'],
+            options: [{ value: 'pending', label: 'Pending' }],
+        },
+        { name: 'confirmed_at', label: 'Confirmed', kind: 'date', operators: ['is_filled'] },
+    ],
+};
+
+export type FiltersOptions = {
+    // Renders each case's scene.
+    mount: Mount;
+};
+
+// Registers a Vitest test for how the user fills each kind of filter, beside a list that applies them as they change.
+// `runTable` covers where a list shows its filters. The suite reads the visits that the panel asks Inertia's router
+// for, and fails as `runCorpus` does, on a console error or an axe violation.
+export function runFilters({ mount }: FiltersOptions): void {
+    describe('a filter', { timeout: 20_000 }, () => {
+        const scene = stage(mount);
+        const visits = recordVisits();
+        const { requests, answers } = server();
+        afterEach(() => localStorage.clear());
+
+        const show = async (filters: object[], values: Record<string, FilterValue> = {}, page?: object, shown = {}) => {
+            const table = { ...posts.table, filters, filtersLayout: 'beforeContent', ...shown };
+            await scene.show({
+                resourcePage: 'index',
+                resource: { ...posts, table } as unknown as Resource,
+                records,
+                headerActions: [],
+                props: { query: { filters: values }, page } as SceneProps,
+            });
+        };
+        // What the list's last visit filters by.
+        const applied = () =>
+            [...(visits.at(-1)?.query ?? [])]
+                .filter(([name]) => name.startsWith('filter'))
+                .map((pair) => pair.join('='));
+        const push = async (name: string) => click(await get('button', name));
+
+        describe('of a range of dates', () => {
+            const received = { component: 'DateFilter', name: 'received', label: 'Received' };
+
+            it('labels each end, whose button opens the calendar on it', async () => {
+                await show([received]);
+                for (const label of ['From', 'To']) {
+                    expect((await get('textbox', label)).getAttribute('placeholder')).toBe('MM/DD/YYYY');
+                }
+                await scene.audit();
+                await push('Choose a date for To');
+                await get('grid');
+            });
+        });
+
+        describe('of a choice', () => {
+            it("searches its options, and says how many it finds in the panel's language", async () => {
+                await show([{ ...stages, searchable: true }], {}, inVietnamese);
+                await click(await screen.findByRole('button', { name: /^Stage/ }, { timeout: 5000 }));
+                const search = await waitFor(() => screen.getAllByRole('combobox').at(-1)!);
+                await type(search, 'pub');
+                const one = sayVietnamese('controls.results', { count: 1 });
+                await waitFor(() => expect(announced()).toContain(one), { timeout: 3000 });
+                await type(search, 'zz');
+                const none = sayVietnamese('forms.fields.select.empty');
+                await waitFor(() => expect(announced()).toContain(none), { timeout: 3000 });
+            });
+
+            it('shows its choice at once, before the server names it', async () => {
+                await show([{ ...stages, searchable: true }]);
+                await push('Stage All');
+                await click(await get('option', 'Published'));
+                await get('button', 'Stage Published');
+                expect(applied()).toEqual(['filter[stage]=published']);
+            });
+        });
+
+        describe('of a form', () => {
+            it('holds what the server decoded, and searches the options of a select under the filter', async () => {
+                answers(() => [{ value: '8', label: 'Lan' }]);
+                const reviewer = {
+                    component: 'Select',
+                    name: 'reviewer_id',
+                    label: 'Reviewer',
+                    relationship: { titleAttribute: 'name' },
+                    searchable: true,
+                };
+                const review = {
+                    component: 'QueryFilter',
+                    name: 'review',
+                    label: 'Review',
+                    form: { components: [reviewer] },
+                };
+                const forms = { review: { values: { reviewer_id: 7 }, optionLabels: { reviewer_id: 'Minh' } } };
+                await show([review], { review: { reviewer_id: '7' } }, { filterForms: forms });
+                const select = await get<HTMLInputElement>('combobox', 'Reviewer');
+                await waitFor(() => expect(select.value).toBe('Minh'));
+                expect(visits).toEqual([]);
+                await click(select);
+                await click(await get('option', 'Lan'));
+                expect(requests.map(({ url }) => url)).toEqual([
+                    '/admin/posts/filters/review/fields/reviewer_id/options',
+                ]);
+                await waitFor(() => expect(applied()).toEqual(['filter[review][reviewer_id]=8']));
+            });
+        });
+
+        describe('of rules', () => {
+            const rule = (name: string) => get('group', name);
+            const fieldOf = (shown: HTMLElement) => within(shown).getAllByRole('combobox')[0];
+            const remove = (shown: HTMLElement) => click(within(shown).getByRole('button', { name: 'Remove rule' }));
+
+            it('sends a rule once it says enough to filter', async () => {
+                await show([segment]);
+                await find({ text: 'No rules yet' });
+                await push('Add rule');
+                const email = within(await rule('Email'));
+                expect(said(email.getByRole('combobox', { name: 'Condition' }))).toBe('contains');
+                expect(visits).toEqual([]);
+                await scene.audit();
+                await type(email.getByRole('textbox', { name: 'Value' }), '@forge.dev');
+                await waitFor(() =>
+                    expect(applied()).toEqual([
+                        'filter[segment][0][constraint]=email',
+                        'filter[segment][0][operator]=contains',
+                        'filter[segment][0][value]=@forge.dev',
+                    ]),
+                );
+                await remove(await rule('Email'));
+                await waitFor(() => expect(applied()).toEqual([]));
+            });
+
+            it('reads its rules back, and holds no more than its maximum', async () => {
+                const pending = { constraint: 'status', operator: 'is', value: ['pending'] };
+                const rules = {
+                    '0': { constraint: 'confirmed_at', operator: 'is_filled.inverse' },
+                    '1': { or: { '0': { '0': pending } } },
+                };
+                await show([segment], { segment: rules as unknown as FilterValue });
+                expect(
+                    within(await rule('Confirmed'))
+                        .getAllByRole('combobox')
+                        .map(said),
+                ).toContain('is blank');
+                expect(
+                    within(await rule('Status'))
+                        .getAllByRole('combobox')
+                        .map(said),
+                ).toContain('Pending');
+                for (const button of screen.getAllByRole('button', { name: 'Add rule' })) {
+                    expect(button.hasAttribute('disabled')).toBe(true);
+                }
+                expect(screen.queryByRole('button', { name: 'Add “or” groups' })).toBeNull();
+            });
+
+            it('offers its “or” groups once, each of which starts with a rule', async () => {
+                await show([segment]);
+                await push('Add “or” groups');
+                expect(screen.queryByRole('button', { name: 'Add “or” groups' })).toBeNull();
+                expect(screen.getAllByRole('group', { name: 'Email' })).toHaveLength(1);
+                await push('Add another group');
+                expect(screen.getAllByRole('group', { name: 'Email' })).toHaveLength(2);
+                await push('Remove “or” groups');
+                await get('button', 'Add “or” groups');
+            });
+
+            it('gives the focus to a rule as it comes, and to the next one or Add rule as one goes', async () => {
+                await show([segment]);
+                const add = await get('button', 'Add rule');
+                await click(add);
+                await click(add);
+                const [first, second] = screen.getAllByRole('group', { name: 'Email' });
+                await waitFor(() => expect(document.activeElement).toBe(fieldOf(second)));
+                await remove(first);
+                await waitFor(() => expect(document.activeElement).toBe(fieldOf(second)));
+                await remove(second);
+                await waitFor(() => expect(document.activeElement).toBe(add));
+            });
+
+            it('keeps a rule and its focus in place as a rule before it goes', async () => {
+                const rules = {
+                    '0': { constraint: 'email', operator: 'contains', value: 'forge' },
+                    '1': { constraint: 'confirmed_at', operator: 'is_filled' },
+                };
+                await show([segment], { segment: rules as unknown as FilterValue });
+                const confirmed = fieldOf(await rule('Confirmed'));
+                await focus(confirmed);
+                await remove(await rule('Email'));
+                expect(fieldOf(await rule('Confirmed'))).toBe(confirmed);
+                expect(document.activeElement).toBe(confirmed);
+            });
+        });
+
+        describe('in the toolbar', () => {
+            const mine = { component: 'QueryFilter', name: 'mine', label: 'My posts', toggle: true };
+            const promoted = [stages, mine].map((filter) => ({ ...filter, promoted: true }));
+            const dropdown = { filtersLayout: 'dropdown' };
+
+            it('applies a choice at once beside the others, and gives the focus back as it is cleared', async () => {
+                await show(promoted, { cover: '1' }, undefined, dropdown);
+                await click(await get('combobox', 'Stage'));
+                await click(await get('option', 'Draft'));
+                expect(applied()).toEqual(expect.arrayContaining(['filter[cover]=1', 'filter[stage]=draft']));
+                await scene.clear();
+                await show(promoted, { stage: 'draft', mine: '1' }, undefined, dropdown);
+                expect((await get('button', 'My posts')).getAttribute('aria-pressed')).toBe('true');
+                // The toolbar's, before the chip that the styles hide where the toolbar has the room.
+                await click((await find({ role: 'button', name: 'Remove Stage: Draft' }))[0]);
+                expect(applied()).toEqual(['filter[mine]=1']);
+                const select = screen.getAllByRole('combobox', { name: /^Stage/ })[0];
+                await waitFor(() => expect(document.activeElement).toBe(select));
+            });
+
+            it('opens the search of a filter that searches in one click', async () => {
+                await show([{ ...promoted[0], searchable: true }], {}, undefined, dropdown);
+                const button = await get('button', 'Stage');
+                await click(button);
+                await get('combobox', 'Search Stage');
+                await click(await get('option', 'Published'));
+                expect(applied()).toEqual(['filter[stage]=published']);
+                await waitFor(() => expect(document.activeElement).toBe(button));
+            });
+        });
+    });
+}

@@ -643,6 +643,27 @@ export function runTable({ mount }: TableOptions): void {
                 ];
                 await show({ tabs }, queried({ tab: 'drafts' }));
                 expect((await get('tab', 'Drafts')).getAttribute('aria-selected')).toBe('true');
+                expect((await get('tabpanel', 'Drafts')).contains(await table())).toBe(true);
+                await click(await get('tab', 'All'));
+                expect(query()).toMatchObject({ tab: 'all' });
+            });
+
+            it('count the records of a tab beside its label, up to the limit that the list counts to', async () => {
+                const tabs = [
+                    { name: 'all', label: 'All' },
+                    { name: 'drafts', label: 'Drafts', badgeCount: true },
+                ];
+                for (const [drafts, name] of [
+                    [4, 'Drafts 4'],
+                    [10_001, 'Drafts 10000+'],
+                ] as const) {
+                    await show({ tabs, countLimit: 10_000 }, { tabCounts: { drafts } } as SceneProps);
+                    await waitFor(async () =>
+                        expect(said(await get('tab', /^Drafts/))?.replace(/^Drafts ?/, 'Drafts ')).toBe(name),
+                    );
+                    await scene.audit();
+                    await scene.clear();
+                }
             });
 
             it('stop polling while the viewer pauses it, which the browser keeps', async () => {
@@ -800,6 +821,116 @@ export function runTable({ mount }: TableOptions): void {
             it('waits for the list to show every record', async () => {
                 await show(reorderable, queried({ search: 'rust' }));
                 expect((await start()).getAttribute('aria-disabled')).toBe('true');
+            });
+        });
+
+        describe('on a board', () => {
+            const board = [
+                { value: 'published', label: 'Published', total: 1 },
+                { value: 'draft', label: 'Draft', total: 2 },
+            ];
+            const onBoard = (page: object = {}) => {
+                const author = column('author', 'Author', { card: 'meta' });
+                const publish = { type: 'action', name: 'publish', label: 'Publish' };
+                const shown = { board: { column: 'status' }, columns: [title, author], recordActions: [publish] };
+                const rows = records.map((record) => ({ ...record, author: 'Ada Obi' }));
+                const props = { ...queried({ layout: 'board' }), boardColumns: board, page };
+                return show(shown, { rows, ...props } as SceneProps & { rows: ResourceRecord[] });
+            };
+            const menu = async () => {
+                await push('Open actions for Rust in production');
+                await get('menuitem', 'Publish');
+            };
+
+            it('names a card by its record, describes it by its facts, and counts the cards of its column', async () => {
+                await onBoard();
+                const [card] = await screen.findAllByRole(
+                    'row',
+                    { name: 'Rust in production', description: 'Author Ada Obi' },
+                    { timeout: 5000 },
+                );
+                const published = await get('grid', 'Published');
+                expect([published.contains(card), published.getAttribute('aria-rowcount')]).toEqual([true, '1']);
+                expect((await get('grid', 'Draft')).getAttribute('aria-rowcount')).toBe('2');
+                await scene.audit();
+            });
+
+            it('moves a card from its menu to another column, and says where it went when it leaves the list', async () => {
+                await onBoard();
+                await menu();
+                await click(await get('menuitem', 'Move to'));
+                const present = await get('menuitemradio', 'Published');
+                expect(present.getAttribute('aria-checked')).toBe('true');
+                await click(await get('menuitemradio', 'Draft'));
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [move] = visits;
+                expect([move.method, move.path]).toEqual(['patch', '/admin/posts/1/columns/status']);
+                expect(move.data).toMatchObject({ value: 'draft' });
+                const flash = { toasts: [{ status: 'success', title: 'Post saved', body: 'Rust in production' }] };
+                move.options.onBeforeUpdate?.({
+                    props: { records: { data: [] }, boardColumns: board.map((lane) => ({ ...lane, total: 0 })) },
+                    flash,
+                } as never);
+                expect(flash.toasts[0].body).toBe('Rust in production moved to Draft, hidden by the current filters');
+            });
+
+            it('offers no move to a user who may not change the record', async () => {
+                await onBoard({ can: { '1': ['view'], '2': ['view'], '3': ['view'] } });
+                await menu();
+                expect(screen.queryByRole('menuitem', { name: 'Move to' })).toBeNull();
+            });
+        });
+
+        describe('its summaries', () => {
+            const summarizers = [{ kind: 'sum', label: 'Total fees' }, { kind: 'average' }];
+            const fee = column('fee', 'Fee', { numeric: { currency: 'USD' }, summarizers });
+            const all = { fee: { sum: '3750.50', average: '1875.25' } };
+            const summed = (props: object, shown: object = { columns: [title, fee] }) =>
+                show(shown, { ...props } as SceneProps);
+            const rowOf = async (name: string) => (await get('rowheader', name)).closest('tr')!;
+
+            it('head the page and all the records, each value under what it says', async () => {
+                await summed({ pageSummaries: { fee: { sum: 1250.5, average: 1250.5 } }, allSummaries: all });
+                expect(said(await rowOf('This page'))).toContain('$1,250.50');
+                const every = within(await rowOf('All posts'));
+                for (const text of ['Total fees', '$3,750.50', 'Average', '$1,875.25']) every.getByText(text);
+                await scene.audit();
+            });
+
+            it('leave out the page of a list that has one, and say when there is none to sum', async () => {
+                await summed({ allSummaries: { fee: { sum: null, average: null } } });
+                expect(within(await rowOf('All posts')).getAllByText('None')).toHaveLength(2);
+                expect(screen.queryByRole('rowheader', { name: 'This page' })).toBeNull();
+            });
+
+            it('sum up the cards of a phone, each value named by its label or its column', async () => {
+                onPhone();
+                await summed({ allSummaries: all });
+                const every = within(await get('region', 'All posts'));
+                expect(every.getAllByRole('term').map(said)).toEqual(['Total fees', 'Fee (Average)']);
+                every.getByText('$3,750.50');
+            });
+
+            it('count the icons of a column, each named by its value', async () => {
+                const live = {
+                    component: 'IconColumn',
+                    boolean: true,
+                    labels: [
+                        { value: true, label: 'Live' },
+                        { value: false, label: 'Not live' },
+                    ],
+                    summarizers: [{ kind: 'count', icons: true }],
+                };
+                const icons = [
+                    { value: true, count: 2 },
+                    { value: false, count: 1 },
+                ];
+                const columns = [title, column('live', 'Published', live)];
+                await summed({ allSummaries: { live: { count: 3, icons } } }, { columns });
+                const every = within(await rowOf('All posts'));
+                await every.findByRole('img', { name: 'Live' });
+                every.getByRole('img', { name: 'Not live' });
+                every.getByText('2');
             });
         });
 
