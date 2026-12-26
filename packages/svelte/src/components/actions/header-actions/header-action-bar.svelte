@@ -30,8 +30,7 @@
         label?: string;
         // The page's own primary control, such as a list's New button, in place of an action's.
         primary?: Snippet;
-        // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the
-        // row.
+        // The page's own controls, such as its Discussion button, which sit before the menu and never leave the row.
         controls?: Snippet;
         // A modal that the action opens returns the focus to `trigger`.
         onRun: (action: Action, trigger: HTMLElement | null) => void;
@@ -68,7 +67,7 @@
     });
     const items = $derived(slots.rest.map((item) => ({ key: 'group' in item ? groupKey(item) : item.name, item })));
     const hasMenuEnd = $derived(slots.folded.length > 0 || slots.destructive.length > 0);
-    const hasPrimary = $derived(!!controls || !!ownPrimary || !!slots.primary);
+    const hasPrimary = $derived(!!ownPrimary || !!slots.primary);
 
     const fromMenu = (action: Action) => onRun(action, toolbar?.more() ?? null);
 </script>
@@ -92,20 +91,14 @@
     />
 {/snippet}
 
-{#snippet main()}
+{#snippet primary()}
     {#if ownPrimary}
         {@render ownPrimary()}
     {:else if slots.primary}
-        {@render trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false })}
-    {/if}
-{/snippet}
-
-{#snippet primary()}
-    {#if controls}
-        <!-- The toolbar's own gap, so that the page's controls sit as its actions do. -->
-        <div class="flex items-center gap-2">{@render controls()}{@render main()}</div>
-    {:else}
-        {@render main()}
+        {@render trigger(
+            slots.primary,
+            choice === 'outlined' ? { outlined: true } : { color: slots.primary.color ?? 'primary', outlined: false },
+        )}
     {/if}
 {/snippet}
 
@@ -118,7 +111,7 @@
     {#each slots.destructive as action (action.name)}{@render menuEntry(action)}{/each}
 {/snippet}
 
-{#if items.length > 0 || hasPrimary || hasMenuEnd}
+{#if items.length > 0 || hasPrimary || controls || hasMenuEnd}
     <Toolbar
         bind:this={toolbar}
         {items}
@@ -126,6 +119,7 @@
         size={isPage ? 'lg' : 'default'}
         isFolded={isFolded.current}
         class={className}
+        {controls}
         primary={hasPrimary ? primary : undefined}
         menuEnd={hasMenuEnd ? menuEnd : undefined}
     >

@@ -41,6 +41,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.record.record
     }
 
+    fn morph_name(&self) -> Option<&'static str> {
+        self.parts.record.morph
+    }
+
     fn record_route_key_name(&self) -> &'static str {
         self.parts.record.route_key
     }

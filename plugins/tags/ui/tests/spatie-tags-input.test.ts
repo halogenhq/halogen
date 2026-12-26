@@ -23,6 +23,14 @@ function field(value: Tag[]) {
 }
 
 describe('the tags field', () => {
+    it('leaves a disabled field its tags alone', () => {
+        const { input } = field([{ id: 1, name: 'Rust' }]);
+        expect(input).toHaveProperty('placeholder', 'New tag');
+        Object.assign(document.querySelector('spatie-tags-input')!, { disabled: true });
+        expect(input).toHaveProperty('placeholder', '');
+        expect(screen.getByText('Rust')).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
+    });
     it('suggests the tags that the search finds and the typed name as a new tag, and adds the one chosen by its ID', async () => {
         const { input, changes } = field([{ id: 2, name: 'WebAssembly' }]);
         fireEvent.input(input, { target: { value: 'rust' } });

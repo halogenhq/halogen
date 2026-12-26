@@ -365,7 +365,7 @@ it('gives a manager a page of its own', function () {
         ->and(data_get($props, 'breadcrumbs.*.title'))->toBe(['Issues', 'Spring', 'Articles'])
         ->and(array_column(array_filter((array) $props['subNavigation'], fn (mixed $item): bool => (bool) data_get($item, 'isActive')), 'url'))->toBe([$url])
         ->and(data_get($props, 'relationManager:articles.records.data.*.title'))->toBe(['Rust one'])
-        ->and(data_get($props, 'relationManager:articles.records.data.0.$cells.author__name.url'))->toBe("http://localhost/newsroom/forge/staff/{$editor->id}");
+        ->and(data_get($props, 'relationManager:articles.records.data.0.$cells.author__name.url'))->toBe("http://localhost/newsroom/forge/staff/{$editor->id}/edit");
 
     get("/newsroom/forge/issues/{$theirs->id}/articles")->assertNotFound();
     relate("issues/{$issue->id}/relations/articles/{$other->id}/actions/move", ['number' => $issue->id])->assertNotFound();

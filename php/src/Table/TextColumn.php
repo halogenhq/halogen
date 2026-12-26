@@ -162,7 +162,7 @@ final class TextColumn extends Column
         return $this;
     }
 
-    /** Links each cell to its related record's page in the panel, where the user may open it. */
+    /** Links each cell to the page of its related record that the row of that record's own list opens for the user, if any. */
     public function urlToRelated(): self
     {
         $this->linksToRelated = true;

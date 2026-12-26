@@ -216,14 +216,14 @@ describe("A page header's actions (U8)", () => {
         it('puts several actions in the menu, with none of them docked', async () => {
             await render(() => h(PageDockProvider, null, () => [header([archive, edit], 'none')]));
             expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
-            expect(controls()).toEqual(['More', 'Discussion']);
+            expect(controls()).toEqual(['Discussion', 'More']);
             expect(await menuItems()).toEqual(['Archive', 'Edit']);
         });
 
         it("puts them all in the menu of the form's bar, whose Save is the main one", async () => {
             await render(() =>
                 h(PageDockProvider, null, () => [
-                    header([publish, archive, remove], 'none'),
+                    header([publish, archive, remove], 'outlined'),
                     h(FormActionsBar, { sticky: true }, () => [h('button', { type: 'button' }, 'Save')]),
                 ]),
             );
@@ -251,27 +251,36 @@ describe("A page header's actions (U8)", () => {
         });
     });
 
-    it("sits the page's own controls in the actions' row, before the primary action", async () => {
-        await render(() =>
+    it('gives the controls, the menu and the main action one place on every page of a record', async () => {
+        const order = () =>
+            [...screen.getByRole('group', { name: 'Page actions' }).querySelectorAll('button, a')]
+                .filter((control) => !control.closest('[inert="true"]'))
+                .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim());
+        const page = (choice: PrimaryChoice) =>
             h(
-                HeaderActions,
+                PageHeader,
+                { title: 'Hello' },
                 {
-                    resource,
-                    record: { id: 1, title: 'Hello' },
-                    actions: [archive, edit],
-                    states: { edit: { url: '/admin/posts/1/edit' }, archive: {} },
-                    choice: 'edit',
+                    actions: () =>
+                        h(
+                            HeaderActions,
+                            {
+                                resource,
+                                record: { id: 1, title: 'Hello' },
+                                actions: [publish, archive, remove],
+                                states: { publish: {}, archive: {}, delete: {} },
+                                choice,
+                            },
+                            { controls: () => h('button', { type: 'button' }, 'Discussion') },
+                        ),
                 },
-                { controls: () => h('button', { type: 'button' }, 'Discussion') },
-            ),
-        );
-        const row = screen.getByRole('group', { name: 'Page actions' });
-        const discussion = within(row).getByRole('button', { name: 'Discussion' });
-        const editLink = within(row).getByRole('link', { name: 'Edit' });
-        expect(discussion.compareDocumentPosition(editLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(discussion.parentElement?.contains(editLink)).toBe(true);
-        expect(discussion.parentElement?.className).toContain('gap-2');
-        expect(row.lastElementChild?.contains(discussion)).toBe(true);
+            );
+        const { rerender } = await render(() => page('edit'));
+        expect(order()).toEqual(['Archive', 'Discussion', 'More', 'Publish']);
+        expect(screen.getByRole('button', { name: 'Publish' }).dataset.halogenColor).toBe('primary');
+        await rerender(() => page('outlined'));
+        expect(order()).toEqual(['Archive', 'Discussion', 'More', 'Publish']);
+        expect(screen.getByRole('button', { name: 'Publish' }).dataset.halogenColor).toBeUndefined();
     });
 
     it("ends a list's header with its New button, after the resource's own actions", async () => {

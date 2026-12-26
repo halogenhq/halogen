@@ -282,6 +282,7 @@ These functions tell you more about the request:
 
 :::rust
 - `halogen::user_name` returns the name of a user, as the panel shows it.
+- `halogen::record_links` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - `halogen::i18n::locale` returns the language of the page.
 - `halogen::tenancy::id` returns a text that names the open [tenant](../users/tenancy.md), such as `Store:3`.
 - `halogen::tenancy::key_as::<i64>()` returns its key alone, for a query. You don't need to know the model of the tenant. If you do, `tenancy::key::<Store>()` returns the key in the type of the model.
@@ -289,6 +290,7 @@ These functions tell you more about the request:
 
 :::go
 - `halogen.UserNameOf` returns the name of a user, as the panel shows it.
+- `halogen.RecordLinks` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - `i18n.Locale` returns the language of the page.
 - `tenancy.ID` returns a text that names the open [tenant](../users/tenancy.md), such as `Store:3`.
 - `tenancy.Key[int64](ctx)` returns its key alone, for a query. You don't need to know the model of the tenant.
@@ -297,6 +299,7 @@ These functions tell you more about the request:
 :::php
 - `CurrentPanel::id()` returns the ID of the open panel, and `CurrentPanel::is('admin')` compares it.
 - `app()->getLocale()` returns the language of the page.
+- The `of` method of `RecordLinks` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - The `get` method of `CurrentTenant` returns the open [tenant](../users/tenancy.md), or `null` if there is none. Name `CurrentTenant` as a parameter to receive it.
 :::
 

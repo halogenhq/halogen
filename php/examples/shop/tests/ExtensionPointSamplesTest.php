@@ -83,7 +83,7 @@ it('finds the item of an order under it', function () {
 
     expect(firstFound($this, [GlobalSearch\CustomerResource::class, GlobalSearch\OrderResource::class, GlobalSearch\OrderItemResource::class], (string) $item->product?->name, 'order-items'))->toMatchArray([
         'title' => $item->product?->name,
-        'url' => url("/admin/orders/{$item->order?->number}/order-items/{$item->id}"),
+        'url' => url("/admin/orders/{$item->order?->number}/order-items/{$item->id}/edit"),
         'details' => [['label' => 'Order', 'value' => "#{$item->order?->number}"]],
     ]);
 });

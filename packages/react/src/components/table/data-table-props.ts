@@ -31,6 +31,9 @@ export type EmbeddedTable = {
     isCard?: boolean;
     // On the card of the answer that holds it, whose lines its rows are.
     isOnCard?: boolean;
+    // Whether the page's own actions take a row of their own above a narrow list's toolbar, as the words of a New button
+    // or of a link do. Without it they fold into the toolbar.
+    actionsAbove?: boolean;
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
@@ -43,7 +46,7 @@ export type EmbeddedTable = {
     url: string;
     runner: ActionRunner;
     // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
-    // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
+    // room it gets, between the search and Filters.
     actions?: ReactNode;
     source?: TableSource;
     choosing?: ChoosingTable;

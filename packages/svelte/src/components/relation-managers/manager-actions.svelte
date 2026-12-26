@@ -47,7 +47,9 @@
 {/snippet}
 
 <HeaderActionBar
-    class={headed ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'}
+    class={headed && create
+        ? 'max-sm:basis-full sm:flex-1 sm:justify-end'
+        : 'min-w-9 flex-1 justify-end pointer-coarse:min-w-11'}
     items={rest}
     {states}
     {running}
