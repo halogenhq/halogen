@@ -184,7 +184,7 @@ const columnSearches = computed(() => shownColumns.filter((column) => column.sea
 const controls = computed(
     () =>
         resource.table.searchable ||
-        !!live.value ||
+        (!!live.value && !live.value.auto && !!panel.value.broadcasting) ||
         (!!polling.value && !!resource.table.pollingToggle) ||
         !!on.reorder ||
         on.hasViewsMenu ||
@@ -226,14 +226,16 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
 </script>
 
 <template>
-    <div v-if="$slots.actions" class="@xl/list:hidden"><slot name="actions" /></div>
+    <div v-if="embedded?.actionsAbove && $slots.actions" class="@xl/list:hidden"><slot name="actions" /></div>
     <div
         ref="toolbar"
         :class="
             cn(
                 'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
                 // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-                !hasControls && !filters && ($slots.actions ? 'hidden @xl/list:grid' : 'hidden'),
+                !hasControls &&
+                    !filters &&
+                    (!$slots.actions ? 'hidden' : embedded?.actionsAbove && 'hidden @xl/list:grid'),
                 until() && HIDDEN_FROM[until()!],
             )
         "
@@ -276,8 +278,20 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                     @deselected="emit('deselected')"
                 />
             </PartSuspense>
-            <!-- Grows from what it shows, so that its toolbar measures the row's room rather than its own width. -->
-            <div v-if="$slots.actions" class="hidden min-w-0 flex-auto @xl/list:block"><slot name="actions" /></div>
+            <!-- On a wide row it grows from what it shows, so that its toolbar measures the row's room rather than its own width. On a narrow one it gives up its room before the search does. -->
+            <div
+                v-if="$slots.actions"
+                :class="
+                    cn(
+                        'min-w-0 @xl/list:block @xl/list:flex-auto',
+                        embedded?.actionsAbove
+                            ? 'hidden'
+                            : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                    )
+                "
+            >
+                <slot name="actions" />
+            </div>
         </div>
         <div
             v-if="hasChips"

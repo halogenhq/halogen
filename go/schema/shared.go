@@ -193,6 +193,9 @@ type NavigationItem struct {
 	Children []NavigationItem `json:"children,omitzero"`
 	// Icon is the icon before the link's text.
 	Icon Icon `json:"icon,omitzero"`
+	// IsCluster is whether the link is a cluster's, which opens the first of its members that the user
+	// may open.
+	IsCluster *bool `json:"isCluster,omitzero"`
 	// Label is the link's text.
 	Label string `json:"label"`
 	// Live refreshes the badge as records change.

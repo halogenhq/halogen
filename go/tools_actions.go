@@ -172,7 +172,7 @@ func (b *toolbox) runsOnOne(slug, name string) bool {
 	}
 
 	return slices.ContainsFunc(b.panel.resources, func(res *resource) bool {
-		opened := res.resolved.exposures[bind.InterfaceAI]
+		opened := res.exposure(b.panel, bind.InterfaceAI)
 		return res.labels.Slug == slug && (named(opened.Actions) || !named(opened.BulkActions))
 	})
 }

@@ -91,7 +91,7 @@ impl UserProvider for Staff {
     }
 }
 
-/// Every user reads and creates meetups, and Cam changes none.
+/// Every user reads and creates meetups, but Cam changes none and reads no secret one.
 pub struct MeetupPolicy;
 
 impl MeetupPolicy {
@@ -99,8 +99,8 @@ impl MeetupPolicy {
         true
     }
 
-    pub fn view(_user: &User, _meetup: &Meetup) -> bool {
-        true
+    pub fn view(user: &User, meetup: &Meetup) -> bool {
+        user.id != cam().id || !meetup.title.starts_with("Secret")
     }
 
     pub fn create(_user: &User) -> bool {
@@ -133,7 +133,7 @@ pub fn scans() -> MediaCollection<Meetup> {
     MediaCollection::new(Collection::new("scans").use_disk("private"))
 }
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User)]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, record_title_attribute = Meetup::title)]
 impl halogen::ResourceHooks for MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((

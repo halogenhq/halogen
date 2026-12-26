@@ -33,7 +33,7 @@
     record={page.props.record}
     actions={page.props.headerActions}
     states={page.props.actionStates}
-    choice={place === 'view' ? 'edit' : 'none'}
+    choice={place === 'view' ? 'edit' : 'outlined'}
     controls={discussion ? controls : undefined}
 />
 <RecordNavigation resource={page.props.resource} page={place} />

@@ -25,6 +25,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -131,6 +132,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 __('Venue') => $meetup->venue->name ?? __('Online'),
                 __('Date') => $meetup->starts_at->setTimezone(Timezone::current())->translatedFormat('j M Y, H:i'),
             ]);
+    }
+
+    public function ai(Columns $meetup): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $meetup): Form

@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\Conversions\Jobs\PerformConversionsJob;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final class MediaPageTest extends TestCase
 {
@@ -45,6 +46,19 @@ final class MediaPageTest extends TestCase
             $this->media()->callAction($action, $photo, $input)->assertForbidden();
         }
         $this->assertSame(['Boat'], $this->names($meetup));
+    }
+
+    public function test_the_page_names_and_links_the_owner_for_whom_the_policy_lets(): void
+    {
+        [$open, $secret] = [Meetup::query()->create(['title' => 'Harbour night']), Meetup::query()->create(['title' => 'Secret night'])];
+        [$boat, $crew] = [$this->photo($open, 'Boat'), $this->photo($secret, 'Crew')];
+        $row = fn (Media $photo): array => (array) collect((array) $this->get('/admin/media-library')->assertOk()->inertiaProps('records.data'))->firstWhere('id', $photo->id);
+
+        $this->assertSame(['Secret night', ['description' => 'meetup', 'url' => url("/admin/meetups/{$secret->id}/edit")]], [$row($crew)['owner'], $row($crew)['$cells']['owner']]);
+        $this->flushSession();
+        $this->actingAs(Member::named('Chi'));
+        $this->assertSame(['Harbour night', ['description' => 'meetup', 'url' => url("/admin/meetups/{$open->id}")]], [$row($boat)['owner'], $row($boat)['$cells']['owner']]);
+        $this->assertSame([Meetup::class, ['description' => (string) $secret->id]], [$row($crew)['owner'], $row($crew)['$cells']['owner']]);
     }
 
     public function test_the_filters_offer_what_the_media_have(): void

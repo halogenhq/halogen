@@ -198,7 +198,7 @@ These options matter in a panel with [several stores](../users/tenancy.md):
 
 ## Opening the resource to AI and scripts
 
-By default, an [AI app](../ai-and-api/resource-access.md) may read the records that its user may see, and the [HTTP API](../ai-and-api/http-api.md) is closed. In this example, an AI app may also ship orders, and a script may read them. Neither receives the notes:
+By default, a resource is closed to the assistant, to [AI apps](../ai-and-api/resource-access.md) and to the [HTTP API](../ai-and-api/http-api.md). In this example, AI may read orders and ship them, and a script may read them. Neither receives the notes:
 
 ::include[../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -210,7 +210,7 @@ Add the action to the resource's row actions as well, since a client can only ru
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| [AI apps](../ai-and-api/resource-access.md) | `ai()` | `AI` | `ai` | Choose what AI apps may read, write and run. |
+| [AI](../ai-and-api/resource-access.md) | `ai()` | `AI` | `ai` | Choose what the assistant and AI apps may read, write and run. |
 | [HTTP API](../ai-and-api/http-api.md#opening-a-resource) | `api()` | `API` | `api` | Choose what scripts may read, write and run. |
 
 To send or accept a type of your own, call :rust[`representation` or `input`]:go[`Representation` or `Input`]:php[`representation` or `input`] on the access that :rust[`api()`]:go[`API`]:php[`api`] returns. See [choosing the fields yourself](../ai-and-api/http-api.md#choosing-the-fields-yourself).

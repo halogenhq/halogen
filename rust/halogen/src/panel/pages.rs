@@ -100,7 +100,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [`ResourceAdditions`](crate::resource::ResourceAdditions) it is handed for the resource's
     /// [`ResourceIdentity`](crate::ResourceIdentity): header, record and bulk actions typed by the
     /// panel's user, columns and filters, as a plugin adds its "Pin" to every list, and as Filament's
-    /// `Table::configureUsing` pushes them:
+    /// `Table::configureUsing` pushes them. The host opens resources to AI with it too
+    /// ([`ResourceAdditions::open_to_ai`](crate::resource::ResourceAdditions::open_to_ai)):
     ///
     /// ```ignore
     /// panel.resources_with(|resource, additions| match resource.slug() {
@@ -124,7 +125,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         + Sync
         + 'static,
     ) -> Self {
-        self.resources_with.push(Arc::new(add));
+        let plugin = self.checks.plugin_id();
+        self.resources_with.push(crate::resource::ResourcesWith {
+            plugin,
+            add: Arc::new(add),
+        });
         self
     }
 

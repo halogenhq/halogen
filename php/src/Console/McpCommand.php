@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use Halogen\DevMcp\DevServer;
+use Halogen\DevMcp\FreshProcess;
 use Illuminate\Console\Command;
 
 final class McpCommand extends Command
@@ -15,6 +16,8 @@ final class McpCommand extends Command
 
     public function handle(): int
     {
+        $this->laravel->singleton(FreshProcess::class);
+
         return $this->call('mcp:start', ['handle' => DevServer::HANDLE]);
     }
 }

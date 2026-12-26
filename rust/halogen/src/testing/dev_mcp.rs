@@ -13,8 +13,8 @@ use super::http_case::{Accepted, first_of, matches};
 use crate::activity_log::key_text;
 use crate::dev_mcp::DevServer;
 
-/// The application's development server, `halogen:mcp`, as a test calls it, without its transport. With the
-/// `contract-checks` feature, each answer is checked against what its tool says of it and against Halogen's contract.
+/// The application's development server, `halogen:mcp`, as a test calls it, without its transport. Each
+/// answer is checked against what its tool says of it and against Halogen's contract.
 ///
 /// ```ignore
 /// let server = DevMcp::new(&app).await;
@@ -90,7 +90,6 @@ impl DevMcp {
             .call(name, &arguments)
             .await
             .unwrap_or_else(|| panic!("the development server has no tool `{name}`"));
-        #[cfg(feature = "contract-checks")]
         if let Ok(answer) = &result {
             check_answer(name, answer);
         }
@@ -154,7 +153,6 @@ fn read(case: Value) -> Case {
     serde_json::from_value(case.clone()).unwrap_or_else(|error| panic!("{case} isn't a case: {error}"))
 }
 
-#[cfg(feature = "contract-checks")]
 #[track_caller]
 fn check_answer(name: &str, answer: &Value) {
     use super::contract::{Wire, assert_contract};

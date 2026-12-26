@@ -1,4 +1,5 @@
 use halogen::Icon;
+use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::form::{FileUpload, Form, PanelLayout, TextInput};
 use halogen::table::{ImageColumn, SortDirection, Sum, Table, TextColumn};
@@ -80,5 +81,9 @@ impl halogen::StoreHooks for MediaResource {
     /// places by name, since an editor may have renamed or deleted it.
     fn api() -> ApiAccess<Self> {
         ApiAccess::read()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }

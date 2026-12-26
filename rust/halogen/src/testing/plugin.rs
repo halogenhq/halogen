@@ -46,10 +46,9 @@ where
 /// built for this Halogen's [`schema::VERSION`], as its `SCHEMA` and each of its asset modules say, the
 /// panel boots with it on the renderer `R` and with its default config section, with every component
 /// that it renders listed by one of its asset modules, and the schema of each resource and render hook
-/// reads back as the schema types that the renderer is generated from. With the `contract-checks`
-/// feature, the props that the panel gives each component of the plugin's modules, set once, must
-/// be what its `resources/js/halogen/<name>.schema.json` in the plugin's crate describes (see
-/// [`Plugin::MANIFEST_DIR`]).
+/// reads back as the schema types that the renderer is generated from. The props that
+/// the panel gives each component of the plugin's modules, set once, must be what its
+/// `resources/js/halogen/<name>.schema.json` in the plugin's crate describes (see [`Plugin::MANIFEST_DIR`]).
 ///
 /// The panel is the one a test builds, of any ID, with the tenants, the resources and the pages that the
 /// plugin needs, or the application's own, and it adds the plugin itself:
@@ -106,7 +105,6 @@ where
         let owner = format!("the render hook of `{}`", hook.item.component);
         reads_back::<schema::RenderHookComponent>(P::ID, &owner, &hook.item);
     }
-    #[cfg(feature = "contract-checks")]
     super::plugin_props::assert_plugin_props(P::ID, P::MANIFEST_DIR, &panel);
 }
 

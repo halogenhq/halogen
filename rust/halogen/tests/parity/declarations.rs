@@ -3720,6 +3720,13 @@ fn record_navigation() -> Vec<Built> {
     })]
 }
 
+fn open_to_ai() -> Vec<Built> {
+    vec![Built::resource(schema::Resource {
+        open_to_ai: true,
+        ..http_log_entries()
+    })]
+}
+
 /// A declaration: the name of the corpus file whose cases it builds, without `.json`, and what Rust's builders give
 /// for each of them.
 pub type Declaration = (&'static str, fn() -> Vec<Built>);
@@ -3834,6 +3841,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("soft-deletes", soft_deletes),
         ("resource-names", resource_names),
         ("record-navigation", record_navigation),
+        ("open-to-ai", open_to_ai),
         ("optimistic-actions", optimistic_actions),
         ("reordering", reordering),
         ("board", board),

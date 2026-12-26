@@ -6,6 +6,7 @@ namespace App\Write;
 
 use App\Admin\MeetupResource as StaffMeetupResource;
 use App\Models\Meetup;
+use Halogen\Ai\AiAccess;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -41,6 +42,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function recordTitle(Columns $meetup): Column
     {
         return $meetup->title;
+    }
+
+    public function ai(Columns $meetup): AiAccess
+    {
+        return AiAccess::read();
     }
 
     public function form(Columns $meetup): Form

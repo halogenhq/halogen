@@ -86,6 +86,7 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	steps.Shared = p.openedContext(steps.Shared)
 	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, position: stored.Position, history: history, steps: steps}
 	if waiting > 0 {
 		x.question = messages[waiting-1].ID

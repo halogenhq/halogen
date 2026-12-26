@@ -86,6 +86,8 @@ final readonly class ProgramRecords
      */
     public function list(Exposed $at, array $asked, string $list): array
     {
+        $this->gate->authorize($at, ProgramOperation::ViewAny);
+        ListQuery::refuseUnknown($asked);
         $listed = $this->listed($at, $asked, $list);
 
         return [

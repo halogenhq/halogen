@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A relationship column's cell links to its related record's page when the persona may open it: the posts' authors link an editor to their staff pages, from the posts list and from a colleague's Reviews, and a moderator, whom the staff's policy refuses both the View and the edit page, gets the same names with no link.",
+    "description": "A relationship column's cell links to the page that the related record's row in its own list opens for the persona: the posts' authors link an editor, from the posts list and from a colleague's Reviews, to the edit pages of the staff whom the staff list lets them update, and to the View page of an admin, whom they may only view. A moderator, whom the staff's policy refuses both pages, gets the same names with no link.",
     "persona": "editor",
     "steps": [
         {
@@ -19,19 +19,19 @@
                                 {
                                     "id": 1,
                                     "user__name": "An Pham",
-                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3" }, "$etc": true },
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3/edit" }, "$etc": true },
                                     "$etc": true
                                 },
                                 {
                                     "id": 2,
                                     "user__name": "Bao Le",
-                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/4" }, "$etc": true },
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/4/edit" }, "$etc": true },
                                     "$etc": true
                                 },
                                 {
                                     "id": 3,
                                     "user__name": "Minh Nguyen",
-                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/2" }, "$etc": true },
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/2/edit" }, "$etc": true },
                                     "$etc": true
                                 },
                                 {
@@ -65,7 +65,7 @@
                                     {
                                         "id": 1,
                                         "user__name": "An Pham",
-                                        "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3" }, "$etc": true },
+                                        "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3/edit" }, "$etc": true },
                                         "$etc": true
                                     },
                                     {
@@ -80,6 +80,20 @@
                         },
                         "$etc": true
                     },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "can": { "1": ["view"], "2": ["view", "update"], "3": ["view", "update"], "4": ["view", "update"], "$etc": true },
                     "$etc": true
                 }
             }

@@ -8282,6 +8282,10 @@
                     "description": "The label of the resource's link in the sidebar, such as \"Blog Posts\".",
                     "type": "string"
                 },
+                "openToAi": {
+                    "description": "Whether the assistant may read the resource's records, so that its pages offer themselves to a\nmessage.",
+                    "type": "boolean"
+                },
                 "pluralModelLabel": {
                     "description": "What the records are called, such as \"blog posts\".",
                     "type": "string"

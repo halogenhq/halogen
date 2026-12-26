@@ -39,7 +39,7 @@ defineOptions({
                         actions: headerActions,
                         states: actionStates,
                         deepLinks: true,
-                        choice: 'none',
+                        choice: 'outlined',
                     }),
                 },
                 props.heading,

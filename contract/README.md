@@ -336,4 +336,4 @@ One suite for each language reads the same corpus and presence cases, with no ne
 
 Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases that each backend's logic answers. [Halogen's conformance data](../conformance/README.md) lists them.
 
-The [HTTP cases](../conformance/http) run against each language's Forge. The test kits check the full pages, partial reloads, flash data, errors and JSON answers that they read: `halogen::testing` with `contract-checks` in Rust, `halogentest` in Go and `Halogen\Testing` in PHP, which reads the package's own copy of the contract.
+The [HTTP cases](../conformance/http) run against each language's Forge. The test kits check the full pages, partial reloads, flash data, errors and JSON answers that they read: `halogen::testing` in Rust, `halogentest` in Go and `Halogen\Testing` in PHP, which reads the package's own copy of the contract.

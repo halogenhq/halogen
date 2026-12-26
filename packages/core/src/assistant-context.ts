@@ -1,7 +1,7 @@
 // `@halogenhq/core/assistant-context`: what a page offers to share with a message, which the pages make as they show,
 // apart from the shell's entry, and the assistant's composer reads.
 import type { FormField } from './components';
-import type { EditSuggestions, RecordKey, SharedContext } from './contract.gen';
+import type { EditSuggestions, RecordKey, Resource, SharedContext } from './contract.gen';
 import type { FormValues } from './form-values';
 import { isSecret } from './remember';
 
@@ -19,6 +19,19 @@ export type ContextOffer = {
     // A form's: shows the assistant's suggested values beside its fields.
     suggest?: (suggestions: EditSuggestions['suggestions']) => void;
 };
+
+// Where the assistant finds the resource of a page, or nothing for one that isn't open to it, whose pages offer nothing.
+// The slug of a nested resource's page is its path, as `meetups/12/agenda-items`, which names its parent's record.
+export function sharedPlace({
+    slug,
+    openToAi,
+}: Pick<Resource, 'slug' | 'openToAi'>): { resource: string; parent?: RecordKey } | undefined {
+    if (!openToAi) return undefined;
+    const segments = slug.split('/');
+    if (segments.length < 3) return { resource: slug };
+    const [parent, resource] = segments.slice(-2) as [string, string];
+    return { resource, parent: decodeURIComponent(parent) };
+}
 
 let offers: readonly ContextOffer[] = [];
 const listeners = new Set<() => void>();

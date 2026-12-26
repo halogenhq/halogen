@@ -85,7 +85,7 @@
             "customer__name": "Ethan Carter",
             "$cells": {
                 "customer__name": {
-                    "url": "/admin/customers/2"
+                    "url": "/admin/customers/2/edit"
                 }
             },
             "number": "10263"
@@ -95,7 +95,7 @@
             "customer__name": "Poppy Turner",
             "$cells": {
                 "customer__name": {
-                    "url": "/admin/customers/3"
+                    "url": "/admin/customers/3/edit"
                 }
             },
             "number": "10264"

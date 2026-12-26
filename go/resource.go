@@ -186,7 +186,9 @@ type resource struct {
 // What a resource's boot resolves of what its host declared, which only the
 // boot and the panel's checks after it write.
 type resolution struct {
-	booted       bool
+	booted bool
+	// The resource that booted, which its copies under a parent's record keep, or the one that a relation manager lists.
+	self         *resource
 	bootErr      error
 	keyColumn    string
 	routeKey     string
@@ -1019,7 +1021,7 @@ func (r *resource) boot() error {
 		return r.resolved.bootErr
 	}
 	declared := *r
-	r.resolved.booted = true
+	r.resolved.booted, r.resolved.self = true, cmp.Or(r.resolved.self, r)
 	problems := r.bootProblems()
 	// The problems may hold nil, of the checks that found none.
 	if errors.Join(problems...) == nil {

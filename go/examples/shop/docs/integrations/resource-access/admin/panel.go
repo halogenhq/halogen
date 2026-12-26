@@ -30,6 +30,45 @@ func withCancelUnpaidOrders(panel *halogen.Panel[models.User]) *halogen.Panel[mo
 
 //#endregion integrations/resource-access/panel-action
 
+//#region integrations/resource-access/open-panel
+
+func openToAI(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
+	return panel.ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+		return additions.OpenToAI()
+	})
+}
+
+//#endregion integrations/resource-access/open-panel
+
+//#region integrations/resource-access/open-plugin
+
+func openSuppliers(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
+	return panel.ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+		if resource.Labels().Slug == "suppliers" {
+			return additions.OpenToAI()
+		}
+		return additions
+	})
+}
+
+//#endregion integrations/resource-access/open-plugin
+
+// OpenPanel opens every resource but the customers, and OpenSuppliersPanel
+// none of the application's own, for the test that boots them.
+func OpenPanel() *halogen.Panel[models.User] { return openToAI(resourcesPanel()) }
+
+// OpenSuppliersPanel is OpenPanel's counterpart.
+func OpenSuppliersPanel() *halogen.Panel[models.User] { return openSuppliers(resourcesPanel()) }
+
+func resourcesPanel() *halogen.Panel[models.User] {
+	return halogen.NewPanel("admin", policies.ViewPanel).
+		Renderer(react.New()).
+		AccessTokens(admin.AccessTokens).
+		MCP(mcp.New()).
+		DatabaseNotifications(admin.Notifications).
+		Resources(orders.Orders(), customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
+}
+
 // Panel serves the page's resources, for the test that boots them.
 func Panel() *halogen.Panel[models.User] {
 	return withCancelUnpaidOrders(halogen.NewPanel("admin", policies.ViewPanel).

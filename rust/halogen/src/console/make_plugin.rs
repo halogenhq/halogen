@@ -1052,7 +1052,7 @@ mod tests {
         // The renderer of its tests is in its manifest between two releases of Halogen, and `cargo add`'s otherwise.
         let unreleased = Unreleased::of(&project.0, "support");
         assert!(
-            manifest.contains(&format!("features = [\"contract-checks\"] }}{}\n", unreleased.renderer)),
+            manifest.contains(&format!("[dev-dependencies]{}\n", unreleased.renderer)),
             "{manifest}"
         );
         assert!(

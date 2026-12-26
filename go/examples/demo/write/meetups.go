@@ -1,6 +1,7 @@
 package write
 
 import (
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -15,6 +16,7 @@ import (
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
 		WithoutTenantScope().
+		AI(func(*models.Meetup) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Meetup]{
 			Owner:     "MeetupPolicy",
 			ViewAny:   policies.ViewAnyMeetups,

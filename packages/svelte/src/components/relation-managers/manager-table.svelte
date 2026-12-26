@@ -154,6 +154,7 @@
         url,
         runner,
         isCard: true,
+        actionsAbove: header.some((item) => !('group' in item) && builtinName(item) === 'create'),
     });
     const actions = $derived({
         items: header,

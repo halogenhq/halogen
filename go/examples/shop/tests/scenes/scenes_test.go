@@ -674,7 +674,7 @@ var scenes = map[string]func() resource{
 	"tables/column-basics/4":                                    customerTable(columnbasics.YearTable),
 	"tables/column-basics/5":                                    orderTable(columnbasics.PlacedTable),
 	"tables/column-basics/6":                                    customerTable(columnbasics.EmailTable),
-	"tables/column-basics/12":                                   customerTable(columnbasics.AlignedOrdersTable),
+	"tables/column-basics/12":                                   customerTable(columnbasics.AlignedCountryTable),
 	"tables/icon-column/1":                                      func() resource { return iconcolumn.StatusIcons() },
 	"tables/icon-column/3":                                      func() resource { return iconcolumn.Orders() },
 	"tables/icon-column/4":                                      orderTable(iconcolumn.PendingInAmberTable),

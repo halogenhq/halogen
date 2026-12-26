@@ -80,7 +80,7 @@ pub struct AnyPanel<U> {
     pub(crate) renderer: Option<PanelRenderer>,
     pub(crate) has_ui: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
-    pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
+    pub(crate) resources_with: Vec<crate::resource::ResourcesWith<U>>,
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) page_actions: Vec<PageActionRunner<U>>,
