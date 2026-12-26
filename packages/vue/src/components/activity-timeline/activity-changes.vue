@@ -3,14 +3,12 @@ import type { ActivityChange } from '@halogenhq/core';
 </script>
 
 <script setup lang="ts">
-import { isLongChange } from '@halogenhq/core/activity';
-import { ArrowRightIcon, RotateCcwIcon } from '@lucide/vue';
+import { RotateCcwIcon } from '@lucide/vue';
 import type { HTMLAttributes } from 'vue';
 import { Button } from '@/components/patterns/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import ChangedValue from './changed-value.vue';
+import ChangeDetail from './change-detail.vue';
 
 // Each value is formatted as the record's View page formats the field. One that the model keeps secret reads "changed".
 const {
@@ -45,26 +43,7 @@ const t = useTranslator();
                 </Button>
             </dt>
             <dd class="min-w-0">
-                <span v-if="change.masked" class="text-muted-foreground italic">{{ t('activity.changed') }}</span>
-                <Collapsible v-else-if="isLongChange(change)">
-                    <CollapsibleTrigger>
-                        <template #render="{ props, children }">
-                            <Button variant="link" size="sm" class="h-auto p-0" v-bind="props">
-                                <component :is="children" />
-                            </Button>
-                        </template>
-                        {{ t('activity.show_change') }}
-                    </CollapsibleTrigger>
-                    <CollapsibleContent class="mt-1 grid gap-1">
-                        <ChangedValue :change="change" is-old />
-                        <ChangedValue :change="change" />
-                    </CollapsibleContent>
-                </Collapsible>
-                <span v-else class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <ChangedValue :change="change" is-old />
-                    <ArrowRightIcon aria-hidden="true" class="size-3.5 text-muted-foreground rtl:rotate-180" />
-                    <ChangedValue :change="change" />
-                </span>
+                <ChangeDetail :change="change" />
             </dd>
         </div>
     </dl>

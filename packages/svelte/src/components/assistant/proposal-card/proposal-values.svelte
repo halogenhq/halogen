@@ -1,5 +1,6 @@
 <script lang="ts">
-    import type { Proposal } from '@halogenhq/core';
+    import type { ActivityChange, Proposal } from '@halogenhq/core';
+    import { changeOptionLabel, changeParts, type ChangeParts } from '@halogenhq/core/activity';
     import Pairs from '@/components/assistant/pairs.svelte';
     import { useTranslator } from '@/lib/i18n';
 
@@ -12,13 +13,16 @@
         if (value === null || value === undefined || value === '') return t('values.empty');
         return typeof value === 'string' ? value : JSON.stringify(value);
     }
+    function valueOf(change: ActivityChange): string | ChangeParts {
+        if (change.masked) return t('assistant.proposal.masked', { new: text(change.new) });
+        const [old, current] = [change.old, change.new].map((value) => text(changeOptionLabel(change, value) ?? value));
+        return changeParts(change, t) ?? t('assistant.proposal.change', { old, new: current });
+    }
     const pairs = $derived([
         ...(proposal.changes ?? []).map((change) => ({
             name: `change-${change.field}`,
             label: change.label,
-            value: change.masked
-                ? t('assistant.proposal.masked', { new: text(change.new) })
-                : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) }),
+            value: valueOf(change),
         })),
         ...(proposal.input ?? []).map(({ field, label, value }) => ({
             name: `input-${field}`,
