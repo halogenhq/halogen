@@ -19,6 +19,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\LazyCollection;
+use Laravel\Octane\Events\RequestReceived;
+use Laravel\Octane\Events\RequestTerminated;
 use Tests\OctaneWorker;
 
 use function Pest\Laravel\actingAs;
@@ -179,6 +182,37 @@ it('serves two users from one worker, each what is theirs', function () {
         ->and($worker->serve(Request::create('/admin/forge/posts'))->isRedirect())->toBeTrue()
         ->and($seen($page($writer)))->toBe($second);
 });
+
+it('releases the application of each request that a worker served', function (string $path) {
+    $worker = new OctaneWorker(app());
+    $admin = User::query()->where('role', Role::Admin)->firstOrFail();
+    $path = str_replace('{post}', (string) Post::query()->whereRelation('publication', 'slug', 'forge')->latest('id')->firstOrFail()->id, $path);
+    $serve = fn (): int => $worker->serve(Request::create($path), function () use ($admin): void {
+        Auth::setUser($admin);
+        Session::put(SecondFactorSession::passed('web', $admin));
+    })->getStatusCode();
+    expect($serve())->toBe(200)->and($serve())->toBe(200);
+
+    $applications = [];
+    Event::listen(function (RequestReceived $event) use (&$applications): void {
+        $applications[] = WeakReference::create($event->sandbox);
+    });
+    // Laravel's URL generator and the one of its routes hold each other, with the request and its application.
+    Event::listen(function (RequestTerminated $event): void {
+        $event->sandbox->make(UrlGenerator::class)->setRequest($event->request);
+    });
+    gc_collect_cycles();
+    gc_disable();
+    try {
+        array_map(fn () => $serve(), range(1, 4));
+        // Octane's managers hold the last one until the next request.
+        array_pop($applications);
+        expect(array_map(fn (WeakReference $application): bool => $application->get() === null, $applications))->toBe([true, true, true]);
+    } finally {
+        gc_enable();
+    }
+    // None checks a value, since Laravel's `ClosureValidationRule` and its validator hold each other, with the application.
+})->with(['/admin/forge/posts', '/admin/forge/posts/{post}/edit', '/admin/forge']);
 
 it("renders each user's rows on the server from one worker, and none of a guest's", function () {
     config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
