@@ -631,9 +631,8 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     }
 
     /// What the resource opens to AI, such as the clients of the panel's MCP server, which a
-    /// resource's `fn ai` declares with [`AiAccess`](crate::ai::AiAccess), and which is its reads
-    /// unless it does. Nothing by default, as a relation manager's records are reached through its
-    /// owner's.
+    /// resource's `fn ai` declares with [`AiAccess`](crate::ai::AiAccess). Nothing by default, as a
+    /// relation manager's records are reached through its owner's.
     fn ai_access(&self) -> &Exposure {
         static CLOSED: Exposure = Exposure::none();
         &CLOSED

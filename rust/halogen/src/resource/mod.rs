@@ -33,7 +33,7 @@ pub(crate) mod writes;
 use std::future::Future;
 use std::pin::Pin;
 
-pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
+pub(crate) use self::additions::{AiOpening, ResourcesWith, add as add_to_resources};
 pub use self::additions::{ColumnValues, PanelColumn, PanelFilter, PanelFilters, ResourceAdditions};
 pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
