@@ -2,7 +2,7 @@ use serde_json::{Map, Value};
 
 use super::RecordOptions;
 use crate::form::options::{icon_labels, item_option_labels};
-use crate::form::{FieldAccess, item_search_result_labels, search_result_labels};
+use crate::form::{Field, FieldAccess, item_search_result_labels, search_result_labels};
 use crate::panel::AnyPanel;
 use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
@@ -92,8 +92,23 @@ pub(crate) async fn default_labels<U: PanelUser>(
     resource: &dyn Resource<U>,
     access: &FieldAccess,
 ) -> laravel::Result<Map<String, Value>> {
-    let defaults = Value::Object(access.defaults());
-    option_labels(panel, Some(user), resource, &defaults, Operation::Create).await
+    let start = Value::Object(starting_values(resource.schema().form_fields(), access));
+    option_labels(panel, Some(user), resource, &start, Operation::Create).await
+}
+
+/// What the create page's `fields` start with for the user of `access`.
+pub(crate) fn starting_values<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    access: &FieldAccess,
+) -> Map<String, Value> {
+    fields
+        .into_iter()
+        .filter(|field| !field.is_hidden_on(Operation::Create) && !access.is_hidden(field.name()))
+        .filter_map(|field| {
+            let start = access.default_of(field.name()).or(field.default_value())?;
+            Some((field.name().to_owned(), start.clone()))
+        })
+        .collect()
 }
 
 // `None` when the panel lets the user see none of the records' resource.

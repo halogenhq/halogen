@@ -222,6 +222,10 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 	if declared.Form, err = related.resource.formOn(r, nil, declared.Form); err != nil {
 		return web.Fail(err)
 	}
+	optionLabels, err := related.resource.defaultLabels(r, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
@@ -230,7 +234,7 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
 		IconNodes:    icons.Of(declared.Form),
-		OptionLabels: schema.OptionLabels{},
+		OptionLabels: optionLabels,
 		FileURLs:     schema.FileURLs{},
 		DownloadURLs: schema.FileURLs{},
 	})

@@ -6,7 +6,7 @@ use laravel::str::Str;
 use serde_json::{Map, Value};
 
 use super::resources::respond_with;
-use crate::form::options::{FieldOptions, OptionsQuery, icon_options, operation_of};
+use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, icon_options, operation_of};
 use crate::form::{
     Field, FormSpec, SelectModals, download_urls, field_of_page, file_details, file_urls, located, search_results,
     value_labels,
@@ -14,7 +14,9 @@ use crate::form::{
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, option_labels};
+use crate::resource::{
+    PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, default_labels, option_labels, starting_values,
+};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -153,11 +155,18 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Query(of): Query<OfType>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
-    let form = match create_form(&panel, &user, &slug, &field, &of).await? {
-        Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
+    let (form, option_labels) = match create_form(&panel, &user, &slug, &field, &of).await? {
+        Some(form) => {
+            let (shown, access) = related.schema().create_option_form_for(&user, &form).await?;
+            let start = starting_values(form.fields(), &access);
+            let labels = form_option_labels(Some(&panel), &user, &form, &start, Operation::Create).await?;
+            (shown, labels)
+        }
         None => {
             let access = related.schema().create_form_access(&user, Map::new()).await?;
-            related.schema().form_schema_for(&access)
+            let labels = default_labels(&panel, &user, related, &access).await?;
+            let labels = serde_json::from_value(Value::Object(labels))?;
+            (related.schema().form_schema_for(&access), labels)
         }
     };
     let schema = related.schema().declared();
@@ -169,6 +178,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         resource: schema.slug,
         icon_nodes: icon_nodes::of(&form),
         form,
+        option_labels,
         ..OptionForm::default()
     }))
 }

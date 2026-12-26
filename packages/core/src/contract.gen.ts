@@ -14298,7 +14298,7 @@ export interface OptionForm {
      */
     iconNodes?: IconNodes;
     /**
-     * The labels of the records that the edited record's relationship fields have chosen.
+     * The labels of the choices that the form starts with: the edited record's, or a create's defaults.
      */
     optionLabels: OptionLabels;
     /**
