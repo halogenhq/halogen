@@ -1,6 +1,6 @@
 # Closing check of the phases in review, 2026-12-20
 
-The 19 phases that the [full audit](full-audit-2026-12-20.md) left at `review`, each read against `main` at `1aa638ed1c`: every task row's code in both editions, its tests, its docs pages in `docs/rust` and `docs/go`, and its place in [the coverage map](../../rust/examples/demo/README.md#coverage-map). Nothing was built or run here. P71 and D79 are out of scope.
+The 19 phases that the [full audit](full-audit-2026-12-20.md) left at `review`, each read against `main` at `1aa638ed1c`: every task row's code in both editions, its tests, its docs pages in `docs/rust` and `docs/go`, and its place in [the coverage map](../../examples/forge/coverage-map.md). Nothing was built or run here. P71 and D79 are out of scope.
 
 A phase closes when each task is there in both editions and each acceptance bullet has a test. A behaviour with no test in an edition that should have one is a gap, and so is a difference that no document records. A stale name or path isn't, and its text is fixed in the spec.
 

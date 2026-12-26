@@ -45,7 +45,7 @@ Create.layout = (props: Props & SharedProps): PageLayout => {
                         actions={headerActions}
                         states={actionStates}
                         deepLinks
-                        choice="none"
+                        choice="outlined"
                     />
                 ),
             },

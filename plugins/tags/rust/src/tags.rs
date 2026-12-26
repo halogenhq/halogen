@@ -48,6 +48,7 @@ pub struct SpatieTagsInputLabels {
     pub remove: Label,
     pub create: Label,
     pub empty: Label,
+    pub placeholder: Label,
 }
 
 impl SpatieTagsInputProps {
@@ -58,6 +59,7 @@ impl SpatieTagsInputProps {
                 remove: "Remove :name".into(),
                 create: "Create “:name”".into(),
                 empty: "No tags match.".into(),
+                placeholder: "New tag".into(),
             },
         }
     }

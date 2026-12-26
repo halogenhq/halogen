@@ -1244,12 +1244,13 @@ On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a fu
 
 ### D94: The panel's look stays and its parts are reworked by an audit
 
-D96 replaces the look that this entry kept, how loud a control is, the backdrop and the shape of a View page. The infolist's spans, the widths, the toolbar and the choice of a switch or a checkbox stand.
+D96 replaces the look that this entry kept, how loud a control is, the backdrop and the shape of a View page. The infolist's spans, the widths, the toolbar and the choice of a switch or a checkbox stand. On 2026-12-26 the maintainer gave a View page its form's width.
 
 On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
 
 - **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row.
 - **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 24rem, which fills a column of two. A page that is only that form takes its width too, header included, and stands in the middle. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A View page's width** is its form's, so the title keeps its place between View and Edit, and the activity and the AI access under the facts take it too. An aside, a list that stands alone, related records, widgets or a record's tabs take the page, and there the facts' card fills the row.
 - **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
 - **A locked field** has a hairline and no fill, and a dashed edge means a drop target alone.
 - **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.

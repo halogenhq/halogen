@@ -128,7 +128,7 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                             record={record}
                             actions={headerActions}
                             states={actionStates}
-                            choice="none"
+                            choice="outlined"
                             controls={
                                 discussion && (
                                     <Suspense fallback={<DiscussionPlaceholder />}>

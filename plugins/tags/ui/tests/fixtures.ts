@@ -3,6 +3,7 @@ const labels = {
     remove: 'Remove :name',
     create: 'Create “:name”',
     empty: 'No tags match.',
+    placeholder: 'New tag',
 };
 
 export const topics = [

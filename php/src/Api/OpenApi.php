@@ -216,6 +216,7 @@ final readonly class OpenApi
                 self::parameter('query', 'per_page', 'The page\'s size.', $whole),
                 self::parameter('query', 'tab', 'One of the list\'s tabs, by name.', $text),
                 self::parameter('query', 'lens', 'One of the resource\'s lenses, by name, in place of a tab.', $text),
+                self::parameter('query', 'locale', 'The content locale that translatable columns show, as in `vi`.', $text),
                 self::parameter('query', 'group', 'One of the list\'s groups, prefixed with `-` for the groups from the highest value down.', $text),
                 self::parameter('query', 'summaries', '`true` for the summaries of the columns that the list sums up.', ['type' => 'boolean']),
                 ...(array_any($at->resource->resolveTable()->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable) ? [self::parameter('query', 'locale', 'The language of the translated columns, which the search and the sort read too.', ['type' => 'string', 'enum' => Translations::current()->locales()])] : []),

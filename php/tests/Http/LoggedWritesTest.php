@@ -186,7 +186,7 @@ it('finds and lists a record that belongs to one in the trash, and none under a 
     $url = "/academy/forge/courses/{$open->id}/lessons/own";
     $results = getJson('/academy/forge/global-search?search=Why')->assertOk()->json();
     $page = activity(panel: 'academy/forge');
-    expect(data_get($results, '*.results.*.url'))->toBe(["http://localhost{$url}"])
+    expect(data_get($results, '*.results.*.url'))->toBe(["http://localhost{$url}/edit"])
         ->and(data_get($results, '*.results.*.title'))->toBe(['Why'])
         ->and(array_values((array) $page['recordUrls']))->toBe([$url]);
 });

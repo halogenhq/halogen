@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The Media library''s page names the record that each file belongs to, by its title and with a link, writes sizes as in 9.8 kB, and hides Conversions until you show the column'
+time: 2026-12-26T20:53:00.000000+07:00

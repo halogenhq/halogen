@@ -554,6 +554,8 @@ func (p *panel) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "preloads", func(component string) []string {
 		return append([]string{p.catalogURL(r)}, links(p.assets.bundle.Preloads(component))...)
 	})
+	_, reloads := devServer(r)
+	inertia.ViewData(r, "reloads", reloads)
 	inertia.ViewData(r, "prefetches", func(component string) []string { return links(p.assets.bundle.Prefetches(component)) })
 }
 

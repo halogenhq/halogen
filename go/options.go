@@ -184,22 +184,31 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 	if err != nil {
 		return nil, err
 	}
+	inputs := recordInputs(r.resolved.inputs)
+
+	return formLabels(ctx, inputs, schema.OperationCreate, startingValues(inputs, schema.OperationCreate, access, fill, defaults))
+}
+
+// startingValues are what the form of inputs starts with on operation's page, short of what access hides: the first of
+// computed to hold a field, or else its own default.
+func startingValues(inputs []bind.Input, operation schema.Operation, access bind.Access, computed ...map[string]jsontext.Value) schema.ResourceRecord {
 	start := schema.ResourceRecord{}
-	for _, input := range recordInputs(r.resolved.inputs) {
+	for _, input := range bind.On(inputs, operation) {
 		column := input.Field.Column
-		if access.IsHidden(column) || slices.Contains(input.HiddenOn, schema.OperationCreate) {
+		if access.IsHidden(column) {
 			continue
 		}
-		if value, ok := fill[column]; ok {
-			start[column] = value
-		} else if value, ok := defaults[column]; ok {
-			start[column] = value
-		} else if len(input.Default) > 0 {
+		if len(input.Default) > 0 {
 			start[column] = input.Default
+		}
+		for _, values := range slices.Backward(computed) {
+			if value, ok := values[column]; ok {
+				start[column] = value
+			}
 		}
 	}
 
-	return formLabels(ctx, recordInputs(r.resolved.inputs), schema.OperationCreate, start)
+	return start
 }
 
 // formLabels names the choices that values, those by column of a form of inputs on operation's page, make.

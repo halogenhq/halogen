@@ -12,7 +12,7 @@
                     {
                         "resource": "staff",
                         "label": "Staff",
-                        "results": [{ "title": "Minh Nguyen", "url": "http://localhost/admin/forge/staff/2" }]
+                        "results": [{ "title": "Minh Nguyen", "url": "http://localhost/admin/forge/staff/2/edit" }]
                     }
                 ]
             }

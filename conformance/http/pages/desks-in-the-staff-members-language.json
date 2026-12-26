@@ -27,7 +27,7 @@
                                 "label": "Quản trị",
                                 "items": {
                                     "$contains": [
-                                        { "label": "Trang web", "$etc": true },
+                                        { "label": "Trang web", "isCluster": true, "$etc": true },
                                         { "label": "Phân tích", "$etc": true }
                                     ]
                                 },

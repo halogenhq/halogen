@@ -150,7 +150,11 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                 )
             }
             label={t('table.actions.label')}
-            className={heading ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'}
+            className={
+                heading && create
+                    ? 'max-sm:basis-full sm:flex-1 sm:justify-end'
+                    : 'min-w-9 flex-1 justify-end pointer-coarse:min-w-11'
+            }
         />
     );
 
@@ -178,6 +182,7 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                     url,
                     runner,
                     isCard: true,
+                    actionsAbove: !!create,
                     header: heading && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                             {heading}

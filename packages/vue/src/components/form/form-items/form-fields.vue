@@ -29,10 +29,16 @@ useAutofocus(() => (context.operation === 'view' ? undefined : (autofocus ?? foc
 </script>
 
 <template>
-    <div v-if="row" ref="line" data-halogen-form="" class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+    <div
+        v-if="row"
+        ref="line"
+        data-halogen-form=""
+        :data-operation="context.operation"
+        class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2"
+    >
         <FormItems :components="components" :columns="context.columns" fallback="full" :context="context" wraps />
     </div>
-    <GridLayout v-else ref="grid" :columns="context.columns" data-halogen-form="">
+    <GridLayout v-else ref="grid" :columns="context.columns" data-halogen-form="" :data-operation="context.operation">
         <FormCards v-if="fillsPage" :components="components" :context="context" />
         <FormItems v-else :components="components" :columns="context.columns" fallback="full" :context="context" />
     </GridLayout>

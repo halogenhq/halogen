@@ -33,7 +33,7 @@ test('the top bar opens the palette, which finds a post by its title, and Enter 
         await page.keyboard.press('ArrowDown');
     }
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('React 19 in practice');
 });
 

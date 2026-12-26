@@ -334,6 +334,11 @@ impl Described<'_> {
                 "One of the resource's lenses, by name, in place of a tab.",
                 json!({ "type": "string" }),
             ),
+            (
+                "locale",
+                "The content locale that translatable columns show, as in `vi`.",
+                json!({ "type": "string" }),
+            ),
         ] {
             operation
                 .parameters

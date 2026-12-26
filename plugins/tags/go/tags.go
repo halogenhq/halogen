@@ -81,9 +81,10 @@ func (t *Tags[M]) CreatesTagsFor[U any](ability func() auth.Ability[U]) *Tags[M]
 // the model's field tagged db:"-" that holds them.
 func (t *Tags[M]) Input(field *[]Choice) *form.CustomField {
 	return form.NewRelatedCustomField[M](field, component, t).Props(inputProps{Labels: inputLabels{
-		Remove: i18n.LabelOf("Remove :name"),
-		Create: i18n.LabelOf("Create “:name”"),
-		Empty:  i18n.LabelOf("No tags match."),
+		Remove:      i18n.LabelOf("Remove :name"),
+		Create:      i18n.LabelOf("Create “:name”"),
+		Empty:       i18n.LabelOf("No tags match."),
+		Placeholder: i18n.LabelOf("New tag"),
 	}})
 }
 
@@ -95,9 +96,10 @@ type inputProps struct {
 }
 
 type inputLabels struct {
-	Remove i18n.Label `json:"remove"`
-	Create i18n.Label `json:"create"`
-	Empty  i18n.Label `json:"empty"`
+	Remove      i18n.Label `json:"remove"`
+	Create      i18n.Label `json:"create"`
+	Empty       i18n.Label `json:"empty"`
+	Placeholder i18n.Label `json:"placeholder"`
 }
 
 // Column returns a column of the names of these tags that each record

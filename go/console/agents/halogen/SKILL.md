@@ -19,7 +19,7 @@ Start with the `halogen` server when the client offers it. These tools inspect t
 | What a user gets of a page | `page-schema` with the user's key as `as`, after the policies |
 | Whether the database fits the panels | `doctor`, after the migrations |
 
-Restart the server after changing code to load the compiled declarations. Only `local` and `testing` expose tools. The server holds no records.
+Restart the server after changing code to load the compiled declarations. If you can't, call one tool from the shell, which builds the code first: `npx @modelcontextprotocol/inspector --cli -e LOG_CHANNEL=stderr --method tools/call --tool-name doctor -- go run -tags halogen_dev_mcp . halogen:mcp`, with an argument as `--tool-arg panel=admin`. Only `local` and `testing` expose tools. The server holds no records.
 
 If the server is missing, ask the developer to register `go run -tags halogen_dev_mcp . halogen:mcp` from the application root. Use the site until then.
 

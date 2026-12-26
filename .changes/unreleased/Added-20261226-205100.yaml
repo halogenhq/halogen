@@ -1,0 +1,3 @@
+kind: Added
+body: 'Custom elements can draw several values in one field with two classes of the panel: `halogen-input` on a group around the input, and `halogen-chip` on each value'
+time: 2026-12-26T20:51:00.000000+07:00

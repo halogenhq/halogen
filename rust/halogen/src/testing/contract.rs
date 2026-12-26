@@ -1,7 +1,6 @@
 use serde_json::Value;
 
 #[derive(Debug, Clone)]
-#[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
 pub(crate) enum Wire {
     PageProps(String),
     PartialPageProps(String),
@@ -38,7 +37,6 @@ pub(crate) fn assert_contract(wire: Wire, what: &str, value: &Value) {
     }
 }
 
-#[cfg(feature = "contract-checks")]
 fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
     use std::collections::HashMap;
     use std::sync::{Arc, LazyLock, Mutex};
@@ -141,7 +139,6 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
     }
 }
 
-#[cfg(feature = "contract-checks")]
 fn partial(definition: &str) -> Value {
     use halogen_schema::contract::{BASE, file};
     use serde_json::{Map, json};
@@ -195,12 +192,7 @@ fn partial(definition: &str) -> Value {
     json!({ "type": "object", "properties": properties, "patternProperties": patterns, "additionalProperties": false })
 }
 
-#[cfg(not(feature = "contract-checks"))]
-fn check(_: &Wire, _: &Value) -> Result<(), (String, Vec<String>)> {
-    Ok(())
-}
-
-#[cfg(all(test, feature = "contract-checks"))]
+#[cfg(test)]
 mod tests {
     use serde_json::json;
 

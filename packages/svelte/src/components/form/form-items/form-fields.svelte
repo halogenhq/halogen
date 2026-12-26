@@ -35,11 +35,16 @@
 </script>
 
 {#if row}
-    <div {@attach holdFields} data-halogen-form="" class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+    <div
+        {@attach holdFields}
+        data-halogen-form=""
+        data-operation={context.operation}
+        class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2"
+    >
         <FormItems components={components.current} columns={context.columns} fallback="full" {context} wraps />
     </div>
 {:else}
-    <GridLayout {@attach holdFields} columns={context.columns} data-halogen-form="">
+    <GridLayout {@attach holdFields} columns={context.columns} data-halogen-form="" data-operation={context.operation}>
         {#if fillsPage}
             <FormCards components={components.current} {context} />
         {:else}

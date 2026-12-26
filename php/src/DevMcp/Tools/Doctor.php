@@ -5,15 +5,13 @@ declare(strict_types=1);
 namespace Halogen\DevMcp\Tools;
 
 use Halogen\DevMcp\DevelopedPanels;
-use Halogen\DevMcp\DevTool;
+use Halogen\DevMcp\PanelTool;
 
 /** @internal */
-final class Doctor extends DevTool
+final class Doctor extends PanelTool
 {
-    public function __construct(private readonly DevelopedPanels $panels) {}
-
-    protected function answer(array $arguments): array
+    protected function read(DevelopedPanels $panels, array $arguments): array
     {
-        return $this->panels->checkup();
+        return $panels->checkup();
     }
 }

@@ -34,7 +34,7 @@
                                         "color": "primary"
                                     },
                                     "user__name": {
-                                        "url": "http://localhost/admin/forge/staff/3"
+                                        "url": "http://localhost/admin/forge/staff/3/edit"
                                     },
                                     "$etc": true
                                 },
@@ -80,7 +80,7 @@
                                         "color": "primary"
                                     },
                                     "user__name": {
-                                        "url": "http://localhost/admin/forge/staff/3"
+                                        "url": "http://localhost/admin/forge/staff/3/edit"
                                     },
                                     "$etc": true
                                 },

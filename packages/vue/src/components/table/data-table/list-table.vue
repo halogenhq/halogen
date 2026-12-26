@@ -20,7 +20,10 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
     carriedList,
+    focusList,
+    isBareList,
     isBlankList,
+    takeBackFocus,
     isNarrowed,
     isSelecting,
     listsTableOrder,
@@ -33,7 +36,7 @@ import {
     withoutTools,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
-import { computed, inject, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
+import { computed, inject, nextTick, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RowMenuItems } from '@/components/actions/record-actions';
@@ -275,13 +278,6 @@ const showsBar = computed(
 );
 provide(SELECTION_PLACE, { place, shows: () => showsBar.value });
 
-// A board has no caption, so one of its cards takes the focus.
-function focusList(key?: string) {
-    const drawn = [...(list.value?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
-    const card = drawn.find((row) => row.getAttribute('data-record-row') === key) ?? drawn[0];
-    const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
-    (tableElement.value?.caption ?? control)?.focus();
-}
 // The focus stays where it is, but in the bar, which goes with the selection.
 function clearSelection(fromBar: boolean) {
     if (!isSelecting(selection.getSnapshot())) return;
@@ -291,13 +287,18 @@ function clearSelection(fromBar: boolean) {
     if (!fromBar) return;
     const checkbox = list.value?.querySelector<HTMLElement>('[data-select-page]');
     if (checkbox) checkbox.focus();
-    else focusList(selected);
+    else focusList(list.value, selected);
 }
 useClearOnEscape(list, showsBar, () => clearSelection(!!place.value?.contains(document.activeElement)));
 
 const narrowed = computed(() => toolbar.value && isNarrowed(props.query, schema.value));
 const isBlank = computed(() => !props.embedded && isBlankList(resource.value, props.records, props.query));
-const toolbarResource = computed(() => (isBlank.value ? withoutTools(resource.value) : resource.value));
+const isBare = computed(() => isBareList(resource.value, props.records, props.query));
+const toolbarResource = computed(() => (isBare.value ? withoutTools(resource.value) : resource.value));
+watch(isBare, () => {
+    const held = document.activeElement;
+    if (list.value?.contains(held)) void nextTick(() => takeBackFocus(list.value, held));
+});
 const shown = computed(() => shownTab(schema.value, props.query));
 const emptyTab = computed(() =>
     shown.value === shownTab(schema.value, { ...props.query, tab: null })
@@ -316,11 +317,11 @@ watch(isFiltered, (now) => {
 // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
 // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
 const filtersLayout = computed(() => schema.value.filtersLayout);
-const hasFilters = computed(() => toolbar.value && !isBlank.value && schema.value.filters.length > 0);
+const hasFilters = computed(() => toolbar.value && toolbarResource.value.table.filters.length > 0);
 const beside = computed(() => (hasFilters.value ? besideFrom(filtersLayout.value) : null));
 const side = computed(() => (beside.value ? sidebarSide(filtersLayout.value) : null));
 const filters = computed(() => ({
-    table: schema.value,
+    table: toolbarResource.value.table,
     layout: filtersLayout.value,
     values: props.query.filters,
     labels: labels.value,
@@ -331,7 +332,7 @@ const filters = computed(() => ({
 }));
 // Filters laid out above the list stand between its toolbar and their chips.
 const chipsInToolbar = computed(() => beside.value !== '3xl');
-const hasChips = computed(() => toolbar.value && !isBlank.value && filtered.value);
+const hasChips = computed(() => toolbar.value && !isBare.value && filtered.value);
 const chips = computed(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
@@ -365,8 +366,8 @@ watch(
 const hasTabs = computed(() => !!schema.value.tabs?.length);
 const viewsMenu = computed(
     () =>
-        !isBlank.value &&
-        views.value && {
+        views.value &&
+        (!isBare.value || views.value.views.length > 0) && {
             views: views.value,
             shown: shownSaved.value,
             url: props.url,
@@ -496,10 +497,10 @@ const selectsPage = computed(
                 :runner="runner"
                 :toolbar-states="toolbarStates"
                 :bulk-actions="bulkActions"
-                :reorder="reorderable && !isBlank ? { reordering, inTableOrder } : undefined"
+                :reorder="reorderable && !isBare ? { reordering, inTableOrder } : undefined"
                 :filters="hasFilters ? filters : undefined"
                 :beside="beside"
-                :shown-columns="isBlank ? [] : columns.shown"
+                :shown-columns="isBare ? [] : columns.shown"
                 :layout="layout"
                 :measure="widthOf"
                 :title="columns.title"
@@ -513,7 +514,7 @@ const selectsPage = computed(
                 @layout="setLayout"
                 @reorder="(on) => (reorderingOn = on)"
                 @clear="clearSelection(true)"
-                @deselected="focusList()"
+                @deselected="focusList(list)"
             >
                 <template v-if="$slots.actions" #actions><slot name="actions" /></template>
                 <template #viewsMenu>
