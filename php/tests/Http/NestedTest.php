@@ -501,7 +501,7 @@ it('edits no nested record on the page of its parent where the nested resource e
 
     $exercises = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/edit"), 'ResourcesEditProps')), 'relationManager:exercises');
     expect(data_get($exercises, 'resource.table.recordActions.0.group.*.name'))->toBe(['delete']);
-    get("/academy/forge/courses/{$course->id}/relations/exercises/{$exercise->getKey()}")->assertForbidden();
-    teach("courses/{$course->id}/relations/exercises/{$exercise->getKey()}", ['title' => 'Chords'], 'patch');
+    get("/academy/forge/courses/{$course->id}/relations/exercises/{$exercise->id}")->assertForbidden();
+    teach("courses/{$course->id}/relations/exercises/{$exercise->id}", ['title' => 'Chords'], 'patch');
     expect($exercise->refresh()->title)->toBe('Scales');
 });
