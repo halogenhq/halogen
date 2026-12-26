@@ -96,7 +96,10 @@ function ownHome(props: Props, t: Translator): { label: string; url: string } | 
     const isShown = isMember(props) ? panel.homeUrl === undefined : panel.tenant === null;
     const url = panel.path || '/';
     if (!isShown || pathname(url) === pathname(window.location.pathname)) return undefined;
-    return { label: panel.homeUrl === undefined ? (panel.homeLabel ?? t('pages.dashboard.title')) : panel.brandName, url };
+    return {
+        label: panel.homeUrl === undefined ? (panel.homeLabel ?? t('pages.dashboard.title')) : panel.brandName,
+        url,
+    };
 }
 
 const PASSES = [423, 429];

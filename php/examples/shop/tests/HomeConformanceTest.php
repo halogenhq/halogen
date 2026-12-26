@@ -7,6 +7,7 @@ use App\Admin\TagResource;
 use App\Enums\Role;
 use App\Models\Tag;
 use App\Models\User;
+use Docs\Integrations\ProfilePage;
 use Halogen\Navigation\NavigationBuilder;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
@@ -22,7 +23,7 @@ $cases = HttpCases::read(__DIR__.'/../../../../conformance/http')->only('home');
 it('answers each case of a panel without a dashboard as every language does', function (string $case) use ($cases) {
     config(['app.debug' => $cases->env($case)['APP_DEBUG'] === 'true']);
     $panel = match ($case) {
-        'home/empty-panel' => Panel::make('empty')->profile(StocktakingPage::class),
+        'home/empty-panel' => Panel::make('empty')->profile(ProfilePage::class),
         'home/pages' => Panel::make('floor')->pages([StocktakingPage::class]),
         'home/sole-page-refused', 'home/sole-page-refused-without-debug' => Panel::make('office')->pages([PayrollPage::class]),
         'home/sole-resource-refused', 'home/sole-resource-refused-without-debug' => Panel::make('labels')->resources([TagResource::class]),
