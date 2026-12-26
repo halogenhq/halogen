@@ -29,6 +29,22 @@ pub mod layer_theme_crate {
     }
 }
 
+pub mod load_own_stylesheet {
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region extending/themes/own
+            .stylesheet("/brand/theme.css")
+        //#endregion extending/themes/own
+    }
+}
+
 pub mod compile_custom_theme {
     use halogen::Panel;
     use halogen_react::React;
