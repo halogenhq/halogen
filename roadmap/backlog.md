@@ -12,7 +12,8 @@ None.
 |---|---|---|---|
 | The assistant in a record's discussion | D55 keeps it for 1.0 | L | P56 |
 | Screens inside Claude, ChatGPT and VS Code, through MCP Apps | D50 | L | P55 |
-| The label of a related record in the activity log | A manager who opens the history of a post reads "Reviewer: Empty → 2" and can't tell who 2 is, in every language. Choose first: keep the label at the write, as `record_title` is kept, or read it when the page shows the entry, which gives the current name, and none once the record is gone. The Forge would use it for a post's reviewer | M | |
+| Attach and Detach in the owner's history | A manager who attaches a tag in a post's relation manager finds nothing about it in the post's history, in every language. The Forge would use it for a post's tags | M | |
+| A changed file in the history, in PHP | An editor who replaces a post's cover sees the change in the history in Rust and Go, and not in PHP. The Forge would use it for a post's cover | S | |
 
 ## Refused
 
