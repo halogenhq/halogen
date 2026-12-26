@@ -353,13 +353,15 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take, and
 /// with each option that writes other templates.
-const GENERATORS: [&str; 38] = [
+const GENERATORS: [&str; 40] = [
     "make:halogen-resource --model User --view --simple -F",
     "make:halogen-resource --model User -F",
     "make:halogen-exporter --model User -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
     "make:halogen-panel Write -F",
+    "make:halogen-resource --model User --panel Write -F",
+    "make:halogen-dashboard Desk --home --panel Write -F",
     "make:halogen-cluster Website -F",
     "make:halogen-page Reports -F",
     "make:halogen-page Newsletter --form -F",

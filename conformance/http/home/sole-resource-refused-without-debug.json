@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Outside debug mode, the home of a panel whose only resource is refused to the reader says nothing of it, and has no guide.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/labels" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

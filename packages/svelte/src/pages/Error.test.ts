@@ -72,6 +72,12 @@ describe('the error page', () => {
         expect(container.textContent.trim()).toBe('Go to Dashboard');
     });
 
+    it("keeps a member's empty menu inside the panel, as on a panel without a resource", () => {
+        const { container } = renderError({ navigation: [] }, { id: 1, name: 'Ada' });
+        expect(container.querySelector('main')).toBeNull();
+        expect(linkTo('Go to Dashboard')).toBe('/admin');
+    });
+
     it('sets the policy to check as code in the header, which the server names in debug', () => {
         const error = { status: 403, message: 'This action is unauthorized.' };
         const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };

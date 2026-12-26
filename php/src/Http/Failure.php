@@ -21,7 +21,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Support\Header;
@@ -125,11 +124,10 @@ final readonly class Failure
         if (! $refusal instanceof ResourceRefusal) {
             return null;
         }
-        $model = $refusal->resource->model();
 
         return new ErrorDenial(
             $refusal->ability === 'viewAny' ? $refusal->resource->navigationLabel() : Absent::Property,
-            $this->names->isInPolicy($refusal->ability, $model) ? Str::afterLast($this->names->decider($refusal->ability, $model), '\\') : Absent::Property,
+            $this->names->policyMethod($refusal->ability, $refusal->resource->model()) ?? Absent::Property,
         );
     }
 

@@ -871,6 +871,7 @@ The magazine has no use for these features. An entry names the fixture, the Shop
 
 **The panel**
 
+- **The home of a panel without a dashboard,** with an empty panel's guide to a first resource and the resources that a policy hides. The newsroom opens on its dashboard and a writer on their drafts. Each Shop's `home` tests open panels of their own on the cases of `conformance/http/home`. [Dashboards](../../docs/widgets/dashboards.md#the-page-you-get-without-a-dashboard).
 - **A global search for the whole phrase** `Panel::without_split_global_search_terms` and `WithoutSplitGlobalSearchTerms`. Staff type the words they remember of a title in any order. `tests/panel/global_search.rs` covers it. [Global search](../../docs/resources/global-search.md).
 - **The global search's other settings** `global_search_debounce`, `global_search_key_bindings` and a provider of the application's own (`global_search_providers`). The palette reads the magazine's own records. [Global search](../../docs/resources/global-search.md).
 - **Where a save leads and what a page warns of** `resource_create_page_redirect`, `resource_edit_page_redirect`, `without_unsaved_changes_alerts` and `without_error_notifications`. A save leads where Halogen's default does, and a writer hears of unsaved text and of a failed request. [Panels](../../docs/panels/index.md).

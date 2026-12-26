@@ -409,8 +409,8 @@ type CreatedAccessToken struct {
 	Token AccessTokenItem `json:"token"`
 }
 
-// DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
-// without a dashboard sends the shared ones alone.
+// DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`. The panel's home page
+// without a dashboard sends no `dashboard`, and `guide` or `hiddenResources` where they apply.
 type DashboardProps struct {
 	SharedProps
 
@@ -427,6 +427,14 @@ type DashboardProps struct {
 	FilterErrors Nullable[map[string]string] `json:"filterErrors,omitzero"`
 	// Filters is the values of the dashboard's filters that the query string sets, by field.
 	Filters Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
+	// Guide is the first steps in a panel that registers no resource and no page, beside the profile
+	// and a tenant's own. Absent once it registers one, whoever reads the page, and on the page of a
+	// dashboard.
+	Guide *HomeGuide `json:"guide,omitzero"`
+	// HiddenResources is the resources that the menu leaves out because the user may not list their
+	// records, only while the application runs in its framework's debug mode. Absent when it leaves out
+	// none, when the host builds the menu itself, and on the page of a dashboard.
+	HiddenResources []HiddenResource `json:"hiddenResources,omitzero"`
 	// OptionLabels is the labels of the records that the filters' relationship selects hold, by field.
 	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
 	// Breadcrumbs is a dashboard's breadcrumbs in a cluster: the cluster and the dashboard.
@@ -554,6 +562,31 @@ type ErrorProps struct {
 	Denial *ErrorDenial `json:"denial,omitzero"`
 	// Error is the failure.
 	Error PageError `json:"error"`
+}
+
+// HiddenResource is a resource whose records the user may not list.
+type HiddenResource struct {
+	// Label is its label in the menu, such as `Products`.
+	Label string `json:"label"`
+	// PolicyMethod is the policy's method to check, as the language writes it, such as `ProductPolicy::view_any`.
+	// A rule of the panel may have refused before it. Absent when the policy has no such method, which lets nobody
+	// in.
+	PolicyMethod *string `json:"policyMethod,omitzero"`
+}
+
+// HomeGuide is the first steps in an empty panel, in the words of the backend's language.
+type HomeGuide struct {
+	// AccessFile is the file that holds the rule of who may use the panel, from the application's
+	// root.
+	AccessFile string `json:"accessFile"`
+	// DashboardCommand is the command that writes a home dashboard.
+	DashboardCommand string `json:"dashboardCommand"`
+	// DocsURL is the page of the docs that starts from an empty panel.
+	DocsURL string `json:"docsUrl"`
+	// IsLocal is whether the application runs in its local environment. Absent anywhere else.
+	IsLocal *bool `json:"isLocal,omitzero"`
+	// ResourceCommand is the command that writes a resource.
+	ResourceCommand string `json:"resourceCommand"`
 }
 
 // HostPageProps is the props of a host's custom page, which keeps the component name it registers:

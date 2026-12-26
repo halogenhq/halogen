@@ -399,6 +399,8 @@ fn checked() -> Vec<Checked> {
         props::FileDetails,
         props::FileDetailsByPath,
         props::FileUrls,
+        props::HiddenResource,
+        props::HomeGuide,
         props::Impersonation,
         props::MultiFactorAuthenticationProviderState,
         props::MultiFactorAuthenticationState,

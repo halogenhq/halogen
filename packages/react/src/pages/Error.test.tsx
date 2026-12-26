@@ -87,6 +87,12 @@ describe('the error page', () => {
         expect(container.firstElementChild?.classList).not.toContain('justify-center');
     });
 
+    it("keeps a member's empty menu inside the panel, as on a panel without a resource", () => {
+        const { container } = renderError({ navigation: [] }, { id: 1, name: 'Ada' });
+        expect(container.querySelector('main')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toBeTruthy();
+    });
+
     it("says a guest's message on a page of its own, centred", () => {
         const { container } = renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();

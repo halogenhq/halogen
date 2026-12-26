@@ -114,7 +114,20 @@ You don't need a home dashboard. If your team starts with the orders, you may se
 
 :rust[`home_url_with`]:go[`HomeURLFunc`]:php[`homeUrlUsing`] receives the user, so different people may start on different pages. In a panel with tenants, the address belongs to the current tenant.
 
-If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`]. A panel can't have both a home dashboard and a home address. If it has neither, the first page shows a card for each item in the menu.
+If the address is fixed, such as another website, pass it to :rust[`home_url`]:go[`HomeURL`]:php[`homeUrl`]. A panel can't have both a home dashboard and a home address.
+
+### The page you get without a dashboard
+
+If a panel has neither a home dashboard nor a home address, Halogen draws the first page itself. It follows what the panel has and what the user may open:
+
+- **Recently opened** lists up to five records that the user opened last in this browser, with the time. A record shows only while its resource is in the menu. Each panel has its own list, and so does each tenant.
+- Each page of the menu has a card, under its group and in the menu's order. A card also has a **New** button if the user may create a record there.
+
+The page counts no records, so it costs no query of its own.
+
+While a panel has no resource and no page of its own, the page shows the commands that write the first one and a dashboard, and the file that decides who can log in. The guide appears in every environment, and goes away once you register a resource or a page. The profile and a tenant's own pages don't count.
+
+If a policy hides a resource from you, its card is missing. In debug mode, the page names each such resource and the policy's method to check. It doesn't name a resource that you left out of the menu, or any resource if you [build the menu yourself](../panels/navigation.md#building-the-menu-for-each-user). Without debug mode, the server sends neither.
 
 ## Arranging the widgets [#grid]
 

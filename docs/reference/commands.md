@@ -299,6 +299,7 @@ The command reads the model and the columns of its table, so run your migrations
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
 | `--all` | Write a resource for every model that has none. Leave out the model, `--path` and the title column. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 :::
 
 :::go
@@ -527,6 +528,7 @@ It writes `app/Admin/Dashboards/SalesDashboard.php`, where your panel finds it.
 | Option | Does |
 |---|---|
 | `--home` | Make it the first page of the panel. A panel has one, so the command refuses if there is another. It also writes a widget that counts the records of your first resources. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 | `--force`, `-F` | Replace the file of the same dashboard. |
 
 A home goes to `src/admin/dashboard.rs`, where `make:halogen-widget` adds the widgets you write later.

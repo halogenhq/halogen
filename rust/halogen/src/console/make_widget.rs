@@ -6,11 +6,11 @@ use laravel::str::Str;
 use super::edit;
 use super::make_action::Named;
 use super::model::{self, Crate, Found, Kind as FieldKind};
-use super::project::{Edit, Note, PANEL, Project, report};
+use super::project::{Edit, Note, PanelModule, Project, report};
 use super::stub::Uses;
 
-/// The panel's home, which shows the widgets.
-pub(super) const DASHBOARD: &str = "src/admin/dashboard.rs";
+/// The file of a panel's home, which shows the widgets, in the panel's module.
+pub(super) const DASHBOARD: &str = "dashboard.rs";
 
 /// Create a widget for the dashboard or a resource's page: a stats overview, a chart, or a table of
 /// a resource's records. The home that `make:halogen-dashboard --home` writes shows it, unless
@@ -55,6 +55,7 @@ pub(super) async fn make_widget(
             path,
             dashboard: !without_dashboard,
             force,
+            panel: PanelModule::of(None),
         })
         .and_then(|options| {
             check(&options)?;
@@ -73,8 +74,8 @@ pub(crate) enum Kind<'a> {
 }
 
 /// What `make:halogen-widget` writes: the widget's kind, the models that a stats overview counts or the
-/// one that a chart does, the model's file when the modules of `src/lib.rs` don't lead to it, and whether
-/// the dashboard shows the widget.
+/// one that a chart does, the model's file when the modules of `src/lib.rs` don't lead to it, whether the
+/// dashboard shows the widget, and the panel's module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Options<'a> {
     pub(crate) kind: Kind<'a>,
@@ -82,6 +83,7 @@ pub(crate) struct Options<'a> {
     pub(crate) path: Option<PathBuf>,
     pub(crate) dashboard: bool,
     pub(crate) force: bool,
+    pub(crate) panel: PanelModule,
 }
 
 impl<'a> Options<'a> {
@@ -94,6 +96,7 @@ impl<'a> Options<'a> {
             path: None,
             dashboard: true,
             force: false,
+            panel: PanelModule::of(None),
         }
     }
 }
@@ -122,20 +125,21 @@ fn check(options: &Options<'_>) -> Result<(), String> {
     }
 }
 
-/// Writes `src/admin/widgets/<name>.rs` under the project at `base`, exports it from the `widgets`
+/// Writes `widgets/<name>.rs` of the panel's module under the project at `base`, exports it from the `widgets`
 /// module of the panel, and adds it to the dashboard.
 pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec<Note>, String> {
     let project = Project { base };
     let draft = draft(&project, &name.studly(), options)?;
     let mut notes = draft.write(&project)?;
+    let dashboard = options.panel.file(DASHBOARD);
     let added = if options.dashboard {
-        project.edit(DASHBOARD, |source| draft.add_to(source))?
+        project.edit(&dashboard, |source| draft.add_to(source))?
     } else {
         Edit::Unplaced
     };
     match added {
         Edit::Written => notes.push(Note::Done(format!(
-            "Added {} to the dashboard in {DASHBOARD}.",
+            "Added {} to the dashboard in {dashboard}.",
             draft.widget
         ))),
         Edit::Unchanged => {}
@@ -167,6 +171,7 @@ const NAMES: [&str; 16] = [
 
 /// A widget as the command is about to write it, and how a page shows it.
 pub(super) struct Draft {
+    panel: PanelModule,
     widget: String,
     file: String,
     code: String,
@@ -184,7 +189,8 @@ pub(super) fn draft(project: &Project<'_>, widget: &str, options: &Options<'_>) 
             "The code of a widget has a `{widget}` already: give yours another name, such as `{widget}Overview`."
         ));
     }
-    let file = format!("src/admin/widgets/{}.rs", widget.snake());
+    let panel = &options.panel;
+    let file = panel.file(&format!("widgets/{}.rs", widget.snake()));
     project.refuse_existing(&file, options.force)?;
 
     let krate = Crate::read(project.base);
@@ -202,16 +208,17 @@ pub(super) fn draft(project: &Project<'_>, widget: &str, options: &Options<'_>) 
                     found.push(model);
                 }
             }
-            stats_of(project, &krate, &found, widget)
+            stats_of(project, &krate, panel, &found, widget)
         }
         (Kind::Chart, [model, ..]) => {
             let found = model::find(project.base, &krate, &model.studly(), options.path.as_deref())?;
-            policy = list_policy(&krate, &found.model.name);
+            policy = list_policy(&krate, panel, &found.model.name);
             chart_of(project, &found, widget, &values)?
         }
-        (Kind::Table(resource), _) => table_of(project, &krate, &resource.studly(), widget),
+        (Kind::Table(resource), _) => table_of(project, &krate, panel, &resource.studly(), widget),
     };
     Ok(Draft {
+        panel: panel.clone(),
         widget: widget.to_owned(),
         file,
         code,
@@ -230,8 +237,8 @@ impl Draft {
         project.write(&self.file, &self.code)?;
         let mut notes = vec![Note::Done(format!("Created {}.", self.file))];
         let module = self.widget.snake();
-        project.export("src/admin/widgets/mod.rs", &module, &[&self.widget], &mut notes)?;
-        project.declare(PANEL, "widgets", &mut notes)?;
+        project.export(&self.panel.file("widgets/mod.rs"), &module, &[&self.widget], &mut notes)?;
+        project.declare(&self.panel.file("mod.rs"), "widgets", &mut notes)?;
         Ok(notes)
     }
 
@@ -241,6 +248,7 @@ impl Draft {
         let policy = self.policy.as_ref();
         add_to_dashboard(
             source,
+            &self.panel,
             &self.widget,
             &self.placed(&self.widget, policy.map(|policy| policy.name.clone())),
             policy,
@@ -251,7 +259,7 @@ impl Draft {
     fn snippet(&self) -> Note {
         let policy = self.policy.as_ref();
         let call = self.placed(
-            &format!("crate::admin::widgets::{}", self.widget),
+            &format!("{}::{}", self.panel.path("widgets"), self.widget),
             policy.map(|policy| format!("{}::{}", policy.module, policy.name)),
         );
         Note::Snippet(
@@ -278,9 +286,15 @@ impl Draft {
     }
 }
 
-/// Adds `call`, which adds `widget`, to the `fn widgets` of the dashboard in `source`, with the imports of the
-/// widget and of the `policy` that the call names.
-pub(super) fn add_to_dashboard(source: &str, widget: &str, call: &str, policy: Option<&Named>) -> Option<String> {
+/// Adds `call`, which adds `widget` of `panel`, to the `fn widgets` of the dashboard in `source`, with the
+/// imports of the widget and of the `policy` that the call names.
+pub(super) fn add_to_dashboard(
+    source: &str,
+    panel: &PanelModule,
+    widget: &str,
+    call: &str,
+    policy: Option<&Named>,
+) -> Option<String> {
     let add = |call: &str| edit::add_to_method(source, "Dashboard", None, "widgets", call);
     for has in [
         format!(".add::<{widget}>()"),
@@ -290,7 +304,7 @@ pub(super) fn add_to_dashboard(source: &str, widget: &str, call: &str, policy: O
             return Some(source.to_owned());
         }
     }
-    let edited = edit::add_uses(&add(call)?, "crate::admin::widgets", &[widget])?;
+    let edited = edit::add_uses(&add(call)?, &panel.path("widgets"), &[widget])?;
     match policy {
         Some(policy) => edit::add_uses(&edited, &policy.module, &[&policy.name]),
         None => Some(edited),
@@ -298,13 +312,13 @@ pub(super) fn add_to_dashboard(source: &str, widget: &str, call: &str, policy: O
 }
 
 /// The policy of the panel's resource of `model`, whose `view_any` says who may list its records.
-fn list_policy(krate: &Crate, model: &str) -> Option<Named> {
-    let (_, resource) = krate.resource_under("src/admin/", model)?;
+fn list_policy(krate: &Crate, panel: &PanelModule, model: &str) -> Option<Named> {
+    let (_, resource) = krate.resource_under(&panel.file(""), model)?;
     Some(Named::new(krate, resource.argument("policy")?, "crate::policies"))
 }
 
 /// The code of a stats overview that counts the records of each of `models`, for a user who may list them.
-fn stats_of(project: &Project<'_>, krate: &Crate, models: &[Found], widget: &str) -> String {
+fn stats_of(project: &Project<'_>, krate: &Crate, panel: &PanelModule, models: &[Found], widget: &str) -> String {
     let taken = [&NAMES[..], &[widget]].concat();
     let mut uses = Uses::default();
     for item in ["Context", "Stat", "StatsOverviewWidget", "Widget"] {
@@ -316,7 +330,7 @@ fn stats_of(project: &Project<'_>, krate: &Crate, models: &[Found], widget: &str
         let name = found.model.name.as_str();
         plurals.push(name.headline().plural().to_lowercase());
         let model = uses.name(&found.module, name, &taken);
-        let policy = list_policy(krate, name).map(|policy| uses.name(&policy.module, &policy.name, &taken));
+        let policy = list_policy(krate, panel, name).map(|policy| uses.name(&policy.module, &policy.name, &taken));
         let count = format!("Stat::of(context.scope::<{model}>({model}::query())).count().await?");
         counts.push((policy, count));
     }
@@ -389,7 +403,7 @@ fn chart_of(project: &Project<'_>, found: &Found, widget: &str, values: &[(&str,
 
 /// The code of a table of the records of `resource`: the latest by `created_at`, when the resource's table can
 /// sort by it, or else the first of the table's own sort.
-fn table_of(project: &Project<'_>, krate: &Crate, resource: &str, widget: &str) -> String {
+fn table_of(project: &Project<'_>, krate: &Crate, panel: &PanelModule, resource: &str, widget: &str) -> String {
     let declared = krate.find(resource);
     let model = declared.and_then(|declared| declared.argument("model"));
     let latest = declared
@@ -407,7 +421,7 @@ fn table_of(project: &Project<'_>, krate: &Crate, resource: &str, widget: &str) 
         uses.add("halogen::widgets", item);
     }
     uses.add("crate::models", "User");
-    let name = uses.name("crate::admin::resources", resource, &taken);
+    let name = uses.name(&panel.path("resources"), resource, &taken);
     let words = model.unwrap_or_else(|| resource.strip_suffix("Resource").unwrap_or(resource));
     let plural = words.headline().plural().to_lowercase();
     let (mut order, mut sort, mut label) = ("", String::new(), plural.upper_first());
@@ -433,6 +447,8 @@ fn table_of(project: &Project<'_>, krate: &Crate, resource: &str, widget: &str) 
 mod tests {
     use super::*;
     use crate::console::scratch::Scratch;
+
+    const DASHBOARD: &str = "src/admin/dashboard.rs";
 
     fn panel() -> Scratch {
         Scratch::new(&[("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n")])
@@ -518,7 +534,7 @@ mod tests {
             ".add_with::<PostsChart>(|widget| widget.column_span(1))",
         ] {
             assert_eq!(
-                add_to_dashboard(&dashboard, "PostsChart", call, None).as_deref(),
+                add_to_dashboard(&dashboard, &PanelModule::of(None), "PostsChart", call, None).as_deref(),
                 Some(dashboard.as_str())
             );
         }
@@ -527,6 +543,7 @@ mod tests {
             add_to_dashboard(
                 "impl Dashboard for AdminDashboard {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
                  let w = widgets;\n        w\n    }\n}\n",
+                &PanelModule::of(None),
                 "A",
                 ".add::<A>()",
                 None

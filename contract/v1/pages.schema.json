@@ -1004,7 +1004,7 @@
             "type": "object"
         },
         "DashboardProps": {
-            "description": "The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard\nsends the shared ones alone.",
+            "description": "The props of a dashboard's page, `Halogen/Dashboard`. The panel's home page without a dashboard sends no `dashboard`,\nand `guide` or `hiddenResources` where they apply.",
             "type": "object",
             "allOf": [
                 {
@@ -1062,6 +1062,17 @@
                                 "object",
                                 "null"
                             ]
+                        },
+                        "guide": {
+                            "$ref": "#/$defs/HomeGuide",
+                            "description": "The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once\nit registers one, whoever reads the page, and on the page of a dashboard."
+                        },
+                        "hiddenResources": {
+                            "description": "The resources that the menu leaves out because the user may not list their records, only while the application runs\nin its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page\nof a dashboard.",
+                            "items": {
+                                "$ref": "#/$defs/HiddenResource"
+                            },
+                            "type": "array"
                         },
                         "optionLabels": {
                             "anyOf": [
@@ -1436,6 +1447,58 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "HiddenResource": {
+            "additionalProperties": false,
+            "description": "A resource whose records the user may not list.",
+            "properties": {
+                "label": {
+                    "description": "Its label in the menu, such as `Products`.",
+                    "type": "string"
+                },
+                "policyMethod": {
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label"
+            ],
+            "type": "object"
+        },
+        "HomeGuide": {
+            "additionalProperties": false,
+            "description": "The first steps in an empty panel, in the words of the backend's language.",
+            "properties": {
+                "accessFile": {
+                    "description": "The file that holds the rule of who may use the panel, from the application's root.",
+                    "type": "string"
+                },
+                "dashboardCommand": {
+                    "description": "The command that writes a home dashboard.",
+                    "type": "string"
+                },
+                "docsUrl": {
+                    "description": "The page of the docs that starts from an empty panel.",
+                    "format": "uri",
+                    "type": "string"
+                },
+                "isLocal": {
+                    "description": "Whether the application runs in its local environment. Absent anywhere else.",
+                    "type": "boolean"
+                },
+                "resourceCommand": {
+                    "description": "The command that writes a resource.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "accessFile",
+                "dashboardCommand",
+                "docsUrl",
+                "resourceCommand"
+            ],
+            "type": "object"
         },
         "HostPageProps": {
             "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.",

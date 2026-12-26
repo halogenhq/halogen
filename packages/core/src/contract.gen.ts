@@ -4072,8 +4072,8 @@ export type AuthSetUpRequiredMultiFactorAuthenticationProps = SharedProps & {
     multiFactorAuthentication: MultiFactorAuthenticationState;
 };
 /**
- * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
- * sends the shared ones alone.
+ * The props of a dashboard's page, `Halogen/Dashboard`. The panel's home page without a dashboard sends no `dashboard`,
+ * and `guide` or `hiddenResources` where they apply.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "DashboardProps".
@@ -4114,6 +4114,17 @@ export type DashboardProps = SharedProps & {
     filters?: {
         [k: string]: unknown;
     } | null;
+    /**
+     * The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once
+     * it registers one, whoever reads the page, and on the page of a dashboard.
+     */
+    guide?: HomeGuide;
+    /**
+     * The resources that the menu leaves out because the user may not list their records, only while the application runs
+     * in its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page
+     * of a dashboard.
+     */
+    hiddenResources?: HiddenResource[];
     /**
      * The labels of the records that the filters' relationship selects hold, by field.
      */
@@ -5829,6 +5840,51 @@ export interface CreatedAccessToken {
      * The token as the list shows it.
      */
     token: AccessTokenItem;
+}
+/**
+ * The first steps in an empty panel, in the words of the backend's language.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "HomeGuide".
+ */
+export interface HomeGuide {
+    /**
+     * The file that holds the rule of who may use the panel, from the application's root.
+     */
+    accessFile: string;
+    /**
+     * The command that writes a home dashboard.
+     */
+    dashboardCommand: string;
+    /**
+     * The page of the docs that starts from an empty panel.
+     */
+    docsUrl: string;
+    /**
+     * Whether the application runs in its local environment. Absent anywhere else.
+     */
+    isLocal?: boolean;
+    /**
+     * The command that writes a resource.
+     */
+    resourceCommand: string;
+}
+/**
+ * A resource whose records the user may not list.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "HiddenResource".
+ */
+export interface HiddenResource {
+    /**
+     * Its label in the menu, such as `Products`.
+     */
+    label: string;
+    /**
+     * The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may
+     * have refused before it. Absent when the policy has no such method, which lets nobody in.
+     */
+    policyMethod?: string;
 }
 /**
  * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
