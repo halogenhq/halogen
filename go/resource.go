@@ -1505,7 +1505,12 @@ func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], er
 }
 
 func (r *resource) scope(ctx context.Context) rows.Rows {
-	return r.narrow(ctx, r.model.Query())
+	query := r.narrow(ctx, r.model.Query())
+	if r.relation != nil && r.relation.underParents != nil {
+		query = r.relation.underParents(ctx, query)
+	}
+
+	return query
 }
 
 // Outside a tenant, a resource that tenants own has no records.

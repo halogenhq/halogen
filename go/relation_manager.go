@@ -1039,6 +1039,12 @@ func (m *relationManager) bind(related *resource, owner any) (*resource, error) 
 	}
 	bound := *inner
 	bound.relation = m.binding(owner)
+	if related.nested != nil {
+		var err error
+		if bound.relation.underParents, err = related.nested.managedBy(owner); err != nil {
+			return nil, err
+		}
+	}
 
 	return &bound, nil
 }
@@ -1099,6 +1105,8 @@ func (m *relationManager) binding(owner any) *relationBinding {
 
 type relationBinding struct {
 	related func() rows.Rows
+	// Set over a nested resource, by its managedBy.
+	underParents func(ctx context.Context, query rows.Rows) rows.Rows
 	// Runs before a create inserts the record, and created after it.
 	fill                  func(record any) error
 	created               func(ctx context.Context, key any) error
