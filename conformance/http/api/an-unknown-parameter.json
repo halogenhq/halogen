@@ -1,0 +1,154 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's script asks a list for a parameter that no list has. The list refuses it, since leaving it out would answer with more records than the script asked for. Every unknown parameter is named, in the order of the alphabet.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 201
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Strict report",
+                    "scopes": [
+                        "read"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "report"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "tab": "pending",
+                    "per_page": 10,
+                    "page": 1,
+                    "locale": "en",
+                    "summaries": true
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": "$any",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "read": "pending"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`read`: These records' list has no parameter `read`."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "tab": "pending",
+                    "per-page": 10,
+                    "limit": 10
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`limit`: These records' list has no parameter `limit`."
+                        },
+                        {
+                            "detail": "`per-page`: These records' list has no parameter `per-page`."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": {
+                    "filter": "pending"
+                },
+                "headers": {
+                    "authorization": "Bearer {report}"
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "`filters`: The filters are an object of values by name."
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
