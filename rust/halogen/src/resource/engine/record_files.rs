@@ -24,7 +24,7 @@ pub struct RecordFiles {
     values: Map<String, Value>,
     // The record's own row, which a soft delete keeps.
     row: Option<(Table, Condition)>,
-    tables: Vec<FileTable>,
+    holders: FileHolders,
 }
 
 impl fmt::Debug for RecordFiles {
@@ -43,11 +43,11 @@ impl RecordFiles {
         model: &ModelFacts,
         record: &ErasedRecord<'_>,
     ) -> laravel::Result<Self> {
-        let forms: Vec<EditForm<'_>> = forms.into_iter().filter(|edit| has_uploads(edit.form)).collect();
+        let forms: Vec<EditForm<'_>> = forms.into_iter().collect();
         let mut files = BTreeMap::new();
         let mut values = Map::new();
         for edit in &forms {
-            if !edit.model.is_some_and(|form| form.is_of(model)) {
+            if !has_uploads(edit.form) || !edit.model.is_some_and(|form| form.is_of(model)) {
                 continue;
             }
             let held = held_values(edit, record).await?;
@@ -65,17 +65,11 @@ impl RecordFiles {
         if files.is_empty() {
             return Ok(Self::default());
         }
-        let mut tables = BTreeMap::new();
-        for edit in &forms {
-            if let Some(model) = edit.model {
-                add_columns(&mut tables, model.table(), edit.form.fields(), &edit.writes.children);
-            }
-        }
         Ok(Self {
             files,
             values,
             row: Some((model.table(), model.is_record(record)?)),
-            tables: tables.into_values().collect(),
+            holders: FileHolders::of(forms),
         })
     }
 
@@ -141,8 +135,30 @@ impl RecordFiles {
         {
             return Ok(Vec::new());
         }
+        self.holders.unheld(files).await
+    }
+}
+
+/// The tables whose rows may hold a file.
+#[derive(Debug, Default)]
+pub struct FileHolders(Vec<FileTable>);
+
+impl FileHolders {
+    /// Those of `forms`.
+    pub(crate) fn of<'a>(forms: impl IntoIterator<Item = EditForm<'a>>) -> Self {
+        let mut tables = BTreeMap::new();
+        for edit in forms {
+            if let Some(model) = edit.model.filter(|_| has_uploads(edit.form)) {
+                add_columns(&mut tables, model.table(), edit.form.fields(), &edit.writes.children);
+            }
+        }
+        Self(tables.into_values().collect())
+    }
+
+    /// Those of `files` that no row holds.
+    pub(crate) async fn unheld<'f>(&self, files: &'f [RecordFile]) -> laravel::Result<Vec<&'f RecordFile>> {
         let mut files: Vec<&RecordFile> = files.iter().collect();
-        for table in &self.tables {
+        for table in &self.0 {
             if !table.holds_any(&files).await? {
                 continue;
             }
@@ -205,6 +221,7 @@ fn naming(value: Value, files: &[&RecordFile]) -> Option<Value> {
 }
 
 /// A model's table.
+#[derive(Debug)]
 pub(super) struct Table {
     pub(super) connection: Option<&'static str>,
     pub(super) name: &'static str,
@@ -219,6 +236,7 @@ impl Table {
     }
 }
 
+#[derive(Debug)]
 struct FileTable {
     table: Table,
     columns: BTreeMap<&'static str, FileColumn>,
@@ -239,7 +257,7 @@ impl FileTable {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct FileColumn {
     // The disks of a column that is one path, which an index finds.
     paths: Vec<String>,

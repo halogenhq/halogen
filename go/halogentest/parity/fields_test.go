@@ -300,6 +300,13 @@ func checkboxList(t testing.TB) []conformance.Parts {
 				).
 				DisabledOptionsFunc(func(_ context.Context, channel string) bool { return channel == "print" }))
 		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewCheckboxList(&p.Channels).
+				Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter")).
+				Descriptions(map[string]string{"newsletter": "Every Friday."}).
+				Cards().
+				Icons(map[string]schema.Icon{"newsletter": schema.IconMail}))
+		}))},
 	}
 }
 
@@ -313,6 +320,15 @@ func radio(t testing.TB) []conformance.Parts {
 					Default("draft"),
 				form.NewRadio(&p.Sponsored).Boolean().Inline(),
 			)
+		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewRadio(&p.Status).
+				Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
+				Descriptions(map[string]string{"draft": "Only staff see it.", "published": "Everyone sees it."}).
+				Cards().
+				Icons(map[string]schema.Icon{"draft": schema.IconPencil, "published": schema.IconGlobe}).
+				Columns(2).
+				Default("draft"))
 		}))},
 	}
 }

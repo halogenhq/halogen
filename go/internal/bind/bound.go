@@ -178,6 +178,9 @@ type Input struct {
 	// disabled, so that a request never writes it there, whatever value it
 	// carries.
 	Unwritten []schema.Operation
+	// ReadOnlyOn lists the operations on which the field is read-only and not
+	// disabled, so that the page shows what a hook sets in it.
+	ReadOnlyOn []schema.Operation
 	// Conditions are the expressions over the form's values that hide,
 	// disable or require the field, which the server evaluates on the
 	// submitted values as the browser does.

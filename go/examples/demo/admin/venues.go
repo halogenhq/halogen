@@ -260,6 +260,17 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 				form.NewTextInput(&m.Title).Required().MaxLength(255),
 				form.NewSelect(&m.Kind).EnumOptions(models.MeetupKinds...).Required(),
 				form.NewDateTimePicker(&m.StartsAt).Required().Timezone(meetupZone),
+				// After an evening there, its decks join it from the venue's page.
+				form.NewFileUpload(&m.Slides).
+					Disk("public").
+					Directory("slides").
+					AcceptedFileTypes("application/pdf").
+					MaxSize(20_480).
+					StoreFileNamesIn(&m.SlideNames).
+					Downloadable().
+					Openable().
+					HiddenOn(schema.OperationCreate),
+				form.NewHidden(&m.SlideNames).HiddenOn(schema.OperationCreate),
 			)
 		}).
 		Table(func(m *models.Meetup) *table.Table {

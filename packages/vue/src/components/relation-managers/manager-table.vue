@@ -5,6 +5,8 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type FileDetailsByPath,
+    type FileUrls,
     type Form,
     type OptionLabels,
     type RelationManagerTable,
@@ -35,6 +37,10 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // Of the record's files.
+    fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
@@ -86,7 +92,7 @@ async function open(action: Action, related: ResourceRecord, viewing: boolean, t
     reading = controller;
     opened.value = opening;
     try {
-        const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
+        const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(relatedUrl(related), {
             params: viewing ? { operation: 'view' } : {},
             signal: controller.signal,
         });
@@ -192,6 +198,9 @@ function closed() {
         :action="opened.action"
         :read-only="opened.readOnly"
         :locked-form="opened.lockedForm"
+        :file-urls="opened.fileUrls"
+        :download-urls="opened.downloadUrls"
+        :file-details="opened.fileDetails"
         :status="opened.status"
         :final-focus="finalFocus"
         @closed="closed"

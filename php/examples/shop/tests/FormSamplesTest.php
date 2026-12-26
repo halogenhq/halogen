@@ -199,3 +199,14 @@ it('lets an admin alone cancel an order', function () {
     actingAs(member(Role::Admin));
     $this->panel()->resource(OrderResource::class)->update($order, ['status' => 'cancelled'])->assertSaved();
 });
+
+it('adds up the lines of an order as they are typed', function () {
+    /** @var array<string, Form> $samples */
+    $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
+    serves(OrderResource::class, new SampleResource($samples['forms/expressions/running-total']));
+    $lines = [['product_id' => 1, 'quantity' => 3, 'unit_price' => '19.90'], ['product_id' => null, 'quantity' => null, 'unit_price' => null], ['product_id' => 2, 'quantity' => '2', 'unit_price' => 0.1]];
+
+    actingAs(member(Role::Staff))->postJson('/admin/orders/form-state', ['action' => 'create', 'field' => 'items', 'state' => ['items' => $lines, 'total' => '1.00']])
+        ->assertOk()
+        ->assertExactJson(['state' => ['total' => '59.90']]);
+});

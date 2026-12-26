@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property list<string>|null $scans
  * @property array<string, string>|null $scan_names
  * @property string|null $poster
+ * @property string|null $receipt
  * @property bool $secret
  */
 #[Guarded([])]

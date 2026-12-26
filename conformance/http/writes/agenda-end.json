@@ -1,0 +1,117 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor writes a meetup's agenda. A repeater's own hook runs after a change in any of its items and reads them all: an agenda that runs past the end of the meetup moves the end, to the next quarter hour, and one that has none gives it one. An agenda within the end changes nothing, and neither does a slot whose length isn't typed yet. A field of an item without a hook answers a 404.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-state",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "field": "agenda_items",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "starts_at": "2027-03-04T11:00:00Z",
+                        "ends_at": "2027-03-04T14:00:00Z",
+                        "agenda_items": [
+                            { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
+                            { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
+                            { "title": "Party", "starts_at": "19:15", "minutes": 190 }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 200, "json": { "state": { "ends_at": "2027-03-04T15:30:00Z" } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-state",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "field": "agenda_items",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "starts_at": "2027-03-04T11:00:00Z",
+                        "ends_at": null,
+                        "agenda_items": [
+                            { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
+                            { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
+                            { "title": "Party", "starts_at": "19:15", "minutes": 100 }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 200, "json": { "state": { "ends_at": "2027-03-04T14:00:00Z" } } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-state",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "field": "agenda_items",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "starts_at": "2027-03-04T11:00:00Z",
+                        "ends_at": "2027-03-04T14:00:00Z",
+                        "agenda_items": [
+                            { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
+                            { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
+                            { "title": "Party", "starts_at": "19:15", "minutes": 60 }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 200, "json": {} }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-state",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "field": "agenda_items",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "starts_at": "2027-03-04T11:00:00Z",
+                        "ends_at": "2027-03-04T14:00:00Z",
+                        "agenda_items": [
+                            { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
+                            { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
+                            { "title": "Party", "starts_at": "19:15", "minutes": "" }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 200, "json": {} }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/form-state",
+                "json": {
+                    "action": "update",
+                    "key": "7",
+                    "field": "agenda_items.0.minutes",
+                    "state": {
+                        "title": "Year-end editors' social",
+                        "starts_at": "2027-03-04T11:00:00Z",
+                        "ends_at": "2027-03-04T14:00:00Z",
+                        "agenda_items": [
+                            { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
+                            { "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 },
+                            { "title": "Party", "starts_at": "19:15", "minutes": 60 }
+                        ]
+                    }
+                }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

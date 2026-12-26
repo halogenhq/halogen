@@ -88,6 +88,25 @@ func DescribedNewslettersForm(c *models.Customer) *form.Form {
 
 //#endregion forms/checkbox-list/6
 
+//#region forms/checkbox-list/cards
+
+// NewsletterCardsForm draws each newsletter as a card with its icon.
+func NewsletterCardsForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			EnumOptions(models.Newsletters...).
+			Descriptions(models.NewsletterDescriptions()).
+			Cards().
+			Icons(map[string]schema.Icon{
+				"new_arrivals":  schema.IconSparkles,
+				"offers":        schema.IconBadgePercent,
+				"back_in_stock": schema.IconPackageCheck,
+			}),
+	)
+}
+
+//#endregion forms/checkbox-list/cards
+
 //#region forms/checkbox-list/7
 
 // WishlistNewslettersForm shows the back-in-stock newsletter without

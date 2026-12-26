@@ -18,6 +18,7 @@ use crate::i18n::Label;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::panel::{AbilityList, AnyPanel, Decider};
+use crate::resource::engine::record_files::FileHolders;
 use crate::resource::{BoxFuture, Write};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
@@ -432,7 +433,7 @@ impl<P: Page> Registered<P> {
             .await?;
         let mut values = validated.into_values();
         let stored = mounted.clone().map(Value::Object);
-        let files = store_files(
+        let mut files = store_files(
             &self.form,
             &UploadTarget::Page(self.path.clone()),
             &mut values,
@@ -441,6 +442,7 @@ impl<P: Page> Registered<P> {
             &ItemKeys::default(),
         )
         .await?;
+        files.keep_held(FileHolders::of(panel.edit_forms()));
         for (name, value) in mounted.into_iter().flatten() {
             values.entry(name).or_insert(value);
         }

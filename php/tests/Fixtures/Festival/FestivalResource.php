@@ -72,13 +72,16 @@ class FestivalResource extends Resource
                 TextInput::make($contract->fee)->integer()->visibleFor('negotiate'),
             ]),
             Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
-                TextInput::make($slot->title)->required(),
+                TextInput::make($slot->title)->required()->afterStateUpdated(fn (FormState $state): FormState => $state->set($slot->minutes, strlen((string) $state->get($slot->title)))),
                 TextInput::make($slot->minutes)->integer()->default(30),
                 TextInput::make($slot->room)->editableFor('assignRoom'),
                 FileUpload::make($slot->poster)->disk('local')->directory('posters')->image(),
                 Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->required()]),
             ])->orderColumn(fn (Columns $slot) => $slot->position)
-                ->afterCreate(self::log('created'))->afterSave(self::log('saved'))->beforeDelete(self::log('deleting'))->afterDelete(self::log('deleted')),
+                ->afterCreate(self::log('created'))->afterSave(self::log('saved'))->beforeDelete(self::log('deleting'))->afterDelete(self::log('deleted'))
+                ->liveDebounced(300)
+                ->afterStateUpdated(fn (FormState $state): FormState => $state->set($festival->minutes, $state->items($festival->slots)->sum(fn (Slot $slot): int => $slot->minutes ?? 0))),
+            TextInput::make($festival->minutes)->integer()->readOnly(),
             Repeater::belongsToMany($festival->bands->name, Appearance::class, fn (Columns $appearance): array => [
                 TextInput::make($appearance->fee)->integer()->required()->minValue(0),
             ]),

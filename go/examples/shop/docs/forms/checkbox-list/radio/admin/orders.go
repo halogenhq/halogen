@@ -87,6 +87,20 @@ func DeliveryTimes(o *models.Order) *form.Form {
 
 //#endregion forms/checkbox-list/radio-7
 
+//#region forms/checkbox-list/radio-cards
+
+// MethodCards draws each method as a card with its icon.
+func MethodCards(o *models.Order) *form.Form {
+	return form.New(
+		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
+			Descriptions(shippingDescriptions()).
+			Cards().
+			EnumIcons(shippingMethods...),
+	)
+}
+
+//#endregion forms/checkbox-list/radio-cards
+
 //#region forms/checkbox-list/radio-8
 
 // DeliveryOnly takes no pickup while the counter is closed.

@@ -181,6 +181,18 @@ describe('a live field of an item', function () {
         postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'speakers.1.topic', 'state' => $state])->assertNotFound();
     });
 
+    it('comes before the hook of its list, which reads the items and sets a read-only total', function () {
+        $state = ['title' => 'Midsummer', 'minutes' => 999, 'slots' => [['title' => 'Doors', 'minutes' => '45'], ['title' => 'Late', 'minutes' => 'soon'], ['title' => 'Encore', 'minutes' => null]]];
+        $change = fn (string $field) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => $state])->assertOk();
+
+        $change('slots')->assertExactJson(['state' => ['minutes' => 45]]);
+        $change('slots.2.title')->assertExactJson(['state' => ['slots.2.minutes' => 6, 'minutes' => 51]]);
+        postJson('/festival/festivals', $state)->assertJsonValidationErrors('slots.1.minutes');
+        $state['slots'] = [['title' => 'Doors', 'minutes' => 45]];
+        postJson('/festival/festivals', $state)->assertRedirect();
+        expect(Festival::query()->sole()->minutes)->toBeNull();
+    });
+
     it('works in the modal of an action', function () {
         $festival = festival();
 

@@ -13,7 +13,8 @@ import (
 type RecordFile struct {
 	File
 	Directory string
-	// Name is the random part of the path, which names the file alone.
+	// Name is the random part of the path, which names the file alone, or the
+	// path of a file that no save stored.
 	Name string
 	// Field is the column that holds the file, itself or in its items.
 	Field string

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { descriptionId, type CheckboxList, type SelectOption } from '@halogenhq/core';
+import { descriptionId, titleId, type CheckboxList, type SelectOption } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { computed } from 'vue';
+import ChoiceCard from '@/components/fields/choice-card.vue';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
@@ -28,6 +29,7 @@ const items = computed(() =>
             // The first checkbox has the field's id, which a failed save focuses.
             id: from + index === 0 ? id : `${id}-${from + index}`,
             isChecked,
+            icon: component.icons?.[option.value] ?? option.icon,
             description: component.descriptions?.[option.value] ?? option.description,
             unavailable: disabled || disabledOptions.has(option.value) || (full.value && !isChecked),
         };
@@ -37,8 +39,31 @@ const items = computed(() =>
 
 <template>
     <ChoiceGrid :columns="gridColumns(component.columns ?? {})" :direction="component.gridDirection" class="gap-3">
+        <template v-if="component.cards">
+            <ChoiceCard
+                v-for="option in items"
+                :id="option.id"
+                :key="option.value"
+                :option="option"
+                :description="option.description"
+                :icon="option.icon"
+                :unavailable="option.unavailable"
+            >
+                <Checkbox
+                    :id="option.id"
+                    :checked="option.isChecked"
+                    :disabled="option.unavailable"
+                    :aria-invalid="invalid"
+                    :aria-labelledby="titleId(option.id)"
+                    :aria-describedby="option.description ? descriptionId(option.id) : undefined"
+                    @checked-change="(on) => emit('check', option.value, on === true)"
+                    @blur="emit('blur')"
+                />
+            </ChoiceCard>
+        </template>
         <Field
             v-for="option in items"
+            v-else
             :key="option.value"
             orientation="horizontal"
             :class="option.description ? undefined : 'choice-row'"

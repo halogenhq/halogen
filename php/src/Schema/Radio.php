@@ -15,15 +15,18 @@ final readonly class Radio extends WireObject implements BuiltinComponent
      * @param  Map<int>|Absent  $columns
      * @param  Map<string>|Absent  $descriptions
      * @param  list<string>|Absent  $disabledOptions
+     * @param  Map<CustomIcon|Icon>|Absent  $icons
      * @param  list<SelectOption>|Absent  $options
      */
     public function __construct(
         public FieldBase $fieldBase,
         public bool|Absent $boolean = Absent::Property,
+        public bool|Absent $cards = Absent::Property,
         public Map|Absent $columns = Absent::Property,
         public Map|Absent $descriptions = Absent::Property,
         public array|Absent $disabledOptions = Absent::Property,
         public GridDirection|Absent $gridDirection = Absent::Property,
+        public Map|Absent $icons = Absent::Property,
         public bool|Absent $inline = Absent::Property,
         public bool|Absent $nullable = Absent::Property,
         public array|Absent $options = Absent::Property,

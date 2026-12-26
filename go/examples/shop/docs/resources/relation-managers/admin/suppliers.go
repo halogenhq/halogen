@@ -59,6 +59,28 @@ func DeliveriesManager() *halogen.RelationManager[models.Supplier, models.Produc
 	//#endregion resources/managing-relationships/join-row
 }
 
+// ManualsManager takes the manual of a supplier's product beside its name.
+func ManualsManager() *halogen.RelationManager[models.Supplier, models.Product, models.User] {
+	return panels.NewRelationManager(func(s *models.Supplier) *[]models.Product { return &s.Products }).
+		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		Table(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name).Searchable())
+		}).
+		HeaderActions(action.NewAttachAction()).
+		RecordActions(action.NewEditAction()).
+		//#region resources/managing-relationships/files
+		Form(func(p *models.Product) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Name).Required().MaxLength(255),
+				form.NewFileUpload(&p.Manual).
+					Disk("public").
+					Directory("manuals").
+					AcceptedFileTypes("application/pdf"),
+			)
+		})
+	//#endregion resources/managing-relationships/files
+}
+
 // Suppliers lists the suppliers, each with the products that manager shows.
 func Suppliers(manager halogen.RelationManagerItem) *Resource[models.Supplier] {
 	return panels.NewResource[models.Supplier]().

@@ -115,3 +115,47 @@ func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
 		}
 	}
 }
+
+func TestTheHookOfAListRunsAfterThatOfAFieldInItsItems(t *testing.T) {
+	var read map[string]jsontext.Value
+	set := func(column string, value jsontext.Value) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+		return func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+			read = values
+			return schema.FormStatePatch{State: map[string]jsontext.Value{column: value}}, nil
+		}
+	}
+	both := []schema.Operation{schema.OperationCreate, schema.OperationEdit}
+	inputs := []bind.Input{
+		{Field: bind.Field{Column: "items"}, StateUpdated: set("total", jsontext.Value(`30`)), Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{
+			{Field: bind.Field{Column: "product"}, StateUpdated: set("price", jsontext.Value(`10`))},
+			{Field: bind.Field{Column: "price"}},
+			{Field: bind.Field{Column: "cost"}, VisibleFor: deny},
+		}}}}},
+		{Field: bind.Field{Column: "total"}, Unwritten: both, ReadOnlyOn: both},
+	}
+	state := map[string]jsontext.Value{"items": jsontext.Value(`[{"product":1,"price":""},{"product":2,"price":20,"cost":5}]`)}
+
+	patch, err := updateState(t.Context(), inputs, schema.OperationCreate, "items.0.product", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `[{"price":10,"product":1},{"price":20,"product":2}]`; string(read["items"]) != want {
+		t.Errorf("the list's hook reads %s, not %s", read["items"], want)
+	}
+	got, err := json.Marshal(patch, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"state":{"items.0.price":10,"total":30}}`; string(got) != want {
+		t.Errorf("the patch is %s, not %s", got, want)
+	}
+
+	inputs[1].EditableFor = deny
+	patch, err = updateState(t.Context(), inputs, schema.OperationCreate, "items", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patch.State) != 0 {
+		t.Errorf("the hook sets %v, a field that the user may not change", patch.State)
+	}
+}

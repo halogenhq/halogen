@@ -7,18 +7,18 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem};
+use super::select::{as_text, cards_problem, labelled, options_problem};
 use crate::form::field::DisabledFn;
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::ModelColumn;
-use crate::options::{EnumColumn, enum_options};
+use crate::options::{EnumColumn, HasIcon, enum_options};
 use crate::resource::RecordOptions;
 use crate::resource::engine::plugin_values::PluginValue;
 use laravel::validation::Rule;
 
 use crate::form::RuleKind;
-use crate::schema::{self, GridDirection, OptionGroup, Relationship, Responsive, SelectOption};
+use crate::schema::{self, GridDirection, Icon, OptionGroup, Relationship, Responsive, SelectOption};
 
 /// A choice of several options shown as checkboxes, bound to a list column of type `V`, such as
 /// `Json<Vec<String>>`, that a form can write (see [`FormValue`]) and that serializes. It writes the
@@ -56,6 +56,8 @@ struct CheckboxListSpec {
     grid_direction: Option<GridDirection>,
     searchable: bool,
     descriptions: BTreeMap<String, Label>,
+    cards: bool,
+    icons: BTreeMap<String, Icon>,
     min_items: Option<u32>,
     max_items: Option<u32>,
 }
@@ -142,6 +144,8 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             grid_direction: None,
             searchable: false,
             descriptions: BTreeMap::new(),
+            cards: false,
+            icons: BTreeMap::new(),
             min_items: None,
             max_items: None,
         };
@@ -316,19 +320,52 @@ impl<M, V> CheckboxList<M, V> {
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
-        let name = self.spec.field.name();
-        assert!(
-            !self.spec.record_options,
-            "the `{name}` checkbox list shows the descriptions of its related value's options"
-        );
         for (value, text) in descriptions {
-            let value = serde_json::to_value(value).ok().and_then(as_text).unwrap_or_else(|| {
-                panic!("a description of the `{name}` checkbox list is for a value that isn't a string or a number")
-            });
+            let value = self.spec.option_value(value, "a description");
             self.spec.descriptions.insert(value, text.into());
         }
         self.spec.settle_details();
         self
+    }
+
+    /// Draws each option as a card, with its icon, its label and its description. The whole card chooses it, and
+    /// [`columns`](Self::columns) sets cards beside each other.
+    pub fn cards(mut self) -> Self {
+        self.spec.cards = true;
+        self.spec.settle_details();
+        self
+    }
+
+    /// Shows an icon on the [`cards`](Self::cards) of some options, as `(value, icon)` pairs, such as
+    /// `[("express", Icon::Zap)]`, before or after the options. The panel fails to boot when a value
+    /// isn't one of the options, or without `cards`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to a string or a number, or when the list is a related value's, whose options
+    /// carry their own icons.
+    #[track_caller]
+    pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
+        for (value, icon) in icons {
+            let value = self.spec.option_value(value, "an icon");
+            self.spec.icons.insert(value, icon);
+        }
+        self.spec.settle_details();
+        self
+    }
+
+    /// Shows the icon that each option's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// As [`icons`](Self::icons) does.
+    #[track_caller]
+    pub fn enum_icons(self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        self.icons(V::Enum::icons())
     }
 
     /// Shows the options for which `disabled` holds, given the option's value as text and the request's
@@ -415,6 +452,18 @@ impl CheckboxListSpec {
         );
     }
 
+    #[track_caller]
+    fn option_value<O: Serialize>(&self, value: O, what: &str) -> String {
+        let name = self.field.name();
+        assert!(
+            !self.record_options,
+            "{what} of the `{name}` checkbox list comes with its related value's option"
+        );
+        serde_json::to_value(value).ok().and_then(as_text).unwrap_or_else(|| {
+            panic!("{what} of the `{name}` checkbox list is for a value that isn't a string or a number")
+        })
+    }
+
     // A disabled option stays among those that the rule allows: the request's `disabled_options_with` refuses it.
     fn allow_options(&mut self) {
         let allowed = labelled(self.values(), self.fixed_options(), &self.option_labels);
@@ -425,7 +474,10 @@ impl CheckboxListSpec {
 
     fn settle_details(&mut self) {
         let values = self.values();
-        let details = [("a description", self.descriptions.keys().collect())];
+        let details = [
+            ("a description", self.descriptions.keys().collect()),
+            ("an icon", self.icons.keys().collect()),
+        ];
         let given = self.fixed || self.record_options || self.field.relationship().is_some();
         let problem = options_problem(
             &self.field,
@@ -433,7 +485,8 @@ impl CheckboxListSpec {
             "`options`, `enum_options` or `option_groups`",
             &values,
             details,
-        );
+        )
+        .or_else(|| cards_problem(&self.field, self.cards, &self.icons));
         self.field.set_option_problem(problem);
     }
 
@@ -465,6 +518,8 @@ impl CheckboxListSpec {
                 .iter()
                 .map(|(value, text)| (value.clone(), text.text()))
                 .collect(),
+            cards: self.cards,
+            icons: self.icons.clone(),
             // The request's `FieldAccess` gives those of `disabled_options_with`.
             disabled_options: Vec::new(),
             min_items: self.min_items,
