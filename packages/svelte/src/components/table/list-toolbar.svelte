@@ -238,13 +238,13 @@
     );
 </script>
 
-{#if actions}<div class="@xl/list:hidden">{@render actions()}</div>{/if}
+{#if embedded?.creates && actions}<div class="@xl/list:hidden">{@render actions()}</div>{/if}
 <div
     bind:this={toolbar}
     class={cn(
         'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
         // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-        !hasControls && !filters && (actions ? 'hidden @xl/list:grid' : 'hidden'),
+        !hasControls && !filters && (!actions ? 'hidden' : embedded?.creates && 'hidden @xl/list:grid'),
         until && HIDDEN_FROM[until],
     )}
     data-hidden-from={until}
@@ -292,8 +292,15 @@
                 />
             </Suspense>
         {/if}
-        <!-- Grows from what it shows, so that its toolbar measures the row's room rather than its own width. -->
-        {#if actions}<div class="hidden min-w-0 flex-auto @xl/list:block">{@render actions()}</div>{/if}
+        <!-- On a wide row it grows from what it shows, so that its toolbar measures the row's room rather than its own width. On a narrow one it gives up its room before the search does. -->
+        {#if actions}<div
+                class={cn(
+                    'min-w-0 @xl/list:block @xl/list:flex-auto',
+                    embedded?.creates ? 'hidden' : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                )}
+            >
+                {@render actions()}
+            </div>{/if}
     </div>
     {#if chips}
         <div

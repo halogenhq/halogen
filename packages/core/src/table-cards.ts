@@ -1,4 +1,4 @@
-import { forValue, isBlank } from './cell-values';
+import { cellDescription, forValue, isBlank } from './cell-values';
 import { isBuiltinColumn } from './components';
 import type { Column, ResourceRecord, TextColumn } from './contract.gen';
 import { cellState } from './record';
@@ -58,7 +58,15 @@ export function cardPlaces(
                 ? !column.card || column.card === 'meta'
                 : column.card === 'meta' && hasValue(column, record)),
     );
-    return { title, badge, description, meta };
+    // The title's own second line.
+    const under = title && cellDescription(title, record);
+    return { title, badge, description, meta, under };
+}
+
+// Without a line between the title and the facts, the row's action under the menu would be too near for a finger, so it
+// stands beside it on the title's line.
+export function actsOnTitleLine({ under, description }: ReturnType<typeof cardPlaces>) {
+    return !under && !description;
 }
 
 // The one on the card's first line.

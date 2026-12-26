@@ -5,6 +5,7 @@ export {
     type PlainColumn,
     WITHOUT_TEXT,
     cardImage,
+    actsOnTitleLine,
     cardPlaces,
     factKind,
     factTip,

@@ -30,6 +30,9 @@ export type EmbeddedTable = {
     isCard?: boolean;
     // On the card of the answer that holds it, whose lines its rows are.
     isOnCard?: boolean;
+    // Whether the page's own actions hold a New button, whose words take a row of their own in a narrow list. Without one
+    // they fold into the toolbar.
+    creates?: boolean;
     // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;

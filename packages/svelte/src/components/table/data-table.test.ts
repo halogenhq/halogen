@@ -459,7 +459,7 @@ describe('cards', () => {
                 recordActions: [{ type: 'action', name: 'publish', label: 'Publish' }],
             } as unknown as Partial<Resource['table']>,
             {
-                recordActions: { 1: { publish: {} } },
+                recordActions: { 1: { publish: {} }, 2: { publish: {} } },
                 records: {
                     ...records,
                     data: [
@@ -491,7 +491,9 @@ describe('cards', () => {
         expect(action.classList).toContain('float-end');
         expect(textOf(action)).toBe('Publish');
         expect(action.nextElementSibling!.classList).not.toContain('flex');
-        // Without a line under its title, the swatch is a fact as any other.
+        // Without a line under its title, the action stands on the title's line and the swatch is a fact as any other.
+        const beside = within(second).getByRole('button', { name: 'Publish' });
+        expect(beside.closest('.float-end')!.nextElementSibling!.contains(within(second).getByRole('link'))).toBe(true);
         expect(terms(second)).toEqual(['Author', 'Section']);
     });
 
@@ -911,12 +913,13 @@ describe('what a list lines up', () => {
         }
     });
 
-    it("shows an embedded list's actions above a narrow list, over no empty toolbar", async () => {
+    it("shows an embedded list's New above a narrow list, over no empty toolbar", async () => {
         const embedded = {
             namespace: 'posts',
             prop: 'posts',
             url: '/admin/staff/1/posts',
             recordUrl: () => '/admin/staff/1/posts/1',
+            creates: true,
             runnerFor: () => ({ run: () => {}, running: null }),
         } as unknown as DataTableProps['embedded'];
         await renderTable(undefined, {}, { embedded }, { actions: () => part('button', { type: 'button' }, 'Attach') });
