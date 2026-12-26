@@ -1,9 +1,3 @@
-<script lang="ts">
-import { lazyPart } from '@/lib/lazy';
-
-const AddFilterMenu = lazyPart(() => import('@/components/filters/add-filter-menu.vue'));
-</script>
-
 <script setup lang="ts">
 import { sameJson, type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
 import { changedFilters, filtersFormParts, shownFilters, type FilterLabels } from '@halogenhq/core/filters';
@@ -13,10 +7,9 @@ import FilterControl from './filter-control.vue';
 import FiltersSection from './filters-section.vue';
 import { isWritten, type FiltersTable } from './props';
 import { GridLayout } from '@/components/fields/grid';
+import AddFilterMenu from '@/components/filters/add-filter-menu.vue';
 import { Button } from '@/components/patterns/button';
 import StatusBadge from '@/components/patterns/status-badge.vue';
-import PartSuspense from '@/components/suspense.vue';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -123,14 +116,15 @@ const parts = computed(() =>
                 )
             "
         >
-            <PartSuspense v-if="addable.length > 0">
-                <AddFilterMenu :filters="addable" @add="(name: string) => (added = [...added, name])">
-                    <template #trigger="{ props, children }">
-                        <Button type="button" variant="outline" v-bind="props"><component :is="children" /></Button>
-                    </template>
-                </AddFilterMenu>
-                <template #fallback><Skeleton aria-hidden="true" class="h-8 w-28" /></template>
-            </PartSuspense>
+            <AddFilterMenu
+                v-if="addable.length > 0"
+                :filters="addable"
+                @add="(name: string) => (added = [...added, name])"
+            >
+                <template #trigger="{ props, children }">
+                    <Button type="button" variant="outline" v-bind="props"><component :is="children" /></Button>
+                </template>
+            </AddFilterMenu>
             <Button v-if="deferred" type="submit" class="ms-auto">
                 {{ t('table.filters.apply') }}
                 <StatusBadge v-if="changes > 0">

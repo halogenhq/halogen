@@ -14,6 +14,7 @@ import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
+import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
@@ -278,7 +279,7 @@ Show.layout = (props: Props & SharedProps): PageLayout => [
                         states={props.actionStates ?? {}}
                         controls={
                             props.discussion && (
-                                <Suspense fallback={null}>
+                                <Suspense fallback={<DiscussionPlaceholder />}>
                                     <DiscussionButton discussion={props.discussion} />
                                 </Suspense>
                             )

@@ -9,6 +9,7 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { formPageWidth } from '@halogenhq/core/page-cards';
+import { DiscussionPlaceholder } from '@/components/discussions/discussion-placeholder';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordNavigation } from '@/components/record-navigation';
 import { RenderHook } from '@/components/render-hook';
@@ -130,7 +131,7 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                             choice="none"
                             controls={
                                 discussion && (
-                                    <Suspense fallback={null}>
+                                    <Suspense fallback={<DiscussionPlaceholder />}>
                                         <DiscussionButton discussion={discussion} />
                                     </Suspense>
                                 )
