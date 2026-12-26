@@ -1,0 +1,3 @@
+kind: Added
+body: 'The migration in the 0.8 upgrade guide that gives saved screens a `tab` or a `lens` can be undone, if you go back to 0.7.'
+time: 2026-12-26T19:00:00.000000+07:00

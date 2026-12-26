@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-Before 1.0, features and bug fixes go to the latest minor release of Halogen. The minor before the latest gets security fixes for 30 days after the latest came out. To keep receiving fixes, move to each minor release with its [upgrade guide](upgrade/index.md).
+Before 1.0, the latest minor release of Halogen gets features, bug fixes and security fixes. The minor before it gets security fixes for 30 days after the latest came out. To keep receiving fixes, move to each minor release with its [upgrade guide](upgrade/index.md).
 
 From 1.0, features go to the latest major release. The major release before it receives bug fixes until the next one comes out. It receives security fixes for one year after its successor came out.
 
@@ -19,14 +19,17 @@ From 1.0, features go to the latest major release. The major release before it r
 
 Each minor release of Halogen runs on one minor release of Laravel Rust and Laravel Go, and on one major release of Laravel PHP:
 
-| Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support |
-|---|---|---|---|---|
-| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported |
-| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 |
-| 0.5 | 0.4 | 0.4 | None | Ended |
-| 0.4 | 0.4 | None | None | Ended |
-| 0.3 and 0.2 | 0.3 | None | None | Ended |
-| 0.1 | 0.2 | None | None | Ended |
+| Halogen | Laravel Rust | Laravel Go | Laravel PHP | Support | Docs |
+|---|---|---|---|---|---|
+| 0.7 | 0.5 | 0.5 | 13.47 or a later 13 release | Supported | [0.7.0](https://github.com/halogenhq/halogen/tree/v0.7.0/docs) |
+| 0.6 | 0.5 | 0.5 | None | Security fixes until January 25, 2027 | [0.6.3](https://github.com/halogenhq/halogen/tree/v0.6.3/docs) |
+| 0.5 | 0.4 | 0.4 | None | Ended | [0.5.1](https://github.com/halogenhq/halogen/tree/v0.5.1/docs) |
+| 0.4 | 0.4 | None | None | Ended | [0.4.1](https://github.com/halogenhq/halogen/tree/v0.4.1/docs/rust) |
+| 0.3 | 0.3 | None | None | Ended | [0.3.0](https://github.com/halogenhq/halogen/tree/v0.3.0/docs/rust) |
+| 0.2 | 0.3 | None | None | Ended | [0.2.0](https://github.com/halogenhq/halogen/tree/v0.2.0/docs) |
+| 0.1 | 0.2 | None | None | Ended | [0.1.0](https://github.com/halogenhq/halogen/blob/v0.1.0/README.md), a README |
+
+The last column leads to the docs of that release on GitHub. A page there may name the file of a sample instead of showing it. Open the file at the same tag to read the code.
 
 To see which version your application has, run :rust[`cargo tree -p laravel-rust --depth 0`]:go[`go list -m go.laravel.com`]:php[`php artisan --version`]. :rust[If it's older than the one in the table, update Laravel first.]:go[If it's older than the one in the table, update Laravel first.]:php[If it's older than 13.47, update Laravel first.] A :rust[patch]:go[patch]:php[minor or patch] release of Laravel works without a release of Halogen.
 
@@ -91,7 +94,7 @@ The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lis
 | 0.2 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) |
 | 0.1 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) |
 
-This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development.
+This documentation has two versions. Read `0.x` for the latest release, and `main` for what is in development. For an older release, open its docs from the [table above](#laravel-versions).
 
 ## Reporting a vulnerability [#security-policy]
 
@@ -104,4 +107,4 @@ If you find a security problem, [report it privately on GitHub](https://github.c
 
 If the problem is in a dependency, report it to that project. If you aren't sure where it belongs, report it to us and we may forward it.
 
-We confirm your report, and publish an advisory together with the fix. The advisory names you, unless you don't want that. The [security policy](https://github.com/halogenhq/halogen/blob/main/.github/SECURITY.md) lists the releases it covers.
+You get an answer within 7 days. If we confirm the problem, the fix ships in a release with an advisory that names you, unless you decline. We can't promise a date for a fix. It goes to the releases that the [table](#laravel-versions) lists as supported or with security fixes.

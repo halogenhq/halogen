@@ -57,7 +57,18 @@ When a user selects several records, such as ten orders to delete, Halogen check
 
 You may answer with a plain yes or no. To tell the user why, answer with :rust[`Access::deny`]:go[`auth.Deny`]:php[`Response::deny`] and a sentence, as in the examples above. The user reads it when they try.
 
-A refusal is a `403`. If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`], which answers with a `404`.
+How the answer looks depends on the request:
+
+| The user | Gets |
+|---|---|
+| Opens a page | An error page with your sentence and the status `403`. |
+| Saves a create or an edit form | A redirect back to the form, with your sentence in a toast. They keep what they typed. |
+| Runs an action, such as **Delete** | An error page with your sentence and the status `403`. If the action [changes the row right away](../actions/results-and-undo.md#optimistic), the page stays open, the row goes back and a toast shows your sentence. |
+| Sends a request to the [HTTP API](../ai-and-api/http-api.md) | A `403` with your sentence in `detail`. |
+
+So a test of a refused save checks for a redirect, and that nothing changed in the database. To get the error page for a save too, [turn the toasts off](../panels/index.md#errors).
+
+If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`]. A `404` then takes the place of the `403`, and a refused save says that the record is gone. Nobody reads your sentence.
 
 :::rust
 A policy method may be async, and it may return a `bool`, an `Access`, or a `Result` of either.

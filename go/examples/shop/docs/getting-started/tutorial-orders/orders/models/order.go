@@ -95,7 +95,7 @@ type Order struct {
 	CustomerID int64       `json:"customer_id"`
 	Number     string      `json:"number"`
 	Status     OrderStatus `json:"status" db:",default"`
-	// Total is what the customer paid, shipping included.
+	// Total is what the customer pays for the items.
 	Total numeric.Decimal `json:"total"`
 	// ShippingCountry is the country the order ships to.
 	ShippingCountry string      `json:"shipping_country"`
