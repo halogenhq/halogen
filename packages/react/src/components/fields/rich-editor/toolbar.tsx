@@ -253,7 +253,7 @@ export function FloatingToolbars({
             appendTo={() => container.current ?? document.body}
             shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node}
             getReferencedVirtualElement={() => floatingAnchor(editor, nodes)}
-            options={floatingOptions(() => container.current, node)}
+            options={floatingOptions(editor, () => container.current, node)}
             className="z-20"
         >
             <SharedTips>

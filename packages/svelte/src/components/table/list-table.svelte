@@ -1,11 +1,7 @@
 <script module lang="ts">
+    import FilterIndicators from '@/components/filters/filter-indicators.svelte';
     import { lazyPart } from '@/lib/lazy';
 
-    // The filters' chips show only on some visits, so the list's first load leaves their code out.
-    const FilterIndicators = lazyPart(
-        () => import('@/components/filters/filter-indicators.svelte'),
-        'FilterIndicators',
-    );
     // A list's filters above, below or in a sidebar load with the first list that has them there.
     const FiltersPanel = lazyPart(
         () => import('@/components/filters/table-filters/filters-panel.svelte'),
@@ -564,10 +560,7 @@
 {/snippet}
 
 {#snippet filterChips()}
-    <Suspense>
-        <FilterIndicators {...chips} />
-        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-6 w-32" />{/snippet}
-    </Suspense>
+    <FilterIndicators {...chips} />
 {/snippet}
 
 {#snippet modals()}
@@ -614,7 +607,7 @@
                     value={query.locale ?? schema.locales.active}
                     onChange={session.showLocale}
                 />
-                {#snippet fallback()}<Skeleton aria-hidden="true" class="h-8 w-48" />{/snippet}
+                {#snippet fallback()}<Skeleton aria-hidden="true" class="h-7 w-48" />{/snippet}
             </Suspense>
         {/if}
         {#if toolbar}

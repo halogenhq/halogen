@@ -107,6 +107,7 @@ export {
     hintId,
     errorId,
 } from './field-text';
+export { richTextLines } from './rich-text-lines';
 export { type FieldConflict } from './form-merge';
 export { localeMarks, requiredLocales } from './form-locales';
 export {

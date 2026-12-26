@@ -1,7 +1,7 @@
 // What a phone, or a narrow window, leaves little room for: the labels beside a chart's horizontal bars, the placeholders
-// of an overview's figures, a host's wide buttons beside a page's title and in the top bar, and the toolbar under a table
-// of the rich editor. The Forge has no horizontal chart and no buttons of its own in those places, so the page's props
-// bring them.
+// of an overview's figures and of the parts that load after their page, a host's wide buttons beside a page's title and
+// in the top bar, a list's tabs, and the toolbar of a table in the rich editor. The Forge has no horizontal chart and no
+// buttons of its own in those places, so the page's props bring them.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, hold, staff, test, withPage } from './support';
@@ -127,52 +127,67 @@ test.describe("a host's wide buttons", () => {
         });
     }
 
-    test("scroll in a phone's top bar, which keeps its own buttons in view", async ({ page }) => {
-        await page.setViewportSize(PHONE);
-        await placeButtons(page, ['topbarStart', 'globalSearchBefore', 'topbarEnd']);
-        await page.goto('/admin/forge/issues');
-        const bar = page.locator('[data-halogen-topbar]');
-        const buttons = bar.getByRole('button', { name: LABEL, exact: true });
-        await expect(buttons).toHaveCount(3);
-        for (const name of ['Search', /^Notifications/, /^Linh Tran/]) {
-            await expect(bar.getByRole('button', { name }).first()).toBeInViewport({ ratio: 1 });
-        }
-        for (const button of await buttons.all()) {
-            await button.focus();
-            await expect(button).toBeInViewport();
-        }
-    });
+    for (const width of [PHONE.width, 800, 1024]) {
+        test(`scroll in the top bar, which keeps its own buttons in view at ${width} px`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await placeButtons(page, ['topbarStart', 'globalSearchBefore', 'globalSearchAfter', 'topbarEnd']);
+            await page.goto('/admin/forge/issues');
+            const bar = page.locator('[data-halogen-topbar]');
+            const buttons = bar.getByRole('button', { name: LABEL, exact: true });
+            await expect(buttons).toHaveCount(4);
+            for (const name of [/^Search/, /^Notifications/, /^Linh Tran/]) {
+                await expect(bar.getByRole('button', { name }).first()).toBeInViewport({ ratio: 1 });
+            }
+            const badge = bar.locator('[data-halogen-environment="badge"] [data-halogen-badge] > span');
+            if (await badge.isVisible()) {
+                expect(await badge.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+            }
+            for (const button of await buttons.all()) {
+                await button.focus();
+                await expect(button).toBeInViewport();
+            }
+        });
+    }
 });
+
+// The rows that a new table has at least.
+async function writeTable(page: Page, rows: number) {
+    await page.goto('/admin/forge/posts/create');
+    const editor = page.getByRole('textbox', { name: 'Content' });
+    await editor.click();
+    await page.keyboard.type('The line over the table');
+    await page.keyboard.press('Enter');
+    const formatting = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const table = formatting.getByRole('button', { name: 'Table', exact: true });
+    if (await table.isVisible()) await table.click();
+    else {
+        await formatting.getByRole('button', { name: 'More formatting', exact: true }).click();
+        await page.getByRole('menu').getByText('Table', { exact: true }).click();
+    }
+    const cells = editor.getByRole('cell').or(editor.getByRole('columnheader'));
+    await cells.first().click();
+    // Tab goes to the next cell, and from the last to a new row's first.
+    while ((await editor.getByRole('row').count()) < rows) await page.keyboard.press('Tab');
+    return { editor, cells, toolbar: page.getByRole('toolbar', { name: 'Table formatting', exact: true }) };
+}
+
+const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 for (const width of [PHONE.width, 1440]) {
     test(`a table's toolbar covers no line of the text at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto('/admin/forge/posts/create');
-        const editor = page.getByRole('textbox', { name: 'Content' });
-        await editor.click();
-        await page.keyboard.type('The line over the table');
-        await page.keyboard.press('Enter');
-        const formatting = page.getByRole('toolbar', { name: 'Formatting of Content' });
-        const table = formatting.getByRole('button', { name: 'Table', exact: true });
-        if (await table.isVisible()) await table.click();
-        else {
-            await formatting.getByRole('button', { name: 'More formatting', exact: true }).click();
-            await page.getByRole('menu').getByText('Table', { exact: true }).click();
-        }
-        const cells = editor.getByRole('cell').or(editor.getByRole('columnheader'));
-        await cells.first().waitFor();
+        const { editor, cells, toolbar } = await writeTable(page, 3);
         await editor.getByRole('paragraph').last().click();
         await page.keyboard.type('The line under the table');
         await cells.first().click();
-        const toolbar = page.getByRole('toolbar', { name: 'Table formatting', exact: true });
         await expect(toolbar).toBeVisible();
         for (const text of ['The line over the table', 'The line under the table']) {
             await expect
                 .poll(
                     async () => {
-                        const line = (await editor.getByText(text, { exact: true }).boundingBox())!;
-                        const box = (await toolbar.boundingBox())!;
-                        return box.y >= line.y + line.height || box.y + box.height <= line.y;
+                        const line = await box(editor.getByText(text, { exact: true }));
+                        const bar = await box(toolbar);
+                        return bar.y >= line.y + line.height || bar.y + bar.height <= line.y;
                     },
                     { message: text },
                 )
@@ -180,3 +195,97 @@ for (const width of [PHONE.width, 1440]) {
         }
     });
 }
+
+test("a tall table's toolbar stays in the window, on the rows that the cursor isn't in", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    const { editor, cells, toolbar } = await writeTable(page, 24);
+    // Beside a narrower table there is room for the toolbar.
+    await cells.first().click();
+    await page.keyboard.type('A heading as wide as the text');
+    const main = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const save = page.locator('[data-sticky-action-bar]');
+    const rows = editor.getByRole('row');
+    for (const [row, block] of [
+        [0, 'center'],
+        [12, 'center'],
+        [12, 'end'],
+    ] as const) {
+        await rows.nth(row).evaluate((element, at) => element.scrollIntoView({ block: at }), block);
+        await cells.nth(row * 3).click();
+        await expect(toolbar).toBeVisible();
+        await expect
+            .poll(async () => {
+                const [bar, table, own, top, bottom] = [
+                    toolbar,
+                    editor.locator('tbody'),
+                    rows.nth(row),
+                    main,
+                    save,
+                ].map(box);
+                const { y, height } = await bar;
+                const line = await own;
+                return {
+                    onTable: y >= (await table).y - 1,
+                    underMain: y >= (await top).y + (await top).height - 1,
+                    overSave: y + height <= (await bottom).y + 1,
+                    offRow: y >= line.y + line.height || y + height <= line.y,
+                };
+            }, `row ${row} at the ${block}`)
+            .toEqual({ onTable: true, underMain: true, overSave: true, offRow: true });
+    }
+});
+
+// The parts of a page whose code comes after it, each in its place from the start.
+for (const { name, url, parts, stays } of [
+    {
+        name: "a list's filters",
+        url: '/admin/forge/subscribers',
+        parts: /quick-filter/,
+        stays: (page: Page) => page.getByRole('button', { name: 'Reset', exact: true }),
+    },
+    {
+        name: "a page's discussion",
+        url: '/admin/forge/posts/57/edit',
+        parts: /discussion-button/,
+        stays: (page: Page) => page.getByRole('heading', { level: 1 }),
+    },
+    {
+        name: 'a locked text',
+        url: '/admin/forge/posts/57/edit',
+        parts: /rich-editor/,
+        stays: (page: Page) =>
+            page
+                .getByRole('group')
+                .filter({ has: page.getByText('Content', { exact: true }) })
+                .last(),
+    },
+]) {
+    test(`${name} takes its room before its code has loaded`, async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        const release = await hold(page, parts);
+        await page.goto(url);
+        const part = stays(page);
+        await part.waitFor();
+        const before = await box(part);
+        const loaded = page.waitForResponse(parts);
+        release();
+        await loaded;
+        await page.waitForLoadState('networkidle');
+        const after = await box(part);
+        for (const side of ['x', 'y', 'width', 'height'] as const) {
+            expect(Math.abs(after[side] - before[side]), side).toBeLessThan(2);
+        }
+    });
+}
+
+test.describe('the tabs of a list', () => {
+    test.use({ storageState: staff('moderator') });
+
+    test("show a phone each label whole, in the moderator's Vietnamese", async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        await page.goto('/admin/forge/posts');
+        const label = page.getByRole('tab').getByText('Chưa có người duyệt', { exact: true });
+        await label.waitFor();
+        expect(await label.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    });
+});

@@ -23,9 +23,11 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import ControlPlaceholder from './control-placeholder.vue';
 import LabelledPlaceholder from './labelled-placeholder.vue';
+import TextPlaceholder from './text-placeholder.vue';
 
-// A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar, and a file
-// field's as its zone, with the row of a file that it holds. A locked one has neither.
+// A control's within its field's frame. An editor's is as tall as the editor starts, with its toolbar and its text, which
+// a locked rich editor shows alone. A file field's is as its zone, with the row of a file that it holds, and as a
+// control's while it is locked.
 const { component, value, disabled } = defineProps<{
     component: FieldComponent;
     value: FieldValue;
@@ -34,19 +36,24 @@ const { component, value, disabled } = defineProps<{
 }>();
 const t = useTranslator();
 const isLocked = computed(() => disabled || !!component.readOnly);
+const isText = computed(() => component.component === 'RichEditor');
+const isTextAlone = computed(() => isText.value && isLocked.value);
 const editorHeight = computed(() => EDITOR_HEIGHTS[component.component]);
-const minHeight = computed(() => ('minHeight' in component ? (component.minHeight ?? undefined) : undefined));
+const minHeight = computed(() =>
+    'minHeight' in component && !isTextAlone.value ? (component.minHeight ?? undefined) : undefined,
+);
 </script>
 
 <template>
     <LabelledPlaceholder v-if="labelInside" :label="component.label" />
     <Skeleton
-        v-else-if="editorHeight && !isLocked"
+        v-else-if="editorHeight"
         role="status"
-        :class="cn('box-content rounded-lg', editorHeight)"
+        :class="cn('box-content rounded-lg', isTextAlone ? 'p-px' : editorHeight)"
         :style="{ minHeight }"
     >
         <span class="sr-only">{{ t('forms.fields.editor.loading', { label: component.label }) }}</span>
+        <TextPlaceholder v-if="isText" :value="value" />
     </Skeleton>
     <Skeleton
         v-else-if="component.component === 'FileUpload' && !isLocked"

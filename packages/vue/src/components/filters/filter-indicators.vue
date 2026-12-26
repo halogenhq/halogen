@@ -1,3 +1,10 @@
+<script lang="ts">
+import { lazyPart } from '@/lib/lazy';
+
+// The filter behind a chip, which shows only on some visits.
+const QuickFilter = lazyPart(() => import('@/components/filters/quick-filter.vue'));
+</script>
+
 <script setup lang="ts">
 import type { Filter, FilterForm, FilterIndicator, FilterValue } from '@halogenhq/core';
 import {
@@ -10,9 +17,9 @@ import {
 } from '@halogenhq/core/filters';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import AddFilterMenu from '@/components/filters/add-filter-menu.vue';
-import QuickFilter from '@/components/filters/quick-filter.vue';
 import { Button } from '@/components/patterns/button';
 import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
+import PartSuspense from '@/components/suspense.vue';
 import { useTranslator } from '@/lib/i18n';
 
 // A chip opens its filter, which applies as it changes, and its button removes it. A custom filter's indicator that
@@ -127,25 +134,33 @@ function change({ name }: Filter, value: FilterValue | undefined) {
         :class="chips.every((chip) => chip.class) ? '@3xl/list:hidden' : undefined"
     >
         <template #editor="{ chip }">
-            <QuickFilter
-                v-if="!isOnOff(chip.filter)"
-                :filter="chip.filter"
-                :value="values[chip.filter.name]"
-                :labels="labels[chip.filter.name] ?? {}"
-                :form="forms?.[chip.filter.name]"
-                :options-url="optionsUrl"
-                :label="chip.label"
-                :default-open="chip.isAdded"
-                @change="(value) => change(chip.filter, value)"
-                @open-change="(opens) => opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })"
-                @open-change-complete="(opens) => !opens && close(chip.filter.name)"
-            >
-                <template #trigger="{ props }">
-                    <Button variant="ghost" size="xs" class="-ms-1.5 min-w-0 px-1.5 font-normal" v-bind="props">
+            <PartSuspense v-if="!isOnOff(chip.filter)">
+                <QuickFilter
+                    :filter="chip.filter"
+                    :value="values[chip.filter.name]"
+                    :labels="labels[chip.filter.name] ?? {}"
+                    :form="forms?.[chip.filter.name]"
+                    :options-url="optionsUrl"
+                    :label="chip.label"
+                    :default-open="chip.isAdded"
+                    @change="(value) => change(chip.filter, value)"
+                    @open-change="
+                        (opens) => opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })
+                    "
+                    @open-change-complete="(opens) => !opens && close(chip.filter.name)"
+                >
+                    <template #trigger="{ props }">
+                        <Button variant="ghost" size="xs" class="-ms-1.5 min-w-0 px-1.5 font-normal" v-bind="props">
+                            <span class="truncate">{{ chip.label }}</span>
+                        </Button>
+                    </template>
+                </QuickFilter>
+                <template #fallback>
+                    <Button variant="ghost" size="xs" class="-ms-1.5 min-w-0 px-1.5 font-normal" disabled>
                         <span class="truncate">{{ chip.label }}</span>
                     </Button>
                 </template>
-            </QuickFilter>
+            </PartSuspense>
         </template>
         <AddFilterMenu
             v-if="addable.length > 0"

@@ -27,9 +27,9 @@ const ABOVE_CONTENT: RenderHook[] = ['contentBefore', 'pageHeaderHeadingBefore',
 
 const BAR = 'flex items-center gap-2 *:contents';
 
-// A phone's top bar keeps its own buttons in view: the name of the page above gives way first, then the place at the
-// bar's start, then the others, each of which scrolls sideways.
-const TOPBAR = `${BAR} max-md:no-scrollbar max-md:-m-1 max-md:min-w-0 max-md:overflow-x-auto max-md:p-1`;
+// The top bar keeps its own buttons in view: the name of the page above gives way first, then the places around them, each
+// of which scrolls sideways. On a phone the one at the bar's start gives way before the others.
+const TOPBAR = `${BAR} -m-1 no-scrollbar min-w-0 overflow-x-auto p-1`;
 
 const COLUMN = 'flex flex-col gap-2';
 

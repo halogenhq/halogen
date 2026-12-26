@@ -14,6 +14,7 @@ import {
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
+import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -64,8 +65,6 @@ import type { ClientTable } from '@/lib/table-features';
 
 // A client-side table, with the features that sort and search its records in the browser.
 const ClientDataTable = lazyExport(() => import('@/components/table/client-data-table'), 'ClientDataTable');
-// The filters' chips show only on some visits, so the list's first load leaves their code out.
-const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // A board's columns and the drag and drop of its cards.
 const DataTableBoard = lazyExport(() => import('@/components/table/data-table-board'), 'DataTableBoard');
 // The saved views' menu loads with a list that keeps them.
@@ -486,19 +485,17 @@ export function ListTable({
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
     const chips = toolbar && filtered && (
-        <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
-            <FilterIndicators
-                filters={resource.table.filters}
-                values={filters}
-                labels={labels}
-                forms={filterForms ?? undefined}
-                indicators={filterIndicators ?? undefined}
-                promoted={promotedFilters(resource.table)}
-                optionsUrl={listBase}
-                onChange={session.changeFilter}
-                onReset={session.reset}
-            />
-        </Suspense>
+        <FilterIndicators
+            filters={resource.table.filters}
+            values={filters}
+            labels={labels}
+            forms={filterForms ?? undefined}
+            indicators={filterIndicators ?? undefined}
+            promoted={promotedFilters(resource.table)}
+            optionsUrl={listBase}
+            onChange={session.changeFilter}
+            onReset={session.reset}
+        />
     );
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = beside !== '3xl';
@@ -507,7 +504,7 @@ export function ListTable({
             <ListCardBand>
                 {embedded?.header}
                 {locales && (
-                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
+                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-7 w-48" />}>
                         <ContentLocaleSwitcher
                             locales={locales.available}
                             value={query.locale ?? locales.active}

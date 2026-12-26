@@ -228,6 +228,75 @@ describe('a form session', () => {
     });
 });
 
+describe("a changed field's error", () => {
+    const errors = { title: 'Required', slug: 'Required', notes: 'Too short' };
+    const post = [text('title'), text('slug', { deriveFrom: { field: 'title', using: 'slug' } }), text('notes')];
+
+    it('goes, with the errors of the fields that follow it, and leaves the others', () => {
+        const { session, form } = open({ components: post });
+        session.setErrors(errors);
+        session.setValue('title', '');
+        expect(form().errors).toEqual(errors);
+        session.setValue('title', 'Hello');
+        expect(form().values.slug).toBe('hello');
+        expect(form().errors).toEqual({ notes: 'Too short' });
+    });
+
+    it('goes where the page brought it, until the page brings another', () => {
+        const options = { components: post, operation: 'create', t, notify } as const;
+        const { session, form } = open({ ...options, errors });
+        session.setValue('notes', 'Longer');
+        session.setOptions({ ...options, errors: { ...errors } });
+        expect(form().errors).toEqual({ title: 'Required', slug: 'Required' });
+        session.setOptions({ ...options, errors: { notes: 'Too long' } });
+        expect(form().errors).toEqual({ notes: 'Too long' });
+    });
+
+    it('stays until the answer for a field that the server validates as the user leaves it', () => {
+        const components = [text('title', { liveValidation: true })];
+        const { session, form } = open({ components, endpoint: { method: 'post', url: '/admin/posts' } });
+        session.setErrors({ title: 'Required' });
+        session.setValue('title', 'Hello');
+        expect(form().errors).toEqual({ title: 'Required' });
+        const modal = open({ components, endpoint: { method: 'post', url: '/x', wrap: (input) => ({ input }) } });
+        modal.session.setErrors({ title: 'Required' });
+        modal.session.setValue('title', 'Hello');
+        expect(modal.form().errors).toEqual({});
+    });
+
+    it("goes in the locale that the user types in, and leaves the other locales'", () => {
+        const { session, form } = open({
+            components: [text('title', { translatable: true })],
+            locales: {
+                available: [
+                    { code: 'en', label: 'English' },
+                    { code: 'vi', label: 'Vietnamese' },
+                ],
+                active: 'en',
+            },
+        });
+        session.setErrors({ 'title.en': 'Required', 'title.vi': 'Required' });
+        session.setValue('title', 'Hello');
+        expect(form().errors).toEqual({ 'title.vi': 'Required' });
+    });
+
+    it("goes for an item's field alone, and moves with the item", () => {
+        const list = { component: 'Repeater', name: 'speakers', label: 'Speakers', required: false };
+        const { session, form } = open({
+            components: [{ ...list, children: [text('name'), text('role')] }] as Component[],
+            record: { speakers: [{ name: '' }, { name: '' }] },
+        });
+        const first = { 'speakers.0.name': 'Required', 'speakers.0.role': 'Required' };
+        session.setErrors({ speakers: 'Too few', ...first, 'speakers.1.name': 'Taken' });
+        session.item('speakers', 0).setValue('name', 'An');
+        expect(form().errors).toEqual({ 'speakers.0.role': 'Required', 'speakers.1.name': 'Taken' });
+        session.moveItems('speakers', [1, 0]);
+        expect(form().errors).toEqual({ 'speakers.1.role': 'Required', 'speakers.0.name': 'Taken' });
+        session.moveItems('speakers', [1]);
+        expect(form().errors).toEqual({ 'speakers.0.role': 'Required' });
+    });
+});
+
 describe("a related record's store", () => {
     const customer = {
         component: 'Group',

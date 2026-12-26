@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { isBuiltin } from './components';
+import { isBuiltin, isRelatedRecord, type FormField } from './components';
 import type { Component, FieldBase } from './contract.gen';
 
 // The renderer has already folded `requiredOn` and a `requiredWhen` that holds into `required`.
@@ -35,6 +35,24 @@ export function validatesOnBlur(component: Pick<FieldBase, 'liveValidation'>, op
 // A repeater's field has an error when one of its items does, as `name.0.title`.
 export function hasError(errors: Record<string, string>, name: string) {
     return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
+}
+
+// The errors that stay once the field at `path` changes, the same object where it had none. Its own goes, with those of
+// its parts, as `tags.0`, or as `title.vi` of the `locale` that changed alone. The fields of a list's items and of a
+// related record keep theirs, which go as those fields change.
+export function errorsAfterChange(
+    errors: Record<string, string>,
+    field: FormField,
+    path = field.name,
+    locale: string | null = null,
+): Record<string, string> {
+    const holdsFields =
+        isRelatedRecord(field) ||
+        (isBuiltin(field) && (field.component === 'Repeater' || field.component === 'Builder'));
+    const goes = (key: string) =>
+        key === path || (!holdsFields && (locale ? key === `${path}.${locale}` : key.startsWith(`${path}.`)));
+    const kept = Object.entries(errors).filter(([key]) => !goes(key));
+    return kept.length === Object.keys(errors).length ? errors : Object.fromEntries(kept);
 }
 
 export function descriptionId(id: string) {

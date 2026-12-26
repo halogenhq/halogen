@@ -20,6 +20,8 @@
 </script>
 
 <script lang="ts">
+    import PauseIcon from '@lucide/svelte/icons/pause';
+    import { Button } from '@/components/patterns/button';
     import {
         userStorageKey,
         type BulkActionNames,
@@ -326,6 +328,13 @@
                     storageKey={userStorageKey('polling', { auth: auth.current, panel: panel.current }, base)}
                     held={scrolledOn}
                 />
+                {#snippet fallback()}
+                    {#if resource.table.pollingToggle}
+                        <Button variant="outline" size="icon" aria-hidden="true" disabled>
+                            <PauseIcon aria-hidden="true" />
+                        </Button>
+                    {/if}
+                {/snippet}
             </Suspense>
         {/if}
         {#if reorder}<ReorderToggle {...reorder} onToggle={onReorder} />{/if}

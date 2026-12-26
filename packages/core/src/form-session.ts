@@ -9,6 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { shownFields, type FormField } from './components';
+import { errorsAfterChange, hasError, validatesOnBlur } from './field-text';
 import { nestedForms } from './form-item';
 import {
     keepEdits,
@@ -144,6 +145,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let defaults = start;
     let base = start;
     let errors: Record<string, string> = {};
+    // What is left of `options.errors`.
+    let pageErrors = options.errors;
     let patches: Record<string, FieldPatch> = {};
     let processing = false;
     let uploads = 0;
@@ -293,6 +296,17 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    const changeErrors = (change: (errors: Record<string, string>) => Record<string, string>) => {
+        pageErrors = pageErrors && change(pageErrors);
+        errors = change(errors);
+        validator?.setErrors(errors);
+    };
+
+    const clearErrors: FormStore['clearErrors'] = (path, field) => {
+        changeErrors((all) => errorsAfterChange(all, field, path));
+        emit();
+    };
+
     // Inertia's `setDefaults` merges into the defaults.
     const setDefaults = (next: FormValues) => {
         defaults = { ...defaults, ...next };
@@ -395,21 +409,36 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         // With no request in flight, no answer reads the moves before this one.
         const idle = changed === null && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
+        changeErrors((all) => movedPaths(all, list, from));
         emit();
     };
 
     const setValue = (name: string, given: FormDataConvertible) => {
-        const field = fieldsOf().find((candidate) => candidate.name === name);
+        const fields = fieldsOf();
+        const field = fields.find((candidate) => candidate.name === name);
         // A translatable field takes a text in the locale that shows, and a map of locales, as a suggestion's, whole.
-        const value =
-            locale !== null && field && isTranslatable(field) && !isObject(given)
-                ? withLocaleValue(values[name], locale, given)
-                : given;
+        const written = field && isTranslatable(field) && !isObject(given) ? locale : null;
+        const value = written === null ? given : withLocaleValue(values[name], written, given);
         following.delete(name);
-        const derived = derivedValues(fieldsOf(), following, name, { ...values, [name]: value });
+        const derived = derivedValues(fields, following, name, { ...values, [name]: value });
         const edit = ++edits.count;
         for (const edited of [name, ...Object.keys(derived)]) edits.last.set(edited, edit);
+        const before = values;
         values = { ...values, ...derived, [name]: value };
+        // Precognition asks again only about a value that differs from the last it sent, so a field that it validates as
+        // the user leaves it keeps its error until the answer.
+        const isAsked = !!field && validatesOnBlur(field, options.operation) && validatesFields();
+        const isCorrected = (other: FormField) =>
+            !(other === field && isAsked) && !sameJson(before[other.name], values[other.name]);
+        changeErrors((all) =>
+            fields.reduce(
+                (kept, other) =>
+                    hasError(kept, other.name) && isCorrected(other)
+                        ? errorsAfterChange(kept, other, other.name, other === field ? written : null)
+                        : kept,
+                all,
+            ),
+        );
         emit();
     };
 
@@ -632,12 +661,13 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         });
     };
 
+    // An action's modal wraps its input under other names than its fields', so its fields wait for the run.
+    const validatesFields = () => !!options.endpoint && !options.endpoint.wrap;
+
     // Precognition holds its requests back as the user moves on, and sends a value only once it changed since the
-    // server last saw it. An action's modal wraps its input under other names than its fields', so its fields wait for
-    // the run.
+    // server last saw it.
     const validateField = (name: string) => {
-        const { endpoint } = options;
-        if (!endpoint || endpoint.wrap) return;
+        if (!validatesFields()) return;
         const value = resolved().values[name];
         // A translatable field asks about the locale that the user types in alone, whose errors the save names
         // `summary.vi`, so that a locale that they haven't reached yet shows none.
@@ -814,11 +844,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             submitted,
             // A field whose conditions never settle is left out of what the form submits, as the server rejects it.
             errors:
-                unsettled.length === 0 && !options.errors
+                unsettled.length === 0 && !pageErrors
                     ? errors
                     : {
                           ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])),
-                          ...options.errors,
+                          ...pageErrors,
                           ...errors,
                       },
             isDirty: !sameValues(values, defaults),
@@ -877,6 +907,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             t,
         }: FormSessionOptions) => [components, operation, record, errors, !!endpoint, actions?.states, locales, t];
         const isShown = !sameItems(shows(options), shows(next));
+        if (!sameJson(options.errors, next.errors)) pageErrors = next.errors;
         options = next;
         // A reload that no longer offers the locale shown starts again from the one that the page opens in.
         if (locale === null || !next.locales?.available.some(({ code }) => code === locale)) {
@@ -896,6 +927,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         setValue,
         setLocale,
         setErrors: replaceErrors,
+        clearErrors,
         submit,
         retry,
         saveAlone,

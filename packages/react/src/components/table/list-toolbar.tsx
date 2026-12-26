@@ -31,6 +31,7 @@ import {
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { RenderHook } from '@/components/render-hook';
+import { PauseIcon } from 'lucide-react';
 import { Suspense } from '@/components/suspense';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
@@ -42,6 +43,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { Slot } from '@/hooks/use-slot';
 import { cn } from '@/lib/cn';
 import { useInlineChips } from '@/hooks/use-inline-chips';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -307,7 +309,15 @@ export function ListToolbar({
                         </Suspense>
                     )}
                     {!!polling && (
-                        <Suspense>
+                        <Suspense
+                            fallback={
+                                resource.table.pollingToggle && (
+                                    <Button variant="outline" size="icon" aria-hidden="true" disabled>
+                                        <PauseIcon aria-hidden="true" />
+                                    </Button>
+                                )
+                            }
+                        >
                             <DataTablePolling
                                 interval={polling}
                                 only={embedded ? [embedded.prop] : LIST_PROPS}
