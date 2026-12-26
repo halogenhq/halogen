@@ -234,7 +234,7 @@ final readonly class RecordEntries
      */
     private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
     {
-        $values = $urls = $icons = $maximums = [];
+        $values = $urls = $icons = $maximums = $currencies = [];
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
         [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
@@ -258,6 +258,9 @@ final readonly class RecordEntries
             if ($entry instanceof ProgressEntry && ! in_array($entry->name(), $withheld, true)) {
                 $maximums[$entry->name()] = $entry->maximumOf($of(), $held);
             }
+            if ($entry instanceof TextEntry && ! in_array($entry->name(), $withheld, true)) {
+                $currencies[$entry->name()] = $entry->currencyOf($of());
+            }
             $url = $entry->url === null ? null : ($entry->url)($of());
             if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
                 $urls[$entry->name()] = $url;
@@ -270,6 +273,10 @@ final readonly class RecordEntries
         $maximums = array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null);
         if ($maximums !== []) {
             $values['$maxValues'] = new Map($maximums);
+        }
+        $currencies = array_filter($currencies, is_string(...));
+        if ($currencies !== []) {
+            $values['$currencies'] = new Map($currencies);
         }
 
         return new EntryStates(new Map($urls), new Map($values), iconNodes: IconDrawings::in($icons) ?? Absent::Property);

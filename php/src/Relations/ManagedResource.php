@@ -55,7 +55,7 @@ final class ManagedResource extends Resource
      * @param  \Halogen\Resource<Model>  $holder  The owner's resource.
      * @param  \Halogen\Resource<Model>  $related
      * @param  string  $ability  What the owner's policy has to allow, which each write asks again.
-     * @param  bool  $isReadOnly  Whether the owner's View page shows it.
+     * @param  bool  $isReadOnly  Whether the owner's View page shows it, without the built-in actions that write.
      */
     public function __construct(
         public readonly Resource $holder,
@@ -104,17 +104,19 @@ final class ManagedResource extends Resource
             $table = $table->amongManagers();
         }
 
-        return $this->isReadOnly ? $table->readOnly() : $table;
+        return $this->isReadOnly ? $table->withoutBuiltinWrites() : $table;
     }
 
     public function indexHeaderActions(): array
     {
-        return $this->isReadOnly ? [] : $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
+        $actions = $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
+
+        return $this->isReadOnly ? ActionGroup::filter($actions, BuiltinAction::isOnReadOnly(...)) : $actions;
     }
 
     public function export(Columns $columns): ?Exporter
     {
-        return $this->isReadOnly ? null : $this->host->export($columns);
+        return $this->host->export($columns);
     }
 
     public function import(Columns $columns): ?Importer

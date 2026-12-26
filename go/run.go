@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -342,12 +341,8 @@ func (pg *resourcePages) runOnOne(r *web.Request, run actionRun, hold func(r *we
 	}
 	current := record
 	if requiresVersion(run.action) {
-		err := db.Transaction(r, func(ctx context.Context) error {
-			var err error
-			current, err = pg.current(r.WithContext(ctx), run.action, record, run.version)
-			return err
-		})
-		if err != nil {
+		var err error
+		if current, err = pg.current(r, run.action, record, run.version); err != nil {
 			return nil, err
 		}
 	}

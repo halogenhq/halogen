@@ -22,7 +22,7 @@ use crate::resource::{
     ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites, Sealed, bind_parent, key_segment,
 };
-use crate::schema::{ActionItem, Icon, SelectOption};
+use crate::schema::{ActionItem, BuiltinActionName, Icon, SelectOption};
 use crate::{Badge, PanelUser};
 
 /// The manager over the nested resource `N`, which the panel registers under its parent. It holds no `N`: building
@@ -207,7 +207,8 @@ impl<U: PanelUser> ResourceCapabilities<U> for Nested<U> {
     }
 }
 
-// The nested list's header creates, exports and imports; its records belong to the owner, so nothing links them.
+// The nested list's header creates, exports and imports, but what its toolbar shows; its records belong to the owner, so
+// nothing links them.
 impl<U: PanelUser> BoundRelation<U> for Nested<U> {
     fn badge(&self) -> BoxFuture<'_, Option<Badge>> {
         Box::pin(async { Ok(None) })
@@ -225,9 +226,18 @@ impl<U: PanelUser> BoundRelation<U> for Nested<U> {
                 let model_label = self.resource.identity().model_label();
                 items.push(ActionItem::from(ManagerAction::Create.to_schema(&model_label)));
             }
+            let toolbar = self.resource.schema().declared().table.toolbar_actions;
+            let is_placed = |name: BuiltinActionName| {
+                let mut actions = toolbar.iter().flat_map(ActionItem::actions);
+                actions.any(|action| action.name == name.as_str())
+            };
             items.extend(exchange_actions(
-                self.resource.exports().is_some() && authorization.can(user, ResourceAbility::Export).await?,
-                self.resource.imports().is_some() && authorization.can(user, ResourceAbility::Import).await?,
+                self.resource.exports().is_some()
+                    && !is_placed(BuiltinActionName::Export)
+                    && authorization.can(user, ResourceAbility::Export).await?,
+                self.resource.imports().is_some()
+                    && !is_placed(BuiltinActionName::Import)
+                    && authorization.can(user, ResourceAbility::Import).await?,
             ));
             Ok(items)
         })

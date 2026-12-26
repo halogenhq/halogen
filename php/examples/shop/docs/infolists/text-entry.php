@@ -85,6 +85,15 @@ return [
         TextEntry::make($order->total)->money('USD'),
         // #endregion infolists/text-entry/25
     ]),
+    'infolists/text-entry/money-with' => Infolist::make([
+        // #region infolists/text-entry/money-with
+        TextEntry::make($order->total)->moneyUsing(fn (Order $order): string => match ($order->shipping_country) {
+            'United Kingdom' => 'GBP',
+            'France' => 'EUR',
+            default => 'USD',
+        }),
+        // #endregion infolists/text-entry/money-with
+    ]),
     'infolists/text-entry/whole-money' => Infolist::make([
         // #region infolists/text-entry/whole-money
         TextEntry::make($order->total)->money('USD')->numeric(0),

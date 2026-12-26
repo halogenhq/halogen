@@ -43,7 +43,7 @@ final class UrlAction extends Trigger implements Item
 
     public function url(string $url): self
     {
-        $this->url = fn (): string => $url;
+        $this->url = static fn (): string => $url;
 
         return $this;
     }

@@ -35,6 +35,21 @@ type TextEntry struct {
 	// What the HTML keeps beside the editor's defaults, or nil for no custom block.
 	rules *richtext.Rules
 	peek  *bind.Peek
+	// The model whose records give the amount its currency, and what gives it.
+	currencyOf reflect.Type
+	currency   func(record any) string
+}
+
+// MoneyFunc shows the number as an amount of the currency that currency
+// returns for the record, an ISO 4217 code such as "JPY", as
+// table.TextColumn's does:
+//
+//	entries.NewTextEntry(&o.Total).MoneyFunc(func(o *models.Order) string { return o.Currency })
+func (e *TextEntry) MoneyFunc[M any](currency func(record *M) string) *TextEntry {
+	e.currencyOf, e.currency = reflect.TypeFor[M](), textformat.CurrencyOf(currency)
+	textformat.Number(&e.formatter)
+
+	return e
 }
 
 // Translatable shows a translatable column's value in the page's content
@@ -337,6 +352,12 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		var peekErr error
 		b.entry.Peek, peekErr = e.bindPeek(probe, place, b)
 		formatErr = errors.Join(formatErr, peekErr)
+	}
+	if e.currency != nil {
+		b.entry.Currency = e.currency
+		if e.currencyOf != probe.Type() {
+			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's MoneyFunc takes a *%s, but it shows the records of %s: write it over *%s", b.entry.Name, e.currencyOf.Name(), probe.Model(), probe.Model()))
+		}
 	}
 	if e.withoutWrap {
 		format.Wrap = new(false)

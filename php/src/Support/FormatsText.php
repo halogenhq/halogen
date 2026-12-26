@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Support;
 
+use BackedEnum;
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
@@ -30,7 +32,10 @@ use Halogen\Schema\ValueIcon;
 use Halogen\Schema\ValueLabel;
 use Halogen\Table\Computed;
 use Halogen\Widgets\RelatedTrend;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+
+use function Illuminate\Support\enum_value;
 
 /**
  * How a column and an entry show a value as text.
@@ -47,6 +52,8 @@ trait FormatsText
     private ?string $timezone = null;
 
     private ?NumberFormat $numeric = null;
+
+    private ?Closure $currencyUsing = null;
 
     private ?int $divisor = null;
 
@@ -153,6 +160,31 @@ trait FormatsText
         $this->numeric = new NumberFormat(currency: $currency, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property);
 
         return $this;
+    }
+
+    /**
+     * An amount in the currency that the closure gives each record, an ISO 4217 code, or null for that of `money()`. An
+     * amount without either shows as a plain number. A column takes no Sum, Average or Range with it, since amounts of
+     * several currencies don't add up.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (string|BackedEnum|null)  $currency
+     */
+    public function moneyUsing(Closure $currency): static
+    {
+        $this->numeric ??= new NumberFormat;
+        $this->currencyUsing = $currency;
+
+        return $this;
+    }
+
+    /** @internal Null for a code that isn't three letters too, which the browser's formatter fails on. */
+    public function currencyOf(mixed $record): ?string
+    {
+        $code = $this->currencyUsing === null ? null : enum_value(($this->currencyUsing)($record));
+
+        return is_string($code) && preg_match('/^[a-z]{3}$/Di', $code) === 1 ? strtoupper($code) : null;
     }
 
     /** A number in the page's locale. */

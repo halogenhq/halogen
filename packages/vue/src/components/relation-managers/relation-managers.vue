@@ -14,19 +14,12 @@ import TabBadge from './tab-badge.vue';
 // A manager's table loads when it first shows, and one in a tab that the user opens at once, wherever the page is
 // scrolled: a short tab that replaces a long one at the bottom of the page shortens it, which can leave the tab's panel
 // below the fold.
-const {
-    tabs,
-    resource,
-    record,
-    readOnly = false,
-    contentLabel,
-} = defineProps<{
+const { tabs, resource, record, contentLabel } = defineProps<{
     tabs: RelationManagerTab[];
     // The managers' endpoints are under the owner record's URL.
     resource: Resource;
     record: ResourceRecord;
     // As on the View page.
-    readOnly?: boolean;
     // Of the `content` slot's tab.
     contentLabel?: string;
 }>();
@@ -59,7 +52,6 @@ const sectionOf = (tab: RelationManagerTab) => ({
     wait: open.value !== landed.value,
     resource,
     record,
-    readOnly,
 });
 
 function choose(value: unknown) {

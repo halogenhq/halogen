@@ -50,6 +50,13 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect(await shows({}, '2026-12-02T10:30:00Z')).toBe('Dec 2, 2026, 10:30 AM');
             });
 
+            it("shows an amount in its record's own currency, with that currency's decimals", async () => {
+                const money = { numeric: { currency: 'EUR' } };
+                expect(await shows(money, 1500, { $currencies: { views: 'JPY' } })).toBe('¥1,500');
+                expect(await shows(money, 1500, { $currencies: { views: 'USD' } })).toBe('$1,500.00');
+                expect(await shows(money, 1500)).toBe('€1,500.00');
+            });
+
             it.each(['UTC', 'America/New_York', 'Asia/Tokyo'])(
                 "keeps a wall time's clock in a %s browser",
                 async (zone) => {

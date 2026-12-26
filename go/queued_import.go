@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/importrun"
 	"halogenhq.dev/halogen/internal/names"
@@ -465,7 +466,7 @@ func (im *queuedImport) runChunk(ctx context.Context, id workflow.RunID, chunk i
 	if found && info.Status == workflow.Cancelled {
 		return nil
 	}
-	p, resource, ctx, err := resume(ctx, im.Origin, user)
+	p, resource, ctx, err := resume(ctx, im.Origin, user, bind.BuiltinImport)
 	if err != nil {
 		return err
 	}
@@ -489,7 +490,7 @@ func (im *queuedImport) finish(ctx context.Context, jobs panelJobs) error {
 	if err != nil {
 		return err
 	}
-	p, resource, ctx, err := resume(ctx, im.Origin, user)
+	p, resource, ctx, err := resume(ctx, im.Origin, user, bind.BuiltinImport)
 	if err != nil {
 		return err
 	}
