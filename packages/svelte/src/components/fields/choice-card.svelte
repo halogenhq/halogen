@@ -3,6 +3,7 @@
     import type { Snippet } from 'svelte';
     import Icon from '@/components/icon.svelte';
     import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field';
+    import { cn } from '@/lib/cn';
 
     // An option as a card, which shadcn calls a choice card: all of it chooses the option. Its title alone names the
     // control, which takes `aria-labelledby`, and the description describes it.
@@ -25,7 +26,7 @@
     } = $props();
 </script>
 
-<FieldLabel for={id} class={className}>
+<FieldLabel for={id} class={cn('pointer-coarse:*:data-[slot=field]:py-3', className)}>
     <Field orientation="horizontal" data-disabled={unavailable || undefined}>
         {#if icon}
             <Icon

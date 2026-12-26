@@ -15,7 +15,7 @@ defineProps<{
 </script>
 
 <template>
-    <FieldLabel :for="id">
+    <FieldLabel :for="id" class="pointer-coarse:*:data-[slot=field]:py-3">
         <Field orientation="horizontal" :data-disabled="unavailable || undefined">
             <Icon
                 v-if="icon"

@@ -2,6 +2,7 @@ import { descriptionId, titleId, type Icon as IconName, type SelectOption } from
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 
 type Props = {
     id: string;
@@ -17,7 +18,7 @@ type Props = {
 // which takes `aria-labelledby`, and the description describes it.
 export function ChoiceCard({ id, option, description, icon, unavailable, className, children }: Props) {
     return (
-        <FieldLabel htmlFor={id} className={className}>
+        <FieldLabel htmlFor={id} className={cn('pointer-coarse:*:data-[slot=field]:py-3', className)}>
             <Field orientation="horizontal" data-disabled={unavailable || undefined}>
                 {icon && (
                     <Icon
