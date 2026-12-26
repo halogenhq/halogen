@@ -221,7 +221,7 @@ describe('a live field of an item', function () {
         $change = fn (string $field) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => ['title' => 'Midsummer', 'slots' => [['title' => 'Doors']]]])->assertOk();
 
         $change('slots.0.title')->assertExactJson(['state' => ['slots.0.minutes' => 45]]);
-        expect((string) $change('title')->getContent())->not->toContain('90417355')->not->toContain('minutes')->not->toContain('fee');
+        expect((string) $change('title')->getContent())->not->toMatch('/90417355|minutes|fee/');
     });
 
     it('works in the modal of an action', function () {
