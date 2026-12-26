@@ -25,7 +25,6 @@
         tabs,
         resource,
         record,
-        readOnly = false,
         content,
     }: {
         tabs: RelationManagerTab[];
@@ -33,7 +32,6 @@
         resource: Resource;
         record: ResourceRecord;
         // As on the View page.
-        readOnly?: boolean;
         // The record's own form or infolist, as the first tab.
         content?: { label: string; children: Snippet };
     } = $props();
@@ -64,7 +62,6 @@
         wait: open !== query.landed,
         resource,
         record,
-        readOnly,
     });
 
     function choose(value: unknown) {

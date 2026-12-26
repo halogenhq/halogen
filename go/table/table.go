@@ -615,6 +615,12 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.cell != nil {
 			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell, HasIcon: column.cellIcon})
 		}
+		if column.currency != nil {
+			if table.Currencies == nil {
+				table.Currencies = map[string]func(any) string{}
+			}
+			table.Currencies[column.base.Name] = column.currency
+		}
 		if column.maximum != nil {
 			table.Maximums = append(table.Maximums, column.maximum)
 		}

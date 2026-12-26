@@ -174,7 +174,7 @@ func (p *panel) listRoutes(route *routing.Router, pages *resourcePages) {
 	route.Patch("/{record}/columns/{column}", handle((*resourcePages).updateColumn)).Name("columns.update")
 	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
 	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
-	exports := pages.transferHandler(false)
+	exports := pages.transferHandler(false, bind.BuiltinExport)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
 		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), exports((*resource).storeExport))).Name("store")
 		route.Get("/exports/streams/{token}", exports((*resource).streamExport)).Name("stream")

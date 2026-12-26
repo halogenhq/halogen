@@ -303,6 +303,8 @@ final class TextColumn extends Column
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
+                'has moneyUsing(), and amounts of several currencies have no sum, average or range: drop the summary, or summarize a column that holds the amounts in one currency.' => $this->currencyUsing !== null
+                    && array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Sum || $one instanceof Average || $one instanceof Range),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
                 'loads its values after the page, which only a computed column does.' => $this->isLazy && ! $this->column instanceof Computed,
                 'has urlUsing() and urlToRelated(): keep one of the two.' => $this->url !== null && $this->linksToRelated,

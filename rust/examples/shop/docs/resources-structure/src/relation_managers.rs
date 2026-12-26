@@ -624,6 +624,18 @@ pub mod arrange_count_managers {
         //#endregion resources/managing-relationships/eager
     }
 
+    pub mod view_page {
+        use super::*;
+
+        //#region resources/managing-relationships/without-read-only
+        fn relation_managers(
+            managers: RelationManagers<CustomerResource>,
+        ) -> RelationManagers<CustomerResource> {
+            managers.add_with::<Orders>(|orders| orders.without_read_only())
+        }
+        //#endregion resources/managing-relationships/without-read-only
+    }
+
     pub mod group {
         use super::*;
 

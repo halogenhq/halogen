@@ -184,6 +184,24 @@ func TotalInfolist(o *models.Order) *entries.Infolist {
 	)
 }
 
+// OwnCurrencyInfolist shows the total in the currency of the order's country.
+func OwnCurrencyInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/money-with
+		entries.NewTextEntry(&o.Total).MoneyFunc(func(o *models.Order) string {
+			switch o.ShippingCountry {
+			case "United Kingdom":
+				return "GBP"
+			case "France":
+				return "EUR"
+			default:
+				return "USD"
+			}
+		}),
+		//#endregion infolists/text-entry/money-with
+	)
+}
+
 //#region infolists/text-entry/26
 
 // EuroTotalInfolist writes the total as German does, whatever the viewer's

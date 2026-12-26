@@ -24,13 +24,7 @@ const t = useTranslator();
         <!-- Until the tabs' code arrives, a combined page shows its own tab alone, and another the first relation's
             table loading in its place. -->
         <PartSuspense>
-            <RelationManagers
-                :tabs="tabs"
-                :resource="resource"
-                :record="record"
-                read-only
-                :content-label="t('actions.view')"
-            >
+            <RelationManagers :tabs="tabs" :resource="resource" :record="record" :content-label="t('actions.view')">
                 <template v-if="$slots.content" #content><slot name="content" /></template>
             </RelationManagers>
             <template #fallback>

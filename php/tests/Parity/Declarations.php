@@ -824,6 +824,11 @@ final class Declarations
                 ProgressColumn::make($post->reading_time)->maxValue(20)->color(Color::Info)->placeholder('Not measured'),
                 ProgressColumn::make($post->fee)->maxValue(2000)->lowerIsBetter(),
             ])],
+            'record-currency' => [self::columns(fn (Columns $post): array => [
+                TextColumn::make($post->title),
+                TextColumn::make($post->fee)->moneyUsing(fn (): string => 'JPY'),
+                TextColumn::make($post->reading_time)->label('Deposit')->money('EUR')->moneyUsing(fn (): null => null),
+            ])],
             'sparkline-column' => [self::columns(fn (Columns $post): array => [
                 TextColumn::make($post->title),
                 SparklineColumn::trend($post->comments->created_at)->per(Interval::Week)->label('Comments per week')->color(Color::Info)->placeholder('No comments'),

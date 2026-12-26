@@ -358,8 +358,9 @@ type SheetReader struct {
 
 type cellReader struct {
 	SheetColumn
-	read   func(writer *wire.Writer, record any) (jsontext.Value, error)
-	labels []cellLabel
+	read     func(writer *wire.Writer, record any) (jsontext.Value, error)
+	labels   []cellLabel
+	currency func(record any) string
 }
 
 type cellLabel struct {
@@ -375,6 +376,7 @@ func (s Sheet) Reader(ctx context.Context, table *Table, aggregates []Aggregate,
 	for i, column := range s {
 		cells := cellReader{SheetColumn: column, read: column.source(ctx, table, aggregates)}
 		if column.text != nil {
+			cells.currency = table.Currencies[column.Name]
 			for _, label := range column.text.Labels {
 				cells.labels = append(cells.labels, cellLabel{decoded(label.Value), label.Label})
 			}
@@ -448,14 +450,18 @@ func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, erro
 		if len(value) == 0 {
 			value = jsontext.Value("null")
 		}
-		text := column.cellText(ctx, value, r.zone)
+		currency := ""
+		if column.currency != nil {
+			currency = column.currency(record)
+		}
+		text := column.cellText(ctx, value, r.zone, currency)
 		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && text == string(value)}
 	}
 
 	return cells, nil
 }
 
-func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *time.Location) string {
+func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *time.Location, currency string) string {
 	separator := ExportSeparator
 	if c.own != nil && c.own.Separator != nil {
 		separator = *c.own.Separator
@@ -465,7 +471,7 @@ func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *t
 	case c.own != nil && c.own.Format != nil:
 		text = c.own.Format(ctx, decoded(value))
 	case c.text != nil:
-		text = c.formatted(value, zone, separator)
+		text = c.formatted(value, zone, separator, currency)
 	default:
 		text = rawText(value, separator)
 	}
@@ -480,7 +486,7 @@ func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *t
 }
 
 // A date is in ISO 8601 and an instant in zone, with its offset, without what only a screen shows.
-func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separator string) string {
+func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separator, currency string) string {
 	if value.Kind() == 'n' && len(c.text.Default) > 0 {
 		value = c.text.Default
 	}
@@ -492,15 +498,15 @@ func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separa
 		_ = json.Unmarshal(value, &items)
 		texts := make([]string, len(items))
 		for i, item := range items {
-			texts[i] = c.item(item, zone, separator)
+			texts[i] = c.item(item, zone, separator, currency)
 		}
 		return strings.Join(texts, separator)
 	}
 
-	return c.item(value, zone, separator)
+	return c.item(value, zone, separator, currency)
 }
 
-func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator string) string {
+func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator, currency string) string {
 	numeric := c.text.Numeric
 	if numeric != nil && numeric.DivideBy != nil && *numeric.DivideBy != 0 {
 		if amount, ok := numberOf(value); ok {
@@ -519,6 +525,11 @@ func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator s
 				text = at.In(zone).Format(time.RFC3339Nano)
 			}
 		}
+	}
+
+	// The header names the one currency of a column, and a cell the record's own.
+	if currency != "" && !labelled {
+		text += " " + currency
 	}
 
 	return optional.Value(c.text.Prefix) + text + optional.Value(c.text.Suffix)

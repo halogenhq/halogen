@@ -71,7 +71,6 @@ export default function View({
                         tabs={relationManagers}
                         resource={resource}
                         record={record}
-                        readOnly
                         content={content ? { label: t('actions.view'), children: content } : undefined}
                     />
                 </Suspense>
