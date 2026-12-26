@@ -198,7 +198,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	default:
 		return err
 	}
-	listed, err := registerResource(base, m.dir, function)
+	listed, err := registerOnPanel(base, m.dir, "Resources", function)
 	if err != nil {
 		return err
 	}

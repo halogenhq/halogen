@@ -258,24 +258,24 @@ func (l *listing) all() (*ast.CompositeLit, bool) {
 	return nil, false
 }
 
-// registerResource lists the resource that function returns in the Resources of the panel in dir.
-func registerResource(base, dir, function string) (bool, error) {
+// registerOnPanel lists what function returns in a call of method on the panel in dir, such as Resources.
+func registerOnPanel(base, dir, method, function string) (bool, error) {
 	return register(base, path.Join(filepath.ToSlash(dir), "panel.go"), func(l *listing) bool {
 		if l.calls(function) {
 			return true
 		}
-		chain, resources, ok := l.panel()
+		chain, listed, ok := l.panel(method)
 		if !ok {
 			return false
 		}
-		if resources == nil {
-			l.edits = append(l.edits, edit{l.offset(chain.End()), ".\nResources(" + function + "())"})
+		if listed == nil {
+			l.edits = append(l.edits, edit{l.offset(chain.End()), ".\n" + method + "(" + function + "())"})
 			return true
 		}
-		if resources.Ellipsis != token.NoPos {
+		if listed.Ellipsis != token.NoPos {
 			return false
 		}
-		l.add(resources.Args, resources.Rparen, function+"()")
+		l.add(listed.Args, listed.Rparen, function+"()")
 
 		return true
 	})
@@ -295,34 +295,34 @@ func (l *listing) calls(function string) bool {
 	return found
 }
 
-// panel returns the calls on the file's one halogen.NewPanel, the last around the others, and the call of Resources
-// among them.
-func (l *listing) panel() (chain, resources *ast.CallExpr, ok bool) {
+// panel returns the calls on the file's one halogen.NewPanel, the last around the others, and the call of method among
+// them.
+func (l *listing) panel(method string) (chain, called *ast.CallExpr, ok bool) {
 	panels := 0
 	ast.Inspect(l.parsed, func(node ast.Node) bool {
 		outer, isCall := node.(*ast.CallExpr)
 		if !isCall {
 			return true
 		}
-		var listed *ast.CallExpr
+		var found *ast.CallExpr
 		for call := outer; ; {
-			method, isMethod := call.Fun.(*ast.SelectorExpr)
+			selector, isMethod := call.Fun.(*ast.SelectorExpr)
 			if !isMethod {
 				return true
 			}
-			if name, isName := method.X.(*ast.Ident); isName {
-				if name.Name == "halogen" && method.Sel.Name == "NewPanel" {
+			if name, isName := selector.X.(*ast.Ident); isName {
+				if name.Name == "halogen" && selector.Sel.Name == "NewPanel" {
 					panels++
-					chain, resources = outer, listed
+					chain, called = outer, found
 					return false
 				}
 
 				return true
 			}
-			if method.Sel.Name == "Resources" && listed == nil {
-				listed = call
+			if selector.Sel.Name == method && found == nil {
+				found = call
 			}
-			before, isCall := method.X.(*ast.CallExpr)
+			before, isCall := selector.X.(*ast.CallExpr)
 			if !isCall {
 				return true
 			}
@@ -330,5 +330,5 @@ func (l *listing) panel() (chain, resources *ast.CallExpr, ok bool) {
 		}
 	})
 
-	return chain, resources, panels == 1
+	return chain, called, panels == 1
 }

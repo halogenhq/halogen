@@ -458,9 +458,8 @@ func (User) AuthRememberToken() string { return "" }
 func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 	client, base := application(t)
 	write := hostOf(t, base)
-	for file, name := range map[string]string{"blog_post": "BlogPost", "tag": "Tag"} {
-		write("models/"+file+".go", "package models\n\ntype "+name+" struct {\n\tID uint64\n\tTitle string\n}\n")
-	}
+	write("models/tag.go", "package models\n\ntype Tag struct {\n\tID uint64\n\tTitle string\n}\n")
+	write("models/blog_post.go", "package models\n\nimport \"time\"\n\ntype BlogPost struct {\n\tID uint64\n\tTitle string\n\tCreatedAt time.Time\n}\n")
 
 	client.Command("halogen:install --renderer react").AssertSuccessful()
 	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
@@ -473,6 +472,13 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` let every panel user in")
 	client.Command("make:halogen-resource Tag").AssertSuccessful().
 		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
+	client.Command("make:halogen-dashboard Home --home").AssertSuccessful()
+	client.Command("make:halogen-dashboard Reports").AssertSuccessful()
+	for _, widget := range []string{"Figures", "Counted --model BlogPost,Tag", "Trend --chart", "Latest --table --model BlogPost", "NewestTags --table --model Tag"} {
+		client.Command("make:halogen-widget " + widget).AssertSuccessful()
+	}
+	client.Command("make:halogen-widget PostsPerDay --chart --model BlogPost").AssertSuccessful()
+	client.Command("make:halogen-widget Both --chart --model BlogPost,Tag").AssertFailed()
 
 	compiles(t, base)
 }

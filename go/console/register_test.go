@@ -118,7 +118,7 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 	} {
 		base := t.TempDir()
 		put(t, base, "admin/panel.go", source)
-		if listed, err := registerResource(base, "admin", "Posts"); listed || err != nil {
+		if listed, err := registerOnPanel(base, "admin", "Resources", "Posts"); listed || err != nil {
 			t.Errorf("%s: listed %t, %v", name, listed, err)
 		}
 		if kept := read(t, base, "admin/panel.go"); kept != source {
@@ -142,7 +142,7 @@ func TestARegistrationKeepsAFileThatIsLaidOutAnotherWay(t *testing.T) {
 
 	base := t.TempDir()
 	put(t, base, "admin/panel.go", strings.Replace(panel, "%s", "\n\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t).\n\t\tPages(SettingsPage())", 1))
-	if listed, err := registerResource(base, "admin", "Posts"); !listed || err != nil {
+	if listed, err := registerOnPanel(base, "admin", "Resources", "Posts"); !listed || err != nil {
 		t.Fatalf("listed %t, %v", listed, err)
 	}
 	assertHolds(t, read(t, base, "admin/panel.go"), "\t\tResources(\n\t\t\tUsers(), // The team.\n\t\t\tPosts(),\n\t\t).\n\t\tPages(SettingsPage())")

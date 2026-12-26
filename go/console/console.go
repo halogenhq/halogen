@@ -9,7 +9,8 @@
 // the manager of a model's relation, make:halogen-exporter and
 // make:halogen-importer, which write a resource's export and import,
 // make:halogen-page, which writes a page, make:halogen-cluster, which groups
-// pages and resources, make:halogen-widget, which writes a widget,
+// pages and resources, make:halogen-dashboard, which writes a dashboard,
+// make:halogen-widget, which writes a widget,
 // make:halogen-component, which writes a field, column, entry, widget or
 // render hook whose component is the application's own,
 // make:halogen-plugin, which writes a plugin, in the application or as a
@@ -85,6 +86,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&makeImporterCommand{},
 		&makePageCommand{},
 		&makeClusterCommand{},
+		&makeDashboardCommand{},
 		&makeWidgetCommand{},
 		&makeComponentCommand{},
 		&makePluginCommand{},

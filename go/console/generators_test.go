@@ -414,6 +414,47 @@ func TestMakeClusterWritesOneSharedClusterInThePanelPackage(t *testing.T) {
 	client.Command("make:halogen-cluster Website --dir ../admin").AssertFailed()
 }
 
+func TestMakeDashboardListsItOnThePanel(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+
+	client.Command("make:halogen-dashboard SalesReport").AssertSuccessful().
+		AssertErrorOutputContains("Dashboard created at `admin/sales_report_dashboard.go`.").
+		AssertErrorOutputContains("Listed it in the panel's Dashboards in `admin/panel.go`.").
+		AssertErrorOutputMissing("Widget created")
+	assertHolds(t, read(t, base, "admin/sales_report_dashboard.go"),
+		"func SalesReportDashboard() *halogen.Dashboard[models.User, struct{}] {",
+		"return panels.NewDashboard[struct{}](\"sales-report\").\n\t\tTitle(\"Sales Report\")\n}",
+	)
+	assertHolds(t, read(t, base, "admin/panel.go"), "Dashboards(SalesReportDashboard())\n}")
+	client.Command("make:halogen-dashboard SalesReportDashboard").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-dashboard SalesReport --force").AssertSuccessful()
+	client.Command("make:halogen-dashboard Dashboard").AssertFailed().AssertErrorOutputContains("isn't an exported Go name")
+}
+
+func TestTheHomeOpensOnTheFiguresOfThePanelsRecords(t *testing.T) {
+	client, base := application(t)
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+
+	client.Command("make:halogen-dashboard Home --home").AssertSuccessful().
+		AssertErrorOutputContains("Widget created at `admin/widgets/home_stats.go`.")
+	assertHolds(t, read(t, base, "admin/home_dashboard.go"),
+		`panels.NewDashboard[struct{}]("").`,
+		"Widgets(halogenwidgets.New(widgets.HomeStats{}))",
+	)
+	assertHolds(t, read(t, base, "admin/widgets/home_stats.go"), "return widgets.NewStatsOverview(userCount), nil")
+
+	for _, model := range []string{"Order", "Customer"} {
+		client.Command("make:halogen-resource " + model).AssertSuccessful()
+	}
+	client.Command("make:halogen-dashboard Home --home --force").AssertSuccessful().AssertErrorOutputMissing("Widget created")
+	client.Command("make:halogen-dashboard Start --home").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/widgets/start_stats.go"),
+		"// StartStats counts the customers and orders that the user may list.",
+		"return widgets.NewStatsOverview(customerCount, orderCount), nil",
+	)
+}
+
 func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {
 	client, base := application(t)
 
