@@ -7,6 +7,7 @@ namespace Docs\Integrations;
 use App\Models\Store;
 use App\Models\User;
 use Docs\Navigation\UserMenu\CancelUnpaidOrders;
+use Docs\Relations\SupplierResource;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Ai\IdentityProvider;
@@ -17,6 +18,8 @@ use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
 use Halogen\React\React;
+use Halogen\Resource;
+use Halogen\ResourceAdditions;
 use Halogen\Schema\AiScope;
 
 final class Snippets
@@ -147,5 +150,21 @@ final class Snippets
             ->mcp(Mcp::make()->action(CancelUnpaidOrders::class))
             ->api(Api::make()->action(CancelUnpaidOrders::class));
         // #endregion integrations/resource-access/panel-action
+    }
+
+    public static function openPanel(Panel $panel): Panel
+    {
+        // #region integrations/resource-access/open-panel
+        return $panel->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi());
+        // #endregion integrations/resource-access/open-panel
+    }
+
+    public static function openPlugin(Panel $panel): Panel
+    {
+        // #region integrations/resource-access/open-plugin
+        return $panel->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $resource instanceof SupplierResource
+            ? $additions->openToAi()
+            : null);
+        // #endregion integrations/resource-access/open-plugin
     }
 }
