@@ -563,10 +563,12 @@ mod tests {
             ..FieldAccess::default()
         };
         let patch = update(&form, &access, "title", json!({ "title": "Hello", "views": 2 })).unwrap();
-        assert!(
-            patch.state.is_empty() && !patch.fields.contains_key("published"),
-            "a field hidden from the user is neither read, set nor shown"
+        assert_eq!(
+            Value::Object(patch.state),
+            json!({ "body": "Filled in" }),
+            "a field hidden from the user is neither read nor set"
         );
+        assert!(!patch.fields.contains_key("published"), "nor shown");
     }
 
     #[test]
