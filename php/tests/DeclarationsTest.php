@@ -73,6 +73,7 @@ use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
+use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Agenda;
@@ -242,32 +243,32 @@ it('lists what contradicts in a list', function () {
     ]);
 });
 
-it('refuses a reorder hook of a list that keeps no order', function (array $resources, bool $isRefused) {
+it('refuses a reorder hook of a list that keeps no order', function (array $resources, array $problems) {
     /** @var list<Halogen\Resource<*>> $resources */
-    $refusals = array_filter(problems(fn (Declarations $declarations) => $declarations->check($resources)), fn (string $problem): bool => str_contains($problem, 'has a reorder hook, but its table isn\'t reorderable'));
-
-    expect($refusals)->toHaveCount($isRefused ? 1 : 0);
+    expect(array_map(fn (string $problem): string => Str::after($problem, ' has '), problems(fn (Declarations $declarations) => $declarations->check($resources))))->toBe($problems);
 })->with(function (): iterable {
+    $refusal = 'a reorder hook, but its table isn\'t reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().';
     yield 'before' => [[new class extends Faults\ShelfResource
     {
         public function beforeReorder(array $records): void {}
-    }], true];
+    }], [$refusal]];
     yield 'after' => [[new class extends Faults\ShelfResource
     {
         public function afterReorder(array $records): void {}
-    }], true];
-    $ordered = new class extends Faults\ShelfResource
+    }], [$refusal]];
+    $ordered = new class extends Faults\AuditedResource
     {
-        public function table(Columns $post): Table
+        public function table(Columns $course): Table
         {
-            return parent::table($post)->defaultSort($post->id)->withoutPagination()->reorderable($post->id);
+            return parent::table($course)->defaultSort($course->position)->withoutPagination()->reorderable($course->position);
         }
 
-        public function afterReorder(array $records): void {}
+        public function beforeReorder(array $records): void {}
     };
-    $lens = Lens::make('latest')->table(fn (): Table => Table::make([]));
-    yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], false];
-    yield 'none' => [[new Faults\ShelfResource], false];
+    $lens = Lens::make('latest')->table(fn (): Table => Table::make([TextColumn::make((new Columns(Course::class))->title)]));
+    yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], []];
+    yield 'that a parent shares' => [[new class extends Faults\AuditedResource {}], []];
+    yield 'none' => [[new Faults\ShelfResource], []];
 });
 
 it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {

@@ -335,9 +335,13 @@ final readonly class TableProblems
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
+    /**
+     * A hook of a parent that several resources share runs for those that keep an order.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
     private static function hasReorderHook(Resource $resource): bool
     {
-        return array_any(['beforeReorder', 'afterReorder'], fn (string $hook): bool => (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() !== Resource::class);
+        return array_any(['beforeReorder', 'afterReorder'], fn (string $hook): bool => (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() === $resource::class);
     }
 }

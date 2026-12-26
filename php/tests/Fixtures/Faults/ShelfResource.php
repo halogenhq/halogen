@@ -9,20 +9,20 @@ use Halogen\Form\Form;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
-use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Tests\Fixtures\Academy\Course;
 
-/** @extends \Halogen\Resource<Post> */
+/** @extends \Halogen\Resource<Course> */
 class ShelfResource extends Resource
 {
-    protected string $model = Post::class;
+    protected string $model = Course::class;
 
-    public function form(Columns $post): Form
+    public function form(Columns $course): Form
     {
         return Form::make([]);
     }
 
-    public function table(Columns $post): Table
+    public function table(Columns $course): Table
     {
-        return Table::make([TextColumn::make($post->title)]);
+        return Table::make([TextColumn::make($course->title)]);
     }
 }
