@@ -171,7 +171,7 @@ impl TableSpec {
         self.filters.retain(|filter| !lists_trash(&**filter));
     }
 
-    fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
+    pub(crate) fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)
             .map(|filter| &**filter)

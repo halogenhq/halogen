@@ -109,13 +109,20 @@ impl FilterInput {
     /// `value` without the fields that the user may not fill in, or `None` when it holds no other.
     pub(super) fn read<'a>(&self, value: &'a FilterValue) -> Option<Cow<'a, FilterValue>> {
         match value {
-            FilterValue::Fields(fields) if fields.keys().any(|field| self.access.is_locked(field)) => {
+            FilterValue::Fields(fields) if self.sets_locked(value) => {
                 let mut fields = fields.clone();
                 fields.retain(|field, _| !self.access.is_locked(field));
                 (!fields.is_empty()).then_some(Cow::Owned(FilterValue::Fields(fields)))
             }
             value => Some(Cow::Borrowed(value)),
         }
+    }
+
+    /// Whether `value` sets a field that the user may not fill in.
+    pub(crate) fn sets_locked(&self, value: &FilterValue) -> bool {
+        value
+            .fields()
+            .is_some_and(|fields| fields.keys().any(|field| self.access.is_locked(field)))
     }
 
     fn values_of(&self, value: &FilterValue) -> Option<Map<String, Value>> {

@@ -226,7 +226,7 @@ func (e exposed) clientQuery(ctx context.Context, list *bind.Table, asked url.Va
 			}
 		}
 	}
-	unread, err := list.Unread(ctx, kept.Encode())
+	unread, err := list.UnreadByProgram(ctx, kept.Encode())
 	if err != nil {
 		return schema.TableQuery{}, false, err
 	}

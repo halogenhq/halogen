@@ -694,13 +694,20 @@ pub fn matching_keys<'a>(
     })
 }
 
-/// The names of the filters of `query` whose value the table doesn't read, which its list ignores.
+/// The names of the filters of `query` that a program hears of: those whose value the table doesn't read, or whose form
+/// has no such field for the user. A page leaves both out.
 pub fn unread_filters<'a>(engine: Box<dyn ResourceEngine + 'a>, query: &'a TableQuery) -> BoxFuture<'a, Vec<String>> {
     Box::pin(async move {
         let table = engine.viewer().table(engine.table()).await?;
         let unread = table.unread(query, engine.viewer()).await?;
-        let filters = unread.iter().filter_map(|name| name.strip_prefix("filters."));
-        Ok(filters.map(str::to_owned).collect())
+        let refused = query.filters.iter().filter(|(name, value)| {
+            let input = table.filter_named(name).and_then(|filter| filter.input());
+            input.is_some_and(|input| input.sets_locked(value))
+                || unread
+                    .iter()
+                    .any(|one| one.strip_prefix("filters.") == Some(name.as_str()))
+        });
+        Ok(refused.map(|(name, _)| name.clone()).collect())
     })
 }
 
