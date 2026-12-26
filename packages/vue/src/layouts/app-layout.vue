@@ -210,13 +210,15 @@ const widths = computed(() => {
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
                                 pageWidth(width, formWidth),
+                                slowVisit && 'relative',
                             )
                         "
                         :aria-busy="slowVisit || undefined"
                         :inert="!isHydrated || undefined"
                     >
                         <PageSkeleton v-if="slowUrl !== undefined" :url="slowUrl" />
-                        <div :hidden="slowVisit" class="contents">
+                        <!-- It keeps its height, and with it the scroll that Inertia saves for Back. -->
+                        <div :class="cn('contents', slowVisit && 'invisible **:transition-none')">
                             <RenderHook hook="contentBefore" />
                             <PageTitle v-bind="header" />
                             <ErrorBoundary :reset-key="pageKey">
