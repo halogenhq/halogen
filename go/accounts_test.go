@@ -44,7 +44,12 @@ type colleague struct {
 	OutsideTeam   bool   `json:"-"`
 	Password      string `json:"-"`
 	RememberToken string `json:"-"`
+
+	TwoFactor *auth.TwoFactorCredentials `json:"-"`
 }
+
+func (c colleague) TwoFactorAccount() string                         { return c.Username }
+func (c colleague) TwoFactorCredentials() *auth.TwoFactorCredentials { return c.TwoFactor }
 
 func (c colleague) AuthIdentifier() string     { return strconv.FormatInt(c.ID, 10) }
 func (c colleague) AuthPassword() string       { return c.Password }
@@ -59,6 +64,8 @@ func (*colleague) FindForSocialLogin(_ context.Context, profile *social.Profile)
 		return eve(), nil
 	case "3":
 		return sam(), nil
+	case "4":
+		return mia(), nil
 	}
 	return nil, nil
 }
@@ -87,6 +94,23 @@ func sam() *colleague {
 	return sam
 }
 
+var miasCredentials = sync.OnceValue(func() *auth.TwoFactorCredentials {
+	credentials, err := auth.GenerateTwoFactorCredentials(context.Background())
+	if err != nil {
+		panic(err)
+	}
+
+	return &credentials
+})
+
+// mia turned on Laravel's own second factor.
+func mia() *colleague {
+	mia := newColleague(4, "mia")
+	mia.TwoFactor = miasCredentials()
+
+	return mia
+}
+
 // logOutOtherDevices logs the colleague out of their other devices, once they confirmed it's them.
 type logOutOtherDevices struct{}
 
@@ -108,6 +132,47 @@ func singleSignOn(r *web.Request) *web.Response {
 	accounts.RecordLogin(r, sam())
 
 	return web.Redirect("/admin")
+}
+
+// showTwoFactorChallenge is the application's page that asks for the code of Laravel's own second factor.
+func showTwoFactorChallenge(r *web.Request) *web.Response {
+	user, err := auth.ChallengedUser[colleague](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(user)
+}
+
+func twoFactorChallenge(r *web.Request) *web.Response {
+	input, err := r.Bind[struct {
+		Code string `json:"code"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.CompleteTwoFactorChallenge(r, input.Code); err != nil {
+		return web.Fail(err)
+	}
+	accounts.RecordLogin(r, auth.User[colleague](r))
+
+	return auth.RedirectIntended("/")
+}
+
+// applicationLogin is the application's own login page.
+func applicationLogin(r *web.Request) *web.Response {
+	input, err := r.Bind[struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Attempt(r, input.Username, input.Password, false); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect("/")
 }
 
 // colleagues keeps the users in memory.
@@ -161,6 +226,14 @@ func (c *colleagues) UpdateRememberToken(_ context.Context, user *colleague, tok
 	return c.change(user, func(row *colleague) { row.RememberToken = token })
 }
 
+func (c *colleagues) UpdateTwoFactor(ctx context.Context, user *colleague, update auth.TwoFactorUpdate) (*colleague, error) {
+	if err := c.change(user, func(row *colleague) { row.TwoFactor = update.Credentials() }); err != nil {
+		return nil, err
+	}
+
+	return c.Find(ctx, user.AuthIdentifier())
+}
+
 type signUp struct {
 	Username string `json:"username"`
 }
@@ -183,6 +256,9 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 	registration := accounts.NewRegistration(
 		func(p *signUp) *form.Form { return form.New(form.NewTextInput(&p.Username).Required()) },
 		func(_ context.Context, data signUp, _ string) (*colleague, error) {
+			if data.Username == "mia" {
+				return mia(), nil
+			}
 			return newColleague(9, data.Username), nil
 		},
 	)
@@ -198,8 +274,13 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 
 	return laraveltest.New(t, laravel.Options{
 		Packages: []laravel.Package{admin, site},
-		Routes:   laravel.Routes{Web: func(route *routing.Router, _ *config.Config) { route.Get("/sso/callback", singleSignOn) }},
-		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada"), eve(), sam()}})},
+		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+			route.Get("/sso/callback", singleSignOn)
+			route.Post("/login", applicationLogin)
+			route.Get("/two-factor-challenge", showTwoFactorChallenge).Name("two-factor.challenge")
+			route.Post("/two-factor-challenge", twoFactorChallenge)
+		}},
+		Users: []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada"), eve(), sam(), mia()}})},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web = append(m.Web, auth.Session[colleague]{Username: "username", RememberFor: 30 * 24 * time.Hour})
 		},
@@ -620,4 +701,71 @@ func TestEachPanelNamesItsOwnCallbackForAProviderTheyShare(t *testing.T) {
 			t.Errorf("the client is %s", query.Get("client_id"))
 		}
 	}
+}
+
+func TestAColleagueWithLaravelsSecondFactorLogsInOnceTheApplicationHasTheirCode(t *testing.T) {
+	client := twoPanels(t, aGenerousAddress)
+	events := eventtest.New(client)
+	signUp := url.Values{"username": {"mia"}, "password": {"a-new-password"}, "password_confirmation": {"a-new-password"}}
+	for way, enter := range map[string]func(guest *laraveltest.Client) *webtest.Response{
+		"password": func(guest *laraveltest.Client) *webtest.Response {
+			return guest.Post("/admin/login", url.Values{"username": {"mia"}, "password": {"password"}})
+		},
+		"social account": func(guest *laraveltest.Client) *webtest.Response {
+			return guest.FakeSocial(social.GitHub, &social.Profile{ID: "4", Provider: social.GitHub}).Get("/admin/auth/github/callback")
+		},
+		"sign-up": func(guest *laraveltest.Client) *webtest.Response {
+			return guest.Post("/admin/register", signUp)
+		},
+	} {
+		t.Run(way, func(t *testing.T) {
+			guest := client.NewBrowser().WithoutRedirects()
+			enter(guest).AssertRedirect("/two-factor-challenge")
+			events.AssertNotDispatched[auth.LoggedIn[colleague]]()
+			events.AssertNotDispatched[halogen.LoggedIn]()
+			guest.Get("/admin").AssertRedirect("/admin/login")
+		})
+	}
+
+	guest := client.NewBrowser().WithoutRedirects()
+	guest.Get("/admin").AssertRedirect("/admin/login")
+	guest.Post("/admin/login", url.Values{"username": {"mia"}, "password": {"password"}}).AssertRedirect("/two-factor-challenge")
+	guest.PostJSON("/two-factor-challenge", map[string]any{"code": miasCredentials().CurrentCode(client.Context())}).AssertRedirect("/admin")
+	guest.Get("/admin").AssertOK()
+	events.AssertDispatchedTimes[auth.LoggedIn[colleague]](1)
+}
+
+func TestAnInertiaLoginLoadsTheApplicationsChallengePageWhole(t *testing.T) {
+	guest := twoPanels(t).Client.NewBrowser().WithoutRedirects().WithHeader("X-Inertia", "true")
+
+	asked := guest.Post("/admin/login", url.Values{"username": {"mia"}, "password": {"password"}})
+	if location := asked.Header.Get("X-Inertia-Location"); asked.Status != http.StatusConflict || !strings.HasSuffix(location, "/two-factor-challenge") {
+		t.Errorf("the login answers %d to %q", asked.Status, location)
+	}
+}
+
+func TestAScriptsLoginIsToldOfTheApplicationsChallenge(t *testing.T) {
+	guest := twoPanels(t).Client.NewBrowser()
+
+	if asked := logIn(guest, "admin", "mia", "password", false).AssertOK(); !strings.Contains(asked.Body, `"two_factor":true`) {
+		t.Errorf("the login answers %s", asked.Body)
+	}
+	guest.WithoutRedirects().Get("/admin").AssertRedirect("/admin/login")
+}
+
+func TestFailuresOnTheApplicationsLoginPageLockThePanels(t *testing.T) {
+	client := twoPanels(t)
+	guest := client.Client.NewBrowser()
+	for range 5 {
+		guest.PostJSON("/login", map[string]any{"username": "ada", "password": "wrong"})
+	}
+	events := eventtest.New(client)
+
+	throttled := logIn(guest, "admin", "ada", "password", false).AssertInvalid("username")
+	if throttled.Status != http.StatusUnprocessableEntity || !strings.Contains(throttled.Body, "Too many") {
+		t.Errorf("the login answers %d: %s", throttled.Status, throttled.Body)
+	}
+	events.AssertDispatchedTimes[halogen.Lockout](1)
+	events.AssertDispatchedTimes[auth.LoginThrottled](1)
+	events.AssertNotDispatched[halogen.LoginFailed]()
 }
