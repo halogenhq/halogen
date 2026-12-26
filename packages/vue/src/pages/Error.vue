@@ -31,7 +31,7 @@ function parentItem(panel?: Partial<Panel>) {
 // The navigation's item that the panel's home leads to, such as a portal's drafts, the dashboard when the home is the
 // panel's own, or else the panel.
 function homeLabel(panel: Panel, t: Translator) {
-    if (panel.homeUrl === undefined) return t('pages.dashboard.title');
+    if (panel.homeUrl === undefined) return panel.homeLabel ?? t('pages.dashboard.title');
     const item = navigationItems(panel.navigation ?? []).find((candidate) => candidate.url === panel.homeUrl);
     return item?.label ?? panel.brandName;
 }

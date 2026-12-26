@@ -10,7 +10,7 @@ use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{Exposure, UserTable, index_attributes, view_attributes};
 use crate::schema::TableGroup;
-use crate::table::PaginationMode;
+use crate::table::{Column, PaginationMode};
 
 /// What [`UserRecords`](super::UserRecords) takes and offers for one user, from the resource's typed
 /// form, table and actions. Every JSON Schema is 2020-12, inline.
@@ -19,6 +19,8 @@ pub struct ExposedSchema {
     /// The form's fields that the user may see. The HTTP API and the tools for AI leave out those that
     /// the resource keeps from them.
     pub fields: Vec<ExposedField>,
+    /// The columns that the list shows the user.
+    pub columns: Vec<&'static str>,
     /// The JSON Schema of the list's filters, by name.
     pub filters: Value,
     /// What the list may be sorted by.
@@ -236,6 +238,7 @@ pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
     let search_columns = table.searchable_columns();
     Ok(ExposedSchema {
         fields,
+        columns: table.iter_columns().map(Column::name).collect(),
         filters: table.filters_json_schema().to_value(),
         sorts: table.sort_names(),
         groups: table.groups_schema(),

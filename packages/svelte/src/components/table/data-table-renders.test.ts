@@ -302,6 +302,7 @@ describe("a list's changes", () => {
             ({
                 resource: resourceWith({ toolbarActions: [] }),
                 ...recordProps(),
+                recordUrls: undefined,
                 query: { ...query },
                 paginated: true,
             }) as unknown as TableWidgetData;

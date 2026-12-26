@@ -385,7 +385,7 @@ async fn table<U: PanelUser>(
         }
     };
     for (index, column) in part.columns.iter().enumerate() {
-        if !schema.fields.iter().any(|field| field.name == column) {
+        if !schema.columns.iter().any(|name| name == column) {
             faults.add(
                 format!("{path}.columns[{index}]"),
                 format!("These records have no column `{column}` that you may read."),

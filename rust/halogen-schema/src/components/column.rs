@@ -56,7 +56,8 @@ pub enum CardRole {
     Title,
     /// A line of text under the title.
     Description,
-    /// A badge at the card's end, beside the title.
+    /// A badge at the card's end, beside the title. Of several, the first with a value, and the others join the
+    /// facts at the foot.
     Badge,
     /// A short value in the row of facts at the card's foot.
     Meta,

@@ -79,6 +79,9 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if logged == nil {
 		shared["loginUrl"] = p.loginURL(r)
 	}
+	if label := p.homeLabel(r); member && label != "" {
+		shared["homeLabel"] = label
+	}
 	home, err := p.homeURLFor(r, admitted, inside)
 	if err != nil {
 		return nil, err

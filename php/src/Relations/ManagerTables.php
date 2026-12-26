@@ -106,6 +106,8 @@ final readonly class ManagerTables
         $icons = $list->iconNodes();
         $versions = $list->versions();
         $indicators = $list->filterIndicators();
+        // A record of a manager has no page, so that only the table's own URLs lead its rows away.
+        $urls = $table->declared->recordUrl === null ? null : $list->urls();
 
         return [
             'resource' => $this->schema->of($resource, $this->actionSchema->form($resource, $fields, null), $table, $this->choices->grant()),
@@ -120,6 +122,7 @@ final readonly class ManagerTables
             'recordActions' => $list->actions(),
             'bulkActions' => $list->bulkActions(),
             ...($icons->entries === [] ? [] : ['recordIconNodes' => $icons]),
+            ...($urls === null || $urls->entries === [] ? [] : ['recordUrls' => $urls]),
             ...($versions === null || $versions->entries === [] ? [] : ['recordVersions' => $versions]),
         ];
     }

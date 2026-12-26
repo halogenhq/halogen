@@ -34,13 +34,15 @@
         type TableLayout,
         type TableQuery,
     } from '@halogenhq/core';
-    import { promotedFilters } from '@halogenhq/core/filters';
+    import { filtersInlineFrom, promotedFilters } from '@halogenhq/core/filters';
     import {
         LIST_PROPS,
         LIST_SEARCH,
         RECORD_PROPS,
         searchDebounce,
         searchPlaceholder,
+        headingsSort,
+        showsCards,
         type Selection,
     } from '@halogenhq/core/table';
     import { getContext, type Snippet } from 'svelte';
@@ -189,13 +191,29 @@
     );
     const hasLayouts = $derived(!embedded && !!(resource.table.board ?? resource.table.calendar));
     const displaysMore = $derived(
-        (!inCalendar && shownColumns.some((column) => column.sortable)) ||
-            (!query.layout && !!resource.table.groups?.length) ||
-            managesColumns ||
-            (narrow && !!viewsMenu),
+        (!query.layout && !!resource.table.groups?.length) || managesColumns || (narrow && !!viewsMenu),
     );
+    const sorts = $derived(!inCalendar && shownColumns.some((column) => column.sortable));
+    const promoted = $derived(promotedFilters(resource.table));
+    const inlineFrom = $derived(filtersInlineFrom(resource.table, beside));
+    const columnSearches = $derived(shownColumns.filter((column) => column.searchableIndividually));
+    const controls = $derived(
+        resource.table.searchable ||
+            !!live ||
+            (!!polling && !!resource.table.pollingToggle) ||
+            !!reorder ||
+            !!viewsMenu ||
+            !!panel.current.renderHooks?.some(
+                (item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd',
+            ) ||
+            // Behind their button at every width, or with a filter or a chip on the row.
+            (!!filters && (!beside || promoted.length > 0 || !!chips)),
+    );
+    // Where the headings give each order, a Display with nothing but the sort takes no row of its own.
     const display = $derived<DisplayProps | undefined>(
-        hasLayouts || displaysMore
+        hasLayouts ||
+            displaysMore ||
+            (sorts && (controls || showsCards(resource, narrow) || !headingsSort(resource.table, shownColumns)))
             ? {
                   table: resource.table,
                   columns: shownColumns,
@@ -210,21 +228,7 @@
               }
             : undefined,
     );
-    const promoted = $derived(promotedFilters(resource.table));
-    const columnSearches = $derived(shownColumns.filter((column) => column.searchableIndividually));
-    const hasControls = $derived(
-        resource.table.searchable ||
-            !!live ||
-            (!!polling && !!resource.table.pollingToggle) ||
-            !!reorder ||
-            !!display ||
-            !!viewsMenu ||
-            !!panel.current.renderHooks?.some(
-                (item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd',
-            ) ||
-            // Behind their button at every width, or with a filter or a chip on the row.
-            (!!filters && (!beside || promoted.length > 0 || !!chips)),
-    );
+    const hasControls = $derived(controls || !!display);
     // Where the row has something to show: an embedded table's actions stand above a narrow one, and filters laid out
     // beside the list leave their button on a narrow one alone.
     const until = $derived(hasControls || actions || !filters ? undefined : (beside ?? undefined));
@@ -269,7 +273,7 @@
             </div>
         {/if}
         {#if filters}
-            <div class={cn('flex flex-none', beside && HIDDEN_FROM[beside])}>
+            <div class={cn('flex flex-none', inlineFrom && HIDDEN_FROM[inlineFrom])}>
                 <FiltersTrigger {...filters} sheet={narrow} />
             </div>
         {/if}
@@ -357,7 +361,7 @@
             <DisplayPopover
                 {display}
                 sheet={narrow}
-                class={cn(!displaysMore && '@2xl/list:hidden')}
+                class={cn(!displaysMore && !sorts && '@2xl/list:hidden')}
                 viewsMenu={narrow ? viewsMenu : undefined}
             />
         {/if}

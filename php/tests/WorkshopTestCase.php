@@ -18,6 +18,8 @@ abstract class WorkshopTestCase extends PanelTestCase
     {
         parent::setUp();
         MechanicResource::$table = RepairResource::$table = null;
+        MechanicResource::$isInModals = false;
+        MechanicResource::$isEdited = true;
     }
 
     protected function getPackageProviders($app): array

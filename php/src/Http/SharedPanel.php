@@ -122,6 +122,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             assistant: $isMember ? $this->assistant($request, $user) : Absent::Property,
             broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
             errorNotifications: $this->errorNotifications(),
+            homeLabel: $isMember ? $this->home->label() : Absent::Property,
             homeUrl: $this->home->prop($isMember ? $user : null),
             locales: count($this->panel->languages->offered) > 1 ? $this->panel->languages->offered : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,

@@ -90,7 +90,8 @@ func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 	return &Dashboard[U, F]{pageMemberOf(engine), engine}
 }
 
-// Title sets the dashboard's title, which its page and its sidebar item show.
+// Title sets the dashboard's title, which its page, its sidebar item and the
+// command palette show.
 // The home dashboard's defaults to the catalog's Dashboard.
 func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 	d.engine.title, d.engine.titleKey = messages.WordsOf(title)
@@ -98,8 +99,8 @@ func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 	return d
 }
 
-// NavigationLabel sets the text of the dashboard's sidebar item, its title
-// unless set.
+// NavigationLabel sets the text of the dashboard's sidebar item and of its
+// entry in the command palette, its title unless set.
 func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
 	d.engine.navigationLabel, d.engine.navigationLabelKey = messages.WordsOf(label)
 
@@ -627,6 +628,10 @@ func (d *dashboard) actionPlace(action *bind.Action, sent string) runPlace {
 	return place
 }
 
+func (d *dashboard) label(ctx context.Context) string {
+	return cmp.Or(message(ctx, d.navigationLabel, d.navigationLabelKey), message(ctx, d.title, d.titleKey))
+}
+
 func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if d.isHome() || d.withoutNavigation {
 		return navigationEntry{}, false, nil
@@ -636,10 +641,9 @@ func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigatio
 		return navigationEntry{}, false, err
 	}
 	url := base + d.path()
-	label := cmp.Or(message(ctx, d.navigationLabel, d.navigationLabelKey), message(ctx, d.title, d.titleKey))
 
 	return navigationEntry{group: d.navigationGroup, item: schema.NavigationItem{
-		Label:         label,
+		Label:         d.label(ctx),
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          d.navigationIcon,
@@ -703,6 +707,17 @@ func (p *panel) dashboardRoutes(route *routing.Router) {
 	for _, dashboard := range p.dashboards {
 		dashboard.routes(route, p)
 	}
+}
+
+// homeLabel is what the sidebar calls the home dashboard, or "" for one that the catalog names.
+func (p *panel) homeLabel(ctx context.Context) string {
+	for _, dashboard := range p.dashboards {
+		if dashboard.isHome() {
+			return dashboard.label(ctx)
+		}
+	}
+
+	return ""
 }
 
 // The home dashboard's title is the catalog's Dashboard unless set.

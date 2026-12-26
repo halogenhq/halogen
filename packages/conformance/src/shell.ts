@@ -109,6 +109,17 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(await current()).toEqual(['Dashboard']);
             });
 
+            it('starts with the home, which its dashboard names', async () => {
+                const first = async () => said((await navigation()).getAllByRole('link')[0]);
+                await show();
+                expect(await first()).toBe('Dashboard');
+                await show({ homeLabel: 'Newsroom' });
+                expect(await first()).toBe('Newsroom');
+                await press(document.body, 'k', { code: 'KeyK', ctrlKey: true });
+                await get('option', 'Newsroom');
+                expect(screen.queryByRole('option', { name: 'Dashboard' })).toBeNull();
+            });
+
             it('marks the item of a visit from the click until it lands or fails', async () => {
                 await show({}, { url: '/admin/posts' });
                 expect(await current()).toEqual(['Articles']);

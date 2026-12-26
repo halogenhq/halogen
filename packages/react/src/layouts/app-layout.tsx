@@ -293,12 +293,12 @@ function useSlowVisit() {
 // navigation has its title before it lands, from its item's label.
 function PageSkeleton({ url }: { url: string }) {
     const t = useTranslator();
-    const { path, homeUrl, navigation = [] } = usePanel();
+    const { path, homeUrl, homeLabel, navigation = [] } = usePanel();
     const pathname = (address: string) => pathOf(address).split('?')[0];
     const target = pathname(url);
     const title =
         !homeUrl && target === (path || '/')
-            ? t('pages.dashboard.title')
+            ? (homeLabel ?? t('pages.dashboard.title'))
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
         <div className="absolute inset-0 px-3 py-4 sm:p-6">

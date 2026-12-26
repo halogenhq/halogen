@@ -40,6 +40,7 @@ final readonly class Panel extends WireObject
         public Map|Absent $errorNotifications = Absent::Property,
         public GlobalSearch|Absent $globalSearch = Absent::Property,
         public bool|Absent $hasNavigationBadges = Absent::Property,
+        public string|Absent $homeLabel = Absent::Property,
         public string|Absent|null $homeUrl = Absent::Property,
         public Map|Absent $iconNodes = Absent::Property,
         public Map|Absent $icons = Absent::Property,

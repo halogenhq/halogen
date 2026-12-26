@@ -344,7 +344,7 @@ it('leaves out the pages that the resource has none of', function () {
     expect($list->prop('can.gala'))->toBe(['update', 'delete'])->and($list->prop('recordUrls'))->toBe(['gala' => null])->and($list->prop('canCreate'))->toBeFalse();
 
     FlyerResource::$pages = ['view' => true, 'edit' => false, 'create' => false];
-    expect($flyers->index()->prop('recordUrls'))->toBe(['gala' => '/kiosk/flyers/gala']);
+    expect($flyers->index()->prop('recordUrls'))->toBe(['gala' => 'http://localhost/kiosk/flyers/gala']);
 });
 
 it('refuses a resource that asks more than its store does', function () {

@@ -81,11 +81,7 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 			limit = resource.resolved.list.PageSize(query)
 		}
 	}
-	scoped := resource.withinParents(r, resource.scoped(r))
-	if defaults.Scope != nil {
-		scoped = defaults.Scope.Apply(r, scoped)
-	}
-	listing, err := resource.index(r, scoped, query, limit)
+	listing, summaries, err := resource.records.widgetRecords(r, resource, defaults.Scope, query, limit)
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
@@ -100,10 +96,11 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		Paginated:     !defaults.WithoutPagination,
 	}
 	if summarizes(declared.Table) {
-		if data.Summaries, err = resource.widgetSummaries(r, scoped, query, listing); err != nil {
+		if data.Summaries, err = summaries(); err != nil {
 			return schema.TableWidgetData{}, err
 		}
 	}
+	links := schema.RecordURLs{}
 	for _, row := range listing.Rows {
 		key, err := resource.routeKeyOf(row)
 		if err != nil {
@@ -112,12 +109,18 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		if data.Can[key], err = pg.abilities(r, row); err != nil {
 			return schema.TableWidgetData{}, err
 		}
+		if err := pg.addWidgetRecordURL(r, row, data.Can[key], links); err != nil {
+			return schema.TableWidgetData{}, err
+		}
 		if !defaults.RecordActions {
 			continue
 		}
 		if data.RecordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
 			return schema.TableWidgetData{}, err
 		}
+	}
+	if len(links) > 0 {
+		data.RecordURLs = links
 	}
 	if err := pg.completeRows(r, listing); err != nil {
 		return schema.TableWidgetData{}, err

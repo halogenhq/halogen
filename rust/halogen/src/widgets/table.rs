@@ -12,11 +12,12 @@ use crate::icon_nodes;
 use crate::model_column::{IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
 use crate::resource::pages::{offer_related, summarizes};
-use crate::resource::{IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
-use crate::schema::props::{CalendarView, ListLayout, SortLevel, TableSummaries};
+use crate::resource::{Abilities, IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
+use crate::resource_url::current_url;
+use crate::schema::props::{CalendarView, ColumnSummaries, ListLayout, RecordAbility, SortLevel, TableSummaries};
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
-use crate::{ModelResource, PanelUser, Resource};
+use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters, pagination and summaries, and its records those of `R`'s query scope for the user, whom
@@ -238,10 +239,12 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
 pub(crate) struct TablePage {
     resource: schema::Resource,
     pub(crate) records: Value,
-    can: BTreeMap<String, crate::resource::Abilities>,
+    can: BTreeMap<String, Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
     #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
     record_icon_nodes: schema::IconNodes,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    record_urls: BTreeMap<String, Option<String>>,
     query: TableQuery,
     paginated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -333,20 +336,17 @@ pub(crate) async fn page<U: PanelUser>(
         can,
         record_actions,
         record_icon_nodes,
+        record_urls,
         page_summaries,
         all_summaries,
         ..
     } = resource.reads().index(Some(user), query.clone(), narrowing).await?;
     schema.icon_nodes = icon_nodes::of(&schema);
-    let summaries = all_summaries
-        .filter(|_| summarizes(&schema.table))
-        .map(|all| TableSummaries {
-            page: page_summaries,
-            all: Some(all),
-        });
+    let summaries = summaries_of(page_summaries, all_summaries).filter(|_| summarizes(&schema.table));
     Ok(TablePage {
         resource: schema,
         records,
+        record_urls: urls_outside_the_list(resource, &can, record_urls)?,
         can,
         record_actions: if defaults.with_actions {
             record_actions
@@ -358,6 +358,36 @@ pub(crate) async fn page<U: PanelUser>(
         paginated: defaults.paginated,
         summaries,
     })
+}
+
+// A store that pages its records sums up the page alone.
+fn summaries_of(page: Option<ColumnSummaries>, all: Option<ColumnSummaries>) -> Option<TableSummaries> {
+    (page.is_some() || all.is_some()).then_some(TableSummaries { page, all })
+}
+
+// On a page that isn't the resource's, a row leads to the list that opens a simple resource's modal, and nowhere under a
+// parent that the row doesn't name.
+fn urls_outside_the_list<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    can: &BTreeMap<String, Abilities>,
+    mut urls: BTreeMap<String, Option<String>>,
+) -> laravel::Result<BTreeMap<String, Option<String>>> {
+    let identity = resource.identity();
+    for (key, abilities) in can
+        .iter()
+        .filter(|_| identity.parent_model().is_some() || identity.is_simple())
+    {
+        if urls.contains_key(key) {
+            continue;
+        }
+        if identity.parent_model().is_some() {
+            urls.insert(key.clone(), None);
+        } else if abilities.contains(&RecordAbility::Update) {
+            let url = current_url::<U, str>(ResourcePage::Edit(key), identity.slug(), true)?;
+            urls.insert(key.clone(), Some(url));
+        }
+    }
+    Ok(urls)
 }
 
 fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
@@ -386,6 +416,14 @@ mod tests {
         let filters = BTreeMap::from([("status".to_owned(), FilterValue::from("pending"))]);
         assert_eq!(unasked_filters(filters.clone(), "tab=spam&page=2"), filters);
         assert!(unasked_filters(filters, "filter[featured]=1").is_empty());
+    }
+
+    #[test]
+    fn a_page_of_a_store_keeps_its_summaries_without_those_of_every_record() {
+        let page = ColumnSummaries::from([("fee".to_owned(), BTreeMap::new())]);
+        let shown = summaries_of(Some(page.clone()), None).unwrap();
+        assert_eq!((shown.page, shown.all), (Some(page), None));
+        assert_eq!(summaries_of(None, None), None);
     }
 
     #[test]
