@@ -12,6 +12,7 @@ use super::relations::RelatedPeek;
 use crate::action::form_action::form_actions_problem;
 use crate::action::run::RunInput;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
+use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
 use crate::panel::AbilityList;
@@ -305,6 +306,7 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
     problems.extend(live_fields_problem(form, &modal));
     problems.extend(after_validation_problem(form, &modal));
     problems.extend(form_actions_problem(form, &modal));
+    problems.extend(save_buttons_problem(form, &modal));
     for field in form.fields() {
         let name = field.name();
         if !columns.contains(&name) {

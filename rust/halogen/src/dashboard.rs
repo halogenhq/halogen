@@ -14,6 +14,7 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{
     FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources, unserved_choice,
 };
+use crate::form::save_buttons_problem;
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormSpec, Operation};
 use crate::http::user_decisions::decided_once;
@@ -231,6 +232,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
         problems.extend(after_validation_problem(&self.filters, &format!("{name}'s filters")));
         problems.extend(form_actions_problem(&self.filters, &format!("{name}'s filters")));
+        problems.extend(save_buttons_problem(&self.filters, &format!("{name}'s filters")));
         problems
     }
 

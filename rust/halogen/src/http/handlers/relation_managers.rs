@@ -263,10 +263,17 @@ pub(super) async fn manager_page<U: PanelUser>(
     })
 }
 
+#[laravel::query]
+pub(crate) struct SaveQuery {
+    #[serde(rename = "_button")]
+    button: Option<String>,
+}
+
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    Query(query): Query<SaveQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind_for(&panel, &user, &slug, (&key, &relation), ManagerAction::Create.name()).await?;
@@ -278,7 +285,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let stored = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(&user, Write::sent(WriteKind::Form, input, check.clone()), &related)
+        .store(
+            &user,
+            Write::sent(WriteKind::Form, input, check.clone()).by(query.button),
+            &related,
+        )
         .await;
     if check.is_some() {
         return precognition::respond(stored);
@@ -363,6 +374,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
+    Query(query): Query<SaveQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind_for(
@@ -382,7 +394,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         .update(
             &user,
             &related_key,
-            Write::sent(WriteKind::Form, input, check.clone()),
+            Write::sent(WriteKind::Form, input, check.clone()).by(query.button),
             &related,
         )
         .await;

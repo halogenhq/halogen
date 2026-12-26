@@ -908,12 +908,16 @@ pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Ac
 // A built-in's is the panel's own English, which its name isn't always.
 pub(super) fn default_label(name: &str) -> String {
     match name {
-        "attach" | "associate" => return "Add existing".to_owned(),
-        "detach" | "dissociate" => return "Remove".to_owned(),
-        "force-delete" => return "Delete permanently".to_owned(),
-        "replicate" => return "Duplicate".to_owned(),
-        _ => {}
+        "attach" | "associate" => "Add existing".to_owned(),
+        "detach" | "dissociate" => "Remove".to_owned(),
+        "force-delete" => "Delete permanently".to_owned(),
+        "replicate" => "Duplicate".to_owned(),
+        _ => in_words(name),
     }
+}
+
+/// The words of a kebab-case name, as "Send to press" for `send-to-press`.
+pub(crate) fn in_words(name: &str) -> String {
     let words = name.replace('-', " ");
     let mut chars = words.chars();
     match chars.next() {

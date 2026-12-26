@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
@@ -176,7 +178,8 @@ impl FormSpec {
     }
 
     // A locked field submits nothing, whatever the input holds, but an import writes the columns that it names, which
-    // the page may show disabled or read-only.
+    // the page may show disabled or read-only. `open` is what a save button left open (see `press`).
+    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
     pub(crate) fn resolve(
         &self,
         operation: Operation,
@@ -184,10 +187,42 @@ impl FormSpec {
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
         imported: &[String],
+        open: &HashSet<&'static str>,
         wording: &Wording,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
-        self.check_items_for_processing(&input)?;
-        self.check_lists_for_processing(&input, wording)?;
+        let (states, values) = self.states(operation, &input, record, access, imported, open, wording)?;
+        let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+        let written = match operation {
+            Operation::Create => values,
+            Operation::Edit | Operation::View => input,
+        };
+        let values = written
+            .into_iter()
+            .filter_map(|(key, value)| {
+                let field = fields
+                    .iter()
+                    .find(|field| field.name() == key && !states.is_excluded(&key) && field.is_dehydrated(&value))?;
+                let value = field.dehydrate_state(value);
+                Some((key, value))
+            })
+            .collect();
+        Ok((states, values))
+    }
+
+    // The states of the fields of `operation`'s page over `input`, and the values that the page then holds.
+    #[expect(clippy::too_many_arguments, reason = "the write path passes each of them")]
+    pub(crate) fn states(
+        &self,
+        operation: Operation,
+        input: &Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
+        imported: &[String],
+        open: &HashSet<&'static str>,
+        wording: &Wording,
+    ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        self.check_items_for_processing(input)?;
+        self.check_lists_for_processing(input, wording)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
         for field in &fields {
@@ -203,7 +238,7 @@ impl FormSpec {
             let is_imported = imported.iter().any(|name| name == field.name());
             (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
         };
-        let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
+        let states = FieldStates::resolve_with_open(&fields, &values, locked, open).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
                 let label = fields
@@ -215,20 +250,6 @@ impl FormSpec {
             }
             laravel::Error::from(errors)
         })?;
-        let written = match operation {
-            Operation::Create => values,
-            Operation::Edit | Operation::View => input,
-        };
-        let values = written
-            .into_iter()
-            .filter_map(|(key, value)| {
-                let field = fields
-                    .iter()
-                    .find(|field| field.name() == key && !states.is_excluded(&key) && field.is_dehydrated(&value))?;
-                let value = field.dehydrate_state(value);
-                Some((key, value))
-            })
-            .collect();
         Ok((states, values))
     }
 }

@@ -366,12 +366,22 @@ pub(crate) struct FieldStates {
 }
 
 impl FieldStates {
-    // A field's state can change the others' expressions, so this repeats until none changes. Expressions in a cycle
-    // may never settle, so a round per field, and one more, bounds it, as in the browser.
     pub(crate) fn resolve(
         fields: &[&Field],
         values: &Map<String, Value>,
         locked: impl Fn(&Field) -> bool,
+    ) -> Result<Self, Vec<&'static str>> {
+        Self::resolve_with_open(fields, values, locked, &HashSet::new())
+    }
+
+    // A field's state can change the others' expressions, so this repeats until none changes. Expressions in a cycle
+    // may never settle, so a round per field, and one more, bounds it, as in the browser. No expression disables a
+    // field in `open`.
+    pub(crate) fn resolve_with_open(
+        fields: &[&Field],
+        values: &Map<String, Value>,
+        locked: impl Fn(&Field) -> bool,
+        open: &HashSet<&'static str>,
     ) -> Result<Self, Vec<&'static str>> {
         let locked: HashSet<&'static str> = fields
             .iter()
@@ -400,7 +410,8 @@ impl FieldStates {
             states.required.clear();
             for field in fields {
                 let state = field.state(&values);
-                if (state.hidden && !field.is_dehydrated_when_hidden()) || state.disabled {
+                let is_disabled = state.disabled && !open.contains(field.name());
+                if (state.hidden && !field.is_dehydrated_when_hidden()) || is_disabled {
                     excluded.insert(field.name());
                 }
                 if state.required {

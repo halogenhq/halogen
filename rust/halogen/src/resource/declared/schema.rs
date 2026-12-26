@@ -10,7 +10,7 @@ use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
-use crate::form::{Field, FieldAccess, FormSpec, json_schema};
+use crate::form::{Field, FieldAccess, FormSpec, json_schema, save_buttons_problem};
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
@@ -500,6 +500,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 names.join(", ")
             ));
         }
+        problems.extend(save_buttons_problem(form, "it"));
         if let Err(error) = form.check(&self.parts.facts.required) {
             problems.push(error.to_string());
         }

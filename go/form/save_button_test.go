@@ -47,7 +47,7 @@ func TestASaveButtonHoldsWhatItSetsAsTheFieldsSubmitIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `[
-		{"name":"mark-ready","label":"Mark Ready","hiddenOn":["create"],"visibleWhen":{"op":"not","expr":{"op":"isTrue","field":"published"}},"values":{"status":"ready","published_at":"2026-05-01T09:00:00Z"}},
+		{"name":"mark-ready","label":"Mark ready","hiddenOn":["create"],"visibleWhen":{"op":"not","expr":{"op":"isTrue","field":"published"}},"values":{"status":"ready","published_at":"2026-05-01T09:00:00Z"}},
 		{"name":"unpublish","label":"Take down","values":{"published":false,"published_at":null}}
 	]`
 	if !equalJSON(t, jsontext.Value(data), want) {

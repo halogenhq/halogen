@@ -10,8 +10,8 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form, FormActions, FormData, Grid,
-    Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
-    Slot, Text, TextInput, Textarea, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
+    Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, SaveButton, Section,
+    Select, Slot, Text, TextInput, Textarea, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
@@ -318,7 +318,13 @@ impl halogen::ResourceHooks for PostResource {
     /// keeps its stage and when it runs in view. The form lists its sections, so that the writer jumps
     /// to them on a phone.
     fn form(form: Form<Post>) -> Form<Post> {
-        form.table_of_contents().components((
+        // The edit page has it as an action, which asks first.
+        let submit = SaveButton::new("submit-for-review")
+            .label("Submit for review")
+            .set(Post::stage, Stage::InReview)
+            .hidden_on(Operation::Edit)
+            .visible_when(field(Post::stage).eq(Stage::Draft));
+        form.table_of_contents().save_buttons([submit]).components((
             // The policy sees a post as it was before the write, so it can't stop a writer from
             // naming someone else: a new post's author is the staff member who creates it. The edit
             // page shows whose post it is, and Change author hands it over.

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 
+	"go.laravel.com/str"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
@@ -91,7 +93,7 @@ func (b *SaveButton) bind(probe *bind.Probe, inputs []bind.Input) (bind.SaveButt
 	}
 
 	return bind.SaveButton{
-		Schema:     schema.SaveButton{Visibility: shown.schema(), Name: b.name, Label: cmp.Or(b.label, names.Headline(b.name)), Values: values},
+		Schema:     schema.SaveButton{Visibility: shown.schema(), Name: b.name, Label: cmp.Or(b.label, str.UpperFirst(names.LabelsOf(b.name).Model)), Values: values},
 		Label:      bind.MessageOf(b.labelKey),
 		VisibleFor: b.visibleFor,
 	}, errors.Join(problems...)

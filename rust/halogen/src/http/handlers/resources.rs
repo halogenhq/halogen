@@ -747,6 +747,9 @@ pub(crate) struct StoreQuery {
     #[serde(rename = "_another")]
     #[default]
     another: bool,
+    // The save button that sends the form.
+    #[serde(rename = "_button")]
+    button: Option<String>,
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
@@ -786,7 +789,11 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, Write::sent(WriteKind::Form, input, check.clone()), &related)
+        .store(
+            user,
+            Write::sent(WriteKind::Form, input, check.clone()).by(query.button.clone()),
+            &related,
+        )
         .await;
     if check.is_some() {
         return precognition::respond(stored);
@@ -1238,6 +1245,8 @@ pub(crate) struct UpdateQuery {
     #[serde(rename = "_autosave")]
     #[default]
     autosave: bool,
+    #[serde(rename = "_button")]
+    button: Option<String>,
     // The query of the list that the record was opened from, which its pages keep.
     list: Option<String>,
 }
@@ -1276,7 +1285,12 @@ async fn update_record<U: PanelUser>(
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, Write::sent(kind, input, check.clone()), &related)
+        .update(
+            user,
+            key,
+            Write::sent(kind, input, check.clone()).by(query.button.clone()),
+            &related,
+        )
         .await;
     if check.is_some() {
         return precognition::respond(updated);

@@ -4,6 +4,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::field::FieldAbility;
+use super::save_button::SaveButtonSpec;
 use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
@@ -77,6 +78,7 @@ pub struct FormSpec {
     pub(super) table_of_contents: bool,
     pub(super) components: Vec<Box<dyn FormComponentSpec>>,
     pub(super) disabled_when: Option<schema::Expr>,
+    pub(super) save_buttons: Vec<SaveButtonSpec>,
 }
 
 impl std::fmt::Debug for FormSpec {
@@ -201,6 +203,7 @@ impl FormSpec {
                 record,
                 &FieldAccess::default(),
                 &[],
+                &std::collections::HashSet::new(),
                 &crate::form::Wording::english(),
             )?
             .1)
@@ -226,8 +229,17 @@ impl FormSpec {
 
     async fn field_access(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
+        let buttons = self
+            .save_buttons
+            .iter()
+            .filter_map(|button| button.visible_ability())
+            .map(|ability| Restriction {
+                ability,
+                fields: Vec::new(),
+                entries: Vec::new(),
+            });
         let restrictions = self.components.iter().flat_map(|component| component.restrictions());
-        for (position, restriction) in restrictions.enumerate() {
+        for (position, restriction) in restrictions.chain(buttons).enumerate() {
             if restriction.ability.allows(user).await? {
                 continue;
             }
@@ -288,6 +300,9 @@ impl FormSpec {
             for action in component.form_actions() {
                 list.record(action.ability(), action.decider());
             }
+        }
+        for button in &self.save_buttons {
+            list.field(button.visible_ability());
         }
         for field in self.fields() {
             for ability in field.own_abilities() {
@@ -350,6 +365,11 @@ impl FormSpec {
             table_of_contents: self.table_of_contents,
             locked: false,
             locales: self.has_translatable().then(super::translatable::current).flatten(),
+            save_buttons: self
+                .save_buttons
+                .iter()
+                .filter_map(|button| button.to_schema(self, access))
+                .collect(),
             components: self
                 .components
                 .iter()

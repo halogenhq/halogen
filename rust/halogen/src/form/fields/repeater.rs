@@ -17,6 +17,7 @@ use crate::action::{ClientAction, Input};
 use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
+use crate::form::save_buttons_problem;
 use crate::form::with_attribute;
 use crate::form::{
     Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
@@ -669,6 +670,9 @@ pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
             "the {items} can't run the `after_validation` of the step `{}`: only a form's own wizard runs it",
             step.label()
         );
+    }
+    if let Some(problem) = save_buttons_problem(form, &format!("the {items}")) {
+        panic!("{problem}");
     }
     if let Err(error) = form.check_item_form() {
         panic!("the {items}: {error}");
