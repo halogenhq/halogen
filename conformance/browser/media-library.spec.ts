@@ -28,6 +28,8 @@ test('an editor browses, renames and deletes the images of the articles', async 
     // A rename from the image's edit page, which the list then shows, and back to its seeded name.
     const rename = async (from: string, to: string) => {
         await page.goto(`/admin/forge/media/${from}/edit`);
+        // The preview asks for the image by its name, which the save takes away.
+        await expect(page.getByRole('main').locator('form img')).toHaveJSProperty('complete', true);
         await page.getByLabel('Tên tệp', { exact: true }).fill(to);
         await page.getByRole('button', { name: vi['resources.form.save'], exact: true }).click();
         const saved = vi['resources.notifications.saved'].replace(':label', 'ảnh');

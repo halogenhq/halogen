@@ -1,4 +1,4 @@
-import { listUrl, resolveUrl, type ActionGroup, type Column } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup, type Column } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
@@ -140,6 +140,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = embedded?.url || listBase;
     const phone = useIsBelow('sm');
     const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
@@ -157,7 +159,7 @@ export function ListTable({
     const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
     const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
-    const isEmbedded = !!embedded;
+    const embeddedRows = embedded?.rows;
     const rules = useMemo(
         () =>
             rowRules({
@@ -170,7 +172,7 @@ export function ListTable({
                 bulkActions,
                 base,
                 panelPath: panel.path,
-                embedded: isEmbedded,
+                embedded: embeddedRows,
                 editInModal,
                 expands,
             }),
@@ -184,7 +186,7 @@ export function ListTable({
             bulkActions,
             base,
             panel.path,
-            isEmbedded,
+            embeddedRows,
             editInModal,
             expands,
         ],
@@ -213,7 +215,7 @@ export function ListTable({
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const filters = query.filters;
-    const labels = useFilterLabels(resource.table.filters, filters, listBase);
+    const labels = useFilterLabels(resource.table.filters, filters, filtersUrl);
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -227,7 +229,7 @@ export function ListTable({
     const reordering = reorderable && reorderingOn && inTableOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
+    const [preview, setPreview] = useState<{ key: string; title?: string; open: boolean } | null>(null);
     const views = embedded ? null : savedViews;
     const session = useListSession({
         resource,
@@ -260,6 +262,10 @@ export function ListTable({
         showsActions,
         sortBy: session.sort,
     });
+    const openPreview = (key: string) => {
+        const row = shownRows.find(({ id }) => id === key);
+        setPreview({ key, title: row && recordTitle(resource, row.original), open: true });
+    };
     const clientSummaries = useMemo(
         () =>
             client?.summaries(
@@ -298,7 +304,7 @@ export function ListTable({
         expansion,
         hasRowHooks,
         reordering,
-        onPreview: (key) => setPreview({ key, open: true }),
+        onPreview: openPreview,
     });
 
     const menuItems = (group: ActionGroup, { row: key, trigger }: MenuTarget) => {
@@ -349,7 +355,7 @@ export function ListTable({
             values: filters,
             labels,
             forms: filterForms ?? undefined,
-            optionsUrl: listBase,
+            optionsUrl: filtersUrl,
             onApply: session.filter,
             onReset: session.reset,
         },
@@ -453,7 +459,7 @@ export function ListTable({
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 onVisit={session.visit}
-                onPreview={(key) => setPreview({ key, open: true })}
+                onPreview={openPreview}
             />
         </Suspense>
     );
@@ -498,7 +504,7 @@ export function ListTable({
             forms={filterForms ?? undefined}
             indicators={filterIndicators ?? undefined}
             promoted={promotedFilters(resource.table)}
-            optionsUrl={listBase}
+            optionsUrl={filtersUrl}
             onChange={session.changeFilter}
             onReset={session.reset}
         />
@@ -626,6 +632,7 @@ export function ListTable({
                         <ViewModal
                             resourceUrl={base}
                             recordKey={preview.key}
+                            record={preview.title}
                             open={preview.open}
                             onOpenChange={(open) => setPreview({ ...preview, open })}
                             finalFocus={() => null}

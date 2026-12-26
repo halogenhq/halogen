@@ -24,6 +24,7 @@ Look for the scenario in the suites first. Add to it before you write another.
 | `runTable`, `runFilters`, `runColumns` | The table on screen, its filters and its cells |
 | `runEntries` | A View page |
 | `runActions` | Actions and their modals |
+| `runNetwork` | A dialog whose code the network dropped |
 | `runWidgets` | A dashboard's widgets |
 | `runShell` | The panel around the page, and its notifications |
 

@@ -109,6 +109,7 @@ final readonly class WidgetTables
     private function shown(Resource $resource, ListTable $table, RecordList $list, BoundActions $rows, bool $isPaginated): array
     {
         $icons = $list->iconNodes();
+        $urls = $resource instanceof SourceResource && $table->declared->recordUrl === null ? null : $list->urlsOutsideTheList();
 
         return [
             'resource' => $this->schema->inWidget($resource, $table, $rows),
@@ -119,6 +120,7 @@ final readonly class WidgetTables
             'recordActions' => $resource instanceof SourceResource ? new Map : $list->actions(),
             'paginated' => $isPaginated,
             ...($icons->entries === [] ? [] : ['recordIconNodes' => $icons]),
+            ...($urls === null || $urls->entries === [] ? [] : ['recordUrls' => $urls]),
         ];
     }
 }

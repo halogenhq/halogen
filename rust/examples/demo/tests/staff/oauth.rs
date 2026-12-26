@@ -876,7 +876,7 @@ async fn a_consent_waits_for_a_confirmation_and_never_comes_from_an_impersonatio
         .post("/admin/confirm-password")
         .acting_as_past_challenge(&linh)
         .with_cookies_from(&refused)
-        .json(json!({ "provider": "app", "code": app_authentication_code(&linh) }))
+        .form([("provider", "app"), ("code", &app_authentication_code(&linh))])
         .await;
     let back = confirmed.header("location").unwrap();
     assert!(

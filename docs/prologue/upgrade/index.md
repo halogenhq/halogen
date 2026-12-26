@@ -76,6 +76,7 @@ Make sure that you can go back before you change anything:
 1. Write down the commit that runs in production.
 2. Commit your dependency files, such as :rust[`Cargo.toml` and `Cargo.lock`]:go[`go.mod` and `go.sum`]:php[`composer.json` and `composer.lock`].
 3. Back up the database.
+4. Look in the guide for its migrations, and whether you can undo them. [Going back](../../production/deployment.md#going-back) has the steps.
 
 ## Upgrading your application
 

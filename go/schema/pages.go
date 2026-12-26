@@ -311,30 +311,7 @@ type AppAuthenticationState struct {
 // their second factor when they turned one on.
 type AuthConfirmPasswordProps struct {
 	SharedProps
-
-	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
-	CancelURL string `json:"cancelUrl"`
-	// HasPassword is whether the user has a password, which the page asks for without a second
-	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
-	// them.
-	HasPassword bool `json:"hasPassword"`
-	// HasRecovery is whether the user may answer with one of their recovery codes instead.
-	HasRecovery bool `json:"hasRecovery"`
-	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
-	// `navigator.credentials.get`, when the provider is a passkey.
-	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
-	// Provider is the second factor that the page asks for, by its ID, when the user has one.
-	Provider Nullable[string] `json:"provider,omitzero"`
-	// Providers is the second factors that the user turned on, in the panel's order, which the page
-	// asks for instead of the password, and offers a choice between when there are several. None asks
-	// for the password.
-	Providers []MultiFactorChallengeProvider `json:"providers"`
-	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
-	// authentication does.
-	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
-	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }`
-	// for a second factor.
-	URL string `json:"url"`
+	PasswordConfirmation
 }
 
 // AuthLoginProps is the props of the login page, `Halogen/Auth/Login`.
@@ -853,6 +830,49 @@ type PagesShowProps struct {
 	Keyed map[string]jsontext.Value `json:",embed"`
 }
 
+// PasswordConfirmation is how a user confirms it's them: with their password,
+// or with their second factor when they turned one on. The confirm page has it
+// among its props, and answers it alone to a request that expects JSON and
+// isn't an Inertia visit, which the dialog over an action that asks for a
+// confirmation makes.
+type PasswordConfirmation struct {
+	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
+	CancelURL string `json:"cancelUrl"`
+	// HasPassword is whether the user has a password, which the page asks for without a second
+	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
+	// them.
+	HasPassword bool `json:"hasPassword"`
+	// HasRecovery is whether the user may answer with one of their recovery codes instead.
+	HasRecovery bool `json:"hasRecovery"`
+	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
+	// `navigator.credentials.get`, when the provider is a passkey.
+	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
+	// Provider is the second factor that the page asks for, by its ID, when the user has one.
+	Provider Nullable[string] `json:"provider,omitzero"`
+	// Providers is the second factors that the user turned on, in the panel's order, which the page
+	// asks for instead of the password, and offers a choice between when there are several. None asks
+	// for the password.
+	Providers []MultiFactorChallengeProvider `json:"providers"`
+	// ResendURL is where "Send a new code" posts, when the provider sends its
+	// codes, as email authentication does. It answers as `url` does, with a
+	// `202`.
+	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
+	// URL is where the answer posts, as `{ password }`, or `{ provider, code }`
+	// or `{ recovery_code }` for a second factor. A wrong one's error names the
+	// field that it sent. A right one gets a `201` without a body when the
+	// request expects JSON and isn't an Inertia visit, and a redirect
+	// otherwise.
+	URL string `json:"url"`
+}
+
+// PasswordConfirmationStatus is whether the user confirmed it's them within the panel's timeout,
+// from `GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that
+// requires it.
+type PasswordConfirmationStatus struct {
+	// Confirmed is whether an action that requires a confirmation runs without another.
+	Confirmed bool `json:"confirmed"`
+}
+
 // RegisteredPasskey is a passkey that the user registered.
 type RegisteredPasskey struct {
 	// CreatedAt is when the user registered it, as an RFC 3339 instant.
@@ -907,6 +927,10 @@ type RelationManagerTable struct {
 	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
 	// the closures of the columns and the actions.
 	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// RecordURLs is where the table's `record_url` leads the rows. Absent for a table without one,
+	// whose rows open the Edit action that they allow, else their View action, over the page, and lead
+	// nowhere without either.
+	RecordURLs RecordURLs `json:"recordUrls,omitzero"`
 	// RecordVersions is the version of each record that a toolbar action requiring versions may
 	// select.
 	RecordVersions *RecordVersions `json:"recordVersions,omitzero"`

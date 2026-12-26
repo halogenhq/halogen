@@ -19,6 +19,7 @@ final readonly class RelationManagerTable extends WireObject
      * @param  Map<Map<list<IconElement>>|list<SelectOption>|string>  $optionLabels
      * @param  Map<Map<RecordActionState>>  $recordActions
      * @param  Map<list<IconElement>>|Absent  $recordIconNodes
+     * @param  Map<null|string>|Absent  $recordUrls
      * @param  Map<int|string>|Absent  $recordVersions
      * @param  CursorPaginator<int, ResourceRecord>|Paginator<int, ResourceRecord>  $records
      */
@@ -34,6 +35,7 @@ final readonly class RelationManagerTable extends WireObject
         public Map|Absent $filterIndicators = Absent::Property,
         public array|Absent $groups = Absent::Property,
         public Map|Absent $recordIconNodes = Absent::Property,
+        public Map|Absent $recordUrls = Absent::Property,
         public Map|Absent $recordVersions = Absent::Property,
         public TableSummaries|Absent $summaries = Absent::Property,
     ) {}

@@ -34,6 +34,7 @@ use Halogen\Schema\UserMenuPosition;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Lens;
 use Halogen\Tenancy\Tenant;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -45,6 +46,7 @@ use LogicException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class PanelNavigation
 {
     public function __construct(

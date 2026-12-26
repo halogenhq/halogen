@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/client';
 
 import { catalog } from './forge';
-import { enterRecoveryCode, expect, logInThroughForm, test, toast } from './support';
+import { appCode, expect, logInThroughForm, SECRETS, STAFF, test, toast } from './support';
 
 type Question = ElicitRequest['params'];
 
@@ -42,7 +42,7 @@ async function call<T>(client: Client, name: string, args: Record<string, unknow
     return result.structuredContent as T;
 }
 
-test('an editor’s clients publish posts in review once he confirms each', async ({ baseURL, browser, errors, run }) => {
+test('an editor’s clients publish posts in review once he confirms each', async ({ baseURL, browser, run }) => {
     const context = await browser.newContext();
     const panel = await context.newPage();
     await logInThroughForm(panel, 'editor');
@@ -63,16 +63,10 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     const modal = panel.getByRole('dialog', { name: 'Mã mới' });
     await section.getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);
-    const confirmation = panel.waitForResponse('**/admin/forge/access-tokens');
-    await modal.getByRole('button', { name: 'Tạo mã' }).click();
-    expect((await confirmation).status()).toBe(423);
-    errors.allow(/status of 423 \(Locked\)/);
-    await panel.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await enterRecoveryCode(panel, 'editor', 'vi');
-    await panel.waitForURL((url) => url.pathname === '/admin/forge/profile');
-    await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('checkbox', { name: 'Chạy thao tác' }).check();
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
+    const confirmation = panel.getByRole('dialog', { name: 'Xác nhận đó là bạn' });
+    await confirmation.getByLabel('Mã', { exact: true }).fill(appCode(SECRETS[STAFF.editor]));
     const created = panel.getByRole('dialog', { name: 'Đã tạo mã' });
     const token = await created.getByLabel('Mã', { exact: true }).inputValue();
     await created.getByRole('button', { name: 'Xong' }).click();

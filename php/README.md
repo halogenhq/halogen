@@ -47,6 +47,10 @@ PHPStan checks every column's name through Larastan. The model's policy decides 
 
 The [quickstart](https://halogenhq.dev/php/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/php/docs/0.x/forms) and [Tables](https://halogenhq.dev/php/docs/0.x/tables).
 
+## Help
+
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen/issues) or a vulnerability [privately](https://github.com/halogenhq/halogen/security/advisories/new).
+
 ## License
 
 [MIT](LICENSE.md)

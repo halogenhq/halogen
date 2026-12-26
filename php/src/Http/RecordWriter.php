@@ -32,6 +32,7 @@ use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -47,6 +48,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordWriter
 {
     public function __construct(

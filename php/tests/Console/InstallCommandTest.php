@@ -234,7 +234,7 @@ it('refuses what is no renderer', function () {
 it('starts with the migrations where the users have no table, or where it wrote one', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('1. php artisan migrate')->assertSuccessful();
     MigratedTables::$paths = [];
-    Schema::drop('users');
+    Schema::rename('users', 'former_users');
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class])
         ->expectsOutputToContain('1. php artisan migrate')
         ->expectsOutputToContain('2. php artisan make:halogen-user')

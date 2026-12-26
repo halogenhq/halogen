@@ -5,6 +5,7 @@
 package layout
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -118,7 +119,7 @@ func Of(component string, props map[string]any, words func(key string) string) S
 	first := Group{}
 	if _, ok := panel.HomeURL.Value(); !ok {
 		first.Items = append(first.Items, Item{
-			Label: words("pages.dashboard.title"),
+			Label: cmp.Or(optional.Value(panel.HomeLabel), words("pages.dashboard.title")),
 			Icon:  drawing(panel.IconNodes[panel.Icons[schema.IconAliasDashboardNavigationItem]]),
 		})
 	}

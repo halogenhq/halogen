@@ -6,6 +6,7 @@ namespace Halogen\Accounts\MultiFactor;
 
 use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
  *
  * @internal
  */
+#[Scoped]
 final readonly class SecondFactorSession
 {
     private const string PENDING = 'halogen.multi_factor';

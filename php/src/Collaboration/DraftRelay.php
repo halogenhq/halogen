@@ -8,12 +8,14 @@ use Halogen\Broadcasting\Channels;
 use Halogen\Collaboration\Yjs\Update;
 use Halogen\PanelDefinition;
 use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Hands an update to the other browsers that hold the document.
  *
  * @internal
  */
+#[Scoped]
 final readonly class DraftRelay
 {
     public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant) {}

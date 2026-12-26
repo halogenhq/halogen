@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -18,6 +19,10 @@ type records interface {
 	findLocked(ctx context.Context, r *resource, key string) (any, error)
 	lockRecord(ctx context.Context, r *resource, record any) (any, error)
 	listRecords(req *web.Request, r *resource, query schema.TableQuery) (recordList, error)
+	// widgetRecords is the records that a table on another page shows, kept to
+	// scope and to the first limit of them, where it has either, with what
+	// sums them up.
+	widgetRecords(req *web.Request, r *resource, scope *bind.Narrowing, query schema.TableQuery, limit int) (recordList, func() (*schema.TableSummaries, error), error)
 	countTabs(ctx context.Context, r *resource) (map[string]int64, error)
 	routeKeyOf(r *resource, record any) (string, error)
 	keyOf(r *resource, record any) (any, error)

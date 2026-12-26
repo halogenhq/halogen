@@ -6,7 +6,7 @@ use laravel::str::Str;
 use serde_json::{Map, Value};
 
 use super::resources::respond_with;
-use crate::form::options::{FieldOptions, OptionsQuery, icon_options, operation_of};
+use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, icon_options, operation_of};
 use crate::form::{
     Field, FormSpec, SelectModals, download_urls, field_of_page, file_details, file_urls, located, search_results,
     value_labels,
@@ -14,7 +14,9 @@ use crate::form::{
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, option_labels};
+use crate::resource::{
+    PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind, default_labels, option_labels, starting_values,
+};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -75,11 +77,8 @@ pub(crate) async fn options<U: PanelUser>(
         return offered(&**related, options).await;
     }
     let item = if field.contains('.') {
-        let (item, locked) =
-            located(fields.iter().copied(), &access, field, operation).ok_or_else(|| laravel::abort(404))?;
-        if !item.loads_options() {
-            return Err(laravel::abort(404));
-        }
+        let (item, locked) = located(fields.iter().copied(), &access, field, operation, &Field::loads_options)
+            .ok_or_else(|| laravel::abort(404))?;
         if locked {
             return Err(laravel::abort(403));
         }
@@ -156,11 +155,18 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Query(of): Query<OfType>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
-    let form = match create_form(&panel, &user, &slug, &field, &of).await? {
-        Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
+    let (form, option_labels) = match create_form(&panel, &user, &slug, &field, &of).await? {
+        Some(form) => {
+            let (shown, access) = related.schema().create_option_form_for(&user, &form).await?;
+            let start = starting_values(form.fields(), &access);
+            let labels = form_option_labels(Some(&panel), &user, &form, &start, Operation::Create).await?;
+            (shown, labels)
+        }
         None => {
             let access = related.schema().create_form_access(&user, Map::new()).await?;
-            related.schema().form_schema_for(&access)
+            let labels = default_labels(&panel, &user, related, &access).await?;
+            let labels = serde_json::from_value(Value::Object(labels))?;
+            (related.schema().form_schema_for(&access), labels)
         }
     };
     let schema = related.schema().declared();
@@ -172,6 +178,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         resource: schema.slug,
         icon_nodes: icon_nodes::of(&form),
         form,
+        option_labels,
         ..OptionForm::default()
     }))
 }
@@ -312,7 +319,7 @@ async fn option_form<'p, U: PanelUser>(
     let resource = panel.resource_at(user, slug).await?;
     let access = resource.schema().form_access(user).await?;
     if let Some(options) = morph_type(&*resource, field, of.kind(), of.operation()) {
-        if !granted(access.type_modals(field, of.kind())) {
+        if !granted(access.type_modals(field, of.kind()).declared_by(&options)) {
             return Err(laravel::abort(403));
         }
         return options
@@ -321,9 +328,9 @@ async fn option_form<'p, U: PanelUser>(
             .map(|related| &**related)
             .ok_or_else(|| laravel::abort(403));
     }
-    if !granted(access.select_modals(field)) {
-        return Err(laravel::abort(403));
-    }
+    relationship(&*resource, field, of.operation())
+        .filter(|options| granted(access.select_modals(field).declared_by(options)))
+        .ok_or_else(|| laravel::abort(403))?;
     panel
         .related(Some(user), &*resource, field)
         .await?

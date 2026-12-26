@@ -22,6 +22,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelProvider;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\PanelServices;
 use Halogen\SavedViews\SavedView;
 use Halogen\Schema\Icon;
 use Halogen\Table\SelectColumn;
@@ -78,7 +79,7 @@ function deskFaults(?Closure $set, string $id = 'desk'): string
         $set === null || tenantPanel($set, $id);
         config(['app.debug' => true]);
         app()->instance(PanelDefinition::class, app(Panels::class)->get($id));
-        app()->forgetInstance(PanelResources::class);
+        PanelServices::forget(app());
         app(PanelResources::class);
     } catch (InvalidDeclarations|LogicException $invalid) {
         return $invalid->getMessage();

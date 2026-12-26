@@ -65,11 +65,12 @@ export function useActionRunner(options: () => RunnerOptions): ActionRunner {
     useActionLink(session.openLink);
 
     const modal: FunctionalComponent = () => {
-        const { opened, open } = snapshot.value;
+        const { opened, opening, open } = snapshot.value;
         if (!opened) return null;
         const { slug, resourceUrl, uploads } = options();
         // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
         const shared = {
+            key: opening,
             url: opened.url,
             open,
             'onUpdate:open': session.setOpen,

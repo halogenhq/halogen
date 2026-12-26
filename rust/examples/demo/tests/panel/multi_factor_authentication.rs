@@ -800,7 +800,7 @@ async fn every_change_of_a_second_factor_waits_for_a_recent_confirmation(app: Ap
     };
     confirm("wrong").await.assert_invalid(&["recovery_code"]);
     let confirmed = confirm(&codes[0]).await;
-    confirmed.assert_redirect_to("/admin/forge/profile");
+    confirmed.assert_status(201);
     app.delete(format!("{FACTORS}/app"))
         .with_cookies_from(&confirmed)
         .acting_as_past_challenge(&author)

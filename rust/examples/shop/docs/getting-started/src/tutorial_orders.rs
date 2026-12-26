@@ -789,3 +789,115 @@ pub mod record_page_includes_lines_3 {
     }
     //#endregion getting-started/tutorial-orders/view-page-7
 }
+
+pub mod total_follows_items {
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::numeric::Decimal;
+
+    use crate::models::{Order, OrderItem, User};
+
+    //#region getting-started/tutorial-orders/view-page-8
+    pub async fn update_total(item: &OrderItem) -> laravel::Result<()> {
+        let mut order = Order::find_or_fail(item.order_id).await?;
+        let total = OrderItem::query()
+            .filter(OrderItem::order_id.eq(order.id))
+            .get()
+            .await?
+            .iter()
+            .fold(Decimal::from(0), |total, item| {
+                total + &item.unit_price * Decimal::from(item.quantity)
+            });
+        order.update().total(total).await?;
+
+        Ok(())
+    }
+    //#endregion getting-started/tutorial-orders/view-page-8
+
+    #[halogen::relation_manager(relationship = Order::items)]
+    impl halogen::RelationManagerHooks for ItemsRelationManager {
+        //#region getting-started/tutorial-orders/view-page-9
+        async fn after_create(
+            item: &OrderItem,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            update_total(item).await
+        }
+
+        async fn after_save(
+            item: &OrderItem,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            update_total(item).await
+        }
+
+        async fn after_delete(item: &OrderItem, _user: &User) -> laravel::Result<()> {
+            update_total(item).await
+        }
+        //#endregion getting-started/tutorial-orders/view-page-9
+
+        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+            form.components((
+                TextInput::new(OrderItem::product_id).required(),
+                TextInput::new(OrderItem::quantity).required(),
+                TextInput::new(OrderItem::unit_price).required(),
+            ))
+        }
+
+        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+            table.columns([TextColumn::new(OrderItem::quantity)])
+        }
+    }
+}
+
+pub mod items_keep_their_order {
+    use halogen::form::{Form, Operation, Select, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use super::total_follows_items::update_total;
+    use crate::models::{Order, OrderItem, OrderItemPolicy, User};
+
+    #[halogen::resource(model = OrderItem, policy = OrderItemPolicy, navigation = false)]
+    impl halogen::ResourceHooks for OrderItemResource {
+        fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+            form.components((
+                //#region getting-started/tutorial-orders/view-page-10
+                Select::relationship(OrderItem::order_id, Order::number)
+                    .label("Order")
+                    .searchable()
+                    .required()
+                    .disabled_on(Operation::Edit),
+                //#endregion getting-started/tutorial-orders/view-page-10
+                TextInput::new(OrderItem::product_id).required(),
+                TextInput::new(OrderItem::quantity).required(),
+                TextInput::new(OrderItem::unit_price).required(),
+            ))
+        }
+
+        fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+            table.columns([TextColumn::new(OrderItem::quantity)])
+        }
+
+        async fn after_create(
+            item: &OrderItem,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            update_total(item).await
+        }
+
+        async fn after_save(
+            item: &OrderItem,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            update_total(item).await
+        }
+
+        async fn after_delete(item: &OrderItem, _user: &User) -> laravel::Result<()> {
+            update_total(item).await
+        }
+    }
+}

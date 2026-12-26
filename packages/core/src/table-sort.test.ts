@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import translations from '../lang/en.json';
 import { wordsOf } from '../test/words';
-import { defaultLevels, levelParam, MAX_SORT_LEVELS, sortChoices, sortLevels, sortParam } from './table-sort';
+import {
+    defaultLevels,
+    headingsSort,
+    levelParam,
+    MAX_SORT_LEVELS,
+    sortChoices,
+    sortLevels,
+    sortParam,
+} from './table-sort';
 
 const t = wordsOf(translations);
 
@@ -24,6 +32,19 @@ describe('table sort', () => {
             descending: false,
         }));
         expect(sortParam(levels)?.split(',')).toHaveLength(MAX_SORT_LEVELS);
+    });
+
+    it('leaves the order to the headings where they stay in view and give the default back', () => {
+        const [title, hidden] = [
+            { name: 'title', sortable: true },
+            { name: 'views', sortable: true, visibleFrom: 'xl' as const },
+        ];
+        const by = (column: string) => ({ column, descending: true });
+        expect(headingsSort({}, [title])).toBe(true);
+        expect(headingsSort({ defaultSort: by('title') }, [title])).toBe(true);
+        expect(headingsSort({ defaultSort: by('created_at') }, [title])).toBe(false);
+        expect(headingsSort({ defaultSort: by('title'), defaultSortThen: [by('id')] }, [title])).toBe(false);
+        expect(headingsSort({}, [title, hidden])).toBe(false);
     });
 
     it('reads the levels back from what it writes', () => {

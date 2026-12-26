@@ -16,6 +16,7 @@ use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +30,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RelatedItems
 {
     public function __construct(private PanelResources $resources, private ResourceAccess $access, private TenantOwnership $tenant) {}

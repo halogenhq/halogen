@@ -565,6 +565,7 @@ type expected struct {
 	Flash     jsontext.Value `json:"flash,omitzero"`
 	Errors    jsontext.Value `json:"errors,omitzero"`
 	JSON      jsontext.Value `json:"json,omitzero"`
+	Body      *string        `json:"body,omitzero"`
 	Stream    jsontext.Value `json:"stream,omitzero"`
 	// ResetLink keeps the URL of the case's last password reset email.
 	ResetLink map[string]any `json:"resetLink,omitzero"`
@@ -664,6 +665,9 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			match(want, body, "json", &problems)
 			capture(want, body, captured)
 		}
+	}
+	if e.Body != nil && response.Body != *e.Body {
+		problems = append(problems, fmt.Sprintf("the body is %q, not %q", response.Body, *e.Body))
 	}
 	if e.Stream != nil {
 		problems = append(problems, e.checkStream(response.Body, captured)...)

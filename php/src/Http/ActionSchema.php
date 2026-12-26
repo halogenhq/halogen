@@ -38,6 +38,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\SectionAction;
 use Halogen\Schema\Width;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -45,6 +46,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
+#[Scoped]
 final readonly class ActionSchema
 {
     public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions, private RecordForm $form) {}
@@ -281,6 +283,7 @@ final readonly class ActionSchema
             outlined: $shown->isOutlined ?: Absent::Property,
             queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
+            requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: (! $shown instanceof BuiltinAction || $shown instanceof TransferAction) && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,

@@ -50,6 +50,23 @@ final class Words
         return is_string($line) ? $line : $english;
     }
 
+    /** The plural of a label that a host gives. Halogen knows the plurals of English alone, so another language keeps the label. */
+    public static function plural(string $label): string
+    {
+        return self::isEnglish() ? Name::plural($label) : $label;
+    }
+
+    /** A label that a host gives, as a heading. Only English writes each word with a capital. */
+    public static function title(string $label): string
+    {
+        return self::isEnglish() ? Name::capitalized($label) : mb_ucfirst($label);
+    }
+
+    private static function isEnglish(): bool
+    {
+        return Catalogs::language(app()->getLocale()) === 'en';
+    }
+
     private static function line(string $key, string $locale): ?string
     {
         $line = Lang::hasForLocale($key, $locale) ? Lang::get($key, locale: $locale) : null;

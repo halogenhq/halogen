@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, the command palette searches a table in trigram mode through its trigram indexes.'
+time: 2026-12-26T15:28:00.000000+07:00

@@ -182,6 +182,39 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             });
         });
 
+        describe('of a table', () => {
+            const place = (link: HTMLElement) => link.getAttribute('href')?.replace(location.origin, '');
+            const table = (more: object, on: object = {}) =>
+                show(
+                    { component: 'TableWidget', name: 'latest' },
+                    {
+                        resource: { ...posts, table: { ...posts.table, ...on } },
+                        records: { data: records, current_page: 1, last_page: 1, per_page: 10, total: 3, links: [] },
+                        can: { '1': ['view', 'update'], '2': ['view'], '3': [] },
+                        recordActions: {},
+                        query: { search: null, searchColumns: {}, sort: [], page: 1, perPage: 10, filters: {} },
+                        paginated: true,
+                        ...more,
+                    },
+                );
+
+            it("leads its rows to their records' pages, whatever a click does on their list", async () => {
+                for (const on of [{}, { recordClick: 'select' }]) {
+                    await table({}, on);
+                    expect(place(await get('link', 'Rust in production'))).toBe('/admin/posts/1/edit');
+                    expect(place(await get('link', 'Async traits'))).toBe('/admin/posts/2');
+                    expect(screen.queryByRole('link', { name: 'Zero-cost futures' })).toBeNull();
+                }
+                await scene.audit();
+            });
+
+            it("leads its rows where the table's record URL says", async () => {
+                await table({ recordUrls: { '1': '/blog/rust-in-production', '2': null } });
+                expect(place(await get('link', 'Rust in production'))).toBe('/blog/rust-in-production');
+                expect(screen.queryByRole('link', { name: 'Async traits' })).toBeNull();
+            });
+        });
+
         describe('over a list', () => {
             const over = async (...headings: string[]) => {
                 await scene.clear();

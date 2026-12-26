@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -106,6 +107,9 @@ func (f *field[Self]) finish(component *schema.Component, input *bind.Input, out
 	}
 	if props != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})
+	}
+	if slices.ContainsFunc(input.Selects(), func(of bind.Input) bool { return of.Modals.Any() }) {
+		outer.adjusting.mark(component, bind.Adjustment{Select: new(*input)})
 	}
 	switch {
 	case f.attribute != nil:

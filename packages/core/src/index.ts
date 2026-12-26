@@ -216,6 +216,7 @@ export { managerProp } from './relation-managers';
 export { reportFailure } from './report-failure';
 export {
     visitOptions,
+    isReturning,
     trackVisits,
     isWriting,
     isVisiting,

@@ -12,6 +12,7 @@ use App\Models\Tag;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -150,4 +151,18 @@ it("tells which language of an issue's preheader changed", function () {
     $issue = Issue::query()->where('publication_id', 1)->where('status', IssueStatus::Draft)->firstOrFail();
     from("/admin/forge/issues/{$issue->id}/edit")->patch("/admin/forge/issues/{$issue->id}", formOf("/admin/forge/issues/{$issue->id}", ['preheader' => ['vi' => 'Tuần này ở The Forge']]))->assertSessionHasNoErrors();
     expect(data_get(historyOf("/admin/forge/issues/{$issue->id}")[0], 'changes.*.field'))->toBe(['preheader.vi']);
+});
+
+it('tells of a block whose text or place changed, whatever order the engine keeps its keys in', function () {
+    actingAs(persona(Role::Admin));
+    $issue = Issue::query()->where('publication_id', 1)->where('status', IssueStatus::Draft)->firstOrFail();
+    $path = "/admin/forge/issues/{$issue->id}";
+    $reversed = array_map(fn (array $block): array => array_reverse([...$block, 'data' => array_reverse($block['data'])]), $issue->sections);
+    DB::table('issues')->where('id', $issue->id)->update(['sections' => json_encode($reversed, JSON_THROW_ON_ERROR)]);
+
+    from("{$path}/edit")->patch($path, formOf($path, ['preheader' => ['vi' => 'Tuần này ở The Forge']]))->assertSessionHasNoErrors();
+    expect(data_get(historyOf($path)[0], 'changes.*.field'))->toBe(['preheader.vi']);
+
+    from("{$path}/edit")->patch($path, formOf($path, ['sections' => array_reverse($issue->sections)]))->assertSessionHasNoErrors();
+    expect(data_get(historyOf($path)[0], 'changes.*.field'))->toBe(['sections']);
 });

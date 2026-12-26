@@ -186,6 +186,9 @@ after() {
       ;;
     'php quickstart: php artisan make:halogen-resource '*)
       php_sample app/Policies/ProductPolicy.php 'App\Policies' > app/Policies/ProductPolicy.php
+      # A panel that finds its resources needs no line of its own.
+      grep -qF -- '->discover(' app/Providers/AdminPanelProvider.php || edit ProductResource::class \
+        's|^                //$|                \\App\\Admin\\ProductResource::class,|' app/Providers/AdminPanelProvider.php
       ;;
     'php quickstart: php artisan make:test '*)
       php_sample tests/Feature/ProductResourceTest.php > tests/Feature/ProductResourceTest.php

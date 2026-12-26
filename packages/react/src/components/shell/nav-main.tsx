@@ -94,7 +94,7 @@ function useBadges(): Record<string, NavigationBadge> {
 export function useNavLinks() {
     const page = usePage();
     const url = usePendingPage() ?? page.url;
-    const { path, navigation, homeUrl } = usePanel();
+    const { path, navigation, homeUrl, homeLabel } = usePanel();
     const badges = useBadges();
     const t = useTranslator();
     const current = activeItem(navigation ?? [], url);
@@ -115,7 +115,7 @@ export function useNavLinks() {
     const root = path || '/';
     const dashboard: NavLink = {
         url: root,
-        label: t('pages.dashboard.title'),
+        label: homeLabel ?? t('pages.dashboard.title'),
         isDashboard: true,
         active: matches(root, url),
         childActive: false,

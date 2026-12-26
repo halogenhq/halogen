@@ -36,6 +36,9 @@ type Adjustment struct {
 	// Header is the record actions that an infolist's section shows in its
 	// header, which the View page gives its headerActions on each record.
 	Header []HeaderAction
+	// Select, when set, is the relationship select that the component draws,
+	// whose modals the page opens as its related resource allows them.
+	Select *Input
 }
 
 // HeaderAction is a record action that an infolist's section shows in its

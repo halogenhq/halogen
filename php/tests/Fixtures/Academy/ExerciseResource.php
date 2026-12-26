@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Context;
 
 /** @extends \Halogen\Resource<Exercise> */
-final class ExerciseResource extends Resource
+class ExerciseResource extends Resource
 {
     protected string $model = Exercise::class;
 

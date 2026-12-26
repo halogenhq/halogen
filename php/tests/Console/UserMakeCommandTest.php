@@ -115,7 +115,7 @@ it('names the first panel that lets the user in', function () {
 
 it('says what to run before it asks anything, where the users have no table', function () {
     MigratedTables::$paths = [];
-    Schema::drop('users');
+    Schema::rename('users', 'former_users');
     openPanelTo(fn (): bool => true);
 
     ScratchTestCase::command('make:halogen-user')->expectsOutputToContain('The database has no [users] table. Run [php artisan migrate] first.')->assertFailed();

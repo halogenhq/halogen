@@ -287,6 +287,41 @@
                     "say": "The queue is clear of pending comments and spam."
                 }
             ]
+        },
+        {
+            "ask": "What does the library hold?",
+            "persona": "editor",
+            "roles": ["admin", "editor"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "show-screen",
+                            "input": {
+                                "title": { "$words": "The library" },
+                                "parts": [
+                                    {
+                                        "type": "table",
+                                        "resource": "media",
+                                        "sort": "name",
+                                        "columns": ["name", "size"],
+                                        "per_page": 10
+                                    },
+                                    {
+                                        "type": "table",
+                                        "resource": "categories",
+                                        "columns": ["name"],
+                                        "per_page": 10
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "say": "Here are the images and the sections."
+                }
+            ]
         }
     ],
     "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n:questions",

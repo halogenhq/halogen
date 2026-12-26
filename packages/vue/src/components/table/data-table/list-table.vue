@@ -15,7 +15,7 @@ const ContentLocaleSwitcher = lazyPart(() => import('@/components/form/content-l
 </script>
 
 <script setup lang="ts">
-import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
@@ -94,6 +94,8 @@ const resource = useKept(() => props.resource);
 const schema = computed(() => resource.value.table);
 const base = computed(() => `${panel.value.path}/${resource.value.slug}`);
 const listBase = computed(() => listUrl(panel.value.path, resource.value));
+// A relation manager's filters are its own, which its related resource's list may lack.
+const filtersUrl = computed(() => props.embedded?.url || listBase.value);
 const isEmbedded = computed(() => !!props.embedded);
 const phone = useIsBelow('sm');
 const narrow = computed(() => phone.value || !!props.embedded?.isNarrow);
@@ -130,7 +132,7 @@ const rules = computed(() =>
         bulkActions: props.bulkActions,
         base: base.value,
         panelPath: panel.value.path,
-        embedded: isEmbedded.value,
+        embedded: props.embedded?.rows,
         editInModal: props.editInModal,
         expands: expansion.expands.value,
     }),
@@ -160,7 +162,7 @@ const showsActions = computed(() => {
 const labels = useFilterLabels(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
 }));
 const runner = useActionRunner(() => ({
     slug: resource.value.slug,
@@ -182,8 +184,11 @@ watch(canReorder, (can) => {
     if (!can) reorderingOn.value = false;
 });
 // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-const preview = ref<{ key: string; open: boolean } | null>(null);
-const onPreview = (key: string) => (preview.value = { key, open: true });
+const preview = ref<{ key: string; title?: string; open: boolean } | null>(null);
+function onPreview(key: string) {
+    const row = shownRows.value.find(({ id }) => id === key);
+    preview.value = { key, title: row && recordTitle(resource.value, row.original), open: true };
+}
 
 const views = computed(() => (props.embedded ? null : props.savedViews));
 const session = useListSession(() => ({
@@ -321,7 +326,7 @@ const filters = computed(() => ({
     values: props.query.filters,
     labels: labels.value,
     forms: props.filterForms ?? undefined,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onApply: session.filter,
     onReset: session.reset,
 }));
@@ -335,7 +340,7 @@ const chips = computed(() => ({
     forms: props.filterForms ?? undefined,
     indicators: props.filterIndicators ?? undefined,
     promoted: promotedFilters(schema.value),
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onChange: session.changeFilter,
     onReset: session.reset,
 }));
@@ -462,6 +467,7 @@ const selectsPage = computed(
                 v-model:open="preview.open"
                 :resource-url="base"
                 :record-key="preview.key"
+                :record="preview.title"
                 :final-focus="() => null"
                 @closed="preview = null"
             />

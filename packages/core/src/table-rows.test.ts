@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Column, Records, Resource, ResourceRecord } from './contract.gen';
+import type { Column, RecordActionState, Records, Resource, ResourceRecord } from './contract.gen';
 import {
     isRowClick,
     leadsToRecord,
@@ -26,7 +26,6 @@ function rules(table: object = {}, options: Partial<RowRulesOptions> = {}) {
         bulkActions: {},
         base: '/admin/posts',
         panelPath: '/admin',
-        embedded: false,
         expands: false,
         ...options,
     });
@@ -60,7 +59,26 @@ describe('rowRules', () => {
         const preview = { recordClick: 'preview' };
         expect(rules(preview).clicks(record(), false)).toBe(true);
         expect(rules(preview).clicks(record({ id: 2 }), false)).toBe(false);
-        expect(rules(preview, { embedded: true }).clicks(record(), false)).toBe(false);
+        expect(rules(preview, { embedded: 'page' }).clicks(record(), false)).toBe(false);
+    });
+
+    it("runs the Edit action, or else the View action, on a click in a relation manager's row", () => {
+        const table = { recordActions: [{ name: 'archive' }, { group: [{ name: 'view' }, { name: 'edit' }] }] };
+        const manager = (
+            states: Record<string, RecordActionState>,
+            rest: object = {},
+            options: Partial<RowRulesOptions> = {},
+        ) =>
+            rules({ ...table, ...rest }, { embedded: 'action', recordActions: { '1': states }, ...options }).rowAction(
+                record(),
+            );
+        expect(manager({ view: {}, edit: {} })).toBe('edit');
+        expect(manager({ view: {}, edit: { disabled: true } })).toBe('view');
+        expect(manager({ archive: {} })).toBeNull();
+        expect(manager({ view: {}, edit: {} }, { recordClick: 'preview' })).toBe('view');
+        expect(manager({ edit: {} }, { recordClick: 'select' })).toBeNull();
+        expect(manager({ edit: {} }, {}, { recordUrls: { '1': null } })).toBeNull();
+        expect(manager({ edit: {} }, {}, { embedded: 'page' })).toBeNull();
     });
 });
 

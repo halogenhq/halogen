@@ -1,4 +1,5 @@
 import { afterVisits, type AccountDeletionState } from '@halogenhq/core';
+import { confirmFirst } from '@halogenhq/core/password-confirmation';
 import { router, usePage } from '@inertiajs/react';
 import { InfoIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -11,8 +12,7 @@ import { useTranslator } from '@/lib/i18n';
 // The confirm page returns to the profile with it, which opens the dialog again.
 const RESUME = 'delete_account';
 
-// A user who hasn't confirmed it's them recently goes to the confirm page first. A denied user sees the reason in place
-// of the button.
+// A denied user sees the reason in place of the button.
 export function AccountDeletion({ state }: { state: AccountDeletionState }) {
     const t = useTranslator();
     const { url } = usePage();
@@ -59,7 +59,11 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
                 description={t('auth.account_deletion.confirm.description')}
                 submit={t('auth.account_deletion.action')}
                 danger
-                onConfirm={() => router.delete(state.url, { preserveScroll: true })}
+                onConfirm={() =>
+                    confirmFirst({ requiresPasswordConfirmation: true }, () =>
+                        router.delete(state.url, { preserveScroll: true }),
+                    )
+                }
             />
         </Section>
     );

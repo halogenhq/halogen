@@ -42,7 +42,9 @@ var rendered = []inertia.Page{
 
 type contract struct {
 	Defs map[string]struct {
-		AllOf []struct {
+		Properties map[string]jsontext.Value `json:"properties"`
+		AllOf      []struct {
+			Ref        string                    `json:"$ref"`
 			Properties map[string]jsontext.Value `json:"properties"`
 		} `json:"allOf"`
 		OneOf []struct {
@@ -93,7 +95,11 @@ func TestEachPageIsAPageOfTheContractWithItsOwnPropsAlone(t *testing.T) {
 			t.Errorf("%s isn't all of the shared props and its own", definition)
 			continue
 		}
-		own := slices.Sorted(maps.Keys(all[1].Properties))
+		properties := all[1].Properties
+		if ref := all[1].Ref; ref != "" {
+			properties = read.Defs[strings.TrimPrefix(ref, "#/$defs/")].Properties
+		}
+		own := slices.Sorted(maps.Keys(properties))
 		if names := propNames(reflect.Indirect(reflect.ValueOf(page)).Type()); !slices.Equal(names, own) {
 			t.Errorf("%T has the props %v, not those of %s, %v", page, names, definition, own)
 		}
@@ -114,6 +120,10 @@ func TestALazyPropIsLeftOutWhenNil(t *testing.T) {
 func propNames(t reflect.Type) []string {
 	var names []string
 	for field := range t.Fields() {
+		if field.Anonymous {
+			names = append(names, propNames(field.Type)...)
+			continue
+		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		// A shared prop of the contract that each page fills with its own icons.
 		if field.IsExported() && name != "-" && name != "iconNodes" {

@@ -57,6 +57,7 @@ use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PackageFileController;
 use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\PasskeyLoginController;
+use Halogen\Http\Controllers\PasswordConfirmationStatusController;
 use Halogen\Http\Controllers\PasswordResetController;
 use Halogen\Http\Controllers\PeekController;
 use Halogen\Http\Controllers\ProfileController;
@@ -320,6 +321,7 @@ final readonly class PanelRoutes
         $routes = function (Router $router) use ($panel): void {
             $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
             $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+            $router->get('confirm-password/status', PasswordConfirmationStatusController::class)->name('confirm-password.status');
             if ($panel->accounts->multiFactor !== null) {
                 $router->post('confirm-password/codes', [ConfirmPasswordController::class, 'resend'])->name('confirm-password.codes');
             }

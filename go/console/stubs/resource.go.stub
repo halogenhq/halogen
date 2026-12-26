@@ -13,7 +13,8 @@ import (
 func {{.Function}}() *Resource[models.{{.Model}}] {
 	return panels.NewResource[models.{{.Model}}]().{{if .Simple}}
 		Simple().{{end}}{{if .Title}}
-		RecordTitleAttribute({{.Title}}).{{end}}
+		RecordTitleAttribute({{.Title}}).{{end}}{{if .Searched}}
+		GloballySearchableAttributes(func(p *models.{{.Model}}) []any { return []any{&p.{{.Searched}}} }).{{end}}
 		Policy(Policy[models.{{.Model}}]{
 			ViewAny: policies.ViewAny{{.Model}},
 			Create:  policies.Create{{.Model}},{{if .View}}

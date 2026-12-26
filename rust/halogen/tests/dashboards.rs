@@ -70,6 +70,26 @@ impl Dashboard for Home {
     }
 }
 
+/// A home dashboard with a title, which its sidebar item takes.
+struct Newsroom;
+
+impl PanelPage for Newsroom {
+    type User = User;
+    const SLUG: &'static str = "";
+
+    fn title() -> Label {
+        "Newsroom".into()
+    }
+}
+
+impl Dashboard for Newsroom {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+    }
+}
+
 /// A dashboard at a slug, which its sidebar item has no title to name.
 struct Untitled;
 
@@ -137,6 +157,26 @@ async fn the_panels_path_leads_to_its_home_and_the_logo_too(app: Application) {
         .equals("dashboard.url", "/admin/reports")
         .equals("dashboard.widgets.0.name", "figures")
         .equals("dashboard.widgets.0.description", "Read by Ann");
+}
+
+fn titled() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .dashboard::<Newsroom>(),
+    )
+}
+
+#[laravel::test(app = titled)]
+async fn a_home_dashboards_title_names_the_panels_home(app: Application) {
+    app.halogen()
+        .page::<Newsroom>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("dashboard.title", "Newsroom")
+        .equals("panel.homeLabel", "Newsroom");
 }
 
 #[test]

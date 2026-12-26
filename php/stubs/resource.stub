@@ -20,4 +20,4 @@ class {{ class }} extends Resource
 {{ columns }}
         ]){{ filters }};
     }
-{{ recordTitle }}}
+{{ recordTitle }}{{ globalSearch }}}

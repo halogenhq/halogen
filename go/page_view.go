@@ -586,7 +586,7 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		return schemaChanges{Crumbs: pg.crumbs(r), Infolist: shown.infolist}, nil
 	})
-	kept := project(page.Record, pg.resource.namingColumns())
+	kept := project(page.Record, append(pg.resource.namingColumns(), schema.RecordTitle))
 	maps.Copy(kept, shown.values)
 	page.Record, page.EntryIcons = kept, shown.icons
 	// Only the form reads its selects' labels and its file fields' URLs.
@@ -657,7 +657,7 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 		}
 		view.Resource.Breadcrumbs = slices.Concat(pg.crumbs(r), view.Resource.Breadcrumbs)
 	}
-	if view.OptionLabels, err = pg.optionLabels(r, record); err != nil {
+	if view.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationView, record); err != nil {
 		return view, err
 	}
 	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
@@ -678,7 +678,7 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 	}
 	declared.Infolist, declared.IconNodes = shown.infolist, shown.icons
 	declared.Breadcrumbs = slices.Concat(pg.crumbs(r), declared.Breadcrumbs)
-	kept := project(view.Record, pg.resource.namingColumns())
+	kept := project(view.Record, append(pg.resource.namingColumns(), schema.RecordTitle))
 	maps.Copy(kept, shown.values)
 	view.Resource, view.Record = declared, kept
 	for _, section := range shown.lazy {

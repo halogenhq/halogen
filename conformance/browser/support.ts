@@ -359,9 +359,11 @@ export async function staffPage(browser: Browser, role: Role) {
  */
 export async function chooseLanguage(page: Page, language: string, save: string, saved: string) {
     await page.goto('/admin/forge/profile');
-    await page.getByRole('radio', { name: language }).check();
-    await page.getByRole('button', { name: save, exact: true }).click();
-    await page.getByRole('button', { name: saved, exact: true }).waitFor();
+    // The form under it, which changes the password, has a button of the same name.
+    const profile = page.locator('form').filter({ has: page.getByRole('radio', { name: language }) });
+    await profile.getByRole('radio', { name: language }).check();
+    await profile.getByRole('button', { name: save, exact: true }).click();
+    await profile.getByRole('button', { name: saved, exact: true }).waitFor();
 }
 
 /** Saves the page's edit form with its button, which `label` names, and waits for the edit page it lands back on. */

@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use halogen_schema::contract::{BASE, FILES, file};
 use halogen_schema::props::{
     AuthConfirmPasswordProps, AuthLoginProps, AuthMultiFactorChallengeProps,
-    AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
-    ResourcesIndexProps, ResourcesViewProps, SavedViewWrite, SharedProps,
+    AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, PasswordConfirmation,
+    ResourcesEditProps, ResourcesIndexProps, ResourcesViewProps, SavedViewWrite, SharedProps,
 };
 use halogen_schema::{
     BuiltinColumn, BuiltinComponent, BuiltinFilter, Dashboard, DiscussionMessageWrite, Form, Infolist, Operation,
@@ -270,6 +270,7 @@ fn presence_round_trip(name: &str) -> Read {
         }
         "DashboardProps" => round_trip::<DashboardProps>,
         "PagesShowProps" => round_trip::<PagesShowProps>,
+        "PasswordConfirmation" => round_trip::<PasswordConfirmation>,
         "ResourcesEditProps" => round_trip::<ResourcesEditProps>,
         "ResourcesIndexProps" => round_trip::<ResourcesIndexProps>,
         "ResourcesViewProps" => round_trip::<ResourcesViewProps>,

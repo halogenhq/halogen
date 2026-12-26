@@ -12,10 +12,12 @@ use Halogen\Schema\Status as ToastStatus;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\Assign;
 use Halogen\Tests\Fixtures\Desk\Publish;
+use Halogen\Tests\Fixtures\Desk\StoryFigures;
 use Halogen\Tests\Fixtures\Desk\StoryResource;
 use Halogen\Tests\Fixtures\Desk\SyncFeed;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -97,4 +99,27 @@ it('says what the page has where an assertion fails', function () {
     $stories->show('99')->assertNotFound();
     auth()->logout();
     expect(fn () => $stories->index())->toThrow(AssertionFailedError::class, 'it has the status 302 and leads to http://localhost/desk/login');
+});
+
+it('says which exception is behind an answer', function () {
+    /** @var DeskTestCase $this */
+    $post = article(['title' => 'Rust']);
+    actingAs($user = user('admin'));
+    $stories = $this->panel('desk')->resource(StoryResource::class);
+    $saves = fn () => $stories->store(['title' => 'Go', 'author_id' => $user->id]);
+
+    Post::saving(fn () => throw new RuntimeException('The press is down.'));
+    expect(fn () => $saves()->assertSaved())->toThrow(ExpectationFailedException::class, 'RuntimeException: The press is down.')
+        ->and(fn () => $saves()->assertNotified(ToastStatus::Success))->toThrow(ExpectationFailedException::class, 'RuntimeException: The press is down.');
+
+    DB::beforeExecuting(function (string $sql): void {
+        throw_if(str_contains($sql, 'sum('), RuntimeException::class, 'The till is locked.');
+    });
+    expect(fn () => $this->panel('desk')->widgetData(StoryFigures::class, 'stories'))
+        ->toThrow(ExpectationFailedException::class, "its data failed.\n\nThe last exception of the application:\n\nRuntimeException: The till is locked.");
+
+    Post::retrieved(fn () => throw new RuntimeException('The archive is shut.'));
+    expect(fn () => $stories->show($post)->assertFormFieldExists('title'))->toThrow(ExpectationFailedException::class, 'RuntimeException: The archive is shut.');
+    config(['app.debug' => false]);
+    expect(fn () => $stories->show($post)->assertNotified(ToastStatus::Success))->toThrow(ExpectationFailedException::class, "among [].\n\nThe last exception of the application:\n\nRuntimeException: The archive is shut.");
 });

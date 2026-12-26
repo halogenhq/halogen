@@ -30,7 +30,7 @@
 </script>
 
 <script lang="ts">
-    import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+    import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
@@ -126,6 +126,8 @@
     const schema = $derived(resource.current.table);
     const base = $derived(`${panel.current.path}/${resource.current.slug}`);
     const listBase = $derived(listUrl(panel.current.path, resource.current));
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = $derived(embedded?.url || listBase);
     const isEmbedded = $derived(!!embedded);
     const phone = useIsBelow(() => 'sm');
     const narrow = $derived(phone.current || !!embedded?.isNarrow);
@@ -169,7 +171,7 @@
             bulkActions,
             base,
             panelPath: panel.current.path,
-            embedded: isEmbedded,
+            embedded: embedded?.rows,
             editInModal,
             expands: expansion.expands,
         }),
@@ -210,7 +212,7 @@
     const labels = useFilterLabels(() => ({
         filters: schema.filters,
         values: query.filters,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
     }));
     const runner = useActionRunner(() => ({
         slug: resource.current.slug,
@@ -232,8 +234,11 @@
         if (!canReorder) reorderingOn = false;
     });
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    let preview = $state<{ key: string; open: boolean } | null>(null);
-    const onPreview = (key: string) => (preview = { key, open: true });
+    let preview = $state<{ key: string; title?: string; open: boolean } | null>(null);
+    function onPreview(key: string) {
+        const row = listTable.shownRows.find(({ id }) => id === key);
+        preview = { key, title: row && recordTitle(resource.current, row.original), open: true };
+    }
 
     const views = $derived(embedded ? null : savedViews);
     const session = useListSession(() => ({
@@ -460,7 +465,7 @@
         values: query.filters,
         labels: labels.current,
         forms: filterForms ?? undefined,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onApply: session.filter,
         onReset: session.reset,
     });
@@ -474,7 +479,7 @@
         forms: filterForms ?? undefined,
         indicators: filterIndicators ?? undefined,
         promoted: promotedFilters(schema),
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onChange: session.changeFilter,
         onReset: session.reset,
     });
@@ -577,6 +582,7 @@
             bind:open={preview.open}
             resourceUrl={base}
             recordKey={preview.key}
+            record={preview.title}
             finalFocus={() => null}
             onClosed={() => (preview = null)}
         />

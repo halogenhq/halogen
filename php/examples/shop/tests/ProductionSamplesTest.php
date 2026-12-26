@@ -112,6 +112,12 @@ it('keeps the files of the panel where the samples say', function () {
         ->and((new Production\KeptFiles\AdminPanelProvider(app()))->panel()->definition()->exportsRetention)->toBe(30);
 });
 
+it('keeps what it stores about people for the periods of the sample', function () {
+    $panel = (new Production\Periods\AdminPanelProvider(app()))->panel()->definition();
+
+    expect([$panel->activityLog?->retention, $panel->collaboration->draftRetention, $panel->exportsRetention])->toBe([365, 7, 2]);
+});
+
 it('schedules the cleanup', function () {
     require dirname(__DIR__).'/docs/routes/commands.php';
 

@@ -548,7 +548,8 @@ macro_rules! column {
                 self
             }
 
-            /// Shows the column as the badge beside the title of the record's card.
+            /// Shows the column as the badge beside the title of the record's card. Of several, the first with
+            /// a value takes that place, and the others join the short facts.
             pub fn card_badge(mut self) -> Self {
                 self.spec.column.set_card($crate::schema::CardRole::Badge);
                 self

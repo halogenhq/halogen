@@ -196,7 +196,7 @@ formatDate(order.placed_at, {
 })?.text // 2 hours ago
 ```
 
-`format` is `date`, `dateTime`, `time` or `since`. You may set `dateStyle` and `timeStyle` to `short`, `medium`, `long` or `full`. The default date is `medium` and the default time `short`. For `since`, `now` sets the moment to count from.
+`format` is `date`, `dateTime`, `time` or `since`. You may set `dateStyle` and `timeStyle` to `short`, `medium`, `long` or `full`. The default date is `medium` and the default time `short`. For `since`, `now` sets the moment to count from. A moment more than 30 days away gives its day instead, such as `Nov 11`.
 
 The answer also has `machine`, for the `dateTime` attribute of a `<time>` element, and `full`, for its title. If the text isn't a date, you receive `null`.
 
@@ -241,7 +241,7 @@ Import a feature from its own entry, such as `@halogenhq/core/upload`. A page th
 |---|---|
 | Forms | `form-session`, `number-input`, `codes`, `date-time`, `content-locales`, `upload`, `image`, `markdown`, `rich-content`, `stepper` |
 | Lists | `table`, `rows`, `filters`, `date-filter`, `query-builder`, `record-summaries`, `sortable`, `formatted-date`, `formatted-value`, `progress` |
-| Actions | `action-link`, `action-run`, `record-modal`, `import` |
+| Actions | `action-link`, `action-run`, `password-confirmation`, `record-modal`, `import` |
 | Layout | `grid`, `heading`, `page-cards`, `chart`, `side-panel`, `screens` |
 | The panel | `assistant`, `assistant-context`, `collaboration`, `database-notifications`, `discussions`, `realtime`, `multi-factor-authentication`, `tenant-menu` |
 | Styles | `tokens.css`, `preset.css`, `controls.css`, `fonts.css`, `plugin.css` |

@@ -13,6 +13,7 @@ import {
     formFilterState,
     formFilterValue,
     filtersFormParts,
+    filtersInlineFrom,
     indicatorOf,
     isBuiltinFilter,
     isBuiltinFilterName,
@@ -55,6 +56,22 @@ function corpusFilters(): Filter[] {
             return cases.flatMap((testCase) => testCase.resource?.table.filters ?? []);
         });
 }
+
+describe('filtersInlineFrom', () => {
+    it('is the width from which no filter waits behind the button', () => {
+        const table = (...promoted: boolean[]) => ({
+            filtersLayout: 'dropdown' as const,
+            filters: promoted.map((is, index) => ({
+                component: 'QueryFilter',
+                name: `f${index}`,
+                promoted: is,
+            })) as never[],
+        });
+        expect(filtersInlineFrom(table(true, true), null)).toBe('3xl');
+        expect(filtersInlineFrom(table(true, false), null)).toBeNull();
+        expect(filtersInlineFrom(table(false), '4xl')).toBe('4xl');
+    });
+});
 
 describe('the filter guards', () => {
     const near: Filter = { component: 'VenueRadius', name: 'near', label: 'Near', custom: 'filter', props: {} };
