@@ -34,13 +34,13 @@ export function iconLabel(name: string): string {
 }
 
 // The drawings that `value` holds beside its names, its resource's and its entries' among them, and those of the icons
-// that the icon pickers of its form hold: a JSON answer, a flash or a notification.
+// that the icon pickers of its form and its filters hold: a JSON answer, a flash or a notification.
 export function keepIconNodes(value: unknown): void {
     if (!isObject(value)) return;
     keep(value.iconNodes);
     keep(value.recordIconNodes);
     for (const label of childrenOf(value.optionLabels)) if (!Array.isArray(label)) keep(label);
-    childrenOf(value.lazyEntries).forEach(keepIconNodes);
+    for (const nested of [value.lazyEntries, value.filterForms]) childrenOf(nested).forEach(keepIconNodes);
     for (const nested of [value.resource, value.states, value.content]) keepIconNodes(nested);
 }
 
