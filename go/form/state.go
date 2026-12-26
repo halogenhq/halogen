@@ -5,7 +5,11 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -24,10 +28,47 @@ import (
 // DisabledWhen or RequiredWhen, and a hook sets the values that they read.
 type State struct {
 	operation schema.Operation
-	values    map[string]jsontext.Value
-	patch     schema.FormStatePatch
 	probe     *bind.Probe
+	level     *level
+	items     []heldItem
+	patch     schema.FormStatePatch
 	problems  []error
+}
+
+// A level is the form itself, whose path is empty, or an item of a list that
+// [State.Items] read.
+type level struct {
+	path   string
+	values map[string]jsontext.Value
+	lists  map[string][]*level
+}
+
+type heldItem struct {
+	probe *bind.Probe
+	level *level
+}
+
+func newState(operation schema.Operation, probe *bind.Probe, values map[string]jsontext.Value) *State {
+	return &State{operation: operation, probe: probe, level: &level{values: values}}
+}
+
+// The value of name, after what the hook set in its items.
+func (l *level) value(name string) (jsontext.Value, bool) {
+	if items, ok := l.lists[name]; ok {
+		listed := make([]map[string]jsontext.Value, len(items))
+		for i, item := range items {
+			listed[i] = item.values
+			for nested := range item.lists {
+				item.values[nested], _ = item.value(nested)
+			}
+		}
+		if data, err := json.Marshal(listed); err == nil {
+			l.values[name] = data
+		}
+	}
+	raw, ok := l.values[name]
+
+	return raw, ok
 }
 
 // Operation returns the page that the form is on: the create page or the
@@ -42,11 +83,11 @@ func (s *State) Operation() schema.Operation {
 // holds as text, as an input holds it, decodes into a numeric column.
 func (s *State) Get[V any](field *V) (V, bool) {
 	var value V
-	column, ok := s.column(field)
+	of, column, ok := s.column(field)
 	if !ok {
 		return value, false
 	}
-	raw, ok := s.values[column]
+	raw, ok := of.value(column)
 	if !ok {
 		return value, false
 	}
@@ -67,40 +108,56 @@ func decode(raw jsontext.Value, into any) bool {
 	return json.Unmarshal(raw, &text) == nil && json.Unmarshal([]byte(text), into) == nil
 }
 
-// Items returns the items of the NewHasManyRepeater over relation, in their
-// order and after what their own hooks set, each a record that holds what
-// its fields do, as in a repeater's hook that sums them:
+// Items returns the items of the repeater of list, in their order and after
+// what the hooks set, each a record that holds what its fields do. The other
+// methods take pointers into them, as a repeater's hook that prices its
+// lines and adds them up does:
 //
 //	form.NewHasManyRepeater(&o.Items).Schema(orderItem).AfterStateUpdated(func(_ context.Context, state *form.State) error {
 //		var total int64
 //		for _, item := range state.Items(&o.Items) {
+//			state.Set(&item.Price, item.Quantity*item.UnitPrice)
 //			total += item.Price
 //		}
 //		state.Set(&o.Total, total)
 //		return nil
 //	})
 //
-// A field that is blank, or that holds what its column doesn't take, is
-// zero. The items are read only: an item's own hook sets its fields. There
-// are none where the user may not see the repeater.
-func (s *State) Items[R any](relation *[]R) []*R {
-	found, err := s.probe.Relation(relation)
-	if err == nil && found.Kind != "has_many" {
-		err = fmt.Errorf("the %s relationship is a %s: Items reads the items of a NewHasManyRepeater", found.Name, found.Kind)
-	}
+// list is the relationship of a NewHasManyRepeater, or the list that the
+// column of a NewRepeater holds, as &m.Speakers.V of a db.JSON. A field that
+// is blank, or that holds what its column doesn't take, is zero, and
+// [State.Get] tells it apart. There are none where the user may not see the
+// repeater.
+func (s *State) Items[R any](list *[]R) []*R {
+	of, probe := s.holding(list)
+	name, isRelation, err := probe.List(list)
 	if err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the items of the form's state: %w", err))
 		return nil
 	}
-	var listed []map[string]jsontext.Value
-	if raw := s.values[found.Name]; len(raw) == 0 || json.Unmarshal(raw, &listed) != nil {
-		return nil
+	levels, ok := of.lists[name]
+	if !ok {
+		var listed []map[string]jsontext.Value
+		if raw := of.values[name]; len(raw) == 0 || json.Unmarshal(raw, &listed) != nil || listed == nil {
+			return nil
+		}
+		for i, values := range listed {
+			if values == nil {
+				values = map[string]jsontext.Value{}
+			}
+			levels = append(levels, &level{path: of.path + name + "." + strconv.Itoa(i) + ".", values: values})
+		}
+		if of.lists == nil {
+			of.lists = map[string][]*level{}
+		}
+		of.lists[name] = levels
 	}
-	items := make([]*R, len(listed))
-	for i, values := range listed {
+	items := make([]*R, len(levels))
+	for i, item := range levels {
 		items[i] = new(R)
-		probe, record := bind.ProbeOf(items[i]), reflect.ValueOf(items[i]).Elem()
-		for name, raw := range values {
+		probe, record := bind.ItemProbeOver(items[i], isRelation), reflect.ValueOf(items[i]).Elem()
+		for name := range item.values {
+			raw, _ := item.value(name)
 			column, ok := probe.Column(name)
 			if !ok {
 				continue
@@ -109,15 +166,17 @@ func (s *State) Items[R any](relation *[]R) []*R {
 				record.FieldByIndex(column.Index).Set(value.Elem())
 			}
 		}
+		s.items = append(s.items, heldItem{probe: probe, level: item})
 	}
 
 	return items
 }
 
 // Set sets the value of field's field, which the page shows as if the user
-// had entered it.
+// had entered it. The field of an item that Items returned holds the value
+// too.
 func (s *State) Set[V any](field *V, value V) {
-	column, ok := s.column(field)
+	of, column, ok := s.column(field)
 	if !ok {
 		return
 	}
@@ -126,11 +185,25 @@ func (s *State) Set[V any](field *V, value V) {
 		s.problems = append(s.problems, fmt.Errorf("the value set in the %s field: %w", column, err))
 		return
 	}
-	s.values[column] = data
+	if _, ok := of.lists[column]; ok {
+		s.forget(of, column)
+	}
+	of.values[column] = data
+	if of != s.level {
+		*field = value
+	}
 	if s.patch.State == nil {
 		s.patch.State = map[string]jsontext.Value{}
 	}
-	s.patch.State[column] = data
+	s.patch.State[of.path+column] = data
+}
+
+// The whole list of name replaces its items, with what the hook set in them.
+func (s *State) forget(of *level, name string) {
+	path := of.path + name + "."
+	delete(of.lists, name)
+	s.items = slices.DeleteFunc(s.items, func(item heldItem) bool { return strings.HasPrefix(item.level.path, path) })
+	maps.DeleteFunc(s.patch.State, func(set string, _ jsontext.Value) bool { return strings.HasPrefix(set, path) })
 }
 
 // SetOptions replaces the options that field's select offers. The save
@@ -162,26 +235,37 @@ func (s *State) SetDisabled[V any](field *V, disabled bool) {
 }
 
 func (s *State) change(field any, set func(patch *schema.FieldPatch)) {
-	column, ok := s.column(field)
+	of, column, ok := s.column(field)
 	if !ok {
 		return
 	}
 	if s.patch.Fields == nil {
 		s.patch.Fields = map[string]schema.FieldPatch{}
 	}
-	patch := s.patch.Fields[column]
+	patch := s.patch.Fields[of.path+column]
 	set(&patch)
-	s.patch.Fields[column] = patch
+	s.patch.Fields[of.path+column] = patch
 }
 
-func (s *State) column(field any) (string, bool) {
-	column, err := s.probe.Resolve(field)
+func (s *State) column(field any) (*level, string, bool) {
+	of, probe := s.holding(field)
+	column, err := probe.Resolve(field)
 	if err != nil {
 		s.problems = append(s.problems, fmt.Errorf("a field of the form's state: %w", err))
-		return "", false
+		return nil, "", false
 	}
 
-	return column.Column, true
+	return of, column.Column, true
+}
+
+func (s *State) holding(ptr any) (*level, *bind.Probe) {
+	for _, item := range s.items {
+		if item.probe.Holds(ptr) {
+			return item.level, item.probe
+		}
+	}
+
+	return s.level, s.probe
 }
 
 type live struct {
@@ -243,7 +327,8 @@ func (f *field[Self]) LiveDebounced(delay time.Duration) Self {
 // are ReadOnly, which a save leaves out all the same.
 //
 // The hook of a repeater runs after each change of its items, and after their
-// own hooks, and reads them with [State.Items].
+// own hooks, and reads them with [State.Items], into which it sets their
+// fields as the form's own.
 func (f *field[Self]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) Self {
 	f.afterStateUpdated = hook
 

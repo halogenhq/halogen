@@ -8,7 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -138,6 +141,92 @@ func TestAHookReadsTheItemsOfARelationship(t *testing.T) {
 		if len(read) != len(stages) || len(stages) > 0 && !reflect.DeepEqual(read, stages) {
 			t.Errorf("%s holds %+v, not %+v", values, read, stages)
 		}
+	}
+}
+
+func TestAHookSetsTheFieldsOfTheItemsThatItReads(t *testing.T) {
+	probe, j := journeys()
+	bound, err := form.New(
+		form.NewHasManyRepeater(&j.Stages).
+			Schema(func(s *stage) []form.Component {
+				return []form.Component{form.NewTextInput(&s.Title), form.NewTextInput(&s.Place), form.NewHasManyRepeater(&s.Sights).Schema(func(s *sight) []form.Component {
+					return []form.Component{form.NewTextInput(&s.Name)}
+				})}
+			}).
+			AfterStateUpdated(func(_ context.Context, state *form.State) error {
+				for i, stage := range state.Items(&j.Stages) {
+					if _, ok := state.Get(&stage.Place); !ok {
+						state.Set(&stage.Place, int32(i+1))
+						state.SetDisabled(&stage.Place, true)
+					}
+					for _, sight := range state.Items(&stage.Sights) {
+						state.Set(&sight.Name, sight.Name+" of "+stage.Title)
+					}
+				}
+				var total int32
+				var sights string
+				for _, stage := range state.Items(&j.Stages) {
+					total += stage.Place
+					for _, sight := range state.Items(&stage.Sights) {
+						sights += sight.Name
+					}
+				}
+				if total != 6 || sights != "Cape of Coast" {
+					t.Errorf("the hook reads %d and %q after what it set", total, sights)
+				}
+				return nil
+			}),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := map[string]jsontext.Value{"stages": jsontext.Value(`[{"id":4,"title":"Coast","place":"4","sights":[{"name":"Cape"}]},{"title":"Pass","place":""}]`)}
+	patch, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationEdit, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := mustJSON(t, patch), `{"fields":{"stages.1.place":{"disabled":true}},"state":{"stages.0.sights.0.name":"Cape of Coast","stages.1.place":2}}`; !equalJSON(t, got, want) {
+		t.Errorf("the hook patches\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestAHookSetsTheFieldsOfTheItemsOfAJSONColumn(t *testing.T) {
+	type link struct {
+		URL   string `json:"url"`
+		Label string `json:"label"`
+	}
+	type page struct {
+		ID    int64           `json:"id"`
+		Links db.JSON[[]link] `json:"links"`
+	}
+	probe, p := bind.NewProbe[page]()
+	bound, err := form.New(
+		form.NewRepeater(&p.Links).
+			Schema(func(l *link) []form.Component {
+				return []form.Component{form.NewTextInput(&l.URL), form.NewTextInput(&l.Label)}
+			}).
+			AfterStateUpdated(func(_ context.Context, state *form.State) error {
+				for _, link := range state.Items(&p.Links.V) {
+					if link.Label == "" {
+						state.Set(&link.Label, link.URL)
+					}
+				}
+				if links, _ := state.Get(&p.Links); links.V[1].Label != "/about" {
+					t.Errorf("the hook reads %+v after what it set", links.V)
+				}
+				return nil
+			}),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := map[string]jsontext.Value{"links": jsontext.Value(`[{"url":"/","label":"Home"},{"url":"/about","label":null}]`)}
+	patch, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationEdit, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := mustJSON(t, patch), `{"state":{"links.1.label":"/about"}}`; !equalJSON(t, got, want) {
+		t.Errorf("the hook patches %s, not %s", got, want)
 	}
 }
 

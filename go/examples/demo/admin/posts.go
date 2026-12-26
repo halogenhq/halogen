@@ -271,7 +271,13 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							),
 					),
 				),
-			).TableOfContents()
+			).TableOfContents().
+				// The edit page has it as an action, which asks first.
+				SaveButtons(form.NewSaveButton("submit-for-review").
+					Label("Submit for review").
+					Set(&p.Stage, models.StageInReview).
+					HiddenOn(schema.OperationEdit).
+					VisibleWhen(form.Field(&p.Stage).Eq(models.StageDraft)))
 		}).
 		Infolist(postInfolist).
 		// The editors' queues sit in tabs above the list, and an empty list

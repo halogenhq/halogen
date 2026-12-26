@@ -116,6 +116,42 @@ func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
 	}
 }
 
+func TestTheHookOfAListSetsTheFieldsOfItsItemsThatTheUserMayChange(t *testing.T) {
+	both := []schema.Operation{schema.OperationCreate, schema.OperationEdit}
+	set := jsontext.Value(`1`)
+	item := []bind.Input{
+		{Field: bind.Field{Column: "price"}},
+		{Field: bind.Field{Column: "cost"}, VisibleFor: deny},
+		{Field: bind.Field{Column: "discount"}, EditableFor: deny},
+		{Field: bind.Field{Column: "note"}, HiddenOn: both, Unwritten: both},
+		{Field: bind.Field{Column: "total"}, Unwritten: both, ReadOnlyOn: both},
+	}
+	inputs := []bind.Input{{
+		Field: bind.Field{Column: "items"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: item}}},
+		StateUpdated: func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+			patch := schema.FormStatePatch{State: map[string]jsontext.Value{}, Fields: map[string]schema.FieldPatch{}}
+			for _, name := range []string{"price", "cost", "discount", "note", "total", "id"} {
+				patch.State["items.0."+name] = set
+				patch.Fields["items.0."+name] = schema.FieldPatch{Disabled: new(true)}
+			}
+			return patch, nil
+		},
+	}}
+	state := map[string]jsontext.Value{"items": jsontext.Value(`[{"price":3}]`)}
+
+	patch, err := updateState(t.Context(), inputs, schema.OperationCreate, "items", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(patch, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"fields":{"items.0.discount":{"disabled":true},"items.0.price":{"disabled":true},"items.0.total":{"disabled":true}},"state":{"items.0.price":1,"items.0.total":1}}`; string(got) != want {
+		t.Errorf("the patch is\n%s\nnot\n%s", got, want)
+	}
+}
+
 func TestTheHookOfAListRunsAfterThatOfAFieldInItsItems(t *testing.T) {
 	var read map[string]jsontext.Value
 	set := func(column string, value jsontext.Value) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
