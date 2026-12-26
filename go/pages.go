@@ -282,19 +282,22 @@ func (pg *resourcePages) addRecordURL(r *web.Request, record any, can []schema.R
 		return err
 	}
 	if link := pg.resource.resolved.list.RecordURL; link != nil {
-		location, err := link(r, record)
-		if err != nil {
-			return err
-		}
-		urls[key] = nil
-		if location != "" && safeurl.IsSafe(location) {
-			urls[key] = &location
-		}
+		urls[key], err = safeLink(r, link, record)
 	} else if !pg.resource.hasEditPage() && slices.Contains(can, schema.RecordAbilityUpdate) {
 		urls[key], err = pg.viewURL(r, can, key)
 	}
 
 	return err
+}
+
+// safeLink is where the table's own link leads the row of record, or nil for nowhere.
+func safeLink(ctx context.Context, link func(ctx context.Context, record any) (string, error), record any) (*string, error) {
+	location, err := link(ctx, record)
+	if err != nil || location == "" || !safeurl.IsSafe(location) {
+		return nil, err
+	}
+
+	return &location, nil
 }
 
 // addWidgetRecordURL is addRecordURL on a page that isn't the resource's: a simple resource's list opens its record's
@@ -306,7 +309,7 @@ func (pg *resourcePages) addWidgetRecordURL(r *web.Request, record any, can []sc
 		key, err := pg.resource.routeKeyOf(record)
 		urls[key] = nil
 		return err
-	case !isLinked && pg.resource.isSimple() && slices.Contains(can, schema.RecordAbilityUpdate):
+	case !isLinked && pg.resource.isSimple() && pg.resource.hasEditPage() && slices.Contains(can, schema.RecordAbilityUpdate):
 		key, err := pg.resource.routeKeyOf(record)
 		if err != nil {
 			return err

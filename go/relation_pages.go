@@ -321,10 +321,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		}
 	}
 	reading := mp.reading()
-	// A record of a manager has no page, so that only the table's own URLs lead its rows away.
-	if resource.resolved.list.RecordURL != nil {
-		table.RecordURLs = schema.RecordURLs{}
-	}
+	links := schema.RecordURLs{}
 	for _, row := range listing.Rows {
 		key, err := resource.routeKeyOf(row)
 		if err != nil {
@@ -333,8 +330,9 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		if table.Can[key], err = reading.abilities(r, row); err != nil {
 			return schema.RelationManagerTable{}, err
 		}
-		if table.RecordURLs != nil {
-			if err := reading.addRecordURL(r, row, table.Can[key], table.RecordURLs); err != nil {
+		// A record of a manager has no page, so that only the table's own URLs lead its rows away.
+		if link := resource.resolved.list.RecordURL; link != nil {
+			if links[key], err = safeLink(r, link, row); err != nil {
 				return schema.RelationManagerTable{}, err
 			}
 		}
@@ -362,6 +360,9 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		if len(bulk) > 0 {
 			table.BulkActions[key] = bulk
 		}
+	}
+	if len(links) > 0 {
+		table.RecordURLs = links
 	}
 	if err := reading.completeRows(r, listing); err != nil {
 		return schema.RelationManagerTable{}, err

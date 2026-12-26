@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -647,11 +648,11 @@ func TestATableWidgetShowsAStoresRecords(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions().EditHeaderActions()).
-		Widgets(widgets.New(latestClippings{}))
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(latestClippings{})))
 	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
 
 	data := member.Get("/admin").AssertOK().ReloadOnly("widget:latest-clippings").Prop[schema.TableWidgetData]("widget:latest-clippings")
-	if rows := data.Records.Simple; rows == nil || len(rows.Data) != 1 || string(rows.Data[0]["name"]) != `"hanoi.png"` {
+	if rows := data.Records.Paginator; rows == nil || rows.PerPage != 1 || len(rows.Data) != 1 || string(rows.Data[0]["name"]) != `"hanoi.png"` {
 		t.Errorf("the widget has the records %+v", data.Records)
 	}
 	if len(data.Query.Sort) != 1 || data.Query.Sort[0].Name != "name" {
@@ -675,7 +676,8 @@ func TestTheRowsOfAWidgetLeadWhereTheTablesRecordURLSays(t *testing.T) {
 			})
 		})
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
-		Renderer(halogentest.NewFixtureRenderer()).Resources(clippings).Widgets(widgets.New(everyClipping{}), widgets.New(scopedClippings{}))
+		Renderer(halogentest.NewFixtureRenderer()).Resources(clippings).
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(everyClipping{}), widgets.New(scopedClippings{})))
 	home := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Get("/admin").AssertOK()
 
 	urls := home.ReloadOnly("widget:every-clipping").Prop[schema.TableWidgetData]("widget:every-clipping").RecordURLs
@@ -685,7 +687,34 @@ func TestTheRowsOfAWidgetLeadWhereTheTablesRecordURLSays(t *testing.T) {
 	if to, ok := urls["draft.png"]; !ok || to != nil {
 		t.Errorf("a row without an address leads to %v", to)
 	}
-	home.ReloadOnly("widget:scoped-clippings").AssertStatus(http.StatusInternalServerError)
+	home.ReloadOnly("widget:scoped-clippings").AssertOK().AssertPropMissing("widget:scoped-clippings")
+}
+
+func TestAWidgetsRowsLeadToTheViewPageOfASimpleResourceWithoutAnEditModal(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png"}}}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).Simple().WithoutCreatePage().WithoutEditPage().RecordActions()).
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(everyClipping{})))
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	urls := member.Get("/admin").AssertOK().ReloadOnly("widget:every-clipping").Prop[schema.TableWidgetData]("widget:every-clipping").RecordURLs
+	if to := urls["hanoi.png"]; to == nil || !strings.HasSuffix(*to, "/admin/clippings/hanoi.png") {
+		t.Errorf("the row leads to %v", to)
+	}
+}
+
+func TestAViewPageOfEntriesKeepsTheTitleOfItsRecord(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions().
+			RecordTitleFunc(func(_ context.Context, c *clipping) string { return "Clipping of " + c.Note }).
+			Infolist(func(c *clipping) *infolist.Infolist { return infolist.New(infolist.NewTextEntry(&c.Name)) }))
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	member.Get("/admin/clippings/hanoi.png").AssertOK().AssertProp("record.$title", "Clipping of Old Quarter")
+	member.GetJSON("/admin/clippings/hanoi.png/record-view").AssertOK().AssertJSONPath("record.$title", "Clipping of Old Quarter")
 }
 
 type everyClipping struct{}

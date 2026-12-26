@@ -280,6 +280,14 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 		return schema.TableWidgetData{}, err
 	}
 	data := schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}
+	if link := seen.list.RecordURL; link != nil && len(listing.Rows) > 0 {
+		data.RecordURLs = schema.RecordURLs{}
+		for i, row := range recordRows(listing.Records) {
+			if data.RecordURLs[keyOf(row[pg.table.key])], err = safeLink(r, link, listing.Rows[i]); err != nil {
+				return schema.TableWidgetData{}, err
+			}
+		}
+	}
 	if len(seen.list.Summaries) > 0 {
 		data.Summaries, err = sourceSummaries(seen.list, listing)
 	}
