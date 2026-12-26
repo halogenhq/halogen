@@ -9,6 +9,7 @@ use Halogen\Testing\PanelTester;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
 
 pest()->extend(TestCase::class)->in('.');
 
@@ -33,4 +34,12 @@ function magazine(): Publication
 function forge(TestCase $test): PanelTester
 {
     return $test->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail());
+}
+
+/** What a list's lazy columns load after it, by record. */
+function lazyStates(string $path): mixed
+{
+    $version = get($path)->assertOk()->inertiaPage()['version'] ?? null;
+
+    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
 }

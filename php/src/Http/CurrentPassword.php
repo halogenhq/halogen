@@ -34,7 +34,7 @@ final readonly class CurrentPassword
         $id = $user->getAuthIdentifier();
         $key = "halogen-password:{$this->panel->id}:".(is_scalar($id) ? $id : '');
         // Counted before the check, so that several at once can't all pass.
-        if ($this->limiter->hit($key) > self::PER_MINUTE) {
+        if ($this->limiter->increment($key) > self::PER_MINUTE) {
             throw new TooManyRequestsHttpException(max(1, $this->limiter->availableIn($key)));
         }
 

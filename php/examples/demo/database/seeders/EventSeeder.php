@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\Venue;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use Spatie\Tags\Tag;
 
 final class EventSeeder extends Seeder
 {
@@ -169,6 +170,26 @@ final class EventSeeder extends Seeder
         ],
     ];
 
+    // The meetups' topics, in English and Vietnamese, in the order that the editors keep them.
+    private const array TOPICS = [
+        'Rust' => 'Rust',
+        'Laravel' => 'Laravel',
+        'Frontend' => 'Giao diện',
+        'PostgreSQL' => 'PostgreSQL',
+        'WebAssembly' => 'WebAssembly',
+        'Async' => 'Bất đồng bộ',
+        'Performance' => 'Hiệu năng',
+        'Operations' => 'Vận hành',
+        'Accessibility' => 'Khả năng tiếp cận',
+        'Community' => 'Cộng đồng',
+    ];
+
+    // By the meetup's place above, in the order that its page shows them.
+    private const array PHOTOS = [
+        0 => ['stage.jpg' => 'Lan Phan on stage', 'audience.jpg' => 'A full house'],
+        1 => ['workshop.jpg' => 'Tuning at the tables'],
+    ];
+
     // Vietnam keeps no summer time.
     private const int HANOI = 7;
 
@@ -180,8 +201,16 @@ final class EventSeeder extends Seeder
             ...$venue,
             'website' => 'https://example.com/venues/'.Str::slug($venue['city']),
         ])->id, self::VENUES);
+        $topics = [];
+        foreach (self::TOPICS as $english => $vietnamese) {
+            $topics[$english] = Tag::query()->create(['name' => ['en' => $english, 'vi' => $vietnamese], 'type' => 'topic']);
+        }
         foreach (self::MEETUPS as $index => $meetup) {
-            $this->meetup($index, $meetup, $venues);
+            $created = $this->meetup($index, $meetup, $venues);
+            $created->attachTags(array_map(fn (string $topic): Tag => $topics[$topic], $meetup['topics']));
+            foreach (self::PHOTOS[$index] ?? [] as $file => $name) {
+                $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->toMediaCollection('photos');
+            }
         }
 
         // The newsroom's latest post invites its readers to the next meetup.
@@ -196,7 +225,7 @@ final class EventSeeder extends Seeder
      * @param  value-of<self::MEETUPS>  $meetup
      * @param  list<int>  $venues
      */
-    private function meetup(int $index, array $meetup, array $venues): void
+    private function meetup(int $index, array $meetup, array $venues): Meetup
     {
         [, $hour, $minute] = $meetup['agenda'][0];
         $startsAt = $this->at($meetup['days'], $hour - self::HANOI, $minute);
@@ -245,5 +274,7 @@ final class EventSeeder extends Seeder
                 'confirmed' => $meetup['days'] < 0 || $at < 2,
             ]);
         }
+
+        return $created;
     }
 }

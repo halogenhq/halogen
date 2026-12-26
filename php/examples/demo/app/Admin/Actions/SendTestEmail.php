@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin\Actions;
 
-use App\Admin\Pages\SettingsData;
 use App\Models\User;
 use App\Notifications\TestEmail;
+use App\Settings\PublicationSettings;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Validator;
  * Mails the editor from the contact address as the form holds it, before they save it. Five an hour, so that a mail
  * provider never takes the publication for a spammer.
  *
- * @extends FormAction<SettingsData>
+ * @extends FormAction<PublicationSettings>
  */
 final class SendTestEmail extends FormAction
 {

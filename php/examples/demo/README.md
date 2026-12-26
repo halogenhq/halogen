@@ -26,7 +26,8 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 ### Options
 
 - **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte` in `.env`.
-- **Queued work.** `php artisan queue:work --queue=default,mail,search` runs the queued actions, imports, exports, broadcasts, mail and search index.
+- **Queued work.** `php artisan queue:work --queue=default,mail,search,backups,media` runs the queued actions, imports, exports, broadcasts, mail, search index, backups and photo thumbnails. A list shows the photo itself until its thumbnail is ready.
+- **Scheduled work.** `php artisan schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `php artisan schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), then run `php artisan reverb:start`. Without Reverb the lists poll.
 - **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
 - **Server rendering.** Run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true`, then run `php artisan inertia:start-ssr`.
@@ -41,6 +42,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `app/Admin` | The staff's panel: its resources, and in their folders its actions, pages, clusters, filters, relation managers, widgets and dashboards |
 | `app/Admin/Components` | The PHP half of the map's field, column and entry |
 | `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
+| `app/Settings` | The publication's settings, a group of Spatie's laravel-settings |
 | `app/Admin/Assistant` | The assistant's script. It reads `resources/assistant/script.json`, a copy of `conformance/assistant/script.json` |
 | `app/Write` | The writers' portal and its sign-up |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
@@ -50,8 +52,8 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a package that Composer installs from its path |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
-| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk. The seed's files are in `examples/forge/media` |
-| `config` | The settings of the services above, and the posts whose links the Redirects plugin keeps |
+| `database/migrations`, `database/settings`, `database/seeders` | The tables, the settings' first values, and a seeder for each desk. The seed's files are in `examples/forge/media` |
+| `config` | The settings of the services above, of Spatie's backup and media library packages, and the posts whose links the Redirects plugin keeps |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 
@@ -67,6 +69,7 @@ Each test starts from the seed, on SQLite in memory. `--parallel` starts a proce
 
 - `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
 - With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.
+- `HostTest`, `TopicsTest` and `MeetupPhotosTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
 - `UploadsTest` covers the magazine's files. Every test shares the seed's files, on fake disks.
 - `ActionsTest` and `DeskActionsTest` run the desks' actions, with the services that they call faked.
 - `OperabilityTest` runs `halogen:doctor` on the magazine and asks its readiness route.

@@ -18,7 +18,7 @@ final readonly class TransferThrottle
     public function attempt(string $transfer, int $perMinute): void
     {
         $key = "halogen-{$transfer}:{$this->panel->guard}:".hash('sha256', (string) Auth::id());
-        if ($this->limiter->hit($key) > $perMinute) {
+        if ($this->limiter->increment($key) > $perMinute) {
             throw new ThrottleRequestsException(headers: ['Retry-After' => max(1, $this->limiter->availableIn($key)), 'X-RateLimit-Limit' => $perMinute, 'X-RateLimit-Remaining' => 0]);
         }
     }
