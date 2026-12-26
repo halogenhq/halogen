@@ -477,6 +477,26 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(dialog.getByRole('button', { name: 'Schedule' })).toHaveProperty('disabled', false);
             });
 
+            it('focuses its button once the record has loaded, after a modal that read none', async () => {
+                const held = holds();
+                const extraFooterActions = [{ ...archive, name: 'preview', label: 'Preview' }];
+                const check: Action = { ...review, name: 'check', label: 'Check', extraFooterActions };
+                await onRow([check, { ...review, recordModal: true, extraFooterActions }], { check: {}, publish: {} });
+                const focuses = (dialog: HTMLElement, role: string, name: string) =>
+                    waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole(role, { name })));
+                await push('Check');
+                const first = await get('dialog', 'Check “Rust in production”');
+                await focuses(first, 'button', 'Check');
+                await click(within(first).getByRole('button', { name: 'Cancel' }));
+                await waitFor(() => expect(first.isConnected).toBe(false));
+
+                await pick('Publish');
+                const dialog = await get('dialog', 'Publish “Rust in production”');
+                await focuses(dialog, 'heading', 'Publish “Rust in production”');
+                await held[0].answer({});
+                await focuses(dialog, 'button', 'Publish');
+            });
+
             it("is described by the record's own words once they arrive, or by its heading without any", async () => {
                 const held = holds();
                 const asking = [{ ...review, recordModal: true }];

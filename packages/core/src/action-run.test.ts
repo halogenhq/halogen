@@ -63,9 +63,9 @@ describe('createActionRun', () => {
         expect(post).not.toHaveBeenCalled();
         expect(onOpen).toHaveBeenCalledExactlyOnceWith(remove);
         const opened = { action: remove, url: '/admin/posts/7/actions/delete', options: { key: '7' } };
-        expect(session.getSnapshot()).toEqual({ opened, open: true, running: null });
+        expect(session.getSnapshot()).toEqual({ opened, opening: 1, open: true, running: null });
         session.setOpen(false);
-        expect(session.getSnapshot()).toEqual({ opened, open: false, running: null });
+        expect(session.getSnapshot()).toEqual({ opened, opening: 1, open: false, running: null });
     });
 
     it('opens the record action that a link names, once the page authorizes it, and no other', () => {
