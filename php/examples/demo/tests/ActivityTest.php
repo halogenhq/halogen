@@ -148,6 +148,6 @@ it("logs that a colleague's API token changed, and never the token", function ()
 it("tells which language of an issue's preheader changed", function () {
     actingAs(persona(Role::Admin));
     $issue = Issue::query()->where('publication_id', 1)->where('status', IssueStatus::Draft)->firstOrFail();
-    from("/admin/forge/issues/{$issue->id}/edit")->patch("/admin/forge/issues/{$issue->id}", ['preheader' => ['vi' => 'Tuần này ở The Forge']])->assertSessionHasNoErrors();
+    from("/admin/forge/issues/{$issue->id}/edit")->patch("/admin/forge/issues/{$issue->id}", formOf("/admin/forge/issues/{$issue->id}", ['preheader' => ['vi' => 'Tuần này ở The Forge']]))->assertSessionHasNoErrors();
     expect(data_get(historyOf("/admin/forge/issues/{$issue->id}")[0], 'changes.*.field'))->toBe(['preheader.vi']);
 });

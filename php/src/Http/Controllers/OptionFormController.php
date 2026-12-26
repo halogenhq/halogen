@@ -110,7 +110,7 @@ final readonly class OptionFormController
     {
         $record = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            return $this->choose($save, $this->writer->update($save->related, $record, $request->all()));
+            return $this->choose($save, $this->writer->update($save->related, $record, $request->all(), isWhole: true));
         } catch (StaleRecord $stale) {
             throw new ConflictHttpException($stale->getMessage(), $stale);
         }

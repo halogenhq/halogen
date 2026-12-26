@@ -40,17 +40,17 @@ it('adds a photo to a venue, and deletes it with the last venue that shows it', 
     $token = post("/admin/forge/uploads?resource=venues&field=photos&record={$venue->id}", ['file' => photo()], ['Accept' => 'application/json'])->assertOk()->json('token');
     $seeded = (array) $venue->getAttribute('photos');
 
-    patch("/admin/forge/venues/{$venue->id}", ['photos' => [...$seeded, $token]])->assertRedirect()->assertSessionHasNoErrors();
+    patch("/admin/forge/venues/{$venue->id}", formOf("/admin/forge/venues/{$venue->id}", ['photos' => [...$seeded, $token]]))->assertRedirect()->assertSessionHasNoErrors();
 
     $added = array_last((array) $venue->refresh()->getAttribute('photos'));
     assert(is_string($added));
     Storage::disk('public')->assertExists($added);
     $other->forceFill(['photos' => [$added]])->save();
 
-    patch("/admin/forge/venues/{$venue->id}", ['photos' => $seeded])->assertRedirect()->assertSessionHasNoErrors();
+    patch("/admin/forge/venues/{$venue->id}", formOf("/admin/forge/venues/{$venue->id}", ['photos' => $seeded]))->assertRedirect()->assertSessionHasNoErrors();
     Storage::disk('public')->assertExists($added);
 
-    patch("/admin/forge/venues/{$other->id}", ['photos' => []])->assertRedirect()->assertSessionHasNoErrors();
+    patch("/admin/forge/venues/{$other->id}", formOf("/admin/forge/venues/{$other->id}", ['photos' => []]))->assertRedirect()->assertSessionHasNoErrors();
     Storage::disk('public')->assertMissing($added)->assertExists('venues/hanoi-1.jpg');
 });
 

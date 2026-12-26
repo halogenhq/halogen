@@ -63,7 +63,7 @@ it('refuses a writer a change of a post that is out, and more drafts than one fi
     $writer = persona(Role::Author);
     actingAs($writer);
     $published = Post::query()->whereBelongsTo($writer)->where('published', true)->firstOrFail();
-    patchJson("/admin/forge/posts/{$published->id}", ['title' => 'Rewritten'])->assertConflict();
+    patchJson("/admin/forge/posts/{$published->id}", formOf("/admin/forge/posts/{$published->id}", ['title' => 'Rewritten']))->assertConflict();
     expect($published->refresh()->title)->not->toBe('Rewritten');
 
     $left = 20 - $writer->posts()->where('published', false)->count();
@@ -104,7 +104,7 @@ it('refuses a change of an issue that its readers have', function () {
         ->where('resource.form.components.0.heading', "This issue has been sent, so it can't change")
         ->etc());
     patchJson('/admin/forge/issues/1', ['number' => 1, 'subject' => 'Rewritten'])->assertConflict();
-    patchJson('/admin/forge/issues/6', ['number' => 6, 'subject' => 'Rewritten'])->assertStatus(302);
+    patchJson('/admin/forge/issues/6', formOf('/admin/forge/issues/6', ['subject' => 'Rewritten']))->assertStatus(302);
 });
 
 it('dates a post that an editor publishes', function () {
@@ -268,7 +268,7 @@ it('files a post under its section, for verified staff to review', function () {
     $opinion = Category::query()->where('publication_id', $post->publication_id)->where('name', 'Opinion')->sole();
     $news = Category::query()->where('publication_id', $post->publication_id)->where('name', 'News')->sole();
     $child = Category::query()->where('parent_id', $news->id)->firstOrFail();
-    $save = fn (array $values) => patchJson('/admin/forge/posts/5', $values);
+    $save = fn (array $values) => patchJson('/admin/forge/posts/5', ['title' => $post->title, ...$values]);
 
     $save(['category_id' => $opinion->id, 'subcategory_id' => $child->id])->assertOnlyJsonValidationErrors('subcategory_id');
     $save(['stage' => 'in_review', 'reviewer_id' => $unverified->id])->assertJsonValidationErrors('reviewer_id');
@@ -394,7 +394,7 @@ it('tells whoever saves a live post that the readers see it', function () {
         $post = Post::query()->whereBelongsTo(magazine())->where('published', $isLive)->firstOrFail();
         $body = $isLive ? "{$post->title} is live: readers see this version now" : $post->title;
 
-        $this->panel(tenant: magazine())->resource(PostResource::class)->update($post, ['title' => $post->title, 'user_id' => $post->user_id])->assertNotified(Status::Success, 'Post saved');
+        $this->panel(tenant: magazine())->resource(PostResource::class)->update($post, formOf("/admin/forge/posts/{$post->id}"))->assertNotified(Status::Success, 'Post saved');
         expect(session('inertia.flash_data.toasts.0.body'))->toBe($body)
             ->and(session('inertia.flash_data.toasts.0.actions.0.url'))->toEndWith("/admin/forge/posts/{$post->id}");
     }

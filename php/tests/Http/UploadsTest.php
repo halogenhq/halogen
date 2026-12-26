@@ -172,7 +172,7 @@ describe('a write', function () {
         $paper = paper(['cover' => kept('covers', 'a', 'png'), 'scans' => [kept('scans', 'a', 'pdf')]]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", [$field => $value])->assertUnprocessable()->assertJsonValidationErrorFor($field);
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, $field => $value])->assertUnprocessable()->assertJsonValidationErrorFor($field);
 
         expect($paper->refresh()->cover)->toBe(kept('covers', 'a', 'png'))->and($other->refresh()->cover)->toBe(kept('covers', 'b', 'png'));
     })->with([
@@ -190,7 +190,7 @@ describe('a write', function () {
         $paper = paper(['scans' => [$first, $second], 'scan_names' => [$first => 'First.pdf', $second => 'Second.pdf']]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['scans' => [$second, token(sent(ArchiveTestCase::PDF, 'Third.pdf'), 'scans'), $first]])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scans' => [$second, token(sent(ArchiveTestCase::PDF, 'Third.pdf'), 'scans'), $first]])->assertRedirect();
 
         $scans = (array) $paper->refresh()->scans;
         expect($scans)->toHaveCount(3)->and([$scans[0], $scans[2]])->toBe([$second, $first])
@@ -203,8 +203,8 @@ describe('a write', function () {
         $paper = paper(['scans' => [$path], 'scan_names' => [$path => 'First.pdf']]);
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['scan_names' => [$path => 'Invoice.pdf']])->assertRedirect();
-        patchJson("/archive/papers/{$paper->id}", ['scans' => [$path], 'scan_names' => ['x' => 'Invoice.pdf']])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scan_names' => [$path => 'Invoice.pdf']])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'scans' => [$path], 'scan_names' => ['x' => 'Invoice.pdf']])->assertRedirect();
 
         expect($paper->refresh()->scan_names)->toBe([$path => 'First.pdf']);
     });
@@ -244,7 +244,7 @@ describe('the files on the disk', function () {
         $token = token(sent(png()));
 
         DB::transaction(function () use ($paper, $token, $old): void {
-            patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertRedirect();
+            patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertRedirect();
             Storage::disk('local')->assertExists($old);
         });
 
@@ -258,13 +258,13 @@ describe('the files on the disk', function () {
         $token = token(sent(png()));
         PaperResource::$fails = true;
 
-        patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertServerError();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertServerError();
 
         expect($paper->refresh()->cover)->toBe($old)->and(Storage::disk('local')->allFiles('covers'))->toBe([$old]);
 
         // The upload still waits for the next try.
         PaperResource::$fails = false;
-        patchJson("/archive/papers/{$paper->id}", ['cover' => $token])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => $token])->assertRedirect();
         Storage::disk('local')->assertMissing($old);
     });
 
@@ -273,11 +273,11 @@ describe('the files on the disk', function () {
         [$paper, $other, $third] = [paper(['cover' => $shared]), paper(['cover' => $shared]), paper(['cover' => $seeded])];
         actingAs(user('editor'));
 
-        patchJson("/archive/papers/{$paper->id}", ['cover' => null])->assertRedirect();
-        patchJson("/archive/papers/{$third->id}", ['cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$paper->id}", ['title' => $paper->title, 'cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$third->id}", ['title' => $third->title, 'cover' => null])->assertRedirect();
         Storage::disk('local')->assertExists([$shared, $seeded]);
 
-        patchJson("/archive/papers/{$other->id}", ['cover' => null])->assertRedirect();
+        patchJson("/archive/papers/{$other->id}", ['title' => $other->title, 'cover' => null])->assertRedirect();
         Storage::disk('local')->assertMissing($shared);
     });
 

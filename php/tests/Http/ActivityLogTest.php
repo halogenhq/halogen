@@ -306,7 +306,7 @@ it('restores what the user may still write, over the version that they saw', fun
     $post = article(['fee' => 90]);
     actingAs(user('admin'));
     patch("/ledger/posts/{$post->id}", ['title' => 'Rubbish', 'fee' => '1']);
-    patch("/ledger/posts/{$post->id}", ['status' => 'in_review']);
+    patch("/ledger/posts/{$post->id}", ['title' => 'Rubbish', 'status' => 'in_review']);
     $url = data_get(entriesOf("posts/{$post->id}"), '1.restoreUrl');
     assert(is_string($url));
 

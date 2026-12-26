@@ -113,7 +113,7 @@ final readonly class FormRules
                 continue;
             }
             $isRequired = $field->requiresOn($form->operation) || in_array($name, $states->required, true);
-            $keepsValue = $isStored && ! RecordForm::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
+            $keepsValue = $isStored && ! ($form->isWhole && $isRequired) && ! RecordForm::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
             $set->labels[$at] = $labels[$name];
             foreach ($field->messages() as $rule => $message) {
                 $set->messages[$path.$rule] = $message;

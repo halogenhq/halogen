@@ -63,7 +63,7 @@ function newsrooms(string $role = 'editor'): array
 /** @param array<string, mixed> $values */
 function saves(Series $series, array $values): Series
 {
-    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(302)->assertSessionHasNoErrors();
+    patchJson("/newsroom/forge/series/{$series->id}", ['title' => $series->title, ...$values])->assertStatus(302)->assertSessionHasNoErrors();
 
     return $series->refresh();
 }
@@ -75,7 +75,7 @@ function saves(Series $series, array $values): Series
 function refuses(Series $series, array $values, array $fields): void
 {
     $before = [$series->refresh()->getRawOriginal(), $series->tags()->allRelatedIds()->all()];
-    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(422)->assertOnlyJsonValidationErrors($fields);
+    patchJson("/newsroom/forge/series/{$series->id}", ['title' => $series->title, ...$values])->assertStatus(422)->assertOnlyJsonValidationErrors($fields);
     expect([$series->refresh()->getRawOriginal(), $series->tags()->allRelatedIds()->all()])->toBe($before);
 }
 
@@ -203,7 +203,7 @@ it('links what the page sends, with the values of the join table, and tells of t
         ->and(data_get($page, 'record.version'))->not->toBe($version);
 
     // A save that changes the links alone moved the version.
-    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['tags' => [], 'version' => $version], ['X-Inertia' => 'true'])
+    from("/newsroom/forge/series/{$series->id}/edit")->patch("/newsroom/forge/series/{$series->id}", ['title' => $series->title, 'tags' => [], 'version' => $version], ['X-Inertia' => 'true'])
         ->assertStatus(303)->assertSessionHas('inertia.flash_data.conflict.theirs.tags', asKeys([$forge->tag, $tag]));
     expect($series->tags()->count())->toBe(2);
 

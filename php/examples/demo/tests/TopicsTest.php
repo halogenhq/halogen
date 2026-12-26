@@ -36,11 +36,11 @@ it('lets the community team choose among the topics, and an editor name one', fu
     $rust = ['id' => topic('Rust')->id, 'name' => 'Rust'];
     actAs(Role::Moderator);
 
-    patch("/admin/forge/meetups/{$meetup->id}", ['topics' => [$rust]])->assertSessionHasNoErrors();
-    patch("/admin/forge/meetups/{$meetup->id}", ['topics' => [['name' => 'Tokio']]])->assertSessionHasErrors('topics.0');
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [$rust]])->assertSessionHasNoErrors();
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [['name' => 'Tokio']]])->assertSessionHasErrors('topics.0');
     expect($meetup->tagsWithType('topic')->pluck('name')->all())->toBe(['Rust']);
     actAs(Role::Editor);
-    patch("/admin/forge/meetups/{$meetup->id}", ['topics' => [$rust, ['name' => 'Tokio']]])->assertSessionHasNoErrors();
+    patch("/admin/forge/meetups/{$meetup->id}", [...meetupForm($meetup), 'topics' => [$rust, ['name' => 'Tokio']]])->assertSessionHasNoErrors();
     expect($meetup->load('tags')->tagsWithType('topic')->pluck('name')->all())->toBe(['Rust', 'Tokio']);
 });
 

@@ -61,7 +61,7 @@ it('shows a save to its session while the replica lags', function (string $panel
     [$title, $version] = reads($edit);
     expect($title)->toBe('Rust in production');
 
-    from($edit)->patch("/{$panel}/posts/{$post->id}", ['title' => 'Rust at work', 'version' => $version], ['X-Inertia' => 'true'])->assertRedirect($edit);
+    from($edit)->patch("/{$panel}/posts/{$post->id}", ['title' => 'Rust at work', 'author_id' => $post->author_id, 'version' => $version], ['X-Inertia' => 'true'])->assertRedirect($edit);
     travel($window)->seconds();
     [$title, $saved] = reads($edit);
     expect($title)->toBe('Rust at work')->and($saved)->not->toBe($version);

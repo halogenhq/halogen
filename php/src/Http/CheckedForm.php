@@ -28,6 +28,7 @@ final readonly class CheckedForm
      * @param  array<string, list<string>>  $files  Those that each field may keep, by its place.
      * @param  list<string>|null  $only  The paths to check, or null for each.
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
+     * @param  bool  $isWhole  Whether an update sends every field, so that a required one that it leaves out is missing.
      */
     public function __construct(
         public Resource $resource,
@@ -38,6 +39,7 @@ final readonly class CheckedForm
         public ?Model $record = null,
         public ?array $only = null,
         public ?BoundAction $action = null,
+        public bool $isWhole = false,
     ) {
         $this->items = self::itemsOf($seen, $stored);
     }

@@ -23,7 +23,7 @@ const EDITOR = '/festival/festivals/fields/programme';
 function saved(string $programme): ?string
 {
     $festival = festival();
-    patchJson("/festival/festivals/{$festival->id}", ['programme' => $programme])->assertRedirect();
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'programme' => $programme])->assertRedirect();
 
     return $festival->refresh()->programme;
 }
@@ -48,7 +48,7 @@ it('stores an image that the editor attaches, and signs its URL for the page', f
     assert(is_string($url));
     get($url)->assertOk();
 
-    patchJson("/festival/festivals/{$festival->id}", ['programme' => '<p>None</p>'])->assertRedirect();
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'programme' => '<p>None</p>'])->assertRedirect();
     Storage::disk('local')->assertMissing($path);
 });
 
@@ -59,7 +59,7 @@ it('takes no image of another record, field or user', function (Closure $file) {
     $name = $file();
     assert(is_string($name));
 
-    patchJson("/festival/festivals/{$festival->id}", ['programme' => "<p><img data-id=\"{$name}\"></p>"])->assertJsonValidationErrors('programme');
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'programme' => "<p><img data-id=\"{$name}\"></p>"])->assertJsonValidationErrors('programme');
 })->with([
     'another record\'s' => [fn (): string => kept('programmes', 'c', 'png')],
     'another field\'s' => [fn (): string => waiting('speakers.photo', png())],
@@ -74,13 +74,13 @@ it('takes no image of another record, field or user', function (Closure $file) {
 it('gives an attached image of Markdown its public URL', function () {
     $token = waiting('notes', png());
     $festival = festival();
-    patchJson("/festival/festivals/{$festival->id}", ['notes' => "See ![the stage]({$token})."])->assertRedirect();
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'notes' => "See ![the stage]({$token})."])->assertRedirect();
 
     preg_match('#^See !\[the stage\]\((.+)\)\.$#', (string) $festival->refresh()->notes, $match);
     $path = collect(Storage::disk('public')->allFiles('notes'))->sole();
     expect($match[1] ?? null)->toBe(Storage::disk('public')->url($path));
 
-    patchJson("/festival/festivals/{$festival->id}", ['notes' => 'None'])->assertRedirect();
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'notes' => 'None'])->assertRedirect();
     Storage::disk('public')->assertMissing($path);
 });
 

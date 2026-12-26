@@ -36,6 +36,20 @@ function forge(TestCase $test): PanelTester
     return $test->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail());
 }
 
+/**
+ * What the edit page at the path sends as it saves, with the changes.
+ *
+ * @param  array<string, mixed>  $changes
+ * @return array<string, mixed>
+ */
+function formOf(string $path, array $changes = []): array
+{
+    /** @var array<string, mixed> $record */
+    $record = get("{$path}/edit")->assertOk()->inertiaProps('record');
+
+    return [...$record, ...$changes];
+}
+
 /** What a list's lazy columns load after it, by record. */
 function lazyStates(string $path): mixed
 {

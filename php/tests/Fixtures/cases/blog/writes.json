@@ -127,6 +127,7 @@
                 "from": "/admin/posts/1/edit",
                 "json": {
                     "title": "First",
+                    "author_id": 1,
                     "version": "{version}"
                 }
             },
@@ -166,6 +167,7 @@
                 "from": "/admin/posts/1/edit",
                 "json": {
                     "title": "Second",
+                    "author_id": 1,
                     "version": "{version}"
                 }
             },
@@ -211,7 +213,8 @@
                     "sec-fetch-site": "cross-site"
                 },
                 "json": {
-                    "title": "Forged"
+                    "title": "Forged",
+                    "author_id": 1
                 }
             },
             "response": {
@@ -227,7 +230,8 @@
                     "sec-fetch-site": "cross-site"
                 },
                 "json": {
-                    "title": "Forged"
+                    "title": "Forged",
+                    "author_id": 1
                 }
             },
             "response": {
@@ -245,7 +249,8 @@
                 "inertia": true,
                 "from": "/admin/posts/1",
                 "json": {
-                    "title": "Proofread"
+                    "title": "Proofread",
+                    "author_id": 1
                 }
             },
             "response": {

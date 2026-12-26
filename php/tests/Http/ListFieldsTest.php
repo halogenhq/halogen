@@ -41,7 +41,7 @@ it("shows no item's value in the log that the form keeps from the reader", funct
     ])->assertOk()->json('props.activity.data.0.changes.0.new');
 
     switchTo(user('admin', 'chief@example.com'));
-    patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
+    patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
     expect($changes())->toBe([['party' => 'Ada', 'fee' => 950]]);
     switchTo(user('editor', 'grace@example.com'));
     expect($changes())->toBe([['party' => 'Ada']]);
@@ -111,11 +111,11 @@ describe('items in a column', function () {
 
         expect(edited($festival)['contracts'])->toBe([['party' => 'Ada']])
             ->and((string) get("/festival/festivals/{$festival->id}/edit")->getContent())->not->toContain('90417355');
-        patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Mallory', 'fee' => 1]]]);
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Mallory', 'fee' => 1]]]);
         expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 90417355]]);
 
         switchTo(user('admin', 'admin@example.com'));
-        patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
         expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 950]]);
     });
 
@@ -169,7 +169,7 @@ describe('a file of an item', function () {
         slot($festival, ['poster' => kept('posters', 'b', 'png')]);
         festival(['speakers' => [['name' => 'Grace', 'photo' => kept('speakers', 'c', 'png')]]]);
 
-        patchJson("/festival/festivals/{$festival->id}", ['speakers' => [['name' => 'Ada', 'photo' => $file()]]])->assertJsonValidationErrors('speakers.0.photo');
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'speakers' => [['name' => 'Ada', 'photo' => $file()]]])->assertJsonValidationErrors('speakers.0.photo');
         expect($festival->refresh()->speakers[0]['photo'])->toBe(kept('speakers', 'a', 'png'));
     })->with([
         'another record\'s' => [fn (): string => kept('speakers', 'c', 'png')],
@@ -184,10 +184,10 @@ describe('a file of an item', function () {
         Storage::disk('local')->put($grace, png());
         $festival = festival(['speakers' => [['name' => 'Ada', 'photo' => $ada, 'photo_name' => 'Ada.png'], ['name' => 'Grace', 'photo' => $grace, 'photo_name' => 'Grace.png']]]);
 
-        patchJson("/festival/festivals/{$festival->id}", ['speakers' => [['name' => 'Grace', 'photo' => $grace], ['name' => 'Ada', 'photo' => $ada]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'speakers' => [['name' => 'Grace', 'photo' => $grace], ['name' => 'Ada', 'photo' => $ada]]])->assertRedirect();
         expect($festival->refresh()->speakers)->toBe([['name' => 'Grace', 'photo' => $grace, 'photo_name' => 'Grace.png'], ['name' => 'Ada', 'photo' => $ada, 'photo_name' => 'Ada.png']]);
 
-        patchJson("/festival/festivals/{$festival->id}", ['speakers' => [['name' => 'Grace', 'photo' => $grace]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'speakers' => [['name' => 'Grace', 'photo' => $grace]]])->assertRedirect();
         Storage::disk('local')->assertMissing($ada)->assertExists($grace);
 
         postJson("/festival/festivals/{$festival->id}/actions/delete")->assertRedirect();
@@ -221,7 +221,7 @@ describe('items of related records', function () {
         [$doors, $band] = [slot($festival, ['position' => 1]), slot($festival, ['title' => 'Band', 'position' => 2])];
 
         expect(array_column((array) edited($festival)['slots'], 'title', 'id'))->toBe([$doors->id => 'Doors', $band->id => 'Band']);
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $band->id, 'title' => 'The band', 'minutes' => 60], ['title' => 'Encore', 'minutes' => 10, 'cues' => [['name' => 'Lights']]]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $band->id, 'title' => 'The band', 'minutes' => 60], ['title' => 'Encore', 'minutes' => 10, 'cues' => [['name' => 'Lights']]]]])->assertRedirect();
 
         expect($festival->slots()->orderBy('position')->get(['title', 'minutes', 'position'])->toArray())->toBe([
             ['title' => 'The band', 'minutes' => 60, 'position' => 1], ['title' => 'Encore', 'minutes' => 10, 'position' => 2],
@@ -249,7 +249,7 @@ describe('items of related records', function () {
 
         postJson('/festival/festivals', ['title' => 'Midsummer', 'slots' => $slots])->assertRedirect();
         $festival = Festival::query()->sole();
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [...$slots, ['title' => 'Encore', 'room' => 'tulip-8', 'cues' => []]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [...$slots, ['title' => 'Encore', 'room' => 'tulip-8', 'cues' => []]]])->assertRedirect();
 
         expect($festival->slots()->pluck('room')->all())->toBe(['tulip-7', 'tulip-8']);
         $told = [...Event::dispatched(RecordCreated::class)->flatten(), ...Event::dispatched(RecordUpdated::class)->flatten()];
@@ -264,7 +264,7 @@ describe('items of related records', function () {
         [$festival, $other] = [festival(), festival(['title' => 'Winter'])];
         $foreign = slot($other, ['title' => 'Theirs']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $foreign->id, 'title' => 'Taken', 'festival_id' => $festival->id]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $foreign->id, 'title' => 'Taken', 'festival_id' => $festival->id]]])->assertRedirect();
 
         expect($foreign->refresh()->only('title', 'festival_id'))->toBe(['title' => 'Theirs', 'festival_id' => $other->id])
             ->and($festival->slots()->pluck('title')->all())->toBe(['Taken'])
@@ -275,7 +275,7 @@ describe('items of related records', function () {
         $festival = festival();
         $slot = slot($festival);
 
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $slot->id, 'title' => 'One'], ['id' => $slot->id, 'title' => 'Two']]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'One'], ['id' => $slot->id, 'title' => 'Two']]])->assertRedirect();
         expect($festival->slots()->orderBy('position')->pluck('title')->all())->toBe(['One', 'Two'])->and($slot->refresh()->title)->toBe('One');
     });
 
@@ -284,7 +284,7 @@ describe('items of related records', function () {
         $secret = slot($festival, ['title' => 'Surprise', 'secret' => true]);
 
         expect((string) get("/festival/festivals/{$festival->id}/edit")->getContent())->not->toContain('Surprise');
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $secret->id, 'title' => 'Seen']]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $secret->id, 'title' => 'Seen']]])->assertRedirect();
         expect($secret->refresh()->title)->toBe('Surprise')->and($festival->slots()->count())->toBe(2);
     });
 
@@ -310,12 +310,12 @@ describe('items of related records', function () {
         $festival = festival();
         $slot = slot($festival, ['room' => 'Hall']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $slot->id, 'title' => 'Doors open', 'room' => 'Cellar', 'secret' => true, 'position' => 9], ['title' => 'New', 'room' => 'Cellar', 'confirmed' => true]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'Doors open', 'room' => 'Cellar', 'secret' => true, 'position' => 9], ['title' => 'New', 'room' => 'Cellar', 'confirmed' => true]]])->assertRedirect();
         expect($slot->refresh()->only('title', 'room', 'secret', 'position'))->toBe(['title' => 'Doors open', 'room' => 'Hall', 'secret' => false, 'position' => 1])
             ->and($festival->slots()->where('title', 'New')->sole()->only('room', 'confirmed'))->toBe(['room' => null, 'confirmed' => false]);
 
         switchTo(user('admin', 'admin@example.com'));
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['id' => $slot->id, 'title' => 'Doors open', 'room' => 'Cellar'], ['title' => 'New']]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'Doors open', 'room' => 'Cellar'], ['title' => 'New']]])->assertRedirect();
         expect($slot->refresh()->room)->toBe('Cellar');
     });
 
@@ -326,17 +326,17 @@ describe('items of related records', function () {
         expect($version)->toBeString();
         $slot->update(['title' => 'Moved']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['version' => $version, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]]);
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'version' => $version, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]]);
         expect($slot->refresh()->title)->toBe('Moved');
     });
 
     it('stores and deletes the files of a related record', function () {
         $festival = festival();
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => [['title' => 'Doors', 'poster' => waiting('slots.poster', png())]]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['title' => 'Doors', 'poster' => waiting('slots.poster', png())]]])->assertRedirect();
         $path = (string) $festival->slots()->sole()->poster;
         Storage::disk('local')->assertExists($path);
 
-        patchJson("/festival/festivals/{$festival->id}", ['slots' => []])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => []])->assertRedirect();
         Storage::disk('local')->assertMissing($path);
     });
 });
@@ -348,12 +348,12 @@ describe('items of a join table', function () {
         $festival->bands()->attach($ada, ['fee' => 100, 'stage' => 'River']);
 
         expect(edited($festival)['bands'])->toBe([['id' => $ada->id, 'fee' => 100]]);
-        patchJson("/festival/festivals/{$festival->id}", ['bands' => [['id' => (string) $grace->id, 'fee' => 50], ['id' => $ada->id, 'fee' => 120, 'stage' => 'Forged']]])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'bands' => [['id' => (string) $grace->id, 'fee' => 50], ['id' => $ada->id, 'fee' => 120, 'stage' => 'Forged']]])->assertRedirect();
         expect(DB::table('band_festival')->orderBy('band_id')->get(['band_id', 'fee', 'stage'])->map(fn (object $row): array => (array) $row)->all())->toBe([
             ['band_id' => $ada->id, 'fee' => 120, 'stage' => 'River'], ['band_id' => $grace->id, 'fee' => 50, 'stage' => 'Main'],
         ]);
 
-        patchJson("/festival/festivals/{$festival->id}", ['bands' => []])->assertRedirect();
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'bands' => []])->assertRedirect();
         expect($festival->bands()->count())->toBe(0);
     });
 
@@ -376,8 +376,8 @@ it("writes the items of a relation manager's form, and answers its editor on the
     $relation = "/festival/bands/{$band->id}/relations/festivals";
 
     getJson("{$relation}/{$festival->id}")->assertOk()->assertJsonPath('record.slots.0.title', 'Doors');
-    patchJson("{$relation}/{$festival->id}", ['slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => '']]])->assertJsonValidationErrors('slots.1.title');
-    patchJson("{$relation}/{$festival->id}", ['slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => 'Set']]])->assertRedirect();
+    patchJson("{$relation}/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => '']]])->assertJsonValidationErrors('slots.1.title');
+    patchJson("{$relation}/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => 'Set']]])->assertRedirect();
     expect($festival->slots()->orderBy('id')->pluck('title')->all())->toBe(['Doors open', 'Set'])->and($gone->fresh())->toBeNull();
 
     getJson("{$relation}/fields/programme/mentions?search=anv")->assertOk()->assertJsonPath('0.label', 'Anvil');
