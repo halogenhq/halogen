@@ -20,6 +20,7 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isBlankList,
     isNarrowed,
     isSelecting,
     listsTableOrder,
@@ -29,6 +30,7 @@ import {
     showsCards,
     shownTab,
     shownView,
+    withoutTools,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { computed, inject, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
@@ -294,6 +296,8 @@ function clearSelection(fromBar: boolean) {
 useClearOnEscape(list, showsBar, () => clearSelection(!!place.value?.contains(document.activeElement)));
 
 const narrowed = computed(() => toolbar.value && isNarrowed(props.query, schema.value));
+const isBlank = computed(() => !props.embedded && isBlankList(resource.value, props.records, props.query));
+const toolbarResource = computed(() => (isBlank.value ? withoutTools(resource.value) : resource.value));
 const shown = computed(() => shownTab(schema.value, props.query));
 const emptyTab = computed(() =>
     shown.value === shownTab(schema.value, { ...props.query, tab: null })
@@ -312,7 +316,7 @@ watch(isFiltered, (now) => {
 // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
 // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
 const filtersLayout = computed(() => schema.value.filtersLayout);
-const hasFilters = computed(() => toolbar.value && schema.value.filters.length > 0);
+const hasFilters = computed(() => toolbar.value && !isBlank.value && schema.value.filters.length > 0);
 const beside = computed(() => (hasFilters.value ? besideFrom(filtersLayout.value) : null));
 const side = computed(() => (beside.value ? sidebarSide(filtersLayout.value) : null));
 const filters = computed(() => ({
@@ -327,7 +331,7 @@ const filters = computed(() => ({
 }));
 // Filters laid out above the list stand between its toolbar and their chips.
 const chipsInToolbar = computed(() => beside.value !== '3xl');
-const hasChips = computed(() => toolbar.value && filtered.value);
+const hasChips = computed(() => toolbar.value && !isBlank.value && filtered.value);
 const chips = computed(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
@@ -361,6 +365,7 @@ watch(
 const hasTabs = computed(() => !!schema.value.tabs?.length);
 const viewsMenu = computed(
     () =>
+        !isBlank.value &&
         views.value && {
             views: views.value,
             shown: shownSaved.value,
@@ -403,7 +408,9 @@ const body = computed(() => ({
     emptyState: {
         narrowed: narrowed.value,
         tab: emptyTab.value?.label,
-        createUrl: createUrl.value,
+        isBlank: isBlank.value,
+        canCreate: !!props.canCreate,
+        isSimple: !!props.editInModal,
         headerActions: props.headerActions,
         states: props.toolbarStates,
     },
@@ -477,7 +484,7 @@ const selectsPage = computed(
             </PartSuspense>
             <ListToolbar
                 v-if="toolbar"
-                :resource="resource"
+                :resource="toolbarResource"
                 :base="listBase"
                 :embedded="embedded"
                 :infinite="infinite"
@@ -489,10 +496,10 @@ const selectsPage = computed(
                 :runner="runner"
                 :toolbar-states="toolbarStates"
                 :bulk-actions="bulkActions"
-                :reorder="reorderable ? { reordering, inTableOrder } : undefined"
+                :reorder="reorderable && !isBlank ? { reordering, inTableOrder } : undefined"
                 :filters="hasFilters ? filters : undefined"
                 :beside="beside"
-                :shown-columns="columns.shown"
+                :shown-columns="isBlank ? [] : columns.shown"
                 :layout="layout"
                 :measure="widthOf"
                 :title="columns.title"

@@ -20,7 +20,14 @@ function hasRoomForLink(component: Component) {
 </script>
 
 <script setup lang="ts">
-import { frameDraft, translator, withoutRequiredMarks, type AuthLoginProps, type SharedProps } from '@halogenhq/core';
+import {
+    clearLoginError,
+    frameDraft,
+    translator,
+    withoutRequiredMarks,
+    type AuthLoginProps,
+    type SharedProps,
+} from '@halogenhq/core';
 import { isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, h, onBeforeMount, onMounted, ref } from 'vue';
@@ -36,6 +43,7 @@ import AuthLayout from '@/layouts/auth-layout.vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
+import { useWhileMounted } from '@/lib/use-while-mounted';
 import type { PageLayout } from '@/types';
 
 // This form takes the plain form's place, with what the user typed there and the focus of the field they were in. A
@@ -74,6 +82,7 @@ const labelLinks = computed(() => {
 });
 const store = useFormStore(() => ({ components: components.value, operation: 'create' }));
 const processing = useFormSelector(store, (form) => form.processing);
+useWhileMounted(() => clearLoginError(store, panel.value.loginField));
 const focused = ref<string>();
 
 const submit = () => store.submit('post', url, { onSuccess: () => router.flushAll() });

@@ -252,7 +252,7 @@ final class Panel
         return $this->show(__FUNCTION__, PageUrl::check($url));
     }
 
-    /** @param string $url The icon of the browser's tab, such as `/favicon.svg`. */
+    /** @param string $url The icon of the browser's tab, such as `/favicon.svg`, in place of the brand name's initials. */
     public function favicon(string $url): self
     {
         $this->plugins->sets(__FUNCTION__);

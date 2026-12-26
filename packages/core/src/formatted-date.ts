@@ -1,8 +1,10 @@
 import type { DateFormat, DateStyle } from './contract.gen';
+import { instant } from './wall-time';
+
+// Past it, `since` writes the day: a month says too little, and two moments of one day may round to different ones.
+const SINCE_LIMIT = 30 * 24 * 60 * 60 * 1000;
 
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 365 * 24 * 60 * 60],
-    ['month', 30 * 24 * 60 * 60],
     ['week', 7 * 24 * 60 * 60],
     ['day', 24 * 60 * 60],
     ['hour', 60 * 60],
@@ -55,7 +57,11 @@ export function formatDate(
         ...zone,
     });
     const machine = calendar || wall ? value : date.toISOString();
-    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now, locale), machine, full };
+    if (format === 'since') {
+        const at = wall ? new Date(instant(value, timeZone)) : date;
+        const day = Math.abs(at.getTime() - now) > SINCE_LIMIT ? formatDay(value, { locale, timeZone, now }) : null;
+        return { text: day?.text ?? since(at, now, locale), machine, full };
+    }
     return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
 }
 
@@ -74,16 +80,6 @@ export function formatDay(
     const isThisYear = year.format(at) === new Intl.DateTimeFormat('en', { year: 'numeric', timeZone }).format(now);
     const text = isThisYear ? at.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...zone }) : date.text;
     return { ...date, text };
-}
-
-// The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC.
-function inZone(wall: Date, timeZone?: string): Date {
-    const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-        .formatToParts(wall)
-        .find((part) => part.type === 'timeZoneName')?.value;
-    const [, sign, hours, minutes] = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name ?? '') ?? [];
-    const offset = sign ? (sign === '+' ? 1 : -1) * (Number(hours) * 60 + Number(minutes)) : 0;
-    return new Date(wall.getTime() - offset * 60_000);
 }
 
 // In the largest unit that fits, such as "3 days ago" or "in 2 hours".

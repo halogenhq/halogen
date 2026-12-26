@@ -1,0 +1,3 @@
+kind: Added
+body: 'A table widget leaves out its search with `without_search`, `WithoutSearch` or `withoutSearch`.'
+time: 2026-12-26T17:30:00.000000+07:00

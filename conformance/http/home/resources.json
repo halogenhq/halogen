@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The home of a panel with resources and no dashboard leaves the guide out. The menu has all that the page shows, and nothing is hidden from an admin.",
+    "persona": "admin",
+    "env": { "APP_DEBUG": "true" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/catalog" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": {
+                        "navigation": [{ "items": [{ "label": "Categories", "url": "/catalog/categories", "$etc": true }, { "label": "Tags", "url": "/catalog/tags", "$etc": true }], "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

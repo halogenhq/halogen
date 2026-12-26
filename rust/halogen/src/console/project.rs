@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use laravel::console::{Console, clap};
+use laravel::str::Str;
 
 use super::edit;
 use super::model::Crate;
@@ -17,6 +18,33 @@ use super::stub::use_path;
 pub(super) const PANEL: &str = "src/admin/mod.rs";
 const LIB: &str = "src/lib.rs";
 const APP: &str = "src/app.rs";
+
+/// The module of the panel that a generator writes into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PanelModule {
+    /// The panel's ID type, such as `Write`, unless it is the admin panel.
+    pub(super) id: Option<String>,
+    pub(super) name: String,
+}
+
+impl PanelModule {
+    /// The module of the panel whose ID type is `panel`, or else of the admin panel.
+    pub(crate) fn of(panel: Option<&str>) -> Self {
+        let id = panel.map(Str::studly).filter(|panel| panel != "Admin");
+        let name = id.as_deref().map_or_else(|| "admin".to_owned(), Str::snake);
+        Self { id, name }
+    }
+
+    /// The file or directory at `path` under the module, such as `src/write/widgets/mod.rs`.
+    pub(super) fn file(&self, path: &str) -> String {
+        format!("src/{}/{path}", self.name)
+    }
+
+    /// The path of its `module` in the crate, such as `crate::write::widgets`.
+    pub(super) fn path(&self, module: &str) -> String {
+        format!("crate::{}::{module}", self.name)
+    }
+}
 
 /// What a generator did, or what it leaves to the user.
 #[derive(Debug, PartialEq, Eq)]
@@ -47,8 +75,9 @@ pub(super) fn report(console: &mut Console, made: Result<Vec<Note>, String>) -> 
     }
 }
 
-/// The flags that every `make:halogen-*` command takes, each meaning the same in all of them. A
-/// command that writes no model's code refuses the model flags rather than ignoring them.
+/// The flags that the `make:halogen-*` commands take, each meaning the same in all of them.
+/// `make:halogen-widget` alone repeats `--model`, so it declares its own. A command that writes no
+/// model's code refuses the model flags rather than ignoring them.
 #[derive(Debug, Default, Clone, clap::Args)]
 pub(crate) struct Flags {
     /// The model that the generated code is for, such as `Post`.

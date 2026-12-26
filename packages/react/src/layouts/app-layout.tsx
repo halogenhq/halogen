@@ -238,11 +238,13 @@ function Shell({
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
                                 pageWidth(width, formWidth),
+                                slowVisit && 'relative',
                             )}
                             aria-busy={slowVisit || undefined}
                         >
                             {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
-                            <div hidden={slowVisit} className="contents">
+                            {/* It keeps its height, and with it the scroll that Inertia saves for Back. */}
+                            <div className={cn('contents', slowVisit && 'invisible **:transition-none')}>
                                 <RenderHook hook="contentBefore" />
                                 {header}
                                 <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PageFailed retry={retry} />}>
@@ -287,7 +289,8 @@ function useSlowVisit() {
     return url;
 }
 
-// A page of the navigation has its title before it lands, from its item's label.
+// It lies over the page that the visit leaves and stays in view, however far down that page is scrolled. A page of the
+// navigation has its title before it lands, from its item's label.
 function PageSkeleton({ url }: { url: string }) {
     const t = useTranslator();
     const { path, homeUrl, homeLabel, navigation = [] } = usePanel();
@@ -298,15 +301,17 @@ function PageSkeleton({ url }: { url: string }) {
             ? (homeLabel ?? t('pages.dashboard.title'))
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
-        <>
-            {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
-            <div role="status" className="flex flex-col gap-6">
-                <span className="sr-only">{t('controls.pending')}</span>
-                {!title && <Skeleton aria-hidden className="h-8 w-48" />}
-                <Skeleton aria-hidden className="h-8 w-full max-w-96" />
-                <Skeleton aria-hidden className="h-80 w-full" />
+        <div className="absolute inset-0 px-3 py-4 sm:p-6">
+            <div className="sticky top-[calc(var(--header-height)+--spacing(4))] flex flex-col gap-3 sm:top-[calc(var(--header-height)+--spacing(6))] sm:gap-5">
+                {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
+                <div role="status" className="flex flex-col gap-6">
+                    <span className="sr-only">{t('controls.pending')}</span>
+                    {!title && <Skeleton aria-hidden className="h-8 w-48" />}
+                    <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+                    <Skeleton aria-hidden className="h-80 w-full" />
+                </div>
             </div>
-        </>
+        </div>
     );
 }
 

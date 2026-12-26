@@ -1,10 +1,11 @@
 // How the renderer visits the Posts list: the sidebar draws its icons with no request, a search keystroke reloads only
 // the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each user's last
 // search of a list, which their logout forgets, and none of the Subscribers list, searched by readers' email addresses.
+// Back returns to the row that led to a record, however slow the record's page is.
 // It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, logInThroughForm, navigation, openDashboard, signIn, test, toast } from './support';
+import { expect, hold, logInThroughForm, navigation, openDashboard, records, signIn, test, toast } from './support';
 
 /** The sidebar's link to `name`, in the navigation that `label` names in the user's language. */
 const sidebarLink = (page: Page, name: string, label?: string) =>
@@ -90,6 +91,35 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
         'after a save, the prefetched sidebar link counts the new post',
     ).toBeVisible();
 });
+
+for (const isSlow of [false, true]) {
+    const record = isSlow ? 'a record page that is slow to come' : 'its record';
+    test(`Back returns to the row of a long page that led to ${record}`, async ({ page }) => {
+        await signIn(page, 'admin');
+        await page.goto('/admin/forge/posts?per_page=50');
+        const rows = records(page.getByRole('table', { name: 'Posts', exact: true }));
+        await expect(rows).toHaveCount(50);
+        const link = rows.nth(45).getByRole('link').first();
+        await link.scrollIntoViewIfNeeded();
+        const top = () => link.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+        const before = await top();
+        const scroll = () => page.evaluate(() => window.scrollY);
+        const scrolled = await scroll();
+        const release = isSlow ? await hold(page, /\/admin\/forge\/posts\/\d+/) : undefined;
+        await link.click();
+        if (release) {
+            const skeleton = page.getByRole('status').filter({ hasText: /^\s*Loading\s*$/ });
+            await expect(skeleton, 'the skeleton shows where the user is').toBeInViewport();
+            await expect(link, 'in the place of the list').toBeHidden();
+            expect(Math.abs((await scroll()) - scrolled), 'which stays scrolled').toBeLessThan(5);
+            release();
+        }
+        await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
+        await page.goBack();
+        await page.waitForURL(/per_page=50/);
+        await expect.poll(async () => Math.abs((await top()) - before), 'the row is where it was').toBeLessThan(5);
+    });
+}
 
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({
     page,

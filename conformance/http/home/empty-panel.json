@@ -1,0 +1,47 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The home of a panel that registers no resource and no page guides its reader to the first resource, in every environment. The profile, which this panel has, is no page of its own. It is the panel's state, so what the reader may do doesn't matter.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "false" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/empty" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": {
+                        "resourceCommand": "laravel make:halogen-resource Product --panel Empty",
+                        "dashboardCommand": "laravel make:halogen-dashboard Overview --home --panel Empty",
+                        "accessFile": "src/empty/mod.rs",
+                        "docsUrl": "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
+                    },
+                    "dashboard": "$absent",
+                    "hiddenResources": "$absent",
+                    "panel": { "creatableResources": [], "navigation": [], "$etc": true },
+                    "$etc": true
+                },
+                "go": {
+                    "replace": {
+                        "/props/guide/resourceCommand": "laravel make:halogen-resource Product --generate --dir home",
+                        "/props/guide/dashboardCommand": "laravel make:halogen-dashboard Overview --home --dir home",
+                        "/props/guide/accessFile": "home/home_test.go",
+                        "/props/guide/docsUrl": "https://halogenhq.dev/go/docs/0.x/getting-started/quickstart"
+                    },
+                    "note": "The guide speaks of the language's own commands, files and docs. Go names the file that builds the panel, here the test's own."
+                },
+                "php": {
+                    "replace": {
+                        "/props/guide": {
+                            "resourceCommand": "php artisan make:halogen-resource Product --panel=empty",
+                            "dashboardCommand": "php artisan make:halogen-dashboard Overview --home --panel=empty",
+                            "accessFile": "app/Providers/EmptyPanelProvider.php",
+                            "docsUrl": "https://halogenhq.dev/php/docs/0.x/getting-started/quickstart"
+                        }
+                    },
+                    "note": "The guide speaks of the language's own commands, files and docs."
+                }
+            }
+        }
+    ]
+}

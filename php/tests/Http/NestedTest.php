@@ -442,3 +442,31 @@ it('lists the nested records among the managers of their parent, as the nested l
     teach("courses/{$rust->id}/relations/lessons", ['title' => 'Closures', 'slug' => 'closures']);
     expect($rust->lessons()->count())->toBe(2);
 });
+
+it('creates no nested record on the page of its parent where the nested resource creates none', function () {
+    $course = course(academy('chief'));
+    app()->instance(ExerciseResource::class, new class extends ExerciseResource
+    {
+        public function hasCreatePage(): bool
+        {
+            return false;
+        }
+    });
+    app()->instance(CourseResource::class, new class extends CourseResource
+    {
+        public function relationManagers(): array
+        {
+            return [ResourceRelationManager::make(ExerciseResource::class)->eager()];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    });
+
+    $exercises = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/edit"), 'ResourcesEditProps')), 'relationManager:exercises');
+    expect(data_get($exercises, 'resource.table.headerActions'))->toBe([]);
+    teach("courses/{$course->id}/relations/exercises", ['title' => 'Scales']);
+    expect(Exercise::query()->count())->toBe(0);
+});

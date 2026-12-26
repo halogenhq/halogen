@@ -33,7 +33,14 @@
 </script>
 
 <script lang="ts">
-    import { isPanelUrl, rememberedUrl, storageOwnerKey, trim, type NavigationItem } from '@halogenhq/core';
+    import {
+        isPanelUrl,
+        recentRecords,
+        recentRecordUrl,
+        rememberedUrl,
+        trim,
+        type NavigationItem,
+    } from '@halogenhq/core';
     import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
     import { router, usePage } from '@inertiajs/svelte';
     import FileTextIcon from '@lucide/svelte/icons/file-text';
@@ -64,7 +71,6 @@
     import { useGlobalSearch } from '@/lib/use-global-search.svelte';
     import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings.svelte';
     import { useListAnnouncement } from '@/lib/use-list-announcement.svelte';
-    import { recentRecords, recentRecordUrl } from '@/lib/use-recent-records.svelte';
     import KeyHints from './key-hints.svelte';
     import { useMenuCommands } from './menu-commands.svelte';
     import RowText from './row-text.svelte';
@@ -91,7 +97,7 @@
     const owner = $derived({ auth: auth.current, panel });
     const actions = $derived(pageKeyBindings(bindings.current.filter((binding) => !binding.onRow)));
     // The records as they were when the palette opened.
-    const recent = $derived(open ? recentRecords(storageOwnerKey(owner)) : []);
+    const recent = $derived(open ? recentRecords(owner) : []);
     let isSearching = $state(false);
 
     // What to run once the palette has closed and returned the focus, such as an action whose modal takes it next.

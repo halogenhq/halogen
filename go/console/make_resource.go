@@ -10,6 +10,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,7 +26,8 @@ import (
 // its filters from the model's fields and its table's columns and unique
 // indexes in the database, with a relation manager of each relation whose
 // records it lists, and otherwise an empty form and the key's column.
-// Beside it, it writes the resource's smoke and snapshot tests.
+// Beside it, it writes the functions of the model's policy that the policies
+// package lacks, and the resource's smoke and snapshot tests.
 type makeResourceCommand struct {
 	dir                  string
 	generate             bool
@@ -129,10 +131,15 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		return err
 	}
 	if title, ok := recordTitle(models, modelName, m.recordTitleAttribute); ok {
-		data["Title"] = title
+		data["Title"] = fmt.Sprintf("func(p *models.%s) *%s { return &p.%s }", modelName, title.goType, title.name)
+		if strings.TrimPrefix(title.goType, "*") == "string" && !title.hidden {
+			data["Searched"] = title.name
+		}
 	} else if m.recordTitleAttribute != "" {
 		return console.Usagef("%s has no column %s to label its records by", modelName, m.recordTitleAttribute)
 	}
+	var body generated
+	var managers []*relationManagerStub
 	if m.generate {
 		model, ok := models[modelName]
 		if !ok {
@@ -142,9 +149,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		if err != nil {
 			return err
 		}
-		body := generate(models, model, table, "p")
-		// Every table is read before the first file, so a command that stops leaves none behind.
-		var managers []*relationManagerStub
+		body = generate(models, model, table, "p")
 		for _, field := range model.fields {
 			if !field.isManaged() {
 				continue
@@ -157,31 +162,51 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		}
 		var lists []string
 		for _, manager := range managers {
-			if err := manager.write(c, base, module, m.dir); err != nil {
-				return err
-			}
 			lists = append(lists, manager.function+"()")
 		}
-		body.report(c, modelName)
 		data["Fields"], data["Columns"], data["Filters"], data["Managers"] = body.fields, body.columns, body.filters, lists
 	}
-	source, err := render(base, "resource.go.stub", data)
+	stem := filepath.Join(m.dir, fileStem(function, "resource"))
+	resource, err := drafted(base, stem+".go", "resource.go.stub", data)
 	if err != nil {
 		return err
 	}
-	file := str.Snake(function) + ".go"
-	display := filepath.ToSlash(filepath.Join(m.dir, file))
-	err = create(filepath.Join(base, m.dir, file), source)
-	if exists(err) {
+	display := filepath.ToSlash(resource.file)
+	if missing(base, resource.file) != nil {
 		return fmt.Errorf("a resource is at `%s` already", display)
 	}
+	tested, err := drafted(base, stem+"_test.go", "resource_test.go.stub", data)
 	if err != nil {
+		return err
+	}
+	policy, err := draftPolicy(base, module, modelName, policyAbilities(modelName, m.view), false)
+	if err != nil {
+		return err
+	}
+	lists := make([]draft, len(managers))
+	for i, manager := range managers {
+		if lists[i], err = manager.draft(base, module, m.dir); err != nil {
+			return err
+		}
+		if err := missing(base, lists[i].file); err != nil {
+			return err
+		}
+	}
+	for i, manager := range managers {
+		if err := manager.create(c, base, lists[i]); err != nil {
+			return err
+		}
+	}
+	body.report(c, modelName)
+	if err := resource.create(base); err != nil {
 		return err
 	}
 	c.Successf("Resource created at `%s`.", display)
-	c.Warnf("Its policy lets every panel user view, create, edit and delete every %s: narrow it to the application's rules before you deploy.", data["Label"])
-	test := filepath.Join(m.dir, str.Snake(function)+"_test.go")
-	err = write(base, test, "resource_test.go.stub", data)
+	if err := policy.write(c, base); err != nil {
+		return err
+	}
+	test := tested.file
+	err = tested.create(base)
 	switch {
 	case err == nil:
 		c.Successf("Created `%s`, whose first run writes the schema's snapshot for you to review and commit.", filepath.ToSlash(test))
@@ -195,7 +220,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	default:
 		return err
 	}
-	listed, err := registerResource(base, m.dir, function)
+	listed, err := registerOnPanel(base, m.dir, "Resources", function)
 	if err != nil {
 		return err
 	}
@@ -208,18 +233,18 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	return nil
 }
 
-func recordTitle(models map[string]modelStruct, name, column string) (string, bool) {
+func recordTitle(models map[string]modelStruct, name, column string) (modelField, bool) {
 	if column == "" {
 		title, _ := models[name].titleField()
 		column = title.column
 	}
 	for _, field := range models[name].fields {
 		if field.column == column && column != "" && field.relation == "" {
-			return fmt.Sprintf("func(p *models.%s) *%s { return &p.%s }", name, field.goType, field.name), true
+			return field, true
 		}
 	}
 
-	return "", false
+	return modelField{}, false
 }
 
 func declaresFunction(dir, name string) bool {

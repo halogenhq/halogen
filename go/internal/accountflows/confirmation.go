@@ -15,10 +15,12 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/turn"
@@ -218,13 +220,13 @@ func (a *Accounts) enabled(user auth.Authenticatable) []string {
 func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 	returns, _ := r.Session().Value[string](confirmationReturnKey)
 	user := a.users.Current(r)
-	props := pages.AuthConfirmPassword{
+	props := schema.PasswordConfirmation{
 		HasPassword: user.AuthPassword() != "",
 		URL:         urls.To(r, a.services.url("/confirm-password")), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
 		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
 	}
 	if a.services.Factors == nil {
-		return pages.RenderInBrowser(r, props)
+		return answerConfirmation(r, props)
 	}
 	asked, err := a.services.Factors.Ask(r, a.services.Path, user, a.services.Trans)
 	if err != nil {
@@ -238,7 +240,20 @@ func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
 
-	return pages.RenderInBrowser(r, props)
+	return answerConfirmation(r, props)
+}
+
+// The dialog over an action asks for the page's props alone.
+func answerConfirmation(r *web.Request, props schema.PasswordConfirmation) *web.Response {
+	if isFetch(r) {
+		return web.JSON(props).WithHeader("Cache-Control", "no-store")
+	}
+
+	return pages.RenderInBrowser(r, pages.AuthConfirmPassword{PasswordConfirmation: props})
+}
+
+func (a *Accounts) confirmationStatus(r *web.Request) *web.Response {
+	return web.JSON(schema.PasswordConfirmationStatus{Confirmed: isPasswordConfirmed(r)}).WithHeader("Cache-Control", "no-store")
 }
 
 func (a *Accounts) resend(r *web.Request) *web.Response {
@@ -262,6 +277,9 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 	if !sent {
 		return web.Abort(404)
 	}
+	if isFetch(r) {
+		return web.NoContent().WithStatus(http.StatusAccepted)
+	}
 	a.notify(r, a.services.Trans(r, "auth.multi_factor.challenge.code_sent", nil), schema.StatusSuccess, false)
 
 	return web.Back()
@@ -275,10 +293,10 @@ var confirmationsByUser = rate.Per(20, 10*time.Minute)
 
 func (a *Accounts) confirm(r *web.Request) *web.Response {
 	var answer struct {
-		Password string `json:"password"`
-		Provider string `json:"provider"`
-		Code     string `json:"code"`
-		Recovery string `json:"recovery_code"`
+		Password string                        `json:"password"`
+		Provider string                        `json:"provider"`
+		Code     string                        `json:"code"`
+		Recovery validation.Sometimes[*string] `json:"recovery_code"`
 	}
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
@@ -287,9 +305,11 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	user := a.users.Current(r)
 	enabled := a.enabled(user)
 	field, key := "password", "auth.password_confirmation.invalid"
-	recovery := strings.TrimSpace(answer.Recovery)
+	sent, isRecovery := answer.Recovery.Get()
+	recovery := optional.Value(sent)
 	switch {
-	case len(enabled) > 0 && recovery != "":
+	// The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
+	case len(enabled) > 0 && isRecovery:
 		field, key = "recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"
 	case len(enabled) > 0:
 		field, key = "code", "auth.multi_factor.challenge.invalid"
@@ -312,10 +332,10 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 			return err
 		}
 		var err error
-		switch field {
-		case "password":
+		switch {
+		case field == "password":
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-		case "recovery_code":
+		case recovery != "":
 			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
 		default:
 			valid, err = a.services.Factors.Verify(r, panel, user, answer.Provider, answer.Code)
@@ -340,6 +360,10 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	r.Session().Forget(preparedKey)
 	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 
+	// The page to return to stays for a visit that waits on the confirm page, in another tab.
+	if isFetch(r) {
+		return web.NoContent().WithStatus(http.StatusCreated)
+	}
 	returns, _ := r.Session().Pull[string](confirmationReturnKey)
 
 	return web.Redirect(cmp.Or(returns, urls.To(r, panel)))

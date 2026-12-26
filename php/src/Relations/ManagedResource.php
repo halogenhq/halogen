@@ -189,6 +189,12 @@ final class ManagedResource extends Resource
         return $this->related->navigationLabel();
     }
 
+    /** A nested resource keeps its word on its parent's pages. A manager of the host's creates where its header offers it. */
+    public function hasCreatePage(): bool
+    {
+        return ! $this->isNested() || $this->related->hasCreatePage();
+    }
+
     /** Its records open in modals over the owner's page. */
     public function isSimple(): bool
     {

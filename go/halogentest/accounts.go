@@ -116,7 +116,8 @@ func AssertNotImpersonating(t testing.TB, page *webtest.Response) {
 	}
 }
 
-// ConfirmPassword submits a password to the panel's identity check.
+// ConfirmPassword submits a password to the panel's identity check, as the
+// dialog over an action does: 201 for the right one.
 func ConfirmPassword(browser *webtest.Client, panel, password string) *webtest.Response {
 	return browser.WithoutRedirects().PostJSON(panel+"/confirm-password", map[string]string{"password": password})
 }

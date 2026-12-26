@@ -5,7 +5,7 @@ import { router, usePage } from '@inertiajs/react';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
@@ -108,6 +108,14 @@ describe("a page's own props", () => {
 });
 
 describe('the page heading', () => {
+    // The page that a slow visit leaves is hidden by a class, whose rule the tests have no stylesheet for.
+    beforeAll(() => {
+        const style = document.createElement('style');
+        style.textContent = '.invisible { visibility: hidden }';
+        document.head.append(style);
+        return () => style.remove();
+    });
+
     it.each([
         ['/admin/comments', 'Comments'],
         ['/admin', 'Dashboard'],

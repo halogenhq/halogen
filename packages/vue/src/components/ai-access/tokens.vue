@@ -25,6 +25,7 @@ const { state, url } = defineProps<{ state: AiAccessState; url: string }>();
 const t = useTranslator();
 const day = useDay();
 const creating = ref(false);
+const pending = ref(false);
 const revoking = ref(false);
 // Kept as its dialog closes, whose words name it.
 const revoked = shallowRef<AccessTokenItem>();
@@ -77,9 +78,14 @@ function revoke() {
                 @action="ask(token)"
             />
         </ul>
-        <ResponsiveDialog v-if="state.newToken" v-model:open="creating" :container="body">
+        <ResponsiveDialog
+            v-if="state.newToken"
+            :open="creating"
+            :container="body"
+            @update:open="(next: boolean) => pending || (creating = next)"
+        >
             <ResponsiveDialogContent>
-                <NewToken :url="url" :options="state.newToken" @done="creating = false" />
+                <NewToken v-model:pending="pending" :url="url" :options="state.newToken" @done="creating = false" />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
         <ConfirmDialog

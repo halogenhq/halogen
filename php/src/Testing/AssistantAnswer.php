@@ -69,7 +69,7 @@ final readonly class AssistantAnswer
     public function assertStatus(MessageStatus $status): self
     {
         $this->response->assertOk();
-        Assert::assertSame($status->value, data_get(array_last($this->chunks), 'messageMetadata.status'), "The answer didn't end as {$status->value}.");
+        Assert::assertSame($status->value, data_get(array_last($this->chunks), 'messageMetadata.status'), "The answer didn't end as {$status->value}.".FailureCause::of($this->response));
 
         return $this;
     }
@@ -93,7 +93,7 @@ final readonly class AssistantAnswer
     /** Asserts that the answer called the tool, and that the call ran. */
     public function assertToolCalled(string $tool): self
     {
-        Assert::assertNotSame([], $this->called('tool-output-available', $tool), "No call of [{$tool}] ran.");
+        Assert::assertNotSame([], $this->called('tool-output-available', $tool), "No call of [{$tool}] ran.".FailureCause::of($this->response));
 
         return $this;
     }

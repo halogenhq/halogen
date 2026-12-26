@@ -63,6 +63,23 @@ export function sectionHeadings(components: Component[], store: FormStore, opera
     });
 }
 
+// Whether a section titles any of the form, shown or not, so that the answer holds as the user fills it in.
+export function hasSections(components: Component[], operation: Operation): boolean {
+    return shownComponents(components, operation).some(
+        (component) =>
+            isBuiltin(component) &&
+            isLayout(component) &&
+            !isRelated(component) &&
+            (component.component === 'Section' || hasSections(component.children, operation)),
+    );
+}
+
+// What the links of a page of settings lead to. Two sections stand under each other without a need for them.
+export function linkedHeadings(headings: (string | false | null | undefined)[]): string[] {
+    const shown = headings.filter((heading): heading is string => !!heading);
+    return shown.length > 2 ? shown : [];
+}
+
 // The relationship field that the tab's `badgeCount` names holds them, as the user picks them.
 export function tabCount(tab: Tab, values: FormValues): number | undefined {
     if (!tab.badgeCount) return undefined;

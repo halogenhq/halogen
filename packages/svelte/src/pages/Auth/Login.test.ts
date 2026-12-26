@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { router } from '@inertiajs/svelte';
+import { fireEvent, screen } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login.svelte';
 import { english } from '@/test/catalog';
 import { page } from '@/test/page.svelte';
 import { render } from '@/test/render';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+});
 
 const props = {
     form: {
@@ -41,5 +45,23 @@ describe('the login page', () => {
         await expect.poll(() => password.value).toBe('secret');
         expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).value).toBe('ada@example.com');
         expect(document.activeElement).toBe(password);
+    });
+
+    it('takes the error of wrong details away as the user types the password again', async () => {
+        Object.assign(page.props, {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
+        });
+        const wrong = 'Your login details are wrong. Check them and try again.';
+        vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+            options?.onError?.({ email: wrong }, {});
+        });
+        render(Login, props);
+        await fireEvent.input(screen.getByLabelText(/^Email address/), { target: { value: 'ada@example.com' } });
+        await fireEvent.input(screen.getByLabelText(/^Password/), { target: { value: 'wrong' } });
+        await fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+        expect(await screen.findByText(wrong)).toBeTruthy();
+
+        await fireEvent.input(screen.getByLabelText(/^Password/), { target: { value: 'right' } });
+        expect(screen.queryByText(wrong)).toBeNull();
     });
 });

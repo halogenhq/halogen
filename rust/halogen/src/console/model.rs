@@ -246,7 +246,8 @@ pub(super) struct Declared {
     pub is_model: bool,
     /// The paths that the `#[halogen::resource(..)]` or `#[halogen::page(..)]` of a resource or a page
     /// names, by argument, such as `model` → `Post` and `policy` → `AdminPolicy::view_panel`, and for
-    /// a custom page, `impl` → `CustomPage` and `user` → the `type User` of its `impl PanelPage`.
+    /// a custom page, `impl` → `CustomPage` and `user` → the `type User` of its `impl PanelPage`. A page's
+    /// `slug` is the text of its `const SLUG`.
     pub arguments: BTreeMap<String, String>,
 }
 
@@ -335,6 +336,35 @@ impl Crate {
             .collect()
     }
 
+    /// The crate's models whose resources a file under `directory` declares, such as `src/admin/`, in the
+    /// order of the resources' names.
+    pub(super) fn resource_models(&self, directory: &str) -> Vec<&str> {
+        let mut models = Vec::new();
+        for resource in self
+            .structs
+            .values()
+            .filter(|declared| declared.file.starts_with(directory))
+        {
+            if let Some(model) = resource.argument("model")
+                && self.find(model).is_some_and(|declared| declared.is_model)
+                && !models.contains(&model)
+            {
+                models.push(model);
+            }
+        }
+        models
+    }
+
+    /// The page of a file under `directory` that is its panel's home, whose slug is empty.
+    pub(super) fn home(&self, directory: &str) -> Option<(&str, &Declared)> {
+        self.structs
+            .iter()
+            .find(|(_, declared)| {
+                declared.file.starts_with(directory) && declared.arguments.get("slug").is_some_and(String::is_empty)
+            })
+            .map(|(name, declared)| (name.as_str(), declared))
+    }
+
     /// The enum `name` of the crate, whose variants hold nothing.
     pub(super) fn find_enum(&self, name: &str) -> Option<&Enum> {
         self.enums.get(name)
@@ -342,9 +372,15 @@ impl Crate {
 
     /// The resource of the model `name`, whose `#[halogen::resource(model = ..)]` names it.
     pub(super) fn resource_of(&self, model: &str) -> Option<&Declared> {
+        self.resource_under("", model).map(|(_, declared)| declared)
+    }
+
+    /// The resource of `model` that a file under `directory` declares, with its name.
+    pub(super) fn resource_under(&self, directory: &str, model: &str) -> Option<(&str, &Declared)> {
         self.structs
-            .values()
-            .find(|declared| declared.argument("model") == Some(model))
+            .iter()
+            .find(|(_, declared)| declared.file.starts_with(directory) && declared.argument("model") == Some(model))
+            .map(|(name, declared)| (name.as_str(), declared))
     }
 }
 
@@ -588,8 +624,8 @@ fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap
 }
 
 /// What a page's trait `impl` declares of it: `impl CustomPage for ReportsPage` makes it a custom
-/// page, and `impl PanelPage for ReportsPage` gives its `type User`, which the crate's reading joins
-/// by the page's name.
+/// page, and `impl PanelPage for ReportsPage` gives its `type User` and its `const SLUG`, which the
+/// crate's reading joins by the page's name.
 fn page_impl(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, String>)> {
     let (implemented, _) = item.trait_.as_ref()?;
     let Type::Path(ty) = &*item.self_ty else {
@@ -603,6 +639,15 @@ fn page_impl(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, Str
         }
         "PanelPage" => {
             for inner in &item.items {
+                if let syn::ImplItem::Const(constant) = inner
+                    && constant.ident == "SLUG"
+                    && let Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(slug),
+                        ..
+                    }) = &constant.expr
+                {
+                    arguments.insert("slug".to_owned(), slug.value());
+                }
                 if let syn::ImplItem::Type(assigned) = inner
                     && assigned.ident == "User"
                     && let Type::Path(user) = &assigned.ty
@@ -1081,6 +1126,7 @@ mod tests {
             Some("crate::admin::resources")
         );
         assert!(krate.resource_of("User").is_none());
+        assert!(krate.resource_under("src/desk/", "Order").is_none());
 
         let user = find(&project.0, &krate, "User", None).unwrap();
         assert_eq!(

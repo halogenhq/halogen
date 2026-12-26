@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import type {
-    Action,
-    Column,
-    RecordActionState,
-    Resource,
-    ResourceRecord,
-    TableQuery,
-    TableWidgetData,
+import {
+    trackVisits,
+    type Action,
+    type Column,
+    type RecordActionState,
+    type Resource,
+    type ResourceRecord,
+    type TableQuery,
+    type TableWidgetData,
 } from '@halogenhq/core';
 import translations from '@halogenhq/core/lang/en.json';
 import { router } from '@inertiajs/svelte';
@@ -143,6 +144,26 @@ afterEach(() => {
     if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
     vi.useRealTimers();
+});
+
+describe("a long page's rows", () => {
+    const long = recordProps(Array.from({ length: 21 }, (_, index) => ({ ...posts[0], id: index + 1 })));
+
+    it('come after its first ones, but all at once as the user comes back, whose scroll needs their height', async () => {
+        vi.useFakeTimers();
+        const { unmount } = await render(() => on(reload(pageWith(), long)));
+        expect(rowBoxes()).toHaveLength(20);
+        vi.runOnlyPendingTimers();
+        await tick();
+        expect(rowBoxes()).toHaveLength(21);
+        unmount();
+
+        const stop = trackVisits();
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+        await render(() => on(reload(pageWith(), long)));
+        expect(rowBoxes()).toHaveLength(21);
+        stop();
+    });
 });
 
 describe("a list's changes", () => {

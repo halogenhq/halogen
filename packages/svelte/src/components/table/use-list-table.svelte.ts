@@ -1,4 +1,5 @@
 import {
+    isReturning,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     type RecordGroup,
@@ -175,8 +176,8 @@ export function useListTable(list: Pick<ListProps, 'records' | 'query' | 'groups
 
     const rows = $derived(table.getRowModel().rows);
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first
-    // paint.
-    let settled = $state(untrack(() => rows.length <= EAGER_ROWS));
+    // paint. One that the user came back to shows them all, since its scroll needs every row's height.
+    let settled = $state(untrack(() => rows.length <= EAGER_ROWS || isReturning()));
     onMount(() => {
         const timer = setTimeout(() => (settled = true));
         return () => clearTimeout(timer);

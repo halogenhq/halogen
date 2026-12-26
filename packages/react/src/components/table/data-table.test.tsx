@@ -8,6 +8,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
+import Index from '@/pages/Resources/Index';
 import { english } from '@/test/catalog';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
@@ -98,7 +99,11 @@ function renderTable(
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
-        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: null } },
+        url: '/admin/posts',
+        props: {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC', navigation: [] },
+            auth: { user: null },
+        },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'get').mockImplementation(() => {});
 });
@@ -1451,6 +1456,68 @@ describe('the summaries of a group', () => {
 });
 
 describe('the empty state', () => {
+    it('is one New button without a search or Display for a resource with no record yet, however it is created', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const table = { searchable: true, columns: [{ ...column('title', 'Title'), sortable: true }] };
+        const filters = [{ component: 'SelectFilter', name: 'status', label: 'Status', options: {} }];
+        const searched = { ...table, filters } as unknown as Partial<Resource['table']>;
+        renderTable(undefined, searched, { records: none, canCreate: true });
+        expect(await screen.findByText('No posts yet')).toBeTruthy();
+        expect(screen.getByText('Posts you add are listed here.')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'New post' }).getAttribute('href')).toBe('/admin/posts/create');
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Display' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
+        cleanup();
+        const editInModal = { url: () => '?edit=1', only: ['recordModal'] };
+        renderTable(undefined, searched, { records: none, canCreate: true, editInModal });
+        const create = await screen.findByRole('link', { name: 'New post' });
+        expect(create.getAttribute('href')).toContain('create=1');
+        cleanup();
+        renderTable(undefined, searched, { records: none });
+        expect(await screen.findByText('No posts yet')).toBeTruthy();
+        expect(screen.queryByText('Posts you add are listed here.')).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('moves its one New button between the empty state and the header, and keeps a paused refresh, as records come and go', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const table = { searchable: true, pollingInterval: 60_000, pollingToggle: true };
+        const list = (shown: Records, asked: TableQuery) => {
+            const page = { resource: resource(undefined, table), records: shown, query: asked, canCreate: true };
+            const states = { headerActions: [], actionStates: {} };
+            const [, layout] = Index.layout({ ...page, ...states } as unknown as Parameters<typeof Index.layout>[0]);
+            return (
+                <>
+                    <header>{layout.actions}</header>
+                    <DataTable {...page} can={{}} recordActions={{}} bulkActions={{}} />
+                </>
+            );
+        };
+        const inHeader = () =>
+            screen.getAllByRole('link', { name: 'New post' }).map((link) => !!link.closest('header'));
+        const { rerender } = render(list(none, query));
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: 'Pause live updates' }));
+
+        rerender(list(records, query));
+        expect(await screen.findByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(inHeader()).toEqual([true]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+
+        rerender(list(none, { ...query, search: 'nothing' }));
+        expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(inHeader()).toEqual([true]);
+
+        rerender(list(none, query));
+        await screen.findByText('No posts yet');
+        expect(inHeader()).toEqual([false]);
+        expect(screen.getByRole('button', { name: 'Resume live updates' })).toBeTruthy();
+    });
+
     it('names the tab that holds no records, unless it is the one that the list opens on', async () => {
         const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
         const tabs = {

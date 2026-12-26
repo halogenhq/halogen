@@ -22,6 +22,8 @@ return new class extends Migration
         Schema::create('articles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('author_id')->constrained('users');
+            $table->foreignId('editor_id')->nullable()->constrained('users');
+            $table->foreignUuid('form_id')->nullable();
             $table->string('title');
             $table->string('slug')->unique();
             $table->string('subtitle')->nullable();
@@ -49,6 +51,10 @@ return new class extends Migration
         Schema::create('forms', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('question');
+        });
+        Schema::create('chapters', function (Blueprint $table) {
+            $table->id();
+            $table->integer('title');
         });
     }
 };

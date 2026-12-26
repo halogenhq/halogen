@@ -4,17 +4,18 @@ import (
 	"context"{{if .Date}}
 	"time"{{end}}{{if .Model}}
 
-	"go.laravel.com/model"{{end}}
+{{if .Checked}}	"go.laravel.com/auth"
+{{end}}	"go.laravel.com/model"{{end}}
 {{if and .Model .Chart}}
 	"halogenhq.dev/halogen/schema"{{end}}
 	"halogenhq.dev/halogen/widgets"
 
-	"{{.Module}}/models"
+	"{{.Module}}/models"{{if .Checked}}{{range .Policies}}
+	{{.}}{{end}}{{end}}
 )
 {{if .Model}}{{if .Chart}}
 // {{.Widget}} is the {{.Plural}} that the user may list, created each day of
-// the last 30. Place it with `widgets.New(widgets.{{.Widget}}{})` on a
-// dashboard or a resource's page.
+// the last 30.
 type {{.Widget}} struct{}
 
 // Heading returns the chart's heading.
@@ -35,25 +36,36 @@ func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, 
 	return widgets.NewLineChart().Trend("{{.Headline}}", days), nil
 }
 {{else}}
-// {{.Widget}} is the number of {{.Plural}} that the user may list, beside
-// which more figures go, such as a StatAggregate's Sum over a column. Place
-// it with `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a
-// resource's page.
+// {{.Widget}} counts the {{.Plural}} that the user may list.
 type {{.Widget}} struct{}
 
 // Content returns the widget's stats.
 func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-	count, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+{{if .Checked}}	var stats []*widgets.Stat
+{{range .Counts}}{{if .Ability}}	if auth.Authorize(ctx, {{.Ability}}()) == nil {
+		{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		stats = append(stats, {{.Var}})
+	}
+{{else}}	{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	return widgets.NewStatsOverview(count), nil
-}
+	stats = append(stats, {{.Var}})
+{{end}}{{end}}
+	return widgets.NewStatsOverview(stats...), nil
+{{else}}{{range .Counts}}	{{.Var}}, err := widgets.NewStatAggregate(c.Scope(model.Query[models.{{.Model}}]())).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+{{end}}
+	return widgets.NewStatsOverview({{range $i, $count := .Counts}}{{if $i}}, {{end}}{{$count.Var}}{{end}}), nil
+{{end}}}
 {{end}}{{else}}{{if .Chart}}
-// {{.Widget}} is a chart of datasets with a value per label, such as a
-// widgets.NewTrend of a model's records per day. Place it with
-// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+// {{.Widget}} is a chart, such as of a widgets.NewTrend of a model's records
+// per day.
 type {{.Widget}} struct{}
 
 // Heading returns the chart's heading.
@@ -63,16 +75,15 @@ func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct
 
 // Content returns the chart.
 func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
-	return widgets.NewLineChart().Labels("Mon", "Tue", "Wed").Dataset(widgets.NewDataset("{{.Label}}", 1, 3, 2)), nil
+	return widgets.NewLineChart().EmptyState(widgets.NewEmptyState("No data yet")), nil
 }
 {{else}}
 // {{.Widget}} is figures side by side, which widgets.NewStatAggregate's Count
-// and Sum compute from a model's records. Place it with
-// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+// and Sum compute from a model's records.
 type {{.Widget}} struct{}
 
 // Content returns the widget's stats.
 func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
-	return widgets.NewStatsOverview(widgets.NewStat("{{.Label}}", 0)), nil
+	return widgets.NewStatsOverview().EmptyState(widgets.NewEmptyState("No data yet")), nil
 }
 {{end}}{{end}}

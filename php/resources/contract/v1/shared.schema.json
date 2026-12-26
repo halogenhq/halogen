@@ -569,6 +569,10 @@
                     "$ref": "#/$defs/NotificationsPosition",
                     "description": "Where the toasts show, the bottom end of the page unless set."
                 },
+                "passwordConfirmationUrl": {
+                    "description": "Where a member confirms it's them, which the dialog over an action that requires it asks. The\npanel's own URL, since `path` may be the current tenant's. Left out on a page of a host that doesn't\nanswer it, whose runs lead to the confirm page.",
+                    "type": "string"
+                },
                 "path": {
                     "description": "The URL path that the page's panel routes answer under, which the renderer builds the URLs of\nthe resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel\nwith tenants, the current tenant's, such as `/admin/forge`.",
                     "type": "string"

@@ -215,6 +215,24 @@ final readonly class PanelNavigation
         return NavigationEntry::sorted($entries);
     }
 
+    /**
+     * Whether the sidebar that the panel builds itself has a place for the resource, for a user whom its policy lets in. A
+     * sidebar of the host's has the places that the host chose.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function hasPlace(Resource $resource): bool
+    {
+        $navigation = $this->panel->navigation;
+        $cluster = $resource->cluster();
+        if ($navigation->build !== null || isset($this->panel->shell['withoutNavigation']) || ! $resource->isPlaced() || $cluster !== null && ! $resource->hasNavigation()) {
+            return false;
+        }
+        $own = array_find($navigation->items, fn (NavigationItem $item): bool => $item->target === ($cluster ?? $resource::class));
+
+        return $own === null ? $resource->hasNavigation() : $this->access->allowsItem($own);
+    }
+
     public function userMenu(Authenticatable $user): UserMenu
     {
         $menu = $this->panel->navigation;

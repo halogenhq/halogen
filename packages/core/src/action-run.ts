@@ -6,6 +6,8 @@ import { resourceCacheTag } from './cache-tags';
 import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
 import { keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
+import { resetFailedParts } from './part-load-error';
+import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { afterVisits, failed, isVisiting } from './writes';
 
 export { type ActionModalOptions, type LoadedModal, createActionModal } from './action-modal';
@@ -65,6 +67,9 @@ type OpenedAction = { action: Action; url: string; options: RunOptions };
 type ActionRunSnapshot = {
     // The action whose modal the user opened, which stays as the modal closes.
     opened: OpenedAction | null;
+    // Which opening it is. A renderer draws each modal anew, so that nothing of the last one stays, such as the failure
+    // of its code to load.
+    opening: number;
     open: boolean;
     // The endpoint of the action that is running without a modal, whose trigger spins.
     running: string | null;
@@ -96,7 +101,7 @@ type ActionRun = {
 export function createActionRun(initial: ActionRunOptions): ActionRun {
     const listeners = new Set<() => void>();
     let options = initial;
-    let snapshot: ActionRunSnapshot = { opened: null, open: false, running: null };
+    let snapshot: ActionRunSnapshot = { opened: null, opening: 0, open: false, running: null };
     let origin = NOWHERE;
 
     const show = (changes: Partial<ActionRunSnapshot>) => {
@@ -104,8 +109,9 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
         listeners.forEach((listener) => listener());
     };
     const openModal = (opened: OpenedAction) => {
+        resetFailedParts();
         options.onOpen?.(opened.action);
-        show({ opened, open: true });
+        show({ opened, opening: snapshot.opening + 1, open: true });
     };
 
     return {
@@ -123,7 +129,7 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
                 origin = originOf(trigger);
                 return openModal({ action, url, options: all });
             }
-            postRun(url, options, all, (running) => show({ running: running ? url : null }));
+            postRun(action, url, options, all, { onProcessing: (running) => show({ running: running ? url : null }) });
         },
         openLink: ({ action: name, record: key, version }) => {
             const linked = actionsOf(options.deepLinks ?? []).find((action) => action.name === name);
@@ -139,17 +145,29 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
     };
 }
 
-// Posts a run of the action at `url`, after the write or the visit in flight, which it would interrupt.
+type RunCallbacks = {
+    // An optimistic run only waits for the user to confirm it's them.
+    onProcessing?: (processing: boolean) => void;
+    // As the run goes out, which is when the modal of an optimistic one closes.
+    onSend?: () => void;
+    // The modal's that runs it (`LoadedModal`).
+    signal?: AbortSignal;
+};
+
+// Posts a run of the `action` at `url`, after the write or the visit in flight, which it would interrupt.
 //
 // The page shows the outcome of an optimistic run at once (`options.optimistic`), so that nothing waits for it: no
 // spinner, and a modal that closed as the run started. One that the server refuses, such as a run that the policy
 // denies since the page loaded, leaves the page where it is rather than showing the error page: Inertia puts the row
 // back as it restores an optimistic visit, and the refusal shows as a toast.
+//
+// An action that requires it asks the user to confirm it's them first (`confirmFirst`).
 export function postRun(
+    action: ConfirmedAction,
     url: string,
     { slug, t, notify }: Runs,
     options: RunOptions,
-    onProcessing: (processing: boolean) => void = () => {},
+    { onProcessing = () => {}, onSend, signal }: RunCallbacks = {},
 ) {
     const { selection, version, input = {}, only, optimistic, onSuccess } = options;
     const post = () =>
@@ -162,9 +180,19 @@ export function postRun(
             invalidateCacheTags: resourceCacheTag(slug),
             onSuccess: (page) => !failed(page) && onSuccess?.(),
         });
-    if (!optimistic) onProcessing(true);
-    if (optimistic || isVisiting()) void afterVisits().then(post);
-    else post();
+    let waited = false;
+    const onWaiting = (waiting: boolean) => {
+        waited = waiting;
+        onProcessing(waiting);
+    };
+    const send = () => {
+        onSend?.();
+        if (!optimistic) onProcessing(true);
+        else if (waited) onProcessing(false);
+        if (optimistic || isVisiting()) void afterVisits().then(post);
+        else post();
+    };
+    confirmFirst(action, send, { onWaiting, signal });
 }
 
 // The endpoint that a run posts to: `url`, with the record's `version` as the page showed it for an action that

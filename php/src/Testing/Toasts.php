@@ -11,11 +11,11 @@ use PHPUnit\Framework\Assert;
 final class Toasts
 {
     /** @param array<mixed> $flash */
-    public static function assertHas(array $flash, Status $status, ?string $title): void
+    public static function assertHas(array $flash, Status $status, ?string $title, string $cause = ''): void
     {
         $toasts = self::of($flash);
         $found = array_any($toasts, fn (array $toast): bool => $toast[0] === $status->value && ($title === null || $toast[1] === $title));
-        Assert::assertTrue($found, "No toast [{$status->value}".($title === null ? '' : ": {$title}").'] among '.json_encode($toasts, JSON_UNESCAPED_UNICODE).'.');
+        Assert::assertTrue($found, "No toast [{$status->value}".($title === null ? '' : ": {$title}").'] among '.json_encode($toasts, JSON_UNESCAPED_UNICODE).'.'.$cause);
     }
 
     /** @param array<mixed> $flash */

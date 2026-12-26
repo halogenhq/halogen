@@ -1,174 +1,42 @@
-import { translator, type AuthConfirmPasswordProps, type MessageKey, type SharedProps } from '@halogenhq/core';
-import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
-import { Form, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
-import { OtherMethods } from '@/components/multi-factor/other-methods';
-import { AUTH_LINKS, AuthLink, AuthLinkButton } from '@/components/auth-link';
-import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/patterns/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { translator, type AuthConfirmPasswordProps, type SharedProps } from '@halogenhq/core';
+import { confirmationDescription } from '@halogenhq/core/password-confirmation';
+import { usePage } from '@inertiajs/react';
+import { AuthLink } from '@/components/auth-link';
+import { resendCode, useChallengeVisit } from '@/components/multi-factor/challenge';
+import { useRecoveryCode } from '@/components/multi-factor/code-fields';
+import { PasswordConfirmationForm } from '@/components/password-confirmation-form';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
 
 type Props = AuthConfirmPasswordProps;
 
-// Of each built-in second factor. A passkey needs none, and a host's provider gets the general wording.
-const DESCRIPTIONS: Record<string, MessageKey | undefined> = {
-    app: 'auth.multi_factor.challenge.app',
-    email: 'auth.multi_factor.challenge.email',
-    passkey: undefined,
-};
-
-// A logged-in user confirms it's them before an action that requires it. The server then returns to the page that the
-// action ran from, as "Cancel" does. A user with neither a password nor a second factor logs in again instead.
-export default function ConfirmPassword({
-    url,
-    providers,
-    provider: current,
-    hasPassword,
-    hasRecovery,
-    resendUrl,
-    passkeyOptions,
-    cancelUrl,
-}: Props) {
+// A logged-in user confirms it's them before a visit that requires it. The server then returns to the page that the
+// visit came from, as "Cancel" does.
+export default function ConfirmPassword(confirmation: Props) {
+    const { url, resendUrl, cancelUrl } = confirmation;
     const { panel } = usePage().props;
     const t = useTranslator();
     const [recovery, setRecovery] = useRecoveryCode();
-    const provider = providers.find((candidate) => candidate.id === current) ?? providers[0];
-    const others = providers.filter((candidate) => candidate.id !== provider?.id);
+    const form = useChallengeVisit(url);
 
     return (
         <>
-            {!provider && !hasPassword ? (
-                <Button
-                    className="w-full"
-                    onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}
-                >
-                    {t('auth.password_confirmation.log_in_again')}
-                </Button>
-            ) : !recovery && provider?.input.type === 'passkey' ? (
-                <PasskeyConfirmation url={url} provider={provider.id} options={passkeyOptions} />
-            ) : (
-                <Form action={url} method="post" noValidate resetOnError onSuccess={() => router.flushAll()}>
-                    {({ errors, processing }) => (
-                        <FieldGroup>
-                            {recovery ? (
-                                <RecoveryCodeField error={errors.recovery_code} disabled={processing} />
-                            ) : provider?.input.type === 'code' ? (
-                                <>
-                                    <input type="hidden" name="provider" value={provider.id} />
-                                    <CodeField
-                                        length={provider.input.length}
-                                        error={errors.code}
-                                        disabled={processing}
-                                    />
-                                </>
-                            ) : (
-                                <Field data-invalid={!!errors.password}>
-                                    <FieldLabel htmlFor="confirm-password">
-                                        {t('auth.password_confirmation.fields.password')}
-                                    </FieldLabel>
-                                    <Input
-                                        id="confirm-password"
-                                        name="password"
-                                        type="password"
-                                        autoComplete="current-password"
-                                        autoFocus
-                                        required
-                                        disabled={processing}
-                                        aria-invalid={!!errors.password}
-                                    />
-                                    <FieldError>{errors.password}</FieldError>
-                                </Field>
-                            )}
-                            <SubmitButton pending={processing} className="w-full">
-                                {t('auth.password_confirmation.action')}
-                            </SubmitButton>
-                        </FieldGroup>
-                    )}
-                </Form>
-            )}
-            {((!recovery && resendUrl) || hasRecovery) && (
-                <div className={AUTH_LINKS}>
-                    {!recovery && resendUrl && (
-                        <AuthLinkButton
-                            onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
-                        >
-                            {t('auth.multi_factor.challenge.resend')}
-                        </AuthLinkButton>
-                    )}
-                    {hasRecovery && (
-                        <AuthLinkButton onClick={() => setRecovery(!recovery)}>
-                            {t(
-                                recovery
-                                    ? 'auth.multi_factor.challenge.use_code'
-                                    : 'auth.multi_factor.challenge.use_recovery_code',
-                            )}
-                        </AuthLinkButton>
-                    )}
-                </div>
-            )}
-            <OtherMethods url={url} providers={others} onChoose={() => setRecovery(false)} />
+            <PasswordConfirmationForm
+                confirmation={confirmation}
+                panelPath={panel.path}
+                form={form}
+                recovery={recovery}
+                onRecovery={setRecovery}
+                onResend={(provider) => resendCode(resendUrl, provider)}
+            />
             <AuthLink href={cancelUrl}>{t('actions.cancel')}</AuthLink>
         </>
     );
 }
 
-function PasskeyConfirmation({ url, provider, options }: { url: string; provider: string; options: unknown }) {
-    const t = useTranslator();
-    const [pending, setPending] = useState(false);
-    const [error, setError] = useState<string>();
-    const supported = isPasskeySupported() && !!options;
-
-    const confirm = async () => {
-        setError(undefined);
-        setPending(true);
-        const code = await getPasskey(options as Parameters<typeof getPasskey>[0]);
-        if (!code) {
-            setError(t('auth.multi_factor.passkey.failed'));
-            setPending(false);
-            return;
-        }
-        router.post(
-            url,
-            { provider, code },
-            {
-                onSuccess: () => router.flushAll(),
-                onError: (errors) => setError(errors.code),
-                onFinish: () => setPending(false),
-            },
-        );
-    };
-
-    return (
-        <FieldGroup>
-            {supported ? (
-                <SubmitButton pending={pending} className="w-full" onClick={() => void confirm()}>
-                    {t('auth.multi_factor.challenge.use_passkey')}
-                </SubmitButton>
-            ) : (
-                <FieldDescription className="text-center">
-                    {t('auth.multi_factor.passkey.unsupported')}
-                </FieldDescription>
-            )}
-            <FieldError>{error}</FieldError>
-        </FieldGroup>
-    );
-}
-
 ConfirmPassword.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
-    const provider = props.provider;
-    const description =
-        provider == null
-            ? props.hasPassword
-                ? undefined
-                : 'auth.password_confirmation.no_password'
-            : Object.hasOwn(DESCRIPTIONS, provider)
-              ? DESCRIPTIONS[provider]
-              : 'auth.multi_factor.challenge.code';
+    const description = confirmationDescription(props);
     return [AuthLayout, { title: t('auth.password_confirmation.title'), description: description && t(description) }];
 };

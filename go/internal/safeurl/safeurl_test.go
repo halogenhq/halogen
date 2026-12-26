@@ -54,3 +54,18 @@ func TestOnlyRelativeAndWebURLsTakeAPost(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAddressKeepsTheBasePathAndDropsWhatIsntAnAddress(t *testing.T) {
+	for _, address := range []struct{ app, domain, path, want string }{
+		{"http://localhost:8000/", "", "/admin", "http://localhost:8000/admin"},
+		{"https://ann:secret@example.com/shop/?theme=dark#top", "", "/admin", "https://example.com/shop/admin"},
+		{"https://example.com:8443/shop", "desk.example.com", "", "https://desk.example.com:8443/shop"},
+		{"https://example.com", "", "", "https://example.com"},
+		{"https://ann:se%cret@example.com", "", "/admin", "/admin"},
+		{"", "", "/admin", "/admin"},
+	} {
+		if got := Address(address.app, address.domain, address.path); got != address.want {
+			t.Errorf("%s below %q is %s, not %s", address.path, address.app, got, address.want)
+		}
+	}
+}

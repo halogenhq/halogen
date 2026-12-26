@@ -55,7 +55,7 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`]:php[`profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. Links at the top of the page lead to each section.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
 
 If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`]:php[`AiAccess::make`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 
@@ -150,7 +150,9 @@ Before something that can't be undone, you may want to be sure who is at the com
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/CancelOrder.php#users-and-access/profile/password-confirmation-1]{meta='title="app/Admin/Actions/CancelOrder.php"'}
 
-Halogen checks the action's policy first. The user then goes to `/admin/confirm-password`, enters their password and returns to the page they came from. If they ran the action from a row of the list, it opens again. They press the button once more, because Halogen doesn't repeat the request for them. A JSON request gets a `423`.
+When the user presses **Cancel order**, a dialog asks for their password where they are. A right password closes the dialog and runs the action, with what they typed in its form and the records they selected. A wrong one shows its error in the dialog. If they close the dialog, the action doesn't run and its form stays as it was.
+
+The server checks the confirmation again on every run, after the action's policy. If the confirmation ran out before the action arrived, it sends the user to the page at `/admin/confirm-password`, which leads back to the action.:rust[ A store with [its own domain](tenant-domains-and-billing.md#domains) always uses this page.]:go[ A store with [its own domain](tenant-domains-and-billing.md#domains) always uses this page.] Changing a second factor, [connecting an AI client](../ai-and-api/oauth.md) and an action in a [notification](../panels/notifications.md) use this page too. A JSON request gets a `423`.
 
 :::go
 To protect your own code, call `accounts.RequirePasswordConfirmation` and return its error. The user goes to the same page:

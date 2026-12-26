@@ -36,6 +36,8 @@ pub(in crate::console) struct Resource<'a> {
     pub record_title_attribute: Option<&'a str>,
     /// Whether the list creates and edits the records in modals, with no create or edit page.
     pub simple: bool,
+    /// The module that exports the relation managers, such as `crate::admin::relation_managers`.
+    pub manager_module: &'a str,
     /// The relation managers of the model's relations, such as `PostsRelationManager`.
     pub managers: &'a [String],
 }
@@ -51,18 +53,31 @@ impl Resource<'_> {
         let mut body = Body::new(self.model, self.module, self.relations, &[], self.table);
         body.uses.add(self.policy_module, &policy);
 
-        let mut args = format!("model = {model}, policy = {policy}");
+        let mut args = vec![format!("model = {model}"), format!("policy = {policy}")];
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
-            args += &format!(", record_title_attribute = {model}::{title}");
+            args.push(format!("record_title_attribute = {model}::{title}"));
+            if self
+                .model
+                .fields
+                .iter()
+                .any(|f| f.name == title && f.kind == Kind::Text && !f.hidden)
+            {
+                args.push(format!("globally_searchable_attributes = [{model}::{title}]"));
+            }
         }
         if self.simple {
-            args += ", simple";
+            args.push("simple".to_owned());
         }
+        let args = if args.len() > 3 {
+            format!("\n    {}\n", args.join(",\n    "))
+        } else {
+            args.join(", ")
+        };
         let mut managers = String::new();
         if !self.managers.is_empty() {
             body.uses.add("halogen::relation_manager", "RelationManagers");
             for manager in self.managers {
-                body.uses.add("crate::admin::relation_managers", manager);
+                body.uses.add(self.manager_module, manager);
             }
             managers = format!("\n{}", relation_managers_method(project, self.managers));
         }
@@ -587,6 +602,7 @@ mod tests {
             relations: &relations,
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &["PostsRelationManager".to_owned()],
         };
         let expected = r#"use halogen::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput};
@@ -596,7 +612,12 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 use crate::admin::relation_managers::PostsRelationManager;
 use crate::models::{Tag, TagPolicy, User};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
+#[halogen::resource(
+    model = Tag,
+    policy = TagPolicy,
+    record_title_attribute = Tag::name,
+    globally_searchable_attributes = [Tag::name]
+)]
 impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -649,6 +670,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -693,6 +715,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -738,6 +761,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -788,6 +812,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -815,6 +840,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let expected = "use halogen::form::Form;
@@ -849,6 +875,7 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: None,
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         let code = render(&resource);
@@ -947,11 +974,13 @@ impl halogen::ResourceHooks for TagResource {
             relations: &[],
             record_title_attribute: Some("code"),
             simple: false,
+            manager_module: "crate::admin::relation_managers",
             managers: &[],
         };
         assert!(
-            render(&resource)
-                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code)]")
+            render(&resource).contains(
+                "    record_title_attribute = Tag::code,\n    globally_searchable_attributes = [Tag::code]\n)]"
+            )
         );
         assert!(
             policy(

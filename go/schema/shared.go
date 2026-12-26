@@ -311,6 +311,10 @@ type Panel struct {
 	Navigation []NavigationGroup `json:"navigation,omitzero"`
 	// NotificationsPosition is where the toasts show, the bottom end of the page unless set.
 	NotificationsPosition NotificationsPosition `json:"notificationsPosition,omitzero"`
+	// PasswordConfirmationURL is where a member confirms it's them, which the dialog over an action
+	// that requires it asks. The panel's own URL, since Path may be the current tenant's. Left out on
+	// a page of a host that doesn't answer it, whose runs lead to the confirm page.
+	PasswordConfirmationURL *string `json:"passwordConfirmationUrl,omitzero"`
 	// Path is the URL path that the page's panel routes answer under, which the renderer builds the
 	// URLs of the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in
 	// a panel with tenants, the current tenant's, such as `/admin/forge`.

@@ -93,7 +93,7 @@ final class ActionMakeCommand extends GeneratorCommand
         $isBulk = (bool) $this->option('bulk');
         $asks = (bool) $this->option('input');
         $parent = $isBulk ? BulkAction::class : Action::class;
-        [$type, $uses] = $this->importing($this->on, [$parent, Definition::class, ...($isBulk ? [] : [ActionResult::class]), ...($asks ? [Columns::class, Textarea::class] : [])]);
+        [$type, $uses] = $this->importing($name, $this->on, [$parent, Definition::class, ...($isBulk ? [] : [ActionResult::class]), ...($asks ? [Columns::class, Textarea::class] : [])]);
         $input = class_basename($name).'Input';
 
         return strtr(parent::buildClass($name), [

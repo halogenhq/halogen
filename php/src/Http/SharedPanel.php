@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactor\SecondFactors;
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Assistant\AssistantAccess;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
@@ -73,6 +74,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private CurrentTenant $tenant,
         private Membership $membership,
         private EmailVerification $verification,
+        private PasswordConfirmation $confirmation,
         private UserNotifications $notifications,
         private UserRuns $runs,
         private LivePages $live,
@@ -128,6 +130,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
+            passwordConfirmationUrl: $isMember ? $this->confirmation->url() : Absent::Property,
             renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant($isMember ? $user : null),
             withoutErrorNotifications: ! $this->panel->serving->hasErrorNotifications ?: Absent::Property,
@@ -275,7 +278,8 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $creatable = [];
         foreach ($this->resources->all() as $resource) {
-            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create')) {
+            // The list draws the modal that a simple resource creates in.
+            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create') && (! $resource->isSimple() || $this->resourceAccess->allows($resource, 'viewAny'))) {
                 $creatable[] = new CreatableResource($resource->modelLabel(), $this->resources->url($resource, 'create'));
             }
         }

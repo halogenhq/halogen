@@ -26,7 +26,7 @@ export function describeError(t: Translator, status: number): { title: string; d
 }
 
 // What both implementations' frameworks answer a denial that gives no reason with, which the catalog words for the user.
-const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
+export const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
 
 // A `402` says which tenant isn't subscribed, a `403` the policy's message and a `410` what expired, each written for the
 // user; any other status, and a denial without a reason of its own, says the catalog's.

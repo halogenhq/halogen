@@ -1,23 +1,28 @@
 <script lang="ts">
     import type { ActionItem, RecordActionState, Resource } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
+    import { blankListDescription, blankListIcon } from '@halogenhq/core/table';
+    import { usePage } from '@inertiajs/svelte';
     import InboxIcon from '@lucide/svelte/icons/inbox';
     import SearchXIcon from '@lucide/svelte/icons/search-x';
     import { ResourceHeaderActions } from '@/components/actions/header-actions';
-    import CreateLink from '@/components/create-link.svelte';
+    import CreateButton from '@/components/create-button.svelte';
     import HostComponent from '@/components/host-component.svelte';
     import Icon from '@/components/icon.svelte';
     import { Button } from '@/components/patterns/button';
     import EmptyState from '@/components/patterns/empty-state.svelte';
     import { RenderHook } from '@/components/render-hook';
     import { useTranslator } from '@/lib/i18n';
+    import { usePanel } from '@/lib/panel-context.svelte';
 
     let {
         resource,
         tab,
         headerActions,
         narrowed,
-        createUrl,
+        isBlank,
+        canCreate,
+        isSimple,
         states,
         onReset,
     }: {
@@ -26,7 +31,10 @@
         narrowed: boolean;
         // The label of the tab that holds none, unless it is the one that the list opens on.
         tab: string | undefined;
-        createUrl: string | null;
+        // The resource has no record yet, so its New button stands here rather than in the page's header.
+        isBlank: boolean;
+        canCreate: boolean;
+        isSimple: boolean;
         // The empty state offers those that the table names.
         headerActions: ActionItem[];
         states: Record<string, RecordActionState>;
@@ -34,6 +42,8 @@
     } = $props();
 
     const t = useTranslator();
+    const panel = usePanel();
+    const page = usePage();
     const table = $derived(resource.table);
     const label = $derived(resource.pluralModelLabel);
     const actions = $derived(
@@ -43,7 +53,17 @@
             .map((action) => ({ ...action, keyBindings: undefined })),
     );
     const heading = $derived(
-        tab ? t('table.empty_state.heading_in_tab', { label, tab }) : t('table.empty_state.heading', { label }),
+        tab
+            ? t('table.empty_state.heading_in_tab', { label, tab })
+            : t(isBlank ? 'table.empty_state.heading_blank' : 'table.empty_state.heading', { label }),
+    );
+    const creates = $derived(isBlank && canCreate);
+    const iconName = $derived(
+        isBlank ? blankListIcon(resource, panel.current.navigation, page.url) : table.emptyStateIcon,
+    );
+    const description = $derived(
+        table.emptyStateDescription ??
+            (creates && !table.emptyStateHeading ? blankListDescription(t, resource, panel.current.locale) : undefined),
     );
 </script>
 
@@ -67,12 +87,12 @@
     <EmptyState
         title={table.emptyStateHeading ?? heading}
         titleAs="p"
-        description={table.emptyStateDescription ?? undefined}
-        actions={actions.length > 0 ? tableActions : createUrl ? create : undefined}
+        {description}
+        actions={actions.length > 0 ? tableActions : creates ? create : undefined}
     >
         {#snippet icon()}
-            {#if table.emptyStateIcon}
-                <Icon name={table.emptyStateIcon} />
+            {#if iconName}
+                <Icon name={iconName} />
             {:else}
                 <InboxIcon />
             {/if}
@@ -89,15 +109,10 @@
         {resource}
         {actions}
         {states}
-        primary={createUrl ? create : undefined}
+        primary={creates ? create : undefined}
     />
 {/snippet}
 
 {#snippet create()}
-    <Button>
-        {#snippet render({ props, state, children })}
-            <CreateLink href={createUrl!} {...props}>{@render children?.(state)}</CreateLink>
-        {/snippet}
-        {t('resources.actions.new', { label: resource.modelLabel })}
-    </Button>
+    <CreateButton {resource} {isSimple} />
 {/snippet}

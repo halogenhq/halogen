@@ -76,10 +76,16 @@ abstract class ScratchTestCase extends TestCase
         $skeleton = default_skeleton_path();
         self::$scratch = sys_get_temp_dir().'/halogen-scratch-'.bin2hex(random_bytes(6));
         foreach (glob($skeleton.'/*', GLOB_ONLYDIR) ?: [] as $directory) {
-            // A link to the package's own, which a copy would follow.
-            if (! is_link($directory)) {
+            // A link is to the package's own, which a copy would follow. The other processes write to these two as they run.
+            if (! is_link($directory) && ! in_array(basename($directory), ['bootstrap', 'storage'], true)) {
                 $files->copyDirectory($directory, self::$scratch.'/'.basename($directory));
             }
+        }
+        foreach (['bootstrap/cache', 'storage/app/public', 'storage/app/private', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/testing', 'storage/framework/views', 'storage/logs'] as $directory) {
+            $files->ensureDirectoryExists(self::$scratch.'/'.$directory);
+        }
+        foreach ($files->files($skeleton.'/bootstrap', hidden: true) as $file) {
+            $files->copy($file->getPathname(), self::$scratch.'/bootstrap/'.$file->getFilename());
         }
         $files->copy($skeleton.'/composer.json', self::$scratch.'/composer.json');
         (new Composer($files, self::$scratch))->modify(fn (array $composer): array => [...$composer, 'require-dev' => ['larastan/larastan' => '^3.0']]);
@@ -98,6 +104,7 @@ abstract class ScratchTestCase extends TestCase
     {
         config([
             'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
+            'app.url' => 'http://localhost:8000',
             'auth.providers.users.model' => 'App\Models\User',
         ]);
     }

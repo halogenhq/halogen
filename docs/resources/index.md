@@ -89,7 +89,7 @@ Halogen reads the model and its database table to choose the fields, columns and
 :::rust
 Halogen looks for your model in the modules of `src/lib.rs`. If it lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model`, or answer the prompt.
 
-The command writes tests too, so review them with the resource. Files that already exist are only overwritten if you pass `--force` (`-F`).
+The command writes tests too, so review them with the resource. The resource goes in `src/admin`, for the admin panel. You may name another panel with `--panel`, as in `--panel Wholesale`. Files that already exist are only overwritten if you pass `--force` (`-F`).
 :::
 
 :::go
@@ -147,7 +147,7 @@ If the model has no policy, the command writes one that lets everyone in your pa
 :::
 
 :::go
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
+If the model has no policy, the command writes one in the `policies` package that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
 :::
 
 :::php

@@ -33,7 +33,7 @@
     {#snippet children({ errors, processing })}
         <Section id={sectionId(t('auth.profile.password.title'))} aside title={t('auth.profile.password.title')}>
             {#snippet footer()}
-                <SubmitButton variant="outline" pending={processing}>{t('auth.profile.password.action')}</SubmitButton>
+                <SubmitButton pending={processing}>{t('auth.profile.password.action')}</SubmitButton>
             {/snippet}
             <FieldGroup class="grid gap-x-4 @md:grid-cols-2">
                 {#each fields as name (name)}

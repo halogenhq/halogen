@@ -154,11 +154,13 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 expect(await tip('5 min')).toBe('Counted from the content');
                 await cell({ words: 3 }, 'What a year of Rust');
                 expect(await whole('What a year…')).toBe('What a year of Rust');
-                const at = '2026-03-04T20:00:00Z';
+                const at = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
                 const zone = 'America/New_York';
                 await cell({ format: 'since', dateTooltip: 'dateTime', timezone: zone }, at);
                 const style = { dateStyle: 'medium', timeStyle: 'short', timeZone: zone } as const;
-                expect(await whole(/ago$|^in /)).toBe(new Date(at).toLocaleString('en', style).replaceAll(/\s+/g, ' '));
+                expect(await whole('3 days ago')).toBe(
+                    new Date(at).toLocaleString('en', style).replaceAll(/\s+/g, ' '),
+                );
             });
 
             it("shows the record's description, and what the row carries for the cell", async () => {

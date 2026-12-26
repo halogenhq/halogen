@@ -176,6 +176,12 @@ fn partial(definition: &str) -> Value {
     let pages: Value = serde_json::from_str(file("pages.schema.json")).expect("the contract's pages are JSON");
     let shared: Value = serde_json::from_str(file("shared.schema.json")).expect("the contract's shared props are JSON");
     let own = &pages["$defs"][name]["allOf"][1];
+    let own = match own["$ref"].as_str() {
+        Some(reference) => pages
+            .pointer(reference.trim_start_matches('#'))
+            .expect("the contract has the props"),
+        None => own,
+    };
     let mut properties = Map::new();
     for (props, file) in [
         (&shared["$defs"]["SharedProps"], "shared.schema.json"),
@@ -208,6 +214,18 @@ mod tests {
             "formattingLocale": "en", "navigation": [], "sidebar": {}, "density": "comfortable" },
             "title": "Reports", "props": {}, "headerActions": [] });
         assert_contract(Wire::PageProps("Reports/Show".to_owned()), "a host's page", &props);
+    }
+
+    #[test]
+    fn a_partial_reload_has_the_props_that_a_page_shares_with_another_answer() {
+        let page = |props| {
+            check(
+                &Wire::PartialPageProps("Halogen/Auth/ConfirmPassword".to_owned()),
+                &props,
+            )
+        };
+        assert!(page(json!({ "provider": "app" })).is_ok());
+        assert!(page(json!({ "provider": 3 })).is_err());
     }
 
     #[test]

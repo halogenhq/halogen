@@ -3,11 +3,15 @@ import type { ActionModal, Notification } from './contract.gen';
 import { describeError } from './errors';
 import type { FormValues } from './form-values';
 import type { Translator } from './i18n';
+import { sameItems } from './json';
 import { endSession } from './session-ended';
 import { errorMessage, fieldErrors, isUnauthenticated, requestJson } from './writes';
 
 // What the modal shows of its record, once the server has answered.
-export type LoadedModal = { loading: boolean; modal?: ActionModal };
+type LoadedRecord = { loading: boolean; modal?: ActionModal };
+
+// With the `signal` that aborts as the modal closes, for the question whether it's the user that its run may ask first.
+export type LoadedModal = LoadedRecord & { signal: AbortSignal };
 
 export type ActionModalOptions = {
     // The resource's URL, or a relation manager's, under which the record's `action-modal` answers the modal.
@@ -40,7 +44,7 @@ type ActionModalSession = {
 };
 
 // A runner keeps one modal for all its actions, so what an earlier one read isn't this one's.
-const UNREAD: LoadedModal = { loading: false };
+const UNREAD: LoadedRecord = { loading: false };
 
 // The modal of an action that depends on its record, or that a link opens, from
 // `GET {resourceUrl}/{key}/action-modal`, read each time the modal opens, as the record may have changed since. The
@@ -49,19 +53,24 @@ const UNREAD: LoadedModal = { loading: false };
 export function createActionModal(initial: ActionModalOptions): ActionModalSession {
     const listeners = new Set<() => void>();
     let options = initial;
-    let loaded: LoadedModal = { loading: true };
-    let shown = shownOf(options, loaded);
+    let loaded: LoadedRecord = { loading: true };
+    let closing = new AbortController();
+    let isOpen = false;
+    const draw = (): LoadedModal => ({ ...(options.loads ? loaded : UNREAD), signal: closing.signal });
+    let shown = draw();
+    let drawn = [options.loads, loaded, closing];
     // The read in flight, and the record and action that it reads.
     let reading: { target: string; controller: AbortController } | null = null;
     let started = false;
 
     const publish = () => {
-        const next = shownOf(options, loaded);
-        if (next === shown) return;
-        shown = next;
+        const next = [options.loads, loaded, closing];
+        if (sameItems(next, drawn)) return;
+        drawn = next;
+        shown = draw();
         listeners.forEach((listener) => listener());
     };
-    const show = (next: LoadedModal) => {
+    const show = (next: LoadedRecord) => {
         loaded = next;
         publish();
     };
@@ -94,6 +103,10 @@ export function createActionModal(initial: ActionModalOptions): ActionModalSessi
     // Reads as the modal opens, or as it shows another record or action, and drops the read as it closes.
     const follow = () => {
         const { loads, open, key, resourceUrl, action } = options;
+        const wasOpen = isOpen;
+        isOpen = started && open;
+        if (wasOpen && !isOpen) closing.abort();
+        else if (isOpen && closing.signal.aborted) closing = new AbortController();
         const next =
             started && loads && open && key !== undefined
                 ? { key, target: JSON.stringify([resourceUrl, action, key]) }
@@ -111,22 +124,19 @@ export function createActionModal(initial: ActionModalOptions): ActionModalSessi
         getSnapshot: () => shown,
         setOptions: (next) => {
             options = next;
-            publish();
             follow();
+            publish();
         },
         start: () => {
             started = true;
             follow();
+            publish();
             return () => {
                 started = false;
                 follow();
             };
         },
     };
-}
-
-function shownOf({ loads }: ActionModalOptions, loaded: LoadedModal): LoadedModal {
-    return loads ? loaded : UNREAD;
 }
 
 // The danger toast of a modal that the server didn't answer: the policy's message of a `403`, or its status's.

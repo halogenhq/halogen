@@ -369,7 +369,7 @@ Turn on Halogen's `testing` feature in your development dependencies to use `Fak
 
 ### Confirming a password
 
-Some pages [ask for the password again](../users/profile.md). Until the user gives it, the panel sends the browser to the password page with `303`. A request that asks for JSON gets `423`. This test gives the password:
+Some pages [ask for the password again](../users/profile.md). Until the user gives it, the server refuses the action: it sends a visit to the password page with `303`, and answers `423` to a request that asks for JSON. This test gives the password. The answer is `201` for a JSON request, as the dialog over an action sends, and a redirect for a form:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/profile.rs#users-and-access/profile/password-confirmation-3]{meta='title="tests/profile.rs"'}
 

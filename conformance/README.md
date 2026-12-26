@@ -10,7 +10,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `contract` | The presence cases: each field that may be absent or `null`, in each state |
 | `vectors` | The [cases that every backend's logic answers the same](#vectors) |
 | `parity` | What builder parity allows. `known-missing.json` lists the corpus files that a language doesn't build, with the phase that will. `accepted.json` lists the differences kept on purpose, with their reason |
-| `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
+| `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `home/`, the home of a panel without a dashboard, `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
 | `dev-mcp` | The development server: its tools with what each takes and answers (`server.json`), the calls that every Forge answers the same (`cases.json`), and the rule of the docs search with its cases (`search.json`) |
 | `previews` | The scenes of the docs' live previews, frozen. Each Shop builds them and compares. Nothing writes them |
 | `assistant` | The [assistant's data](#assistant) |
@@ -25,6 +25,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `ability-names.json` | The names of the abilities that a panel checks |
 | `stored-names.json` | The names and keys that a backend stores in the framework's string columns |
 | `averages.json` | A decimal column's average |
+| `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
 | `stat-ranges.json` | The periods that a stat's range compares |
 | `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, and what such a select boots with, takes and refuses |

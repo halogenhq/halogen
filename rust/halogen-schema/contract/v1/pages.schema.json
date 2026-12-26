@@ -654,57 +654,7 @@
                     "$ref": "./shared.schema.json#/$defs/SharedProps"
                 },
                 {
-                    "type": "object",
-                    "properties": {
-                        "cancelUrl": {
-                            "description": "The page that the user returns to without confirming: the one the action ran from.",
-                            "type": "string"
-                        },
-                        "hasPassword": {
-                            "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
-                            "type": "boolean"
-                        },
-                        "hasRecovery": {
-                            "description": "Whether the user may answer with one of their recovery codes instead.",
-                            "type": "boolean"
-                        },
-                        "passkeyOptions": {
-                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
-                            "tsType": "unknown"
-                        },
-                        "provider": {
-                            "description": "The second factor that the page asks for, by its ID, when the user has one.",
-                            "type": [
-                                "string",
-                                "null"
-                            ]
-                        },
-                        "providers": {
-                            "description": "The second factors that the user turned on, in the panel's order, which the page asks for\ninstead of the password, and offers a choice between when there are several. None asks for the\npassword.",
-                            "items": {
-                                "$ref": "#/$defs/MultiFactorChallengeProvider"
-                            },
-                            "type": "array"
-                        },
-                        "resendUrl": {
-                            "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does.",
-                            "type": [
-                                "string",
-                                "null"
-                            ]
-                        },
-                        "url": {
-                            "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor.",
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "url",
-                        "providers",
-                        "cancelUrl",
-                        "hasPassword",
-                        "hasRecovery"
-                    ]
+                    "$ref": "#/$defs/PasswordConfirmation"
                 }
             ],
             "unevaluatedProperties": false
@@ -1054,7 +1004,7 @@
             "type": "object"
         },
         "DashboardProps": {
-            "description": "The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard\nsends the shared ones alone.",
+            "description": "The props of a dashboard's page, `Halogen/Dashboard`. The panel's home page without a dashboard sends no `dashboard`,\nand `guide` or `hiddenResources` where they apply.",
             "type": "object",
             "allOf": [
                 {
@@ -1112,6 +1062,17 @@
                                 "object",
                                 "null"
                             ]
+                        },
+                        "guide": {
+                            "$ref": "#/$defs/HomeGuide",
+                            "description": "The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once\nit registers one, whoever reads the page, and on the page of a dashboard."
+                        },
+                        "hiddenResources": {
+                            "description": "The resources that the menu leaves out because the user may not list their records, only while the application runs\nin its framework's debug mode. Absent when it leaves out none, when the host builds the menu itself, and on the page\nof a dashboard.",
+                            "items": {
+                                "$ref": "#/$defs/HiddenResource"
+                            },
+                            "type": "array"
                         },
                         "optionLabels": {
                             "anyOf": [
@@ -1336,6 +1297,21 @@
             ],
             "type": "object"
         },
+        "ErrorDenial": {
+            "additionalProperties": false,
+            "description": "What a refused page of a resource asked of the policy.",
+            "properties": {
+                "label": {
+                    "description": "What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.",
+                    "type": "string"
+                },
+                "policyMethod": {
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
         "ErrorProps": {
             "description": "The props of the page of a visit that failed, `Halogen/Error`.",
             "type": "object",
@@ -1346,6 +1322,10 @@
                 {
                     "type": "object",
                     "properties": {
+                        "denial": {
+                            "$ref": "#/$defs/ErrorDenial",
+                            "description": "What a refused page of a resource asked, for the developer: only on a `403`, and only while the application runs in\nits framework's debug mode. Absent everywhere else."
+                        },
                         "error": {
                             "$ref": "#/$defs/PageError",
                             "description": "The failure."
@@ -1467,6 +1447,58 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "HiddenResource": {
+            "additionalProperties": false,
+            "description": "A resource whose records the user may not list.",
+            "properties": {
+                "label": {
+                    "description": "Its label in the menu, such as `Products`.",
+                    "type": "string"
+                },
+                "policyMethod": {
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label"
+            ],
+            "type": "object"
+        },
+        "HomeGuide": {
+            "additionalProperties": false,
+            "description": "The first steps in an empty panel, in the words of the backend's language.",
+            "properties": {
+                "accessFile": {
+                    "description": "The file that holds the rule of who may use the panel, from the application's root.",
+                    "type": "string"
+                },
+                "dashboardCommand": {
+                    "description": "The command that writes a home dashboard.",
+                    "type": "string"
+                },
+                "docsUrl": {
+                    "description": "The page of the docs that starts from an empty panel.",
+                    "format": "uri",
+                    "type": "string"
+                },
+                "isLocal": {
+                    "description": "Whether the application runs in its local environment. Absent anywhere else.",
+                    "type": "boolean"
+                },
+                "resourceCommand": {
+                    "description": "The command that writes a resource.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "accessFile",
+                "dashboardCommand",
+                "docsUrl",
+                "resourceCommand"
+            ],
+            "type": "object"
         },
         "HostPageProps": {
             "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.",
@@ -2420,6 +2452,74 @@
                 }
             ],
             "unevaluatedProperties": false
+        },
+        "PasswordConfirmation": {
+            "description": "How a user confirms it's them: with their password, or with their second factor when they turned one\non. The confirm page has it among its props, and answers it alone to a request that expects JSON and\nisn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.",
+            "type": "object",
+            "properties": {
+                "cancelUrl": {
+                    "description": "The page that the user returns to without confirming: the one the action ran from.",
+                    "type": "string"
+                },
+                "hasPassword": {
+                    "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
+                    "type": "boolean"
+                },
+                "hasRecovery": {
+                    "description": "Whether the user may answer with one of their recovery codes instead.",
+                    "type": "boolean"
+                },
+                "passkeyOptions": {
+                    "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                    "tsType": "unknown"
+                },
+                "provider": {
+                    "description": "The second factor that the page asks for, by its ID, when the user has one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "providers": {
+                    "description": "The second factors that the user turned on, in the panel's order, which the page asks for\ninstead of the password, and offers a choice between when there are several. None asks for the\npassword.",
+                    "items": {
+                        "$ref": "#/$defs/MultiFactorChallengeProvider"
+                    },
+                    "type": "array"
+                },
+                "resendUrl": {
+                    "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does. It\nanswers as `url` does, with a `202`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "url": {
+                    "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor. A wrong one's error names the field that it sent. A right one gets a `201` without a\nbody when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "providers",
+                "cancelUrl",
+                "hasPassword",
+                "hasRecovery"
+            ]
+        },
+        "PasswordConfirmationStatus": {
+            "description": "Whether the user confirmed it's them within the panel's timeout, from\n`GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires it.",
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "description": "Whether an action that requires a confirmation runs without another.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "confirmed"
+            ],
+            "additionalProperties": false
         },
         "RecordPeek": {
             "additionalProperties": false,

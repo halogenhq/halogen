@@ -347,10 +347,10 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Runs the action only for a user who confirmed it's them within the panel's
     /// [`password_confirmation`](crate::Panel::password_confirmation) timeout, three hours unless set,
     /// as Laravel's `password.confirm` middleware asks: their password, or their second factor when
-    /// they turned one on. A run without a recent confirmation runs nothing and leads to
-    /// `{panel}/confirm-password`, which returns to the page once the user confirms, with a record
-    /// action's modal open again on its record from the list. A request that expects JSON gets a
-    /// `423` instead.
+    /// they turned one on. The page asks in a dialog before it sends the run. The server refuses a run
+    /// without a recent confirmation, which runs nothing and leads to `{panel}/confirm-password`: that
+    /// returns to the page once the user confirms, with a record action's modal open again on its
+    /// record from the list. A request that expects JSON gets a `423` instead.
     pub fn requires_password_confirmation(mut self) -> Self {
         self.spec.requires_password_confirmation = true;
         self

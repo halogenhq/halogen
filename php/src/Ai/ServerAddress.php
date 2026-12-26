@@ -26,6 +26,15 @@ final class ServerAddress
         return rtrim(rtrim($address, '/').'/'.trim($path, '/'), '/');
     }
 
+    /** Where a person opens the path: at the application's own, and without what `app.url` may hold beside its address. */
+    public static function opened(string $path, ?string $host = null): string
+    {
+        $url = parse_url(config()->string('app.url'));
+        $below = rtrim(rtrim($url['path'] ?? '', '/').'/'.trim($path, '/'), '/');
+
+        return isset($url['scheme'], $url['host']) ? "{$url['scheme']}://".($host ?? $url['host']).(isset($url['port']) ? ":{$url['port']}" : '').$below : '/'.trim($path, '/');
+    }
+
     /** At the host that the request called. */
     public static function called(Request $request, string $path): string
     {

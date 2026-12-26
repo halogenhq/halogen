@@ -9,6 +9,7 @@ use Halogen\Broadcasting\ReverbServer;
 use Halogen\PanelDefinition;
 use Halogen\Security\ContentSecurityPolicy;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,7 +23,16 @@ final readonly class SendContentSecurityPolicy
     {
         $nonce = Vite::useCspNonce();
         $response = $next($request);
+        $isDebugged = config()->boolean('app.debug');
+        // Laravel's page of an error has no nonce on its style and script.
+        if ($isDebugged && $response->isServerError() && isset($response->exception)) {
+            return $response;
+        }
         $policy = $this->panel->security->contentSecurityPolicy;
+        // Inertia shows that page in a frame, which takes the policy of the page around it.
+        if ($isDebugged && App::environment('local')) {
+            $policy = $policy->reportOnly();
+        }
         $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
         // Beside the one of a page that forbids more, whose browser follows both.
         $response->headers->set($policy->headerName(), $policy->header($nonce, $this->assetOrigin(), ReverbServer::of($this->panel)?->origin(), $reportUrl), false);

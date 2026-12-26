@@ -82,7 +82,11 @@ const TopLink = memo(
     function TopLink({ path, item, className }: { path: string; item: NavLink; className?: string }) {
         const badge = item.badge && `top-nav-badge-${item.url}`;
         return (
-            <NavigationMenuLink current={item.active} render={linkElement(path, item, badge)} className={className}>
+            <NavigationMenuLink
+                current={item.active}
+                render={linkElement(path, item, { 'aria-describedby': badge })}
+                className={className}
+            >
                 <NavIcon link={item} />
                 <span className="flex-1 truncate">{item.label}</span>
                 {item.badge && <NavBadge badge={item.badge} id={badge} />}

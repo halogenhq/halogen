@@ -27,7 +27,7 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
-import { countsBandChart, LIST_PROPS } from '@halogenhq/core/table';
+import { countsBandChart, emptyStateCreates, LIST_PROPS } from '@halogenhq/core/table';
 import { Deferred, usePage } from '@inertiajs/vue3';
 import { computed, h, provide, shallowRef } from 'vue';
 import ListActions from '@/components/list-actions.vue';
@@ -47,7 +47,16 @@ type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
 // A simple resource's modal opens from its URL, as `?edit=12`, whose prop the list's links reload alone.
 defineOptions({
-    layout: ({ resource, headerActions, actionStates, canCreate, simple, heading }: Props): PageLayout => {
+    layout: ({
+        resource,
+        records,
+        query,
+        headerActions,
+        actionStates,
+        canCreate,
+        simple,
+        heading,
+    }: Props): PageLayout => {
         // A nested resource's list is a page of its parent record, under the parent's list and record, a resource of a
         // cluster's under the cluster, and a lens under the resource's list.
         const parents = breadcrumbItems(resource.breadcrumbs);
@@ -59,7 +68,13 @@ defineOptions({
                     maxContentWidth: resource.maxContentWidth,
                     docksActions: true,
                     breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
-                    actions: h(ListActions, { resource, headerActions, actionStates, canCreate, simple }),
+                    actions: h(ListActions, {
+                        resource,
+                        headerActions,
+                        actionStates,
+                        canCreate: canCreate && !emptyStateCreates(resource, records, query),
+                        simple,
+                    }),
                 },
                 heading,
             ),

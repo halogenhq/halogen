@@ -62,13 +62,13 @@ func TestAUserOfAnotherTypePassesTheirOwnChecks(t *testing.T) {
 	staff.Get("/admin/profile").AssertOK()
 	portal.Get("/portal/profile").AssertRedirect("/portal" + challenge)
 
-	staff.PostJSON("/admin/confirm-password", map[string]string{"provider": "sms", "code": code}).AssertRedirect("/admin")
+	staff.PostJSON("/admin/confirm-password", map[string]string{"provider": "sms", "code": code}).AssertCreated()
 	past := as(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, customer)
 	})
 	past.Get("/portal/profile").AssertOK()
 	past.PostJSON("/portal/user-menu/actions/close-account", map[string]any{}).AssertStatus(423)
-	past.PostJSON("/portal/confirm-password", map[string]string{"provider": "sms", "code": code}).AssertRedirect("/portal")
+	past.PostJSON("/portal/confirm-password", map[string]string{"provider": "sms", "code": code}).AssertCreated()
 	if closed := past.PostJSON("/portal/user-menu/actions/close-account", map[string]any{}); closed.Status == 423 {
 		t.Error("the customer's own confirmation doesn't count")
 	}

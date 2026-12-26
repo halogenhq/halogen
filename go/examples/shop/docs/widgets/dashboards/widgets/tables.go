@@ -69,6 +69,13 @@ func Archived() *widgets.TableWidget[models.Product] {
 	//#endregion widgets/dashboards/table-filter
 }
 
+// Last is five orders without a search.
+func Last() *widgets.TableWidget[models.Order] {
+	//#region widgets/dashboards/without-search
+	return widgets.NewTableWidget[models.Order]().Limit(5).WithoutSearch()
+	//#endregion widgets/dashboards/without-search
+}
+
 // FirstPage is the first page of the orders.
 func FirstPage() *widgets.TableWidget[models.Order] {
 	//#region widgets/dashboards/without-pagination

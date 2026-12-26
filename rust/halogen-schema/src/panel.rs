@@ -119,6 +119,11 @@ pub struct Panel {
     pub global_search: Option<GlobalSearch>,
     /// Where a guest logs in, which the error page links to. Only a guest receives it.
     pub login_url: Option<String>,
+    /// Where a member confirms it's them, which the dialog over an action that requires it asks. The
+    /// panel's own URL, since `path` may be the current tenant's. Left out on a page of a host that doesn't
+    /// answer it, whose runs lead to the confirm page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_confirmation_url: Option<String>,
     /// What the sidebar, the command palette and a link back to the home dashboard call it, when it has a
     /// `title` or a `navigation_label` of its own. None for a guest, and for a dashboard named by the
     /// catalog's `pages.dashboard.title`.
