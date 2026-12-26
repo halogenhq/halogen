@@ -25,6 +25,7 @@ use Docs\Plugins\Added;
 use Docs\Plugins\Tagged;
 use Docs\Themes\Compiled;
 use Docs\Themes\Installed;
+use Docs\Themes\Own;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Illuminate\Database\Schema\Blueprint;
@@ -55,7 +56,7 @@ it('dresses the panel as each sample says', function (Panel $panel, string $prop
 ]);
 
 it('writes the look in the page', function (Panel $panel, string ...$held) {
-    Stepper::publish('build/halogen/theme.css');
+    Stepper::publish('build/halogen/theme.css', 'brand/theme.css');
     ServesPanel::serve($panel);
 
     get('/admin/login')->assertOk()->assertSee(array_values($held), escape: false);
@@ -68,6 +69,7 @@ it('writes the look in the page', function (Panel $panel, string ...$held) {
     [fn (): Panel => Snippets::browserIcons(), 'href="/favicon.svg"', 'href="/apple-touch-icon.png"'],
     [fn (): Panel => Snippets::manifest(), '/admin/manifest.webmanifest', '#10110f'],
     [fn (): Panel => (new Compiled\AdminPanelProvider(app()))->panel(), '/build/halogen/theme.css'],
+    [fn (): Panel => (new Own\AdminPanelProvider(app()))->panel(), '/brand/theme.css?id='],
     [fn (): Panel => (new Installed\AdminPanelProvider(app()))->panel(), '/vendor/acme-halogen-soft-theme/theme.css'],
 ]);
 

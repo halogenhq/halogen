@@ -108,6 +108,7 @@ You turn on each account page with a method of the panel. Add the ones that your
 - [Login](login.md): change the form and its limits, or use your application's own login page.
 - [Registration](registration.md): let colleagues create their own account and verify their email address.
 - [Password Reset](password-reset.md): email a link to someone who forgot their password.
+- [Inviting Colleagues](inviting-colleagues.md): create an account for someone and email them an invitation.
 - [Profile](profile.md): let users edit their details, change their password and delete their account.
 - [Social Login](social-login.md): add buttons for GitHub, Google and other providers.
 - [Company Login](company-login.md): use the accounts and the groups of your company.
@@ -115,7 +116,7 @@ You turn on each account page with a method of the panel. Add the ones that your
 - [Impersonation](impersonation.md): let an admin see the panel as a colleague does.
 
 :::php
-Without a registration page, you create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
+Without a registration page or an invitation, you create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
 :::
 
 ## Several stores in one panel
