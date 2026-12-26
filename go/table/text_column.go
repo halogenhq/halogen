@@ -587,7 +587,8 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		format.Wrap = new(true)
 	}
 	text := &schema.TextColumn{ColumnBase: base, TextFormat: format, Icons: c.icons}
-	if format.Numeric != nil && text.Alignment == "" {
+	// Digits line up at the end.
+	if text.Alignment == "" && (format.Numeric != nil || c.kind == kindCount || c.kind == kindSum || c.kind == kindAvg) {
 		text.Alignment = schema.AlignmentEnd
 	}
 	if c.description != nil {

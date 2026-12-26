@@ -338,7 +338,7 @@ pub async fn newsroom() -> laravel::Result<()> {
 
     Comment::insert((0..150).map(|index| comment(index, &published))).await?;
 
-    // Three published posts were retitled once they ran, and the website's feed moved.
+    // Three published posts were retitled once they ran, and the writers' guide became the style guide.
     let config = laravel::config();
     let post_path = &config.section::<RedirectsConfig>().post_path;
     for post in published.iter().take(3) {
@@ -351,8 +351,8 @@ pub async fn newsroom() -> laravel::Result<()> {
         .await?;
     }
     create!(Redirect {
-        from_path: "/rss",
-        to_path: "/feed",
+        from_path: "/writers-guide",
+        to_path: "/style-guide",
         status: RedirectStatus::PermanentRedirect,
     })
     .await?;

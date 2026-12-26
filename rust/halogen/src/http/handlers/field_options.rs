@@ -158,7 +158,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     let (form, option_labels) = match create_form(&panel, &user, &slug, &field, &of).await? {
         Some(form) => {
             let (shown, access) = related.schema().create_option_form_for(&user, &form).await?;
-            let start = starting_values(form.fields(), &access);
+            let start = starting_values(form.fields(), Operation::Create, &access);
             let labels = form_option_labels(Some(&panel), &user, &form, &start, Operation::Create).await?;
             (shown, labels)
         }

@@ -26,8 +26,8 @@
                 },
                 {
                     "component": "TextColumn",
-                    "name": "orders_count",
-                    "label": "Orders count",
+                    "name": "country",
+                    "label": "Country",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,

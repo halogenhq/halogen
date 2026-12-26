@@ -64,6 +64,7 @@
                     "sortable": true,
                     "searchable": false,
                     "toggleable": false,
+                    "alignment": "end",
                     "card": "meta"
                 }
             ],

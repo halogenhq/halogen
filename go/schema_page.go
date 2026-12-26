@@ -631,19 +631,23 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if props.AIAccess, err = p.pageAIAccess(r, page.Form); err != nil {
 		return web.Fail(err)
 	}
+	operation := pg.operation(data != nil, denial == nil)
+	var record schema.ResourceRecord
 	if data != nil {
-		record, err := pg.recordOf(r, data, access)
-		if err != nil {
+		if record, err = pg.recordOf(r, data, access); err != nil {
 			return web.Fail(err)
 		}
-		operation := pg.operation(true, denial == nil)
-		labels, err := formLabels(r, pg.inputs, operation, record)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(labels) > 0 {
-			props.OptionLabels = schema.NewNullable(labels)
-		}
+	} else {
+		record = startingValues(pg.inputs, operation, access, defaults)
+	}
+	labels, err := formLabels(r, pg.inputs, operation, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(labels) > 0 {
+		props.OptionLabels = schema.NewNullable(labels)
+	}
+	if data != nil {
 		if err := pg.showEntries(r, data, access, record, props.EntryURLs, operation); err != nil {
 			return web.Fail(err)
 		}
@@ -672,7 +676,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		}
 		props.Record = schema.NewNullable(record)
 	}
-	widgets, err := pg.showParts(p, r, data, pg.operation(data != nil, denial == nil), &props)
+	widgets, err := pg.showParts(p, r, data, operation, &props)
 	if err != nil {
 		return web.Fail(err)
 	}

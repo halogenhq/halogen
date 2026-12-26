@@ -127,6 +127,7 @@ async fn page_entry<U: PanelUser>(
             icon: navigation.icon,
             active_icon: navigation.active_icon,
             sort: navigation.sort,
+            is_cluster: page.as_cluster().is_some(),
             ..schema::NavigationItem::default()
         },
     }))

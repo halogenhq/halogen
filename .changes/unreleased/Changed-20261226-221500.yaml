@@ -1,0 +1,3 @@
+kind: Changed
+body: 'In PHP, the slug and the labels of a resource follow the same English plurals as in Rust and Go, such as `schemata` in place of `schemas`.'
+time: 2026-12-26T22:15:00.000000+07:00

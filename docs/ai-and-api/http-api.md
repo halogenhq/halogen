@@ -142,8 +142,9 @@ These parameters shape a list:
 | `group`, `summaries=true` | Groups the records and adds the totals of the table. |
 | `per_page` | Asks for the size of a page, up to 50. You get the largest size your table offers within that number, or its smallest one. |
 | `page`, `cursor` | Chooses the page. Follow `next_page_url` to read on. |
+| `locale` | Shows [translatable columns](../forms/translatable-fields.md) in one of the languages you write in. |
 
-A request with both `tab` and `lens` answers with a `422`. The tab, filters and group that your team sees by default don't apply here. A script asks for what it wants.
+A request with both `tab` and `lens` answers with a `422`, and so does one with a parameter that isn't in this table. The tab, filters and group that your team sees by default don't apply here. A script asks for what it wants.
 
 To read one record, use its key in the address, as in `GET /orders/10263`. This works even if the resource has no View page. A field the user can't see is missing from the answer, while an empty one is `null`.
 
