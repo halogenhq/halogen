@@ -1,0 +1,3 @@
+kind: Added
+body: '`make:halogen-widget --model` takes several models, as in `--model Order,Customer`, and counts each side by side.'
+time: 2026-12-26T16:14:00.000000+07:00
