@@ -82,7 +82,7 @@ func (a *adjusting) unmark(components []schema.Component, path []int, placed *[]
 }
 
 func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
-	joined := bind.Adjustment{VisibleFor: bind.AllOf(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), Header: append(slices.Clone(a.Header), b.Header...), Select: cmp.Or(a.Select, b.Select)}
+	joined := bind.Adjustment{VisibleFor: bind.AllOf(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), ReadsRecord: a.ReadsRecord || b.ReadsRecord, Header: append(slices.Clone(a.Header), b.Header...), Select: cmp.Or(a.Select, b.Select)}
 	switch {
 	case a.Props == nil:
 		joined.Props = b.Props

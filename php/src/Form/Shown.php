@@ -9,6 +9,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Visibility;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Where a layout shows, which each field in it takes on: a field that its layout hides submits nothing, and no write
@@ -38,6 +39,9 @@ final class Shown
 
     public private(set) ?Expr $hiddenWhen = null;
 
+    /** Whether the conditions ask `visibleWhen()` or `hiddenWhen()` of the record. */
+    public private(set) bool $asksRecord = false;
+
     public function for(string $ability): void
     {
         $this->abilities[] = $ability;
@@ -66,6 +70,22 @@ final class Shown
     public function hideWhen(Expr $condition): void
     {
         $this->hiddenWhen = $this->hiddenWhen?->or($condition) ?? $condition;
+    }
+
+    /** An infolist's record stays as it is on the page, so the server answers its expressions. */
+    public function askRecord(): void
+    {
+        [$visible, $hidden] = [$this->visibleWhen, $this->hiddenWhen];
+        if ($visible === null && $hidden === null) {
+            return;
+        }
+        $this->visibleWhen = $this->hiddenWhen = null;
+        $this->asksRecord = true;
+        $this->if(function (Model $record) use ($visible, $hidden): bool {
+            $values = new FormValues($record->attributesToArray());
+
+            return ($visible === null || Condition::holds($visible, $values)) && ($hidden === null || ! Condition::holds($hidden, $values));
+        });
     }
 
     /** Shows only where the layout around it does too. */

@@ -5,7 +5,9 @@ use laravel::auth::Access;
 use super::{DeclaredResource, RecordMethod, ResourceAuthorization};
 use crate::PolicyAbility;
 use crate::ai::Scope;
-use crate::resource::{Abilities, BoxFuture, ErasedRecord, Exposure, ModelQuery, RecordAbility, ResourceAbility};
+use crate::resource::{
+    Abilities, BoxFuture, ErasedRecord, Exposure, ModelQuery, RecordAbility, Resource, ResourceAbility,
+};
 use crate::schema::props;
 use crate::trace::Trace;
 use crate::{PanelUser, ResourcePage};
@@ -287,6 +289,16 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
 
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery {
         self.typed.scope(user, query)
+    }
+
+    fn scope_under(
+        &self,
+        user: Option<&U>,
+        query: ModelQuery,
+        parent: &dyn Resource<U>,
+        owner: &ErasedRecord<'_>,
+    ) -> ModelQuery {
+        self.typed.scope_under(user, query, parent, owner)
     }
 
     fn access<'a>(

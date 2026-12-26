@@ -42,6 +42,9 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	if err != nil {
 		return callsite.Within("the "+name+" action's content", err)
 	}
+	if err := content.ConditionProblem("the " + name + " action's content"); err != nil {
+		return err
+	}
 	for _, entry := range content.Entries {
 		if entry.Lazy != "" {
 			return fmt.Errorf("the %s action's modal shows its content at once, so its %s entry is in no lazy section: remove the section's Lazy", name, entry.Name)

@@ -189,6 +189,10 @@ final class Infolists
                 TextEntry::make($post->fee)->moneyUsing(fn (): string => 'JPY'),
                 TextEntry::make($post->reading_time)->label('Deposit')->money('EUR')->moneyUsing(fn (): null => null),
             ])],
+            'minor-units' => [1 => Infolist::make([
+                TextEntry::make($post->fee)->moneyUsing(fn (): string => 'JPY')->minorUnits(),
+                TextEntry::make($post->reading_time)->label('Deposit')->money('EUR')->minorUnits(),
+            ])],
             'record-peek' => [1 => Infolist::make([TextEntry::relationship($post->author->name)->label('Author')->peek()])],
             'codes' => [
                 2 => Infolist::make([

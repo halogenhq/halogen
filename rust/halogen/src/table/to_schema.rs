@@ -172,7 +172,7 @@ impl TableSpec {
         problems.extend(
             self.expansion
                 .iter()
-                .flat_map(|expansion| expansion.file_problems(&place)),
+                .flat_map(|expansion| expansion.page_problems(&place)),
         );
         problems
     }

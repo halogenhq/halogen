@@ -13,6 +13,7 @@ import {
     type LiveEndpoint,
     type OptionLabels,
     type RecordModal as Modal,
+    type RecordView as View,
     type Resource,
     type ResourceRecord,
     modalWidth,
@@ -23,6 +24,7 @@ import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
+import { RecordViewBody } from '@/components/actions/record-view-body';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -43,6 +45,7 @@ import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -75,6 +78,8 @@ type Props = {
     lockedForm?: Form;
     // `loading` shows the form's place until its record arrives, and `failed` closes the modal.
     status?: 'loading' | 'failed';
+    // The related record as its View page shows it, in place of the form.
+    view?: View;
     // Where the focus returns, or `null` for UI SDK's own return.
     finalFocus?: () => HTMLElement | null;
     // Runs once the modal's closing animation has ended.
@@ -83,7 +88,7 @@ type Props = {
 
 // The modal stays open with the fields' errors when the save fails, and a save that another overtook asks which values
 // to keep, as the edit page does.
-export function RelationManagerForm({ action, readOnly = false, finalFocus, onClosed, ...props }: Props) {
+export function RelationManagerForm({ action, readOnly = false, view, finalFocus, onClosed, ...props }: Props) {
     const { resource, record, status } = props;
     // A form that failed to load keeps its skeleton as the modal closes.
     const loading = status !== undefined;
@@ -95,7 +100,8 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
     const alerts = !usePanel().withoutUnsavedChangesAlerts;
     // Each "Create and add another" starts the form over in the same modal.
     const [round, setRound] = useState(0);
-    const recordName = record && recordTitle(resource, record);
+    const showsEntries = view !== undefined || (readOnly && loading && resource.form.components.length === 0);
+    const recordName = view ? recordTitle(view.resource, view.record) : record && recordTitle(resource, record);
     const title =
         (action && recordHeading(action, t, recordName, resource.modelLabel)) ??
         (recordName === undefined
@@ -138,6 +144,19 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
             storeRef={store}
         />
     );
+    const body = (className: string, footer: (buttons: ReactNode) => ReactNode) =>
+        showsEntries ? (
+            <>
+                <RecordViewBody view={view} heading={title} className={className} />
+                {footer(
+                    <Button type="button" variant="outline" onClick={() => change(false)}>
+                        {t('relation_managers.close')}
+                    </Button>,
+                )}
+            </>
+        ) : (
+            form(className, footer)
+        );
     const discard = (
         <DiscardDialog
             open={asking}
@@ -156,7 +175,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
             <Sheet {...root}>
                 <SheetContent
                     side={side}
-                    className={modalWidth(action.modalWidth, 'md')}
+                    className={cn(showsEntries && '@container', modalWidth(action.modalWidth, 'md'))}
                     initialFocus={loading ? () => heading.current : undefined}
                     finalFocus={finalFocus}
                 >
@@ -166,7 +185,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
                         </SheetTitle>
                         {description && <SheetDescription>{description}</SheetDescription>}
                     </SheetHeader>
-                    {form(SHEET_BODY, (buttons) => (
+                    {body(SHEET_BODY, (buttons) => (
                         <SheetFooter className="flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end">
                             {buttons}
                         </SheetFooter>
@@ -179,7 +198,10 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
     return (
         <ResponsiveDialog {...root}>
             <ResponsiveDialogContent
-                className={modalWidth(action?.modalWidth ?? resource.form.maxWidth, '2xl')}
+                className={cn(
+                    showsEntries && '@container',
+                    modalWidth(action?.modalWidth ?? resource.form.maxWidth, '2xl'),
+                )}
                 initialFocus={loading ? () => heading.current : undefined}
                 finalFocus={finalFocus}
             >
@@ -189,7 +211,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
                     </DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
-                {form(DIALOG_BODY, (buttons) => (
+                {body(DIALOG_BODY, (buttons) => (
                     <DialogFooter className={PHONE_FOOTER}>{buttons}</DialogFooter>
                 ))}
                 {discard}
@@ -232,7 +254,7 @@ export function RecordModal({ resource, modal, action, only }: RecordModalProps)
     );
 }
 
-type FormProps = Omit<Props, 'action' | 'finalFocus' | 'onClosed'> & {
+type FormProps = Omit<Props, 'action' | 'view' | 'finalFocus' | 'onClosed'> & {
     title: string;
     readOnly: boolean;
     className: string;

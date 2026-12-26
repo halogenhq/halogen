@@ -368,6 +368,27 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     parent: ::core::option::Option::Some(parent.downcast()?),
                 }))
             }
+
+            fn scope_under(
+                &self,
+                user: ::core::option::Option<&#user>,
+                query: ::halogen::ModelQuery,
+                parent: &dyn ::halogen::Resource<#user>,
+                owner: &::halogen::ErasedRecord<'_>,
+            ) -> ::halogen::ModelQuery {
+                let key = <ParentModel as ::laravel::model::Model>::META.key;
+                let parents: ::laravel::db::Builder<ParentModel> = parent
+                    .authorization()
+                    .scope(user, ::halogen::ModelQuery::new(<ParentModel>::query()))
+                    .downcast();
+                let mut reached = key.is_in(parents.select_column(key));
+                // The user is on the owner's page, which the parents' scope leaves out while it is in the trash.
+                if let ::core::result::Result::Ok(owner) = owner.downcast_ref::<ParentModel>() {
+                    reached |= key.eq(::core::clone::Clone::clone(key.get(owner)));
+                }
+                let under_parents = ::laravel::model::Relation::exists_where(ResourceModel::#relation, reached);
+                ::halogen::ModelQuery::new(untrashed(narrow(query.downcast(), user)).filter(under_parents))
+            }
         },
         boot_checks: quote! {
             problems.extend(::halogen::macro_support::nested_problems(

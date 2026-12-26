@@ -78,6 +78,21 @@ it('lists and exports an amount in the currency of its record', function () {
         ->and(streamed(export(['columns' => ['reference', 'total'], 'query' => 'sort=reference'])))->toBe([['Reference', 'Total (EUR)'], ['F-1', '500 JPY'], ['F-2', '20']]);
 });
 
+it('exports an amount in minor units by those of its currency', function () {
+    $order = new Columns(Order::class);
+    OrderResource::$table = fn (): Table => Table::make([
+        TextColumn::make($order->reference),
+        TextColumn::make($order->total)->moneyUsing(fn (Order $order): ?string => $order->note)->minorUnits(),
+    ])->toolbarActions([ExportBulkAction::make()]);
+    [$publication] = depot();
+    foreach (['JPY', 'KWD', 'USD', null] as $at => $currency) {
+        order($publication, "F-{$at}", ['total' => 500, 'note' => $currency]);
+    }
+
+    expect(array_column(streamed(export(['columns' => ['reference', 'total'], 'query' => 'sort=reference'])), 1))
+        ->toBe(['Total', '500 JPY', '0.500 KWD', '5.00 USD', '500']);
+});
+
 it('streams what the list shows, for a spreadsheet to read', function () {
     Event::fake([ExportDownloaded::class]);
     [$publication, $editor] = depot();

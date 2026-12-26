@@ -17,6 +17,7 @@ import {
     isCustomLayout,
     isEntry,
     isLayout,
+    isStaticContent,
     placement,
     shownComponents,
 } from '@halogenhq/core';
@@ -26,6 +27,7 @@ import { computed, type CSSProperties } from 'vue';
 import { EntryView } from '@/components/entries/entry';
 import { GridLayout } from '@/components/fields/grid';
 import CustomLayoutView from '@/components/layouts/custom-layout.vue';
+import StaticContentView from '@/components/layouts/static-content.vue';
 import UnknownComponent from '@/components/unknown-component.vue';
 import { cn } from '@/lib/cn';
 import { ContextSlot, type InfolistContext } from './context';
@@ -60,6 +62,8 @@ const items = computed(() =>
             return { kind: 'layout' as const, key: `layout-${index}`, component, className, style };
         if (isEntry(component))
             return { kind: 'entry' as const, key: `entry-${component.name}`, component, className, style };
+        if (isStaticContent(component))
+            return { kind: 'content' as const, key: `content-${index}`, component, className, style };
         return [];
     }),
 );
@@ -99,6 +103,13 @@ const items = computed(() =>
             :style="item.style as CSSProperties"
         >
             <InfolistLayout :component="item.component" :context="context" />
+        </div>
+        <div
+            v-else-if="item.kind === 'content'"
+            :class="cn('min-w-0', item.className)"
+            :style="item.style as CSSProperties"
+        >
+            <StaticContentView :component="item.component" />
         </div>
         <div
             v-else
