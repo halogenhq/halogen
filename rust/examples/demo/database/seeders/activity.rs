@@ -44,9 +44,9 @@ impl Record {
         Self::new("issues", issue.id, &issue.subject, issue)
     }
 
-    // Chi reads the panel in Vietnamese, in which her entries name the comments.
+    // As the panel names a comment to Minh, who reads it in English.
     fn comment(comment: &Comment, post: &Post) -> laravel::Result<Self> {
-        let title = format!("Bình luận của {} về {}", comment.author_name, post.title);
+        let title = format!("Comment by {} on {}", comment.author_name, post.title);
         Self::new("comments", comment.id, title, comment)
     }
 
@@ -167,7 +167,7 @@ pub async fn activity() -> laravel::Result<()> {
 
     log.write(
         at(-7, 2, 10)?,
-        &chi,
+        &minh,
         on_forge,
         "approve",
         Some(&Record::comment(&praise[0], &testing)?),
@@ -180,7 +180,7 @@ pub async fn activity() -> laravel::Result<()> {
         let batch = Some(ulid_at(selected).to_string());
         log.entry(
             selected,
-            &chi,
+            &minh,
             on_forge,
             "approve-selected",
             Some(&comment),
@@ -239,7 +239,7 @@ pub async fn activity() -> laravel::Result<()> {
         .await?;
     log.write(
         at(-4, 9, 10)?,
-        &chi,
+        &minh,
         on_forge,
         "mark-as-spam",
         Some(&spam),

@@ -102,8 +102,8 @@
                             {
                                 "event": "mark-as-spam",
                                 "label": "Marked as spam",
-                                "actor": "Chi Vo (Moderator)",
-                                "record": "Bình luận của Son Duong về The case for query planning",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "Comment by Son Duong on The case for query planning",
                                 "record_key": "30",
                                 "$etc": true
                             },
@@ -134,32 +134,32 @@
                             {
                                 "event": "approve-selected",
                                 "label": "Approved on 3 records",
-                                "actor": "Chi Vo (Moderator)",
-                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "Comment by Hoa Ngo on The case for property-based testing",
                                 "record_key": "149",
                                 "$etc": true
                             },
                             {
                                 "event": "approve-selected",
                                 "label": "Approved on 3 records",
-                                "actor": "Chi Vo (Moderator)",
-                                "record": "Bình luận của Arjun Mehta về The case for property-based testing",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "Comment by Arjun Mehta on The case for property-based testing",
                                 "record_key": "119",
                                 "$etc": true
                             },
                             {
                                 "event": "approve-selected",
                                 "label": "Approved on 3 records",
-                                "actor": "Chi Vo (Moderator)",
-                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "Comment by Hoa Ngo on The case for property-based testing",
                                 "record_key": "89",
                                 "$etc": true
                             },
                             {
                                 "event": "approve",
                                 "label": "Approved",
-                                "actor": "Chi Vo (Moderator)",
-                                "record": "Bình luận của Hoa Ngo về The case for property-based testing",
+                                "actor": "Minh Nguyen (Editor)",
+                                "record": "Comment by Hoa Ngo on The case for property-based testing",
                                 "record_key": "29",
                                 "$etc": true
                             }

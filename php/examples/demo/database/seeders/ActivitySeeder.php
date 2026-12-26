@@ -49,17 +49,17 @@ final class ActivitySeeder extends Seeder
         $submitted = [['stage', Stage::Draft, Stage::InReview]];
 
         $praise = $testing->comments()->oldest('id')->get();
-        $this->log($this->at(-7, 2, 10), $chi, $forge, 'approve', 'comments', $praise->firstOrFail(), $approved);
+        $this->log($this->at(-7, 2, 10), $minh, $forge, 'approve', 'comments', $praise->firstOrFail(), $approved);
         $selected = $this->at(-7, 8, 30);
         foreach ($praise->slice(2) as $comment) {
-            $this->log($selected, $chi, $forge, 'approve-selected', 'comments', $comment, $approved, batch: self::ulid($selected));
+            $this->log($selected, $minh, $forge, 'approve-selected', 'comments', $comment, $approved, batch: self::ulid($selected));
         }
         $this->log($this->at(-6, 2, 40), $minh, $anvil, 'updated', 'tags', Tag::query()->whereBelongsTo($anvil)->where('name', 'RISC-V')->sole(), [['handle', 'risc-v']]);
         $this->log($this->at(-6, 7, 15), $linh, $forge, 'page_saved', 'website/settings', changes: [['tagline', 'Software, made by the people who make it.', 'Software, written well.']]);
         $this->log($this->at(-5, 9), $minh, $forge, 'submit-for-review', 'posts', $planning, $submitted);
         $this->log($this->at(-4, 1, 52), $linh, null, 'logged_in', changes: [['ip', null, '192.0.2.10']]);
         $this->log($this->at(-4, 2), $linh, $forge, 'publish', 'posts', $planning, [['stage', Stage::InReview], ['published', false], ['published_at', null]]);
-        $this->log($this->at(-4, 9, 10), $chi, $forge, 'mark-as-spam', 'comments', $planning->comments()->oldest('id')->firstOrFail(), [['status', CommentStatus::Pending]]);
+        $this->log($this->at(-4, 9, 10), $minh, $forge, 'mark-as-spam', 'comments', $planning->comments()->oldest('id')->firstOrFail(), [['status', CommentStatus::Pending]]);
         $this->log($this->at(-3, 3), $linh, $forge, 'created', 'posts', $funding, [
             ['title', null, self::HEADLINE], ['excerpt', null, self::TEASER], ['content', null], ['category_id', null], ['reading_time', null],
             ['stage', null, Stage::Draft], ['published', null], ['visibility', null], ['comments_enabled', null], ['featured', null],
@@ -98,8 +98,8 @@ final class ActivitySeeder extends Seeder
             'resource' => $resource,
             'record_key' => $record instanceof Model ? (string) $record->id : $record,
             'record_title' => $title ?? match (true) {
-                // Chi reads the panel in Vietnamese, in which her entries name the comments.
-                $record instanceof Comment => "Bình luận của {$record->author_name} về {$record->post?->title}",
+                // As the panel names a comment to Minh, who reads it in English.
+                $record instanceof Comment => "Comment by {$record->author_name} on {$record->post?->title}",
                 $record instanceof Issue => $record->subject,
                 $record instanceof Post => $record->title,
                 $record instanceof Tag, $record instanceof Venue => $record->name,

@@ -94,11 +94,11 @@ func activity(ctx context.Context) error {
 	approved := []edit{{"status", models.CommentStatusPending, models.CommentStatusApproved}}
 	submitted := []edit{{"stage", models.StageDraft, models.StageInReview}}
 	entries := []entry{
-		{days: -7, hour: 2, minute: 10, by: chi, under: &forge, event: "approve", resource: "comments", key: praise[0].ID, title: commentTitle(praise[0], testing), edits: approved},
+		{days: -7, hour: 2, minute: 10, by: minh, under: &forge, event: "approve", resource: "comments", key: praise[0].ID, title: commentTitle(praise[0], testing), edits: approved},
 	}
 	for _, comment := range praise[2:] {
 		entries = append(entries, entry{
-			days: -7, hour: 8, minute: 30, by: chi, under: &forge, event: "approve-selected", resource: "comments", key: comment.ID,
+			days: -7, hour: 8, minute: 30, by: minh, under: &forge, event: "approve-selected", resource: "comments", key: comment.ID,
 			title: commentTitle(comment, testing), edits: approved, bulk: true,
 		})
 	}
@@ -115,7 +115,7 @@ func activity(ctx context.Context) error {
 		entry{days: -4, hour: 2, by: linh, under: &forge, event: "publish", resource: "posts", key: planning.ID, title: planning.Title, record: planning, edits: []edit{
 			{field: "stage", old: models.StageInReview}, {field: "published", old: false}, {field: "published_at"},
 		}},
-		entry{days: -4, hour: 9, minute: 10, by: chi, under: &forge, event: "mark-as-spam", resource: "comments", key: spam.ID, title: commentTitle(spam, planning), record: spam, edits: []edit{
+		entry{days: -4, hour: 9, minute: 10, by: minh, under: &forge, event: "mark-as-spam", resource: "comments", key: spam.ID, title: commentTitle(spam, planning), record: spam, edits: []edit{
 			{field: "status", old: models.CommentStatusPending},
 		}},
 		entry{days: -3, hour: 3, by: linh, under: &forge, event: "created", resource: "posts", key: funding.ID, title: headline, record: funding, edits: []edit{
@@ -159,9 +159,9 @@ func activity(ctx context.Context) error {
 	return nil
 }
 
-// Chi reads the panel in Vietnamese, in which her entries name the comments.
+// As the panel names a comment to Minh, who reads it in English.
 func commentTitle(comment models.Comment, post models.Post) string {
-	return "Bình luận của " + comment.AuthorName + " về " + post.Title
+	return "Comment by " + comment.AuthorName + " on " + post.Title
 }
 
 // It writes the table's row itself, as message does. The log reads its entries by their keys, so those of one minute
