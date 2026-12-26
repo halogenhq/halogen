@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
-use super::content;
 use super::section::hide_action;
+use super::{content, infolist_content};
 use crate::action::form_action::FormActionEntry;
 use crate::form::FormActions;
 use crate::i18n::Label;
@@ -141,6 +141,7 @@ impl CalloutSpec {
 }
 
 content!(Callout, CalloutSpec, "callout", actions);
+infolist_content!(Callout);
 
 #[cfg(test)]
 mod tests {

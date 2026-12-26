@@ -12,6 +12,7 @@ use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Form\Callout;
 use Halogen\Form\Form;
 use Halogen\Form\Group;
 use Halogen\Form\Section;
@@ -22,6 +23,8 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
+
+use function Halogen\Form\field;
 
 /**
  * The posts as their desk reads them, whose View page is an infolist.
@@ -55,6 +58,7 @@ final class DossierResource extends Resource
     public function infolist(Columns $post): Infolist
     {
         return Infolist::make([
+            Callout::make('Nobody featured it')->hiddenWhen(field($post->featured)->isTrue()),
             Section::make('Publishing')
                 ->headerActions([Publish::class, UrlAction::make('Read')->urlUsing(fn (Post $post): ?string => $post->featured ? null : "/blog/{$post->id}")])
                 ->schema([

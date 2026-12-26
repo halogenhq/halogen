@@ -3,6 +3,7 @@ import { focusFirstEmpty, modalWidth, recordTitle } from '@halogenhq/core';
 import { recordHeading } from '@halogenhq/core/action-items';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import DiscardDialog from '@/components/actions/discard-dialog.vue';
+import RecordViewBody from '@/components/actions/record-view-body.vue';
 import {
     DIALOG_BODY,
     PHONE_FOOTER,
@@ -10,9 +11,11 @@ import {
     ResponsiveDialogContent,
     SHEET_BODY,
 } from '@/components/patterns/responsive-dialog';
+import { Button } from '@/components/patterns/button';
 import SheetContent from '@/components/patterns/sheet.vue';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -21,7 +24,7 @@ import type { ManagerModalProps } from './props';
 
 // The modal stays open with the fields' errors when the save fails, and a save that another overtook asks which values
 // to keep, as the edit page does.
-const { action, readOnly = false, finalFocus, ...props } = defineProps<ManagerModalProps>();
+const { action, readOnly = false, view, finalFocus, ...props } = defineProps<ManagerModalProps>();
 const emit = defineEmits<{
     // Once the modal's closing animation has ended.
     closed: [];
@@ -37,9 +40,12 @@ const asking = ref(false);
 const round = ref(0);
 // A form that failed to load keeps its skeleton as the modal closes.
 const loading = computed(() => props.status !== undefined);
+const showsEntries = computed(
+    () => view !== undefined || (readOnly && loading.value && props.resource.form.components.length === 0),
+);
 const title = computed(() => {
     const { resource, record } = props;
-    const name = record && recordTitle(resource, record);
+    const name = view ? recordTitle(view.resource, view.record) : record && recordTitle(resource, record);
     return (
         (action && recordHeading(action, t, name, resource.modelLabel)) ??
         (name === undefined
@@ -100,7 +106,7 @@ const sideOf = () => (document.documentElement.dir === 'rtl' ? 'left' : 'right')
     <Sheet v-if="action?.slideOver" v-bind="root">
         <SheetContent
             :side="sideOf()"
-            :class="modalWidth(action.modalWidth, 'md')"
+            :class="cn(showsEntries && '@container', modalWidth(action.modalWidth, 'md'))"
             :initial-focus="initialFocus"
             :final-focus="finalFocus"
         >
@@ -108,7 +114,16 @@ const sideOf = () => (document.documentElement.dir === 'rtl' ? 'left' : 'right')
                 <SheetTitle ref="headingRef" :tabindex="-1" class="outline-none">{{ title }}</SheetTitle>
                 <SheetDescription v-if="action.modalDescription">{{ action.modalDescription }}</SheetDescription>
             </SheetHeader>
+            <template v-if="showsEntries">
+                <RecordViewBody :view="view" :heading="title" :class="SHEET_BODY" />
+                <SheetFooter class="flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end">
+                    <Button type="button" variant="outline" @click="change(false)">
+                        {{ t('relation_managers.close') }}
+                    </Button>
+                </SheetFooter>
+            </template>
             <ManagerForm
+                v-else
                 ref="form"
                 :key="loading ? 'loading' : round"
                 v-bind="content"
@@ -121,7 +136,7 @@ const sideOf = () => (document.documentElement.dir === 'rtl' ? 'left' : 'right')
     </Sheet>
     <ResponsiveDialog v-else v-bind="root">
         <ResponsiveDialogContent
-            :class="modalWidth(action?.modalWidth ?? resource.form.maxWidth, '2xl')"
+            :class="cn(showsEntries && '@container', modalWidth(action?.modalWidth ?? resource.form.maxWidth, '2xl'))"
             :initial-focus="initialFocus"
             :final-focus="finalFocus"
         >
@@ -129,7 +144,16 @@ const sideOf = () => (document.documentElement.dir === 'rtl' ? 'left' : 'right')
                 <DialogTitle ref="headingRef" :tabindex="-1" class="leading-snug outline-none">{{ title }}</DialogTitle>
                 <DialogDescription v-if="action?.modalDescription">{{ action.modalDescription }}</DialogDescription>
             </DialogHeader>
+            <template v-if="showsEntries">
+                <RecordViewBody :view="view" :heading="title" :class="DIALOG_BODY" />
+                <DialogFooter :class="PHONE_FOOTER">
+                    <Button type="button" variant="outline" @click="change(false)">
+                        {{ t('relation_managers.close') }}
+                    </Button>
+                </DialogFooter>
+            </template>
             <ManagerForm
+                v-else
                 ref="form"
                 :key="loading ? 'loading' : round"
                 v-bind="content"

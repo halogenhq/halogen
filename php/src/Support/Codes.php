@@ -13,7 +13,7 @@ use Halogen\Schema\OptionsSource;
  *
  * @internal
  *
- * @phpstan-type Lists array{countries: list<string>, currencies: list<string>, languages: list<string>, longerLanguages: array<string, string>, timeZones: list<string>, timeZoneLinks: list<string>}
+ * @phpstan-type Lists array{countries: list<string>, currencies: list<string>, languages: list<string>, longerLanguages: array<string, string>, minorUnits: array<string, int>, timeZones: list<string>, timeZoneLinks: list<string>}
  */
 final readonly class Codes
 {
@@ -113,6 +113,12 @@ final readonly class Codes
     private static function repeated(array $codes): array
     {
         return array_keys(array_filter(array_count_values($codes), fn (int $count): bool => $count > 1));
+    }
+
+    /** The digits of the minor unit that ISO 4217 gives a currency. */
+    public static function minorUnits(string $currency): int
+    {
+        return self::lists()['minorUnits'][$currency] ?? 2;
     }
 
     /** @return Lists */

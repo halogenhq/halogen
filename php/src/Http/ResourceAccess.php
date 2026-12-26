@@ -161,6 +161,17 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user may view the record, or else change it, on a page or not. A nested resource's is under its
+     * parent's, whose policy answers first.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function reaches(Resource $resource, Model $record): bool
+    {
+        return $this->reachesParent($resource, $record) && ($this->allows($resource, 'view', $record) || $this->allows($resource, 'update', $record));
+    }
+
+    /**
      * Whether another page may show the resource's records: the user lists them, and the tenant has paid for them.
      *
      * @param  Resource<*>  $resource

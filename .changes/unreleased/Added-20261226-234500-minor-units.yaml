@@ -1,0 +1,3 @@
+kind: Added
+body: '`minor_units` (`MinorUnits` in Go, `minorUnits` in PHP) on a text column or entry reads an amount stored in the smallest unit of its currency: `500` is $5.00 in dollars and ¥500 in yen, on the page and in an export.'
+time: 2026-12-26T23:45:00.000000+07:00

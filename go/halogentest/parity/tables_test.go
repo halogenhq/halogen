@@ -27,6 +27,7 @@ func init() {
 		"v1/sparkline-column.json":   sparklineColumn,
 		"v1/cell-links.json":         cellLinks,
 		"v1/record-currency.json":    recordCurrency,
+		"v1/minor-units.json":        minorUnits,
 		"v1/record-peek.json":        recordPeek,
 		"v1/column-details.json":     columnDetails,
 		"v1/filters.json":            filters,
@@ -289,6 +290,24 @@ func recordCurrency(t testing.TB) []conformance.Parts {
 			return entries.New(
 				entries.NewTextEntry(&s.Fee).MoneyFunc(func(*article) string { return "JPY" }),
 				entries.NewTextEntry(&s.ReadingTime).Label("Deposit").Money("EUR").MoneyFunc(func(*article) string { return "" }),
+			)
+		}))},
+	}
+}
+
+func minorUnits(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewTextColumn(&p.Fee).MoneyFunc(func(*post) string { return "JPY" }).MinorUnits(),
+				table.NewTextColumn(&p.ReadingTime).Label("Deposit").Money("EUR").MoneyFunc(func(*post) string { return "" }).MinorUnits(),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Fee).MoneyFunc(func(*article) string { return "JPY" }).MinorUnits(),
+				entries.NewTextEntry(&s.ReadingTime).Label("Deposit").Money("EUR").MinorUnits(),
 			)
 		}))},
 	}

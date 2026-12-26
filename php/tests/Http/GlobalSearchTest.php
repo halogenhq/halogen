@@ -9,6 +9,7 @@ use Halogen\Testing\FakeGlobalSearchProvider;
 use Halogen\Tests\FinderTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Finder\HelpCenter;
+use Halogen\Tests\Fixtures\Finder\PostResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
@@ -86,6 +87,18 @@ it('drops and reports a result that leads to a script', function () {
     Exceptions::assertReported(LogicException::class);
     Exceptions::assertReportedCount(2);
 });
+
+it('leads a record without a page to the URL of its own', function () {
+    PostResource::$hasPages = false;
+    article(['title' => 'Moved']);
+    article(['title' => 'Moved away']);
+    actingAs(user());
+    expect(data_get(palette('moved'), '0.results.*.url'))->toBe(['/blog/moved']);
+
+    Session::invalidate();
+    actingAs(user('guest-writer', 'guest@example.com'));
+    expect(palette('moved'))->toBe([]);
+})->after(fn () => PostResource::$hasPages = true);
 
 it('finds a record whatever the case and the accents of its title and of the search', function (string $search) {
     article(['title' => 'Phở Đặc Biệt at Søren’s']);

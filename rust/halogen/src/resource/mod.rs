@@ -73,7 +73,7 @@ pub use self::parent::{ParentRecord, bound_slug, nested_parent};
 pub(crate) use self::projection::{changed_values, field_name, version_token, view_attributes};
 pub use self::projection::{edit_attributes, index_attributes};
 pub use self::record::{ErasedRecord, RecordFn};
-pub(crate) use self::record_view::{guest_record_view, member_record_view, schema_form, value_icons};
+pub(crate) use self::record_view::{guest_record_view, member_record_view, record_view, schema_form, value_icons};
 pub use self::replaced::{CreateWrite, DeleteWrite, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite};
 pub use self::results::{FormRecord, IndexRecords, Preview, Reordering, SavedRecord, Update, ViewedRecords};
 pub use self::seen::{PageReader, ProgramReader, Reader, Seen};

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NumberFormat } from './contract.gen';
-import { formatKilobytes, formatNumber, limitWords, splitList } from './format';
+import codes from '../../../conformance/vectors/codes.json';
+import { formatKilobytes, formatNumber, limitWords, MINOR_UNITS, splitList } from './format';
 
 const number = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', options).format(value);
 
@@ -44,6 +45,20 @@ describe('formatNumber', () => {
             number(-0.005, { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
         );
         expect(formatNumber(10, { locale: 'en', divideBy: 4 })).toBe(number(2.5, {}));
+    });
+
+    it("divides an amount in minor units by its own currency's, as ISO 4217 has it", () => {
+        expect(MINOR_UNITS).toEqual(codes.minorUnits);
+        const shown = (value: unknown, currency?: string, more: NumberFormat = {}) =>
+            formatNumber(value, { locale: 'en-US', minorUnits: true, currency, ...more })?.replace('\u00a0', ' ');
+        expect(shown(500, 'USD')).toBe('$5.00');
+        expect(shown(500, 'JPY')).toBe('¥500');
+        expect(shown(1250, 'KWD')).toBe('KWD 1.250');
+        expect(shown(1234567, 'IDR'), 'of which Intl shows no digits').toBe('IDR 12,345.67');
+        expect(shown('12345678901234567', 'EUR')).toBe('€123,456,789,012,345.67');
+        expect(shown(129900, 'USD', { decimalPlaces: 0 })).toBe('$1,299');
+        expect(shown(129900000, 'USD', { compact: true })).toBe('$1.3M');
+        expect(shown(500), 'without a currency').toBe('500');
     });
 
     it('writes a number in the locale it is given, and in its short form', () => {

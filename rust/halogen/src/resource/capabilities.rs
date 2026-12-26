@@ -1254,6 +1254,20 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// a relation manager of the model reads its records.
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
 
+    /// As [`scope`](Self::scope), for a relation manager of `owner` over a nested resource, which no parent record
+    /// binds: the records under `owner`, which the user has reached, or under another parent that the user reaches
+    /// through `parent`, the resource that it nests under.
+    fn scope_under(
+        &self,
+        user: Option<&U>,
+        query: ModelQuery,
+        parent: &dyn Resource<U>,
+        owner: &ErasedRecord<'_>,
+    ) -> ModelQuery {
+        let _ = (parent, owner);
+        self.scope(user, query)
+    }
+
     /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
     /// manager of the model checks its records. A record of another model is a `500`.
     fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
@@ -1581,8 +1595,9 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
     /// search first and then those of the highest keys, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its Edit page, or else its View page, unless the
-    /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
-    /// records are found under their parent records, through [`search_nested`](Self::search_nested).
+    /// resource's `global_search_result_url` gives another. A record without a page and without that
+    /// URL is left out. A nested resource finds none here: its records are found under their parent
+    /// records, through [`search_nested`](Self::search_nested).
     fn search<'a>(
         &'a self,
         user: &'a U,

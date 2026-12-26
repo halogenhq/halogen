@@ -56,7 +56,7 @@ use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::page::NestedResource;
 use crate::panel::AnyPanel;
-use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation};
+use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation, RelatedResource};
 use crate::resource::{ModelResource, RecordOptions, Resource};
 use crate::schema::{self, BuiltinActionName, Icon, names};
 use crate::{PanelUser, ResourcePage, Width};
@@ -236,12 +236,12 @@ pub(crate) async fn related_for<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
     model: std::any::TypeId,
-) -> laravel::Result<&'a dyn Resource<U>> {
-    let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
-    if !related.authorization().can_view_any(Some(user)).await? {
+) -> laravel::Result<RelatedResource<'a, U>> {
+    let related = panel.managed_resource_of(model).ok_or_else(|| laravel::abort(404))?;
+    if !related.resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    Ok(&**related)
+    Ok(related)
 }
 
 /// A relation manager's tab, as the edit and View pages list them in `relationManagers`: its
@@ -1210,7 +1210,7 @@ mod tests {
         fn bind<'a>(
             &'a self,
             _: &ErasedRecord<'_>,
-            _: &'a dyn Resource<()>,
+            _: RelatedResource<'a, ()>,
         ) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))
         }

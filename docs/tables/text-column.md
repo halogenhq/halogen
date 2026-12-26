@@ -236,7 +236,7 @@ By default, Halogen uses the currency's decimal places. A price in yen or dong h
 
 ### Changing the unit [#divide_by]
 
-You may divide the number before Halogen formats it using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. If you store prices in cents, divide by 100. The divisor is the same for every record, so if some currencies have no cents, compute the amount in a [column of your own](relationship-columns.md) instead. Here, the shop counts units by the dozen:
+You may divide the number before Halogen formats it using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. Here, the shop counts units by the dozen:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-15]{meta='preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."'}
 
@@ -245,6 +245,8 @@ You may divide the number before Halogen formats it using :rust[`divide_by`]:go[
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-15]{meta='title="app/Admin/ProductResource.php"'}
 
 The divisor must be greater than zero.
+
+Payment providers often send amounts in cents, or in the smallest unit of another currency. If your column stores them that way, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`] after the currency. Each amount is divided by its own currency's unit, so `500` is $5.00 in dollars and ¥500 in yen. Halogen takes the units from ISO 4217. An amount without a currency shows as it is stored. This replaces the divisor, so a column can't have both.
 
 To shorten large numbers, use :rust[`compact`]:go[`Compact`]:php[`compact`]:
 
@@ -684,7 +686,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icons`, `enum_icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
 | Numbers | `numeric`, `money`, `money_with` | `Numeric`, `Money`, `MoneyFunc` | `numeric`, `money`, `moneyUsing` | Set decimal places, one currency, or a currency for each record. |
-| Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |
+| Scale | `divide_by`, `minor_units`, `compact` | `DivideBy`, `MinorUnits`, `Compact` | `divideBy`, `minorUnits`, `compact` | Change units, read amounts stored in cents or shorten large numbers. |
 | Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, time, both or a relative time. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of each part. |

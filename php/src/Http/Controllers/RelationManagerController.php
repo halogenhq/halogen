@@ -16,6 +16,7 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RecordViews;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
@@ -65,12 +66,16 @@ final readonly class RelationManagerController
     }
 
     /** The record as the form starts with it, or as the View action shows it. */
-    public function edit(Request $request, string $record): JsonResponse
+    public function edit(Request $request, string $record, RecordViews $views): JsonResponse
     {
         $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
         $isViewing = $request->query('operation') === 'view';
         $this->access->authorize($this->resource, $isViewing ? 'view' : 'update', $found);
         abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
+        $viewed = $isViewing ? $this->resource->viewedResource() : null;
+        if ($viewed !== null) {
+            return response()->json($views->of($viewed, $found))->header('Cache-Control', 'no-store');
+        }
         $fields = $this->form->fields($this->resource, $found);
         $form = $this->resource->resolveForm();
         $operation = $isViewing ? Operation::View : Operation::Edit;

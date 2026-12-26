@@ -156,6 +156,8 @@ If your records are in several currencies, pass a function to :rust[`money_with`
 
 If the function returns :rust[`None`]:go[an empty string]:php[`null`], the amount uses the currency you passed to :rust[`money`]:go[`Money`]:php[`money`]. Without one, it shows as a plain number.
 
+If your column stores amounts in cents, or in the smallest unit of another currency, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. Then `500` is $5.00 in dollars and ¥500 in yen.
+
 By default, Halogen uses the currency's own decimal places. A price in yen or dong has none. You may change them by adding :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/whole-money]{meta='title="src/admin/resources/orders.rs" preview="A total of $378 without the cents."'}
@@ -636,6 +638,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `money_with`, `locale` | `Numeric`, `Money`, `MoneyFunc`, `Locale` | `numeric`, `money`, `moneyUsing`, `locale` | Set decimal places, one currency, a currency for each record or a language tag. |
+| Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Read an amount stored in cents. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show another format on hover and focus. |

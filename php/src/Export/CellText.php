@@ -9,6 +9,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\DateFormat;
 use Halogen\Schema\NumberFormat;
 use Halogen\Schema\ValueLabel;
+use Halogen\Support\Codes;
 use Illuminate\Support\Facades\Date;
 use Stringable;
 use Throwable;
@@ -54,7 +55,7 @@ final readonly class CellText
         $label = array_find($labels, fn (ValueLabel $label): bool => $label->value === $value);
         $text = match (true) {
             $label !== null => $label->label,
-            $format->numeric instanceof NumberFormat && is_numeric($value) => self::amount($value, $format->numeric).($currency === null ? '' : " {$currency}"),
+            $format->numeric instanceof NumberFormat && is_numeric($value) => self::amount($value, $format->numeric, $currency).($currency === null ? '' : " {$currency}"),
             $format->format instanceof DateFormat && is_string($value) => $this->moment($value, $format->timezone instanceof Absent ? $this->timezone : $format->timezone),
             default => self::plain($value, $separator),
         };
@@ -62,12 +63,16 @@ final readonly class CellText
         return ($format->prefix instanceof Absent ? '' : $format->prefix).$text.($format->suffix instanceof Absent ? '' : $format->suffix);
     }
 
-    private static function amount(int|float|string $value, NumberFormat $format): string
+    private static function amount(int|float|string $value, NumberFormat $format, ?string $currency): string
     {
+        $currency ??= is_string($format->currency) ? $format->currency : null;
+        $digits = $format->minorUnits === true && $currency !== null ? Codes::minorUnits($currency) : null;
+        $divisor = $digits !== null ? 10 ** $digits : $format->divideBy;
         // Most amounts are whole cents, which a float holds.
-        $value = is_int($format->divideBy) && $format->divideBy !== 0 ? (float) $value / $format->divideBy : $value;
+        $value = is_int($divisor) && $divisor !== 0 ? (float) $value / $divisor : $value;
+        $places = is_int($format->decimalPlaces) ? $format->decimalPlaces : $digits;
 
-        return is_int($format->decimalPlaces) ? number_format((float) $value, $format->decimalPlaces, '.', '') : self::plain($value, '');
+        return $places === null ? self::plain($value, '') : number_format((float) $value, $places, '.', '');
     }
 
     /** A day stays as it is, and a time tells its offset. */

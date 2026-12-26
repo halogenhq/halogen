@@ -10,6 +10,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Form\Form;
 use Halogen\Form\FormComponent;
 use Halogen\Form\Layout;
 use Halogen\Form\Shown;
@@ -82,6 +83,9 @@ final class RepeatableEntry extends Entry
         foreach ($this->components as $component) {
             $component->hideWithin(new Shown);
         }
+        foreach (Form::layoutsOf($this->components) as $layout) {
+            $layout->shown->askRecord();
+        }
 
         return $this;
     }
@@ -146,6 +150,7 @@ final class RepeatableEntry extends Entry
                 'loads its items with the record, so they hold no lazy() section.' => array_any($entries, fn (Entry $entry): bool => $entry->shown->lazy !== null),
                 'shows an action on an item, and the resource\'s actions run on its records: remove it.' => array_any($entries, fn (Entry $entry): bool => $entry->suffixAction !== null)
                     || array_any($layouts, fn (FormComponent $layout): bool => $layout->actions() !== []),
+                'asks visibleWhen() or hiddenWhen() of an item, and only the record of a View page answers them: put the condition around the entry.' => array_any(Form::layoutsOf($this->components), fn (Layout $layout): bool => $layout->shown->asksRecord),
                 'shows the columns of its items alone: take the relations and the repeated entries out of its schema().' => array_any($entries, fn (Entry $entry): bool => $entry instanceof self
                     || ! $entry->column instanceof ModelColumn && ! $entry->column instanceof Computed),
             ])),
