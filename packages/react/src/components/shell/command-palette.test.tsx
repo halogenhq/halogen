@@ -150,7 +150,7 @@ describe('CommandPalette', () => {
 
     it('lines up the secondary text of its rows in a column at their end, whatever their labels (B12)', () => {
         const records = [{ slug: 'posts', label: 'Post', key: '12', title: 'A very long title of a post', edit: true }];
-        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1', records }));
+        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1:/admin', records }));
         page();
         palette();
         for (const [option, detail] of [
@@ -167,7 +167,7 @@ describe('CommandPalette', () => {
 
     it("offers the records the user opened last, and none of another user's", () => {
         const records = [{ slug: 'posts', label: 'Post', key: '12', title: 'Rust 2027', edit: true }];
-        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1', records }));
+        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ owner: '1:/admin', records }));
 
         page();
         palette();

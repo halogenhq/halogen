@@ -10,13 +10,13 @@ import {
 } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { ArrowUpRightIcon, CopyIcon, EyeOffIcon, PlusIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import { PanelLink } from '@/components/panel-link';
 import { Button } from '@/components/patterns/button';
 import { linkElement, NavIcon } from '@/components/shell/nav-main';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
-import { useBrowserState } from '@/hooks/use-hydrated';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -27,10 +27,8 @@ export function Home({ guide, hiddenResources = [] }: Pick<DashboardProps, 'guid
     const t = useTranslator();
     const auth = useAuth();
     const panel = usePanel();
-    const [records] = useBrowserState<HomeRecord[]>(
-        () => [],
-        () => homeRecords({ auth, panel }),
-    );
+    const isHydrated = useIsHydrated();
+    const records = useMemo(() => (isHydrated ? homeRecords({ auth, panel }) : []), [isHydrated, auth, panel]);
     const groups = homeGroups(panel);
     if (!guide && hiddenResources.length === 0 && records.length === 0 && groups.length === 0)
         return <p className="text-sm text-muted-foreground">{t('home.empty')}</p>;
@@ -129,7 +127,7 @@ function RecentRecords({ records }: { records: HomeRecord[] }) {
 function RecordRow({ record }: { record: HomeRecord }) {
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
-    const opened = record.openedAt ? formatDate(record.openedAt, { format: 'since', locale, timeZone }) : null;
+    const opened = formatDate(record.openedAt, { format: 'since', locale, timeZone });
     return (
         <Item
             className="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-inset pointer-coarse:min-h-11"

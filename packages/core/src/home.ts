@@ -2,7 +2,7 @@ import type { CreatableResource, HiddenResource, Icon, NavigationItem, Panel } f
 import type { Translator } from './i18n';
 import { navigationItems } from './navigation';
 import { recentRecords, recentRecordUrl, type RecentRecord } from './recent-records';
-import { storageOwnerKey, type StorageOwner } from './user-storage';
+import type { StorageOwner } from './user-storage';
 
 type HomePanel = Pick<Panel, 'path' | 'navigation' | 'creatableResources'>;
 
@@ -30,7 +30,7 @@ export type HomeRecord = RecentRecord & { url: string; icon?: Icon };
 export function homeRecords(owner: StorageOwner & { panel: HomePanel }): HomeRecord[] {
     const { path, navigation } = owner.panel;
     const items = new Map(navigationItems(navigation).map((item) => [item.url, item]));
-    return recentRecords(storageOwnerKey(owner)).flatMap((record) => {
+    return recentRecords(owner).flatMap((record) => {
         const item = items.get(`${path}/${record.slug}`);
         return item ? [{ ...record, url: recentRecordUrl(path, record), icon: item.icon }] : [];
     });

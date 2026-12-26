@@ -14,9 +14,7 @@ const timeZone = useTimeZone();
 const rows = computed(() =>
     records.map((record) => ({
         record,
-        opened: record.openedAt
-            ? formatDate(record.openedAt, { format: 'since', locale: locale.value, timeZone: timeZone.value })
-            : null,
+        opened: formatDate(record.openedAt, { format: 'since', locale: locale.value, timeZone: timeZone.value }),
     })),
 );
 </script>

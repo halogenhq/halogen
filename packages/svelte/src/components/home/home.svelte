@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { homeGroups, homeRecords, type DashboardProps, type HomeRecord } from '@halogenhq/core';
+    import { homeGroups, homeRecords, type DashboardProps } from '@halogenhq/core';
     import { ItemGroup } from '@/components/ui/item';
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
-    import { useBrowserState } from '@/lib/use-hydrated.svelte';
+    import { useIsHydrated } from '@/lib/use-hydrated.svelte';
     import HiddenResources from './hidden-resources.svelte';
     import HomeGuide from './home-guide.svelte';
     import HomeSection from './home-section.svelte';
@@ -15,21 +15,19 @@
     const t = useTranslator();
     const auth = useAuth();
     const panel = usePanel();
-    const records = useBrowserState<HomeRecord[]>(
-        () => [],
-        () => homeRecords({ auth: auth.current, panel: panel.current }),
-    );
+    const hydrated = useIsHydrated();
+    const records = $derived(hydrated.current ? homeRecords({ auth: auth.current, panel: panel.current }) : []);
     const groups = $derived(homeGroups(panel.current));
 </script>
 
-{#if !guide && hiddenResources.length === 0 && records.current.length === 0 && groups.length === 0}
+{#if !guide && hiddenResources.length === 0 && records.length === 0 && groups.length === 0}
     <p class="text-sm text-muted-foreground">{t('home.empty')}</p>
 {:else}
     <div class="flex flex-col gap-6">
         {#if hiddenResources.length > 0}<HiddenResources resources={hiddenResources} />{/if}
         {#if guide}<HomeGuide {guide} />{/if}
-        {#if records.current.length > 0}
-            <HomeSection title={t('home.recent')}><RecentRecords records={records.current} /></HomeSection>
+        {#if records.length > 0}
+            <HomeSection title={t('home.recent')}><RecentRecords {records} /></HomeSection>
         {/if}
         {#each groups as { label, items }, index (index)}
             <HomeSection title={label}>

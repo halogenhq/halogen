@@ -12,19 +12,27 @@ export type RecentRecord = {
     title: string;
     // The user opened its edit page, rather than its View page.
     edit: boolean;
-    // When the user opened it, which an earlier version didn't keep.
-    openedAt?: string;
+    // When the user opened it.
+    openedAt: string;
 };
 
-// Newest first. `owner` is the user and the tenant that they belong to (`storageOwnerKey`).
+type PanelOwner = StorageOwner & { panel?: { path: string } | null };
+
+// Newest first.
 type Stored = { owner: string; records: RecentRecord[] };
 
 const STORAGE = 'halogen:recent-records';
 const LIMIT = 5;
 
-// None when the browser's last user was another, or the same user under another tenant, whose records the panel's URLs
-// don't reach.
-export function recentRecords(owner: string | undefined): RecentRecord[] {
+// The user, their tenant and the panel, as `7@https://example.com/admin/forge:/admin`. `undefined` for a guest.
+function recordsOwner(page: PanelOwner) {
+    const owner = storageOwnerKey(page);
+    return owner !== undefined && page.panel ? `${owner}:${page.panel.path}` : undefined;
+}
+
+// None when the last record was opened by another user, or in another tenant or panel, whose URLs differ.
+export function recentRecords(page: PanelOwner): RecentRecord[] {
+    const owner = recordsOwner(page);
     const stored = readJson<Stored>(STORAGE);
     return owner !== undefined && stored?.owner === owner && Array.isArray(stored.records) ? stored.records : [];
 }
@@ -36,14 +44,14 @@ export function recentRecordUrl(path: string, record: RecentRecord) {
 
 type RecordPage = {
     component: string;
-    props: StorageOwner & { resource?: Resource; record?: ResourceRecord };
+    props: PanelOwner & { resource?: Resource; record?: ResourceRecord };
 };
 
 // For the command palette and the default home, when the page is a record's View or Edit page.
 export function rememberRecord({ component, props }: RecordPage) {
     const { resource, record } = props;
     const edit = component === 'Halogen/Resources/Edit';
-    const owner = storageOwnerKey(props);
+    const owner = recordsOwner(props);
     if ((!edit && component !== 'Halogen/Resources/View') || !resource || !record || !owner) return;
     const opened: RecentRecord = {
         slug: resource.slug,
@@ -53,6 +61,6 @@ export function rememberRecord({ component, props }: RecordPage) {
         edit,
         openedAt: new Date().toISOString(),
     };
-    const others = recentRecords(owner).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
+    const others = recentRecords(props).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
     writeJson(STORAGE, { owner, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored);
 }

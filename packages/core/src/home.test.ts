@@ -91,17 +91,23 @@ describe('homeRecords', () => {
         });
     });
 
-    it('takes an entry that was stored without a time', () => {
-        const record = { slug: 'orders', label: 'Order', key: '1', title: '#1', edit: false };
-        stored.set(KEY, JSON.stringify({ owner: '1', records: [record] }));
-        expect(homeRecords(owner)).toEqual([{ ...record, url: '/admin/orders/1', icon: 'package' }]);
-    });
-
-    it('leaves out the records of a resource that the menu no longer lists, and those of another user', () => {
+    it('leaves out the records of a resource that the menu no longer lists, and those of another user, tenant or panel', () => {
         open('1');
         expect(homeRecords({ ...owner, panel: { path: '/admin', navigation: [] } })).toEqual([]);
-        expect(recentRecords('2')).toEqual([]);
         expect(homeRecords({ ...owner, auth: { user: { id: 2 } } })).toEqual([]);
+        const { panel } = owner;
+        expect(homeRecords({ ...owner, panel: { ...panel, tenant: { url: 'https://example.com/anvil' } } })).toEqual(
+            [],
+        );
+        expect(recentRecords({ ...owner, panel: { path: '/store' } })).toEqual([]);
+        expect(recentRecords({ auth: owner.auth })).toEqual([]);
+        expect(recentRecords(owner)).toHaveLength(1);
+    });
+
+    it('drops the records that were stored without their panel', () => {
+        const record = { slug: 'orders', label: 'Order', key: '1', title: '#1', edit: false };
+        stored.set(KEY, JSON.stringify({ owner: '1', records: [record] }));
+        expect(homeRecords(owner)).toEqual([]);
     });
 });
 

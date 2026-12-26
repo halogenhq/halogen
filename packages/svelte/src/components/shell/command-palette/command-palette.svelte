@@ -38,7 +38,6 @@
         recentRecords,
         recentRecordUrl,
         rememberedUrl,
-        storageOwnerKey,
         trim,
         type NavigationItem,
     } from '@halogenhq/core';
@@ -97,7 +96,7 @@
     const owner = $derived({ auth: auth.current, panel });
     const actions = $derived(pageKeyBindings(bindings.current.filter((binding) => !binding.onRow)));
     // The records as they were when the palette opened.
-    const recent = $derived(open ? recentRecords(storageOwnerKey(owner)) : []);
+    const recent = $derived(open ? recentRecords(owner) : []);
     let isSearching = $state(false);
 
     // What to run once the palette has closed and returned the focus, such as an action whose modal takes it next.

@@ -16,7 +16,7 @@ const pathnameOf = (url: string) => new URL(url, 'http://localhost').pathname;
 </script>
 
 <script setup lang="ts">
-import { isPanelUrl, recentRecords, recentRecordUrl, rememberedUrl, storageOwnerKey, trim } from '@halogenhq/core';
+import { isPanelUrl, recentRecords, recentRecordUrl, rememberedUrl, trim } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
 import { HistoryIcon, KeyboardIcon, LayoutGridIcon, MessageSquareTextIcon, PlusIcon, ZapIcon } from '@lucide/vue';
@@ -67,7 +67,7 @@ const actions = computed(() =>
     })),
 );
 // The records as they were when the palette opened.
-const recent = computed(() => (open.value ? recentRecords(storageOwnerKey(owner())) : []));
+const recent = computed(() => (open.value ? recentRecords(owner()) : []));
 const navigation = computed(() =>
     (panel.value.navigation ?? []).flatMap((group) =>
         group.items.flatMap((item) => [
