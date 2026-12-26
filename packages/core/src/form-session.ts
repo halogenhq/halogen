@@ -167,12 +167,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let version = options.record?.version as Conflict['version'] | undefined;
     // The version of another user's save, which the form takes once the user has chosen.
     let savedVersion: Conflict['version'] | undefined;
-    // The live field whose change goes once no write runs, and the one whose change waits for the user to stop typing
+    // The live fields whose changes go once no write runs, and the one whose change waits for the user to stop typing
     // or to leave it.
-    let changed: string | null = null;
+    let changed: string[] = [];
     let waiting: { name: string; timer?: ReturnType<typeof setTimeout> } | null = null;
-    // The live requests in flight, and the latest, the only one whose answer applies.
+    // The live requests in flight, all of one field, and the latest, the only one whose answer applies. Another field's
+    // change goes after them, with the state that they set.
     let asking = 0;
+    let asked: string | null = null;
     let latest = 0;
     const edits = { count: 0, last: new Map<string, number>() };
     // The edits when the save in flight was sent, which the moves of its items since follow.
@@ -214,11 +216,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const pump = () => {
         if (listeners.size === 0) return;
         followEdits();
-        if (changed !== null && !isWriting()) sendChange();
+        if (!isWriting()) sendChange();
         if (
             resubmit &&
             !processing &&
-            changed === null &&
+            changed.length === 0 &&
             asking === 0 &&
             !validating &&
             runningAction === null &&
@@ -361,9 +363,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const sendChange = () => {
         const { live } = options;
-        const name = changed;
-        changed = null;
-        if (!live || name === null) return;
+        if (!live) changed = [];
+        const name = changed.find((field) => asking === 0 || field === asked);
+        if (!live || name === undefined) return;
+        changed = changed.filter((field) => field !== name);
+        asked = name;
         const request = ++latest;
         const sent = edits.count;
         asking++;
@@ -384,26 +388,29 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             });
     };
 
+    const queueChange = (name: string) => {
+        changed = [...changed.filter((field) => field !== name), name];
+    };
+
     const flush = (name?: string) => {
         const next = waiting;
         if (!next || (name !== undefined && next.name !== name)) return false;
         clearTimeout(next.timer);
         waiting = null;
-        changed = next.name;
+        queueChange(next.name);
         pump();
         return true;
     };
 
     const updateState = (name: string, wait?: number) => {
         if (!options.live) return;
-        const other = waiting && waiting.name !== name ? waiting.name : null;
-        clearTimeout(waiting?.timer);
-        waiting = null;
+        const isWaiting = waiting?.name === name;
+        if (isWaiting || wait !== undefined) clearTimeout(waiting?.timer);
         if (wait === undefined) {
-            // The state it sends carries the waiting field's value too.
-            changed = name;
+            if (isWaiting) waiting = null;
+            queueChange(name);
         } else {
-            if (other !== null) changed = other;
+            if (waiting && !isWaiting) queueChange(waiting.name);
             waiting = { name, timer: Number.isFinite(wait) ? setTimeout(() => flush(), wait) : undefined };
         }
         pump();
@@ -414,7 +421,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const moveItems = (list: string, from: number[]) => {
         patches = movedPaths(patches, list, from);
         // With no request in flight, no answer reads the moves before this one.
-        const idle = changed === null && asking === 0 && !runningAction && !validating && saving === null;
+        const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
         changeErrors((all) => movedPaths(all, list, from));
         emit();
@@ -573,7 +580,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (uploads > 0) return;
         // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
-        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
+        if (flush() || changed.length > 0 || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
             return;
         }
