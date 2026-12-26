@@ -12,8 +12,9 @@ final readonly class SocialAccount
     /**
      * @param  string  $id  The provider's own, which stays when the user changes their address there.
      * @param  string|null  $verifiedEmail  Null for an address that the provider doesn't say it verified, which anyone could have typed.
+     * @param  array<array-key, mixed>  $raw  All that the provider answered, such as the user's `groups`, as Socialite's `getRaw()` gives it.
      */
-    public function __construct(public string $provider, public string $id, public ?string $name, public ?string $verifiedEmail) {}
+    public function __construct(public string $provider, public string $id, public ?string $name, public ?string $verifiedEmail, public array $raw = []) {}
 
     /** @internal */
     public static function of(string $provider, User $user): self
@@ -25,6 +26,6 @@ final readonly class SocialAccount
         $id = $user->getId();
         $email = $user->getEmail();
 
-        return new self($provider, is_scalar($id) ? (string) $id : '', $user->getName(), $isVerified && $email !== '' ? $email : null);
+        return new self($provider, is_scalar($id) ? (string) $id : '', $user->getName(), $isVerified && $email !== '' ? $email : null, $raw);
     }
 }
