@@ -10,7 +10,7 @@ use crate::PanelUser;
 use crate::entries::PeekSpec;
 use crate::form::input::check_relationships;
 use crate::form::options::{form_option_labels, has_option_labels, related_resources};
-use crate::form::{Field, FormSpec, item_fields};
+use crate::form::{Field, FormSpec, Operation, item_fields};
 use crate::macro_support::{table_for, untrashed_condition};
 use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
