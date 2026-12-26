@@ -213,7 +213,7 @@ final class TextInput extends Field
         return $this->beside(
             new Column($this->column->model(), "{$this->name()}_confirmation", isInput: true),
             RuleKind::Confirmed,
-            fn (mixed $own, mixed $other): bool => $own !== $other,
+            static fn (mixed $own, mixed $other): bool => $own !== $other,
         );
     }
 
@@ -261,25 +261,25 @@ final class TextInput extends Field
      */
     public function gt(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::Gt, fn (int $order): bool => $order > 0);
+        return $this->comparedWith($column, RuleKind::Gt, static fn (int $order): bool => $order > 0);
     }
 
     /** @param Column<Model|Input, int|float|string> $column */
     public function gte(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::Gte, fn (int $order): bool => $order >= 0);
+        return $this->comparedWith($column, RuleKind::Gte, static fn (int $order): bool => $order >= 0);
     }
 
     /** @param Column<Model|Input, int|float|string> $column */
     public function lt(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::Lt, fn (int $order): bool => $order < 0);
+        return $this->comparedWith($column, RuleKind::Lt, static fn (int $order): bool => $order < 0);
     }
 
     /** @param Column<Model|Input, int|float|string> $column */
     public function lte(Column $column): self
     {
-        return $this->comparedWith($column, RuleKind::Lte, fn (int $order): bool => $order <= 0);
+        return $this->comparedWith($column, RuleKind::Lte, static fn (int $order): bool => $order <= 0);
     }
 
     public function prefix(string $prefix): self
@@ -456,7 +456,7 @@ final class TextInput extends Field
     {
         $this->compared["{$kind->value}()"] = $column;
 
-        return $this->beside($column, $kind, function (mixed $own, mixed $other) use ($holds): bool {
+        return $this->beside($column, $kind, static function (mixed $own, mixed $other) use ($holds): bool {
             $order = Condition::order($own, $other);
 
             return $order !== null && ! $holds($order);
