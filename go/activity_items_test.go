@@ -96,3 +96,10 @@ func TestAChangeNamesTheRecordsThatItsItemsChose(t *testing.T) {
 		t.Errorf("the change names %+v", named)
 	}
 }
+
+func TestAnAddedItemThatEqualsAnotherIsNamedToo(t *testing.T) {
+	named := namedBy("slots", slots(), jsontext.Value(`[{"id":1,"band_id":4}]`), jsontext.Value(`[{"id":1,"band_id":4},{"id":1,"band_id":4}]`), nil, nil)
+	if len(named) != 1 || !reflect.DeepEqual(named[0].keys, []string{"4"}) {
+		t.Errorf("the change names %+v", named)
+	}
+}

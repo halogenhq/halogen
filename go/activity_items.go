@@ -297,16 +297,23 @@ func namedBy(path string, input bind.Input, old, current jsontext.Value, was, is
 	return named
 }
 
-// apart returns two lists without the items that both hold, and any other values as they are.
+// apart returns two lists without the items that both hold, each as often as both hold it, and any other values as they
+// are.
 func apart(old, current jsontext.Value) (jsontext.Value, jsontext.Value) {
 	var was, is []jsontext.Value
 	if json.Unmarshal(old, &was) != nil || json.Unmarshal(current, &is) != nil || was == nil || is == nil {
 		return old, current
 	}
 	without := func(items, others []jsontext.Value) []jsontext.Value {
-		return slices.DeleteFunc(slices.Clone(items), func(item jsontext.Value) bool {
-			return slices.ContainsFunc(others, func(other jsontext.Value) bool { return sameJSON(item, other) })
-		})
+		rest, left := []jsontext.Value{}, slices.Clone(others)
+		for _, item := range items {
+			if at := slices.IndexFunc(left, func(other jsontext.Value) bool { return sameJSON(item, other) }); at < 0 {
+				rest = append(rest, item)
+			} else {
+				left = slices.Delete(left, at, at+1)
+			}
+		}
+		return rest
 	}
 
 	return encodedOr(without(was, is), old), encodedOr(without(is, was), current)
@@ -538,7 +545,12 @@ func deletedRecords(ctx context.Context, input bind.Input, keys []string) ([]str
 	if allowed, err := isAllowed(related.authorizeViewAny(ctx)); err != nil || !allowed {
 		return nil, err
 	}
-	found, err := related.model.Query().WhereIn(related.resolved.keyColumn, keys).Pluck(ctx, related.resolved.keyColumn)
+	of, err := keyFieldType(related.model.Type())
+	parsed := bind.ParsedKeys(keys, of)
+	if err != nil || len(parsed) == 0 {
+		return nil, err
+	}
+	found, err := related.model.Query().WhereIn(related.resolved.keyColumn, parsed).Pluck(ctx, related.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -547,5 +559,12 @@ func deletedRecords(ctx context.Context, input bind.Input, keys []string) ([]str
 		held[fmt.Sprint(key)] = true
 	}
 
-	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return held[key] }), nil
+	var gone []string
+	for _, key := range parsed {
+		if text := fmt.Sprint(key); !held[text] {
+			gone = append(gone, text)
+		}
+	}
+
+	return gone, nil
 }

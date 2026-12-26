@@ -205,7 +205,7 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 // A key that the column can't hold is no user's, where PostgreSQL fails on it.
 func (p *panel) userOfKey(ctx context.Context, key string) (auth.Authenticatable, error) {
 	of, err := keyFieldType(p.users.Type())
-	if err != nil || len(parsedKeys(of, []string{key})) == 0 {
+	if err != nil || len(bind.ParsedKeys([]string{key}, of)) == 0 {
 		return nil, err
 	}
 

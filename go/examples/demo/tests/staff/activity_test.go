@@ -524,3 +524,23 @@ func TestADeletedColleagueIsNamedToNobodySinceTheStaffListKeepsThemFromSome(t *t
 		t.Error("the history names a colleague who is gone")
 	}
 }
+
+func TestAnEntryOfAFieldThatHeldTextStillReads(t *testing.T) {
+	c := tests.New(t)
+	chief := tests.As(t, c, models.RoleAdmin)
+	if err := admin.Activity.Record(c.Context(), halogen.Activity{
+		Actor: "1", Panel: "/admin", Resource: "posts", RecordKey: "1", Event: "updated", Tenant: "1",
+		Changes: []halogen.FieldChange{
+			{Field: "reviewer_id", Old: []byte(`"draft"`), New: []byte(`"published"`)},
+			{Field: "tags", Old: []byte(`["rust","1"]`), New: []byte(`["2.5"]`)},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if titles := titlesOf(t, chief, "reviewer_id"); len(titles) > 0 {
+		t.Errorf("the entry names %q", titles)
+	}
+	if titles := titlesOf(t, chief, "tags"); !slices.Equal(titles, []string{"Rust"}) {
+		t.Errorf("the entry names the tags %q", titles)
+	}
+}
