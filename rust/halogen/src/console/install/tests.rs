@@ -135,7 +135,7 @@ fn scaffolds_the_panel_and_runs_again_without_changes() {
     assert!(command.contains("#[command(\"make:halogen-user\")]"), "{command}");
     assert!(
         command.contains(
-            "            name: &name,\n            email: &email,\n            password: &password,\n            \
+            "                name: &name,\n                email: &email,\n                password: &password,\n                \
                  email_verified_at: verified.then(laravel::now),\n"
         ),
         "{command}"
@@ -332,7 +332,7 @@ fn the_user_command_takes_the_columns_that_an_access_rule_may_read() {
         "    role: Option<String>,\n",
         "    is_owner: bool,\n",
         "console.choice(\"Role\", labels)",
-        "            role,\n            is_owner,\n",
+        "                role,\n                is_owner,\n",
         "halogen::panel_url_for(&user)",
     ] {
         assert!(command.contains(expected), "{expected} isn't in {command}");

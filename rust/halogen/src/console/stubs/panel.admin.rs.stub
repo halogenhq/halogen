@@ -6,6 +6,5 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<{{ renderer }}>()
+    Panel::new(AdminPolicy::view_panel).renderer::<{{ renderer }}>()
 }

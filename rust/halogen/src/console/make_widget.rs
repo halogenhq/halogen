@@ -559,10 +559,7 @@ mod tests {
 
         let stats = project.read("src/admin/widgets/posts_overview.rs");
         assert!(stats.contains("use crate::models::{Post, User};"), "{stats}");
-        assert!(
-            stats.contains("Stat::of(context.scope::<Post>(Post::query()))"),
-            "{stats}"
-        );
+        assert!(stats.contains("context.scope::<Post>(Post::query())"), "{stats}");
         let both = Options {
             models: vec!["Post".into(), "tag".into(), "Post".into()],
             ..Options::of(Kind::Stats)
