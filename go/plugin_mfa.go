@@ -12,12 +12,14 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
@@ -224,9 +226,9 @@ func (p *panel) requireFactor(r *web.Request, path, key string) *web.Response {
 }
 
 type factorAnswer struct {
-	Provider string `json:"provider"`
-	Code     string `json:"code"`
-	Recovery string `json:"recovery_code"`
+	Provider string                        `json:"provider"`
+	Code     string                        `json:"code"`
+	Recovery validation.Sometimes[*string] `json:"recovery_code"`
 }
 
 func (p *panel) attemptFactor(r *web.Request, user auth.Authenticatable) (factorAnswer, error) {
@@ -235,7 +237,6 @@ func (p *panel) attemptFactor(r *web.Request, user auth.Authenticatable) (factor
 		return input, err
 	}
 	input.Code = strings.TrimSpace(input.Code)
-	input.Recovery = strings.TrimSpace(input.Recovery)
 
 	return input, p.countFactorAttempt(r, user)
 }
@@ -308,8 +309,10 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var accepted bool
-	if input.Recovery != "" {
-		accepted, err = p.factors.SpendRecoveryCode(r, user, input.Recovery)
+	sent, isRecovery := input.Recovery.Get()
+	recovery := optional.Value(sent)
+	if recovery != "" {
+		accepted, err = p.factors.SpendRecoveryCode(r, user, recovery)
 	} else {
 		accepted, err = p.factors.Verify(r, p.path, user, input.Provider, input.Code)
 	}
@@ -319,13 +322,14 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 	if !accepted {
 		factor := ""
 		switch {
-		case input.Recovery != "":
+		case recovery != "":
 			factor = "recovery_code"
 		case slices.Contains(enabled, input.Provider):
 			factor = input.Provider
 		}
 		dispatch(r, SecondFactorFailed{Panel: p.path, Actor: user.AuthIdentifier(), Factor: factor, IP: r.IP()})
-		return p.invalidFactor(r, input.Recovery != "")
+		// The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
+		return p.invalidFactor(r, isRecovery)
 	}
 	if !logged {
 		return p.finishLogin(r, user, remember)

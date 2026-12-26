@@ -147,6 +147,7 @@
                 "flash": { "description": "The page's flash data." },
                 "errors": { "description": "The page's validation errors, by field." },
                 "json": { "description": "A JSON body." },
+                "body": { "type": "string", "description": "The body as it is, such as an empty one." },
                 "stream": {
                     "type": "array",
                     "description": "The chunks of a body of the AI SDK's UI message stream: the JSON of each server-sent `data:` line in order, each a MessageChunk of the contract, matched as json is. The body ends with `data: [DONE]`, which the list leaves out.",

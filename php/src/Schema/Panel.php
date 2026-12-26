@@ -48,6 +48,7 @@ final readonly class Panel extends WireObject
         public Width|Absent $maxContentWidth = Absent::Property,
         public array|Absent $navigation = Absent::Property,
         public NotificationsPosition|Absent $notificationsPosition = Absent::Property,
+        public string|Absent $passwordConfirmationUrl = Absent::Property,
         public array|Absent $renderHooks = Absent::Property,
         public Width|Absent $simplePageMaxContentWidth = Absent::Property,
         public SubNavigationPosition|Absent $subNavigationPosition = Absent::Property,

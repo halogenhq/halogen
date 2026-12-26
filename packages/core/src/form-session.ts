@@ -44,6 +44,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
 import { endSession } from './session-ended';
@@ -106,6 +107,10 @@ export type FormSessionOptions = {
     draftKey?: string;
     // Saves the edit page `delay` milliseconds after the last change, but one to the fields `except`.
     autosave?: { delay: number; except?: ReadonlySet<string> };
+    // The action that the form's save runs, which may ask the user to confirm it's them first.
+    runs?: ConfirmedAction;
+    // Of the modal that holds the form (`LoadedModal`), which gives up the question as it closes.
+    signal?: AbortSignal;
     // The content locales of a form with translatable fields, the form's `locales`, and the page's address, whose
     // `?locale=` names the one that the form opens in. The page's, so that the server draws the locale that the browser
     // takes over.
@@ -127,6 +132,8 @@ type Submission = {
     wrap?: (values: FormValues) => object;
     only?: string[];
     isAutosave?: boolean;
+    // Whether `runs` has asked the user to confirm it's them.
+    confirmed?: boolean;
 };
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
@@ -190,6 +197,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
+    let leaving = new AbortController();
     let revision = 0;
 
     const publish = () => {
@@ -475,6 +483,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
+        // It runs until its answer has applied, so that a save meanwhile waits for the values it sets.
+        const onWaiting = (waiting: boolean) => {
+            runningAction = waiting ? action.name : null;
+            emit();
+        };
+        confirmFirst(action, () => sendAction(action, actions), { onWaiting, signal: askSignal() });
+    };
+
+    const sendAction = (action: FormAction, actions: ActionsEndpoint) => {
         const sent = edits.count;
         runningAction = action.name;
         emit();
@@ -543,6 +560,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         return true;
     };
 
+    // A form in no modal gives up the question as it leaves the page.
+    const askSignal = () => options.signal ?? leaving.signal;
+
+    const onWaiting = (waiting: boolean) => {
+        processing = waiting;
+        emit();
+    };
+
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
@@ -551,6 +576,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
             return;
+        }
+        if (options.runs && !submission.confirmed) {
+            const run = () => {
+                processing = false;
+                send({ ...submission, confirmed: true });
+                emit();
+            };
+            return confirmFirst(options.runs, run, { onWaiting, signal: askSignal() });
         }
         // The save takes every change so far. A later one sets off a delay of its own.
         if (!only) clearTimeout(autosaveTimer);
@@ -876,6 +909,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
+            if (leaving.signal.aborted) leaving = new AbortController();
             const stops = [subscribeToVisits(pump)];
             if (options.draftKey !== undefined) stops.push(followPage());
             stopFollowing = () => {
@@ -887,6 +921,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             if (!listeners.delete(listener) || listeners.size > 0) return;
             stopFollowing?.();
             stopFollowing = undefined;
+            leaving.abort();
             clearTimeout(waiting?.timer);
             waiting = null;
             clearTimeout(draftTimer);

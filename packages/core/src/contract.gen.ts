@@ -3883,45 +3883,7 @@ export type AiScope = 'read' | 'write' | 'delete' | 'actions';
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "AuthConfirmPasswordProps".
  */
-export type AuthConfirmPasswordProps = SharedProps & {
-    /**
-     * The page that the user returns to without confirming: the one the action ran from.
-     */
-    cancelUrl: string;
-    /**
-     * Whether the user has a password, which the page asks for without a second factor. With neither, the
-     * page offers to log in again, since a recent login then confirms it's them.
-     */
-    hasPassword: boolean;
-    /**
-     * Whether the user may answer with one of their recovery codes instead.
-     */
-    hasRecovery: boolean;
-    /**
-     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
-     * when the provider is a passkey.
-     */
-    passkeyOptions?: unknown;
-    /**
-     * The second factor that the page asks for, by its ID, when the user has one.
-     */
-    provider?: string | null;
-    /**
-     * The second factors that the user turned on, in the panel's order, which the page asks for
-     * instead of the password, and offers a choice between when there are several. None asks for the
-     * password.
-     */
-    providers: MultiFactorChallengeProvider[];
-    /**
-     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-     */
-    resendUrl?: string | null;
-    /**
-     * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
-     * second factor.
-     */
-    url: string;
-};
+export type AuthConfirmPasswordProps = SharedProps & PasswordConfirmation;
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
  *
@@ -5613,6 +5575,55 @@ export interface AppAuthenticationState {
     recoveryCodesRemaining: number;
 }
 /**
+ * How a user confirms it's them: with their password, or with their second factor when they turned one
+ * on. The confirm page has it among its props, and answers it alone to a request that expects JSON and
+ * isn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PasswordConfirmation".
+ */
+export interface PasswordConfirmation {
+    /**
+     * The page that the user returns to without confirming: the one the action ran from.
+     */
+    cancelUrl: string;
+    /**
+     * Whether the user has a password, which the page asks for without a second factor. With neither, the
+     * page offers to log in again, since a recent login then confirms it's them.
+     */
+    hasPassword: boolean;
+    /**
+     * Whether the user may answer with one of their recovery codes instead.
+     */
+    hasRecovery: boolean;
+    /**
+     * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+     * when the provider is a passkey.
+     */
+    passkeyOptions?: unknown;
+    /**
+     * The second factor that the page asks for, by its ID, when the user has one.
+     */
+    provider?: string | null;
+    /**
+     * The second factors that the user turned on, in the panel's order, which the page asks for
+     * instead of the password, and offers a choice between when there are several. None asks for the
+     * password.
+     */
+    providers: MultiFactorChallengeProvider[];
+    /**
+     * Where "Send a new code" posts, when the provider sends its codes, as email authentication does. It
+     * answers as `url` does, with a `202`.
+     */
+    resendUrl?: string | null;
+    /**
+     * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
+     * second factor. A wrong one's error names the field that it sent. A right one gets a `201` without a
+     * body when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.
+     */
+    url: string;
+}
+/**
  * A provider of a multi-factor challenge, as the page offers it.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -6218,6 +6229,19 @@ export interface OauthServer {
      * Its URL, which the token is bound to (RFC 8707).
      */
     url: string;
+}
+/**
+ * Whether the user confirmed it's them within the panel's timeout, from
+ * `GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "PasswordConfirmationStatus".
+ */
+export interface PasswordConfirmationStatus {
+    /**
+     * Whether an action that requires a confirmation runs without another.
+     */
+    confirmed: boolean;
 }
 /**
  * What a cell or an entry of a relationship shows of its related record in a card, `GET {resource}/{key}/peek`, under the policy's `view`: the infolist of the record's View page with the entries that `entries[]` names, in their order, or else with every entry outside a lazy section.
@@ -11575,6 +11599,12 @@ export interface Action {
      */
     requiresConfirmation: boolean;
     /**
+     * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+     * timeout: the renderer asks for it before it sends the run, and a run without it leads to the
+     * confirm page.
+     */
+    requiresPasswordConfirmation?: boolean;
+    /**
      * Whether a run carries the version of the record as the page or the row showed it, which the
      * server compares with the record's current one before the action runs: a record action's in
      * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
@@ -16392,6 +16422,12 @@ export interface Panel {
      * Where the toasts show, the bottom end of the page unless set.
      */
     notificationsPosition?: NotificationsPosition;
+    /**
+     * Where a member confirms it's them, which the dialog over an action that requires it asks. The
+     * panel's own URL, since `path` may be the current tenant's. Left out on a page of a host that doesn't
+     * answer it, whose runs lead to the confirm page.
+     */
+    passwordConfirmationUrl?: string;
     /**
      * The URL path that the page's panel routes answer under, which the renderer builds the URLs of
      * the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel

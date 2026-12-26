@@ -6,6 +6,7 @@
             "icon": "undo-2",
             "color": "danger",
             "requiresConfirmation": true,
+            "requiresPasswordConfirmation": true,
             "modalDescription": "The customer gets back what they paid.",
             "modalWidth": "md"
         }

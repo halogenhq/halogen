@@ -260,7 +260,7 @@ You may also add it to the panel itself, using `MultiFactorAuthenticationProvide
 
 ## Asking for a code in your own pages
 
-For an action of the panel, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] on it, as the [profile page](profile.md) shows. Halogen then asks for the user's factor, or for their password if they have none.
+For an action of the panel, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] on it, as the [profile page](profile.md#password-confirmation) shows. Before the action runs, a dialog asks for the user's factor, or for their password if they have none. The user may choose another of their factors in the dialog, or use a recovery code.
 
 :::rust
 A page outside the panel may use the same factors. Tell the factor who is asked, on which page and in which session, using a `Challenge`. Here, the shop mails a code before it shows its bank details:

@@ -250,6 +250,8 @@ function ActionForm(props: ActionFormProps) {
             }),
         },
         live: { url: `${url}/form-state` },
+        runs: action,
+        signal: loaded.signal,
     });
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);

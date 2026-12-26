@@ -13,6 +13,7 @@ import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 import { endSession } from './session-ended';
+import { shownPanel } from './toast';
 import { isVisitingConfirmation } from './writes';
 
 const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
@@ -28,6 +29,8 @@ vi.mock('./writes', async (original) => ({
 }));
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
+
+vi.mock('./toast', async (original) => ({ ...(await original<typeof import('./toast')>()), shownPanel: vi.fn() }));
 
 type FakeValidator = {
     validate: ReturnType<typeof vi.fn>;
@@ -1114,5 +1117,36 @@ describe("a session's actions", () => {
         await asked[0].answer({ state: { status: 'published' } });
         expect(visits).toHaveLength(1);
         expect(visits[0].data).toEqual({ title: 'Hello', slug: '', status: 'published' });
+    });
+
+    describe('that requires a confirmation', () => {
+        const publish = { name: 'publish', requiresPasswordConfirmation: true } as FormAction;
+        const actions = { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } } as const;
+        beforeEach(() => {
+            const panel = { path: '/admin', locale: 'en', passwordConfirmationUrl: '/admin/confirm-password' };
+            vi.mocked(shownPanel).mockReturnValue(panel as never);
+        });
+        afterEach(() => void vi.mocked(shownPanel).mockReset());
+
+        it('saves once its answer applied, though the user saved while the server was asked who runs it', async () => {
+            const { session, form } = open({ components: fields, actions });
+            session.setValue('title', 'Hello');
+            session.runAction(publish);
+            session.submit('post', '/admin/posts');
+            expect(form().runningAction).toBe('publish');
+            await asked[0].answer({ confirmed: true });
+            expect(asked[1].config.url).toBe('/admin/posts/form-actions/publish');
+            expect(visits).toHaveLength(0);
+            await asked[1].answer({ state: { status: 'published' } });
+            expect(visits.map(({ data }) => data)).toEqual([{ title: 'Hello', slug: '', status: 'published' }]);
+        });
+
+        it('runs nothing once the form has left the page', async () => {
+            const { session } = open({ components: fields, actions });
+            session.runAction(publish);
+            stops.pop()?.();
+            await asked[0].answer({ confirmed: true });
+            expect(asked).toHaveLength(1);
+        });
     });
 });

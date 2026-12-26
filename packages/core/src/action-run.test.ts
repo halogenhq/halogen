@@ -112,7 +112,7 @@ describe('postRun', () => {
     it("shows an optimistic run's outcome at once, and its refusal as a toast over the page", async () => {
         const optimistic = () => undefined;
         const onProcessing = vi.fn();
-        postRun('/admin/posts/7/actions/approve', runs, { optimistic }, onProcessing);
+        postRun({}, '/admin/posts/7/actions/approve', runs, { optimistic }, { onProcessing });
         await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
         const [, , visit] = sent();
         expect(visit.optimistic).toBe(optimistic);
@@ -125,7 +125,7 @@ describe('postRun', () => {
 
     it('keeps a run that flashed a refusal from its success', () => {
         const onSuccess = vi.fn();
-        postRun('/admin/posts/7/actions/publish', runs, { onSuccess });
+        postRun({}, '/admin/posts/7/actions/publish', runs, { onSuccess });
         const refused = { props: {}, flash: { toasts: [{ status: 'danger', title: 'Not yet' }] } };
         sent()[2].onSuccess?.(refused as never, undefined as never);
         expect(onSuccess).not.toHaveBeenCalled();

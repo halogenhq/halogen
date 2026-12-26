@@ -654,57 +654,7 @@
                     "$ref": "./shared.schema.json#/$defs/SharedProps"
                 },
                 {
-                    "type": "object",
-                    "properties": {
-                        "cancelUrl": {
-                            "description": "The page that the user returns to without confirming: the one the action ran from.",
-                            "type": "string"
-                        },
-                        "hasPassword": {
-                            "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
-                            "type": "boolean"
-                        },
-                        "hasRecovery": {
-                            "description": "Whether the user may answer with one of their recovery codes instead.",
-                            "type": "boolean"
-                        },
-                        "passkeyOptions": {
-                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
-                            "tsType": "unknown"
-                        },
-                        "provider": {
-                            "description": "The second factor that the page asks for, by its ID, when the user has one.",
-                            "type": [
-                                "string",
-                                "null"
-                            ]
-                        },
-                        "providers": {
-                            "description": "The second factors that the user turned on, in the panel's order, which the page asks for\ninstead of the password, and offers a choice between when there are several. None asks for the\npassword.",
-                            "items": {
-                                "$ref": "#/$defs/MultiFactorChallengeProvider"
-                            },
-                            "type": "array"
-                        },
-                        "resendUrl": {
-                            "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does.",
-                            "type": [
-                                "string",
-                                "null"
-                            ]
-                        },
-                        "url": {
-                            "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor.",
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "url",
-                        "providers",
-                        "cancelUrl",
-                        "hasPassword",
-                        "hasRecovery"
-                    ]
+                    "$ref": "#/$defs/PasswordConfirmation"
                 }
             ],
             "unevaluatedProperties": false
@@ -2420,6 +2370,74 @@
                 }
             ],
             "unevaluatedProperties": false
+        },
+        "PasswordConfirmation": {
+            "description": "How a user confirms it's them: with their password, or with their second factor when they turned one\non. The confirm page has it among its props, and answers it alone to a request that expects JSON and\nisn't an Inertia visit, which the dialog over an action that asks for a confirmation makes.",
+            "type": "object",
+            "properties": {
+                "cancelUrl": {
+                    "description": "The page that the user returns to without confirming: the one the action ran from.",
+                    "type": "string"
+                },
+                "hasPassword": {
+                    "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
+                    "type": "boolean"
+                },
+                "hasRecovery": {
+                    "description": "Whether the user may answer with one of their recovery codes instead.",
+                    "type": "boolean"
+                },
+                "passkeyOptions": {
+                    "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                    "tsType": "unknown"
+                },
+                "provider": {
+                    "description": "The second factor that the page asks for, by its ID, when the user has one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "providers": {
+                    "description": "The second factors that the user turned on, in the panel's order, which the page asks for\ninstead of the password, and offers a choice between when there are several. None asks for the\npassword.",
+                    "items": {
+                        "$ref": "#/$defs/MultiFactorChallengeProvider"
+                    },
+                    "type": "array"
+                },
+                "resendUrl": {
+                    "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does. It\nanswers as `url` does, with a `202`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "url": {
+                    "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor. A wrong one's error names the field that it sent. A right one gets a `201` without a\nbody when the request expects JSON and isn't an Inertia visit, and a redirect otherwise.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "providers",
+                "cancelUrl",
+                "hasPassword",
+                "hasRecovery"
+            ]
+        },
+        "PasswordConfirmationStatus": {
+            "description": "Whether the user confirmed it's them within the panel's timeout, from\n`GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires it.",
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "description": "Whether an action that requires a confirmation runs without another.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "confirmed"
+            ],
+            "additionalProperties": false
         },
         "RecordPeek": {
             "additionalProperties": false,

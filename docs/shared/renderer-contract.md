@@ -142,6 +142,30 @@ Core has functions that keep the session and the order of requests right. You ne
 
 Give Inertia `visitOptions` as its default options. This function only adds a header, `X-Halogen-Save-Session`. It goes on every request that writes, and on a visit of the user that loads a part of the page, such as a filter. The server then keeps the session and its [messages](routes.md#flash-and-errors). A reload in the background has no such header, so an unused session can end. If a request is redirected, keep the header.
 
+### Confirming the user
+
+An action with `requiresPasswordConfirmation` runs only for a user who confirmed recently who they are. The actions and forms of core ask before they send the run, at `passwordConfirmationUrl` of the [`panel` prop](page-props.md). Your renderer draws the question, in a dialog beside the page and above whatever is open. Read it with these functions:
+
+```ts
+import { getConfirmation, subscribeToConfirmation } from '@halogenhq/core/password-confirmation'
+```
+
+`getConfirmation` returns the question, whose methods answer that question alone. Key the dialog's content by its `id`, so that each question starts empty.
+
+| Member | Use |
+|---|---|
+| `confirmation` | The props of the [`ConfirmPassword` page](page-props.md#account-pages), so both may use one component |
+| `open`, `loading` | Whether the dialog is open, and whether another way to confirm is loading |
+| `accept(status, notify)` | Call it with the response's status when the answer succeeds. A `201` sends the run |
+| `refuse(failure, notify)` | Call it with any failure other than a `422`, whose errors you show beside the field |
+| `choose(provider, notify)` | Shows another of the user's factors |
+| `resend(notify)` | Sends another code |
+| `dismiss()` | Closes the dialog, and nothing runs. Leaving the page does the same |
+
+Post the answer to `confirmation.url` as JSON, with Inertia's `useHttp`.
+
+If you send the run of an action yourself, wrap it in `confirmFirst(action, run, { onWaiting, signal })`. `onWaiting` tells you whether to disable the trigger, and `signal` gives the question up when the modal that asked closes. Without a `passwordConfirmationUrl`, it sends the run at once, and the server leads the user to the page.
+
 ### Writing and reloading
 
 A reload that starts before a save may bring back old values. Call `trackVisits` once when your renderer starts. It counts the visits and writes that are on their way, and the other functions read this count. This function changes a record and later loads its row again:

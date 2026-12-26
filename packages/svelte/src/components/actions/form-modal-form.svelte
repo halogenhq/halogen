@@ -109,6 +109,8 @@
             }),
         },
         live: { url: `${url}/form-state` },
+        runs: action,
+        signal: loaded.signal,
     }));
     provideHostForm(store);
     const processing = useFormSelector(store, (form) => form.processing);
@@ -140,7 +142,7 @@
     function send(event: SubmitEvent) {
         event.preventDefault();
         if (loaded.loading) return;
-        if (options.optimistic) return optimistically({ url, slug, options }, onDone, t);
+        if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, onDone, t);
         store.submit(
             'post',
             runUrl(url, options.version),

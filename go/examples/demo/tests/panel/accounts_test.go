@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -165,7 +166,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	const confirm = "/admin/confirm-password"
 	author.Get(confirm).AssertOK().AssertProp("provider", nil).AssertProp("providers", []any{}).AssertProp("hasPassword", true)
 	halogentest.ConfirmPassword(author, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
-	halogentest.ConfirmPassword(author, "/admin", "password").AssertRedirect("/admin")
+	halogentest.ConfirmPassword(author, "/admin", "password").AssertCreated()
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "3" })
 	user := client.Find[models.User](3)
 	if err := model.Update(client.Context(), &user, db.Values{"has_email_authentication": true}); err != nil {
@@ -173,10 +174,10 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	}
 	byEmail := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	byEmail.Get(confirm).AssertOK().AssertProp("provider", "email")
-	byEmail.WithHeader("Referer", confirm).PostJSON(confirm+"/codes", map[string]string{"provider": "email"}).AssertRedirect(confirm)
+	byEmail.PostJSON(confirm+"/codes", map[string]string{"provider": "email"}).AssertStatus(http.StatusAccepted)
 	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](2)
 	code := halogentest.EmailAuthenticationCode(t, emails, &user)
-	byEmail.PostJSON(confirm, map[string]string{"provider": "email", "code": code}).AssertRedirect("/admin")
+	byEmail.PostJSON(confirm, map[string]string{"provider": "email", "code": code}).AssertCreated()
 	byEmail.PostJSON(confirm, map[string]string{"provider": "email", "code": code}).AssertUnprocessable().AssertInvalid("code")
 }
 
@@ -194,7 +195,7 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 	browser.PostJSON(change, map[string]string{"role": "viewer"}).AssertStatus(423)
 	halogentest.ConfirmPassword(browser, "/admin", "password").AssertUnprocessable().AssertInvalid("code")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmationFailed) bool { return e.Actor == "1" })
-	browser.PostJSON(confirm, map[string]string{"provider": "app", "code": halogentest.AppAuthenticationCode(t, client.Context(), &adminUser)}).AssertRedirect("/admin")
+	browser.PostJSON(confirm, map[string]string{"provider": "app", "code": halogentest.AppAuthenticationCode(t, client.Context(), &adminUser)}).AssertCreated()
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "1" })
 	browser.WithHeader("Referer", "/admin/forge/staff").PostJSON(change, map[string]string{"role": "viewer"}).AssertRedirect("/admin/forge/staff")
 	changed := client.Find[models.User](3)

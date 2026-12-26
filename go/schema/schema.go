@@ -79,9 +79,9 @@ type Action struct {
 	// RequiresConfirmation is whether the action asks the user to confirm before it runs.
 	RequiresConfirmation bool `json:"requiresConfirmation"`
 	// RequiresPasswordConfirmation is whether a run needs the user's password, or their second factor,
-	// confirmed within the panel's timeout: a run without it leads to the confirm page first. It stays
-	// on the server.
-	RequiresPasswordConfirmation *bool `json:"-"`
+	// confirmed within the panel's timeout: the renderer asks for it before it sends the run, and a run
+	// without it leads to the confirm page.
+	RequiresPasswordConfirmation *bool `json:"requiresPasswordConfirmation,omitzero"`
 	// RequiresVersion is whether a run carries the version of the record as the page or the row showed
 	// it, which the server compares with the record's current one before the action runs: a record
 	// action's in its state's `version`, a bulk action's per selected row in the list's

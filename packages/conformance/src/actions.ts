@@ -7,12 +7,29 @@ import type {
     RecordActionState,
     Resource,
 } from '@halogenhq/core';
-import { router } from '@inertiajs/core';
+import { followPage } from '@halogenhq/core';
+import { HttpResponseError, router } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, described, find, get, message, recordVisits, said, server, settle, stage, type } from './harness';
+import {
+    click,
+    described,
+    find,
+    focus,
+    get,
+    labelled,
+    message,
+    press,
+    recordVisits,
+    reply,
+    said,
+    server,
+    settle,
+    stage,
+    type,
+} from './harness';
 import { posts, records, row } from './posts';
-import type { ActionScene, ListScene, Mount } from './scene';
+import { scenePage, type ActionScene, type ListScene, type Mount } from './scene';
 
 const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
 
@@ -778,6 +795,183 @@ export function runActions({ mount }: ActionsOptions): void {
                 await page({ purge: {} });
                 await confirm('Purge the cache', 'Purge the cache');
                 expect(ran()).toEqual(['/admin/calendar/actions/purge']);
+            });
+        });
+
+        describe('that requires a confirmation', () => {
+            const url = '/admin/confirm-password';
+            const panel = { passwordConfirmationUrl: url };
+            const app = { id: 'app', label: 'Authenticator app', input: { type: 'code', length: 6 } };
+            const riddle = { id: 'riddle', label: 'Riddle', input: { type: 'code', length: 4 } };
+            const offer = {
+                url,
+                providers: [app, riddle],
+                provider: 'app',
+                resendUrl: null,
+                cancelUrl: '/admin',
+                hasPassword: true,
+                hasRecovery: true,
+            };
+            // What the server says of the user, whose right code is 123456.
+            const member = (state: { confirmed: boolean }, right: (answer: unknown) => unknown = (answer) => answer) =>
+                answers(({ method, url: asked, params, data }) => {
+                    if (asked === `${url}/status`) return state;
+                    if (method === 'get') return { ...offer, provider: (params?.provider as string) ?? 'app' };
+                    const given = JSON.parse(String(data)) as Record<string, string>;
+                    if (asked === url && given.provider === 'app' && given.code === '123456') return right(reply(201));
+                    const errors =
+                        given.recovery_code === undefined
+                            ? { code: ['Wrong or expired code. Try again.'] }
+                            : { recovery_code: ['Wrong or used code. Try another one.'] };
+                    const body = { message: 'Wrong code', errors };
+                    const response = { status: 422, data: JSON.stringify(body), headers: {} };
+                    return Promise.reject(new HttpResponseError('Wrong code', response));
+                });
+            const feature: Action = { ...(header.actions[0] as Action), requiresPasswordConfirmation: true };
+            const page = async (drawn: ActionScene | ListScene) => {
+                const props = { ...drawn.props, page: { ...drawn.props?.page, panel } };
+                const shown = { ...drawn, props } as ActionScene;
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: scenePage(shown) } }));
+                await scene.show(shown);
+            };
+            const form = async () => within(await get('dialog', 'Feature the post'));
+            const title = message({ message: 'auth.password_confirmation.title' });
+            const asks = () => get('dialog', title);
+            const code = () => labelled(message({ message: 'auth.multi_factor.code' }));
+            // The field sends the code with its last digit.
+            const answered = async (value: string) => type(await code(), value);
+            const send = async () => {
+                await type((await form()).getByRole('textbox', { name: 'Note' }), 'Lead story');
+                const button = (await form()).getByRole('button', { name: 'Feature on the front page' });
+                await focus(button);
+                await click(button);
+                return button;
+            };
+            const sent = () => runs().map(({ path, data }) => [path, data]);
+            const lead = ['/admin/posts/1/actions/feature', { note: 'Lead story' }];
+
+            let unfollow: () => void;
+            beforeEach(() => void (unfollow = followPage()));
+            afterEach(() => unfollow());
+
+            it('runs with no question for a user who confirmed lately', async () => {
+                member({ confirmed: true });
+                await page({ ...header, actions: [feature] });
+                await send();
+                await waitFor(() => expect(sent()).toEqual([lead]));
+                expect(reads.map((read) => read.url)).toEqual([`${url}/status`]);
+                expect(screen.queryByRole('dialog', { name: title })).toBeNull();
+            });
+
+            it('asks over its modal, and then runs once with what the user typed', async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                const button = await send();
+                fireEvent.click(button);
+                await waitFor(async () => expect(document.activeElement).toBe(await code()));
+                expect(described(await asks())).toBe('Enter the code from your authenticator app');
+                await scene.audit();
+                await answered('123456');
+                await waitFor(() => expect(sent()).toEqual([lead]));
+                expect(reads.filter((read) => read.url === `${url}/status`)).toHaveLength(1);
+                await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
+            });
+
+            it('tells a wrong answer where the user typed it, and runs nothing', async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                await send();
+                await answered('000000');
+                await find({ text: 'Wrong or expired code. Try again.' });
+                await waitFor(async () => expect(document.activeElement).toBe(await code()));
+                expect(sent()).toEqual([]);
+                await answered('123456');
+                await waitFor(() => expect(sent()).toEqual([lead]));
+            });
+
+            it('leaves its modal as it was when the user closes the question', async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                const button = await send();
+                const question = await asks();
+                await press(await code(), 'Escape');
+                await waitFor(() => expect(question.isConnected).toBe(false));
+                expect((await form()).getByRole('textbox', { name: 'Note' })).toHaveProperty('value', 'Lead story');
+                await waitFor(() => expect(document.activeElement).toBe(button));
+                expect(sent()).toEqual([]);
+                await click(button);
+                await answered('123456');
+                await waitFor(() => expect(sent()).toEqual([lead]));
+            });
+
+            it("offers the user's other ways to confirm without leaving the page", async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                await send();
+                await click(within(await asks()).getByRole('button', { name: 'Riddle' }));
+                await waitFor(async () => expect((await code()).maxLength).toBe(4));
+                expect(reads.at(-1)?.params).toEqual({ provider: 'riddle' });
+                const recovery = message({ message: 'auth.multi_factor.challenge.use_recovery_code' });
+                await click(within(await asks()).getByRole('button', { name: recovery }));
+                await labelled(message({ message: 'auth.multi_factor.recovery_code' }));
+                expect(visits).toEqual([]);
+            });
+
+            it('takes no right answer for a question that the user closed as one for the next', async () => {
+                let arrive!: () => void;
+                const late = new Promise<void>((resolve) => (arrive = resolve));
+                member({ confirmed: false }, (answer) => late.then(() => answer));
+                await page({ ...header, actions: [feature] });
+                const button = await send();
+                const question = await asks();
+                await answered('123456');
+                await press(question, 'Escape');
+                await waitFor(() => expect(question.isConnected).toBe(false));
+                await click(button);
+                await asks();
+                arrive();
+                await settle();
+                expect(sent()).toEqual([]);
+                await asks();
+            });
+
+            it("takes nothing but the server's 201 for a right answer", async () => {
+                member({ confirmed: false }, () => reply(200, {}));
+                await page({ ...header, actions: [feature] });
+                await send();
+                await answered('123456');
+                await find({ text: { message: 'errors.error' } });
+                await asks();
+                expect(sent()).toEqual([]);
+            });
+
+            it('says that a recovery code is missing where the user types it', async () => {
+                member({ confirmed: false });
+                await page({ ...header, actions: [feature] });
+                await send();
+                const recovery = message({ message: 'auth.multi_factor.challenge.use_recovery_code' });
+                await click(within(await asks()).getByRole('button', { name: recovery }));
+                await labelled(message({ message: 'auth.multi_factor.recovery_code' }));
+                const confirm = message({ message: 'auth.password_confirmation.action' });
+                const buttons = within(await asks()).getAllByRole('button');
+                const cancel = message({ message: 'actions.cancel' });
+                expect(
+                    buttons
+                        .map((button) => button.textContent.trim())
+                        .filter(Boolean)
+                        .slice(-2),
+                ).toEqual([cancel, confirm]);
+                await click(within(await asks()).getByRole('button', { name: confirm }));
+                await find({ text: 'Wrong or used code. Try another one.' });
+                expect(sent()).toEqual([]);
+            });
+
+            it('asks before a run that has no modal', async () => {
+                member({ confirmed: false });
+                await page(list([{ ...feature, modalHeading: undefined, schema: undefined }]));
+                await click(await trigger('Async traits', 'Feature'));
+                await answered('123456');
+                await waitFor(() => expect(sent()).toEqual([['/admin/posts/2/actions/feature', {}]]));
             });
         });
 

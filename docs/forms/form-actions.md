@@ -114,7 +114,7 @@ In this example, the shop asks before it puts a product code in capitals. The :r
 
 The :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] method limits how often a user may run the action. Here they may run it 30 times an hour.
 
-To make sure of who is at the keyboard, use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`]. If the user hasn't [confirmed their password](../users/profile.md#password-confirmation) recently, Halogen asks for it first:
+To make sure of who is at the keyboard, use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`]. If the user hasn't [confirmed their password](../users/profile.md#password-confirmation) recently, a dialog over the form asks for it first:
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/password]{meta='title="src/admin/actions/normalize_sku.rs"'}
 

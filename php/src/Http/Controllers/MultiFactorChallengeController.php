@@ -80,6 +80,7 @@ final readonly class MultiFactorChallengeController
             return $login;
         }
         $this->factors->resend($request, $login->user);
+        SecondFactors::tellSent();
 
         return redirect()->back(fallback: $this->flow->challengeUrl());
     }
