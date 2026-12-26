@@ -300,7 +300,9 @@
         {#if actions}<div
                 class={cn(
                     'min-w-0 @xl/list:block @xl/list:flex-auto',
-                    embedded?.actionsAbove ? 'hidden' : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                    embedded?.actionsAbove
+                        ? 'hidden'
+                        : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
                 )}
             >
                 {@render actions()}

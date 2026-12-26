@@ -183,9 +183,8 @@ test('on a phone, the selection bar stays in view as the queue scrolls', async (
 
 test('a list without records shows its empty state alone', async ({ page }) => {
     await page.goto('/admin/forge/posts/7');
-    const issues = page
-        .locator('[data-slot="card"]')
-        .filter({ has: page.getByRole('heading', { name: 'Issues that led with it', exact: true }) });
+    // The list takes the place of its skeleton inside the region.
+    const issues = page.getByRole('region', { name: 'Issues that led with it', exact: true });
     await issues.scrollIntoViewIfNeeded();
     await expect(issues.getByText('No issues', { exact: true })).toBeVisible();
     await expect(issues.getByRole('textbox'), 'nothing to search').toHaveCount(0);

@@ -233,7 +233,9 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
             cn(
                 'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
                 // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-                !hasControls && !filters && (!$slots.actions ? 'hidden' : embedded?.actionsAbove && 'hidden @xl/list:grid'),
+                !hasControls &&
+                    !filters &&
+                    (!$slots.actions ? 'hidden' : embedded?.actionsAbove && 'hidden @xl/list:grid'),
                 until() && HIDDEN_FROM[until()!],
             )
         "
@@ -282,7 +284,9 @@ useInlineChips(toolbar, chipsPlace, () => on.hasChips);
                 :class="
                     cn(
                         'min-w-0 @xl/list:block @xl/list:flex-auto',
-                        embedded?.actionsAbove ? 'hidden' : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
+                        embedded?.actionsAbove
+                            ? 'hidden'
+                            : 'min-w-9 flex-[0_999_auto] @max-xl/list:pointer-coarse:min-w-11',
                     )
                 "
             >
