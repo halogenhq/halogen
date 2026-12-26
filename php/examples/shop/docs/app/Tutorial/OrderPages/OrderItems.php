@@ -42,7 +42,7 @@ final class OrderItems extends RelationManager
     }
 
     // #region getting-started/tutorial-orders/view-page-8
-    private function updateTotal(OrderItem $item): void
+    public static function updateTotal(OrderItem $item): void
     {
         $total = OrderItem::query()
             ->where('order_id', $item->order_id)
@@ -56,19 +56,19 @@ final class OrderItems extends RelationManager
     #[\Override]
     public function afterCreate(Model $item): void
     {
-        $this->updateTotal($item);
+        self::updateTotal($item);
     }
 
     #[\Override]
     public function afterSave(Model $item): void
     {
-        $this->updateTotal($item);
+        self::updateTotal($item);
     }
 
     #[\Override]
     public function afterDelete(Model $item): void
     {
-        $this->updateTotal($item);
+        self::updateTotal($item);
     }
     // #endregion getting-started/tutorial-orders/view-page-9
 }

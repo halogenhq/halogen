@@ -24,14 +24,14 @@ mod seeded_sales_populate_workflow {
 
 mod total_follows_items {
     use app::admin::resources::{
-        CategoryResource, CustomerResource, OrderItemResource, ProductResource,
-        TagResource,
+        CategoryResource, CustomerResource, ProductResource, TagResource,
     };
     use app::models::{Order, OrderItem, OrderPolicy, Product, User};
     use app::policies::AdminPolicy;
+    use getting_started::tutorial_orders::items_keep_their_order::OrderItemResource;
     use getting_started::tutorial_orders::total_follows_items::ItemsRelationManager;
     use halogen::Panel;
-    use halogen::action::DeleteAction;
+    use halogen::action::{DeleteAction, DeleteBulkAction};
     use halogen::form::{Form, TextInput};
     use halogen::relation_manager::RelationManagers;
     use halogen::table::{Table, TextColumn};
@@ -106,6 +106,53 @@ mod total_follows_items {
 
         items
             .call_action::<DeleteAction>(item.id, ())
+            .acting_as(&staff)
+            .await
+            .assert_redirect();
+        assert_eq!(total(&order).await?, Decimal::from(20));
+        Ok(())
+    }
+
+    #[laravel::test(app = create)]
+    async fn the_total_follows_an_item_changed_on_its_own_pages(
+        app: Application,
+    ) -> laravel::Result<()> {
+        let staff = User::factory().staff().create().await?;
+        let order = Order::factory().create().await?;
+        let other = Order::factory().create().await?;
+        let product = Product::factory().create().await?;
+        let line = |order: &Order, quantity: i32| {
+            FormData::new()
+                .set(OrderItem::order_id, order.id)
+                .set(OrderItem::product_id, product.id)
+                .set(OrderItem::quantity, quantity)
+                .set(OrderItem::unit_price, Decimal::from(20))
+        };
+
+        for quantity in [2, 1] {
+            app.halogen()
+                .store::<OrderItemResource>(line(&order, quantity))
+                .acting_as(&staff)
+                .await
+                .assert_redirect();
+        }
+        assert_eq!(total(&order).await?, Decimal::from(60));
+
+        let item = OrderItem::query()
+            .filter(OrderItem::order_id.eq(order.id))
+            .filter(OrderItem::quantity.eq(2))
+            .first_or_fail()
+            .await?;
+        app.halogen()
+            .update::<OrderItemResource>(item.id, line(&other, 5))
+            .acting_as(&staff)
+            .await
+            .assert_redirect();
+        assert_eq!(OrderItem::find_or_fail(item.id).await?.order_id, order.id);
+        assert_eq!(total(&order).await?, Decimal::from(120));
+
+        app.halogen()
+            .call_bulk_action::<OrderItemResource, DeleteBulkAction>([item.id], ())
             .acting_as(&staff)
             .await
             .assert_redirect();

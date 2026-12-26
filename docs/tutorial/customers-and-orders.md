@@ -532,7 +532,17 @@ Then call it from the [hooks](../resources/lifecycle-hooks.md) of the relation m
 
 ::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/OrderItems.php#getting-started/tutorial-orders/view-page-9]{meta='title="app/Admin/RelationManagers/OrderItems.php"'}
 
-Choose **Edit** on the order, add a line and open the order again. The total includes it.
+The items also have [a resource of their own](#showing-the-items). It isn't in the sidebar, but its pages answer at `/admin/order-items`, and it runs its own hooks. :rust[Export `update_total` from `src/admin/relation_managers/mod.rs`, and add the same three hooks to `OrderItemResource`.]:go[End the chain in `OrderItems` with the same three calls.]:php[Add the same three hooks to `OrderItemResource`. There they call `OrderItems::updateTotal($item)`.]
+
+An item that moves to another order would leave the first one with an old total. An item never moves in Shop, so disable the order on the Edit page:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-10]{meta='title="src/admin/resources/order_items.rs"'}
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/items_with_total.go#getting-started/tutorial-orders/view-page-10]{meta='title="admin/order_items.go"'}
+
+::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/OrderItemResource.php#getting-started/tutorial-orders/view-page-10]{meta='title="app/Admin/OrderItemResource.php"'}
+
+Choose **Edit** on an order, add a line and open the order again. The total includes it.
 
 Your team can still type another total in the form. To prevent this, [disable the field on the Edit page](../forms/fields.md#preventing-changes).
 
