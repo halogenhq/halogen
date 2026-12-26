@@ -28,10 +28,10 @@
 </script>
 
 <script lang="ts">
-    import { frameDraft, withoutRequiredMarks, type AuthLoginProps } from '@halogenhq/core';
+    import { clearLoginError, frameDraft, withoutRequiredMarks, type AuthLoginProps } from '@halogenhq/core';
     import { isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
     import { Link, router } from '@inertiajs/svelte';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
     import PasskeyLogin from '@/components/auth/passkey-login.svelte';
     import FormRenderer from '@/components/form/form-renderer.svelte';
@@ -83,6 +83,11 @@
             if (fields.some((field) => field.name === name)) store.setValue(name, value);
         }
         plain.closest('[data-halogen-shell]')?.remove();
+    });
+
+    $effect(() => {
+        const { loginField } = panel.current;
+        return untrack(() => clearLoginError(store, loginField));
     });
 
     function submit(event: SubmitEvent) {

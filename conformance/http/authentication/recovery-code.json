@@ -15,6 +15,13 @@
             "response": { "status": 200, "component": "Halogen/Auth/MultiFactorChallenge", "props": { "hasRecovery": true, "$etc": true } }
         },
         {
+            "request": { "method": "POST", "path": "/admin/multi-factor-authentication/challenge", "json": { "recovery_code": "" } },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "recovery_code": ["Wrong or used code. Try another one."] } }
+            }
+        },
+        {
             "request": { "method": "POST", "path": "/admin/multi-factor-authentication/challenge", "json": { "recovery_code": "forgeadmin-singlecode" } },
             "response": { "status": 302, "redirect": "/admin/forge" }
         },

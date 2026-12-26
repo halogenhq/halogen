@@ -1,38 +1,21 @@
 <script lang="ts">
     import type { ResourcesIndexProps, WithOnceProps } from '@halogenhq/core';
-    import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
-    import { Link, usePage } from '@inertiajs/svelte';
+    import { emptyStateCreates } from '@halogenhq/core/table';
+    import { usePage } from '@inertiajs/svelte';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { ResourceHeaderActions } from '@/components/actions/header-actions';
-    import CreateLink from '@/components/create-link.svelte';
-    import { Button } from '@/components/patterns/button';
-    import { useTranslator } from '@/lib/i18n';
-    import { usePanel } from '@/lib/panel-context.svelte';
+    import CreateButton from '@/components/create-button.svelte';
 
-    // The header's actions of a resource's list. A simple resource's Create opens its modal over the list.
+    // The header's actions of a resource's list, after the New button.
     const page = usePage<WithOnceProps<ResourcesIndexProps, 'resource'>>();
-    const panel = usePanel();
-    const t = useTranslator();
     const list = $derived(page.props);
+    const creates = $derived(list.canCreate && !emptyStateCreates(list.resource, list.records, list.query));
 </script>
 
 {#snippet primary()}
-    <Button size="lg">
-        {#snippet render({ props })}
-            {#if list.simple}
-                <Link {...props} href={recordModalUrl(page.url, null)} {...RECORD_MODAL_VISIT}>{@render label()}</Link>
-            {:else}
-                <CreateLink {...props} href={`${panel.current.path}/${list.resource.slug}/create`}>
-                    {@render label()}
-                </CreateLink>
-            {/if}
-        {/snippet}
-    </Button>
-{/snippet}
-
-{#snippet label()}
-    <PlusIcon data-icon="inline-start" />
-    {t('resources.actions.new', { label: list.resource.modelLabel })}
+    <CreateButton size="lg" resource={list.resource} isSimple={!!list.simple}>
+        {#snippet icon()}<PlusIcon data-icon="inline-start" />{/snippet}
+    </CreateButton>
 {/snippet}
 
 <ResourceHeaderActions
@@ -40,5 +23,5 @@
     actions={list.headerActions}
     states={list.actionStates}
     deepLinks
-    primary={list.canCreate ? primary : undefined}
+    primary={creates ? primary : undefined}
 />

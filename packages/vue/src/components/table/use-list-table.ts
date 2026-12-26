@@ -1,4 +1,5 @@
 import {
+    isReturning,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     type RecordGroup,
@@ -176,7 +177,8 @@ export function useListTable(
 
     const rows = computed(() => table.getRowModel().rows);
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
-    const settled = ref(rows.value.length <= EAGER_ROWS);
+    // One that the user came back to shows them all, since its scroll needs every row's height.
+    const settled = ref(rows.value.length <= EAGER_ROWS || isReturning());
     let timer: ReturnType<typeof setTimeout> | undefined;
     onMounted(() => (timer = setTimeout(() => (settled.value = true))));
     onBeforeUnmount(() => clearTimeout(timer));

@@ -757,9 +757,6 @@ impl TableSpec {
 
     /// Where the row of `record` leads.
     pub fn record_url_of(&self, record: &ErasedRecord<'_>) -> RecordUrl {
-        if self.record_click.is_some_and(|click| click != RecordClick::Page) {
-            return RecordUrl::Disabled;
-        }
         match &self.record_url {
             RowLink::Page => RecordUrl::Page,
             RowLink::Custom(url) => match url.call(record) {

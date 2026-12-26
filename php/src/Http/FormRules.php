@@ -23,6 +23,7 @@ use Halogen\Resource;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\Operation;
 use Halogen\Tenancy\TenantOwnership;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
@@ -36,6 +37,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class FormRules
 {
     public function __construct(private PanelResources $resources, private RelatedRecords $related, private TenantOwnership $tenant, private FileSaves $files, private RelatedFields $relatedFields) {}

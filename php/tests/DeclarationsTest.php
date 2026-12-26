@@ -68,10 +68,12 @@ use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
+use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Agenda;
@@ -239,6 +241,34 @@ it('lists what contradicts in a list', function () {
         "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
     ]);
+});
+
+it('refuses a reorder hook of a list that keeps no order', function (array $resources, array $problems) {
+    /** @var list<Halogen\Resource<*>> $resources */
+    expect(array_map(fn (string $problem): string => Str::after($problem, ' has '), problems(fn (Declarations $declarations) => $declarations->check($resources))))->toBe($problems);
+})->with(function (): iterable {
+    $refusal = 'a reorder hook, but its table isn\'t reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().';
+    yield 'before' => [[new class extends Faults\ShelfResource
+    {
+        public function beforeReorder(array $records): void {}
+    }], [$refusal]];
+    yield 'after' => [[new class extends Faults\ShelfResource
+    {
+        public function afterReorder(array $records): void {}
+    }], [$refusal]];
+    $ordered = new class extends Faults\AuditedResource
+    {
+        public function table(Columns $course): Table
+        {
+            return parent::table($course)->defaultSort($course->position)->withoutPagination()->reorderable($course->position);
+        }
+
+        public function beforeReorder(array $records): void {}
+    };
+    $lens = Lens::make('latest')->table(fn (): Table => Table::make([TextColumn::make((new Columns(Course::class))->title)]));
+    yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], []];
+    yield 'that a parent shares' => [[new class extends Faults\AuditedResource {}], []];
+    yield 'none' => [[new Faults\ShelfResource], []];
 });
 
 it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {

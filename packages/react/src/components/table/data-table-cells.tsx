@@ -56,6 +56,8 @@ export type RowState = {
     canUpdate: boolean;
     // Whether a click does more than follow the row's link.
     clicks: boolean;
+    // The action that a click runs, in a relation manager.
+    opens: string | null;
     expanded: boolean;
 };
 export const RowContext = createContext<RowState | null>(null);

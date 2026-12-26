@@ -134,8 +134,9 @@ export {
 } from './form-values';
 export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
-export { frameDraft } from './login';
+export { clearLoginError, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
+export { homeGroups, homeRecords, type HomeGroup, type HomeItem, type HomeRecord } from './home';
 export { isMember } from './member';
 export {
     activeItem,
@@ -160,6 +161,7 @@ export {
     peekUrl,
 } from './record';
 export { listOf, withList } from './record-navigation';
+export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, type PagePart, pageStarter, startControls } from './page-parts';
 export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
@@ -214,6 +216,7 @@ export { managerProp } from './relation-managers';
 export { reportFailure } from './report-failure';
 export {
     visitOptions,
+    isReturning,
     trackVisits,
     isWriting,
     isVisiting,

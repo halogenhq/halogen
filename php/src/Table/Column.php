@@ -372,6 +372,15 @@ abstract class Column implements Laid
         return $column;
     }
 
+    /** @internal */
+    public function withoutSearch(): static
+    {
+        $column = clone $this;
+        $column->isSearchable = false;
+
+        return $column;
+    }
+
     /** @internal What the closures give the record's cell. */
     public function cell(Model $record): ?CellState
     {

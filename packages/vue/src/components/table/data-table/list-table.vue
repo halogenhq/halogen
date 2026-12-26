@@ -15,11 +15,12 @@ const ContentLocaleSwitcher = lazyPart(() => import('@/components/form/content-l
 </script>
 
 <script setup lang="ts">
-import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isBlankList,
     isNarrowed,
     isSelecting,
     listsTableOrder,
@@ -29,6 +30,7 @@ import {
     showsCards,
     shownTab,
     shownView,
+    withoutTools,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { computed, inject, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
@@ -89,6 +91,8 @@ const resource = useKept(() => props.resource);
 const schema = computed(() => resource.value.table);
 const base = computed(() => `${panel.value.path}/${resource.value.slug}`);
 const listBase = computed(() => listUrl(panel.value.path, resource.value));
+// A relation manager's filters are its own, which its related resource's list may lack.
+const filtersUrl = computed(() => props.embedded?.url || listBase.value);
 const isEmbedded = computed(() => !!props.embedded);
 const phone = useIsBelow('sm');
 const narrow = computed(() => phone.value || !!props.embedded?.isNarrow);
@@ -125,7 +129,7 @@ const rules = computed(() =>
         bulkActions: props.bulkActions,
         base: base.value,
         panelPath: panel.value.path,
-        embedded: isEmbedded.value,
+        embedded: props.embedded?.rows,
         editInModal: props.editInModal,
         expands: expansion.expands.value,
     }),
@@ -155,7 +159,7 @@ const showsActions = computed(() => {
 const labels = useFilterLabels(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
 }));
 const runner = useActionRunner(() => ({
     slug: resource.value.slug,
@@ -177,8 +181,11 @@ watch(canReorder, (can) => {
     if (!can) reorderingOn.value = false;
 });
 // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-const preview = ref<{ key: string; open: boolean } | null>(null);
-const onPreview = (key: string) => (preview.value = { key, open: true });
+const preview = ref<{ key: string; title?: string; open: boolean } | null>(null);
+function onPreview(key: string) {
+    const row = shownRows.value.find(({ id }) => id === key);
+    preview.value = { key, title: row && recordTitle(resource.value, row.original), open: true };
+}
 
 const views = computed(() => (props.embedded ? null : props.savedViews));
 const session = useListSession(() => ({
@@ -289,6 +296,8 @@ function clearSelection(fromBar: boolean) {
 useClearOnEscape(list, showsBar, () => clearSelection(!!place.value?.contains(document.activeElement)));
 
 const narrowed = computed(() => toolbar.value && isNarrowed(props.query, schema.value));
+const isBlank = computed(() => !props.embedded && isBlankList(resource.value, props.records, props.query));
+const toolbarResource = computed(() => (isBlank.value ? withoutTools(resource.value) : resource.value));
 const shown = computed(() => shownTab(schema.value, props.query));
 const emptyTab = computed(() =>
     shown.value === shownTab(schema.value, { ...props.query, tab: null })
@@ -307,7 +316,7 @@ watch(isFiltered, (now) => {
 // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
 // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
 const filtersLayout = computed(() => schema.value.filtersLayout);
-const hasFilters = computed(() => toolbar.value && schema.value.filters.length > 0);
+const hasFilters = computed(() => toolbar.value && !isBlank.value && schema.value.filters.length > 0);
 const beside = computed(() => (hasFilters.value ? besideFrom(filtersLayout.value) : null));
 const side = computed(() => (beside.value ? sidebarSide(filtersLayout.value) : null));
 const filters = computed(() => ({
@@ -316,13 +325,13 @@ const filters = computed(() => ({
     values: props.query.filters,
     labels: labels.value,
     forms: props.filterForms ?? undefined,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onApply: session.filter,
     onReset: session.reset,
 }));
 // Filters laid out above the list stand between its toolbar and their chips.
 const chipsInToolbar = computed(() => beside.value !== '3xl');
-const hasChips = computed(() => toolbar.value && filtered.value);
+const hasChips = computed(() => toolbar.value && !isBlank.value && filtered.value);
 const chips = computed(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
@@ -330,7 +339,7 @@ const chips = computed(() => ({
     forms: props.filterForms ?? undefined,
     indicators: props.filterIndicators ?? undefined,
     promoted: promotedFilters(schema.value),
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onChange: session.changeFilter,
     onReset: session.reset,
 }));
@@ -356,6 +365,7 @@ watch(
 const hasTabs = computed(() => !!schema.value.tabs?.length);
 const viewsMenu = computed(
     () =>
+        !isBlank.value &&
         views.value && {
             views: views.value,
             shown: shownSaved.value,
@@ -398,7 +408,9 @@ const body = computed(() => ({
     emptyState: {
         narrowed: narrowed.value,
         tab: emptyTab.value?.label,
-        createUrl: createUrl.value,
+        isBlank: isBlank.value,
+        canCreate: !!props.canCreate,
+        isSimple: !!props.editInModal,
         headerActions: props.headerActions,
         states: props.toolbarStates,
     },
@@ -454,6 +466,7 @@ const selectsPage = computed(
                 v-model:open="preview.open"
                 :resource-url="base"
                 :record-key="preview.key"
+                :record="preview.title"
                 :final-focus="() => null"
                 @closed="preview = null"
             />
@@ -471,7 +484,7 @@ const selectsPage = computed(
             </PartSuspense>
             <ListToolbar
                 v-if="toolbar"
-                :resource="resource"
+                :resource="toolbarResource"
                 :base="listBase"
                 :embedded="embedded"
                 :infinite="infinite"
@@ -483,10 +496,10 @@ const selectsPage = computed(
                 :runner="runner"
                 :toolbar-states="toolbarStates"
                 :bulk-actions="bulkActions"
-                :reorder="reorderable ? { reordering, inTableOrder } : undefined"
+                :reorder="reorderable && !isBlank ? { reordering, inTableOrder } : undefined"
                 :filters="hasFilters ? filters : undefined"
                 :beside="beside"
-                :shown-columns="columns.shown"
+                :shown-columns="isBlank ? [] : columns.shown"
                 :layout="layout"
                 :measure="widthOf"
                 :title="columns.title"

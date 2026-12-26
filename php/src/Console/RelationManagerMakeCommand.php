@@ -101,8 +101,8 @@ final class RelationManagerMakeCommand extends GeneratorCommand
 
         $imports = [Columns::class, Form::class, Relation::class, RelationManager::class, Table::class, ...$body->imports(),
             ...($joins ? [AttachAction::class, CreateAction::class, DetachAction::class, DetachBulkAction::class, EditAction::class] : [])];
-        [$type, $uses] = $this->importing($related, $imports);
-        [$owner, $all] = $related::class === $this->owner::class ? [$type, $uses] : $this->importing($this->owner, $imports);
+        [$type, $uses] = $this->importing($name, $related, $imports);
+        [$owner, $all] = $related::class === $this->owner::class ? [$type, $uses] : $this->importing($name, $this->owner, $imports);
         $uses = implode("\n", array_unique([...explode("\n", $all), ...explode("\n", $uses)]));
         $lines = fn (string ...$calls): string => $calls === [] ? '            //' : implode("\n", array_map(fn (string $call): string => "            {$call},", $calls));
 

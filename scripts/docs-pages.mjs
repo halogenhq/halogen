@@ -264,11 +264,11 @@ function samples(node, { path, region }, file, shown) {
     return written.join('\n\n');
 }
 
-// A fence for each renderer, with its name in place of `{renderer}` and `{Renderer}`.
+// A fence for each renderer, with its name in place of `{renderer}`.
 function fences(markdown, node, shown) {
     const text = markdown.slice(node.position.start.offset, node.position.end.offset);
     const written = shown.map((renderer) => {
-        const named = text.replaceAll('{renderer}', renderer.slug).replaceAll('{Renderer}', renderer.title);
+        const named = text.replaceAll('{renderer}', renderer.slug);
         if (shown.length === 1) return named;
         const meta = tab(node.meta?.replace(/^\{(.*)\}$/, '$1'), renderer, shown);
         return named.replace(/^(`+\w*).*/, `$1 ${meta}`);

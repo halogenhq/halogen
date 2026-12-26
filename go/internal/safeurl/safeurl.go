@@ -1,7 +1,8 @@
 // Package safeurl holds the panel's allow-list of the URLs that it links to
 // from the host's data: URL actions, record URLs, entries, notifications'
 // actions and runs, and the rich editor's links and images. The renderer
-// checks them again in the browser.
+// checks them again in the browser. It also writes the address that the
+// commands print of a panel.
 package safeurl
 
 import (
@@ -41,6 +42,27 @@ func IsWeb(location string) bool {
 	scheme, ok := Scheme(location)
 
 	return !ok || (scheme == "http" || scheme == "https") && IsSafe(location)
+}
+
+// Address returns where a person opens path: below app, the application's
+// URL with its base path, on domain in place of its host if one is given,
+// and without the user, the query and the fragment that app may hold. It is
+// path alone when app has no host.
+func Address(app, domain, path string) string {
+	parsed, err := url.Parse(app)
+	if err != nil || parsed.Host == "" {
+		return path
+	}
+	host := parsed.Host
+	if domain != "" {
+		host = domain
+		if port := parsed.Port(); port != "" {
+			host += ":" + port
+		}
+	}
+	below := &url.URL{Scheme: parsed.Scheme, Host: host, Path: parsed.Path, RawPath: parsed.RawPath}
+
+	return strings.TrimRight(below.JoinPath(path).String(), "/")
 }
 
 // The URL Standard's parser trims the C0 controls and spaces around a URL and removes every tab and newline.

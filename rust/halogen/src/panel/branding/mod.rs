@@ -4,6 +4,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use laravel::config::Config;
 use laravel::config::app::App;
 use laravel::view::Html;
@@ -93,7 +95,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
+    /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`, in place of the brand name's
+    /// initials.
     pub fn favicon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("favicon");
         self.branding.favicon = Some(url.into());
@@ -370,9 +373,11 @@ impl Branding {
     // client-side updates would remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
-        if let Some(favicon) = &self.favicon {
-            let _ = write!(head, r#"<link rel="icon" href="{}">"#, attribute(favicon));
-        }
+        let icon = self
+            .favicon
+            .clone()
+            .unwrap_or_else(|| brand_icon(self.name.as_deref().unwrap_or_default()).into());
+        let _ = write!(head, r#"<link rel="icon" href="{}">"#, attribute(&icon));
         if let Some(icon) = &self.touch_icon {
             let _ = write!(head, r#"<link rel="apple-touch-icon" href="{}">"#, attribute(icon));
         }
@@ -405,6 +410,21 @@ impl Branding {
     fn css(&self) -> Option<String> {
         self.colors.rules(self.fonts.declarations())
     }
+}
+
+// The tab's icon of a panel that sets none: the sidebar's mark of the brand name, whose initials core's `initials` gives.
+fn brand_icon(brand_name: &str) -> String {
+    let initials: String = brand_name
+        .split_whitespace()
+        .take(2)
+        .filter_map(|word| word.chars().next())
+        .flat_map(char::to_uppercase)
+        .collect();
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#151713"/><text x="16" y="16" dy=".35em" fill="#ffffff" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="600" text-anchor="middle">{}</text></svg>"##,
+        attribute(&initials)
+    );
+    format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg))
 }
 
 fn style(css: &str) -> String {
@@ -896,6 +916,31 @@ mod tests {
         assert!(problem.is_some_and(|problem| problem.contains("isn't a path of the public directory")));
         let problem = missing_theme(&PublicFile::new("/build/missing-theme.css"), &App::default());
         assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
+    }
+
+    // `conformance/vectors/brand-icons.json` holds the cases that every language passes.
+    #[test]
+    fn a_tab_shows_the_brands_initials_unless_the_panel_sets_an_icon() {
+        let vectors: Value = serde_json::from_str(include_str!("../../../../../conformance/vectors/brand-icons.json"))
+            .expect("the icon vectors are JSON");
+        let cases = vectors["cases"].as_array().expect("the icon cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let text = |key: &str| case[key].as_str().expect("the name and the icon are text").to_owned();
+            let branding = Branding {
+                name: Some(text("brandName").into()),
+                ..Branding::default()
+            };
+            let icon = STANDARD.encode(text("svg"));
+            let link = format!(r#"<link rel="icon" href="data:image/svg+xml;base64,{icon}">"#);
+            assert_eq!(branding.head("/admin", false).to_string(), link);
+        }
+        let own = Branding {
+            favicon: Some("/favicon.svg".into()),
+            ..Branding::default()
+        };
+        let head = own.head("/admin", false).to_string();
+        assert_eq!(head, r#"<link rel="icon" href="/favicon.svg">"#);
     }
 
     #[test]

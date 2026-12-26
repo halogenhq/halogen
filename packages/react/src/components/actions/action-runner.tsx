@@ -52,7 +52,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const options = { slug, resourceUrl, deepLinks, defaults, t, notify: toast, onOpen: startAction };
     const [session] = useState(() => createActionRun(options));
     useLayoutEffect(() => session.setOptions(options));
-    const { opened, open, running } = useSnapshot(session, (snapshot) => snapshot);
+    const { opened, opening, open, running } = useSnapshot(session, (snapshot) => snapshot);
     useActionLink(session.openLink);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
@@ -67,6 +67,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         shared &&
         (opened.action.inModal ? (
             <ViewModal
+                key={opening}
                 {...shared}
                 action={opened.action}
                 resourceUrl={resourceUrl}
@@ -75,6 +76,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
             />
         ) : (
             <ActionModal
+                key={opening}
                 action={opened.action}
                 name={opened.action.name}
                 resourceUrl={resourceUrl}

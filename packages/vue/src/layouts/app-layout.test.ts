@@ -4,7 +4,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/vue3';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, type SetupContext, type VNode } from 'vue';
 import { cleanup, render, showPage } from '@/test/draw';
 import { after } from '@/test/after';
@@ -101,6 +101,14 @@ describe("a page's own props", () => {
 });
 
 describe('the page heading', () => {
+    // The page that a slow visit leaves is hidden by a class, whose rule the tests have no stylesheet for.
+    beforeAll(() => {
+        const style = document.createElement('style');
+        style.textContent = '.invisible { visibility: hidden }';
+        document.head.append(style);
+        return () => style.remove();
+    });
+
     it.each([
         ['/admin/comments', 'Comments'],
         ['/admin', 'Dashboard'],

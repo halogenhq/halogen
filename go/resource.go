@@ -203,6 +203,7 @@ type resolution struct {
 	ownerField   *bind.Field
 	ownedBy      *tenantOwner
 	parentKeys   func(key any) *db.Query
+	ownerParent  *resource
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      boundActions
@@ -1534,6 +1535,16 @@ func (tableRecords) listRecords(req *web.Request, r *resource, query schema.Tabl
 	return r.index(req, r.listScope(req, query), query, 0)
 }
 
+func (tableRecords) widgetRecords(req *web.Request, r *resource, scope *bind.Narrowing, query schema.TableQuery, limit int) (recordList, func() (*schema.TableSummaries, error), error) {
+	scoped := r.withinParents(req, r.scoped(req))
+	if scope != nil {
+		scoped = scope.Apply(req, scoped)
+	}
+	listing, err := r.index(req, scoped, query, limit)
+
+	return listing, func() (*schema.TableSummaries, error) { return r.widgetSummaries(req, scoped, query, listing) }, err
+}
+
 func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQuery, limit int) (recordList, error) {
 	seen, err := r.tableFor(req)
 	if err != nil {
@@ -1706,7 +1717,7 @@ func (r *resource) filterForms(ctx context.Context, list *bind.Table, query sche
 			return nil, err
 		}
 		access.Hide(values)
-		labels, err := formLabels(ctx, filter.Inputs, values)
+		labels, err := formLabels(ctx, filter.Inputs, schema.OperationCreate, values)
 		if err != nil {
 			return nil, err
 		}

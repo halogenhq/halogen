@@ -1,5 +1,5 @@
 {
-    "description": "Apply the Wire IDs rule in contract/README.md. Each item in `cases` gives a declared name, its ID and title, and the slug and labels of a resource with that model name. Each item in `labels` gives a label and the key it produces.",
+    "description": "Apply the Wire IDs rule in contract/README.md. Each item in `cases` gives a declared name, its ID and title, and the slug and labels of a resource with that model name. Each item in `declared` gives the labels that a resource of the model `Post` declares, and all three that it then has: the plural follows the model's label, and the navigation's label the plural. Each item in `labels` gives a label and the key it produces.",
     "cases": [
         { "name": "Post", "id": "post", "title": "Post", "slug": "posts", "modelLabel": "post", "pluralModelLabel": "posts", "navigationLabel": "Posts" },
         { "name": "BlogPost", "id": "blog-post", "title": "Blog Post", "slug": "blog-posts", "modelLabel": "blog post", "pluralModelLabel": "blog posts", "navigationLabel": "Blog Posts" },
@@ -30,6 +30,16 @@
         { "name": "Staff", "id": "staff", "title": "Staff", "slug": "staff", "modelLabel": "staff", "pluralModelLabel": "staff", "navigationLabel": "Staff" },
         { "name": "Equipment", "id": "equipment", "title": "Equipment", "slug": "equipment", "modelLabel": "equipment", "pluralModelLabel": "equipment", "navigationLabel": "Equipment" },
         { "name": "NewsletterIssue", "id": "newsletter-issue", "title": "Newsletter Issue", "slug": "newsletter-issues", "modelLabel": "newsletter issue", "pluralModelLabel": "newsletter issues", "navigationLabel": "Newsletter Issues" }
+    ],
+    "declared": [
+        { "declares": { "modelLabel": "article" }, "modelLabel": "article", "pluralModelLabel": "articles", "navigationLabel": "Articles" },
+        { "declares": { "modelLabel": "API key" }, "modelLabel": "API key", "pluralModelLabel": "API keys", "navigationLabel": "API Keys" },
+        { "declares": { "modelLabel": "editor's note" }, "modelLabel": "editor's note", "pluralModelLabel": "editor's notes", "navigationLabel": "Editor's Notes" },
+        { "declares": { "pluralModelLabel": "archived posts" }, "modelLabel": "post", "pluralModelLabel": "archived posts", "navigationLabel": "Archived Posts" },
+        { "declares": { "pluralModelLabel": "back-office posts" }, "modelLabel": "post", "pluralModelLabel": "back-office posts", "navigationLabel": "Back-Office Posts" },
+        { "declares": { "modelLabel": "staff member", "pluralModelLabel": "staff" }, "modelLabel": "staff member", "pluralModelLabel": "staff", "navigationLabel": "Staff" },
+        { "declares": { "navigationLabel": "Blog" }, "modelLabel": "post", "pluralModelLabel": "posts", "navigationLabel": "Blog" },
+        { "declares": { "modelLabel": "article", "navigationLabel": "Blog" }, "modelLabel": "article", "pluralModelLabel": "articles", "navigationLabel": "Blog" }
     ],
     "labels": [
         { "label": "Details", "key": "details" },

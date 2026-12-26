@@ -5,6 +5,7 @@
 
 <script lang="ts">
     import type { AccountDeletionState } from '@halogenhq/core';
+    import { confirmFirst } from '@halogenhq/core/password-confirmation';
     import { router } from '@inertiajs/svelte';
     import InfoIcon from '@lucide/svelte/icons/info';
     import ConfirmDialog from '@/components/confirm-dialog.svelte';
@@ -14,8 +15,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useResumed } from '@/lib/use-resumed.svelte';
 
-    // A user who hasn't confirmed it's them recently goes to the confirm page first. A denied user sees the reason in
-    // place of the button.
+    // A denied user sees the reason in place of the button.
     let { state: deletion }: { state: AccountDeletionState } = $props();
     const t = useTranslator();
     let confirming = $state(false);
@@ -45,6 +45,9 @@
         description={t('auth.account_deletion.confirm.description')}
         submit={t('auth.account_deletion.action')}
         danger
-        onConfirm={() => router.delete(deletion.url, { preserveScroll: true })}
+        onConfirm={() =>
+            confirmFirst({ requiresPasswordConfirmation: true }, () =>
+                router.delete(deletion.url, { preserveScroll: true }),
+            )}
     />
 </Section>

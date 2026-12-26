@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A section opens in a modal, which reads the record's View as JSON: a viewer reads the News section, with its form that the modal shows read-only, and a section of another publication is missing from the Forge. No cache keeps the answer.",
+    "description": "A section opens in a modal, which reads the record's View as JSON: a viewer reads the News section, with its form that the modal shows read-only, and a section of another publication is missing from the Forge. No cache keeps the answer. A comment answers with the title that its resource builds of its author and its post, which names the modal.",
     "persona": "viewer",
     "steps": [
         {
@@ -26,6 +26,22 @@
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/record-view",
+                "headers": { "Accept": "application/json" },
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "resource": { "slug": "comments", "$etc": true },
+                    "record": { "$title": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "$etc": true },
+                    "$etc": true
+                }
+            }
         }
     ]
 }

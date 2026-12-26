@@ -53,7 +53,7 @@
             "expect": [
                 {
                     "text": {
-                        "message": "table.empty_state.heading",
+                        "message": "table.empty_state.heading_blank",
                         "replace": {
                             "label": "http log entries"
                         }

@@ -255,7 +255,8 @@ pub enum DateFormat {
     /// time of day, as "18:30:00", as it is.
     #[serde(rename = "time")]
     TimeOnly,
-    /// How long ago the moment was, or how far ahead it is, as in "3 days ago".
+    /// How long ago the moment was, or how far ahead it is, as in "3 days ago". More than 30 days
+    /// away, it is the day, as in "Mar 4", with its year when it isn't this one.
     #[serde(rename = "since")]
     Since,
 }

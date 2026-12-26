@@ -16,6 +16,7 @@ use Halogen\RelatedValues\Upload;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Stores\StoredRecord;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RelatedFields
 {
     public function __construct(private Uploads $uploads, private Factory $validator) {}

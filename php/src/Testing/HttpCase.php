@@ -339,6 +339,9 @@ final class HttpCase
                 ? [...self::undrawn($json, 'json'), ...$this->matcher->problems($expected->json, $json, 'json')]
                 : ["the body isn't JSON: {$body}"])];
         }
+        if (isset($expected->body) && $body !== $expected->body) {
+            $problems[] = 'the body is '.$this->text(json_encode($body)).', not '.$this->text(json_encode($expected->body));
+        }
         if (isset($expected->resetLink)) {
             $problems = [...$problems, ...($this->resetLink === null
                 ? ['no password reset email was queued']

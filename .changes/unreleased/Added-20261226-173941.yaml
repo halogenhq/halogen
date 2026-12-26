@@ -1,0 +1,3 @@
+kind: Added
+body: 'While `APP_DEBUG` is on, the error page of a resource names the policy method to check.'
+time: 2026-12-26T17:39:41.000000+07:00

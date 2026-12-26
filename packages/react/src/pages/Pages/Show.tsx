@@ -9,7 +9,7 @@ import {
     type SharedProps,
     type PagesShowProps,
 } from '@halogenhq/core';
-import { sectionHeadings } from '@halogenhq/core/form-layout';
+import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
 import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
@@ -21,8 +21,9 @@ import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { sectionId } from '@/components/fields/section';
 import { FormCard } from '@/components/patterns/form-card';
-import { ASIDE_COLUMN } from '@/components/patterns/section';
+import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -103,6 +104,11 @@ export default function Show({
     const hasFormCard =
         !!endpoint && !hasWizard(components) && (isProfile ? !hasAside : isOneCard(page.form, operation));
     const hasFooter = hasFormCard && (isProfile || !phone);
+    // Beside the panel's own sections, which have a title each.
+    const details =
+        isProfile && hasFormCard && components.length > 0 && !hasSections(components, operation)
+            ? t('auth.profile.details')
+            : undefined;
 
     const submit = (label?: string) =>
         endpoint && (
@@ -141,6 +147,12 @@ export default function Show({
             />
         </FileProps>
     );
+    const footer = hasFooter && (
+        <>
+            {submit()}
+            {statusLine}
+        </>
+    );
     const form = components.length > 0 && (
         <form
             noValidate
@@ -160,20 +172,13 @@ export default function Show({
                 )}
                 <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: statusLine }}>
-                    {hasFormCard ? (
+                    {details ? (
+                        <Section id={sectionId(details)} aside title={details} footer={footer}>
+                            <InCard value>{fields}</InCard>
+                        </Section>
+                    ) : hasFormCard ? (
                         <div className={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
-                            <FormCard
-                                footer={
-                                    hasFooter && (
-                                        <>
-                                            {submit()}
-                                            {statusLine}
-                                        </>
-                                    )
-                                }
-                            >
-                                {fields}
-                            </FormCard>
+                            <FormCard footer={footer}>{fields}</FormCard>
                         </div>
                     ) : (
                         fields
@@ -208,6 +213,7 @@ export default function Show({
                 {isProfile && (
                     <ProfileContents
                         store={store}
+                        details={details}
                         sections={[
                             t('auth.profile.password.title'),
                             multiFactorAuthentication && t('auth.multi_factor.title'),
@@ -254,15 +260,16 @@ export default function Show({
     );
 }
 
+type ProfileContentsProps = {
+    store: FormStore;
+    details: string | undefined;
+    sections: (string | false | null | undefined)[];
+};
+
 // The links to the profile's sections, the form's and then the panel's own.
-function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
+function ProfileContents({ store, details, sections }: ProfileContentsProps) {
     const headings = useFormSelector(store, (form, shown) => sectionHeadings(form.components, shown, form.operation));
-    return (
-        <TableOfContents
-            isLine
-            headings={[...headings, ...sections.filter((section): section is string => !!section)]}
-        />
-    );
+    return <TableOfContents isLine headings={linkedHeadings([details, ...headings, ...sections])} />;
 }
 
 Show.layout = (props: Props & SharedProps): PageLayout => [

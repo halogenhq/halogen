@@ -22,6 +22,7 @@ use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
@@ -226,7 +227,7 @@ final class RecordList
             if ($input !== null) {
                 $values = array_intersect_key(app(PageForm::class)->shown($filter->shownFields(), $input), $asked);
                 $values = array_filter($values, fn (mixed $value): bool => $value !== null);
-                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values), new Map($values));
+                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values, Operation::Create), new Map($values));
             }
         }
 
@@ -367,7 +368,7 @@ final class RecordList
 
         if ($url === null && ! $this->resource->hasEditPage()) {
             // The browser would lead a row that the user may update to its edit page.
-            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record) : null);
+            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true) : null);
         }
 
         return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
@@ -375,6 +376,26 @@ final class RecordList
 
             return is_string($leads) && $leads !== '' && SafeUrl::isSafe($leads) ? $leads : null;
         });
+    }
+
+    /**
+     * As `urls()` on a page that isn't the resource's, whose rows lead to the list that opens a simple resource's modal,
+     * and nowhere under a parent that they don't name.
+     *
+     * @return Map<string|null>|null
+     */
+    public function urlsOutsideTheList(): ?Map
+    {
+        return match (true) {
+            $this->table->declared->recordUrl !== null => $this->urls(),
+            $this->resource->parentResource() !== null => $this->each(fn (): ?string => null),
+            $this->resource->isSimple() => $this->each(fn (Model $record): ?string => match (true) {
+                $this->access->opens($this->resource, Page::Edit, $record) => app(PanelResources::class)->url($this->resource, 'edit', $record, isAbsolute: true),
+                $this->access->opens($this->resource, Page::View, $record) => app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true),
+                default => null,
+            }),
+            default => $this->urls(),
+        };
     }
 
     /**
@@ -532,7 +553,15 @@ final class RecordList
 
             return $this->linked($page);
         }
-        $page = (new NumberedPage($query, $this->ordered(...), $perPage, $this->asked->total, $this->table->declared->countLimit))->read(min($asked, self::MAX_PAGE));
+        $page = (new NumberedPage(
+            $query,
+            $this->ordered(...),
+            fn (Builder $query): ?Builder => ListRecords::sortedKeys($this->resource, $query, $this->table, $this->asked),
+            fn (Builder $query): Builder => ListRecords::loaded($this->resource, $query, $this->table, $this->asked),
+            $perPage,
+            $this->asked->total,
+            $this->table->declared->countLimit,
+        ))->read(min($asked, self::MAX_PAGE));
         $page->setPageName($this->pageName());
 
         return $this->linked($page);

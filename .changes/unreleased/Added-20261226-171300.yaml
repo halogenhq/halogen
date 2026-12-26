@@ -1,0 +1,3 @@
+kind: Added
+body: 'An action that requires a password confirmation asks for it in a dialog over the page, with every way that the confirm page offers, and then runs once with what the user had typed, attached and selected. A new access token and the deletion of the account ask the same way. The confirm page answers JSON requests: its `GET` with its props, a right answer with `201`, and `GET confirm-password/status` says whether the user confirmed lately.'
+time: 2026-12-26T17:13:00.000000+07:00

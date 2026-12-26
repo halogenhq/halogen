@@ -423,6 +423,8 @@ type Searched struct {
 	Translatable []string
 	// Mode is how the search matches Columns, as Contains does when empty.
 	Mode schema.SearchMode
+	// Trigrams are those of Columns that a trigram index holds, whatever Mode.
+	Trigrams []string
 	// Language is PostgreSQL's text search configuration of a full-text
 	// search, or "" for english.
 	Language string
@@ -437,6 +439,22 @@ type Searched struct {
 	// Table and Key are the model's table and its key's column, by which a
 	// full-text search on SQLite and an engine's search keep the records.
 	Table, Key string
+}
+
+// through returns s with the columns that a trigram index holds.
+func (s Searched) through(trigrams []string) Searched {
+	s.Trigrams = trigrams
+
+	return s
+}
+
+func (s Searched) contains(d db.Dialect, column, word string) (string, any) {
+	folded := !slices.Contains(s.Exact, column)
+	if s.Mode == schema.SearchModeTrigram || slices.Contains(s.Trigrams, column) {
+		return dialect.Trigram(d, column, word, folded)
+	}
+
+	return dialect.Contains(d, column, word, folded)
 }
 
 // What one search asks of the database at most, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS.
@@ -486,10 +504,6 @@ func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 		return q, nil
 	}
 	d := db.From(ctx).Dialect()
-	contains := dialect.Contains
-	if searched.Mode == schema.SearchModeTrigram {
-		contains = dialect.Trigram
-	}
 	locales := SearchedLocales(ctx)
 	for _, word := range words {
 		related, err := relatedMatches(ctx, searched, word)
@@ -502,13 +516,12 @@ func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 		}
 		q = q.WhereGroup(func(group rows.Rows) rows.Rows {
 			for _, column := range searched.Columns {
-				folded := !slices.Contains(searched.Exact, column)
 				if !slices.Contains(searched.Translatable, column) {
-					group = group.OrWhereRaw(contains(d, column, word, folded))
+					group = group.OrWhereRaw(searched.contains(d, column, word))
 					continue
 				}
 				for _, locale := range locales {
-					group = group.OrWhereRaw(dialect.ContainsText(d, dialect.JSONText(d, column, locale), word, folded))
+					group = group.OrWhereRaw(dialect.ContainsText(d, dialect.JSONText(d, column, locale), word, !slices.Contains(searched.Exact, column)))
 				}
 			}
 			for _, m := range related {
@@ -990,6 +1003,9 @@ type OptionsQuery struct {
 	// the options keep to: the scope of its resource in the panel. Without
 	// it, they are all its records.
 	Base rows.Rows
+	// Trigrams are the columns that the table of that resource searches
+	// through trigram indexes, which this search reads too.
+	Trigrams []string
 	// Limit is how many options to find at most, in place of the select's
 	// own limit, such as one more than a filter's page shows, which tells
 	// whether more follow.

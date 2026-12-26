@@ -21,7 +21,7 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
 </script>
 
 <script setup lang="ts">
-import { colorClass, failed, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
+import { colorClass, failed, resetFailedParts, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
 import { actionLabel } from '@halogenhq/core/action-items';
 import { runBody, runUrl } from '@halogenhq/core/action-run';
 import {
@@ -99,6 +99,8 @@ const store = useFormStore(() => ({
         }),
     },
     live: { url: `${url}/form-state` },
+    runs: action,
+    signal: loaded.signal,
 }));
 provideHostForm(store);
 const processing = useFormSelector(store, (form) => form.processing);
@@ -121,7 +123,8 @@ const succeeded = () => {
 
 function send() {
     if (loaded.loading) return;
-    if (options.optimistic) return optimistically({ url, slug, options }, () => emit('update:open', false), t);
+    if (options.optimistic)
+        return optimistically({ action, url, slug, options, loaded }, () => emit('update:open', false), t);
     store.submit(
         'post',
         runUrl(url, options.version),
@@ -137,7 +140,8 @@ function send() {
     );
 }
 
-const stacked = shallowRef<{ action: Action; input: FormValues; trigger: HTMLElement } | null>(null);
+// `opening` is a key that draws the modal anew where the last one's code didn't load, which left it open.
+const stacked = shallowRef<{ action: Action; input: FormValues; trigger: HTMLElement; opening: number } | null>(null);
 const stackedOpen = ref(false);
 
 function openFooter(footerAction: Action, trigger: HTMLElement) {
@@ -145,7 +149,8 @@ function openFooter(footerAction: Action, trigger: HTMLElement) {
     if (denial) return void toast({ status: 'danger', title: denial });
     const { fields, submitted: input } = store.getSnapshot();
     const opened = () => {
-        stacked.value = { action: footerAction, input, trigger };
+        resetFailedParts();
+        stacked.value = { action: footerAction, input, trigger, opening: (stacked.value?.opening ?? 0) + 1 };
         stackedOpen.value = true;
     };
     if (fields.length === 0) return opened();
@@ -281,6 +286,7 @@ const primaryLabel = computed(() => (wizard.value ? t('forms.wizard.next') : und
     </form>
     <ActionModal
         v-if="stacked"
+        :key="stacked.opening"
         v-model:open="stackedOpen"
         :action="stacked.action"
         :url="`${url}.${encodeURIComponent(stacked.action.name)}`"

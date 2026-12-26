@@ -133,6 +133,8 @@ defineExpose({ more: () => row.value?.querySelector<HTMLButtonElement>(':scope >
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
-        <div v-if="$slots.primary" data-toolbar-primary="" class="flex flex-none"><slot name="primary" /></div>
+        <div v-if="$slots.primary" data-toolbar-primary="" class="flex max-w-(--primary-width) flex-none *:max-w-full">
+            <slot name="primary" />
+        </div>
     </div>
 </template>

@@ -24,6 +24,7 @@
     const t = useTranslator();
     const day = useDay();
     let creating = $state(false);
+    let pending = $state(false);
     let revoking = $state(false);
     // Kept as its dialog closes, whose words name it.
     let revoked = $state.raw<AccessTokenItem>();
@@ -82,9 +83,9 @@
     {/if}
     {#if access.newToken}
         {@const options = access.newToken}
-        <ResponsiveDialog bind:open={creating} container={body}>
+        <ResponsiveDialog bind:open={() => creating, (next) => pending || (creating = next)} container={body}>
             <ResponsiveDialogContent>
-                <NewToken {url} {options} onDone={() => (creating = false)} />
+                <NewToken {url} {options} bind:pending onDone={() => (creating = false)} />
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     {/if}

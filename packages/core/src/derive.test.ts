@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import brandIcons from '../../../conformance/vectors/brand-icons.json';
 import { derive, derivedFrom, initials, slug } from './derive';
 
 describe('slug', () => {
@@ -62,5 +63,11 @@ describe('initials', () => {
         ['', ''],
     ])('reads %j as %j', (name, expected) => {
         expect(initials(name)).toBe(expected);
+    });
+
+    it("gives a brand's mark the initials that its tab's icon has", () => {
+        for (const { brandName, initials: expected } of brandIcons.cases) {
+            expect(initials(brandName), brandName).toBe(expected);
+        }
     });
 });

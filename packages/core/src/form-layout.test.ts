@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Component } from './contract.gen';
 import type { FieldState } from './expr';
-import { fieldNames, isCardHidden, isHidden, isToggleRow, sectionHeadings, tabCount } from './form-layout';
+import {
+    fieldNames,
+    hasSections,
+    isCardHidden,
+    isHidden,
+    isToggleRow,
+    linkedHeadings,
+    sectionHeadings,
+    tabCount,
+} from './form-layout';
 import type { FormStore } from './form-store';
 import type { FormValues } from './form-values';
 
@@ -17,6 +26,20 @@ function form(hidden: string[] = [], submitted: FormValues = {}, actions: string
         actionState: ({ name }: { name: string }) => (actions.includes(name) ? {} : undefined),
     } as unknown as FormStore;
 }
+
+describe('the sections of a settings page', () => {
+    it('counts one that hides, so that the page keeps its shape', () => {
+        const hidden = section('SEO', [input('title')], { visibleWhen: { field: 'status', op: 'eq', value: 'live' } });
+        expect(hasSections([input('name')], 'edit')).toBe(false);
+        expect(hasSections([component({ component: 'Grid', columns: {}, children: [hidden] })], 'edit')).toBe(true);
+    });
+
+    it('links to them from the third on', () => {
+        expect(linkedHeadings([undefined, 'Update password'])).toEqual([]);
+        expect(linkedHeadings(['Your details', 'Update password', null])).toEqual([]);
+        expect(linkedHeadings(['Your details', 'Update password', false, 'Delete account'])).toHaveLength(3);
+    });
+});
 
 describe('isHidden', () => {
     const seo = section('SEO', [input('title'), section('Social', [input('image')])]);

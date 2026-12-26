@@ -21,32 +21,16 @@ make:halogen-widget SalesChart --chart
 make:halogen-widget UsersOverview --model User
 make:halogen-widget UsersChart --chart --model User
 make:halogen-widget RecentUsers --table --model User
+make:halogen-dashboard Sales
+make:halogen-dashboard Home --home
 make:halogen-page Reports
 make:halogen-page Newsletter --form
 make:halogen-page Usage --read-only
 make:halogen-cluster Website
 make:halogen-component MapPicker
 make:halogen-plugin Notices --element
-make:halogen-panel Write --renderer halogenhq.dev/halogen/react
+make:halogen-panel Write --renderer react
 COMMANDS
-
-# The policy that a model's action calls, which the application writes.
-mkdir policies
-cat >policies/user.go <<'GO'
-package policies
-
-import (
-	"context"
-
-	"go.laravel.com/auth"
-
-	"app/models"
-)
-
-func UpdateUser(*models.User) auth.Ability[models.User] {
-	return func(context.Context, *models.User) error { return nil }
-}
-GO
 
 # What the commands print to add, for the tests that they write.
 sed -i \
@@ -54,7 +38,7 @@ sed -i \
   -e 's|^\t\tRecordTitleAttribute(.*$|&\n\t\tExport(UserExport).\n\t\tImport(UserImport).\n\t\tRecordActions(action.NewRecordAction(Welcome{})).|' \
   admin/users.go
 grep 'NewRecordAction(Welcome{})' admin/users.go
-sed -i 's|^\t\tResources(Products(), Users())$|&.\n\t\tPages(ReportsPage(), NewsletterPage(), UsagePage())|' admin/panel.go
+sed -i 's|^\t\tResources(Products(), Users())|\t\tPages(ReportsPage(), NewsletterPage(), UsagePage()).\n&|' admin/panel.go
 grep 'Pages(ReportsPage()' admin/panel.go
 
 # The first run writes the resource's schema for review. The second checks it.

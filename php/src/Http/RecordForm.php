@@ -35,6 +35,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ use SensitiveParameter;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RecordForm
 {
     public function __construct(
@@ -67,7 +69,7 @@ final readonly class RecordForm
      */
     public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->newForm()->fields);
         $own = $this->access->seen($resource, $fields, $record);
         if ($record !== null && $this->isDisabled($resource, $record)) {
             array_map(fn (Field $field): Field => $field->lock(), $own);
@@ -422,13 +424,13 @@ final readonly class RecordForm
      * @param  list<Field>  $fields
      * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
-    public function optionLabels(array $fields, ?Model $record): Map
+    public function optionLabels(array $fields, ?Model $record, Operation $operation): Map
     {
         $values = $record === null
-            ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields))
+            ? array_merge([], ...array_map(fn (Field $field): array => $field->showsOn($operation) ? $field->defaults() : [], $fields))
             : $this->values->fields($record, $fields);
 
-        return $this->labels($fields, $values);
+        return $this->labels($fields, $values, $operation);
     }
 
     /**
@@ -436,10 +438,10 @@ final readonly class RecordForm
      * @param  array<string, mixed>  $values
      * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
-    public function labels(array $fields, array $values): Map
+    public function labels(array $fields, array $values, Operation $operation): Map
     {
         $labels = $chosen = [];
-        foreach (FormTree::values($fields, $values) as $at) {
+        foreach (FormTree::values($fields, $values, shownOn: $operation) as $at) {
             $isOfItem = $at->path !== $at->field->name();
             $drawings = $at->field instanceof IconPicker ? IconDrawings::of($at->value) : null;
             if ($drawings !== null) {

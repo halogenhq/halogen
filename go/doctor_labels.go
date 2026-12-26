@@ -78,6 +78,7 @@ func (p *panel) readLabels(ctx context.Context) error {
 		if _, err := bind.ResolveAdjustments(ctx, forEveryone(dashboard.form.Adjustments)); err != nil {
 			return err
 		}
+		message(ctx, dashboard.navigationLabel, dashboard.navigationLabelKey)
 		dashboard.navigationGroup.Message(ctx)
 	}
 	for _, cluster := range p.clusters() {

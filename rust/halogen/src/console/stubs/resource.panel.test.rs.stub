@@ -1,0 +1,19 @@
+//! `{{ resource }}` lists {{ words }} in the `{{ panel }}` panel.
+
+{{ uses }}
+
+#[laravel::test]
+async fn the_{{ records }}_list_opens(app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+    {{ model }}::factory().create().await?;
+
+    app.halogen()
+        .panel::<{{ panel }}>()
+        .index::<{{ resource }}>()
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Resources/Index");
+    Ok(())
+}

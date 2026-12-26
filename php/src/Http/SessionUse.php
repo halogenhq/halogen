@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Http\Controllers\AnswerController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\CollaborationController;
+use Halogen\Http\Controllers\ConfirmPasswordController;
 use Halogen\Http\Controllers\ConversationController;
 use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\MultiFactorAuthenticationController;
@@ -41,10 +42,17 @@ final class SessionUse
         return $route instanceof Route && in_array($route->getControllerClass(), $controllers, true);
     }
 
-    // What a field reads beside its page, such as its options. A factor's set-up may ask who it is first, and keeps the page to return to.
+    /** @internal Whether a script reads the answer, where a visit follows it to a page. */
+    public static function isFetch(Request $request): bool
+    {
+        return $request->expectsJson() && ! $request->hasHeader(Header::INERTIA);
+    }
+
+    // What a field reads beside its page, such as its options. A factor's set-up may ask who it is first, and keeps the page to
+    // return to. The confirmation keeps the passkey's challenge and that it sent a code.
     private static function isJson(Request $request): bool
     {
-        return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA) && ! self::isOf($request, [MultiFactorAuthenticationController::class]);
+        return $request->wantsJson() && ! $request->hasHeader(Header::INERTIA) && ! self::isOf($request, [ConfirmPasswordController::class, MultiFactorAuthenticationController::class]);
     }
 
     /** @internal Whether the page sent the request by itself, as a poll and a deferred prop's are. */

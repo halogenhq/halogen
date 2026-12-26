@@ -51,9 +51,9 @@ describe('createActionModal', () => {
         session.subscribe(listener);
         expect(request, 'nothing reads before the modal is drawn').not.toHaveBeenCalled();
         session.start();
-        expect(session.getSnapshot()).toEqual({ loading: true });
+        expect(session.getSnapshot()).toMatchObject({ loading: true });
         const shown = { loading: false, modal: { heading: 'Publish “Hello”?' } };
-        await vi.waitFor(() => expect(session.getSnapshot()).toEqual(shown));
+        await vi.waitFor(() => expect(session.getSnapshot()).toMatchObject(shown));
         expect(request.mock.calls[0][0]).toMatchObject({
             url: '/admin/posts/a%2Fb/action-modal',
             params: { action: 'publish' },
@@ -62,10 +62,23 @@ describe('createActionModal', () => {
         change({ open: false });
         expect(request).toHaveBeenCalledOnce();
         change({ open: true });
-        expect(session.getSnapshot()).toEqual({ loading: true });
-        await vi.waitFor(() => expect(session.getSnapshot()).toEqual(shown));
+        expect(session.getSnapshot()).toMatchObject({ loading: true });
+        await vi.waitFor(() => expect(session.getSnapshot()).toMatchObject(shown));
         expect(request).toHaveBeenCalledTimes(2);
         expect(listener).toHaveBeenCalledTimes(3);
+    });
+
+    it('gives each opening a signal, which aborts as the modal closes or leaves the page', () => {
+        const { session, change } = modal({ loads: false });
+        const stop = session.start();
+        const first = session.getSnapshot().signal;
+        change({ loads: false, open: false });
+        expect(first.aborted).toBe(true);
+        change({ loads: false });
+        const second = session.getSnapshot().signal;
+        expect([second === first, second.aborted]).toEqual([false, false]);
+        stop();
+        expect(second.aborted).toBe(true);
     });
 
     it('reads again for another record or action, and nothing for a modal that shows nothing of its record', () => {
@@ -84,9 +97,9 @@ describe('createActionModal', () => {
         change({ loads: false, key: '8' });
         change({ loads: true, key: undefined });
         expect(request).toHaveBeenCalledTimes(3);
-        expect(session.getSnapshot()).toEqual({ loading: true });
+        expect(session.getSnapshot()).toMatchObject({ loading: true });
         change({ loads: false });
-        expect(session.getSnapshot()).toEqual({ loading: false });
+        expect(session.getSnapshot()).toMatchObject({ loading: false });
     });
 
     it('drops the answer of a modal that closed', async () => {
@@ -99,7 +112,7 @@ describe('createActionModal', () => {
         expect(request.mock.calls[0][0].signal?.aborted).toBe(true);
         answer({ status: 200, data: '{"heading":"Late"}', headers: {} });
         await new Promise((resolve) => setTimeout(resolve));
-        expect(session.getSnapshot()).toEqual({ loading: true });
+        expect(session.getSnapshot()).toMatchObject({ loading: true });
         expect(onFailed).not.toHaveBeenCalled();
     });
 

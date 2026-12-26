@@ -5,7 +5,7 @@
     import Icon from '@/components/icon.svelte';
     import type { NavLink } from './use-nav-links.svelte';
 
-    let { link }: { link: NavLink } = $props();
+    let { link }: { link: Pick<NavLink, 'icon' | 'isDashboard'> } = $props();
 </script>
 
 {#if link.isDashboard}

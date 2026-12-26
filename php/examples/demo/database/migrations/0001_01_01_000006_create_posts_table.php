@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -39,7 +40,14 @@ return new class extends Migration
             $table->index(['publication_id', 'id']);
             $table->index(['publication_id', 'created_at']);
             $table->index(['publication_id', 'title']);
-            $table->index(['publication_id', 'stage', 'published_at', 'id']);
+            // The order that the list opens in. PostgreSQL has to be told that a post without a date comes last, and SQLite how
+            // the list compares text.
+            $ordered = match (DB::getDriverName()) {
+                'pgsql' => 'stage, (published_at is null)',
+                'sqlite' => 'stage collate nocase',
+                default => 'stage',
+            };
+            $table->rawIndex("publication_id, {$ordered}, published_at desc, id desc", 'posts_by_stage_and_date');
             $table->index(['publication_id', 'published_at']);
             $table->index(['publication_id', 'submitted_at']);
             $table->index(['publication_id', 'updated_at']);

@@ -23,9 +23,7 @@ use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
 use crate::file_details::all_file_details;
 use crate::form::with_attribute;
-use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field, field_of_page, fields_of_page,
-};
+use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field, fields_of_page};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::props::{FileDetailsByPath, FileUrls};
@@ -1703,15 +1701,16 @@ pub(crate) fn upload_rules(
     path: &str,
     operation: Operation,
 ) -> laravel::Result<FileRules> {
-    let (field, locked) = located(fields.iter().copied(), access, path, operation)
-        .filter(|(field, _)| field.upload().is_some() || field.related_uploads().is_some())
-        .ok_or_else(|| laravel::abort(404))?;
-    let name = path.split('.').next().unwrap_or(path);
-    let owner = field_of_page(fields.iter().copied(), name, operation);
-    let writable = |field: &Field| field.is_writable_on(operation);
-    if locked || !owner.is_some_and(writable) || !writable(field) {
-        return Err(laravel::abort(403));
+    let takes_files = |field: &Field| field.upload().is_some() || field.related_uploads().is_some();
+    if located(fields.iter().copied(), access, path, operation, &takes_files).is_none() {
+        return Err(laravel::abort(404));
     }
+    let writable = fields.iter().copied().filter(|field| field.is_writable_on(operation));
+    let (field, _) = located(writable, access, path, operation, &|field| {
+        takes_files(field) && field.is_writable_on(operation)
+    })
+    .filter(|(_, locked)| !locked)
+    .ok_or_else(|| laravel::abort(403))?;
     let mut rules = field
         .upload()
         .map(Upload::rules)

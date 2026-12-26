@@ -270,20 +270,24 @@ func (c *contractValidator) partial(definition string) (map[string]any, error) {
 	if len(own) < 2 {
 		return nil, fmt.Errorf("the contract's %s has no props of its own", definition)
 	}
+	props := own[1]
+	if reference, ok := Dig(props, "$ref").(string); ok {
+		props = Dig(c.files["pages.schema.json"], "$defs", strings.TrimPrefix(reference, "#/$defs/"))
+	}
 	properties := map[string]any{}
 	for _, part := range []struct {
 		props any
 		file  string
 	}{
 		{Dig(c.files["shared.schema.json"], "$defs", "SharedProps", "properties"), "shared.schema.json"},
-		{Dig(own[1], "properties"), "pages.schema.json"},
+		{Dig(props, "properties"), "pages.schema.json"},
 	} {
 		props, _ := part.props.(map[string]any)
 		for key, prop := range props {
 			properties[key] = absolute(prop, part.file)
 		}
 	}
-	patterns, _ := Dig(own[1], "patternProperties").(map[string]any)
+	patterns, _ := Dig(props, "patternProperties").(map[string]any)
 	if patterns == nil {
 		patterns = map[string]any{}
 	}

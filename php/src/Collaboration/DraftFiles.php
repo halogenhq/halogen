@@ -6,6 +6,7 @@ namespace Halogen\Collaboration;
 
 use Halogen\Collaboration\Yjs\Images;
 use Halogen\Collaboration\Yjs\Update;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -14,6 +15,7 @@ use Throwable;
  *
  * @internal
  */
+#[Scoped]
 final readonly class DraftFiles
 {
     public function __construct(private Drafts $drafts, private DraftRelay $relay) {}

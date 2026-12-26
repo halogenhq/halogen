@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\PanelDefinition;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
  *
  * @internal
  */
+#[Scoped]
 final readonly class PanelAccess
 {
     public function __construct(private PanelDefinition $panel, private Answers $answers) {}

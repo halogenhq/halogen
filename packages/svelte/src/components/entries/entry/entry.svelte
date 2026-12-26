@@ -124,7 +124,7 @@ line. -->
             component.alignment && ALIGNMENTS[component.alignment],
         )}
     >
-        <EntryRow beside={(copyable || !!suffix || !!fallback) && beside}>
+        <EntryRow beside={(copyable || !!suffix || !!fallback) && beside} fills={component.component === 'CodeEntry'}>
             <Peek url={values && peekUrl(values, component.name)} label={component.label} beside={holdsControl}>
                 {#if component.tooltip}
                     <!-- A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a

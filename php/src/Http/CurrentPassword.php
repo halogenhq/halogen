@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\PanelDefinition;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class CurrentPassword
 {
     private const int PER_MINUTE = 5;

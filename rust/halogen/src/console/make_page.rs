@@ -5,7 +5,7 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::make_component::{ELEMENTS, EXTENSIONS, Listed, Module, Registration, app_tag};
-use super::project::{Flags, Note, Project, report};
+use super::project::{Flags, Note, PanelModule, Project, report};
 use super::stub::Uses;
 use crate::renderer::PanelRenderer;
 
@@ -155,8 +155,10 @@ pub(crate) fn make(
     force: bool,
 ) -> Result<Vec<Note>, String> {
     let custom = kind == Kind::Custom;
-    let panel = panel.map(Str::studly).filter(|panel| panel != "Admin");
-    let directory = panel.as_deref().map_or_else(|| "admin".to_owned(), Str::snake);
+    let PanelModule {
+        id: panel,
+        name: directory,
+    } = PanelModule::of(panel);
     let studly = name.studly();
     let base_name = studly
         .strip_suffix("Page")

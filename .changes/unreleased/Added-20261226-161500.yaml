@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Rust, `halogen::panel_url_for(&user)` returns the address of the first panel that lets the user in.'
+time: 2026-12-26T16:15:00.000000+07:00

@@ -1,4 +1,5 @@
 import {
+    isReturning,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     type RecordGroup,
@@ -189,8 +190,10 @@ export function useListTable({
 
     const rows = table.getRowModel().rows;
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
-    // React renders again after any initial value, so a short page has none.
-    const settled = useDeferredValue(true, rows.length > EAGER_ROWS ? false : undefined);
+    // React renders again after any initial value, so a short page has none, and nor has one that the user came back to,
+    // whose scroll needs every row's height.
+    const [returns] = useState(isReturning);
+    const settled = useDeferredValue(true, rows.length > EAGER_ROWS && !returns ? false : undefined);
     // A client-side table's pages count the records that its search in the browser leaves, which its rows are.
     const paged = useMemo(
         () =>

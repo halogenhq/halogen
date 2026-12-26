@@ -13,6 +13,7 @@ import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 import { endSession } from './session-ended';
+import { shownPanel } from './toast';
 import { isVisitingConfirmation } from './writes';
 
 const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
@@ -28,6 +29,8 @@ vi.mock('./writes', async (original) => ({
 }));
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
+
+vi.mock('./toast', async (original) => ({ ...(await original<typeof import('./toast')>()), shownPanel: vi.fn() }));
 
 type FakeValidator = {
     validate: ReturnType<typeof vi.fn>;
@@ -682,6 +685,51 @@ describe("a session's save", () => {
         expect(visits[1].data).toMatchObject({ version: 2 });
     });
 
+    it('starts over from the record as saved, and keeps what the user typed while the save ran', async () => {
+        const { session, form } = open({ components: post, operation: 'edit', record });
+        session.setValue('title', 'Hello, world');
+        session.submit('patch', '/admin/posts/1');
+        session.setValue('excerpt', 'Short, and more');
+        await land(visits[0], page({ record: { title: 'Hello, World', excerpt: 'Short', version: 2 } }));
+        expect(form().values).toEqual({ title: 'Hello, World', excerpt: 'Short, and more' });
+        expect(form().isDirty).toBe(true);
+        session.submit('patch', '/admin/posts/1');
+        expect(visits[1].data).toEqual({ title: 'Hello, World', excerpt: 'Short, and more', version: 2 });
+    });
+
+    it("saves nothing again on its own that the user's save was refused, until the next change", async () => {
+        vi.useFakeTimers();
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+            autosave: { delay: 1000 },
+        });
+        session.setValue('title', '');
+        session.submit('patch', '/admin/posts/1');
+        visits[0].options.onStart?.({} as never);
+        visits[0].options.onError?.({ title: 'Required.' });
+        visits[0].options.onFinish?.({} as never);
+        vi.advanceTimersByTime(2000);
+        expect(visits).toHaveLength(1);
+        session.setValue('title', 'Hello, world');
+        vi.advanceTimersByTime(1000);
+        expect(visits.map(({ url }) => url)).toEqual(['/admin/posts/1', '/p/1?_autosave=1']);
+    });
+
+    it('counts what the user typed while the save of a form without a record ran as changed', async () => {
+        const { session, form } = open({ components: post });
+        session.setValue('title', 'Hello');
+        session.submit('patch', '/admin/settings');
+        session.setValue('title', 'Hello, world');
+        await land(visits[0], page({}));
+        expect(form().values.title).toBe('Hello, world');
+        expect(form().isDirty).toBe(true);
+        session.setValue('title', 'Hello');
+        expect(form().isDirty).toBe(false);
+    });
+
     it("saves a section's fields alone and keeps the user's changes to the others", async () => {
         const fields = [text('name'), text('password', { type: 'password' })];
         const { session, form } = open({
@@ -1069,5 +1117,36 @@ describe("a session's actions", () => {
         await asked[0].answer({ state: { status: 'published' } });
         expect(visits).toHaveLength(1);
         expect(visits[0].data).toEqual({ title: 'Hello', slug: '', status: 'published' });
+    });
+
+    describe('that requires a confirmation', () => {
+        const publish = { name: 'publish', requiresPasswordConfirmation: true } as FormAction;
+        const actions = { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } } as const;
+        beforeEach(() => {
+            const panel = { path: '/admin', locale: 'en', passwordConfirmationUrl: '/admin/confirm-password' };
+            vi.mocked(shownPanel).mockReturnValue(panel as never);
+        });
+        afterEach(() => void vi.mocked(shownPanel).mockReset());
+
+        it('saves once its answer applied, though the user saved while the server was asked who runs it', async () => {
+            const { session, form } = open({ components: fields, actions });
+            session.setValue('title', 'Hello');
+            session.runAction(publish);
+            session.submit('post', '/admin/posts');
+            expect(form().runningAction).toBe('publish');
+            await asked[0].answer({ confirmed: true });
+            expect(asked[1].config.url).toBe('/admin/posts/form-actions/publish');
+            expect(visits).toHaveLength(0);
+            await asked[1].answer({ state: { status: 'published' } });
+            expect(visits.map(({ data }) => data)).toEqual([{ title: 'Hello', slug: '', status: 'published' }]);
+        });
+
+        it('runs nothing once the form has left the page', async () => {
+            const { session } = open({ components: fields, actions });
+            session.runAction(publish);
+            stops.pop()?.();
+            await asked[0].answer({ confirmed: true });
+            expect(asked).toHaveLength(1);
+        });
     });
 });

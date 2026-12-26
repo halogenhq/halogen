@@ -58,6 +58,9 @@ final class ResourceBody
 
     public readonly ?string $title;
 
+    /** Whether the database holds the title as the text that the user reads. */
+    public readonly bool $isTitleSearchable;
+
     /** @var array<string, BelongsTo<Model, Model>> By foreign key. */
     private readonly array $relations;
 
@@ -73,6 +76,8 @@ final class ResourceBody
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($model->getTable());
         $this->title = self::titleOf($model);
+        $this->isTitleSearchable = $this->title !== null && in_array(ModelCast::of($model, $this->title), [null, 'string'], true)
+            && array_any($columns, fn (array $column): bool => $column['name'] === $this->title && ValueKind::ofColumn($column) === ValueKind::Text);
         $this->unique = array_merge([], ...array_map(
             fn (array $index): array => $index['unique'] && ! $index['primary'] && count($index['columns']) === 1 ? $index['columns'] : [],
             $schema->getIndexes($model->getTable()),
@@ -135,7 +140,7 @@ final class ResourceBody
         }
 
         [$field, $shown] = isset($this->relations[$name])
-            ? $this->related($this->relations[$name], $name, $at)
+            ? $this->related($this->relations[$name], $column, $at)
             : $this->attribute($column, $cast, $at);
         if ($field === null && $shown === null) {
             return;
@@ -167,16 +172,19 @@ final class ResourceBody
 
     /**
      * @param  BelongsTo<Model, Model>  $relation
+     * @param  TableColumn  $column
      * @return array{string, string}
      */
-    private function related(BelongsTo $relation, string $name, string $at): array
+    private function related(BelongsTo $relation, array $column, string $at): array
     {
+        $name = $column['name'];
+        $nullable = $column['nullable'] ? '->nullable()' : '';
         $title = self::titleOf($relation->getRelated());
         if ($title === null) {
             $isText = ModelCast::of($this->model, $name) === null && $relation->getRelated()->getKeyType() === 'string';
 
             return [
-                $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()'),
+                $this->call(TextInput::class, $at).($isText || ModelCast::of($this->model, $name) !== null ? '' : '->integer()').$nullable,
                 $this->call(TextColumn::class, $at).'->sortable()',
             ];
         }
@@ -184,7 +192,7 @@ final class ResourceBody
 
         $this->filters[] = $this->call(SelectFilter::class, $at, 'relationship');
 
-        return [$this->call(Select::class, $at, 'relationship'), $this->call(TextColumn::class, $at, 'relationship')];
+        return [$this->call(Select::class, $at, 'relationship').$nullable, $this->call(TextColumn::class, $at, 'relationship')];
     }
 
     /**

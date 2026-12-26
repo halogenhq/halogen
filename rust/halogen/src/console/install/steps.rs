@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use super::features::{Feature, IMPORTED_ROWS, Migration, UserKey, WORKFLOWS};
 use super::user::{unset_columns, user_command};
 use super::{
-    CONSOLE, DASHBOARD, MANIFEST, MIGRATIONS, MODELS, PANEL, PANEL_TEST, POLICIES, POLICY, RESOURCES, SKILL,
-    SKILL_SOURCE, USER_COMMAND, USER_MODEL,
+    CONSOLE, MANIFEST, MIGRATIONS, MODELS, PANEL, PANEL_TEST, POLICIES, POLICY, RESOURCES, SKILL, SKILL_SOURCE,
+    USER_COMMAND, USER_MODEL,
 };
 use crate::console::edit;
 use crate::console::model::{Crate, Model};
@@ -40,6 +40,13 @@ impl Project<'_> {
         Ok(())
     }
 
+    /// Whether `User` keeps when its email address was verified, which the panel's policy asks for.
+    pub(super) fn has_verified_users(&self) -> bool {
+        self.read(USER_MODEL)
+            .and_then(|source| Model::parse(&source, "User"))
+            .is_ok_and(|user| user.fields.iter().any(|field| field.name == "email_verified_at"))
+    }
+
     /// Writes `src/policies/admin.rs`, which lets in users whose email address is verified when
     /// `verified` says that they have one, and exports `AdminPolicy` from `crate::policies`.
     pub(super) fn admin_policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
@@ -64,8 +71,7 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module and
-    /// a dashboard without widgets, which `make:halogen-widget` adds to.
+    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module.
     pub(super) fn panel(&self, renderer: &PanelRenderer, notes: &mut Vec<Note>) -> Result<(), String> {
         let panel = self.render("panel.admin.rs.stub", &[("renderer", renderer.path)]);
         if !self.exists(PANEL) {
@@ -73,10 +79,6 @@ impl Project<'_> {
             notes.push(Note::Done(format!("Created the panel in {PANEL}.")));
         } else if !self.read(PANEL)?.contains("fn panel(") {
             notes.push(Note::Snippet(format!("Add the panel to {PANEL}"), panel));
-        }
-        if !self.exists(DASHBOARD) {
-            self.write(DASHBOARD, &self.render("dashboard.rs.stub", &[]))?;
-            notes.push(Note::Done(format!("Created the dashboard in {DASHBOARD}.")));
         }
         if !self.exists(RESOURCES) {
             self.write(RESOURCES, "")?;

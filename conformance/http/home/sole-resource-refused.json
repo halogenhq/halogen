@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A panel whose only resource is refused to the reader has an empty menu, and no guide, since the panel isn't empty. In debug mode, the home names the resource.",
+    "persona": "staff",
+    "env": { "APP_DEBUG": "true" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/labels" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "guide": "$absent",
+                    "dashboard": "$absent",
+                    "hiddenResources": [{ "label": "Tags", "policyMethod": "TagPolicy::view_any" }],
+                    "panel": {
+                        "navigation": [],
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "php": {
+                    "replace": { "/props/hiddenResources/0/policyMethod": "TagPolicy::viewAny()" },
+                    "note": "The method is written as the language writes it."
+                }
+            }
+        }
+    ]
+}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PagesShowProps } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
-import { fireEvent, screen } from '@testing-library/vue';
+import { fireEvent, screen, within } from '@testing-library/vue';
 import { h, nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import Show from '@/pages/Pages/Show.vue';
@@ -82,9 +82,32 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     for (const link of contents.querySelectorAll('a')) {
         expect(document.getElementById(link.hash.slice(1)), link.hash).not.toBeNull();
     }
-    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('[data-halogen-card]');
-    expect(cardOf('Save changes')?.textContent).toContain('About you');
-    expect(cardOf('Save')).not.toBe(cardOf('Save changes'));
+    const [card, passwordCard] = screen
+        .getAllByRole('button', { name: 'Save changes' })
+        .map((button) => button.closest('[data-halogen-card]'));
+    expect(card?.textContent).toContain('About you');
+    expect(passwordCard).not.toBe(card);
+});
+
+it("titles a profile's fields beside the panel's own sections, two of which need no links to them", async () => {
+    const profile = { ...settings, page: { ...settings.page, slug: 'profile' }, isProfile: true } as unknown as Props;
+    await render(() => h(Show, profile));
+    const details = screen.getByRole('group', { name: 'Your details' });
+    expect(within(details).getByRole('textbox', { name: 'Site name' })).toBeTruthy();
+    expect(within(details).getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(details.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
+    const password = screen.getByRole('group', { name: 'Update password' });
+    expect(within(password).getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull();
+    cleanup();
+    const accountDeletion = { url: '/admin/profile' };
+    await render(() => h(Show, { ...profile, accountDeletion } as unknown as Props));
+    const contents = await screen.findByRole('navigation', { name: 'Contents' });
+    expect([...contents.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'Your details',
+        'Update password',
+        'Delete account',
+    ]);
 });
 
 it("holds an aside profile's Save in a bar of its form, and shows the person's initials for a portrait", async () => {
@@ -105,9 +128,9 @@ it("holds an aside profile's Save in a bar of its form, and shows the person's i
     showPage('/admin/profile', { auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } } });
     await render(() => h(Show, profile));
     expect(await screen.findByText('LT')).toBeTruthy();
-    const save = screen.getByRole('button', { name: 'Save changes' });
+    const [save, savePassword] = screen.getAllByRole('button', { name: 'Save changes' });
     expect(save.closest('form')!.contains(save.closest('[data-sticky-action-bar]'))).toBe(true);
-    expect(save.closest('form')).not.toBe(screen.getByRole('button', { name: 'Save' }).closest('form'));
+    expect(save.closest('form')).not.toBe(savePassword.closest('form'));
 });
 
 it('says that a save the network dropped was not saved, and sends it again', async () => {
@@ -129,4 +152,22 @@ it('says that a save the network dropped was not saved, and sends it again', asy
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
     expect(patch).toHaveBeenCalledTimes(2);
+});
+
+it('names no details in a profile that holds AI access alone', async () => {
+    const page = {
+        ...settings.page,
+        slug: 'profile',
+        form: { columns: {}, components: [{ component: 'AiAccess', name: 'ai_access' }] },
+    };
+    const profile = {
+        ...settings,
+        page,
+        isProfile: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as Props;
+    await render(() => h(Show, profile));
+    expect(await screen.findByRole('group', { name: 'Update password' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Your details' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Your details' })).toBeNull();
 });

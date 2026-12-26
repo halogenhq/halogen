@@ -181,7 +181,7 @@ async fn each_user_type_of_a_session_keeps_its_own_checks(app: Application) {
         .with_cookies_from(&staff)
         .acting_as(&STAFF)
         .await;
-    confirmed.assert_redirect();
+    confirmed.assert_status(201);
     let customer = app
         .post(format!("/portal{CHALLENGE}"))
         .json(json!({ "provider": "sms", "code": "123456" }))
@@ -195,7 +195,7 @@ async fn each_user_type_of_a_session_keeps_its_own_checks(app: Application) {
         .with_cookies_from(&customer)
         .acting_as(&CUSTOMER)
         .await;
-    both.assert_redirect();
+    both.assert_status(201);
 
     app.get("/portal/profile")
         .with_cookies_from(&both)
@@ -246,7 +246,7 @@ async fn a_confirmation_by_one_user_type_counts_for_no_other(app: Application) {
         .json(json!({ "provider": "sms", "code": "123456" }))
         .acting_as_past_challenge(&STAFF)
         .await;
-    confirmed.assert_redirect();
+    confirmed.assert_status(201);
     let close = || {
         app.post("/portal/user-menu/actions/close-account")
             .header("accept", "application/json")

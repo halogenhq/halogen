@@ -206,6 +206,15 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 		Panel: p.rowsPath(), Resources: slices.Sorted(maps.Keys(listing.projections)), WithoutRecord: true,
 		Search: optional.Value(query.Search), Limit: activityChunk,
 	}
+	if key, ok := tenancy.Key[any](r); ok {
+		asked.Tenant = fmt.Sprint(key)
+		for slug, shared := range listing.resources {
+			if shared.spansTenants() {
+				asked.SharedResources = append(asked.SharedResources, slug)
+			}
+		}
+		slices.Sort(asked.SharedResources)
+	}
 	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
 		if !ok {
@@ -379,10 +388,6 @@ func (l *activityListing) records(r *web.Request, query ActivityQuery, number, s
 	follows := false
 	links := schema.RecordURLs{}
 	skip := (number - 1) * size
-	var tenant string
-	if key, ok := tenancy.Key[any](r); ok {
-		tenant = fmt.Sprint(key)
-	}
 	// A filter by nobody whom it offers matches nothing.
 	matches := query.Actors == nil || len(query.Actors) > 0
 read:
@@ -397,7 +402,7 @@ read:
 		}
 		for _, stored := range chunk {
 			pr, listed := l.projections[stored.Resource]
-			elsewhere := tenant != "" && stored.Tenant != tenant
+			elsewhere := query.Tenant != "" && stored.Tenant != query.Tenant
 			var link *string
 			switch {
 			case stored.RecordKey != "":

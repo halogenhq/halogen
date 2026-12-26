@@ -25,6 +25,7 @@ use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Connection;
@@ -41,6 +42,7 @@ use Throwable;
  *
  * @internal
  */
+#[Scoped]
 final readonly class FileSaves
 {
     public function __construct(

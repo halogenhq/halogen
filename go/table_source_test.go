@@ -193,6 +193,29 @@ func TestASourcesTableGivesAPublicImagesURLAndNothingOfAPrivateOne(t *testing.T)
 	}
 }
 
+func TestTheRowsOfASourcesTableLeadWhereItsRecordURLSays(t *testing.T) {
+	source := halogen.NewSourceTable(&carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}, parcelKey, func(p *parcel) *table.Table {
+		return table.New(table.NewTextColumn(&p.Code)).RecordURLFunc(func(_ context.Context, p *parcel) (string, error) {
+			if p.Code == "A" {
+				return "/tracking/A", nil
+			}
+
+			return "", nil
+		})
+	})
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
+	page := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 7}).Get("/admin/parcels").AssertOK()
+
+	urls := page.Prop[schema.TableWidgetData]("table").RecordURLs
+	if to := urls["A"]; to == nil || *to != "/tracking/A" {
+		t.Errorf("the row leads to %v", to)
+	}
+	if to, ok := urls["B"]; !ok || to != nil {
+		t.Errorf("a row without an address leads to %v", to)
+	}
+}
+
 func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
 	c := &carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}
 	source := halogen.NewSourceTable(c, parcelKey, func(p *parcel) *table.Table {

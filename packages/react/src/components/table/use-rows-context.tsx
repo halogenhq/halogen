@@ -131,6 +131,7 @@ export function useRowsContext({
             canSelect,
             canUpdate: !reordering && !embedded && resource.table.readOnly !== true && rules.allows(record, 'update'),
             clicks: !reordering && rules.clicks(record, canSelect),
+            opens: reordering ? null : rules.rowAction(record),
             expanded: !!expansion.expanded[row.id],
         };
     };
@@ -194,11 +195,17 @@ export function useRowsContext({
         return row ? recordActionRun(runOf(stateOf(row), selected), t, toast) : null;
     });
 
+    const { recordClick } = rules;
     const rows = useMemo((): RowsContextValue => {
         const readsSelection = tableActions.some((action) => action.selectedRecordsField);
         const withSelected = (shown: (selected?: SelectedRecords) => ReactNode) =>
             readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
-        const recordClick = resource.table.recordClick ?? 'page';
+        const columnAction: RowsContextValue['columnAction'] = (row, name, selected) => {
+            const action = tableActions.find((candidate) => candidate.name === name);
+            const { states, run } = recordActionRun(runOf(row, selected), t, toast);
+            if (!action || !states[name] || states[name].disabled) return null;
+            return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
+        };
         return {
             selection,
             selectRow: (key, isSelected, range) =>
@@ -209,12 +216,7 @@ export function useRowsContext({
             withoutLinks,
             panelPath,
             focusableLinks: cards,
-            columnAction: (row, name, selected) => {
-                const action = tableActions.find((candidate) => candidate.name === name);
-                const { states, run } = recordActionRun(runOf(row, selected), t, toast);
-                if (!action || !states[name] || states[name].disabled) return null;
-                return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
-            },
+            columnAction,
             readsSelection: (name) => !!tableActions.find((action) => action.name === name)?.selectedRecordsField,
             edit: (row, column) => {
                 if (!row.canUpdate || cellState(row.record, column)?.disabled === true) return null;
@@ -267,9 +269,10 @@ export function useRowsContext({
             tint: (record, index, surface) =>
                 rowTint(record, index, { striped: resource.table.striped === true, surface }),
             click: (event, row) => {
-                if (recordClick === 'page') return forwardToRowLink(event);
+                if (recordClick === 'page' && row.opens === null) return forwardToRowLink(event);
                 if (event.type !== 'click' || !isRowClick(event.currentTarget, event) || !row.clicks) return;
-                if (recordClick === 'select') selection.toggleRow(row.key);
+                if (row.opens !== null) columnAction(row, row.opens)?.run(event.currentTarget);
+                else if (recordClick === 'select') selection.toggleRow(row.key);
                 else if (recordClick === 'expand') toggleExpanded(row.key);
                 else latest.current.onPreview(row.key);
             },
@@ -277,6 +280,7 @@ export function useRowsContext({
     }, [
         selection,
         resource,
+        recordClick,
         tableActions,
         runOf,
         listBase,

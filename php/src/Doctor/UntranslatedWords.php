@@ -17,6 +17,7 @@ use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\PanelServices;
 use Halogen\Resource;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,7 @@ final readonly class UntranslatedWords
         $served = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
         // Its own messages name the columns.
         $this->app->instance(PanelDefinition::class, $panel);
+        PanelServices::forget($this->app);
         $words = [];
         $this->app->setLocale($locale);
         $this->catalogs->onMissing(function (string $text) use (&$words): void {
@@ -80,6 +82,7 @@ final readonly class UntranslatedWords
             $this->catalogs->onMissing(null);
             $this->app->setLocale($before);
             $served === null ? $this->app->forgetInstance(PanelDefinition::class) : $this->app->instance(PanelDefinition::class, $served);
+            PanelServices::forget($this->app);
         }
         // A column's name is looked up in lowercase too, as Laravel's own messages have it.
         $words = array_filter(array_map(strval(...), array_keys($words)), fn (string $text): bool => mb_ucfirst($text) === $text || ! isset($words[mb_ucfirst($text)]));

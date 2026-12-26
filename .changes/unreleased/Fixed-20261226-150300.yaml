@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The dialog of an action focuses its button each time it opens, so Enter confirms it. After the first time in React and Svelte, the focus stayed on the heading.'
+time: 2026-12-26T15:03:00.000000+07:00

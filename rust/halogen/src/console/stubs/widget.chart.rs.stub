@@ -1,8 +1,8 @@
-use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
+use halogen::widgets::{ChartWidget, Context, EmptyState, Widget};
 
 use crate::models::User;
 
-/// A chart of datasets with a value per label, such as a `Trend` of a model's records per day.
+/// A chart, such as of a `Trend` of a model's records per day.
 #[derive(Widget)]
 pub struct {{ widget }};
 
@@ -14,8 +14,6 @@ impl Widget for {{ widget }} {
     const HEADING: Option<&'static str> = Some("{{ label }}");
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        Ok(ChartWidget::line()
-            .labels(["Mon", "Tue", "Wed"])
-            .dataset(Dataset::new("{{ label }}", [1.0, 3.0, 2.0])))
+        Ok(ChartWidget::line().empty_state(EmptyState::new("No data yet")))
     }
 }

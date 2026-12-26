@@ -314,7 +314,7 @@ func TestARightConfirmationCountsAgainstNeitherLimit(t *testing.T) {
 			user = newColleague(100+i, "staff")
 		}
 		browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, user) })
-		halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
+		halogentest.ConfirmPassword(browser, "/admin", "password").AssertCreated()
 	}
 }
 

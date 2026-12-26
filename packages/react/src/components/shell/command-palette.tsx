@@ -1,7 +1,8 @@
 import {
+    recentRecords,
+    recentRecordUrl,
     rememberedUrl,
     startsWords,
-    storageOwnerKey,
     trim,
     type NavigationItem,
     type Translator,
@@ -44,7 +45,6 @@ import { DialogClose } from '@/components/ui/dialog';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
-import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -98,12 +98,13 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const panel = usePanel();
     const auth = useAuth();
     const t = useTranslator();
+    const homeLabel = panel.homeLabel ?? t('pages.dashboard.title');
     const announcement = useListAnnouncement();
     const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
     const actions = pageKeyBindings(bindings.filter((binding) => !binding.onRow));
     // The records as they were when the palette opened.
-    const recent = useMemo(() => (open ? recentRecords(storageOwnerKey({ auth, panel })) : []), [open, auth, panel]);
+    const recent = useMemo(() => (open ? recentRecords({ auth, panel }) : []), [open, auth, panel]);
     // What to run once the palette has closed and returned the focus, such as an action whose modal takes it next.
     const pending = useRef<(() => void) | null>(null);
     const select = (run: () => void) => {
@@ -209,11 +210,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             {!panel.homeUrl && (
                                 <CommandRow
                                     value={`page:${panel.path}`}
-                                    label={t('pages.dashboard.title')}
+                                    label={homeLabel}
                                     onSelect={() => visit(panel.path || '/')}
                                 >
                                     <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                    <Title>{t('pages.dashboard.title')}</Title>
+                                    <Title>{homeLabel}</Title>
                                 </CommandRow>
                             )}
                             {(panel.navigation ?? []).flatMap((group) =>

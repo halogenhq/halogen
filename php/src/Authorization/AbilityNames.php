@@ -70,6 +70,16 @@ final readonly class AbilityNames
     }
 
     /**
+     * The policy's method to check once it has refused, such as `PostPolicy::viewAny()`. Null for a policy without it.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public function policyMethod(string $ability, string $model): ?string
+    {
+        return $this->isInPolicy($ability, $model) ? Str::afterLast($this->decider($ability, $model), '\\') : null;
+    }
+
+    /**
      * @param  Model|class-string|array{}  $subject
      * @return array{object, string}|null
      */

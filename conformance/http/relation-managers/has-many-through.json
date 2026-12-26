@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Comments action of a section's row leads to its Comments page, which lists the readers' comments on the section's posts, which it reads through the posts: an editor finds no Create in Opinion's header, and a create sent to the manager is refused. The editor marks one of Opinion's comments as spam from the page, which then lists it alone as spam, though other sections hold spam too. A comment of another section is missing from the page, so it stays as it was, and a viewer reads the page and moderates nothing.",
+    "description": "The Comments action of a section's row leads to its Comments page, which lists the readers' comments on the section's posts, which it reads through the posts: an editor finds no Create in Opinion's header, and a create sent to the manager is refused, while each row leads to its comment's own page. The editor marks one of Opinion's comments as spam from the page, which then lists it alone as spam, though other sections hold spam too, and lists nothing for a phrase of no comment. A comment of another section is missing from the page, so it stays as it was, and a viewer reads the page and moderates nothing.",
     "persona": "editor",
     "steps": [
         {
@@ -90,6 +90,26 @@
                 "props": {
                     "relationManager:comments": {
                         "records": { "data": [{ "id": 11, "status": "spam", "$etc": true }], "$etc": true },
+                        "recordUrls": { "11": "http://localhost/admin/forge/comments/11" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/opinion/comments",
+                "query": { "comments[search]": "a phrase of no comment" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "records": { "data": [], "$etc": true },
+                        "recordUrls": "$absent",
                         "$etc": true
                     },
                     "$etc": true

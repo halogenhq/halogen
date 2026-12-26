@@ -1,9 +1,10 @@
-use laravel::inertia::{self, Props};
+use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
 use crate::form::options::{FieldOptions, OptionsQuery};
+use crate::http::default_home;
 use crate::render_hook;
 use crate::schema::PageComponent;
 use crate::tenancy::Segments;
@@ -60,7 +61,7 @@ async fn home_page<U: PanelUser, I: PanelId>(
         }
         None => match panel.home_url_for(Some(user))? {
             Some(home) => return Ok(Redirect::to(home).into_response()),
-            None => Props::new(),
+            None => default_home::props(panel, user).await?,
         },
     };
     render_hook::enter(PageComponent::Dashboard);

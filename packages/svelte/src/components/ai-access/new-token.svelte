@@ -7,6 +7,7 @@
         type CreatedAccessToken,
         type NewAccessTokenOptions,
     } from '@halogenhq/core';
+    import { confirmFirst } from '@halogenhq/core/password-confirmation';
     import { scopeText } from '@halogenhq/core/ai-access';
     import { router } from '@inertiajs/svelte';
     import { untrack } from 'svelte';
@@ -31,9 +32,20 @@
     import { toast } from '@/lib/toast';
     import CreatedToken from './created-token.svelte';
 
-    // The answer alone holds the token, which the modal shows once. A user who hasn't confirmed it's them recently goes
-    // to the confirm page, which returns here with the modal open again.
-    let { url, options, onDone }: { url: string; options: NewAccessTokenOptions; onDone: () => void } = $props();
+    // The answer alone holds the token, which the modal shows once. The confirm page returns here with the modal open
+    // again.
+    let {
+        url,
+        options,
+        pending = $bindable(),
+        onDone,
+    }: {
+        url: string;
+        options: NewAccessTokenOptions;
+        // While it is, the modal stays, as it alone shows the token.
+        pending: boolean;
+        onDone: () => void;
+    } = $props();
     const t = useTranslator();
     const id = $props.id();
     let name = $state('');
@@ -43,10 +55,9 @@
     let tenants = $state.raw<string[] | null>(null);
     let days = $state(untrack(() => String(options.defaultExpiresInDays)));
     let errors = $state.raw<Record<string, string>>({});
-    let pending = $state(false);
     let created = $state.raw<CreatedAccessToken>();
 
-    async function submit(event: SubmitEvent) {
+    function submit(event: SubmitEvent) {
         event.preventDefault();
         event.stopPropagation();
         errors = {
@@ -54,6 +65,11 @@
             ...(tenants?.length === 0 && { tenants: t('ai.tokens.tenants_required') }),
         };
         if (Object.keys(errors).length > 0) return;
+        const onWaiting = (waiting: boolean) => (pending = waiting);
+        confirmFirst({ requiresPasswordConfirmation: true }, create, { onWaiting });
+    }
+
+    async function create() {
         pending = true;
         await afterVisits();
         try {

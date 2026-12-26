@@ -45,6 +45,7 @@ runTable({ mount });
 | `runColumns`  | What each column shows, and how a cell is edited                                 |
 | `runEntries`  | What each entry shows on a View page                                             |
 | `runActions`  | How an action runs from a button, a dialog, a link and a selection               |
+| `runNetwork`  | A dialog whose code the network dropped opens again from its button              |
 | `runWidgets`  | Figures and charts, and the widgets over a list                                  |
 | `runShell`    | The sidebar, the top bar, the menus and the notifications                        |
 

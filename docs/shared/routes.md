@@ -60,7 +60,8 @@ A panel only has the endpoints of the features that it turns on:
 | `GET reset-password/{token}`, `POST reset-password` | Sets another password with the link. |
 | `GET`, `POST verify-email` | Asks the user to verify their address, and sends the link again. |
 | `GET verify-email/verify` | Verifies the address, from the link in the email. |
-| `GET`, `POST confirm-password` | Asks who the user is before an important action. |
+| `GET`, `POST confirm-password` | Asks who the user is before an important action. A `GET` that asks for JSON gets the props of the page, and a right answer that asks for JSON gets `201`. |
+| `GET confirm-password/status` | Says whether the user confirmed recently, as `{ "confirmed": true }`. |
 | `POST confirm-password/codes` | Sends another code for that page. |
 | `GET auth/{provider}/redirect`, `GET auth/{provider}/callback` | Logs in with another service, such as GitHub. |
 | `GET email-change/verify`, `GET email-change/revert` | Confirms or cancels a change of address, from a link in an email. |

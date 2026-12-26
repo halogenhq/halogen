@@ -65,4 +65,20 @@ func TestAScreenSavedIn07OpensWithItsTab(t *testing.T) {
 	if !strings.Contains(string(kept.Value), "9007199254740993") {
 		t.Errorf("a number lost its digits: %s", kept.Value)
 	}
+
+	if err := migrations.NameTabsAndLensesTogether.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	undone, err := db.Table("halogen_conversation_messages").Value[crypt.Encrypted[jsontext.Value]](ctx, "steps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{`"read":"pending"`, `"read":"low-stock"`} {
+		if !strings.Contains(string(undone.Value), name) {
+			t.Errorf("the steps have no %s again: %s", name, undone.Value)
+		}
+	}
+	if value := string(undone.Value); strings.Contains(value, `"tab"`) || strings.Contains(value, `"lens"`) {
+		t.Errorf("a query keeps the name of 0.8: %s", value)
+	}
 }

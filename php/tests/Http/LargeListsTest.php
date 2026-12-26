@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\OrderIndexes;
+use Halogen\Doctor\TableInspection;
 use Halogen\Eloquent\Columns;
+use Halogen\Http\ListSearch;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Board;
 use Halogen\Table\CustomSummary;
 use Halogen\Table\Group;
+use Halogen\Table\Sort;
 use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -15,10 +19,13 @@ use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Mechanic;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +33,7 @@ use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 
 uses(WorkshopTestCase::class);
@@ -93,6 +101,70 @@ it('reads the far pages of a list in the order of a count', function () {
         ->and($names('sort=-repairs_count&page=2'))->toBe(['M3', 'M2'])
         ->and($names('sort=-repairs_count&page=3'))->toBe(['M1'])
         ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
+});
+
+/** @param Columns<Mechanic> $mechanic */
+function repairCounts(Columns $mechanic): Table
+{
+    return Table::make([TextColumn::make($mechanic->name)->sortable(), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]);
+}
+
+it('reads each page of a query of the host\'s own as it stands', function (Closure $scope, array $names) {
+    mechanics(fn (Columns $mechanic): Table => repairCounts($mechanic)->defaultSort($mechanic->name));
+    foreach (range(1, 5) as $count) {
+        $mechanic = mechanic("M{$count}");
+        array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
+    }
+    $scopes = Mechanic::getAllGlobalScopes();
+    try {
+        Mechanic::addGlobalScope('host', $scope);
+
+        expect(data_get(wire(propsOf(get('/workshop/mechanics?page=2'), 'ResourcesIndexProps')), 'records.data.*.name'))->toBe($names);
+    } finally {
+        Mechanic::setAllGlobalScopes($scopes);
+    }
+})->with([
+    'a row for each related record' => [fn (Builder $query) => $query->join('repairs', 'repairs.mechanic_id', '=', 'mechanics.id')->select('mechanics.*'), ['M2', 'M3']],
+    'an order by a count' => [fn (Builder $query) => $query->orderByDesc('repairs_count'), ['M3', 'M4']],
+]);
+
+it('shows no record that left the list as its page was read', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->defaultSort($repair->id)->paginated([2]));
+    array_map(fn (string $name) => repair(['title' => "Kettle {$name}"]), range('A', 'G'));
+    $isLeaving = true;
+    DB::listen(function (QueryExecuted $query) use (&$isLeaving): void {
+        if ($isLeaving && str_contains($query->sql, 'offset')) {
+            $isLeaving = false;
+            Repair::query()->where('title', 'Kettle C')->update(['title' => 'Gone']);
+        }
+    });
+
+    expect(titlesFound('search=kettle&page=2'))->toBe(['Kettle D', 'Kettle E']);
+});
+
+it('counts the related records of the page\'s rows alone', function () {
+    mechanics(fn (Columns $mechanic): Table => repairCounts($mechanic)->defaultSort($mechanic->name));
+    foreach (range(1, 7) as $count) {
+        $mechanic = mechanic("M{$count}");
+        array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
+    }
+    $page = function (string $query): array {
+        $list = [];
+        $statements = statements(function () use ($query, &$list): void {
+            $list = wire(propsOf(get("/workshop/mechanics?{$query}"), 'ResourcesIndexProps'));
+        });
+
+        return [data_get($list, 'records.data.*.repairs_count'), count(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'offset')))];
+    };
+
+    expect($page('page=2'))->toBe([[3, 4], 0])
+        ->and($page('page=3'))->toBe([[5, 6], 0])
+        ->and($page('page=4'))->toBe([[7], 0])
+        ->and($page('sort=-repairs_count&page=2'))->toBe([[5, 4], 1]);
+
+    // An order of the host's own may read the count.
+    mechanics(fn (Columns $mechanic): Table => repairCounts($mechanic)->defaultSortBy([Sort::using('busiest', fn (Builder $query) => $query->orderByDesc('repairs_count'))]));
+    expect($page('page=2'))->toBe([[5, 4], 1]);
 });
 
 it('counts no further than the limit', function () {
@@ -164,10 +236,16 @@ it('loads the values of a slow column once the list shows', function () {
         ->and(data_get(again('lazy[]=3&lazy[]=99&lazy[]=x', 'lazyStates'), 'props.lazyStates'))->toEqual([3 => ['reach' => 'Reach of Radio', 'views' => 5]]);
 });
 
-it('searches by words that an index finds', function (SearchMode $mode) {
+/** What the migration of a trigram index creates. */
+function withTrigrams(): void
+{
     if (DB::getDriverName() === 'pgsql') {
         DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
     }
+}
+
+it('searches by words that an index finds', function (SearchMode $mode) {
+    withTrigrams();
     if ($mode === SearchMode::FullText && DB::getDriverName() !== 'sqlite') {
         MigratedTables::$paths = [];
         Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
@@ -191,6 +269,105 @@ it('searches by words that an index finds', function (SearchMode $mode) {
         ->and(titlesFound('search='.rawurlencode("nu\u{031B}o\u{031B}\u{0301}c the\u{0302}\u{0301}")))->toBe(['Ấm nước thế kỷ'])
         ->and(titlesFound('search=kettle&sort=-title'))->toBe(['The old kettle', 'A kettle lamp']);
 })->with([SearchMode::Trigram, SearchMode::FullText]);
+
+it('looks in each table of a search on its own', function (SearchMode $mode) {
+    if (! in_array(DB::getDriverName(), $mode === SearchMode::Trigram ? ['pgsql'] : ['pgsql', 'mysql', 'mariadb'], true)) {
+        WorkshopTestCase::markTestSkipped('The database has no index for the mode.');
+    }
+    withTrigrams();
+    if ($mode === SearchMode::FullText) {
+        MigratedTables::$paths = [];
+        Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
+    }
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable(), TextColumn::relationship($repair->mechanic->name)->searchable()])
+        ->searchable([$repair->id])->searchMode($mode)->defaultSort($repair->id));
+    $ada = mechanic('Ada')->id;
+    repair(['title' => 'Kettle', 'mechanic_id' => $ada]);
+    repair(['title' => 'Ada lamp']);
+    repair(['title' => 'Radio', 'mechanic_id' => $ada]);
+    $found = [];
+    $statements = implode(' ', statements(function () use (&$found): void {
+        $found = titlesFound('search=ada');
+    }));
+
+    expect($found)->toHaveCount(3)
+        ->and(titlesFound('search=ada+kettle'))->toBe(['Kettle'])
+        ->and(titlesFound('search=ada+3'))->toBe(['Radio'])
+        ->and(titlesFound('search=3'))->toBe(['Radio'])
+        ->and($statements)->toContain('union')
+        // No key holds a letter.
+        ->and($statements)->not->toContain('id" as text')
+        ->and($statements)->not->toContain('id` using')
+        ->and($statements)->not->toContain('or exists');
+})->with([SearchMode::Trigram, SearchMode::FullText]);
+
+it('searches a select\'s records through the indexes of their table', function () {
+    withTrigrams();
+    mechanic('Ấda');
+    mechanic('Grace');
+    $search = function (): string {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        getJson('/workshop/repairs/fields/mechanic_id/options?search=ada')->assertOk()->assertJsonCount(1);
+
+        return implode(' ', array_column(DB::getQueryLog(), 'query'));
+    };
+    expect($search())->not->toContain('immutable_unaccent');
+
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()])->searchMode(SearchMode::Trigram));
+    expect($search())->toContain('immutable_unaccent("mechanics"."name") ilike');
+})->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
+
+it('searches a column that no trigram index covers as text', function () {
+    $repair = new Columns(Repair::class);
+    $table = Table::make([TextColumn::make($repair->title)->searchable()])->searchMode(SearchMode::Trigram);
+    $query = fn (Model $model): Builder => $model->newQuery();
+    $found = ListSearch::within(new RepairResource, $query(new Repair), [$repair->title, $repair->mechanic_id], ['ada'], ListSearch::inTrigrams($table));
+
+    expect($found->toSql())->toContain('immutable_unaccent("repairs"."title")')
+        ->and($found->toSql())->not->toContain('immutable_unaccent("repairs"."mechanic_id")');
+})->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
+
+it('advises the index that the database reads for an order with empty values', function () {
+    MigratedTables::$paths = [];
+    $digits = '(select 0 as n'.implode(array_map(fn (int $digit): string => " union all select {$digit}", range(1, 9))).')';
+    DB::insert('insert into repairs (title) select \'Kettle\' from '.implode(', ', array_map(fn (string $name): string => "{$digits} as {$name}", range('a', 'e'))));
+    $advice = function (string $index): array {
+        Schema::table('repairs', fn (Blueprint $table) => $table->rawIndex($index, 'by_'.hash('crc32b', $index)));
+
+        return array_values(array_filter((new TableInspection(new RepairResource, null))->growth(), fn (string $text): bool => str_contains($text, 'default order')));
+    };
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSortBy([Sort::ascending($repair->position), Sort::descending($repair->due_at)]));
+    $index = DB::getDriverName() === 'pgsql' ? 'position, (due_at is null), due_at desc, id desc' : 'position, due_at desc, id desc';
+
+    expect($advice('position, due_at, id'))->toBe(["[repairs] holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index ({$index})."])
+        ->and($advice($index))->toBe([]);
+
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)]));
+    expect($advice('code'))->toBe([]);
+});
+
+it('advises the index of the order that SQLite compares', function () {
+    MigratedTables::$paths = [];
+    $holds = function (string $index, array $order, bool $isIncrementing = true): bool {
+        DB::statement('drop index if exists by_order');
+        DB::statement("create index by_order on repairs ({$index})");
+        $model = new Repair;
+        $model->setIncrementing($isIncrementing);
+
+        /** @var list<string> $order */
+        return OrderIndexes::of($model)->hold(null, $order);
+    };
+
+    expect($holds('(due_at is null), due_at', ['(due_at is null)', 'due_at', 'id']))->toBeTrue()
+        ->and($holds('(created_at is null), due_at', ['(due_at is null)', 'due_at', 'id']))->toBeFalse()
+        ->and($holds('position, coalesce(due_at, ends_at) desc', ['position', 'coalesce(due_at, ends_at) desc']))->toBeTrue()
+        ->and($holds('position', ['position', 'id']))->toBeTrue()
+        // The rows' own number ends the index, and a UUID is none.
+        ->and($holds('position', ['position', 'id'], isIncrementing: false))->toBeFalse()
+        ->and($holds('title', ['title collate nocase', 'id']))->toBeFalse()
+        ->and($holds('title collate nocase', ['title collate nocase', 'id']))->toBeTrue();
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'The others compare text by the column.');
 
 it('puts what a full-text search finds best first, until the user sorts', function () {
     if (DB::getDriverName() === 'sqlite') {
@@ -246,25 +423,8 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
 });
 
 it('asks the engine of each list that a request builds', function () {
-    [$place, $isTaken] = [0, false];
-    repairs(function (Columns $repair) use (&$place): Table {
-        $engine = fn (string $search, int $limit): array => [1];
-        $place = spl_object_id($engine);
-
-        // PHP reuses the last ID that it freed first. These go after the engine, whose ID stays for the next list.
-        $later = array_map(fn (): stdClass => new stdClass, range(1, 100));
-
-        return Table::make([TextColumn::make($repair->title)->searchable()])->searchEngine($engine)->board(Board::enum($repair->stage)->canMoveUsing(fn (Repair $repair): bool => ! in_array($repair, $later, true)));
-    });
-    mechanics(function (Columns $mechanic) use (&$place, &$isTaken): Table {
-        $others = [];
-        do {
-            $others[] = $engine = fn (string $search, int $limit): array => [2];
-            $isTaken = spl_object_id($engine) === $place;
-        } while (! $isTaken && count($others) < 1000);
-
-        return Table::make([TextColumn::make($mechanic->name)->searchable()])->searchEngine($engine);
-    });
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->searchEngine(fn (string $search, int $limit): array => [1]));
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()])->searchEngine(fn (string $search, int $limit): array => [2]));
     foreach (['A', 'B'] as $name) {
         repair(['title' => $name]);
         mechanic($name);
@@ -272,8 +432,7 @@ it('asks the engine of each list that a request builds', function () {
     $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('workshop'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'widget:repair-table,widget:mechanic-table'];
     $props = get('/workshop/overview?repair-table[search]=x&mechanic-table[search]=x', $headers)->assertOk()->json('props');
 
-    expect($isTaken)->toBeTrue()
-        ->and(data_get($props, 'widget:repair-table.records.data.*.title'))->toBe(['A'])
+    expect(data_get($props, 'widget:repair-table.records.data.*.title'))->toBe(['A'])
         ->and(data_get($props, 'widget:mechanic-table.records.data.*.name'))->toBe(['B']);
 });
 

@@ -22,9 +22,7 @@
         @foreach ($ownStylesheets as $url)
             <link rel="stylesheet" href="{{ $url }}">
         @endforeach
-        @if ($look->favicon !== null)
-            <link rel="icon" href="{{ $look->favicon }}">
-        @endif
+        <link rel="icon" href="{{ $favicon }}">
         @if ($look->touchIcon !== null)
             <link rel="apple-touch-icon" href="{{ $look->touchIcon }}">
         @endif

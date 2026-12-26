@@ -427,7 +427,7 @@ it('issues a token from the panel to a user who confirmed their password', funct
     $offer = ['name' => 'Report', 'scopes' => ['read'], 'expiresInDays' => 30];
     $path = '/wire/forge/access-tokens';
     actingAs($desk->ada)->postJson($path, $offer)->assertStatus(423);
-    actingAs($desk->ada)->postJson('/wire/confirm-password', ['password' => 'secret-password'])->assertRedirect();
+    actingAs($desk->ada)->postJson('/wire/confirm-password', ['password' => 'secret-password'])->assertCreated();
 
     actingAs($desk->ada)->postJson($path, [...$offer, 'expiresInDays' => 91])->assertUnprocessable()->assertJsonValidationErrors('expiresInDays');
     actingAs($desk->ada)->postJson($path, [...$offer, 'scopes' => ['everything']])->assertUnprocessable();

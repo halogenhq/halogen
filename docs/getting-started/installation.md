@@ -126,14 +126,31 @@ Add the module:
 go get halogenhq.dev/halogen@v0.7.0
 ```
 
-Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:
 
 ```sh
 go mod tidy
-laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
+laravel halogen:install --renderer {renderer}
 ```
 
-The installer writes `admin/panel.go` and a test, `admin/panel_test.go`, and lists `admin.Panel()` in `Packages`. It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add.
+The installer writes the panel and a test, and lists the panel in `Packages`. It then prints the steps that are left. This page explains each of them:
+
+```text
+Panel created at `admin/panel.go`.
+Test created at `admin/panel_test.go`.
+Listed it in `bootstrap/app.go`.
+Your panel is ready. Next:
+
+  1. go mod tidy
+  2. laravel migrate
+  3. laravel make:halogen-user
+  4. laravel dev
+
+Then open http://localhost:8000/admin
+Docs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart
+```
+
+It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add. You don't see the `laravel migrate` step if your users table exists.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it with `--dir`, as in `--dir office`. The name becomes the package, the panel's ID and its address, so it has to be a valid package name. Pass the same `--dir` each time you run the installer.
 
@@ -147,13 +164,28 @@ Add Halogen with Composer:
 composer require halogen/halogen
 ```
 
-Then run the installer. Its `--renderer` option names the class of your renderer:
+Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install --renderer={renderer}
 ```
 
 The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`. It doesn't overwrite files that already exist.
+
+At the end, it prints the steps that are left. This page explains each of them:
+
+```text
+Your panel is ready. Next:
+
+  1. php artisan migrate
+  2. php artisan make:halogen-user
+  3. php artisan serve
+
+  Then open http://localhost:8000/admin
+  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart
+```
+
+You don't see the `php artisan migrate` step if your users table exists.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
 
@@ -171,9 +203,22 @@ Then run the installer:
 laravel halogen:install
 ```
 
-The installer writes the panel, an empty dashboard, a policy, a test and a command that creates users. It also registers the panel in `src/app.rs` and declares the new modules. It doesn't overwrite a panel, policy or test that you already have.
+The installer writes the panel, a policy, a test and a command that creates users. It also registers the panel in `src/app.rs` and declares the new modules. It doesn't overwrite a panel, policy or test that you already have.
 
-Read what the command prints. If it couldn't add a line to one of your files, it shows the line for you to add. After that, you may remove the provider you added above, because the panel brings the same commands.
+At the end, it prints the steps that are left. This page explains each of them:
+
+```text
+Your panel is ready. Next:
+
+  1. laravel migrate
+  2. laravel make:halogen-user --verified
+  3. laravel dev
+
+Then open http://localhost:8000/admin
+Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart
+```
+
+If the installer couldn't add a line to one of your files, it shows the line for you to add. After that, you may remove the provider you added above, because the panel brings the same commands.
 :::
 
 :::go
@@ -206,7 +251,7 @@ laravel halogen:install --notifications --saved-views
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}' --notifications --saved-views
+php artisan halogen:install --renderer={renderer} --notifications --saved-views
 ```
 
 Then run `php artisan migrate`. If you already have the panel, leave out `--renderer`. The installer doesn't change your provider. It prints the line to add to it.
@@ -304,6 +349,32 @@ php artisan make:halogen-user --name="Olivia Martin" --email=admin@example.com -
 ```
 :::
 
+The command answers with the address where the user signs in:
+
+:::rust
+```text
+User admin@example.com created. Log in at http://localhost:8000/admin
+```
+:::
+
+:::go
+```text
+User admin@example.com created. Log in at http://localhost:8000/admin
+```
+:::
+
+:::php
+```text
+User [admin@example.com] created.
+
+Log in at http://localhost:8000/admin
+```
+:::
+
+The address comes from `APP_URL` in your `.env`.
+
+If you see "The database has no users table", run the migrations first.
+
 Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column]:php[`--verified` if your users table has no `email_verified_at` column].
 
 Start your application:
@@ -326,7 +397,7 @@ php artisan serve
 ```
 :::
 
-Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+Open the address that the command printed and sign in. Your panel has no pages of its own yet, and the [quickstart](quickstart.md) adds the first one.
 
 ## Setting up your editor
 
@@ -414,3 +485,63 @@ If `--generate` fails, check that the model is exported from `models` and that i
 :::
 
 While you develop, you may set `APP_DEBUG=true` to see an error in full. Leave it off in production.
+
+## Removing Halogen [#removing-halogen]
+
+Your models, their tables and your policies are plain Laravel, and stay as they are. The history of your records goes with the panel, so first [back up](../production/deployment.md#backing-up) your database. If you have to keep the activity log, export it too.
+
+Then delete what Halogen and you added for the panel:
+
+:::rust
+1. The panel in `src/admin`, its line in `src/app.rs`, its test, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
+2. The `halogen:prune` task in your schedule.
+3. The models of the [panel's tables](#dropping-the-tables), such as your `ActivityEntry`.
+4. The crates, with your plugins:
+
+```sh
+cargo remove halogen halogen-{renderer}
+```
+:::
+
+:::go
+1. The panel in `admin`, and in `bootstrap/app.go` the lines with `admin.Panel()` and `console.New`. The compiler then finds what is left, such as a method of an enum that returns `schema.Color`.
+2. The module. This command removes Halogen and your plugins once nothing imports them:
+
+```sh
+go mod tidy
+```
+:::
+
+:::php
+1. The provider in `app/Providers`, its line in `bootstrap/providers.php`, its test, and the resources in `app/Admin`.
+2. Every other use of `Halogen\` in `app`, such as a color of an enum. Search for it before you remove the package.
+3. The `halogen:prune` task in `routes/console.php`, and the folders that start with `halogen-` in `public/vendor`.
+4. The package, with your plugins:
+
+```sh
+composer remove halogen/halogen
+```
+:::
+
+In every language, also remove the `@halogenhq` packages from your `package.json`, your theme and components for the panel, and Halogen's skill in `.agents/skills`.
+
+The files that users uploaded stay on their disk, because your records still name them.
+
+### Dropping the tables
+
+Write a migration that drops the tables of the features you turned on:
+
+| Feature | Tables |
+|---|---|
+| Activity log | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] |
+| Saved views | `saved_views` |
+| Imports | :rust[`imported_rows`]:go[`imported_rows`]:php[`halogen_import_rows`] |
+| Discussions | `halogen_discussion_messages` |
+| Shared drafts | `halogen_collaboration_drafts` |
+| Assistant | `halogen_screens`, `halogen_conversation_tokens`, `halogen_conversation_messages`, `halogen_conversations` |
+| Access tokens | `halogen_access_tokens` |
+| Connected apps | :rust[`halogen_oauth_tokens`, `halogen_oauth_authorization_codes`]:go[`halogen_oauth_tokens`, `halogen_oauth_authorization_codes`]:php[`halogen_oauth_tokens`, `halogen_oauth_codes`], `halogen_oauth_consents`, `halogen_oauth_identities`, `halogen_oauth_clients` |
+
+Drop them in this order, since a message belongs to a conversation and a token to an app. Drop `notifications` too, if only the panel uses it.
+
+Look at any other table before you drop it, even if its name starts with `halogen_`. It may belong to a plugin and hold data that your application needs. The Settings plugin, for example, keeps your application's settings in `halogen_settings`.

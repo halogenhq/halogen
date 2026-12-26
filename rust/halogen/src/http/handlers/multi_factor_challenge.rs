@@ -6,7 +6,7 @@ use laravel::http::header;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::session::Session;
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 
 use crate::accounts::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::accounts::{
@@ -35,7 +35,7 @@ pub(crate) struct ChallengeQuery {
 pub(crate) struct ChallengeAnswer {
     provider: Option<String>,
     code: Option<String>,
-    recovery_code: Option<String>,
+    recovery_code: Sometimes<Option<String>>,
 }
 
 #[laravel::input]
@@ -155,9 +155,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let user = challenged.user();
     attempt(&panel, user).await?;
 
-    let (passed, factor) = match answer.recovery_code.as_deref().filter(|code| !code.trim().is_empty()) {
-        Some(code) => (mfa.verify_recovery_code(user, code).await?, "recovery_code"),
-        None => {
+    let (passed, factor) = match &answer.recovery_code {
+        Sometimes::Present(Some(code)) => (mfa.verify_recovery_code(user, code).await?, "recovery_code"),
+        _ => {
             let enabled = mfa.enabled(user);
             let provider = match answer.provider.as_deref() {
                 Some(id) => enabled.iter().find(|provider| provider.id() == id),
@@ -184,9 +184,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             ip: request.ip().to_string(),
         })
         .await;
+        // The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
         let (field, key) = match answer.recovery_code {
-            Some(_) => ("recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"),
-            None => ("code", "auth.multi_factor.challenge.invalid"),
+            Sometimes::Present(_) => ("recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"),
+            Sometimes::Missing => ("code", "auth.multi_factor.challenge.invalid"),
         };
         return Err(InvalidInput::new().with(field, panel.trans(key, &[])).into());
     }
@@ -246,7 +247,8 @@ pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) 
             throttled_toast(panel, u128::from(*retry_after))?;
             Err(laravel::abort(429).with_header(header::RETRY_AFTER, (*retry_after).max(1)))
         }
-        Prepared::Ready | Prepared::Options(_) => Ok(()),
+        // An app and a passkey send no code.
+        Prepared::Ready | Prepared::Options(_) => Err(laravel::abort(404)),
     }
 }
 

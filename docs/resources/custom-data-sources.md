@@ -121,7 +121,7 @@ By default, each row has a menu with **Edit** and **Delete**, and selected rows 
 
 If you keep a page, the store must support it. Create and Edit need a form too. :rust[Halogen checks this when the panel starts.]:go[Halogen checks this when the panel starts.]:php[The panel's test checks this.]
 
-The [navigation](index.md), [lifecycle hooks](lifecycle-hooks.md), widgets and notifications work as they do for a model. You may also open the resource to [AI clients](../ai-and-api/resource-access.md) and to the [HTTP API](../ai-and-api/http-api.md). They read and write through your store too.
+The [navigation](index.md), [lifecycle hooks](lifecycle-hooks.md), [table widgets](../widgets/dashboards.md#table-widgets) and notifications work as they do for a model. Only a widget's :rust[`scope`]:go[`Scope`]:php[`queryUsing`] doesn't, because it changes a model's query. You may also open the resource to [AI clients](../ai-and-api/resource-access.md) and to the [HTTP API](../ai-and-api/http-api.md). They read and write through your store too.
 
 ## Creating and updating records
 

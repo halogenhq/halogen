@@ -153,7 +153,7 @@ Register Halogen's commands inside `configure()`, and keep what the starter has 
 In `bootstrap/app.go`, import `halogenhq.dev/halogen/console` and add Halogen's commands to `Packages`, as `console.New[models.User]()`. Then run the installer:
 
 ```sh
-laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
+laravel halogen:install --renderer {renderer}
 go mod tidy
 ```
 
@@ -171,14 +171,14 @@ Then run the installer:
 laravel halogen:install
 ```
 
-It writes the panel, a dashboard, a policy and a test, and registers the panel. Remove the provider you added above, because the panel brings the same commands.
+It writes the panel, a policy and a test, and registers the panel. Remove the provider you added above, because the panel brings the same commands.
 :::
 
 :::php
 Run the installer:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install --renderer={renderer}
 ```
 
 It writes the panel in `app/Providers/AdminPanelProvider.php` and a test, and registers the provider in `bootstrap/providers.php`.
@@ -254,13 +254,7 @@ Both accounts have the password `password`, so never seed them in production.
 
 Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from [Shop's public files](https://github.com/halogenhq/halogen/tree/main/examples/shop/public) into `public/`.
 
-The panel needs a home page. Create a dashboard with an empty slug, which puts it at `/admin` itself. It has no widgets until the third chapter:
-
-:::php
-```sh
-php artisan make:halogen-dashboard Shop --home
-```
-:::
+Next, give the panel a home page of its own. Write a dashboard with an empty slug, which puts it at `/admin` itself. It has no widgets until the third chapter:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-12]{meta='title="src/admin/dashboard.rs"'}
 
@@ -269,7 +263,7 @@ php artisan make:halogen-dashboard Shop --home
 ::include[../../php/examples/shop/docs/app/Tutorial/SetUp/ShopDashboard.php#getting-started/tutorial/set-up-12]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
 :::rust
-Then replace the panel with this one. Keep the `pub mod dashboard;` and `pub mod resources;` lines at the top of the file:
+Then replace the panel with this one. Keep the `pub mod resources;` line at the top of the file, and add `pub mod dashboard;` beside it:
 :::
 
 :::go

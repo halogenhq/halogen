@@ -5,7 +5,7 @@ import { router } from '@inertiajs/svelte';
 import { cleanup, screen, waitFor, within } from '@testing-library/svelte';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { tick, type Component, type ComponentProps, type Snippet } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/layouts/app-layout.svelte';
 import AuthLayout from '@/layouts/auth-layout.svelte';
 import { english } from '@/test/catalog';
@@ -92,6 +92,14 @@ describe("a page's own props", () => {
 });
 
 describe('the page heading', () => {
+    // The page that a slow visit leaves is hidden by a class, whose rule the tests have no stylesheet for.
+    beforeAll(() => {
+        const style = document.createElement('style');
+        style.textContent = '.invisible { visibility: hidden }';
+        document.head.append(style);
+        return () => style.remove();
+    });
+
     it.each([
         ['/admin/comments', 'Comments'],
         ['/admin', 'Dashboard'],

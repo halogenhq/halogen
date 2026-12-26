@@ -504,9 +504,47 @@ Finally, register the items in the panel:
 
 ::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/AdminPanelProvider.php#getting-started/tutorial-orders/view-page-7]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Open a pending order. You see **Not shipped** beside it and its lines under **Items**. Choose **Edit**, add a line and look at the order again.
+Open a pending order. You see **Not shipped** beside it and its lines under **Items**.
 
-The total didn't change, because Shop stores it separately. You would change it in the form.
+### Keeping the total up to date
+
+Shop stores the total of an order in its own column. When Sam adds a line, the total has to follow. First, write a :rust[function]:go[function]:php[method] that adds up the items:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-8]{meta='title="src/admin/relation_managers/items.rs"'}
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/order_total.go#getting-started/tutorial-orders/view-page-8]{meta='title="admin/order_total.go"'}
+
+::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/OrderItems.php#getting-started/tutorial-orders/view-page-8]{meta='title="app/Admin/RelationManagers/OrderItems.php"'}
+
+:::rust
+Import `Decimal` from `laravel::numeric` for the sum, and `User` from `crate::models` for the next step.
+:::
+
+:::php
+Import `Illuminate\Support\Facades\DB` for the sum, and `Illuminate\Database\Eloquent\Model` for the next step.
+:::
+
+Then call it from the [hooks](../resources/lifecycle-hooks.md) of the relation manager. They run after an item is stored or deleted, so the sum includes the change:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-9]{meta='title="src/admin/relation_managers/items.rs"'}
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/items_with_total.go#getting-started/tutorial-orders/view-page-9]{meta='title="admin/items.go"'}
+
+::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/OrderItems.php#getting-started/tutorial-orders/view-page-9]{meta='title="app/Admin/RelationManagers/OrderItems.php"'}
+
+The items also have [a resource of their own](#showing-the-items). It isn't in the sidebar, but its pages answer at `/admin/order-items`, and it runs its own hooks. :rust[Export `update_total` from `src/admin/relation_managers/mod.rs`, and add the same three hooks to `OrderItemResource`.]:go[End the chain in `OrderItems` with the same three calls.]:php[Add the same three hooks to `OrderItemResource`. There they call `OrderItems::updateTotal($item)`.]
+
+An item that moves to another order would leave the first one with an old total. An item never moves in Shop, so disable the order on the Edit page:
+
+::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/view-page-10]{meta='title="src/admin/resources/order_items.rs"'}
+
+::include[../../go/examples/shop/docs/getting-started/tutorial/admin/items_with_total.go#getting-started/tutorial-orders/view-page-10]{meta='title="admin/order_items.go"'}
+
+::include[../../php/examples/shop/docs/app/Tutorial/OrderPages/OrderItemResource.php#getting-started/tutorial-orders/view-page-10]{meta='title="app/Admin/OrderItemResource.php"'}
+
+Choose **Edit** on an order, add a line and open the order again. The total includes it.
+
+Your team can still type another total in the form. To prevent this, [disable the field on the Edit page](../forms/fields.md#preventing-changes).
 
 ## Next steps
 

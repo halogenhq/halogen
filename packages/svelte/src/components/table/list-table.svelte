@@ -30,11 +30,12 @@
 </script>
 
 <script lang="ts">
-    import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
+    import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        isBlankList,
         isNarrowed,
         isSelecting,
         listsTableOrder,
@@ -44,6 +45,7 @@
         showsCards,
         shownTab,
         shownView,
+        withoutTools,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
     import { getContext, setContext, untrack } from 'svelte';
@@ -121,6 +123,8 @@
     const schema = $derived(resource.current.table);
     const base = $derived(`${panel.current.path}/${resource.current.slug}`);
     const listBase = $derived(listUrl(panel.current.path, resource.current));
+    // A relation manager's filters are its own, which its related resource's list may lack.
+    const filtersUrl = $derived(embedded?.url || listBase);
     const isEmbedded = $derived(!!embedded);
     const phone = useIsBelow(() => 'sm');
     const narrow = $derived(phone.current || !!embedded?.isNarrow);
@@ -164,7 +168,7 @@
             bulkActions,
             base,
             panelPath: panel.current.path,
-            embedded: isEmbedded,
+            embedded: embedded?.rows,
             editInModal,
             expands: expansion.expands,
         }),
@@ -205,7 +209,7 @@
     const labels = useFilterLabels(() => ({
         filters: schema.filters,
         values: query.filters,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
     }));
     const runner = useActionRunner(() => ({
         slug: resource.current.slug,
@@ -227,8 +231,11 @@
         if (!canReorder) reorderingOn = false;
     });
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    let preview = $state<{ key: string; open: boolean } | null>(null);
-    const onPreview = (key: string) => (preview = { key, open: true });
+    let preview = $state<{ key: string; title?: string; open: boolean } | null>(null);
+    function onPreview(key: string) {
+        const row = listTable.shownRows.find(({ id }) => id === key);
+        preview = { key, title: row && recordTitle(resource.current, row.original), open: true };
+    }
 
     const views = $derived(embedded ? null : savedViews);
     const session = useListSession(() => ({
@@ -429,6 +436,8 @@
     );
 
     const narrowed = $derived(toolbar && isNarrowed(query, schema));
+    const isBlank = $derived(!embedded && isBlankList(resource.current, records, query));
+    const toolbarResource = $derived(isBlank ? withoutTools(resource.current) : resource.current);
     const shown = $derived(shownTab(schema, query));
     const emptyTab = $derived(
         shown === shownTab(schema, { ...query, tab: null })
@@ -445,7 +454,7 @@
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the list's
     // region is wide enough for both, from `besideFrom`'s container size. A list without its toolbar has none.
     const filtersLayout = $derived(schema.filtersLayout);
-    const hasFilters = $derived(toolbar && schema.filters.length > 0);
+    const hasFilters = $derived(toolbar && !isBlank && schema.filters.length > 0);
     const beside = $derived(hasFilters ? besideFrom(filtersLayout) : null);
     const side = $derived(beside ? sidebarSide(filtersLayout) : null);
     const filters = $derived({
@@ -454,13 +463,13 @@
         values: query.filters,
         labels: labels.current,
         forms: filterForms ?? undefined,
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onApply: session.filter,
         onReset: session.reset,
     });
     // Filters laid out above the list stand between its toolbar and their chips.
     const chipsInToolbar = $derived(beside !== '3xl');
-    const hasChips = $derived(toolbar && filtered);
+    const hasChips = $derived(toolbar && !isBlank && filtered);
     const chips = $derived({
         filters: schema.filters,
         values: query.filters,
@@ -468,7 +477,7 @@
         forms: filterForms ?? undefined,
         indicators: filterIndicators ?? undefined,
         promoted: promotedFilters(schema),
-        optionsUrl: listBase,
+        optionsUrl: filtersUrl,
         onChange: session.changeFilter,
         onReset: session.reset,
     });
@@ -485,18 +494,19 @@
     });
     const hasTabs = $derived(!!schema.tabs?.length);
     const viewsMenu = $derived(
-        views && {
-            views,
-            shown: shownSaved,
-            url,
-            base: listBase,
-            layout: tableLayout.layout,
-            onApply: session.open,
-            onLayout: setLayout,
-            variant: narrow ? ('outline' as const) : ('ghost' as const),
-            // Its label ends at the edge of the tabs' row, which nothing follows it in.
-            class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
-        },
+        !isBlank &&
+            views && {
+                views,
+                shown: shownSaved,
+                url,
+                base: listBase,
+                layout: tableLayout.layout,
+                onApply: session.open,
+                onLayout: setLayout,
+                variant: narrow ? ('outline' as const) : ('ghost' as const),
+                // Its label ends at the edge of the tabs' row, which nothing follows it in.
+                class: cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5'),
+            },
     );
 
     const createUrl = $derived(canCreate && !embedded && !editInModal ? `${base}/create` : null);
@@ -524,7 +534,9 @@
         emptyState: {
             narrowed,
             tab: emptyTab?.label,
-            createUrl,
+            isBlank,
+            canCreate: !!canCreate,
+            isSimple: !!editInModal,
             headerActions,
             states: toolbarStates,
         },
@@ -568,6 +580,7 @@
             bind:open={preview.open}
             resourceUrl={base}
             recordKey={preview.key}
+            record={preview.title}
             finalFocus={() => null}
             onClosed={() => (preview = null)}
         />
@@ -610,7 +623,7 @@
         {/if}
         {#if toolbar}
             <ListToolbar
-                resource={resource.current}
+                resource={toolbarResource}
                 base={listBase}
                 {embedded}
                 {infinite}
@@ -622,10 +635,10 @@
                 {runner}
                 {toolbarStates}
                 {bulkActions}
-                reorder={reorderable ? { reordering, inTableOrder } : undefined}
+                reorder={reorderable && !isBlank ? { reordering, inTableOrder } : undefined}
                 filters={hasFilters ? filters : undefined}
                 {beside}
-                shownColumns={tableLayout.columns.shown}
+                shownColumns={isBlank ? [] : tableLayout.columns.shown}
                 layout={tableLayout.layout}
                 measure={tableLayout.widthOf}
                 title={tableLayout.columns.title}

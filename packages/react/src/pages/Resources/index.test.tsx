@@ -28,7 +28,7 @@ const props = (simple: boolean) =>
             modelLabel: 'post',
             navigationLabel: 'Posts',
             breadcrumbs: [],
-            table: { importer: null, exporter: null },
+            table: { filters: [], importer: null, exporter: null },
         },
         canCreate: true,
         headerActions: [],
@@ -47,6 +47,15 @@ describe('Index', () => {
             expect(create.querySelector('svg')).not.toBeNull();
         },
     );
+
+    it('leaves the New button to the empty state of a resource with no record yet', () => {
+        const none = { data: [], current_page: 1 };
+        const query = { search: null, searchColumns: {}, filters: {} };
+        const [, layout] = Index.layout({ ...props(false), records: none, query } as unknown as LayoutArgs &
+            SharedProps);
+        render(<>{layout.actions}</>);
+        expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+    });
 
     it("titles a lens's page by the lens, under the resource's list", () => {
         const { resource, ...page } = props(false);

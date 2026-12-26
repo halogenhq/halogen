@@ -284,7 +284,7 @@ impl FormComponentSpec for MorphToSelectSpec {
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
         let kind = self.kind.to_schema_for(access)?;
         let mut record = self.record.to_schema_for(access)?;
-        access.show_type_modals(self.record.field.name(), &mut record.props);
+        access.show_type_modals(&self.record.field, &mut record.props);
         Some(self.to_builtin(kind, record).into())
     }
 

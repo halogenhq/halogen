@@ -23,6 +23,7 @@ final class LatestStories extends TableWidget
 
         return $table->queryUsing(fn (Builder $query): Builder => $query->whereKeyNot($own->getKey())->orWhere('title', 'Secret'))
             ->defaultSort($columns->published_at, SortDirection::Descending)
+            ->withoutSearch()
             ->limit(2)
             ->recordActions();
     }

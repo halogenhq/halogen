@@ -4,7 +4,7 @@ use laravel::auth::policy;
 
 pub struct {{ policy }};
 
-/// Lets every user who may open the admin panel manage {{ records }}. Narrow it to your rules.
+/// Lets every user who may open the panel manage {{ records }}. Narrow it to your rules.
 #[policy]
 impl {{ policy }} {
     pub fn view_any(_user: &User) -> bool {

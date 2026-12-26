@@ -391,7 +391,7 @@ If your team uses a filter all day, you may give it a button of its own next to 
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/promoted]{meta='title="app/Admin/OrderResource.php"'}
 
-It works at once, and the button shows the chosen value. The filter also stays under **Filters** with the others, where your team finds it when the table is narrow.
+It works at once, and the button shows the chosen value. The filter also stays under **Filters** with the others, where your team finds it when the table is narrow. If you promote every filter, the **Filters** button only appears then.
 
 You may promote up to three filters, and only when the others are in a panel or a modal. Otherwise, the panel won't start.
 

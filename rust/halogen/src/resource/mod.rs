@@ -65,7 +65,7 @@ pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::model_resource::{Abilities, ModelResource, RecordAbility, ResourceAbility, ResourcePolicy, SoftDeletes};
 pub(crate) use self::narrowing::Choices;
 pub use self::narrowing::Narrowing;
-pub(crate) use self::option_labels::{default_labels, option_labels};
+pub(crate) use self::option_labels::{default_labels, option_labels, starting_values};
 pub(crate) use self::options::Narrow;
 pub use self::options::RecordOptions;
 pub(crate) use self::parent::bind_parent;

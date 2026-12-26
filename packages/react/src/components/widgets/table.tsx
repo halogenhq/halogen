@@ -44,6 +44,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                 records={data.records}
                 can={data.can}
                 recordActions={data.recordActions}
+                recordUrls={data.recordUrls}
                 query={data.query}
                 summaries={data.summaries}
                 embedded={{
@@ -51,6 +52,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                     prop,
                     isCard: true,
                     withoutPagination: !data.paginated,
+                    rows: 'page',
                     recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
                     runnerFor: () => runner,
                     url: base,
