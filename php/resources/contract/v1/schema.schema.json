@@ -5454,6 +5454,13 @@
                     "$ref": "#/$defs/Width",
                     "description": "How wide the form is at most. Without it, the form fills the page's content width."
                 },
+                "saveButtons": {
+                    "description": "The buttons beside the form's own save that the user may use, in order. Absent without one.",
+                    "items": {
+                        "$ref": "#/$defs/SaveButton"
+                    },
+                    "type": "array"
+                },
                 "tableOfContents": {
                     "description": "Whether the form lists the headings of its sections that show above them, as links that\njump to each one.",
                     "type": "boolean"
@@ -8948,6 +8955,39 @@
                 }
             ],
             "description": "A button of the toolbar, or a dropdown of buttons."
+        },
+        "SaveButton": {
+            "description": "A button that saves a form with some of its fields set, such as Publish. The renderer sends the\nform's own save with `_button={name}` in the query, and the server puts `values` over what the\nform submits, under the fields' own rules. Its conditions read the form as it stands. None of its\nfields may be hidden or disabled once `values` are in place: the renderer leaves such a button\nout, and the server refuses it with a `403`, as one whose conditions hide it. The renderer also\nleaves out a button whose values the form holds already.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Visibility"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "description": "What the button says.",
+                            "type": "string"
+                        },
+                        "name": {
+                            "description": "What the save's query calls the button.",
+                            "type": "string"
+                        },
+                        "values": {
+                            "additionalProperties": true,
+                            "description": "What the button sets, by field, as the fields submit it.",
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "label",
+                        "values"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
         },
         "Section": {
             "description": "A titled group of components, which the user can collapse when it is `collapsible`. Its\ncomponents are laid out in its own `columns`, or else like the form's.",

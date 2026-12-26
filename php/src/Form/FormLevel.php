@@ -16,6 +16,7 @@ final readonly class FormLevel
      * @param  array<string, mixed>  $values
      * @param  string  $path  Where the item's values are, as in `speakers.0.`, or nothing for the form's own.
      * @param  class-string|null  $item  What the item's fields name their columns of.
+     * @param  bool  $isOpen  Whether a hook may set the fields: the user may change each list that holds the item.
      */
-    public function __construct(public array $fields, public array $values, public string $path = '', public ?string $item = null) {}
+    public function __construct(public array $fields, public array $values, public string $path = '', public ?string $item = null, public bool $isOpen = true) {}
 }

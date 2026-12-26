@@ -893,6 +893,21 @@ abstract class Field
         return $this->default === null ? null : $this->toDefault($this->default);
     }
 
+    /** @internal A value of the model's as the browser submits it. */
+    public function submitted(mixed $value): mixed
+    {
+        return $this->encode($this->toDefault($value));
+    }
+
+    /** @internal The field whatever its `disabledWhen()` says. */
+    public function enabled(): static
+    {
+        $field = clone $this;
+        $field->disabledWhen = null;
+
+        return $field;
+    }
+
     /** A default as the browser submits it. */
     protected function toDefault(mixed $value): mixed
     {

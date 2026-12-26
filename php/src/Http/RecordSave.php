@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Form\SaveButton;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -23,6 +24,9 @@ final class RecordSave implements ValidatesWhenResolved
 {
     /** Null for a create. */
     public private(set) ?Model $record = null;
+
+    /** The button beside the form's own save that sent it. */
+    public private(set) ?SaveButton $button = null;
 
     private ?StaleRecord $overtaken = null;
 
@@ -46,8 +50,13 @@ final class RecordSave implements ValidatesWhenResolved
         abort_unless($this->key === null || $this->resource->hasEditPage(), 404);
         $this->record = $this->key === null ? null : RecordQuery::ofRoute($this->resource, $this->key)->firstOrFail();
         $this->access->authorizeSave($this->resource, $this->record);
+        $name = $this->request->query('_button');
+        if ($name !== null) {
+            $this->button = array_find($this->resource->resolveForm()->saveButtons, fn (SaveButton $button): bool => $button->name === $name);
+            abort_if($this->button === null, 404);
+        }
         try {
-            $this->form->submit($this->request, $this->resource, $this->record);
+            $this->form->submit($this->request, $this->resource, $this->record, button: $this->button);
         } catch (ValidationException $invalid) {
             // Validating isn't saving, so a save since the page opened is no conflict yet.
             $this->overtaken = $this->record === null || $this->request->isAttemptingPrecognition()

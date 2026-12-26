@@ -230,6 +230,9 @@ final class AbilityList
             $this->addAll($layout->shown->abilities, $subject);
             $this->ofActions($this->actions->inLayout($resource, $layout->actions())->all(), $subject);
         }
+        foreach ($form->saveButtons as $button) {
+            $this->addAll($button->shown->abilities, $subject);
+        }
         $this->ofFields($resource, $form->fields, $subject);
         $this->ofEntries($form->entries(), $subject);
     }

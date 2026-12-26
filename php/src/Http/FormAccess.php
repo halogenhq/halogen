@@ -8,6 +8,7 @@ use Halogen\Form\Field;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Form\SaveButton;
 use Halogen\Resource;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Model;
@@ -49,6 +50,12 @@ final readonly class FormAccess
         }
 
         return $seen;
+    }
+
+    /** @param Resource<*> $resource */
+    public function offers(Resource $resource, SaveButton $button, ?Model $record): bool
+    {
+        return $this->access->form($resource, [], $record)->shows($button->shown);
     }
 
     /**

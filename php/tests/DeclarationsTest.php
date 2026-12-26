@@ -34,6 +34,7 @@ use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Fieldset;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
@@ -46,6 +47,7 @@ use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
 use Halogen\Form\Repeater;
 use Halogen\Form\RichEditor;
+use Halogen\Form\SaveButton;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
@@ -90,6 +92,7 @@ use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
@@ -669,6 +672,42 @@ it('checks the fields that layouts hold, and the layouts', function () {
         'Wizard has no step.',
         'The image [/rule.png] has a width below 0.',
         'the conditions that hide or disable [status] and [fee] and [featured] read these fields themselves, so the form never settles which of them it submits.',
+    ]);
+});
+
+it('checks the buttons that save a form', function () {
+    $posts = new /** @extends resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([
+                Select::enum($post->status),
+                TextInput::make($post->title)->disabled(),
+                FileUpload::make($post->slug)->disk('local'),
+            ])->saveButtons([
+                SaveButton::make('publish')->set($post->status, Status::Published)->visibleFor('proofread'),
+                SaveButton::make('publish')->set($post->status, Status::Draft),
+                SaveButton::make('save'),
+                SaveButton::make('rename')->set($post->title, 'Untitled')->set($post->fee, '10.00')->set($post->slug, 'a.png'),
+            ]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$posts]));
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, '(): ') + 4), $problems))->toBe([
+        'two save buttons are [publish]. Give each a name of its own.',
+        'the save button [publish] asks for the ability [proofread], which PostPolicy lacks.',
+        'the save button [save] sets nothing, as the form\'s own save does. Give it a field with set().',
+        'the save button [rename] sets [title], which no page of the form writes.',
+        'the save button [rename] sets [fee], which the form has no field for. Add one: Hidden::make() shows nothing.',
+        'the save button [rename] sets [slug]. It sets no password, file, list of items or translatable field.',
     ]);
 });
 

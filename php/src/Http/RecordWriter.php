@@ -19,6 +19,7 @@ use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
+use Halogen\Form\SaveButton;
 use Halogen\I18n\Translations;
 use Halogen\PanelDefinition;
 use Halogen\RelatedValues\Change;
@@ -175,13 +176,14 @@ final readonly class RecordWriter
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
      * @param  bool  $isWhole  Whether the values are those of a whole form, which leaves no required field out.
+     * @param  SaveButton|null  $button  The one beside the form's own save that sent them.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false): Model
+    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole): array {
+        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -196,7 +198,7 @@ final readonly class RecordWriter
                 $cell->authorize($record, $seen, $values);
             }
             $this->refuseOvertaken($resource, $record, $values);
-            $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole);
+            $attributes = $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole, button: $button);
             $cell?->refuse($record, $attributes);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);

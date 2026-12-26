@@ -1,0 +1,173 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A form's button saves it with the values that the button sets, over what the form sends. An author sends a new post for review from its create page. The button's save is the form's own: it validates each field and leads where the create does. A button that the form lacks is a 404, and one that the page doesn't offer is a 403: its condition doesn't hold, or it's left out of the edit page.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "saveButtons": [
+                                {
+                                    "name": "submit-for-review",
+                                    "label": "Submit for review",
+                                    "values": {
+                                        "stage": "in_review"
+                                    },
+                                    "hiddenOn": [
+                                        "edit"
+                                    ],
+                                    "visibleWhen": {
+                                        "op": "eq",
+                                        "field": "stage",
+                                        "value": "draft"
+                                    }
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "_button": "submit-for-review"
+                },
+                "json": {
+                    "title": "",
+                    "excerpt": "A draft that is ready for an editor.",
+                    "content": "<p>Written on the train.</p>",
+                    "stage": "draft",
+                    "visibility": "public"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "title": "$any"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "_button": "approve"
+                },
+                "json": {
+                    "title": "Written on the train",
+                    "excerpt": "A draft that is ready for an editor.",
+                    "content": "<p>Written on the train.</p>",
+                    "stage": "draft",
+                    "visibility": "public"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "_button": "submit-for-review"
+                },
+                "json": {
+                    "title": "Written on the train",
+                    "excerpt": "A draft that is ready for an editor.",
+                    "content": "<p>Written on the train.</p>",
+                    "stage": "pitch",
+                    "visibility": "public"
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "_button": "submit-for-review"
+                },
+                "json": {
+                    "title": "Written on the train",
+                    "excerpt": "A draft that is ready for an editor.",
+                    "content": "<p>Written on the train.</p>",
+                    "stage": "draft",
+                    "visibility": "public"
+                },
+                "inertia": true,
+                "from": "/admin/forge/posts/create"
+            },
+            "response": {
+                "status": 302,
+                "headers": {
+                    "location": {
+                        "$capture": "created"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{created}"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": {
+                            "$capture": "post"
+                        },
+                        "title": "Written on the train",
+                        "stage": "in_review",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/{post}",
+                "query": {
+                    "_button": "submit-for-review"
+                },
+                "json": {
+                    "title": "Written on the train",
+                    "excerpt": "A draft that is ready for an editor.",
+                    "content": "<p>Written on the train.</p>",
+                    "stage": "draft",
+                    "visibility": "public",
+                    "version": 0
+                }
+            },
+            "response": {
+                "status": 403
+            }
+        }
+    ]
+}
