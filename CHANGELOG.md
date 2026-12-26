@@ -303,6 +303,7 @@ The form of a relation manager takes files, in a `FileUpload` or an editor's att
 - The assistant and MCP clients can count a list that loads more as you scroll, and get as many records as `per_page` asks for.
 - `halogen:doctor` says "1 problem found." for a single problem.
 - In Go, a relation manager over a nested resource keeps to the records whose parent the user reaches, as the nested resource's own pages do.
+- In PHP, a panel opens while a table that a select's `options()` come from is still empty.
 
 [0.8.0]: https://github.com/halogenhq/halogen/compare/v0.7.0...v0.8.0
 
