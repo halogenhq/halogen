@@ -9,7 +9,7 @@
     const t = useTranslator();
 </script>
 
-<div class="px-4 py-3">
+<div class="px-4 py-3 group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1">
     {#if entry.changes.length > 0}
         <ActivityChanges changes={entry.changes} />
     {:else}

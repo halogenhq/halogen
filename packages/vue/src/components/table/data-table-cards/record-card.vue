@@ -71,7 +71,7 @@ const startsWithControl = computed(() => {
                 </div>
             </template>
             <CardPlaces v-else :columns="columns" :link-column="linkColumn" :state="state" :is-brief="isBrief" />
+            <RowExpansionPanel />
         </ItemContent>
-        <RowExpansionPanel />
     </CardBox>
 </template>

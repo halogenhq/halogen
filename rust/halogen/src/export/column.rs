@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::model::Ordered;
 use laravel::time::Timestamp;
 use laravel::time::tz::TimeZone;
 use serde::Serialize;
@@ -145,6 +146,32 @@ impl<M> ExportColumn<M> {
     {
         ExportColumn::of_relation::<R>(RelationValue::Avg(column.name()))
     }
+
+    /// An export column that writes the largest value of `column` over the records that `relation` relates to each
+    /// record, as in `ExportColumn::max(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn max<R, Q, C>(_relation: R, column: C) -> ExportColumn<M, Option<<C::Value as Ordered>::Value>>
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered,
+    {
+        ExportColumn::of_relation::<R>(RelationValue::Max(column.name()))
+    }
+
+    /// An export column that writes the smallest value of `column` over the records that `relation` relates to each
+    /// record, as in `ExportColumn::min(Customer::orders, Order::placed_at)`, or nothing when none has a
+    /// value.
+    pub fn min<R, Q, C>(_relation: R, column: C) -> ExportColumn<M, Option<<C::Value as Ordered>::Value>>
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered,
+    {
+        ExportColumn::of_relation::<R>(RelationValue::Min(column.name()))
+    }
 }
 
 impl<M, V> ExportColumn<M, V> {
@@ -164,6 +191,8 @@ impl<M, V> ExportColumn<M, V> {
             RelationValue::Column(name)
             | RelationValue::Sum(name)
             | RelationValue::Avg(name)
+            | RelationValue::Max(name)
+            | RelationValue::Min(name)
             | RelationValue::Trend(name) => name,
             RelationValue::Count => "count",
             RelationValue::Exists => "exists",

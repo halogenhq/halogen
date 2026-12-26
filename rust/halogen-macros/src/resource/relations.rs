@@ -4,7 +4,7 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Ident, LitStr};
 
-use super::engine::column_fact;
+use super::engine::{column_fact, described_column};
 use crate::columns::{EntryRelation, RelatedColumn, RelationColumn, RelationValue};
 
 pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
@@ -74,6 +74,14 @@ impl<'a> Aggregate<'a> {
             RelationValue::Avg(related) => {
                 let name = name(related);
                 (quote!(with_avg), Some(related), quote!(Avg(#name)))
+            }
+            RelationValue::Max(related) => {
+                let name = name(related);
+                (quote!(with_max), Some(related), quote!(Max(#name)))
+            }
+            RelationValue::Min(related) => {
+                let name = name(related);
+                (quote!(with_min), Some(related), quote!(Min(#name)))
             }
         };
         Some(Self {
@@ -252,6 +260,30 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
                 Some(quote_spanned!(span=>
                     avg(#key, #name, ResourceModel::#relation, #model::#column, |record: &ResourceModel| {
                         ::halogen::json::to_value(record.#relation.avg(#model::#column))
+                    })
+                )),
+            )
+        }
+        RelationValue::Max(related @ RelatedColumn { model, column }) => {
+            let title = title(related);
+            let described = described_column(&quote_spanned!(column.span()=> #model::#column));
+            (
+                quote!(Max(#title)),
+                Some(quote_spanned!(span=>
+                    max(#key, #name, ResourceModel::#relation, #model::#column, #described, |record: &ResourceModel| {
+                        ::halogen::json::to_value(record.#relation.max(#model::#column))
+                    })
+                )),
+            )
+        }
+        RelationValue::Min(related @ RelatedColumn { model, column }) => {
+            let title = title(related);
+            let described = described_column(&quote_spanned!(column.span()=> #model::#column));
+            (
+                quote!(Min(#title)),
+                Some(quote_spanned!(span=>
+                    min(#key, #name, ResourceModel::#relation, #model::#column, #described, |record: &ResourceModel| {
+                        ::halogen::json::to_value(record.#relation.min(#model::#column))
                     })
                 )),
             )

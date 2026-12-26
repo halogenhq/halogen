@@ -412,6 +412,8 @@ class PostResource extends Resource
                             ->columnSpanFull(),
                         TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
                         TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
+                        // Whether readers still talk about it, which the Comments section doesn't single out.
+                        TextEntry::max($post->comments->created_at)->label(__('Last comment'))->since()->placeholder(__('No comments yet')),
                         TextEntry::make($post->created_at)->label(__('Created'))->since(),
                         TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
                     ]),

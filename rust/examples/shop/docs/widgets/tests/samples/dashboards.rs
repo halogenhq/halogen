@@ -2,6 +2,7 @@
 
 use app::admin::resources::OrderResource;
 use app::models::User;
+use halogen::i18n::Label;
 use halogen::json::from_value;
 use halogen::schema::TableWidgetData;
 use halogen::testing::prelude::*;
@@ -28,6 +29,10 @@ struct Packing;
 impl PanelPage for Packing {
     type User = User;
     const SLUG: &'static str = "packing";
+
+    fn title() -> Label {
+        "Packing".into()
+    }
 }
 
 impl Dashboard for Packing {

@@ -103,9 +103,6 @@ The command asks for an index in these cases:
 
 - A field must be [unique](../forms/validation.md). Add a unique index on its column alone. In a list that belongs to a tenant, a unique index on the tenant's column and the field's together is fine too.
 - A column holds the key of a related record. If that record can be of several types, index the type and the key together.
-- Your team can sort or reorder by a column, or the list starts with that order. In a list that belongs to a tenant or a parent record, put the owner's column first.
-
-It doesn't ask for an index on a [translated](../forms/translatable-fields.md) column, since none would help its order.
 
 You may add the indexes in a migration:
 
@@ -119,6 +116,7 @@ You may add the indexes in a migration:
 
 When a table reaches 100,000 rows, the command prints advice for its list under "As products grows", with the name of the list:
 
+- **The sorting.** Each column that your team can sort or reorder by needs an index. If the list belongs to a tenant or a parent record, put the owner's column first. A [translated](../forms/translatable-fields.md) column needs none, since none would help its order.
 - **The order.** The list's default order needs an index on all of its columns. The command prints the exact one, which ends with the record's key. It starts with the tenant's or the parent's column, if the list has one.
 - **The search.** A search for a part of a word reads every row. Choose a :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] that reads an index.
 - **The count.** Each page counts the rows of the list. Limit the count with :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`], or skip it with :rust[`simple_paginate`]:go[`SimplePaginate`]:php[`simplePaginate`] or :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`].

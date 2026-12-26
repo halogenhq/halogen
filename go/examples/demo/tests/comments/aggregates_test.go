@@ -31,13 +31,16 @@ type (
 type thread struct {
 	model.Model
 
-	ID             int64            `json:"id"`
-	PublicationID  int64            `json:"publication_id"`
-	Comments       []models.Comment `json:"comments,omitzero" model:"has_many,foreign_key=post_id"`
-	CommentsCount  *int64           `json:"comments_count,omitzero" model:"count"`
-	CommentsExists *bool            `json:"comments_exists,omitzero" model:"exists=comments"`
-	CommentsSumID  *int64           `json:"comments_sum_id,omitzero" model:"sum=comments.id"`
-	CommentsAvgID  *float64         `json:"comments_avg_id,omitzero" model:"avg=comments.id"`
+	ID                   int64            `json:"id"`
+	PublicationID        int64            `json:"publication_id"`
+	Comments             []models.Comment `json:"comments,omitzero" model:"has_many,foreign_key=post_id"`
+	CommentsCount        *int64           `json:"comments_count,omitzero" model:"count"`
+	CommentsExists       *bool            `json:"comments_exists,omitzero" model:"exists=comments"`
+	CommentsSumID        *int64           `json:"comments_sum_id,omitzero" model:"sum=comments.id"`
+	CommentsAvgID        *float64         `json:"comments_avg_id,omitzero" model:"avg=comments.id"`
+	CommentsMaxID        *int64           `json:"comments_max_id,omitzero" model:"max=comments.id"`
+	CommentsMinID        *int64           `json:"comments_min_id,omitzero" model:"min=comments.id"`
+	CommentsMaxCreatedAt *time.Time       `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
 }
 
 func (thread) TableName() string { return "posts" }
@@ -53,6 +56,9 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 				table.NewExistsTextColumn(&p.Comments),
 				table.NewSumTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
 				table.NewAvgTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
+				table.NewMaxTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
+				table.NewMinTextColumn(&p.Comments, func(c *models.Comment) *int64 { return &c.ID }),
+				table.NewMaxTextColumn(&p.Comments, func(c *models.Comment) *time.Time { return &c.CreatedAt }).DateTime(),
 			).Paginated(100)
 		})
 	// The fixture's posts are threads, so no resource of the panel owns the
@@ -74,10 +80,11 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 	}
 	// The first article keeps comments 31, 61, 91 and 121 after all 29 complete threads.
 	row := rows[29]
-	if row.ID != 1 || *row.CommentsCount != 4 || !*row.CommentsExists || *row.CommentsSumID != 304 || *row.CommentsAvgID != 76 {
+	if row.ID != 1 || *row.CommentsCount != 4 || !*row.CommentsExists || *row.CommentsSumID != 304 || *row.CommentsAvgID != 76 ||
+		*row.CommentsMaxID != 121 || *row.CommentsMinID != 31 || row.CommentsMaxCreatedAt == nil || row.CommentsMaxCreatedAt.IsZero() {
 		t.Fatalf("first article's aggregates: %+v", page.Prop[any]("records.data.29"))
 	}
-	if *rows[30].CommentsExists || *rows[30].CommentsCount != 0 || rows[30].CommentsAvgID != nil {
+	if *rows[30].CommentsExists || *rows[30].CommentsCount != 0 || rows[30].CommentsAvgID != nil || rows[30].CommentsMaxID != nil || rows[30].CommentsMinID != nil || rows[30].CommentsMaxCreatedAt != nil {
 		t.Fatalf("an empty thread's aggregates: %+v", page.Prop[any]("records.data.30"))
 	}
 	admin.Get("/audit/forge/threads/1/edit?list=sort%3D-comments_count").AssertOK().ReloadOnly("recordNavigation").

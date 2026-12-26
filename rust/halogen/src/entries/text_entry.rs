@@ -26,6 +26,7 @@ use crate::schema::{
     ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
+use laravel::model::Ordered;
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
 /// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
@@ -273,6 +274,34 @@ impl<M> TextEntry<M, Option<f64>, Aggregated> {
         C::Value: Numeric,
     {
         Self::of_aggregate::<R>(RelationValue::Avg(column.name()))
+    }
+}
+
+impl<M, V> TextEntry<M, Option<V>, Aggregated> {
+    /// Shows the largest value of `column` over the records that `relation` relates to the
+    /// record, as in `TextEntry::max(Customer::orders, Order::placed_at)`, or the placeholder when none has a
+    /// value.
+    pub fn max<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Max(column.name()))
+    }
+
+    /// Shows the smallest value of `column` over the records that `relation` relates to the
+    /// record, as in `TextEntry::min(Customer::orders, Order::placed_at)`, or the placeholder when none has a
+    /// value.
+    pub fn min<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Ordered<Value = V>,
+    {
+        Self::of_aggregate::<R>(RelationValue::Min(column.name()))
     }
 }
 

@@ -2253,6 +2253,7 @@ fn text_column() -> Vec<Built> {
                 RelationKey::new(author, RelationValue::Column("name"), "author__name"),
                 RelationKey::new(author, RelationValue::Count, "author_count"),
                 RelationKey::new(author, RelationValue::Sum("id"), "author_sum_id"),
+                RelationKey::new(comments, RelationValue::Max("created_at"), "comments_max_created_at"),
             ])
             .columns((
                 TextColumn::relationship(author, Staff::name)
@@ -2262,6 +2263,9 @@ fn text_column() -> Vec<Built> {
                     .searchable(),
                 TextColumn::count(author).label("Authors"),
                 TextColumn::sum(author, Staff::id).label("Author ids"),
+                TextColumn::max(comments, Staff::created_at)
+                    .label("Last comment")
+                    .date(),
             ))
             .to_schema(),
         ),

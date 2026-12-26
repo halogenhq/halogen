@@ -181,6 +181,7 @@ final class JsonSchemas
         return match (true) {
             $source instanceof ModelColumn => self::nullable(self::ofColumn(new $model, $source->name())),
             $source instanceof RelatedColumn => self::nullable(self::ofColumn($source->holder(), $source->name())),
+            $source instanceof Aggregate && $source->picked() !== null => self::nullable(self::ofColumn($source->picked()->holder(), $source->picked()->name())),
             $source instanceof Aggregate => ['type' => ['number', 'string', 'null']],
             $source instanceof RelatedTrend => ['type' => ['array', 'null'], 'items' => ['type' => 'number']],
             default => [],
