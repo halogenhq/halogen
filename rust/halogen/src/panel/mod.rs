@@ -35,7 +35,7 @@ pub use self::environment::EnvironmentIndicator;
 pub(crate) use self::mounted::{
     CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator, user_type, user_type_now,
 };
-pub use self::mounted::{can_open_a_panel, panel, user_name};
+pub use self::mounted::{can_open_a_panel, panel, panel_url_for, user_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
 use crate::PanelUser;

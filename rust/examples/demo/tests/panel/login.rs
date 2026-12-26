@@ -247,7 +247,7 @@ async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) 
     ])
     .await
     .assert_successful()
-    .assert_error_output_contains("Created linh@theforge.example.");
+    .assert_error_output_contains("User linh@theforge.example created. Log in at ");
     // The new editor logs in, and sets up a second factor before anything else.
     let login = app
         .post("/admin/login")

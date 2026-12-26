@@ -279,6 +279,9 @@ fn staff_only() -> Application {
 async fn a_new_user_can_open_a_panel_whose_access_rule_lets_them_in(_app: Application) -> laravel::Result<()> {
     assert!(halogen::can_open_a_panel(&Member::new(1, "ada")).await?);
     assert!(!halogen::can_open_a_panel(&eve()).await?);
+    let url = halogen::panel_url_for(&Member::new(1, "ada")).await?;
+    assert!(url.is_some_and(|url| url.starts_with("http") && url.ends_with("/admin")));
+    assert_eq!(halogen::panel_url_for(&eve()).await?, None);
     Ok(())
 }
 

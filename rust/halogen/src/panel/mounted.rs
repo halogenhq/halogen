@@ -291,12 +291,22 @@ pub async fn panel<U: PanelUser>() -> laravel::Result<Arc<AnyPanel<U>>> {
 ///
 /// Fails when an access rule does.
 pub async fn can_open_a_panel<U: PanelUser>(user: &U) -> laravel::Result<bool> {
+    Ok(panel_url_for(user).await?.is_some())
+}
+
+/// The address of the first panel whose access rule lets `user` in, as
+/// [`can_open_a_panel`] asks them, where `make:halogen-user` sends the user to log in.
+///
+/// # Errors
+///
+/// Fails when an access rule does.
+pub async fn panel_url_for<U: PanelUser>(user: &U) -> laravel::Result<Option<String>> {
     for panel in laravel::resolve::<Panels>().await?.all::<U>() {
         if panel.access.rule.check(user).await?.allowed() {
-            return Ok(true);
+            return Ok(Some(panel.canonical_url("")));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// The name that the panel of the request, or of the request that dispatched the job, shows for
