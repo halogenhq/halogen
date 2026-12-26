@@ -51,9 +51,15 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | The cache lock's wait through a deadlock on MySQL | rust#1455 | replaced |
 | The `queue:retry` command to copy, in the Rust Operations plugin | `queue::retry` (rust#1451) | replaced by the Retry actions that Go and PHP have. A batch keeps its command: Rust has no public retry of one |
 | The login's limit | `auth.validate`'s | stays. Laravel's has no limit of a network whatever the login, and a right password that the access rule refuses clears its count |
-| Password confirmation | `Auth::confirm_password`, `auth.ConfirmPassword` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
+| Password confirmation | `Auth::confirm_password`, `RequirePassword` and Go's `auth.ConfirmPassword` | stays. Halogen's takes a passkey, a code or a recent login, has a timeout for each panel and resumes the action |
 | Second factors | `TwoFactor`, `auth.LoginWithTwoFactor` | stays. Halogen's has email codes, passkeys and required factors |
 | Access tokens | rust#1435, go#867 | stays. Laravel's have no panel, resource, tenant or OAuth |
+| File deletes, one request each | `delete_many`, `storage.DeleteMany` | replaced for a record's files, a save's, the prune's and the Go Media library's. Stays for Backup, which deletes one archive, and PHP, whose `delete` sends one request a file for a list too |
+| The unique values of a repeater's field | the `distinct(field)` rule (rust#1506) | stays. Laravel's reads a typed struct's list. Halogen's reads the declared form, compares only items of the same block, looks inside a field of several values and lets any number of toggles stay off |
+| Logging out other devices | `logout_other_devices`, `auth.LogoutOtherDevices` | none of Halogen's. A new password in the profile does it already, through Laravel's `update_password` |
+| Forwarded headers | `trust_forwarded_headers`, `m.TrustedHeaders` | none of Halogen's. The panel reads the scheme, host and address that Laravel resolved |
+| A message that can't be delivered | `queue::Refused` (rust#1410) | none of Halogen's, which has no mail transport and no notification channel |
+| Pauses in tests | `task::fake_sleep` (rust#1454) | not used. Halogen's unit tests pause Tokio's clock, and The Forge's sleeps wait for real tasks |
 | AI clients | the AI SDKs | stay until both SDKs name a refusal and Go's reports a stream that was cut off (go#896, go#903) |
 
 ## The day of 1.0's tag
