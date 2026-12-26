@@ -62,16 +62,29 @@ final readonly class Aggregate
             AggregateFunction::Exists => $query->withExists($relation),
             AggregateFunction::Sum => $query->withSum($relation, (string) $this->column()?->name()),
             AggregateFunction::Avg => $query->withAvg($relation, (string) $this->column()?->name()),
+            AggregateFunction::Max => $query->withMax($relation, (string) $this->column()?->name()),
+            AggregateFunction::Min => $query->withMin($relation, (string) $this->column()?->name()),
         };
     }
 
-    /** Of no record, a sum is zero and an average nothing. */
-    public function read(Model $record): int|float|string|bool|null
+    /**
+     * The related column whose own value it is, as of a maximum. Null for one that the database works out.
+     *
+     * @return RelatedColumn<*, mixed>|null
+     */
+    public function picked(): ?RelatedColumn
+    {
+        return in_array($this->function, [AggregateFunction::Max, AggregateFunction::Min], true) ? $this->column() : null;
+    }
+
+    /** Of no record, a sum is zero and any other nothing. */
+    public function read(Model $record): mixed
     {
         $value = $record->getAttribute($this->name());
         $value = is_numeric($value) ? $value : ($this->function === AggregateFunction::Sum ? 0 : null);
 
         return match ($this->function) {
+            AggregateFunction::Max, AggregateFunction::Min => $record->getAttribute($this->name()),
             AggregateFunction::Count => (int) $value,
             AggregateFunction::Exists => (bool) $record->getAttribute($this->name()),
             AggregateFunction::Avg => $value === null ? null : (float) $value,

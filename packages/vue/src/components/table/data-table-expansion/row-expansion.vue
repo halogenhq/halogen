@@ -19,7 +19,11 @@ const { data: states, error } = useJson<EntryStates>(() => `${url}/${encodeURICo
 </script>
 
 <template>
-    <div :id="id" data-without-click="" class="px-3 py-4 whitespace-normal">
+    <div
+        :id="id"
+        data-without-click=""
+        class="px-4 py-4 whitespace-normal group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1"
+    >
         <InfolistRenderer v-if="states" :infolist="infolist" :record="states.values" :entry-urls="states.urls" />
         <p v-else-if="error !== undefined" role="alert" class="text-sm text-muted-foreground">
             {{ t('table.expand.failed') }}

@@ -483,7 +483,7 @@ trait FormatsText
 
     private function showsDay(): bool
     {
-        $of = $this->column;
+        $of = $this->column instanceof Aggregate ? $this->column->picked() : $this->column;
 
         return match (true) {
             $of instanceof ModelColumn => ModelCast::isDay($of->cast()),

@@ -76,6 +76,8 @@ type Rows interface {
 	WithExists(relation string) Rows
 	WithSum(relation, column string) Rows
 	WithAvg(relation, column string) Rows
+	WithMax(relation, column string) Rows
+	WithMin(relation, column string) Rows
 
 	OrderByDirection(column string, direction db.Direction) Rows
 	OrderByRaw(sql string, args ...any) Rows
@@ -256,6 +258,14 @@ func (q of[M]) WithSum(relation, column string) Rows {
 
 func (q of[M]) WithAvg(relation, column string) Rows {
 	return Of(q.query.WithAvg(relation, column))
+}
+
+func (q of[M]) WithMax(relation, column string) Rows {
+	return Of(q.query.WithMax(relation, column))
+}
+
+func (q of[M]) WithMin(relation, column string) Rows {
+	return Of(q.query.WithMin(relation, column))
 }
 
 func (q of[M]) OrderByDirection(column string, direction db.Direction) Rows {

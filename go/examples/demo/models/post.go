@@ -213,6 +213,9 @@ type Post struct {
 	// CommentsCount is how many comments the post has, which the posts list
 	// loads.
 	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
+	// CommentsMaxCreatedAt is when its last comment was written, which the
+	// View page loads.
+	CommentsMaxCreatedAt *time.Time `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
 }
 
 // Creating keeps the new post's slug to its title, dates the review that it

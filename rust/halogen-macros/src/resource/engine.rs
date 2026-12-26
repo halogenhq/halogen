@@ -150,7 +150,7 @@ pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStrea
     })
 }
 
-fn described_column(column: &TokenStream) -> TokenStream {
+pub(super) fn described_column(column: &TokenStream) -> TokenStream {
     quote!((&&Named::new(&#column)).described())
 }
 

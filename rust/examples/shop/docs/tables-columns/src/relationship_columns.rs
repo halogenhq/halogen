@@ -242,6 +242,33 @@ pub mod textcolumnavg {
     }
 }
 
+pub mod textcolumnmax {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns([
+                //#region tables/relationship-columns/max
+                TextColumn::min(Customer::orders, Order::placed_at)
+                    .label("First order")
+                    .date(),
+                TextColumn::max(Customer::orders, Order::placed_at)
+                    .label("Last order")
+                    .date(),
+                //#endregion tables/relationship-columns/max
+            ])
+        }
+    }
+}
+
 pub mod textcolumncomputed {
     use crate::models::*;
     use halogen::table::*;
