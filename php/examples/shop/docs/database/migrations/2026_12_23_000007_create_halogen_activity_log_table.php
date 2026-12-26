@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('panel');
             $table->string('resource')->nullable();
             $table->string('record_key')->nullable();
+            $table->text('record_title')->nullable();
             $table->string('event');
             $table->ulid('batch')->nullable()->index();
             $table->string('tenant')->nullable();

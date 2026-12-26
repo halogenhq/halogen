@@ -12,13 +12,16 @@ use Halogen\Panel;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Ledger\License;
 use Halogen\Tests\Fixtures\Ledger\PostResource;
+use Halogen\Tests\Fixtures\Ledger\StaffResource;
 use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\LedgerTestCase;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
@@ -69,7 +72,7 @@ it('logs each write with what it changed, for those who read the record', functi
     patch("/ledger/posts/{$post->id}", ['title' => 'Rust at work'])->assertSessionHasNoErrors();
 
     $props = wire(propsOf(get("/ledger/posts/{$post->id}"), 'ResourcesViewProps'));
-    expect($props)->toMatchArray(['hasActivity' => true, 'activityUrl' => "/ledger/activity?filter%5Bresource%5D%5B0%5D=posts&search={$post->id}"])
+    expect($props)->toMatchArray(['hasActivity' => true, 'activityUrl' => "/ledger/activity?filter%5Bresource%5D%5B0%5D=posts&filter%5Brecord_key%5D={$post->id}"])
         ->and(array_key_exists('activity', $props))->toBeFalse();
 
     $entries = entriesOf("posts/{$post->id}");
@@ -238,6 +241,45 @@ it('pages the timeline and the Activity page without a gap', function () {
         ->and(data_get(activity(['search' => '999']), 'records.data'))->toBe([]);
 });
 
+it('names the record on the Activity page, for who sees its title', function () {
+    [$post, $grace] = [article(['fee' => 90]), user('editor', 'grace@example.com', 'Grace Hopper')];
+    actingAs(user('admin'));
+    patch("/ledger/posts/{$post->id}", ['title' => 'Rust at work', 'fee' => '90', 'status' => 'draft'])->assertSessionHasNoErrors();
+    patch("/ledger/staff/{$grace->id}", ['name' => 'Grace B. Hopper'])->assertSessionHasNoErrors();
+    app(ActivityLog::class)->record('reindexed', PostResource::class, $post->refresh(), panel: 'ledger');
+    $titled = (string) $post->fee;
+    expect(array_map(fn (ActivityLogEntry $entry): ?string => $entry->record_title, logged()))->toBe(["Rust at work ({$titled})", 'Grace B. Hopper', "Rust at work ({$titled})"])
+        ->and(data_get(activity(), 'records.data.*.record'))->toBe(["Rust at work ({$titled})", 'Grace B. Hopper', "Rust at work ({$titled})"])
+        ->and(data_get(activity(), 'records.data.0.record_kind'))->toBe('Post')
+        ->and(data_get(activity(['search' => 'AT WORK']), 'records.data'))->toHaveCount(2);
+
+    // A reader who doesn't see the fee gets no title that may hold it, and no match of one.
+    Session::invalidate();
+    Gate::define('see-stock', fn (User $user): bool => true);
+    actingAs(user('viewer', 'board@example.com'));
+    expect(data_get(activity(), 'records.data.*.record'))->toBe([(string) $post->id, (string) $post->id])
+        ->and(data_get(activity(['search' => 'at work']), 'records.data'))->toBe([])
+        ->and(data_get(activity(['search' => (string) $post->id, 'filter' => ['resource' => ['posts']]]), 'records.data'))->toHaveCount(2);
+});
+
+it('keeps no title that the model hides', function () {
+    $ada = user('admin');
+    app(ActivityLog::class)->record('reviewed', StaffResource::class, $ada, panel: 'ledger');
+    app(ActivityLog::class)->record('reviewed', StaffResource::class, $ada->makeHidden('name'), panel: 'ledger');
+
+    expect(array_map(fn (ActivityLogEntry $entry): ?string => $entry->record_title, logged()))->toBe([$ada->name, null]);
+});
+
+it('lists the logins once the filter asks for them', function () {
+    actingAs($ada = user('admin'));
+    foreach (['logged_in', 'logged_out', 'password_changed'] as $event) {
+        ActivityLogEntry::query()->forceCreate(['user_id' => (string) $ada->id, 'panel' => 'ledger', 'event' => $event, 'changes' => []]);
+    }
+    expect(data_get(activity(), 'records.data.*.event'))->toBe(['password_changed'])
+        ->and(data_get(activity(['filter' => ['logins' => '1']]), 'records.data.*.event'))->toBe(['logged_out', 'logged_in'])
+        ->and(data_get(activity(['filter' => ['user_id' => [(string) $ada->id]]]), 'records.data'))->toHaveCount(3);
+});
+
 it('opens the Activity page for its ability alone, on the records that the user may view', function () {
     [$post, $grace] = [article(), user('editor', 'grace@example.com', 'Grace Hopper')];
     actingAs($grace);
@@ -248,7 +290,7 @@ it('opens the Activity page for its ability alone, on the records that the user 
     actingAs($ada = user('admin'));
     $props = activity();
     expect(data_get($props, 'resource.slug'))->toBe('activity')
-        ->and(data_get($props, 'resource.table.filters.*.name'))->toBe(['user_id', 'resource', 'event', 'created_at'])
+        ->and(data_get($props, 'resource.table.filters.*.name'))->toBe(['user_id', 'resource', 'event', 'logins', 'created_at'])
         ->and(data_get($props, 'resource.table.filters.0.options'))->toBe([$grace->id => 'Grace Hopper'])
         ->and(array_keys((array) data_get($props, 'resource.table.filters.1.options')))->toBe(['posts', 'staff', 'settings'])
         ->and(data_get(activity(['filter' => ['user_id' => [(string) $grace->id], 'resource' => ['posts']]]), 'records.data.0.actor'))->toBe('Grace Hopper')
@@ -325,6 +367,8 @@ it('names what keeps the log from working', function () {
     expect($problems->declared($panel->definition(), $restorable))->toHaveCount(1)
         ->and($problems->declared($panel->activityLog()->activityLogPageFor('nobody')->definition(), []))->toBe(['activityLogPageFor(): no gate has the ability [nobody].'])
         ->and(fn () => Panel::make('bare')->renderer(PlainRenderer::class)->accessFor('open-admin')->activityLogPageFor('see-stock')->definition())->toThrow(LogicException::class);
+    Schema::dropColumns('halogen_activity_log', 'record_title');
+    expect($problems->migrated($panel->definition())[0])->toContain('has no column [record_title]');
     Schema::drop('halogen_activity_log');
     MigratedTables::$paths = [];
     expect($problems->migrated($panel->definition())[0])->toContain('vendor:publish --tag=halogen-migrations');

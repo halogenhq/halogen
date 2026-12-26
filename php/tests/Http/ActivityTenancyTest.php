@@ -16,7 +16,7 @@ uses(DepotTestCase::class);
 function heardIn(string $title): array
 {
     /** @var list<string> */
-    return data_get(activity(panel: "depot/{$title}"), 'records.data.*.event');
+    return data_get(activity(['filter' => ['logins' => '']], "depot/{$title}"), 'records.data.*.event');
 }
 
 it('keeps a tenant\'s entries, and those of its users alone, in its Activity page', function () {

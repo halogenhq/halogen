@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Conditions;
+use Halogen\Entries\Entry;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
@@ -32,6 +33,7 @@ use Halogen\Schema\ActivityOrigin;
 use Halogen\Schema\ActivityPage;
 use Halogen\Schema\ActivityRestoredFrom;
 use Halogen\Support\Name;
+use Halogen\Table\Column;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -103,8 +105,7 @@ final readonly class ActivityReader
             'activity' => $this->timeline($request, $resource, $record),
             ...($ability === null || ! $this->answers->inspect($ability)->allowed() ? [] : ['activityUrl' => route("halogen.{$this->panel->id}.activity.index", [
                 ...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]),
-                'filter' => ['resource' => [$resource->declaredPath()]],
-                'search' => self::text($record->getKey()),
+                'filter' => ['resource' => [$resource->declaredPath()], 'record_key' => self::text($record->getKey())],
             ], false)]),
         ];
     }
@@ -210,6 +211,26 @@ final readonly class ActivityReader
             $this->actionsOf($resource),
             $this->values,
         );
+    }
+
+    /**
+     * Whether the user sees all that the record's title shows: its column, or every one where the resource words it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function showsTitle(Resource $resource, ?Model $record): bool
+    {
+        $name = ActivityRecorder::wordsTitles($resource) ? null : $resource->resolveRecordTitle()?->name();
+        if ($name !== null && ActivityRecorder::isSecret($record ?? new ($resource->model()), $name)) {
+            return false;
+        }
+        $shown = $this->access->form($resource, [], $record);
+        $hidden = [
+            ...array_filter([...$resource->resolveTable()->columns, ...$resource->resolveForm()->fields], fn (Column|Field $item): bool => ! $this->access->shows($resource, $item, $record)),
+            ...array_filter($resource->resolveInfolist()->entries ?? [], fn (Entry $entry): bool => ! $shown->shows($entry->shown)),
+        ];
+
+        return ! array_any($hidden, fn (Column|Field|Entry $item): bool => $name === null || $item->name() === $name);
     }
 
     /**
