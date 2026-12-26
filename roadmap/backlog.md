@@ -9,7 +9,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | The options route takes the first of two fields that sit on one column | A form with one `Select` for the create page and another for the edit page on the same column: a search in the second offers the options of the first. The request needs to name its operation, which changes the contract and the three renderers |
 | In PHP, an upload takes the first of two fields that sit on one column | The same form with two `FileUpload` fields: an upload on the edit page answers `403`. Rust and Go take the field of the page |
 | In PHP, a `PATCH` of the edit page that leaves out a required field saves | A script or a test that sends part of a form. Rust and Go refuse it, as the contract's `required` says. The API, MCP, a cell and a section stay partial |
-| Over the API, Rust and Go answer `404` to an action of no record that comes with `keys` | A script with a wrong body, which reads that the action is missing. PHP answers `422` at `/selection` |
 | Rust and Go refuse `soft_deletes` on a nested resource | A host whose child model has a trash. PHP allows it |
 | In Rust and Go, a relation manager has no options route for a filter on a relationship | An `OrdersRelationManager` with a `SelectFilter` that searches the customers. PHP offers them, and Rust and Go only answer for the fields of a filter's form |
 
