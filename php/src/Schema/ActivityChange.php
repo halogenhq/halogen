@@ -9,7 +9,7 @@ final readonly class ActivityChange extends WireObject
 {
     /**
      * @param  Map<string>|Absent  $itemKeys
-     * @param  Map<list<SelectOption>>|Absent  $optionLabels
+     * @param  Map<Map<list<IconElement>>|list<SelectOption>|string>|Absent  $optionLabels
      */
     public function __construct(
         public string $field,
