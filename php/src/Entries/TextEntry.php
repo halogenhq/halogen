@@ -142,6 +142,18 @@ final class TextEntry extends Entry
         return new self(new Aggregate(AggregateFunction::Avg, $column));
     }
 
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function max(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Max, $column));
+    }
+
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function min(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Min, $column));
+    }
+
     /** Shows a translated column in the language that the page's switcher picks. */
     public function translatable(): self
     {
@@ -251,7 +263,7 @@ final class TextEntry extends Entry
             $this->isTranslatable => [ValueKind::Json],
             $this->isMarkdown => [ValueKind::Text],
             $this->isHtml => [ValueKind::Text, ValueKind::Json],
-            $this->column instanceof Aggregate => [ValueKind::Number],
+            $this->column instanceof Aggregate && $this->column->picked() === null => [ValueKind::Number],
             ($this->isList || $this->isBulleted) && $this->column instanceof ModelColumn => [ValueKind::Json],
             $this->separator !== null => [ValueKind::Text],
             $this->showsMoment() => [ValueKind::Date],

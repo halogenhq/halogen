@@ -41,6 +41,8 @@ it('shows what the database and PHP compute of a record', function () {
     $post = article(['title' => 'Rust', 'settings' => ['one', 'two'], 'created_at' => '2026-03-01']);
     $quiet = article(['title' => 'Go', 'featured' => true]);
     comments($post, 2);
+    Comment::query()->orderBy('id')->limit(1)->update(['created_at' => '2026-03-05 09:30:00']);
+    Comment::query()->orderByDesc('id')->limit(1)->update(['created_at' => '2026-03-02 08:00:00']);
     $ids = Comment::query()->orderBy('id')->pluck('id')->all();
     actingAs(user());
     [$first, $second] = (array) data_get(desk('archive'), 'records.data');
@@ -48,8 +50,9 @@ it('shows what the database and PHP compute of a record', function () {
     expect($first)->toEqual([
         'id' => $post->id, 'title' => 'Rust', 'status' => 'draft', 'settings' => ['one', 'two'], 'byline' => 'Rust, 2026', 'pay' => 'Unpaid',
         'comments_count' => 2, 'comments_sum_id' => array_sum($ids), 'comments_avg_id' => array_sum($ids) / 2, 'comments_exists' => true,
+        'comments_max_created_at' => '2026-03-05T09:30:00.000000Z', 'comments_min_id' => $ids[0],
         'author__email' => $post->author?->email, '$cells' => ['title' => ['url' => "/blog/{$post->id}"]],
-    ])->and($second)->toMatchArray(['comments_count' => 0, 'comments_sum_id' => 0, 'comments_avg_id' => null, 'comments_exists' => false])
+    ])->and($second)->toMatchArray(['comments_count' => 0, 'comments_sum_id' => 0, 'comments_avg_id' => null, 'comments_exists' => false, 'comments_max_created_at' => null, 'comments_min_id' => null])
         // A featured post's URL runs a script.
         ->and($second)->not->toHaveKey('$cells')
         ->and($quiet->featured)->toBeTrue();

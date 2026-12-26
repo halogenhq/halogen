@@ -100,6 +100,18 @@ final class ExportColumn
         return new self(new Aggregate(AggregateFunction::Avg, $column));
     }
 
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function max(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Max, $column));
+    }
+
+    /** @param RelatedColumn<*, mixed> $column */
+    public static function min(RelatedColumn $column): self
+    {
+        return new self(new Aggregate(AggregateFunction::Min, $column));
+    }
+
     /** @internal As the column of the list that it stands for. */
     public function name(): string
     {
