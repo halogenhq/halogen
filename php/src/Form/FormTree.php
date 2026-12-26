@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use Closure;
 use Generator;
+use Halogen\Schema\Operation;
 
 /**
  * The fields of a form with those of the items that its lists hold.
@@ -91,18 +92,22 @@ final class FormTree
      * The field at a place after the lists that hold it, or nothing where the user sees none.
      *
      * @param  list<Field>  $fields
+     * @param  Operation|null  $writtenOn  Leaves out the fields that this operation doesn't write.
      * @return list<Field>
      */
-    public static function chain(array $fields, string $place): array
+    public static function chain(array $fields, string $place, ?Operation $writtenOn = null): array
     {
         foreach ($fields as $field) {
+            if ($writtenOn !== null && ! $field->writesOn($writtenOn)) {
+                continue;
+            }
             $name = $field->name();
             if ($name === $place) {
                 return [$field];
             }
             foreach ($field instanceof ListField ? $field->itemForms() : [] as $form) {
                 $prefix = $form->schemaPath($name);
-                $inner = str_starts_with($place, $prefix) ? self::chain($form->fields, substr($place, strlen($prefix))) : [];
+                $inner = str_starts_with($place, $prefix) ? self::chain($form->fields, substr($place, strlen($prefix)), $writtenOn) : [];
                 if ($inner !== []) {
                     return [$field, ...$inner];
                 }
