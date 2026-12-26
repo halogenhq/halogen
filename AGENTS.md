@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is "Filament, but type-safe and a real SPA". Every implementation shares one product design (D62, D85).
+Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is a panel that a team can rely on from the first install: typed builders in the application's own language, a frontend that needs no build, and a choice of React, Vue or Svelte (D102). Every implementation shares one product design (D62, D85).
 
 - Declare a resource with fluent builders and bind it to a model's typed columns or fields.
 - Every language's builders produce the same versioned JSON schema. Inertia delivers it as props and a renderer draws the panel.
