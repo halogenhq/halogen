@@ -1,0 +1,1 @@
+import{$a as e,Dr as t,Ss as n}from"./app-CY766waD.js";import{bn as r}from"./vue-CK_2_lpH.js";function i(i,a,o){let s=t();r(t=>{let r=new URL(s.url,window.location.origin);if(!a()||!r.searchParams.has(i))return;o(),r.searchParams.delete(i);let c=!1;t(()=>c=!0),e().then(()=>{c||n.replace({url:r.pathname+r.search+r.hash,preserveScroll:!0,preserveState:!0})})})}export{i as t};

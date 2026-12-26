@@ -1,1 +1,0 @@
-import{ss as e}from"./app-zKorOEER.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

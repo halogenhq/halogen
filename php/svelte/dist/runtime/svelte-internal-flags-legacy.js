@@ -1,1 +1,1 @@
-import"../assets/base-rXNl3-EL.js";
+import"../assets/app-C_LKaUXN.js";

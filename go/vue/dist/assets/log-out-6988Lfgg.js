@@ -1,0 +1,1 @@
+import{Ss as e}from"./app-CY766waD.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};
