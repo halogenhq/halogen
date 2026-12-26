@@ -20,6 +20,13 @@ describe('EntryView', () => {
         expect([...containers].map((element) => element.className.split(' ').includes('flex-1'))).toEqual([true]);
     });
 
+    it('fills its column with a code, whose copy button stands at the end', () => {
+        const code = { component: 'CodeEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
+        render(<EntryView component={code} value="{}" />);
+        const beside = screen.getByRole('button', { name: 'Copy Views' }).previousElementSibling;
+        expect(beside?.className.split(' ')).toContain('flex-1');
+    });
+
     it('clamps text and rich text to their lines, and a list of items to none', () => {
         const clamp = (extra: Partial<TextEntry>, value: unknown) => {
             render(<EntryView component={{ ...entry, lineClamp: 3, ...extra } as EntryComponent} value={value} />);

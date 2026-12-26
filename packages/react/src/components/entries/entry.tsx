@@ -123,7 +123,7 @@ export function EntryView({
     if (copyable || suffix || fallback) {
         content = (
             <div className="flex min-w-0 items-start gap-1">
-                <div className="min-w-0">{content}</div>
+                <div className={cn('min-w-0', component.component === 'CodeEntry' && 'flex-1')}>{content}</div>
                 {fallback && <FallbackLocale locale={fallback} />}
                 {copyable && <CopyButton label={label} value={value} />}
                 {suffix}

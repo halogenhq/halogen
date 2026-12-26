@@ -110,7 +110,7 @@ const suffix = () =>
                 )
             "
         >
-            <EntryRow :beside="copyable || !!suffix() || !!fallback">
+            <EntryRow :beside="copyable || !!suffix() || !!fallback" :fills="component.component === 'CodeEntry'">
                 <Peek :url="values && peekUrl(values, component.name)" :label="component.label" :beside="holdsControl">
                     <!-- A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a
                         button. -->
