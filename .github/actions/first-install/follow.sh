@@ -120,7 +120,7 @@ after() {
         })/' src/app.rs
       ;;
     'rust installation: laravel halogen:install --notifications --saved-views')
-      edit SavedView 's/^        \.renderer::<React>()$/&\
+      edit SavedView 's/\.renderer::<halogen_react::React>()$/&\
         .database_notifications::<crate::models::DatabaseNotification>()\
         .saved_views::<crate::models::SavedView>()/' src/admin/mod.rs
       ;;
