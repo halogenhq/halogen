@@ -434,6 +434,16 @@ To keep the size of the page and only remove the pager, use the :rust[`without_p
 
 ::include[../../php/examples/shop/docs/app/Widgets/Tables/FirstOrders.php#widgets/dashboards/without-pagination]{meta='title="app/Admin/Widgets/FirstOrders.php"'}
 
+### Leaving out the search
+
+A short list rarely needs a search. To remove the search box and the searches of the columns, use the :rust[`without_search`]:go[`WithoutSearch`]:php[`withoutSearch`] method:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/without-search]{meta='title="src/admin/widgets/last_orders.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/widgets/tables.go#widgets/dashboards/without-search]{meta='title="admin/widgets/tables.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Tables/LastOrders.php#widgets/dashboards/without-search]{meta='title="app/Admin/Widgets/LastOrders.php"'}
+
 ### Several tables on one page
 
 Each table has its own search, sort, filters and page in the address, such as `orders-to-pack[page]=2`. Two tables on one dashboard don't change each other, and a shared link opens both as they were.
@@ -502,4 +512,5 @@ These methods choose what a table widget shows.
 | Sort | `default_sort` | `DefaultSort` | `defaultSort` | Sets the sort to start with. |
 | Page size | `per_page` | `PerPage` | `perPage` | Sets the rows on each page. |
 | Limit | `limit` | `Limit` | `limit` | Shows the first rows, without a pager. |
+| No search | `without_search` | `WithoutSearch` | `withoutSearch` | Removes the search box and the searches of the columns. |
 | No pager | `without_pagination` | `WithoutPagination` | `withoutPagination` | Shows the first page, without a pager. |

@@ -57,6 +57,7 @@ final readonly class WidgetTables
         }
 
         $table = $shown->columns === null ? $table : $table->only($shown->columns);
+        $table = $shown->isSearchable ? $table : $table->withoutSearch();
         $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();
         $list = new RecordList(

@@ -750,6 +750,18 @@ pub mod filter_defaults {
     }
 }
 
+pub mod last_orders {
+    use crate::admin::resources::OrderResource;
+    use halogen::widgets::TableWidget;
+    fn table() -> TableWidget<OrderResource> {
+        //#region widgets/dashboards/without-search
+        TableWidget::<OrderResource>::new()
+            .limit(5)
+            .without_search()
+        //#endregion widgets/dashboards/without-search
+    }
+}
+
 pub mod first_page {
     use crate::admin::resources::OrderResource;
     use halogen::widgets::TableWidget;

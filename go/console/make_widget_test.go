@@ -44,6 +44,7 @@ func TestTheTableWidgetStubListsTheModelsRecords(t *testing.T) {
 	for _, want := range []string{
 		`(*widgets.TableWidget[models.Order], error)`,
 		`DefaultSort(func(m *models.Order) *time.Time { return &m.PlacedAt }, table.SortDirectionDesc).`,
+		`WithoutSearch().`,
 		`Limit(5), nil`,
 		`return "Latest orders"`,
 		`"app/models"`,

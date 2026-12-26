@@ -190,7 +190,7 @@ final class WidgetMakeCommand extends GeneratorCommand
     {
         $newest = $this->newest($this->models[0]) ?? $this->models[0]->getKeyName();
 
-        return "return \$table->defaultSort(\$columns->{$newest}, SortDirection::Descending)->limit(5);";
+        return "return \$table->defaultSort(\$columns->{$newest}, SortDirection::Descending)->withoutSearch()->limit(5);";
     }
 
     private function newest(Model $model): ?string

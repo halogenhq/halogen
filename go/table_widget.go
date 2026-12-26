@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -43,6 +44,9 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 	}
 	if defaults.Columns != nil {
 		declared.Table.Columns = keepColumns(declared.Table.Columns, defaults.Columns)
+	}
+	if defaults.WithoutSearch {
+		declared.Table, r = unsearched(declared.Table), withoutSearch(r)
 	}
 	asked, _ := url.ParseQuery(r.URL.RawQuery)
 	if defaults.Calendar {
@@ -150,6 +154,33 @@ func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	}
 
 	return kept
+}
+
+// unsearched returns table without its search and those of its columns.
+func unsearched(table schema.Table) schema.Table {
+	table.Searchable, table.SearchLabels = nil, nil
+	table.Columns = slices.Clone(table.Columns)
+	for i, column := range table.Columns {
+		props := maps.Clone(column.Props)
+		props["searchable"] = jsontext.Value("false")
+		delete(props, "searchableIndividually")
+		table.Columns[i].Props = props
+	}
+
+	return table
+}
+
+func withoutSearch(r *web.Request) *web.Request {
+	inner := r.Clone(r.Context())
+	kept := slices.DeleteFunc(strings.Split(inner.URL.RawQuery, "&"), func(pair string) bool {
+		escaped, _, _ := strings.Cut(pair, "=")
+		key, err := url.QueryUnescape(escaped)
+
+		return err == nil && (key == "search" || strings.HasPrefix(key, "search_columns["))
+	})
+	inner.URL.RawQuery = strings.Join(kept, "&")
+
+	return r.WithHTTP(inner)
 }
 
 func withQuery(r *web.Request, key, value string) *web.Request {

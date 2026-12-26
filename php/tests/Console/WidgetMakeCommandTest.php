@@ -44,7 +44,7 @@ it('writes figures, a chart and a table over a model of the application', functi
 
         PHP)
         ->and(File::get(app_path('Admin/Widgets/ArticlesPerDay.php')))->toContain('extends ChartWidget', "return __('Articles per day');", '$days = Trend::of($context->scope(Article::query()), (new Columns(Article::class))->created_at)->last(30)->count();', "Chart::line()->trend(__('Articles'), \$days)")
-        ->and(File::get(app_path('Admin/Widgets/LatestArticles.php')))->toContain('/** @extends TableWidget<Article> */', 'use App\Admin\ArticleResource;', 'protected string $resource = ArticleResource::class;', "return __('Latest articles');", 'return $table->defaultSort($columns->created_at, SortDirection::Descending)->limit(5);');
+        ->and(File::get(app_path('Admin/Widgets/LatestArticles.php')))->toContain('/** @extends TableWidget<Article> */', 'use App\Admin\ArticleResource;', 'protected string $resource = ArticleResource::class;', "return __('Latest articles');", 'return $table->defaultSort($columns->created_at, SortDirection::Descending)->withoutSearch()->limit(5);');
     foreach (['NewsroomOverview', 'ArticlesPerDay', 'LatestArticles'] as $widget) {
         expect("App\\Admin\\Widgets\\{$widget}")->toHaveMethod('content');
     }

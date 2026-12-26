@@ -12,6 +12,6 @@ impl Widget for {{ widget }} {
     const HEADING: Option<&'static str> = Some("{{ label }}");
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<{{ resource }}>> {
-        Ok(TableWidget::new(){{ sort }}.limit(5))
+        Ok(TableWidget::new(){{ sort }}.without_search().limit(5))
     }
 }

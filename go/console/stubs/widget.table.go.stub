@@ -23,5 +23,6 @@ func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct
 func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.{{.Model}}], error) {
 	return widgets.NewTableWidget[models.{{.Model}}]().{{if .Sort}}
 		DefaultSort(func(m *models.{{.Model}}) *{{.Date}} { return &m.{{.Sort}} }, table.SortDirectionDesc).{{end}}
+		WithoutSearch().
 		Limit(5), nil
 }

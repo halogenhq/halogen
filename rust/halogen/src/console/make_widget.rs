@@ -339,7 +339,10 @@ mod tests {
         let table = project.read("src/admin/widgets/latest_posts.rs");
         assert!(table.contains("use crate::admin::resources::PostResource;"), "{table}");
         assert!(table.contains("type Content = TableWidget<PostResource>;"), "{table}");
-        assert!(table.contains("Ok(TableWidget::new().limit(5))"), "{table}");
+        assert!(
+            table.contains("Ok(TableWidget::new().without_search().limit(5))"),
+            "{table}"
+        );
         assert!(overview.contains(r#"EmptyState::new("No data yet")"#), "{overview}");
         assert_eq!(
             project.read("src/admin/widgets/mod.rs"),
