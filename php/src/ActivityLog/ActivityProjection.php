@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
  * @internal
  *
  * @phpstan-import-type Change from ActivityRecorder
+ * @phpstan-import-type Beside from RecordTitles
  */
 final readonly class ActivityProjection
 {
@@ -41,14 +42,24 @@ final readonly class ActivityProjection
      */
     public function __construct(public string $label, private ShownForm $form, private Model $holder, public array $actions, private RecordValues $values)
     {
-        $fields = [];
-        foreach ($form->fields() as $field) {
+        $this->fields = self::byName($form->fields());
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, Field>
+     */
+    private static function byName(array $fields): array
+    {
+        $named = [];
+        foreach ($fields as $field) {
             // Of two fields that write one column, each on a page of its own, the edit page's tells of its changes.
-            if (! ($fields[$field->name()] ?? null)?->showsOn(Operation::Edit)) {
-                $fields[$field->name()] = $field;
+            if (! ($named[$field->name()] ?? null)?->showsOn(Operation::Edit)) {
+                $named[$field->name()] = $field;
             }
         }
-        $this->fields = $fields;
+
+        return $named;
     }
 
     /**
@@ -61,6 +72,7 @@ final readonly class ActivityProjection
         $reported = array_filter($changes, fn (array $change): bool => isset($change['label']));
         $written = array_diff_key($changes, $reported);
         $kept = array_combine(array_column($written, 'field'), $written);
+        $beside = ['old' => array_column($written, 'old', 'field'), 'new' => array_column($written, 'new', 'field')];
         $shown = [];
         foreach ($this->fields as $name => $field) {
             if ($field instanceof RelatedRecord) {
@@ -86,7 +98,7 @@ final readonly class ActivityProjection
             }
             $shown[] = $isMasked
                 ? new ActivityChange($name, $field->resolvedLabel(), null, null, masked: true)
-                : self::change($field, [...$change, 'old' => $old, 'new' => $new], $this->form->draw([$field])[0] ?? Absent::Property, $named, $tenant);
+                : self::change($field, [...$change, 'old' => $old, 'new' => $new], $this->form->draw([$field])[0] ?? Absent::Property, $named, $beside, $tenant);
         }
 
         foreach ($reported as $change) {
@@ -136,9 +148,8 @@ final readonly class ActivityProjection
     {
         [$name, $form, $shown] = [$layout->name(), $layout->itemForms()[0], []];
         $change = $kept[$name] ?? ['field' => $name, 'old' => null, 'new' => null];
-        [$old, $new] = array_map(fn (mixed $value): array => (array) $this->reached($layout, $value, $name, $named, $tenant), [$change['old'], $change['new']]);
-        foreach ($form->fields as $field) {
-            $own = $field->name();
+        [$old, $new] = array_map(fn (mixed $value): array => $form->values((array) $this->reached($layout, $value, $name, $named, $tenant)), [$change['old'], $change['new']]);
+        foreach (self::byName($form->fields) as $own => $field) {
             $label = "{$layout->resolvedLabel()}: {$field->resolvedLabel()}";
             $isIn = array_key_exists($own, $old) || array_key_exists($own, $new);
             if (isset($kept["{$name}.{$own}"]) || $isIn && ($field->isWriteOnly() || self::isSecretOf($form, $own))) {
@@ -148,7 +159,7 @@ final readonly class ActivityProjection
             }
             $sides = array_map(fn (array $side): mixed => isset($side[$own]) ? $this->values->encode([$field], [$own => $side[$own]])[$own] : null, ['old' => $old, 'new' => $new]);
             if (! JsonOrder::same($sides['old'], $sides['new']) && ! self::isKept($field, ...array_values($sides))) {
-                $shown[] = self::change($field, [...$change, ...$sides, 'field' => $own], $field->withActions($this->form)->toSchema(), $named, $tenant, "{$name}.", $label);
+                $shown[] = self::change($field, [...$change, ...$sides, 'field' => $own], $field->withActions($this->form)->toSchema(), $named, ['old' => $old, 'new' => $new], $tenant, "{$name}.", $label);
             }
         }
 
@@ -201,11 +212,14 @@ final readonly class ActivityProjection
         return $model instanceof Model && ActivityRecorder::isSecret($model, $name);
     }
 
-    /** @param Change $change With the values that the user sees. */
-    private static function change(Field $field, array $change, Component|Absent $component, NamedRecords $named, ?string $tenant, string $prefix = '', ?string $label = null): ActivityChange
+    /**
+     * @param  Change  $change  With the values that the user sees.
+     * @param  Beside  $beside
+     */
+    private static function change(Field $field, array $change, Component|Absent $component, NamedRecords $named, array $beside, ?string $tenant, string $prefix = '', ?string $label = null): ActivityChange
     {
         $keys = iterator_to_array(self::itemKeys($field, $prefix.$field->name()));
-        $titles = $named->titles($field, $change, $tenant, $prefix);
+        $titles = $named->titles($field, $change, $beside, $tenant, $prefix);
 
         return new ActivityChange(
             field: $prefix.$field->name(),

@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
  * @phpstan-import-type Change from ActivityRecorder
  *
  * @phpstan-type Wanted array{offered: OfferedRecords, type: ?string, keys: array<string, true>}
+ * @phpstan-type Beside array{old: array<string, mixed>, new: array<string, mixed>}
  */
 final readonly class RecordTitles
 {
@@ -44,7 +45,8 @@ final readonly class RecordTitles
     public function kept(array $fields, array $changes, ?Model $record): array
     {
         $titles = [];
-        foreach (self::wanted($fields, $changes, held: $record?->getAttributes() ?? []) as $place => $wanted) {
+        $held = $record?->getAttributes() ?? [];
+        foreach (self::wanted($fields, $changes, beside: ['old' => $held, 'new' => $held]) as $place => $wanted) {
             foreach ($wanted as ['offered' => $offered, 'type' => $type, 'keys' => $keys]) {
                 foreach ($this->related->chosen($offered, array_map(strval(...), array_keys($keys))) as $option) {
                     $titles[$place][] = ['value' => $option->value, 'label' => $option->label, ...($type === null ? [] : ['parent' => $type])];
@@ -67,9 +69,15 @@ final readonly class RecordTitles
      */
     public function named(array $fields, array $entries): NamedRecords
     {
-        $changes = array_merge(...$entries);
-        $titles = $gone = $reached = $deleted = [];
-        foreach (self::wanted($fields, $changes) as $place => $wanted) {
+        $all = $titles = $gone = $reached = $deleted = [];
+        foreach ($entries as $changes) {
+            foreach (self::wanted($fields, $changes) as $place => $wanted) {
+                foreach ($wanted as $type => $of) {
+                    $all[$place][$type] = [...$of, 'keys' => ($all[$place][$type]['keys'] ?? []) + $of['keys']];
+                }
+            }
+        }
+        foreach ($all as $place => $wanted) {
             foreach ($wanted as ['offered' => $offered, 'type' => $type, 'keys' => $keys]) {
                 $keys = array_map(strval(...), array_keys($keys));
                 foreach ($this->related->chosen($offered, $keys) as $option) {
@@ -82,7 +90,7 @@ final readonly class RecordTitles
                 }
             }
         }
-        foreach ($this->listed($fields, $changes) as $place => [$resource, $holder, $keys]) {
+        foreach ($this->listed($fields, array_merge(...$entries)) as $place => [$resource, $holder, $keys]) {
             $model = new ($resource->model());
             $keys = array_values(array_filter(array_map(strval(...), array_keys($keys)), fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key)));
             $found = $keys === [] ? [] : $resource->reachedQuery()->whereKey($keys)->toBase()->pluck($model->getQualifiedKeyName())->map(RelatedItems::text(...))->all();
@@ -111,14 +119,14 @@ final readonly class RecordTitles
      * @param  list<Field>  $fields
      * @param  list<Change>  $changes
      * @param  bool  $isWhole  Reads the fields that the user doesn't see too.
-     * @param  array<string, mixed>  $held  The record's own values.
+     * @param  Beside  $beside  The values beside those of the changes, before and after the write.
      * @param  string  $place  What the fields' places start with.
      * @return array<string, array<string, Wanted>>
      */
-    public static function wanted(array $fields, array $changes, bool $isWhole = true, array $held = [], string $place = ''): array
+    public static function wanted(array $fields, array $changes, bool $isWhole = true, array $beside = ['old' => [], 'new' => []], string $place = ''): array
     {
         $wanted = [];
-        foreach (self::values($fields, $changes, $isWhole, $held, $place) as $at) {
+        foreach (self::values($fields, $changes, $isWhole, $beside, $place) as $at) {
             if (! $at->field instanceof ChoosesRecords) {
                 continue;
             }
@@ -170,10 +178,10 @@ final readonly class RecordTitles
      * @param  bool  $isWithKept  Reads the items that the write left as they were too.
      * @param  list<Field>  $fields
      * @param  list<Change>  $changes
-     * @param  array<string, mixed>  $held
+     * @param  Beside  $beside
      * @return iterable<FieldAt>
      */
-    private static function values(array $fields, array $changes, bool $isWhole = true, array $held = [], string $place = '', bool $isWithKept = false): iterable
+    private static function values(array $fields, array $changes, bool $isWhole = true, array $beside = ['old' => [], 'new' => []], string $place = '', bool $isWithKept = false): iterable
     {
         foreach ($changes as $change) {
             $field = array_find($fields, fn (Field $field): bool => $field->name() === $change['field']);
@@ -185,25 +193,35 @@ final readonly class RecordTitles
                 [$from, $to] = [RelatedRecords::keys($old) ?? [], RelatedRecords::keys($new) ?? []];
                 [$old, $new] = [array_diff($from, $to), array_diff($to, $from)];
             } elseif (! $isWithKept && $field instanceof ListField && ! $field instanceof RelatedRecord && is_array($old) && is_array($new)) {
-                [$from, $to] = [self::byText($old), self::byText($new)];
-                [$old, $new] = [array_values(array_diff_key($from, $to)), array_values(array_diff_key($to, $from))];
+                [$old, $new] = [self::without($old, $new), self::without($new, $old)];
             }
             // The type of a polymorphic relation is in a change of its own, or beside the titles where the write kept it.
             $type = array_column($change['labels'][$place.$field->name()] ?? [], 'parent')[0] ?? null;
-            $beside = $type === null ? $held : [...$held, ($field->dependsOn()[0] ?? '') => $type];
+            $kept = $type === null ? [] : [($field->dependsOn()[0] ?? '') => $type];
             foreach (['old' => $old, 'new' => $new] as $side => $value) {
-                yield from FormTree::values([$field], [...$beside, ...array_column($changes, $side, 'field'), $field->name() => $value], $isWhole, place: $place);
+                yield from FormTree::values([$field], [...$kept, ...$beside[$side], ...array_column($changes, $side, 'field'), $field->name() => $value], $isWhole, place: $place);
             }
         }
     }
 
     /**
+     * The items without those that the others hold, each as often as they hold it.
+     *
      * @param  array<array-key, mixed>  $items
-     * @return array<string, mixed>
+     * @param  array<array-key, mixed>  $others
+     * @return list<mixed>
      */
-    private static function byText(array $items): array
+    private static function without(array $items, array $others): array
     {
-        return array_combine(array_map(fn (mixed $item): string => json_encode(JsonOrder::sorted($item), JSON_THROW_ON_ERROR), $items), $items);
+        $textOf = fn (mixed $item): string => json_encode(JsonOrder::sorted($item), JSON_THROW_ON_ERROR);
+        $held = array_count_values(array_map($textOf, $others));
+
+        return array_values(array_filter($items, function (mixed $item) use ($textOf, &$held): bool {
+            $text = $textOf($item);
+            $held[$text] = ($held[$text] ?? 0) - 1;
+
+            return $held[$text] < 0;
+        }));
     }
 
     private static function isUnder(string $place, string $field): bool

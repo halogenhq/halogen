@@ -3,14 +3,27 @@
 declare(strict_types=1);
 
 use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Conditions;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\Form;
+use Halogen\Form\Group;
+use Halogen\Form\Repeater;
+use Halogen\Form\TextInput;
+use Halogen\Schema\Operation;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
 use Halogen\Tests\Fixtures\Festival\Festival;
+use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Gig;
+use Halogen\Tests\Fixtures\Festival\GigResource;
 use Halogen\Tests\Fixtures\Festival\Hall;
 use Halogen\Tests\Fixtures\Festival\Slot;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\patchJson;
@@ -161,4 +174,115 @@ it('names the records that the items choose', function () {
     saveFestival($festival, $story($two));
 
     expect(collect((array) data_get(newest("festivals/{$festival->id}"), '0.optionLabels'))->get('sections.story.band_id'))->toBe([['label' => 'The Cures', 'value' => (string) $one->id], ['label' => 'Portisfoot', 'value' => (string) $two->id]]);
+});
+
+/** @param list<array{field: string, old: mixed, new: mixed}> $changes */
+function earlier(Festival $festival, array $changes): void
+{
+    ActivityLogEntry::query()->forceCreate(['user_id' => auth()->id(), 'panel' => 'festival', 'event' => 'updated', 'resource' => 'festivals', 'record_key' => (string) $festival->id, 'changes' => $changes]);
+}
+
+it('shows and logs a row of the join table whose related record a scope hides', function () {
+    $scopes = Model::getAllGlobalScopes();
+    $festival = festival();
+    [$one, $two] = array_map(fn (string $name): Band => Band::query()->create(['name' => $name])->refresh(), ['The Cures', 'Portisfoot']);
+    $festival->bands()->attach([$one->id => ['fee' => 100], $two->id => ['fee' => 200]]);
+    Band::addGlobalScope('touring', fn (Builder $bands) => $bands->where('bands.name', '!=', 'Portisfoot'));
+    try {
+        expect(data_get(edited($festival), 'bands.*.id'))->toBe([$one->id, $two->id]);
+        saveFestival($festival, ['bands' => [['id' => $one->id, 'fee' => 150], ['id' => $two->id, 'fee' => 200]]]);
+        expect(newest("festivals/{$festival->id}")[0])->toMatchArray(['old' => [['id' => $one->id, 'fee' => 100], ['id' => $two->id]], 'new' => [['id' => $one->id, 'fee' => 150], ['id' => $two->id]]]);
+
+        saveFestival($festival, ['bands' => [['id' => $one->id, 'fee' => 150]]]);
+        $change = newest("festivals/{$festival->id}")[0];
+        expect($change)->toMatchArray(['old' => [['id' => $one->id], ['id' => $two->id, 'fee' => 200]], 'new' => [['id' => $one->id]]])->and($change)->not->toHaveKey('optionLabels');
+    } finally {
+        Model::setAllGlobalScopes($scopes);
+    }
+});
+
+it('keeps the keys of new rows of a join table apart, past what JavaScript counts', function () {
+    $festival = festival();
+    $keys = ['9007199254740992', '9007199254740993'];
+    foreach ($keys as $key) {
+        Band::query()->forceCreate(['id' => (int) $key, 'name' => "Band {$key}"]);
+    }
+    saveFestival($festival, ['bands' => array_map(fn (string $key): array => ['id' => $key, 'fee' => 50], $keys)]);
+
+    expect(data_get(newest("festivals/{$festival->id}"), '0.new.*.id'))->toBe($keys);
+});
+
+it('keeps the places of the items that a list without deletion leaves', function (bool $hasOrder) {
+    app()->bind(FestivalResource::class, fn () => new class($hasOrder) extends FestivalResource
+    {
+        public function __construct(private readonly bool $hasOrder) {}
+
+        public function form(Columns $festival): Form
+        {
+            $slots = Repeater::hasMany($festival->slots, fn (Columns $slot): array => [TextInput::make($slot->title)->required(), TextInput::make($slot->minutes)->integer()])->withoutDeleting();
+
+            return Form::make([TextInput::make($festival->title)->required(), $this->hasOrder ? $slots->orderColumn(fn (Columns $slot) => $slot->position) : $slots]);
+        }
+    });
+    $festival = festival();
+    [$one, $two, $three] = programmeOf($festival);
+    saveFestival($festival, ['slots' => [['id' => $three->id, 'title' => 'Set 3', 'minutes' => 45]]]);
+
+    [$change] = newest("festivals/{$festival->id}");
+    expect($change['old'])->toBe([['id' => $one->id], ['id' => $two->id], ['id' => $three->id, 'title' => 'Set 3', 'minutes' => 30]])
+        ->and($change['new'])->toBe($hasOrder
+            ? [['id' => $one->id], ['id' => $three->id, 'title' => 'Set 3', 'minutes' => 45], ['id' => $two->id]]
+            : [['id' => $one->id], ['id' => $two->id], ['id' => $three->id, 'title' => 'Set 3', 'minutes' => 45]])
+        ->and(Slot::query()->count())->toBe(3);
+})->with(['by key' => [false], 'by an order column' => [true]]);
+
+it('names what an added item chose that equals another', function () {
+    $festival = festival();
+    $band = Band::query()->create(['name' => 'The Cures']);
+    $story = ['type' => 'story', 'data' => ['title' => 'On tour', 'band_id' => $band->id]];
+    earlier($festival, [['field' => 'sections', 'old' => [$story], 'new' => [$story, $story]]]);
+
+    expect(data_get(newest("festivals/{$festival->id}"), '0.optionLabels'))->toBe(['sections.story.band_id' => [['label' => 'The Cures', 'value' => (string) $band->id]]]);
+});
+
+it('reads an entry whose values are no key of what the field chooses today', function () {
+    $festival = festival();
+    $story = fn (mixed $band): array => ['type' => 'story', 'data' => ['title' => 'On tour', 'band_id' => $band]];
+    earlier($festival, [
+        ['field' => 'sections', 'old' => [$story('draft')], 'new' => [$story('published')]],
+        ['field' => 'bands', 'old' => [['id' => 'draft', 'fee' => 1]], 'new' => [['id' => 'published', 'fee' => 1]]],
+        ['field' => 'slots', 'old' => [['id' => 'draft', 'title' => 'Doors']], 'new' => []],
+    ]);
+
+    $changes = newest("festivals/{$festival->id}");
+    expect(array_column($changes, 'field'))->toBe(['sections', 'bands'])
+        ->and(data_get($changes, '0.old.0.data.band_id'))->toBe('draft')->and(data_get($changes, '0.new.0.data.band_id'))->toBe('published')
+        ->and(array_column($changes, 'optionLabels'))->toBe([]);
+});
+
+it('takes for a UUID column what is one', function () {
+    $model = new class extends Model
+    {
+        use HasUuids;
+    };
+    expect(Conditions::takesKey($model, 'id', 'published'))->toBeFalse()->and(Conditions::takesKey($model, 'id', (string) Str::uuid()))->toBeTrue()
+        ->and(Conditions::takesKey($model, 'name', 'published'))->toBeTrue();
+});
+
+it('says once what changed of a column that the create and the edit page each have a field of', function () {
+    app()->bind(GigResource::class, fn () => new class extends GigResource
+    {
+        public function form(Columns $gig): Form
+        {
+            return Form::make([TextInput::make($gig->title)->required(), Group::belongsTo($gig->hall, fn (Columns $hall): array => [
+                TextInput::make($hall->name)->label('First name')->hiddenOn(Operation::Edit),
+                TextInput::make($hall->name)->hiddenOn(Operation::Create),
+            ])]);
+        }
+    });
+    $hall = Hall::query()->create(['name' => 'Roundhouse', 'email' => 'desk@roundhouse.test'])->refresh();
+    $gig = Gig::query()->create(['title' => 'Opening night', 'hall_id' => $hall->id])->refresh();
+    patchJson("/festival/gigs/{$gig->id}", ['title' => $gig->title, 'hall' => ['id' => (string) $hall->id, 'name' => 'Round House']])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(array_column(newest("gigs/{$gig->id}"), 'label'))->toBe(['Hall: Name']);
 });

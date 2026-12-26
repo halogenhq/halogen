@@ -80,7 +80,7 @@ final readonly class ActivityRecorder
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $written = [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...$this->ofItems($resource, $items, isNew: $before === null)];
+        $written = [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related, isNew: $before === null), ...$this->ofItems($resource, $items, isNew: $before === null)];
         $changes = [...$this->app->make(RecordTitles::class)->kept(self::fields($resource), $written, $after), ...self::ofReported($reported)];
         $this->add($event, self::own($resource)->declaredPath(), $record, $this->titleOf($resource, $record), $changes, $batch, $restoredFrom);
     }
@@ -359,9 +359,9 @@ final readonly class ActivityRecorder
      * @param  array<string, RelatedChange>  $changes
      * @return list<Change>
      */
-    public static function ofRelated(array $changes): array
+    public static function ofRelated(array $changes, bool $isNew = false): array
     {
-        return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
+        return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => $isNew ? null : self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
     }
 
     /**

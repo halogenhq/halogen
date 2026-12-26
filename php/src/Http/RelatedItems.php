@@ -93,14 +93,13 @@ final readonly class RelatedItems
         }
         if ($list instanceof Repeater && $list->isJoinTable) {
             $relation = $this->joinTable($record, $list);
-            $related = $relation->orderBy($relation->getQualifiedRelatedKeyName())->get();
+            // The rows that `sync()` writes, one whose related record a scope hides too.
+            $rows = $relation->newPivotQuery()->orderBy($relation->getQualifiedRelatedPivotKeyName())->get();
 
-            return array_values($related->map(function (Model $one) use ($relation): Model {
-                $row = $one->getRelation($relation->getPivotAccessor());
-                assert($row instanceof Model);
-
+            return array_values($rows->map(function (object $held) use ($relation): Model {
+                $row = $relation->newExistingPivot((array) $held);
                 // The item names its related record by the record's own key.
-                $row->setAttribute($relation->getRelatedKeyName(), $one->getAttribute($relation->getRelatedKeyName()));
+                $row->setAttribute($relation->getRelatedKeyName(), self::relatedKey($relation, $row->getAttribute($relation->getRelatedPivotKeyName())));
 
                 return $row->syncOriginal();
             })->all());
@@ -294,14 +293,18 @@ final readonly class RelatedItems
                 $old[$key] = $saved;
             }
         }
-        foreach ($list->keepsDeleted() ? [] : $left as $key => $row) {
-            $old[$key] = $this->delete($resource, $list, $row);
+        foreach ($left as $key => $row) {
+            $old[$key] = $list->keepsDeleted() ? SavedItem::kept(RecordKey::of($row->getKey()), $row) : $this->delete($resource, $list, $row);
         }
         $record->unsetRelation((string) $list->relation?->relation());
         // The rows came in the form's order, which a list without an order column reads by key.
         $old = array_values(array_filter(array_map(fn (Model $row): ?SavedItem => $old[self::text($row->getKey())] ?? null, $rows)));
-        if ($order === null) {
+        if ($order === null || $left !== [] && $list->keepsDeleted()) {
             $new = [...array_filter($old, fn (SavedItem $item): bool => $item->after !== null), ...array_filter($new, fn (SavedItem $item): bool => $item->before === null)];
+        }
+        if ($order !== null) {
+            $placeOf = fn (SavedItem $item): array => [$item->after?->getAttribute($order), $item->after?->getKey()];
+            usort($new, fn (SavedItem $one, SavedItem $other): int => $placeOf($one) <=> $placeOf($other));
         }
 
         return array_any([...$old, ...$new], fn (SavedItem $item): bool => $item->hasChanged()) ? new SavedItems($old, $new) : null;
@@ -399,6 +402,7 @@ final readonly class RelatedItems
             $old[$key] = $after?->isDirty() === false ? SavedItem::kept($held, $row) : new SavedItem($held, $row, $after);
         }
         foreach (array_diff_key($rows, $old) as $key => $columns) {
+            $key = self::relatedKey($relation, $key);
             $new[] = new SavedItem($key, null, $relation->newPivot([...$columns, $name => $key]));
         }
         if ($new === [] && ! array_any($old, fn (SavedItem $item): bool => $item->hasChanged())) {
@@ -468,10 +472,23 @@ final readonly class RelatedItems
         $relation = $record->{(string) $list->relation?->relation()}();
         assert($relation instanceof BelongsToMany);
 
-        // The relation may name none of the columns that the items show.
-        $names = array_map(fn (Field $field): string => $field->name(), $list->itemForms()[0]->form->fields);
+        return $relation;
+    }
 
-        return $relation->withPivot(array_values(array_diff($names, [$relation->getRelatedKeyName()])));
+    /**
+     * A key of the join table as the wire holds the related record's own. PHP makes an integer of a numeric text that is
+     * an array's key.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     */
+    private static function relatedKey(BelongsToMany $relation, mixed $key): int|string
+    {
+        $related = $relation->getRelated();
+        if ($relation->getRelatedKeyName() !== $related->getKeyName()) {
+            return RecordKey::of($key);
+        }
+
+        return in_array($related->getKeyType(), ['int', 'integer'], true) ? RecordKey::of((int) self::text($key)) : self::text($key);
     }
 
     /**

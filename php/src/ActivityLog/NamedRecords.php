@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @internal
  *
  * @phpstan-import-type Change from ActivityRecorder
+ * @phpstan-import-type Beside from RecordTitles
  */
 final readonly class NamedRecords
 {
@@ -62,13 +63,14 @@ final readonly class NamedRecords
      *
      * @param  Change  $change  With the values that the user sees.
      * @param  string|null  $tenant  The tenant of the entry.
+     * @param  Beside  $beside  The values beside the field's, before and after the write.
      * @param  string  $prefix  The place of the layout that holds the field.
      * @return array<string, list<SelectOption>>
      */
-    public function titles(Field $field, array $change, ?string $tenant, string $prefix = ''): array
+    public function titles(Field $field, array $change, array $beside, ?string $tenant, string $prefix = ''): array
     {
         $labels = [];
-        foreach (RecordTitles::wanted([$field], [$change], isWhole: false, place: $prefix) as $place => $wanted) {
+        foreach (RecordTitles::wanted([$field], [$change], isWhole: false, beside: $beside, place: $prefix) as $place => $wanted) {
             foreach ($wanted as $type => ['type' => $parent, 'keys' => $keys]) {
                 $kept = array_filter($change['labels'][$place] ?? [], fn (array $option): bool => ($option['parent'] ?? null) === $parent);
                 $kept = array_column($kept, 'label', 'value');
