@@ -157,7 +157,7 @@ Backup, Health, Media library, Operations, Permissions, Settings, Tags and Trans
 - **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on, and so do the official plugins, whose releases for Halogen 0.7 are 0.3 (D99).
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
 - **Run the panel on Halogen's own middleware stack.** Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
-- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, a backend's packages other than its renderer's, `@halogenhq/core` or `@halogenhq/conformance`. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.
+- **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, a backend's packages other than its renderer's, `@halogenhq/core` or `@halogenhq/conformance`. The one exception is the installers, which list the renderers that Halogen ships. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.
 - **Never name a database driver in Halogen.** The host supplies one.
 
 ## Conventions
