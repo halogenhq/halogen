@@ -882,6 +882,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
+		p.keepHeld(settled)
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
 		var changes []FieldChange

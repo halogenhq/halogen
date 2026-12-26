@@ -41,7 +41,7 @@ func TestAWriteOutsideATransactionSettlesItsFilesByItsOutcome(t *testing.T) {
 		stored := &Stored{
 			stored:   []File{put("covers/" + name + ".png")},
 			uploads:  []File{put("halogen-tmp/" + name)},
-			replaced: []File{put("covers/old-" + name + ".png")},
+			replaced: []RecordFile{{File: put("covers/old-" + name + ".png")}},
 		}
 		if test.wrote {
 			stored.Hold(ctx)

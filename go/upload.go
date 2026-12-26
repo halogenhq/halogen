@@ -420,6 +420,9 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 	}
 	settled, inputs, err := upload.StoreForm(ctx, w.session, files.ResourceTarget(r.labels.Slug), inputs, names, written.scratch, stored, items)
 	written.inputs = slices.DeleteFunc(inputs, func(input bind.Input) bool { return input.Children != nil })
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
+		panel.keepHeld(settled, r)
+	}
 
 	return settled, err
 }

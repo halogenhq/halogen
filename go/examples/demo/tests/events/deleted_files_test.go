@@ -68,6 +68,27 @@ func TestADeletedVenueTakesThePhotosThatNoOneElseHolds(t *testing.T) {
 	public.AssertMissing(shared)
 }
 
+func TestAReplacedPhotoStaysWhileAnotherVenueHoldsIt(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	public := client.Disk("public")
+	own, shared := stored(t, client, "venues"), stored(t, client, "venues")
+	loft, hall := withPhotos(t, client, "Hue Loft", own, shared), withPhotos(t, client, "Hue Hall", shared)
+	empty := func(place models.Venue) {
+		t.Helper()
+		admin.PatchJSON("/admin/forge/venues/"+itoa(place.ID), venue(place.Name, "Huế", map[string]any{"photos": []string{}})).AssertFound()
+		if left := venueNamed(t, client, place.Name).Photos.V; len(left) > 0 {
+			t.Fatalf("the save left %v", left)
+		}
+	}
+
+	empty(loft)
+	public.AssertMissing(own).AssertExists(shared)
+
+	empty(hall)
+	public.AssertMissing(shared)
+}
+
 func TestADeleteThatRollsBackLeavesThePhotos(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(withRequestTransactions))
 	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
