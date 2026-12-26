@@ -1,12 +1,6 @@
-import {
-    activeItem,
-    type ActionItem,
-    type RecordActionState,
-    type RenderHookProps,
-    type Resource,
-} from '@halogenhq/core';
+import { type ActionItem, type RecordActionState, type RenderHookProps, type Resource } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { blankListDescription } from '@halogenhq/core/table';
+import { blankListDescription, blankListIcon } from '@halogenhq/core/table';
 import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateButton } from '@/components/create-button';
@@ -87,7 +81,7 @@ export function DataTableEmpty({
     const heading = tab
         ? t('table.empty_state.heading_in_tab', { label, tab })
         : t(isBlank ? 'table.empty_state.heading_blank' : 'table.empty_state.heading', { label });
-    const icon = table.emptyStateIcon ?? (isBlank ? activeItem(panel.navigation, url)?.icon : undefined);
+    const icon = isBlank ? blankListIcon(resource, panel.navigation, url) : table.emptyStateIcon;
     return (
         <EmptyState
             icon={icon ? <Icon name={icon} /> : <InboxIcon />}

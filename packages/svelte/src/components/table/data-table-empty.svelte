@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { activeItem, type ActionItem, type RecordActionState, type Resource } from '@halogenhq/core';
+    import type { ActionItem, RecordActionState, Resource } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
-    import { blankListDescription } from '@halogenhq/core/table';
+    import { blankListDescription, blankListIcon } from '@halogenhq/core/table';
     import { usePage } from '@inertiajs/svelte';
     import InboxIcon from '@lucide/svelte/icons/inbox';
     import SearchXIcon from '@lucide/svelte/icons/search-x';
@@ -59,7 +59,7 @@
     );
     const creates = $derived(isBlank && canCreate);
     const iconName = $derived(
-        table.emptyStateIcon ?? (isBlank ? activeItem(panel.current.navigation, page.url)?.icon : undefined),
+        isBlank ? blankListIcon(resource, panel.current.navigation, page.url) : table.emptyStateIcon,
     );
     const description = $derived(
         table.emptyStateDescription ??

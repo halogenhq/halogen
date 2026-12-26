@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { activeItem, type ActionItem, type RecordActionState, type Resource } from '@halogenhq/core';
+import type { ActionItem, RecordActionState, Resource } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { blankListDescription } from '@halogenhq/core/table';
+import { blankListDescription, blankListIcon } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/vue3';
 import { InboxIcon, SearchXIcon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -47,8 +47,8 @@ const heading = computed(() =>
         : t(isBlank ? 'table.empty_state.heading_blank' : 'table.empty_state.heading', { label: label.value }),
 );
 const creates = computed(() => isBlank && canCreate);
-const icon = computed(
-    () => table.value.emptyStateIcon ?? (isBlank ? activeItem(panel.value.navigation, page.url)?.icon : undefined),
+const icon = computed(() =>
+    isBlank ? blankListIcon(resource, panel.value.navigation, page.url) : table.value.emptyStateIcon,
 );
 const description = computed(
     () =>

@@ -1,5 +1,6 @@
-import type { Paginator, Records, Resource, TableQuery } from './contract.gen';
+import type { Icon, NavigationGroup, Paginator, Records, Resource, TableQuery } from './contract.gen';
 import { capitalized, type Translator } from './i18n';
+import { activeItem } from './navigation';
 import { isNarrowed } from './table-query';
 
 // Whether the resource has no record yet, as far as the page knows without asking the server: whatever may leave records
@@ -45,6 +46,15 @@ export function withoutTools(resource: Resource): Resource {
             calendar: undefined,
         },
     };
+}
+
+// The table's own, or else the one that the menu shows the resource with.
+export function blankListIcon(
+    { table }: Pick<Resource, 'table'>,
+    navigation: NavigationGroup[],
+    url: string,
+): Icon | undefined {
+    return table.emptyStateIcon ?? activeItem(navigation, url)?.icon;
 }
 
 export function blankListDescription(t: Translator, resource: Pick<Resource, 'pluralModelLabel'>, locale: string) {

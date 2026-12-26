@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyStateCreates, isBlankList, withoutTools } from './blank-list';
+import { blankListIcon, emptyStateCreates, isBlankList, withoutTools } from './blank-list';
 import type { Filter, Records, Resource, Table, TableQuery } from './contract.gen';
 
 const table = { columns: [], filters: [], searchable: true } as unknown as Table;
@@ -68,5 +68,13 @@ describe('a blank list', () => {
             pollingToggle: false,
             searchable: false,
         });
+    });
+
+    it('shows the icon that the menu gives the resource, unless the table sets its own', () => {
+        const item = { label: 'Products', url: '/admin/products', activePattern: '/admin/products*', icon: 'package' };
+        const menu = [{ items: [item] }];
+        expect(blankListIcon(resource, menu, '/admin/products?sort=-name')).toBe('package');
+        expect(blankListIcon({ table: { ...table, emptyStateIcon: 'store' } }, menu, '/admin/products')).toBe('store');
+        expect(blankListIcon(resource, [], '/admin/products')).toBeUndefined();
     });
 });
