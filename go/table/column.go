@@ -309,7 +309,8 @@ func (c *column[Self]) CardDescription() Self {
 }
 
 // CardBadge shows the column as the badge beside the title of the record's
-// card.
+// card. Of several, the first with a value takes that place, and the others
+// join the short facts.
 func (c *column[Self]) CardBadge() Self {
 	c.card = schema.CardRoleBadge
 

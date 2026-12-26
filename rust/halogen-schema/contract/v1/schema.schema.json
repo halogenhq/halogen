@@ -2443,7 +2443,7 @@
                 },
                 {
                     "const": "badge",
-                    "description": "A badge at the card's end, beside the title."
+                    "description": "A badge at the card's end, beside the title. Of several, the first with a value, and the others join the\nfacts at the foot."
                 },
                 {
                     "const": "meta",

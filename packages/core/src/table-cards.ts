@@ -39,7 +39,8 @@ export function cardImage(columns: Column[], linkColumn: string | undefined) {
     return titles ? undefined : image;
 }
 
-// A column without a place stays off the card, but for the one that titles it and the one that holds the link.
+// A column without a place stays off the card, but for the one that titles it and the one that holds the link. The
+// card's end holds one badge, so the others join the facts.
 export function cardPlaces(
     columns: Column[],
     linkColumn: string | undefined,
@@ -56,7 +57,8 @@ export function cardPlaces(
             column !== title &&
             (column.name === recordLink
                 ? !column.card || column.card === 'meta'
-                : column.card === 'meta' && hasValue(column, record)),
+                : (column.card === 'meta' || (column.card === 'badge' && column !== badge)) &&
+                  hasValue(column, record)),
     );
     return { title, badge, description, meta };
 }

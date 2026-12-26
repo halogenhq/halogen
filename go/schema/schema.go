@@ -312,7 +312,8 @@ const (
 	CardRoleTitle CardRole = "title"
 	// A line of text under the title.
 	CardRoleDescription CardRole = "description"
-	// A badge at the card's end, beside the title.
+	// A badge at the card's end, beside the title. Of several, the first with a value, and the others join
+	// the facts at the foot.
 	CardRoleBadge CardRole = "badge"
 	// A short value in the row of facts at the card's foot.
 	CardRoleMeta CardRole = "meta"
