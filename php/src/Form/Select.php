@@ -526,7 +526,11 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
         return match (true) {
             $this->isRelationship() => $problems,
-            $this->findsOptions() => [...$problems, ...$this->finderProblems()],
+            $this->findsOptions() => [
+                ...$problems,
+                ...($this->icons === [] || $this->options !== null ? [] : ['finds its options on each request, and `icons()` draws those of fixed ones: drop it.']),
+                ...$this->finderProblems(),
+            ],
             default => [...$problems, ...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...($this->codes?->problems() ?? [])],
         };
     }

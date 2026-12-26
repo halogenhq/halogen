@@ -561,7 +561,7 @@ it('reports what a field that chooses records cannot offer', function () {
                     MorphType::make(Article::class, fn ($article) => $article->title),
                     MorphType::make(Venue::class, fn ($venue) => $venue->name),
                 ])->nullable(),
-                Select::make($series->beat)->nullable()->optionsUsing(fn (string $desk): array => [], $series->desk),
+                Select::make($series->beat)->nullable()->optionsUsing(fn (string $desk): array => [], $series->desk)->icons(['books' => Icon::Book]),
                 Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => []),
             ]);
         }
@@ -589,6 +589,7 @@ it('reports what a field that chooses records cannot offer', function () {
         'Select [issue.title]: createOptionFormUsing() leaves out [title], which IssueResource requires.',
         'TreeSelect [parent.title] nests its records by a column of issue: name one of parent.',
         'MorphToSelect [lead_id]: the panel has no resource of Venue, whose query and policy say which records it offers.',
+        'Select [beat] finds its options on each request, and `icons()` draws those of fixed ones: drop it.',
         'Select [beat] finds its options from [desk], which the form has no field of.',
         'Select [city] finds its options as the user types and labels none of them: add `optionLabelsUsing()`, which names the values that it holds and checks those of a write.',
     ]);
