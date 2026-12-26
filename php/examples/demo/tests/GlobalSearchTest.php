@@ -43,5 +43,6 @@ it('searches a list in trigram mode through its indexes', function () {
     expect(paletteOf(Role::Moderator, 'anh.nguyen@example.net'))->toHaveKey('subscribers');
     $searches = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'from "subscribers"') && str_contains($sql, 'ilike'));
 
-    expect($searches)->toHaveCount(1)->each->toContain('immutable_unaccent("subscribers"."email") ilike');
+    expect($searches)->toHaveCount(1)
+        ->and($searches)->each->toContain('immutable_unaccent("subscribers"."email") ilike');
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');

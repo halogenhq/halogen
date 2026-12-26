@@ -210,11 +210,11 @@ it('locks the fields of one record, and opens those of an import, in no form of 
     actingAs(editor($forge = publication('forge')));
     $issues = countedIssues();
     $form = app(PanelSession::class)->under(app(Panels::class)->get('newsroom'), $forge, fn (): RecordForm => app(RecordForm::class));
-    $locked = fn (array $fields): array => array_map(fn (Field $field): bool => $field->isLocked, $fields);
+    $locked = fn (Field ...$fields): array => array_map(fn (Field $field): bool => $field->isLocked, $fields);
 
-    expect($locked($form->fields($issues, issue($forge, 'Archived'))))->toBe([true, true])
-        ->and($locked($form->fields($issues, issue($forge, 'Spring'))))->toBe([false, false])
-        ->and($locked($issues->resolveForm()->fields))->toBe([false, false])
+    expect($locked(...$form->fields($issues, issue($forge, 'Archived'))))->toBe([true, true])
+        ->and($locked(...$form->fields($issues, issue($forge, 'Spring'))))->toBe([false, false])
+        ->and($locked(...$issues->resolveForm()->fields))->toBe([false, false])
         ->and($form->fields($issues, null, imported: ['note'])[1]->writesOn(Operation::Create))->toBeTrue()
         ->and($issues->resolveForm()->fields[1]->writesOn(Operation::Create))->toBeFalse();
 });

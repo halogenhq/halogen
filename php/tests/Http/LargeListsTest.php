@@ -99,9 +99,14 @@ it('reads the far pages of a list in the order of a count', function () {
         ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
 });
 
+/** @param Columns<Mechanic> $mechanic */
+function repairCounts(Columns $mechanic): Table
+{
+    return Table::make([TextColumn::make($mechanic->name)->sortable(), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]);
+}
+
 it('counts the related records of the page\'s rows alone', function () {
-    $columns = fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->sortable(), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]);
-    mechanics(fn (Columns $mechanic): Table => $columns($mechanic)->defaultSort($mechanic->name));
+    mechanics(fn (Columns $mechanic): Table => repairCounts($mechanic)->defaultSort($mechanic->name));
     foreach (range(1, 7) as $count) {
         $mechanic = mechanic("M{$count}");
         array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
@@ -120,7 +125,7 @@ it('counts the related records of the page\'s rows alone', function () {
         ->and($page('sort=-repairs_count&page=2'))->toBe([[5, 4], 1]);
 
     // An order of the host's own may read the count.
-    mechanics(fn (Columns $mechanic): Table => $columns($mechanic)->defaultSortBy([Sort::using('busiest', fn (Builder $query) => $query->orderByDesc('repairs_count'))]));
+    mechanics(fn (Columns $mechanic): Table => repairCounts($mechanic)->defaultSortBy([Sort::using('busiest', fn (Builder $query) => $query->orderByDesc('repairs_count'))]));
     expect($page('page=2'))->toBe([[5, 4], 1]);
 });
 
@@ -229,7 +234,7 @@ it('searches by words that an index finds', function (SearchMode $mode) {
 
 it('looks in each table of a search on its own', function (SearchMode $mode) {
     if (! in_array(DB::getDriverName(), $mode === SearchMode::Trigram ? ['pgsql'] : ['pgsql', 'mysql', 'mariadb'], true)) {
-        $this->markTestSkipped('The database has no index for the mode.');
+        WorkshopTestCase::markTestSkipped('The database has no index for the mode.');
     }
     withTrigrams();
     if ($mode === SearchMode::FullText) {
@@ -251,9 +256,11 @@ it('looks in each table of a search on its own', function (SearchMode $mode) {
         ->and(titlesFound('search=ada+kettle'))->toBe(['Kettle'])
         ->and(titlesFound('search=ada+3'))->toBe(['Radio'])
         ->and(titlesFound('search=3'))->toBe(['Radio'])
-        ->and($statements)->toContain('union')->not->toContain('or exists')
+        ->and($statements)->toContain('union')
         // No key holds a letter.
-        ->not->toContain('id" as text')->not->toContain('id` using');
+        ->and($statements)->not->toContain('id" as text')
+        ->and($statements)->not->toContain('id` using')
+        ->and($statements)->not->toContain('or exists');
 })->with([SearchMode::Trigram, SearchMode::FullText]);
 
 it('searches a select\'s records through the indexes of their table', function () {

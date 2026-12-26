@@ -302,7 +302,7 @@ final readonly class ActivityReader
         }
         $users = $model->newQueryWithoutScopes();
 
-        return self::byKey($users->whereExists($entries->whereColumn('user_id', '=', Dialect::text($users, $model->getKeyName())))->get()->all());
+        return self::byKey($users->whereExists($entries->where('user_id', '=', Dialect::text($users, $model->getKeyName())))->get()->all());
     }
 
     private function userModel(): ?Model

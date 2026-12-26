@@ -38,7 +38,7 @@ final readonly class TableInspection
     private ?string $owner;
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Model>|null  $tenants
      */
     public function __construct(private Resource $resource, ?string $tenants)
@@ -224,7 +224,7 @@ final readonly class TableInspection
     }
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Model>|null  $tenants
      */
     private static function ownerKey(Resource $resource, Model $model, ?string $tenants): ?string
