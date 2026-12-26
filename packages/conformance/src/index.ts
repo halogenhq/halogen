@@ -3,8 +3,14 @@
 
 export { runActions, type ActionsOptions } from './actions';
 export { runCorpus, type CorpusOptions } from './corpus';
+export { runDates, type DatesOptions } from './dates';
 export { runElements, type ElementsOptions } from './elements';
+export { runFields, type FieldsOptions } from './fields';
+export { runForms, type FormsOptions } from './forms';
+export { runItems, type ItemsOptions } from './items';
 export { runList, type ListOptions } from './list';
+export { runSelects, type SelectsOptions } from './selects';
+export { runUploads, type UploadsOptions } from './uploads';
 export type { CorpusCase, Message, Query, RoleQuery } from './case.gen';
 export {
     isScene,
