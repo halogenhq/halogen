@@ -246,9 +246,8 @@ func venueForm(v *models.Venue) *form.Form {
 	).Columns(2)
 }
 
-// The meetups held at a venue. Its View page shows them read-only, and its
-// edit page books another meetup there and calls one off when the venue falls
-// through.
+// The meetups held at a venue. Its edit page books another meetup there, and
+// both its pages call one off when the venue falls through.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Title("Meetups").

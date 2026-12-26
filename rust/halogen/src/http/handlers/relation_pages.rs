@@ -6,7 +6,6 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_page;
 use super::resources::{self, list_answer, schema_prop};
-use crate::form::Operation;
 use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::http::partial;
 use crate::http::precognition::{self, Precognition};
@@ -177,7 +176,7 @@ async fn relation_page<U: PanelUser>(
             &table_user,
             &*bound,
             &scoped_query(&query_string, name),
-            Operation::Edit,
+            false,
         )
         .await
     });

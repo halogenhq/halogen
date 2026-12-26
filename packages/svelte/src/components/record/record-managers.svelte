@@ -43,7 +43,6 @@
             {tabs}
             {resource}
             {record}
-            {readOnly}
             content={content && { label: t(readOnly ? 'actions.view' : 'actions.edit'), children: content }}
         />
     </Suspense>

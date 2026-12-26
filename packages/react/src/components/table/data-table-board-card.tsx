@@ -52,9 +52,11 @@ export const BoardCard = memo(
         const facts = meta.filter((column) => column !== lead);
         const image = cardImage(columns, linkColumn);
         const hooks = rows.hooks(state);
-        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(factKind);
+        const kinds = columns
+            .filter((column) => column.card === 'meta' && column !== lead)
+            .map((column) => factKind(column, record));
         const isLabelled = (column: Column) => {
-            const kind = factKind(column);
+            const kind = factKind(column, record);
             return (
                 kind === null ||
                 typeof record[column.name] === 'boolean' ||

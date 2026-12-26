@@ -101,10 +101,24 @@ A relationship select in the form may [choose from a table](../forms/relationshi
 
 The manager only appears if the user may list the related records. The page then decides what they can do:
 
-- On Edit, the policy of the related model allows or refuses each create, edit and delete.
-- On View, the manager is read-only.
+- On Edit, they may use every button that the policy of the related model allows.
+- On View, they may look at a record, export, and run your own actions. The built-in buttons that write, such as create, edit, delete and attach, are left out.
 
 The user also needs access to the owner: :rust[`update`]:go[`Update`]:php[`update`] on the customer for Edit, and :rust[`view`]:go[`View`]:php[`view`] for View.
+
+Your own actions show on View because each one checks its own permission. For example, a support agent who may not edit a customer can still open them and mark one of their orders as shipped, if the policy of the order allows it. To keep an action off View, refuse it in its policy.
+
+### Writing from the View page
+
+If your team should also create, edit and delete from View, :rust[use `without_read_only`]:go[use `WithoutReadOnly`]:php[return `false` from `isReadOnly`]:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/without-read-only]{meta='title="src/admin/resources/customers.rs"'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/managing-relationships/without-read-only]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/managing-relationships/without-read-only]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+
+:php[If the manager lists a [nested resource](nested-resources.md), call `withoutReadOnly` on it instead. ]The policy of the related model still decides each write. A user who may only view the customer can then change the orders that the policy allows.
 
 ## Changing the title and icon
 
@@ -453,6 +467,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Tab | `title`, `icon` | `Title`, `Icon` | `title`, `icon` | Change the title and icon. |
 | Count | `badge` | `BadgeFunc` | `badge` | Show a badge beside the title. |
 | Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners or on one page. |
+| View page | `without_read_only` | `WithoutReadOnly` | `isReadOnly`, `withoutReadOnly` | Let your team create, edit and delete from the owner's View page. |
 | Loading | `eager` | `Eager` | `isEager` | Send the table with the page. |
 | Group | `group`, `RelationGroup` | `NewRelationGroup` | `RelationGroup` | Place several managers in one tab. |
 | Form tab | `combine_with_form_tabs` | `CombineRelationManagersWithFormTabs` | `hasCombinedRelationManagers` | Make the form the first tab. |

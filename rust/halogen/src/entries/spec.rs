@@ -42,6 +42,12 @@ pub trait EntrySpec: Send + Sync + 'static {
         None
     }
 
+    /// The currency of `record`'s own amount, for a text entry with `money_with`.
+    fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        let _ = record;
+        None
+    }
+
     /// Whether the entry opens files over the page, which only the View page's infolist has.
     fn opens_files(&self) -> bool {
         false
@@ -215,7 +221,7 @@ pub(crate) fn entry_states<'a>(
     access: &InfolistAccess,
 ) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
-    let (mut max_values, mut peeks) = (Map::new(), Map::new());
+    let (mut max_values, mut currencies, mut peeks) = (Map::new(), Map::new(), Map::new());
     for entry in entries {
         let (base, name) = (entry.base(), entry.base().name());
         if base.is_hidden_on(operation) || access.is_hidden(name) {
@@ -227,6 +233,9 @@ pub(crate) fn entry_states<'a>(
         if let Some(max) = entry.max_value(record, &|column| access.is_hidden(column)) {
             max_values.insert(name.to_owned(), max);
         }
+        if let Some(currency) = entry.currency_of(record) {
+            currencies.insert(name.to_owned(), currency.into());
+        }
         if let Some(url) = record.peek(name) {
             peeks.insert(name.to_owned(), url.into());
         }
@@ -237,6 +246,11 @@ pub(crate) fn entry_states<'a>(
         states
             .values
             .insert(schema::MAX_VALUES.to_owned(), Value::Object(max_values));
+    }
+    if !currencies.is_empty() {
+        states
+            .values
+            .insert(schema::CURRENCIES.to_owned(), Value::Object(currencies));
     }
     if !peeks.is_empty() {
         states.values.insert(schema::PEEKS.to_owned(), Value::Object(peeks));

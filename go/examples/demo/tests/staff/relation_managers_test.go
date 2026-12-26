@@ -262,7 +262,7 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	}
 }
 
-func TestTheViewPagesManagersAreReadOnly(t *testing.T) {
+func TestTheViewPagesManagersLeaveOutTheBuiltInWrites(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	viewer := tests.As(t, client, models.RoleViewer)
@@ -274,11 +274,14 @@ func TestTheViewPagesManagersAreReadOnly(t *testing.T) {
 	halogentest.ReadRelationManager(t, view, "posts").
 		AssertCanSeeTableRecords(post.ID).
 		AssertHeaderActionHidden("create").
+		AssertHeaderActionVisible("export").
+		AssertRecordActionHidden(post.ID, "publish").
 		AssertRecordActionHidden(post.ID, "delete")
 
 	// The viewer may view the staff member but not update them, so the
 	// manager's writes are forbidden.
 	posts.CallAction(viewer, post.ID, "delete", nil).AssertForbidden()
+	posts.CallAction(viewer, post.ID, "publish", nil).AssertForbidden()
 }
 
 func TestTheTabsCountWhatAwaitsAfterThePageShows(t *testing.T) {

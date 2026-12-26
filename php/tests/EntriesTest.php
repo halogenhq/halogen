@@ -10,7 +10,9 @@ use Halogen\Entries\TextEntry;
 use Halogen\Form\ShownForm;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Icon;
+use Halogen\Table\Count;
 use Halogen\Table\IconColumn;
+use Halogen\Table\Sum;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Models\Meetup;
@@ -26,6 +28,19 @@ it('keeps the currency, the locale and the decimal places of an amount in any or
         ->and($format(TextColumn::make($title)->numeric(0)->money('USD')))->toMatchArray(['numeric' => ['currency' => 'USD', 'decimalPlaces' => 0]])
         ->and($format(TextColumn::make($title)->locale('de-DE')->numeric(1)->money('EUR')))->toMatchArray(['numeric' => ['currency' => 'EUR', 'decimalPlaces' => 1, 'locale' => 'de-DE']])
         ->and(fn () => TextColumn::make($title)->locale('de_DE'))->toThrow(InvalidArgumentException::class, "[de_DE] isn't a language tag");
+});
+
+it('shows an amount in the currency that its record gives, and adds up none', function () {
+    $title = (new Columns(Festival::class))->title;
+    $column = fn (string|BackedEnum|null $code): TextColumn => TextColumn::make($title)->moneyUsing(fn (Festival $festival): string|BackedEnum|null => $code);
+
+    expect($column('jpy')->cell(new Festival)?->currency)->toBe('JPY')
+        ->and(TextEntry::make($title)->moneyUsing(fn (): string => 'vnd')->currencyOf(new Festival))->toBe('VND')
+        ->and($column('')->cell(new Festival))->toBeNull()
+        ->and($column('euros')->cell(new Festival))->toBeNull()
+        ->and($column(null)->cell(new Festival))->toBeNull()
+        ->and($column('JPY')->summarize(Count::make())->problems())->toBe([])
+        ->and($column('JPY')->summarize(Sum::make())->problems())->toHaveCount(1);
 });
 
 it('shows an icon for each item of a list', function () {

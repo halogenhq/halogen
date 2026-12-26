@@ -29,7 +29,7 @@ import (
 // {resource}/{record}/relations/{relation}. Each request binds the manager to
 // the record as its page does, so that every one checks the owner again: it
 // must be in the user's scope, and its policy must let them update it, or
-// view it for the View page's managers, which only read. The related
+// view it for what the View page's managers offer. The related
 // resource's ViewAny must let them reach its records, whose scope and policy
 // then bound what the manager reads and writes. A write goes back to the
 // page it came from, with a toast, as the resources' own writes do.
@@ -110,10 +110,50 @@ func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page owne
 		return nil, err
 	}
 
-	return pg.boundTo(manager, related, owner)
+	return pg.boundTo(manager, related, owner, page == recordView && pg.relationPage(name) == nil)
 }
 
-func (pg *resourcePages) boundTo(manager *relationManager, related *resource, owner any) (*managed, error) {
+// bindOffering binds the manager as the record's Edit page has it, or as its View page does where that page alone offers
+// the user what offered looks for.
+func (pg *resourcePages) bindOffering(r *web.Request, name string, offered func(mp *managed) bool) (*managed, error) {
+	mp, err := pg.bindManagerNamed(r, name, recordEdit)
+	if err == nil || pg.resource.pages.withoutView {
+		return mp, err
+	}
+	if viewed, viewErr := pg.bindManagerNamed(r, name, recordView); viewErr == nil && offered(viewed) {
+		return viewed, nil
+	}
+
+	return nil, err
+}
+
+func offersRecordAction(name string) func(mp *managed) bool {
+	return func(mp *managed) bool {
+		_, ok := mp.recordAction(name)
+		return ok
+	}
+}
+
+func offersBulkAction(name string) func(mp *managed) bool {
+	return func(mp *managed) bool {
+		_, ok := findAction(mp.placed(placeToolbar), name)
+		return ok
+	}
+}
+
+// bindForms binds the manager for its built-in writes, whose modals and pickers ask for more of it.
+func (pg *resourcePages) bindForms(r *web.Request) (*managed, error) {
+	return pg.bindOffering(r, r.PathValue("relation"), func(mp *managed) bool { return !mp.readOnly })
+}
+
+func offersTransfer(builtin bind.Builtin) func(mp *managed) bool {
+	return func(mp *managed) bool {
+		_, header := findAction(mp.headerActions(), string(builtin))
+		return header || offersBulkAction(string(builtin))(mp)
+	}
+}
+
+func (pg *resourcePages) boundTo(manager *relationManager, related *resource, owner any, viewing bool) (*managed, error) {
 	if !manager.isVisibleFor(owner) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -123,7 +163,7 @@ func (pg *resourcePages) boundTo(manager *relationManager, related *resource, ow
 	}
 
 	// The manager binds a copy of the panel's resource of R, of its users.
-	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager}, owner: owner}, nil
+	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager, readOnly: viewing && !manager.withoutReadOnly}, owner: owner}, nil
 }
 
 // A manager's table is an optional prop, unless it is eager or the URL opens its tab.
@@ -153,11 +193,11 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 		}
 		name := manager.name()
 		table := func(context.Context) (schema.RelationManagerTable, error) {
-			mp, err := pg.boundTo(manager, related, record)
+			mp, err := pg.boundTo(manager, related, record, page == recordView)
 			if err != nil {
 				return schema.RelationManagerTable{}, err
 			}
-			return mp.table(namespaced(r, name), page)
+			return mp.table(namespaced(r, name))
 		}
 		if manager.isEager() || open == name || entry.group != nil && open == entry.group.name {
 			props[managerPrefix+name] = inertia.Lazy(table)
@@ -263,20 +303,20 @@ func namespacedQuery(query, namespace string) string {
 	return scoped.Encode()
 }
 
-// On the View page a manager only reads, so its rows offer the built-in View alone.
-func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManagerTable, error) {
+func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 	resource := mp.resource
 	declared, err := resource.declaredFor(r)
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
 	declared.Table.Filters = withoutTrashedFilters(declared.Table.Filters)
-	readOnly := page == recordView
-	declared.Table.HeaderActions = []schema.ActionItem{}
-	if !readOnly {
-		if declared.Table.HeaderActions, err = mp.headerSchema(r); err != nil {
-			return schema.RelationManagerTable{}, err
-		}
+	if declared.Table.HeaderActions, err = mp.headerSchema(r); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
+	if mp.readOnly {
+		declared.Table.Importer = nil
+		declared.Table.RecordActions = shownOf(declared.Table.RecordActions, mp.placed(placeRecord))
+		declared.Table.ToolbarActions = shownOf(declared.Table.ToolbarActions, mp.placed(placeToolbar))
 	}
 	query, err := resource.tableQuery(r)
 	if err != nil {
@@ -291,7 +331,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		indicators = nil
 	}
 	labels := schema.OptionLabels{}
-	if !readOnly {
+	if !mp.readOnly {
 		if labels, err = resource.defaultLabels(r, nil); err != nil {
 			return schema.RelationManagerTable{}, err
 		}
@@ -333,19 +373,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
-		if readOnly {
-			maps := map[string]schema.RecordActionState{}
-			if state, ok := states[string(bind.BuiltinView)]; ok {
-				maps[string(bind.BuiltinView)] = state
-			}
-			states = maps
-		}
-		if !readOnly || len(states) > 0 {
-			table.RecordActions[key] = states
-		}
-		if readOnly {
-			continue
-		}
+		table.RecordActions[key] = states
 		bulk, err := reading.bulkNames(r, row)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
@@ -358,41 +386,71 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		return schema.RelationManagerTable{}, err
 	}
 	table.RecordIconNodes = recordIconNodes(listing.CellIcons, table.RecordActions)
-	if readOnly {
-		table.Resource.Table.RecordActions = viewOnly(table.Resource.Table.RecordActions)
-		table.Resource.Table.ToolbarActions = []schema.ActionItem{}
-		table.Resource.IconNodes = icons.Of(table.Resource)
-		return table, nil
-	}
 	table.Resource.IconNodes = icons.Of(table.Resource)
-	versions, err := mp.recordVersions(r, listing.Rows, hasEditableCells(declared.Table))
+	versions, err := mp.recordVersions(r, listing.Rows, table.BulkActions, !mp.readOnly && hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
-	if value, ok := versions.Value(); ok {
+	if value, ok := versions.Value(); ok && len(value) > 0 {
 		table.RecordVersions = &value
 	}
 
 	return table, nil
 }
 
-func viewOnly(items []schema.ActionItem) []schema.ActionItem {
-	kept := []schema.ActionItem{}
+// The built-ins that a read-only manager leaves out.
+func isWrite(builtin bind.Builtin) bool {
+	return !slices.Contains([]bind.Builtin{bind.BuiltinNone, bind.BuiltinView, bind.BuiltinExport}, builtin)
+}
+
+func withoutWrites(items []bind.ActionItem) []bind.ActionItem {
+	var kept []bind.ActionItem
 	for _, item := range items {
-		switch {
-		case item.Action != nil && item.Action.Name == string(bind.BuiltinView):
+		if item.Action != nil && !isWrite(item.Action.Builtin) {
 			kept = append(kept, item)
-		case item.Group != nil:
-			kept = append(kept, viewOnly(item.Group.Group)...)
+		} else if item.Group != nil {
+			if left := withoutWrites(item.Group.Items); len(left) > 0 {
+				group := *item.Group
+				group.Items = left
+				kept = append(kept, bind.ActionItem{Group: &group})
+			}
 		}
 	}
 
 	return kept
 }
 
+// The part of a table's schema that shows actions.
+func shownOf(items []schema.ActionItem, actions []bind.ActionItem) []schema.ActionItem {
+	kept := []schema.ActionItem{}
+	for _, item := range items {
+		if item.Action != nil {
+			if _, ok := findAction(actions, item.Action.Name); ok {
+				kept = append(kept, item)
+			}
+		} else if item.Group != nil {
+			if left := shownOf(item.Group.Group, actions); len(left) > 0 {
+				group := *item.Group
+				group.Group = left
+				kept = append(kept, schema.ActionItem{Group: &group})
+			}
+		}
+	}
+
+	return kept
+}
+
+func (mp *managed) headerActions() []bind.ActionItem {
+	if mp.readOnly {
+		return withoutWrites(mp.manager.headerActions())
+	}
+
+	return mp.manager.headerActions()
+}
+
 func (mp *managed) header(r *web.Request) ([]bind.ActionItem, error) {
 	var offered []bind.ActionItem
-	for _, item := range mp.manager.headerActions() {
+	for _, item := range mp.headerActions() {
 		switch item.Action.Builtin {
 		case bind.BuiltinCreate:
 			allowed, err := mp.canCreate(r)
@@ -497,7 +555,7 @@ func (mp *managed) findShowing(r *web.Request, action *bind.Action, key string) 
 }
 
 func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -532,11 +590,11 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 
 func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	viewing := r.URL.Query().Get("operation") == string(schema.OperationView)
-	page, name := recordEdit, bind.BuiltinEdit
+	name, bound := bind.BuiltinEdit, pg.bindForms
 	if viewing {
-		page, name = recordView, bind.BuiltinView
+		name, bound = bind.BuiltinView, func(r *web.Request) (*managed, error) { return pg.bindManager(r, recordView) }
 	}
-	mp, err := pg.bindManager(r, page)
+	mp, err := bound(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -579,7 +637,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -636,7 +694,7 @@ func (mp *managed) modalToast(r *web.Request, record any, created bool) error {
 
 // Edit and View open the manager's modals, so a run of them is a 404.
 func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindOffering(r, r.PathValue("relation"), offersRecordAction(r.PathValue("action")))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -746,7 +804,7 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 }
 
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindOffering(r, r.PathValue("relation"), offersBulkAction(r.PathValue("action")))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -759,7 +817,7 @@ func (pg *resourcePages) relationLinkOptions(r *web.Request) *web.Response {
 	if r.PathValue("field") != linkedField {
 		return web.Abort(http.StatusNotFound)
 	}
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -776,7 +834,7 @@ func (pg *resourcePages) relationLinkOptions(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -842,7 +900,7 @@ func (pg *resourcePages) authorizeKey(ctx context.Context, builtin bind.Builtin)
 }
 
 func (mp *managed) linking(r *web.Request) (*bind.Action, error) {
-	action, ok := findAction(mp.manager.headerActions(), r.PathValue("action"))
+	action, ok := findAction(mp.headerActions(), r.PathValue("action"))
 	if !ok || action.Picker == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -959,7 +1017,7 @@ func (pg *resourcePages) relationFilterFieldOptions(r *web.Request) *web.Respons
 }
 
 func (pg *resourcePages) relationFieldOptions(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}

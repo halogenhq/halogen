@@ -69,6 +69,7 @@ struct TextEntrySpec {
     rules: Rules,
     loader: Option<Loader>,
     peek: Option<EntryPeek>,
+    currency: Option<RecordFn<Option<String>>>,
 }
 
 /// Reads the value of the record whose key the entry's state holds.
@@ -291,6 +292,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 rules: Rules::default(),
                 loader: None,
                 peek: None,
+                currency: None,
             },
             model: PhantomData,
         }
@@ -571,6 +573,22 @@ impl<M, V, S> TextEntry<M, V, S> {
             self.spec.entry.name(),
         );
         self.spec.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Shows the number as an amount of the currency that `currency` gives the record, an ISO 4217
+    /// code, as in `money_with(|order: &Order| order.currency.clone())`, in place of
+    /// [`money`](Self::money)'s, which shows for `None`. An amount without either, or of a code that
+    /// isn't three letters, shows as a plain number.
+    pub fn money_with<R: Into<Option<String>>>(mut self, currency: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default();
+        self.spec.currency = Some(RecordFn::new(move |record: &M| {
+            i18n::currency_of(currency(record).into())
+        }));
         self
     }
 
@@ -964,6 +982,10 @@ impl EntrySpec for TextEntrySpec {
         };
         self.labels.relabel(&mut builtin.labels);
         builtin.into()
+    }
+
+    fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.currency.as_ref().and_then(|currency| currency.call(record))
     }
 
     fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {

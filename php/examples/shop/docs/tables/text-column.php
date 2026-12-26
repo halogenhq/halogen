@@ -267,6 +267,16 @@ return [
         TextColumn::make($order->total)->money('EUR')->locale('de-DE'),
         // #endregion tables/text-column/text-formatting-16
     ]),
+    'tables/text-column/text-formatting-money-with' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/text-column/text-formatting-money-with
+        TextColumn::make($order->total)->moneyUsing(fn (Order $order): string => match ($order->shipping_country) {
+            'United Kingdom' => 'GBP',
+            'France' => 'EUR',
+            default => 'USD',
+        }),
+        // #endregion tables/text-column/text-formatting-money-with
+    ]),
     'tables/text-column/text-formatting-15' => Table::make([
         TextColumn::make($product->name),
         // #region tables/text-column/text-formatting-15

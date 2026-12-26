@@ -103,6 +103,20 @@ func TestAQueuedBookingRunsOnTheVenuesMeetup(t *testing.T) {
 	})
 }
 
+func TestTheViewPageOfAVenueTakesNoSeason(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, seasons())
+	}))
+	loft := room(t, client, "The loft", 40)
+	admin := tests.As(t, client, models.RoleAdmin)
+	venue := "/seasons/forge/venues/" + itoa(loft.ID)
+
+	admin.Get(venue+"/edit?relation=meetups").AssertOK().AssertPropCount("relationManager:meetups.resource.table.importer.columns", 2)
+	admin.Get(venue+"?relation=meetups").AssertOK().
+		AssertProp("relationManager:meetups.resource.table.headerActions", []any{}).
+		AssertPropMissing("relationManager:meetups.resource.table.importer")
+}
+
 // An organiser moves to the newsroom while a venue's season imports, so the
 // run stops. Back on the community team, they try it again from its
 // notification, and from their runs once it has stopped again, at the venue

@@ -310,7 +310,6 @@ function ListPage({ scene }: { scene: ListScene }) {
                 name="posts"
                 owner={{ ...resource, slug: 'staff' }}
                 record={{ id: 1, name: 'Ada Lovelace' }}
-                readOnly={false}
             />
         );
     }
