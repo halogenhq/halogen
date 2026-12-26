@@ -550,7 +550,7 @@ The command asks for the password, so your shell's history doesn't keep it. Pass
 
 If no panel would let the user in, the command creates nothing and tells you. This usually means that you still have the rule the installer wrote, which lets nobody in outside local work. [Write your own](../getting-started/installation.md#choosing-who-may-open-the-panel), release it, and run the command again.
 
-You may then create the rest of your team in the panel, or let them [register](../users/registration.md).
+You may then [invite the rest of your team](../users/inviting-colleagues.md) from the panel, or let them [register](../users/registration.md).
 
 ## Deploying to Laravel Cloud
 

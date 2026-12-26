@@ -16,7 +16,7 @@ api:
 
 ## Introduction
 
-By default, you create the accounts of your team yourself. To let colleagues sign up on their own, add a registration page to the panel. Create one with this command:
+By default, you create the accounts of your team yourself, or [invite each colleague](inviting-colleagues.md). To let colleagues sign up on their own, add a registration page to the panel. Create one with this command:
 
 :::rust
 ```shell
