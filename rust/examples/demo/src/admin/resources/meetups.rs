@@ -2,6 +2,7 @@ use halogen::action::{
     ActionGroup, Actions, Attribute, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
     ReplicateAction,
 };
+use halogen::ai::AiAccess;
 use halogen::custom::CustomField;
 use halogen::entries::{FileEntry, IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
@@ -640,6 +641,10 @@ impl halogen::ResourceHooks for MeetupResource {
         managers
             .resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))
             .add::<MeetupIssuesRelationManager>()
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 

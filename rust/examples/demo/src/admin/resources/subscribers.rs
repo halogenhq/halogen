@@ -1,5 +1,4 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
-use halogen::ai::AiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{Csv, ExportAction, ExportBulkAction, ExportColumn, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Select, TextInput, Toggle, field};
@@ -363,11 +362,6 @@ impl halogen::ResourceHooks for SubscriberResource {
         widgets
             .add_with::<AudienceGrowth>(|widget| widget.on(WidgetPage::Index))
             .add_with::<SubscribersByStatus>(|widget| widget.on(WidgetPage::Index))
-    }
-
-    /// Readers' personal data stays out of AI clients, whoever connects them.
-    fn ai() -> AiAccess<Self> {
-        AiAccess::none()
     }
 }
 

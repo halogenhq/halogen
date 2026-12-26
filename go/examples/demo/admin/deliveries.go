@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/tenancy"
 
@@ -50,6 +51,7 @@ func Deliveries() *Resource[models.Delivery] {
 		// Its one writer reports every count afresh, so the last report stands whatever the script read before.
 		WithoutVersionCheck().
 		TenantOwnershipRelationship(func(d *models.Delivery) **models.Issue { return &d.Issue }).
+		AI(func(*models.Delivery) *ai.Access { return ai.NewReadAccess() }).
 		Policy(Policy[models.Delivery]{
 			Owner:   "DeliveryPolicy",
 			ViewAny: policies.ViewAnyDeliveries,

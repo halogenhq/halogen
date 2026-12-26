@@ -1,4 +1,5 @@
 use halogen::action::{Actions, DeleteAction};
+use halogen::ai::AiAccess;
 use halogen::form::{Form, Hidden, Operation, RichEditor, TextInput, Textarea, ToggleButtons};
 use halogen::table::{Sort, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
@@ -119,6 +120,10 @@ impl halogen::ResourceHooks for DraftResource {
         actions
             .add::<DeleteAction>()
             .add_with::<SubmitForReview>(|action| action.label("Send to the editors").button().color(Color::Primary))
+    }
+
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 
