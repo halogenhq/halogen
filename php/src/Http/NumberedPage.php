@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Eloquent\Sql;
+use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -20,11 +21,13 @@ final readonly class NumberedPage
 {
     /**
      * @param  Builder<Model>  $matching
-     * @param  Closure(Builder<Model>): Builder<Model>  $ordered
+     * @param  Closure(Builder<Model>): Builder<Model>  $ordered  With what the columns show of other tables.
+     * @param  Closure(Builder<Model>): (Builder<Model>|null)  $keys  In the same order, where it needs no more than the keys.
+     * @param  Closure(): Builder<Model>  $reached  The records that a key may be of, with what the columns show of other tables.
      * @param  int|null  $carried  The total that another page of the list counted.
      * @param  int|null  $limit  The most records to count.
      */
-    public function __construct(private Builder $matching, private Closure $ordered, private int $size, private ?int $carried, private ?int $limit) {}
+    public function __construct(private Builder $matching, private Closure $ordered, private Closure $keys, private Closure $reached, private int $size, private ?int $carried, private ?int $limit) {}
 
     /** @return LengthAwarePaginator<int, Model> */
     public function read(int $number): LengthAwarePaginator
@@ -53,7 +56,7 @@ final readonly class NumberedPage
     {
         $total = $this->carried !== null && $number > 1 ? min($this->carried, $limit + 1) : $this->count($limit + 1);
         $offset = ($number - 1) * $this->size;
-        $records = $this->ordered()->offset($offset)->limit($this->size + 1)->get();
+        $records = $this->from($offset, $this->size + 1);
         if ($records->isEmpty() && $number > 1) {
             $total = $this->count($limit + 1);
             if ($total <= $limit) {
@@ -71,13 +74,47 @@ final readonly class NumberedPage
     {
         $offset = $this->offset($number, $total);
         $number = intdiv($offset, $this->size) + 1;
-        $query = $this->ordered();
-        $length = min($this->size, $total - $offset);
-        if (self::isInSecondHalf($offset, $total) && self::reverse($query)) {
-            return [$number, new Collection($query->offset($total - $offset - $length)->limit($length)->get()->reverse()->values()->all())];
+        if (self::isInSecondHalf($offset, $total)) {
+            $length = min($this->size, $total - $offset);
+            $records = $this->from($total - $offset - $length, $length, isReversed: true);
+            if ($records !== null) {
+                return [$number, new Collection($records->reverse()->values()->all())];
+            }
         }
 
-        return [$number, $query->offset($offset)->limit($this->size)->get()];
+        return [$number, $this->from($offset, $this->size)];
+    }
+
+    /**
+     * An engine computes what a query selects for the rows that the offset skips too, so past the first rows the keys come
+     * first and their records after them.
+     *
+     * @return ($isReversed is true ? Collection<int, Model>|null : Collection<int, Model>) Null for an order that nothing turns around.
+     */
+    private function from(int $offset, int $limit, bool $isReversed = false): ?Collection
+    {
+        $keys = $offset === 0 ? null : ($this->keys)(clone $this->matching);
+        $query = $keys ?? ($this->ordered)(clone $this->matching);
+        if ($isReversed && ! self::reverse($query)) {
+            return null;
+        }
+        $query->offset($offset)->limit($limit);
+
+        return $keys === null ? $query->get() : $this->ofKeys($keys->toBase()->pluck($keys->getModel()->getKeyName())->all());
+    }
+
+    /**
+     * @param  array<mixed>  $keys
+     * @return Collection<int, Model>
+     */
+    private function ofKeys(array $keys): Collection
+    {
+        if ($keys === []) {
+            return new Collection;
+        }
+        $places = array_flip(array_filter($keys, fn (mixed $key): bool => is_int($key) || is_string($key)));
+
+        return ($this->reached)()->whereKey($keys)->get()->sortBy(fn (Model $record): int => $places[RecordKey::of($record->getRawOriginal($record->getKeyName()))] ?? 0)->values();
     }
 
     /** Past the last page is the last, since the records that filled one may be gone. */
@@ -123,12 +160,6 @@ final readonly class NumberedPage
         }
 
         return $query->newQuery()->fromSub($query->limit($limit), 'halogen_rows')->count();
-    }
-
-    /** @return Builder<Model> */
-    private function ordered(): Builder
-    {
-        return ($this->ordered)(clone $this->matching);
     }
 
     /**

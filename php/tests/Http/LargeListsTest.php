@@ -7,6 +7,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Table\Board;
 use Halogen\Table\CustomSummary;
 use Halogen\Table\Group;
+use Halogen\Table\Sort;
 use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -93,6 +94,31 @@ it('reads the far pages of a list in the order of a count', function () {
         ->and($names('sort=-repairs_count&page=2'))->toBe(['M3', 'M2'])
         ->and($names('sort=-repairs_count&page=3'))->toBe(['M1'])
         ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
+});
+
+it('counts the related records of the page\'s rows alone', function () {
+    $columns = fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->sortable(), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]);
+    mechanics(fn (Columns $mechanic): Table => $columns($mechanic)->defaultSort($mechanic->name));
+    foreach (range(1, 7) as $count) {
+        $mechanic = mechanic("M{$count}");
+        array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
+    }
+    $page = function (string $query): array {
+        $list = [];
+        $statements = statements(function () use ($query, &$list): void {
+            $list = wire(propsOf(get("/workshop/mechanics?{$query}"), 'ResourcesIndexProps'));
+        });
+
+        return [data_get($list, 'records.data.*.repairs_count'), count(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'offset')))];
+    };
+
+    expect($page('page=2'))->toBe([[3, 4], 0])
+        ->and($page('page=3'))->toBe([[5, 6], 0])
+        ->and($page('sort=-repairs_count&page=2'))->toBe([[5, 4], 1]);
+
+    // An order of the host's own may read the count.
+    mechanics(fn (Columns $mechanic): Table => $columns($mechanic)->defaultSortBy([Sort::using('busiest', fn (Builder $query) => $query->orderByDesc('repairs_count'))]));
+    expect($page('page=2'))->toBe([[5, 4], 1]);
 });
 
 it('counts no further than the limit', function () {
