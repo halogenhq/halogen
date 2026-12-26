@@ -89,6 +89,8 @@ const resource = useKept(() => props.resource);
 const schema = computed(() => resource.value.table);
 const base = computed(() => `${panel.value.path}/${resource.value.slug}`);
 const listBase = computed(() => listUrl(panel.value.path, resource.value));
+// A relation manager's filters are its own, which its related resource's list may lack.
+const filtersUrl = computed(() => props.embedded?.url || listBase.value);
 const isEmbedded = computed(() => !!props.embedded);
 const phone = useIsBelow('sm');
 const narrow = computed(() => phone.value || !!props.embedded?.isNarrow);
@@ -155,7 +157,7 @@ const showsActions = computed(() => {
 const labels = useFilterLabels(() => ({
     filters: schema.value.filters,
     values: props.query.filters,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
 }));
 const runner = useActionRunner(() => ({
     slug: resource.value.slug,
@@ -316,7 +318,7 @@ const filters = computed(() => ({
     values: props.query.filters,
     labels: labels.value,
     forms: props.filterForms ?? undefined,
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onApply: session.filter,
     onReset: session.reset,
 }));
@@ -330,7 +332,7 @@ const chips = computed(() => ({
     forms: props.filterForms ?? undefined,
     indicators: props.filterIndicators ?? undefined,
     promoted: promotedFilters(schema.value),
-    optionsUrl: listBase.value,
+    optionsUrl: filtersUrl.value,
     onChange: session.changeFilter,
     onReset: session.reset,
 }));
