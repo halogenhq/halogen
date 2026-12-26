@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest/conformance"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,6 +17,7 @@ func init() {
 		"v1/conditions.json":         conditions,
 		"v1/field-presentation.json": fieldPresentation,
 		"v1/live-fields.json":        liveFields,
+		"v1/save-buttons.json":       saveButtons,
 		"v1/select-parents.json":     selectParents,
 	})
 }
@@ -92,6 +94,28 @@ func liveFields(t testing.TB) []conformance.Parts {
 			)
 		}))},
 	}
+}
+
+func saveButtons(t testing.TB) []conformance.Parts {
+	probe, p := bind.NewProbe[post]()
+	probe.AllowSaveButtons()
+	bound, err := form.New(
+		form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),
+		form.NewTextInput(&p.Keywords),
+	).SaveButtons(
+		form.NewSaveButton("send-to-press").Set(&p.Status, "published").VisibleWhen(form.Field(&p.Status).Eq("draft")),
+		form.NewSaveButton("retire").Label("Retire the article").Set(&p.Status, "draft").Set(&p.Keywords, nil).
+			HiddenOn(schema.OperationCreate).
+			HiddenWhen(form.Field(&p.Status).Eq("draft")),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Schema.SaveButtons, err = bind.ResolveSaveButtons(t.Context(), bound.SaveButtons); err != nil {
+		t.Fatal(err)
+	}
+
+	return []conformance.Parts{{Form: &bound.Schema}}
 }
 
 func selectParents(t testing.TB) []conformance.Parts {

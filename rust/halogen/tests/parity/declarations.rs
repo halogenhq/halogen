@@ -21,9 +21,9 @@ use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
     DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, IconPicker, KeyValue,
     Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation,
-    PhoneInput, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab,
-    Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem,
-    Wizard, field, prime,
+    PhoneInput, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, SaveButton, Section, Select, Slider, Slot,
+    Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup,
+    ToolbarItem, Wizard, field, prime,
 };
 use halogen::form::{
     AspectRatio, Autocapitalize, Autocomplete, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout,
@@ -706,6 +706,28 @@ fn live_fields() -> Vec<Built> {
                     .after_state_updated(fill_slug),
                 TextInput::new(Post::slug),
             ))
+            .to_schema(),
+    )]
+}
+
+fn save_buttons() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
+                TextInput::new(Post::keywords),
+            ))
+            .save_buttons([
+                SaveButton::new("send-to-press")
+                    .set(Post::status, "published")
+                    .visible_when(field(Post::status).eq("draft")),
+                SaveButton::new("retire")
+                    .label("Retire the article")
+                    .set(Post::status, "draft")
+                    .set(Post::keywords, None::<String>)
+                    .hidden_on(Operation::Create)
+                    .hidden_when(field(Post::status).eq("draft")),
+            ])
             .to_schema(),
     )]
 }
@@ -3742,6 +3764,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("date-time-picker-wall-time", wall_time_picker),
         ("checkbox", checkbox),
         ("live-fields", live_fields),
+        ("save-buttons", save_buttons),
         ("conditions", conditions),
         ("select-parents", select_parents),
         ("checkbox-list", checkbox_list),
