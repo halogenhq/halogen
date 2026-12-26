@@ -282,10 +282,11 @@ func handedOver(ctx context.Context, member *models.User) error {
 // post created here is theirs. The tab counts the posts once the page shows,
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
-// Posts tab. Its posts never share an address, as the posts list's don't.
-// An admin exports one writer's posts, with the fee of each, for their fee
-// review. posts is the posts resource, whose pages a published post's
-// toasts open.
+// Posts tab. An editor finds what the writer has for a section, or for a
+// newsletter's slot by its length. Its posts never share an address, as the
+// posts list's don't. An admin exports one writer's posts, with the fee of
+// each, for their fee review. posts is the posts resource, whose pages a
+// published post's toasts open.
 func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
 		Title("Posts").
@@ -316,6 +317,9 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 				table.NewIconColumn(&p.Published).Boolean(),
 				table.NewTextColumn(&p.PublishedAt).Date().Sortable(),
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
+			).Filters(
+				table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category"),
+				readingTimeFilter(),
 			).SimplePaginate()
 		}).
 		// The writer's posts as the table lists them, the fee among their

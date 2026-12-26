@@ -10,6 +10,7 @@ use crate::form::options::{FieldOptions, OptionsQuery, form_options};
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind_on;
 use crate::resource::RecordOptions;
+use crate::resource::engine::managers::BoundRelation;
 use crate::resource::pages::table_schema;
 use crate::schema::{Operation, SelectOption};
 use crate::tenancy::{FiveSegments, Segments};
@@ -24,18 +25,28 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = &panel.list_at(&user, &slug).await?;
-    if !resource.authorization().can_view_any(Some(&user)).await? {
+    options(&panel, &user, &**resource, &filter, &request).await
+}
+
+async fn options<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    filter: &str,
+    request: &Request,
+) -> laravel::Result<Json<Vec<SelectOption>>> {
+    if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    let table = table_schema(&**resource, Some(&user)).await?;
+    let table = table_schema(resource, Some(user)).await?;
     let Some(shown) = table.filters.iter().find(|candidate| candidate.name == filter) else {
         return Err(laravel::abort(404));
     };
-    let (search, values) = asked_options(&request);
+    let (search, values) = asked_options(request);
     if shown.props.get("searchResults") == Some(&Value::Bool(true)) {
         let found = resource
             .reads()
-            .filter_search_results(&filter, search.as_deref().unwrap_or_default(), values)
+            .filter_search_results(filter, search.as_deref().unwrap_or_default(), values)
             .await?;
         return found.map(Json).ok_or_else(|| laravel::abort(404));
     }
@@ -46,10 +57,10 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     ) else {
         return Err(laravel::abort(404));
     };
-    let Some(related) = panel.related(Some(&user), &**resource, key).await? else {
+    let Some(related) = panel.related(Some(user), resource, key).await? else {
         return Err(laravel::abort(403));
     };
-    panel.authorize_offered(&user, related).await?;
+    panel.authorize_offered(user, related).await?;
     let title = interned(title);
     let mut options = resource
         .reads()
@@ -57,12 +68,10 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .unwrap_or_else(|| RecordOptions::new(title, OPTIONS_LIMIT));
     if values.is_empty() {
         options.set_search(search.as_deref());
-        return Ok(Json(
-            related.reads().record_options(&user, &options).await?.into_items(),
-        ));
+        return Ok(Json(related.reads().record_options(user, &options).await?.into_items()));
     }
     let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
-    let labels = related.reads().record_options_for(Some(&user), &options, &keys).await?;
+    let labels = related.reads().record_options_for(Some(user), &options, &keys).await?;
     Ok(Json(labels.into_iter().flatten().collect()))
 }
 
@@ -83,18 +92,40 @@ pub(crate) mod fields {
 pub(crate) mod relation_managers {
     use super::*;
 
-    // The View page's table filters too, whether or not the user may edit the owner.
     pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params(Segments((slug, key, relation, filter, field))): Params<Segments<FiveSegments>>,
+        Params(Segments((slug, key, relation, filter))): Params<Segments<(String, String, String, String)>>,
         request: Request,
-    ) -> laravel::Result<Json<FieldOptions>> {
-        let manager = match bind_on(&panel, &user, &slug, &key, &relation, Operation::View).await {
-            Ok(manager) => manager,
-            Err(_) => bind_on(&panel, &user, &slug, &key, &relation, Operation::Edit).await?,
-        };
-        field_options(&panel, &user, &*manager, (&filter, &field), &request).await
+    ) -> laravel::Result<Json<Vec<SelectOption>>> {
+        let manager = filtered(&panel, &user, (&slug, &key, &relation)).await?;
+        options(&panel, &user, &*manager, &filter, &request).await
+    }
+
+    pub(crate) mod fields {
+        use super::*;
+
+        pub(crate) async fn index<U: PanelUser, I: PanelId>(
+            panel: Inject<Panel<U, I>>,
+            Authenticated(user): Authenticated<U>,
+            Params(Segments((slug, key, relation, filter, field))): Params<Segments<FiveSegments>>,
+            request: Request,
+        ) -> laravel::Result<Json<FieldOptions>> {
+            let manager = filtered(&panel, &user, (&slug, &key, &relation)).await?;
+            field_options(&panel, &user, &*manager, (&filter, &field), &request).await
+        }
+    }
+
+    // The View page's table filters too, whether or not the user may edit the owner.
+    async fn filtered<'a, U: PanelUser>(
+        panel: &'a AnyPanel<U>,
+        user: &U,
+        (slug, key, relation): (&str, &str, &str),
+    ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+        match bind_on(panel, user, slug, key, relation, Operation::View).await {
+            Ok(manager) => Ok(manager),
+            Err(_) => bind_on(panel, user, slug, key, relation, Operation::Edit).await,
+        }
     }
 }
 

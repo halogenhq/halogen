@@ -285,6 +285,10 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	indicators := listing.FilterIndicators
+	if len(indicators) == 0 {
+		indicators = nil
+	}
 	labels := schema.OptionLabels{}
 	if !readOnly {
 		if labels, err = resource.defaultLabels(r, nil); err != nil {
@@ -292,14 +296,15 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		}
 	}
 	table := schema.RelationManagerTable{
-		Resource:      declared,
-		OptionLabels:  labels,
-		Records:       listing.Records,
-		FilterForms:   listing.FilterForms,
-		Can:           schema.RecordAbilities{},
-		RecordActions: schema.RecordActionStates{},
-		BulkActions:   schema.BulkActionNames{},
-		Query:         query,
+		Resource:         declared,
+		OptionLabels:     labels,
+		Records:          listing.Records,
+		FilterForms:      listing.FilterForms,
+		FilterIndicators: indicators,
+		Can:              schema.RecordAbilities{},
+		RecordActions:    schema.RecordActionStates{},
+		BulkActions:      schema.BulkActionNames{},
+		Query:            query,
 	}
 	if summarizes(declared.Table) {
 		all, err := resource.allSummaries(r, query)
@@ -926,11 +931,25 @@ func invalidRecord(ctx context.Context) error {
 }
 
 // The manager's table shows its filters on whichever page shows it.
-func (pg *resourcePages) relationFilterFieldOptions(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordView)
-	if err != nil {
-		mp, err = pg.bindManager(r, recordEdit)
+func (pg *resourcePages) filteredManager(r *web.Request) (*managed, error) {
+	if mp, err := pg.bindManager(r, recordView); err == nil {
+		return mp, nil
 	}
+
+	return pg.bindManager(r, recordEdit)
+}
+
+func (pg *resourcePages) relationFilterOptions(r *web.Request) *web.Response {
+	mp, err := pg.filteredManager(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return mp.filterOptions(r)
+}
+
+func (pg *resourcePages) relationFilterFieldOptions(r *web.Request) *web.Response {
+	mp, err := pg.filteredManager(r)
 	if err != nil {
 		return web.Fail(err)
 	}

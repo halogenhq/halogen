@@ -8,8 +8,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 |---|---|
 | The options route takes the first of two fields that sit on one column | A form with one `Select` for the create page and another for the edit page on the same column: a search in the second offers the options of the first. The request needs to name its operation, which changes the contract and the three renderers |
 | Rust and Go refuse `soft_deletes` on a nested resource | A host whose child model has a trash. PHP allows it |
-| In Rust and Go, a relation manager has no options route for a filter on a relationship | An `OrdersRelationManager` with a `SelectFilter` that searches the customers. PHP offers them, and Rust and Go only answer for the fields of a filter's form |
-| A filter with a form shows its label alone above a relation manager's table | The same table with a price filter: its chip says "Price" where the list says "From $50". No language sends `filterIndicators` there, which the contract's `RelationManagerTable` lacks |
 
 ## Features
 

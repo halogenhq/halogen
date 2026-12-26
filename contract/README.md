@@ -183,7 +183,9 @@ The `query` prop keeps the text of the address. `filterForms` holds the decoded 
 - It is absent for a table without such a filter, and `{}` when none is set.
 - It has no entry for a value that the filter refuses.
 
-A select in the form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`, where `{list}` is a resource's list, a lens or a relation manager. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
+A select filter finds its options at `GET {list}/filters/{filter}/options`, where `{list}` is a resource's list, a lens or a relation manager. A relation manager answers whoever may filter its table, on the owner's View page or its Edit page.
+
+A select in a filter's form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
 
 ## Carry a list to its records
 

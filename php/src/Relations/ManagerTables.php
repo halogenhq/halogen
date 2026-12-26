@@ -104,6 +104,7 @@ final readonly class ManagerTables
             $this->actions->ofRows($resource), $this->actions->ofToolbar($resource), namespace: $resource->registered->name);
         $icons = $list->iconNodes();
         $versions = $list->versions();
+        $indicators = $list->filterIndicators();
 
         return [
             'resource' => $this->schema->of($resource, $this->actionSchema->form($resource, $fields, null), $table, $this->choices->grant()),
@@ -112,6 +113,7 @@ final readonly class ManagerTables
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
             ...(($forms = $list->filterForms()) === null ? [] : ['filterForms' => $forms]),
+            ...($indicators === null || $indicators->entries === [] ? [] : ['filterIndicators' => $indicators]),
             'query' => $list->query(),
             'can' => $list->can(),
             'recordActions' => $list->actions(),

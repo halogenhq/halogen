@@ -167,7 +167,7 @@ A field of a form may need the server while the user types. These paths start wi
 
 ### Related records
 
-A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, imports and exports work as they do above.
+A table of related records lives under `{key}/relations/{relation}`. `POST` creates a related record there. `GET {related}` reads one for its modal, and `PATCH {related}` saves it. Actions, bulk actions, fields, filters, imports and exports work as they do above.
 
 ### Discussions and shared editing
 
