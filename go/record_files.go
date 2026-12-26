@@ -117,7 +117,7 @@ func (f *recordFiles) deleteAfterCommit(ctx context.Context, deleted RecordDelet
 			return err
 		}
 
-		return dispatchWrite(ctx, FilesNotDeleted{Panel: deleted.Panel, Resource: deleted.Resource, Key: deleted.Key, Actor: deleted.Actor, Changes: changes})
+		return dispatchWrite(ctx, FilesNotDeleted{Panel: deleted.Panel, Resource: deleted.Resource, Key: deleted.Key, Title: deleted.Title, Actor: deleted.Actor, Changes: changes})
 	})
 }
 

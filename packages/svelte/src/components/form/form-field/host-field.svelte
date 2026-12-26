@@ -29,19 +29,25 @@
             track: context.store.trackUpload,
         }),
     );
-    const control = $derived<CustomFieldProps>({
-        component,
-        ...controlProps(component, field, context, true),
-        options,
-        upload,
+    const control = $derived.by((): CustomFieldProps => {
+        const { id, ariaDescribedBy, ...props } = controlProps(component, field, context, true);
+        return {
+            component,
+            props: component.props,
+            ...props,
+            controlId: id,
+            describedBy: ariaDescribedBy,
+            options,
+            upload,
+        };
     });
 </script>
 
 <Field data-invalid={!!control.error}>
-    <FieldHeading id={control.id} {component} />
+    <FieldHeading id={control.controlId} {component} />
     <HostComponent name={component.component} props={control}>
         {#snippet fallback()}<ControlPlaceholder />{/snippet}
     </HostComponent>
-    <FieldHelperText id={control.id} {component} value={control.value} />
-    {#if control.error}<FieldError id={errorId(control.id)}>{control.error}</FieldError>{/if}
+    <FieldHelperText id={control.controlId} {component} value={control.value} />
+    {#if control.error}<FieldError id={errorId(control.controlId)}>{control.error}</FieldError>{/if}
 </Field>

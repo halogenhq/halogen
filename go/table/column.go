@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
@@ -27,6 +28,7 @@ type column[Self any] struct {
 	kind columnKind
 	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
+	relatedBy     bind.RelatedColumns
 	// A computed column's name, the model whose records state receives, the type that it computes, and the function
 	// that computes it, or the one that loads a page's values at once.
 	name     string
@@ -195,8 +197,12 @@ type cells struct {
 	color       func(record any) schema.Color
 	icon        func(record any) schema.Icon
 	description func(ctx context.Context, record any) string
-	url         func(record any) string
+	url         func(ctx context.Context, record any) (string, error)
 	problems    []error
+}
+
+func urlOver[M any](url func(ctx context.Context, record *M) (string, error)) func(ctx context.Context, record any) (string, error) {
+	return func(ctx context.Context, record any) (string, error) { return url(ctx, rows.As[M](record)) }
 }
 
 func (c *cells) over(m reflect.Type, setter string) {
@@ -206,7 +212,7 @@ func (c *cells) over(m reflect.Type, setter string) {
 	c.model = m
 }
 
-func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Context, record any) *schema.CellState, error) {
+func (c *cells) state(probe *bind.Probe, column string) (cellState, error) {
 	if c.model == nil {
 		return nil, nil
 	}
@@ -217,7 +223,7 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 		return nil, fmt.Errorf("the %s column: %w", column, err)
 	}
 
-	return func(ctx context.Context, record any) *schema.CellState {
+	return func(ctx context.Context, record any) (*schema.CellState, error) {
 		state := schema.CellState{}
 		if c.tooltip != nil {
 			if tooltip := c.tooltip(ctx, record); tooltip != "" {
@@ -236,15 +242,19 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 			}
 		}
 		if c.url != nil {
-			if url := c.url(record); url != "" && safeurl.IsSafe(url) {
+			url, err := c.url(ctx, record)
+			if err != nil {
+				return nil, fmt.Errorf("the %s column's URL: %w", column, err)
+			}
+			if url != "" && safeurl.IsSafe(url) {
 				state.URL = &url
 			}
 		}
 		if state == (schema.CellState{}) {
-			return nil
+			return nil, nil
 		}
 
-		return &state
+		return &state, nil
 	}, nil
 }
 
@@ -412,6 +422,24 @@ type source struct {
 	searchBy  []string
 }
 
+// The related model's column that the constructor's function names.
+func (c *column[Self]) relates(column bind.RelatedColumns) {
+	c.relatedColumn, c.relatedBy = column.Name(), column
+}
+
+// A pointer into a related record, such as &p.Author.Name, shows the relationship's column.
+func (c *column[Self]) relate(probe *bind.Probe) error {
+	if c.kind != kindField {
+		return nil
+	}
+	relation, column, err := probe.Related(c.ptr)
+	if relation != nil {
+		c.kind, c.ptr, c.relatedColumn = kindRelated, relation, column
+	}
+
+	return err
+}
+
 func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 	switch c.kind {
 	case kindField:
@@ -430,6 +458,9 @@ func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 	}
 	if relation.Kind == "morph_to" {
 		return source{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: show a relationship to one", relation.Name)
+	}
+	if err := c.relatedBy.Check(relation.Related); err != nil {
+		return source{}, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 	}
 	switch c.kind {
 	case kindCount:
@@ -495,7 +526,7 @@ func (c *column[Self]) relatedSource(probe *bind.Probe, relation bind.Relation) 
 
 func (c *column[Self]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc", name)
+		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: name its column, as in NewTextColumn(&p.Author.Name), or link with URLFunc", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -510,7 +541,7 @@ func (c *column[Self]) relatedLink(probe *bind.Probe, name string) (*bind.Relate
 
 func (c *column[Self]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: show one with NewRelationshipTextColumn, or drop Peek", name)
+		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: name its column, as in NewTextColumn(&p.Author.Name), or drop Peek", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -607,7 +638,7 @@ type bound struct {
 	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
 	// Gives each record's cell its state.
-	cell func(ctx context.Context, record any) *schema.CellState
+	cell func(ctx context.Context, record any) (*schema.CellState, error)
 	// Whether a function gives the cells an icon.
 	cellIcon bool
 	// What fills a progress column's bar, when it is the record's own.

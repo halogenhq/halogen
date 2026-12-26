@@ -70,7 +70,7 @@ func TestAModeratorPicksACommentsPostFromThePostsOwnTable(t *testing.T) {
 func TestASelectsTableLeavesOutTheRecordBeingEdited(t *testing.T) {
 	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
 		Form(func(c *models.Category) *form.Form {
-			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, "name").IgnoreRecord().TableSelect())
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, &c.Parent.Name).IgnoreRecord().TableSelect())
 		}).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 	editor := tests.As(t, client, models.RoleEditor)
@@ -112,9 +112,9 @@ func cellsOf(t *testing.T, records any) []map[string]any {
 func TestARecordsCellsReadTheSameWhereverItsTableShows(t *testing.T) {
 	posts := panels.NewResource[models.Post]().Policy(open[models.Post]()).WithoutCreatePage().
 		Form(func(p *models.Post) *form.Form {
-			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {
@@ -126,15 +126,15 @@ func TestARecordsCellsReadTheSameWhereverItsTableShows(t *testing.T) {
 					}
 					return ""
 				}),
-				table.NewRelationshipTextColumn(&p.User, "name").URLToRelated(),
-				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name"),
+				table.NewTextColumn(&p.User.Name).URLToRelated(),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name),
 				table.NewCountTextColumn(&p.Comments),
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local"),
 			).DefaultSort(&p.ID, table.SortDirectionAsc)
 		})
 	comments := panels.NewResource[models.Comment]().Policy(open[models.Comment]()).
 		Form(func(c *models.Comment) *form.Form {
-			return form.New(form.NewSelect(&c.PostID).Relationship(&c.Post, "title").TableSelect().Required())
+			return form.New(form.NewSelect(&c.PostID).Relationship(&c.Post, &c.Post.Title).TableSelect().Required())
 		}).
 		Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.Body)) })
 	staff := panels.NewResource[models.User]().Policy(open[models.User]()).

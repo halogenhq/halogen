@@ -10,7 +10,7 @@
     },
     "require": {
         "php": "^8.4",
-        "halogen/halogen": "^0.7",
+        "halogen/halogen": "^0.8",
         "spatie/laravel-medialibrary": "^11.25"
     },
     "autoload": {

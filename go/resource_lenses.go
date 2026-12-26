@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -53,7 +52,7 @@ type lens struct {
 	labelKey *i18n.Label
 	icon     schema.Icon
 	table    func(probe *bind.Probe, title string) (bind.Table, error)
-	query    func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed bind.Narrowed
 }
 
 // NewLens returns the lens at {resource}/lenses/{name} of a resource of the
@@ -89,12 +88,26 @@ func (l *Lens[M, U]) Table[T TableSchema](build func(p *M) T) *Lens[M, U] {
 	return l
 }
 
-// QueryFunc keeps the records that narrow keeps of those that the panel's
-// user reaches through the resource. Everything that the list reads starts
-// from it: its rows, tabs, summaries, selections and exports. Give the order
-// to the table's DefaultSort or DefaultSortBy.
-func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Lens[M, U] {
-	l.engine.query = bind.NarrowedFor(narrow)
+// Scope keeps the lens to the records that scope keeps of those that the
+// panel's user reaches through the resource:
+//
+//	panels.NewLens[models.Product]("low-stock").Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
+//		return query.WhereLt("stock", 10)
+//	})
+//
+// Everything that the list reads starts from them: its rows, tabs,
+// summaries, selections and exports. Give the order to the table's
+// DefaultSort or DefaultSortBy.
+func (l *Lens[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *Lens[M, U] {
+	l.engine.narrowed.Scope = bind.ScopeOf(scope)
+
+	return l
+}
+
+// QueryFunc narrows the lens as Scope does, for the request on ctx and its
+// user. With both, the lens keeps the records that both keep.
+func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Lens[M, U] {
+	l.engine.narrowed.Query = bind.QueryOf(narrow)
 
 	return l
 }

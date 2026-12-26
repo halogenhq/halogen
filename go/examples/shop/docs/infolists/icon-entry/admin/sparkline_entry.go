@@ -1,6 +1,10 @@
 package admin
 
 import (
+	"time"
+
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 
@@ -11,7 +15,7 @@ import (
 func OrdersPerDayInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/sparkline-entry/days
-		entries.NewSparklineEntry(&c.Orders, "placed_at").
+		entries.NewSparklineEntry(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 			Label("Orders in the last 30 days"),
 		//#endregion infolists/sparkline-entry/days
 	)
@@ -21,8 +25,8 @@ func OrdersPerDayInfolist(c *models.Customer) *entries.Infolist {
 func SpentPerMonthInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/sparkline-entry/sum
-		entries.NewSparklineEntry(&c.Orders, "placed_at").
-			Sum("total").
+		entries.NewSparklineEntry(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
+			Sum(func(o *models.Order) *numeric.Decimal { return &o.Total }).
 			Per(schema.IntervalMonth).
 			Last(12).
 			Label("Spent per month"),
@@ -34,7 +38,7 @@ func SpentPerMonthInfolist(c *models.Customer) *entries.Infolist {
 func GreenOrdersInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/sparkline-entry/color
-		entries.NewSparklineEntry(&c.Orders, "placed_at").
+		entries.NewSparklineEntry(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 			Per(schema.IntervalMonth).
 			Last(12).
 			Color(schema.ColorSuccess).

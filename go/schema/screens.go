@@ -87,18 +87,20 @@ type ScreenTable struct {
 	Group *string `json:"group,omitzero"`
 	// Heading is the heading over it.
 	Heading *string `json:"heading,omitzero"`
+	// Lens is one of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+	Lens *string `json:"lens,omitzero"`
 	// Parent is the key of the parent's record, for a nested resource.
 	Parent *RecordKey `json:"parent,omitzero"`
 	// PerPage is how many records a page has.
 	PerPage *int `json:"per_page,omitzero"`
-	// Read is one of the list's tabs or lenses, by name.
-	Read *string `json:"read,omitzero"`
 	// Resource is the resource's slug.
 	Resource string `json:"resource"`
 	// Search is words that each record matches.
 	Search *string `json:"search,omitzero"`
 	// Sort is columns apart by commas, each after a `-` for a descending order.
 	Sort *string `json:"sort,omitzero"`
+	// Tab is one of the list's tabs, by name. Never with `lens`.
+	Tab *string `json:"tab,omitzero"`
 	// Width is how much of the screen's width it takes, all of it unless set.
 	Width ScreenPartWidth `json:"width,omitzero"`
 }
@@ -140,14 +142,16 @@ type ScreenStat struct {
 	Filters map[string]jsontext.Value `json:"filters,omitzero"`
 	// Label is what it counts.
 	Label string `json:"label"`
+	// Lens is one of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+	Lens *string `json:"lens,omitzero"`
 	// Parent is the key of the parent's record, for a nested resource.
 	Parent *RecordKey `json:"parent,omitzero"`
-	// Read is one of the list's tabs or lenses, by name.
-	Read *string `json:"read,omitzero"`
 	// Resource is the resource's slug.
 	Resource string `json:"resource"`
 	// Search is words that each record matches.
 	Search *string `json:"search,omitzero"`
+	// Tab is one of the list's tabs, by name. Never with `lens`.
+	Tab *string `json:"tab,omitzero"`
 }
 
 // ScreenAggregate is what a figure computes over the records that its query matches.
@@ -187,14 +191,16 @@ type ScreenChart struct {
 	Interval ScreenInterval `json:"interval,omitzero"`
 	// Last is how many buckets it covers, up to today's.
 	Last *int `json:"last,omitzero"`
+	// Lens is one of the resource's lenses, by name, whose list takes the place of the resource's. Never with `tab`.
+	Lens *string `json:"lens,omitzero"`
 	// Parent is the key of the parent's record, for a nested resource.
 	Parent *RecordKey `json:"parent,omitzero"`
-	// Read is one of the list's tabs or lenses, by name.
-	Read *string `json:"read,omitzero"`
 	// Resource is the resource's slug.
 	Resource string `json:"resource"`
 	// Search is words that each record matches.
 	Search *string `json:"search,omitzero"`
+	// Tab is one of the list's tabs, by name. Never with `lens`.
+	Tab *string `json:"tab,omitzero"`
 	// Width is how much of the screen's width it takes, all of it unless set.
 	Width ScreenPartWidth `json:"width,omitzero"`
 }

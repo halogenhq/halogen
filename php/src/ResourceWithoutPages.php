@@ -102,7 +102,7 @@ abstract class ResourceWithoutPages extends Resource
         $numbers = array_filter(array_map(fn (?string $type): ?string => ['int' => 'integer', 'float' => 'numeric'][$type ?? ''] ?? null, InputClass::types($this->input)));
 
         return Form::make(array_map(function (string $name) use ($rules, $optional, $numbers): Field {
-            $field = Hidden::make(new Column($this->model(), $name))->rule(...isset($numbers[$name]) ? [$numbers[$name]] : [], ...$rules[$name] ?? []);
+            $field = Hidden::make(new Column($this->model(), $name))->rules([...isset($numbers[$name]) ? [$numbers[$name]] : [], ...$rules[$name] ?? []]);
 
             return $optional[$name] ? $field : $field->required();
         }, array_keys($optional)));

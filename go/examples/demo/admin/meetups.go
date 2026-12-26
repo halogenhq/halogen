@@ -97,7 +97,7 @@ func Meetups() *Resource[models.Meetup] {
 								HelperText("No later than the start"),
 							form.NewToggle(&m.Online).Default(false).ColumnSpanFull(),
 							form.NewSelect(&m.VenueID).
-								Relationship(&m.Venue, "name").
+								Relationship(&m.Venue, &m.Venue.Name).
 								Label("Venue").
 								Preload().
 								OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
@@ -190,7 +190,7 @@ func Meetups() *Resource[models.Meetup] {
 									form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate),
 									form.NewOptionGroup("Deep dives").EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
 								).
-								DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }).
+								DisabledOptionsFunc(func(_ context.Context, level string) bool { return level == string(models.LevelMasterclass) }).
 								Default(models.LevelOpen),
 							form.NewSelect(&m.Languages).
 								Options(meetupLanguages...).
@@ -279,7 +279,7 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Level).EnumLabels(models.Levels...),
 		entries.NewTextEntry(&m.StartsAt).Label("Starts").DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
 		entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Timezone(meetupZone).Placeholder("Open end"),
-		entries.NewRelationshipTextEntry(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only").
+		entries.NewTextEntry(&m.Venue.Name).Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only").
 			PeekFunc(func(v *models.Venue) *entries.Peek {
 				return entries.NewPeek(&v.Address, &v.City, &v.Capacity, &v.Phone)
 			}),
@@ -336,7 +336,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Colors(table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning), table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess)).
 			Color(schema.ColorInfo).
 			CardBadge(),
-		table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Sortable().Searchable().CardMeta(),
+		table.NewTextColumn(&m.Venue.Name).Label("Venue").Icon(schema.IconMapPin).Sortable().Searchable().CardMeta(),
 		// An organiser checks a streamed meetup's stream from the list,
 		// beside the open page, and sees how many of the meetups they plan
 		// stream and how many fill a room alone.
@@ -348,11 +348,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 			FalseColor(schema.ColorGray).
 			Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")).
 			IconOnly().
-			URLFunc(func(m *models.Meetup) string {
+			URLFunc(func(_ context.Context, m *models.Meetup) (string, error) {
 				if !m.Online || m.StreamURL == nil {
-					return ""
+					return "", nil
 				}
-				return *m.StreamURL
+				return *m.StreamURL, nil
 			}).
 			OpenURLInNewTab().
 			Summarize(table.NewCount().Icons()).
@@ -412,7 +412,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Label("Upcoming").
 			Toggle().
 			Default().
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+			Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 				return query.WhereGe("starts_at", time.Now())
 			}),
 		// Two nights in one city share its readers, so an organizer looks
@@ -428,11 +428,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 	).
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.
-		Searchable(table.NewRelatedSearch(&m.Venue, "city"), table.NewRelatedSearch(&m.AgendaItems, "title")).
+		Searchable(&m.Venue.City, table.NewRelatedSearch(&m.AgendaItems, func(a *models.AgendaItem) *string { return &a.Title })).
 		// Organisers spread the nights over the month, and drag one to the
 		// day that the venue has free.
 		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
-		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
+		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).OrderFunc(nextOccurrence))
 }
 
 // The sponsors' share of a meetup's seats: half of them, or all.
@@ -480,7 +480,7 @@ func nearForm(n *Near) *form.Form {
 
 // The meetups whose venue is in the square that reaches n.Km to each side of
 // the place.
-func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User, n *Near) *model.Builder[models.Meetup] {
+func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User, n *Near) (*model.Builder[models.Meetup], error) {
 	// A degree of latitude is 111.32 km, and one of longitude narrows toward
 	// the poles.
 	north := float64(n.Km) / 111.32
@@ -492,7 +492,7 @@ func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User
 			WhereLe("location->lat", n.Place.Lat+north).
 			WhereGe("location->lng", n.Place.Lng-east).
 			WhereLe("location->lng", n.Place.Lng+east)
-	})
+	}), nil
 }
 
 // Guest speakers have no account. The organisers drag them into the order they take the stage.

@@ -1,6 +1,7 @@
 package form
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -396,14 +397,24 @@ func (e *RichEditor) Extension(extension richcontent.Extension) *RichEditor {
 }
 
 // Mentions lets the user mention a record of R by typing @, from the first
-// 50 records of R's resource in the panel whose title column, which labels
-// each, or one of searchable, holds what the user types. The content stores
-// a mention as the record's key and its label at the time:
+// 50 records of R's resource in the panel whose column that title returns,
+// which labels each, holds what the user types, or one of those that
+// searchable returns instead when it isn't nil. The content stores a mention
+// as the record's key and its label at the time:
 //
-//	form.NewRichEditor(&p.Content).Mentions[models.User]("name", "name", "email")
-func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEditor {
-	records, err := bind.NewRecords(bind.Choices{Model: rows.ModelOf[R](), Title: title, Search: searchable})
-	if err != nil {
+//	form.NewRichEditor(&p.Content).Mentions(
+//		func(u *models.User) *string { return &u.Name },
+//		func(u *models.User) []any { return []any{&u.Name, &u.Email} },
+//	)
+func (e *RichEditor) Mentions[R, V any](title func(record *R) *V, searchable func(record *R) []any) *RichEditor {
+	column, titleErr := bind.ColumnBy(title)
+	var searched []string
+	var searchErr error
+	if searchable != nil {
+		searched, searchErr = bind.ColumnsBy(searchable)
+	}
+	records, err := bind.NewRecords(bind.Choices{Model: rows.ModelOf[R](), Title: column, Search: searched})
+	if err := cmp.Or(titleErr, searchErr, err); err != nil {
 		e.problems = append(e.problems, fmt.Errorf("its mentions: %w", err))
 	}
 	e.mentions = &bind.Mentions{Model: reflect.TypeFor[R](), Records: records}

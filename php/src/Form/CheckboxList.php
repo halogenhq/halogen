@@ -24,7 +24,7 @@ use Illuminate\Support\Collection;
 final class CheckboxList extends Field implements ChoosesRecords
 {
     use TakesColumns, TakesOptionGroups, TakesOptions, TakesSeveral {
-        TakesOptions::rules as private optionRules;
+        TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOptions;
     }
 
@@ -130,7 +130,7 @@ final class CheckboxList extends Field implements ChoosesRecords
         return $this->column instanceof RelatedColumn ? new Link($this->column->relation()) : null;
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return $this->offersRecords() ? $this->listRules() : $this->optionRules();
     }

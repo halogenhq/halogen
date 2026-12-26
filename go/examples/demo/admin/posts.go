@@ -68,13 +68,13 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 
 	return posts.
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
 			// The list colors each post's section.
 			query = query.With("category")
 			if user.Role.IsWriter() {
-				return query.Where("user_id", "=", user.ID)
+				return query.Where("user_id", "=", user.ID), nil
 			}
-			return query
+			return query, nil
 		}).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
 		// A writer's edit saves itself once they pause, and an editor's save
@@ -177,25 +177,25 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								VisibleWhen(form.Field(&p.Cover).Filled()),
 						),
 						form.NewSection("Details").Columns(2).Schema(
-							form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
+							form.NewSelect(&p.UserID).Relationship(&p.User, &p.User.Name).Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
 							// An editor tags a post with a topic the magazine
 							// hasn't covered yet without leaving it.
-							form.NewBelongsToManySelect(&p.Tags, "name").Label("Tags").CreateOptionForm(),
+							form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").CreateOptionForm(),
 							// An editor files a contributor's post: they see its
 							// category but list none to choose.
-							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
+							form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 							// Writers see the reviewer an editor chose but can't
 							// change it. Only verified staff review, found by name
 							// or email, and the editor tells them apart by their
 							// portraits.
-							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, &p.Reviewer.Name).
 								Label("Reviewer").
 								EditableFor(policies.AssignReviewer).
-								QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+								Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 									return query.WhereNotNull("email_verified_at")
 								}).
-								SearchableColumns("name", "email").
+								SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} }).
 								OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
 									return reviewer.Name + " (" + reviewer.Email + ")"
 								}).
@@ -284,7 +284,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).Scope(scheduled).BadgeCount(),
 			).EmptyStateAction[SyncPartnerFeed]()
 		}).
 		// An editor publishes a post from its row, features it on the home
@@ -310,7 +310,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		Export(func(p *models.Post) *export.Exporter {
 			return export.New(
 				export.NewColumn(&p.CanonicalURL).Label("Original URL"),
-				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+				export.NewRelationshipColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").Separator("; "),
 			)
 		}).
 		// The partners' syndicated articles, from the spreadsheet their feeds
@@ -324,7 +324,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				imports.NewColumn(&p.Title).RequiredMapping().Example("Async traits land"),
 				imports.NewColumn(&p.CanonicalURL).Label("Original URL").Guess("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
 				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
-				imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Guess("Category").Fallback("News").Example("Rust"),
+				imports.NewColumn(&p.Category.Name).Label("Category").Guess("Category").Fallback("News").Example("Rust"),
 				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").Guess("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
 			).ResolveRecord(&p.CanonicalURL)
 		}).
@@ -366,8 +366,8 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...).
 			Toggleable().CardBadge(),
-		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
-		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().
+		table.NewTextColumn(&p.User.Name).Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
+		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category").Placeholder("Uncategorized").SearchableOptions().
 			ColorFunc(func(post *models.Post) schema.Color { return post.Category.Swatch() }).VisibleFor(policies.ViewAnyCategories).CardMeta(),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
 		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
@@ -391,8 +391,8 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage").Promoted(),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
-		table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
-			QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+		table.NewRelationshipSelectFilter(&p.User, &p.User.Name).Label("Author").
+			Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 				return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 			}).
 			OptionLabelFunc(func(ctx context.Context, writer *models.User) string {
@@ -401,7 +401,7 @@ func postsTable(p *models.Post) *table.Table {
 				}
 				return writer.Name
 			}),
-		table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
+		table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
@@ -423,13 +423,13 @@ func postsTable(p *models.Post) *table.Table {
 		// post's form offers them.
 		table.NewFormQueryFilter("review", func(i *ReviewWait) *form.Form {
 			return form.New(
-				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, "name").Label("Reviewer").
+				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, &i.Reviewer.Name).Label("Reviewer").
 					// Moderators have no staff list to choose from.
 					VisibleFor(policies.ViewAnyStaff).
-					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 						return query.WhereNotNull("email_verified_at")
 					}).
-					SearchableColumns("name", "email").
+					SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} }).
 					ColumnSpan(1),
 				form.NewTextInput(&i.Days).Label("For at least").Integer().MinValue(1).MaxValue(365).Suffix("days").ColumnSpan(1),
 			).ResponsiveColumns(schema.NewResponsive(2))
@@ -442,7 +442,7 @@ func postsTable(p *models.Post) *table.Table {
 		// the website's front pages: it opens the ones it works on.
 		Groups(
 			table.NewGroup(&p.Stage).EnumLabels(workflow...).Collapsible(),
-			table.NewRelationshipGroup(&p.Category, "name").Label("Section").Collapsed(),
+			table.NewGroup(&p.Category.Name).Label("Section").Collapsed(),
 		).
 		// The desk's planning meeting moves the posts from an idea to
 		// ready, and a writer hands their own draft to it.
@@ -459,7 +459,7 @@ func postsTable(p *models.Post) *table.Table {
 		// its URL or its ID, the most relevant first, or by the subject
 		// of a newsletter issue that led with it.
 		SearchPlaceholder("Search text, author, slug or ID").
-		Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
+		Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, func(i *models.Issue) *string { return &i.Subject })).
 		SearchMode(schema.SearchModeFullText).
 		SearchLanguage("english_unaccent").
 		SearchVector().
@@ -517,20 +517,20 @@ func publishNow(data *form.FormData[models.Post]) {
 	}
 }
 
-func mine(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-	return query.WhereEq("user_id", user.ID)
+func mine(_ context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+	return query.WhereEq("user_id", user.ID), nil
 }
 
 // Without the comments in the trash.
-func hasComments(_ context.Context, query *model.Builder[models.Post], _ *models.User, answered bool) *model.Builder[models.Post] {
+func hasComments(_ context.Context, query *model.Builder[models.Post], _ *models.User, answered bool) (*model.Builder[models.Post], error) {
 	kept := func(comments *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 		return comments.WhereNull("deleted_at")
 	}
 	if answered {
-		return query.HasWhere("comments", kept)
+		return query.HasWhere("comments", kept), nil
 	}
 
-	return query.DoesntHaveWhere("comments", kept)
+	return query.DoesntHaveWhere("comments", kept), nil
 }
 
 // ReadingTime is the reading time filter's input: the posts that read in
@@ -540,7 +540,7 @@ type ReadingTime struct {
 	Max *int32 `json:"max"`
 }
 
-func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReadingTime) *model.Builder[models.Post] {
+func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReadingTime) (*model.Builder[models.Post], error) {
 	if input.Min != nil {
 		query = query.WhereGe("reading_time", *input.Min)
 	}
@@ -548,7 +548,7 @@ func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models
 		query = query.WhereLe("reading_time", *input.Max)
 	}
 
-	return query
+	return query, nil
 }
 
 func readingTimeChips(ctx context.Context, input *ReadingTime) []*table.Indicator {
@@ -574,7 +574,7 @@ type ReviewWait struct {
 	Days       *int32       `json:"days"`
 }
 
-func reviewWait(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReviewWait) *model.Builder[models.Post] {
+func reviewWait(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReviewWait) (*model.Builder[models.Post], error) {
 	query = query.WhereEq("stage", models.StageInReview)
 	if input.ReviewerID != nil {
 		query = query.WhereEq("reviewer_id", *input.ReviewerID)
@@ -583,10 +583,10 @@ func reviewWait(_ context.Context, query *model.Builder[models.Post], _ *models.
 		query = query.WhereLe("submitted_at", time.Now().AddDate(0, 0, -int(*input.Days)))
 	}
 
-	return query
+	return query, nil
 }
 
-func scheduled(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+func scheduled(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 	return query.WhereGt("published_at", time.Now())
 }
 
@@ -824,7 +824,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		HeaderActions(
 			action.NewCreateAction().CreateFunc(reuseTag),
 			// Editors know a tag by its handle as often as by its name.
-			action.NewAttachAction().Preload().SearchColumns("handle", "name"),
+			action.NewAttachAction().Preload().SearchColumns(func(t *models.Tag) []any { return []any{&t.Handle, &t.Name} }),
 		).
 		RecordActions(action.NewEditAction(), action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())

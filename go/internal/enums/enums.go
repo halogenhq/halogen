@@ -17,7 +17,11 @@ import (
 // An enum is a definition that is an enum, or a oneOf of constants alone. One that takes a pattern too, as a color
 // does, is open.
 var values = sync.OnceValue(func() map[string][]string {
-	found := map[string][]string{}
+	// What only a builder takes, which the contract doesn't have.
+	found := map[string][]string{
+		"SearchMode": {string(schema.SearchModeContains), string(schema.SearchModeTrigram), string(schema.SearchModeFullText), string(schema.SearchModeEngine)},
+		"ThemeMode":  {string(schema.ThemeModeLight), string(schema.ThemeModeDark), string(schema.ThemeModeSystem)},
+	}
 	names, err := fs.Glob(schema.Contract(), "*.schema.json")
 	if err != nil {
 		panic(err)
@@ -67,8 +71,7 @@ func (d definition) constants() []string {
 	return texts
 }
 
-// Of returns the values that the contract lists for a type of package
-// schema, nil for any other type.
+// Of returns the values that an enum of package schema lists, nil for any other type.
 func Of(t reflect.Type) []string {
 	if t.Kind() != reflect.String || t.PkgPath() != reflect.TypeFor[schema.Component]().PkgPath() {
 		return nil

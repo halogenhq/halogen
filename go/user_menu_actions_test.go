@@ -96,7 +96,7 @@ type pickedAuthor struct {
 
 func (pickAuthor) Definition(d *action.Definition[struct{}, pickedAuthor]) *action.Definition[struct{}, pickedAuthor] {
 	return d.Schema(func(in *pickedAuthor) []form.Component {
-		return []form.Component{form.NewSelect(&in.AuthorID).Relationship(&in.Author, "email")}
+		return []form.Component{form.NewSelect(&in.AuthorID).Relationship(&in.Author, &in.Author.Email)}
 	})
 }
 

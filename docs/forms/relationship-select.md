@@ -53,7 +53,7 @@ If the default depends on who is creating the record, pass a function that retur
 
 ## Many-to-many relationships
 
-To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect`]:php[`Select::belongsToMany`]. In this example, a product has many tags:
+To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect` with a function that returns the field to show]:php[`Select::belongsToMany`]. In this example, a product has many tags:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A Tags select holding Wireless, Noise cancelling, Bestseller and Travel, open on the list of six tags."'}
 
@@ -93,7 +93,7 @@ Halogen writes these values to the rows it adds and to the rows it keeps.
 
 ## Limiting the records [#limit-the-choices]
 
-You may offer only some of the records using the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method. :rust[Your function receives the query and the user.]:go[Your function receives the query and the user.]:php[Your function receives the query.] In this example, staff who take phone orders can only choose customers in Canada:
+You may offer only some of the records using the :rust[`scope`]:go[`Scope`]:php[`queryUsing`] method. Your function receives the query.:rust[ If the choice depends on the user, use `query_with`, whose function also receives the user. If you use both, both apply.]:go[ If the choice depends on the user, use `QueryFunc`, whose function receives the context, the query and the user. If you use both, both apply.] In this example, staff who take phone orders can only choose customers in Canada:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -251,7 +251,7 @@ Your team may still search in the select itself. Unlike the two forms above, the
 
 ## Tree selects [#tree-selects]
 
-If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the label's column and the column that holds the parent's key to `form.NewTreeSelect`:]:php[Pass the label's column and the column that holds the parent's key to `TreeSelect::relationship`:]
+If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the related record's label and the key of its parent to `form.NewTreeSelect`:]:php[Pass the label's column and the column that holds the parent's key to `TreeSelect::relationship`:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/5]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with Headphones chosen under Audio, and Kitchen closed."'}
 
@@ -269,7 +269,7 @@ By default, the tree opens the branches that lead to the chosen record. You may 
 
 A tree loads its records at once, up to 1,000 of them, and it has no search. If you have more, use a relationship select.
 
-You may limit the records of a tree using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
+You may limit the records of a tree using :rust[`scope`]:go[`Scope`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
 
 ## Choosing between several models [#morph-to-select]
 
@@ -297,7 +297,7 @@ You may edit both columns of the relationship with one field. Your team chooses 
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/morph-to-select-banner-form]{meta='title="app/Admin/BannerResource.php"'}
 
-Each type takes the column to show as the label of its records. When someone changes the type, the chosen record is cleared.
+Each type takes :rust[the column]:go[a function that returns the field]:php[the column] to show as the label of its records. When someone changes the type, the chosen record is cleared.
 
 Each model needs a resource in the panel, and the field follows the [same rules](#which-records-appear) as any relationship select. You may add each model once.:rust[ A field takes up to 32 types.]
 
@@ -374,7 +374,7 @@ A relationship select also has the [methods that all fields share](fields.md).
 | Starting record | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose a record in advance on the create page. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Bound the number of selected records. |
 | Join values | `pivot_data` | `PivotData` | `pivotData` | Write fixed values to the join rows. |
-| Records | `query_with` | `QueryFunc` | `queryUsing` | Limit the records that can be found and saved. |
+| Records | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Limit the records that can be found and saved. |
 | Own record | `ignore_record` | `IgnoreRecord` | `ignoreRecord` | Leave out the record being edited. |
 | Search | `searchable_columns` | `SearchableColumns` | `searchableColumns` | Search other columns than the label's. |
 | Details | `option_label_with`, `option_description_with`, `option_image_with` | `OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `optionLabelUsing`, `optionDescriptionUsing`, `optionImageUsing` | Build a label, a description or an image from each record. |

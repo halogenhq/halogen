@@ -125,6 +125,6 @@ final readonly class DevelopedPanels
         // Each call reads what the application holds then, as each request does.
         $this->app->forgetScopedInstances();
 
-        return $this->app->make(PanelSession::class)->within($panel, $panel->locale ?? config()->string('app.locale'), fn (): mixed => Field::withholdingDefaults($run));
+        return $this->app->make(PanelSession::class)->within($panel, $panel->languages->locale ?? config()->string('app.locale'), fn (): mixed => Field::withholdingDefaults($run));
     }
 }

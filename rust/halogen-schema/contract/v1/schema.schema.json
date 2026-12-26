@@ -122,10 +122,6 @@
                     "description": "Whether the action asks the user to confirm before it runs.",
                     "type": "boolean"
                 },
-                "requiresPasswordConfirmation": {
-                    "description": "Whether a run needs the user's password, or their second factor, confirmed within the panel's\ntimeout: a run without it leads to the confirm page first.",
-                    "type": "boolean"
-                },
                 "requiresVersion": {
                     "description": "Whether a run carries the version of the record as the page or the row showed it, which the\nserver compares with the record's current one before the action runs: a record action's in\nits state's `version`, a bulk action's per selected row in the list's `recordVersions`.",
                     "type": "boolean"
@@ -8919,27 +8915,6 @@
             ],
             "description": "A button of the toolbar, or a dropdown of buttons."
         },
-        "SearchMode": {
-            "description": "How a table's search matches the searchable columns (D41).",
-            "oneOf": [
-                {
-                    "const": "contains",
-                    "description": "Each word of the search is contained in one of the columns, as a `like` that no index can\nhelp finds it."
-                },
-                {
-                    "const": "trigram",
-                    "description": "As `Contains`, through the trigram indexes of PostgreSQL's `pg_trgm` on the text columns."
-                },
-                {
-                    "const": "fullText",
-                    "description": "The search's words in the full-text index of the text columns, the most relevant records\nfirst."
-                },
-                {
-                    "const": "engine",
-                    "description": "The keys that the model's search engine finds, of which the list shows those that it holds,\nup to the engine's limit: the totals are approximate."
-                }
-            ]
-        },
         "Section": {
             "description": "A titled group of components, which the user can collapse when it is `collapsible`. Its\ncomponents are laid out in its own `columns`, or else like the form's.",
             "type": "object",
@@ -10140,10 +10115,6 @@
                     },
                     "type": "array"
                 },
-                "searchMode": {
-                    "$ref": "#/$defs/SearchMode",
-                    "description": "How the search matches the searchable columns, when not by the text that they contain."
-                },
                 "searchOnBlur": {
                     "description": "Whether the search input searches only as it loses the focus or the user presses Enter,\nrather than as the user types.",
                     "type": "boolean"
@@ -10188,10 +10159,6 @@
                 },
                 "withoutQueryPersistence": {
                     "description": "Whether the browser forgets the list's search, filters, sort and page once the user leaves\nit, rather than returning to them.",
-                    "type": "boolean"
-                },
-                "withoutSavedViews": {
-                    "description": "Whether the list offers no Views menu, though the panel keeps saved views.",
                     "type": "boolean"
                 },
                 "withoutStackedOnMobile": {

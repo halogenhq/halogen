@@ -22,18 +22,19 @@ import { loadHostComponent } from '@/lib/registry';
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 type Point = { lat: number; lng: number };
 
-function PointPicker({ component, value, onChange, id }: CustomFieldProps<{ center: [number, number] }>) {
+function PointPicker({ props, value, onChange, controlId }: CustomFieldProps<{ center: [number, number] }>) {
     const point = value as Point | null;
     return h(
         'button',
         {
-            id,
+            id: controlId,
             type: 'button',
-            onClick: () => onChange({ lat: component.props.center[0], lng: component.props.center[1] }),
+            onClick: () => onChange({ lat: props.center[0], lng: props.center[1] }),
         },
         point ? `${point.lat},${point.lng}` : 'Pick',
     );
@@ -53,11 +54,11 @@ const picker = {
 // Each render's `options`.
 const received: FieldOptions[] = [];
 
-function TopicPicker({ id, value, onChange, options }: CustomFieldProps<null, string[]>) {
+function TopicPicker({ controlId, value, onChange, options }: CustomFieldProps<null, string[]>) {
     received.push(options);
     return h(
         'button',
-        { id, type: 'button', onClick: () => onChange([...(value ?? []), '9']) },
+        { id: controlId, type: 'button', onClick: () => onChange([...(value ?? []), '9']) },
         (value ?? []).join(','),
     );
 }
@@ -230,6 +231,7 @@ describe('the host registry', () => {
     });
 
     it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', async () => {
+        vi.stubGlobal('reportError', vi.fn());
         registerHalogenIcon('forge-anvil', [['path', { d: 'M4.5 7.5h15v3h-15z', fill: 'currentColor' }]]);
         const { container } = await render(() => [
             h(Icon, { name: 'custom:forge-anvil', class: 'size-4' }),

@@ -1,4 +1,5 @@
 import {
+    isAboveContent,
     placeOf,
     renderHookClass,
     renderHooksAt,
@@ -8,12 +9,14 @@ import {
 } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import { HostComponent } from '@/components/host-component';
 import { cn } from '@/lib/cn';
 import { usePanel, usePlace } from '@/lib/panel-context';
 
 type Props = { hook: Hook; recordKey?: string };
+
+type HookProps = { pageHookProps?: Record<string, unknown>; renderHookProps?: Record<string, unknown> | null };
 
 // Most places hold nothing, and leave the page unread.
 export function RenderHook(props: Props) {
@@ -21,18 +24,22 @@ export function RenderHook(props: Props) {
     return isPlaced ? <PlacedHook {...props} /> : null;
 }
 
-// A component whose props each visit computes for the user on the page waits for the optional shared prop
-// `renderHookProps`, which the page asks for once the component scrolls into view.
+// The props that each visit computes for the user come with the page above its content, in `pageHookProps`. Any other
+// component's are in the optional `renderHookProps`, which the page asks for once the component scrolls into view.
 function PlacedHook({ hook, recordKey }: Props) {
-    const { renderHookProps } = usePage<{ renderHookProps?: Record<string, unknown> | null }>().props;
+    const { pageHookProps, renderHookProps } = usePage<HookProps>().props;
+    const computed = isAboveContent(hook) ? pageHookProps : renderHookProps;
     const items = useRenderHook(hook).map((item, index) => {
         const key = `${item.component}-${index}`;
-        if (item.propsKey == null)
-            return <HookComponent key={key} name={item.component} props={item.props} recordKey={recordKey} />;
-        const props = renderHookProps?.[item.propsKey];
-        return (
+        const props = item.propsKey == null ? item.props : computed?.[item.propsKey];
+        const component = props !== undefined && (
+            <HookComponent name={item.component} props={props} recordKey={recordKey} />
+        );
+        return item.propsKey == null || isAboveContent(hook) ? (
+            <Fragment key={key}>{component}</Fragment>
+        ) : (
             <WhenVisible key={key} data="renderHookProps" fallback={null}>
-                {props !== undefined && <HookComponent name={item.component} props={props} recordKey={recordKey} />}
+                {component}
             </WhenVisible>
         );
     });
@@ -59,10 +66,6 @@ const HookComponent = memo(function HookComponent({ name, props, recordKey }: Re
 export function useRenderHook(hook: Hook): RenderHookComponent[] {
     const place = usePlace();
     return renderHooksAt(usePanel()?.renderHooks, place).filter((item) => item.hook === hook);
-}
-
-export function needsHeadingProps(item: RenderHookComponent) {
-    return item.propsKey != null && (item.hook === 'pageHeaderHeadingBefore' || item.hook === 'pageHeaderHeadingAfter');
 }
 
 // In any hook of the page.

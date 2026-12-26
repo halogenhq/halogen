@@ -7,16 +7,12 @@ namespace Halogen\Operations;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 /** @extends Action<FailedJob> */
 final class RetryJob extends Action
 {
-    protected string $model = FailedJob::class;
-
     public function __construct(private readonly Retries $retries) {}
 
     public function ability(): string
@@ -32,7 +28,7 @@ final class RetryJob extends Action
             ->modalDescription(__('The job runs again on its own queue, with all its tries.'));
     }
 
-    public function handle(Model $job, Input $input): ActionResult
+    public function handle(FailedJob $job): ActionResult
     {
         try {
             return $this->retries->retry($job->job_id)

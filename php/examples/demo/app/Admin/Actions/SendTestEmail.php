@@ -27,8 +27,6 @@ use Illuminate\Support\Facades\Validator;
  */
 final class SendTestEmail extends FormAction
 {
-    protected string $model = SettingsData::class;
-
     public function definition(Definition $action): Definition
     {
         return $action

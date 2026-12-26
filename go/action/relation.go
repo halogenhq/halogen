@@ -89,28 +89,41 @@ func (p *picker[Self]) PickFromTable() Self {
 	return p.self
 }
 
-// SearchColumns searches the related model's columns as the user types, in
-// place of the manager's record title attribute, such as a tag's handle and
-// name.
-func (p *picker[Self]) SearchColumns(columns ...string) Self {
-	p.picked.SearchColumns = append(p.picked.SearchColumns, columns...)
+// SearchColumns searches the related model's columns that columns returns
+// pointers to as the user types, in place of the manager's record title
+// attribute:
+//
+//	action.NewAttachAction().SearchColumns(func(t *models.Tag) []any { return []any{&t.Handle, &t.Name} })
+func (p *picker[Self]) SearchColumns[R any](columns func(record *R) []any) Self {
+	p.picked.Search = bind.RelatedAllBy(columns)
 
 	return p.self
 }
 
-// QueryFunc narrows the records that the picker offers, and that a run may
-// link, to those of the query that narrow returns from the related
-// resource's scope, for the user, such as the drafts alone:
+// Scope keeps the records that the picker offers, and that a run may link,
+// to those that scope keeps of the related resource's, such as the drafts
+// alone:
 //
-//	action.NewAssociateAction().QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.Where("published", "=", false)
+//	action.NewAssociateAction().Scope(models.Drafts)
+//
+// The manager checks R against its related model when the panel registers.
+func (p *picker[Self]) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) Self {
+	p.picked.Narrowed.Scope = bind.ScopeOf(scope)
+
+	return p.self
+}
+
+// QueryFunc narrows the records as Scope does, for the request on ctx and
+// its user:
+//
+//	action.NewAssociateAction().QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
 //	})
 //
 // The manager checks R against its related model and U against the panel's
 // user when the panel registers.
-func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) Self {
-	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
-	p.picked.Narrow = bind.NarrowedFor(narrow)
+func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) Self {
+	p.picked.Narrowed.Query = bind.QueryOf(narrow)
 
 	return p.self
 }

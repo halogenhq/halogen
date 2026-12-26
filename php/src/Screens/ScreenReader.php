@@ -142,8 +142,7 @@ final readonly class ScreenReader
         }
         $filters = array_map(ListQuery::written(...), $part->map('filters'));
         $opens = array_filter([
-            // A lens is a list of its own, whose name `read` has in place of a tab's.
-            'tab' => $resource->lens() === null ? $part->textOr('read') : null,
+            'tab' => $part->textOr('tab'),
             'search' => $part->textOr('search'),
             'sort' => $part->textOr('sort'),
             'group' => $part->textOr('group'),

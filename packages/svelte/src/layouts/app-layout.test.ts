@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import type { BreadcrumbItem, NavigationGroup, Panel } from '@halogenhq/core';
+import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/svelte';
 import { cleanup, screen, waitFor, within } from '@testing-library/svelte';
 import { checkPattern, setPlatform } from '@ui-sdk/core/testing';
-import type { ComponentProps, Snippet } from 'svelte';
+import type { Component, ComponentProps, Snippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/layouts/app-layout.svelte';
 import AuthLayout from '@/layouts/auth-layout.svelte';
 import { english } from '@/test/catalog';
 import { act, fireEvent, html } from '@/test/events';
+import Note from '@/test/note.svelte';
 import { page } from '@/test/page.svelte';
 import { render } from '@/test/render';
 
@@ -121,17 +123,18 @@ describe('the page heading', () => {
         },
     );
 
-    it('keeps the skip link working while the heading waits for its notice', () => {
+    it('draws with the props that a notice beside it computed, without a request', async () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        renderLayout('/admin/categories/1/edit', {
-            renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'notice', propsKey: 'notice', props: null }],
-        });
-        expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['renderHookProps'] }));
-        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-        fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
-        expect(document.activeElement?.getAttribute('aria-busy')).toBe('true');
-        act(() => (page.props = { ...page.props, renderHookProps: {} } as never));
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+        registerHalogenComponent('Notice', () => Promise.resolve({ default: Note as Component<any> }));
+        renderLayout(
+            '/admin/categories/1/edit',
+            { renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'Notice', propsKey: '0', props: null }] },
+            null,
+            { pageHookProps: { 0: { text: '2 old links' } } },
+        );
+        expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+        expect(await screen.findByText('2 old links')).toBeTruthy();
+        expect(reload).not.toHaveBeenCalled();
     });
 });
 
@@ -387,27 +390,6 @@ describe("the page's name in the top bar", () => {
         expect(action().closest('[data-page-actions-bar]')).toBeTruthy();
         report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
         expect(action().closest('[data-halogen-page-header]')).toBeTruthy();
-    });
-
-    it("leaves the page's actions out of a phone's bar while the heading waits for its notice", () => {
-        vi.spyOn(router, 'reload').mockImplementation(() => {});
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        const notice = {
-            hook: 'pageHeaderHeadingAfter',
-            component: 'notice',
-            propsKey: 'notice',
-            props: null,
-        } as const;
-        renderLayout(
-            '/admin/categories',
-            { renderHooks: [notice] },
-            null,
-            {},
-            [],
-            html('<button>New category</button>'),
-        );
-        report(above);
-        expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
     });
 
     it('stays out beside the open sidebar, whose item names the page', () => {

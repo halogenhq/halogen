@@ -130,7 +130,7 @@ export {
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
-export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
+export { iconLabel, iconNode, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
 export { frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
@@ -150,7 +150,7 @@ export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState,
 export { listOf, withList } from './record-navigation';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type FormPart, type PagePart, pageStarter, startControls } from './page-parts';
-export { type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
+export { isAboveContent, type Place, placeOf, renderHookClass, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';

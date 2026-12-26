@@ -22,8 +22,8 @@ type peekBinding = bind.PeekBinding
 // NewPeek returns a peek of the entries of fields, pointers to the fields of
 // the related model's probe:
 //
-//	table.NewRelationshipTextColumn(&p.Post, "title").PeekFunc(func(p *models.Post) *entries.Peek {
-//		return entries.NewPeek(&p.Title, &p.Status).Relationship(&p.Author, "name")
+//	table.NewTextColumn(&c.Post.Title).PeekFunc(func(p *models.Post) *entries.Peek {
+//		return entries.NewPeek(&p.Title, &p.Status, &p.Author.Name)
 //	})
 func NewPeek(fields ...any) *Peek {
 	p := &Peek{}
@@ -36,6 +36,14 @@ func NewPeek(fields ...any) *Peek {
 func (p *Peek) Entries(fields ...any) *Peek {
 	for _, ptr := range fields {
 		p.entries = append(p.entries, func(probe *bind.Probe) (string, error) {
+			related, column, err := probe.Related(ptr)
+			if err != nil {
+				return "", err
+			}
+			if related != nil {
+				relation, err := probe.Relation(related)
+				return relation.Name + "__" + column, err
+			}
 			field, err := probe.Resolve(ptr)
 			return field.Column, err
 		})
@@ -46,10 +54,11 @@ func (p *Peek) Entries(fields ...any) *Peek {
 
 // Relationship shows the entry that NewRelationshipTextEntry(relation,
 // column) declares.
-func (p *Peek) Relationship(relation any, column string) *Peek {
+func (p *Peek) Relationship[R, V any](relation *[]R, column func(record *R) *V) *Peek {
+	name, problem := bind.ColumnBy(column)
 	p.entries = append(p.entries, func(probe *bind.Probe) (string, error) {
 		related, err := probe.Relation(relation)
-		return related.Name + "__" + column, err
+		return related.Name + "__" + name, errors.Join(problem, err)
 	})
 
 	return p

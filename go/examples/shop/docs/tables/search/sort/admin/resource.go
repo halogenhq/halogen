@@ -26,7 +26,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		Table(func(o *models.Order) *table.Table {
 			return table.New(
 				table.NewTextColumn(&o.Number),
-				table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer").Sortable(),
+				table.NewTextColumn(&o.Customer.Name).Label("Customer").Sortable(),
 				table.NewTextColumn(&o.Total).Money("USD").Sortable(),
 			)
 		})

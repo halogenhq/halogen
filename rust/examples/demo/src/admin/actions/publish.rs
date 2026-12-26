@@ -9,14 +9,13 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::SchedulePost;
-use crate::admin::relation_managers::PostsRelationManager;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes a post, at once or at the time its modal sets, from the posts list and from a writer's
 /// posts on their staff record. When an editor publishes a contributor's post, its author finds it in
-/// their notifications, and sees it as a toast in the panel if they have it open. On the posts list, its modal offers to schedule the post instead
-/// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
+/// their notifications, and sees it as a toast in the panel if they have it open. The posts' own list and pages offer to
+/// schedule the post instead ([`or_schedule`](Self::or_schedule)), which plans it into the editorial calendar without publishing it.
 ///
 /// An editor publishes the post they reviewed: the run carries the version of the post as the page
 /// showed it, and a post that its writer changed since is refused with "The post changed since you
@@ -30,9 +29,12 @@ pub struct PublishInput {
     pub published_at: Option<Timestamp>,
 }
 
-impl Publish {
-    /// The modal and the posts that it shows on, wherever a post's row offers it.
-    fn shown(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+impl Action for Publish {
+    type Model = Post;
+    type User = User;
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .label("Publish")
             .past_label("Published")
@@ -46,7 +48,11 @@ impl Publish {
             .requires_version()
     }
 
-    async fn publish(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
         // A publish counts as a save, so an edit form opened before it is stale.
         let lock_version = post.lock_version + 1;
@@ -77,36 +83,11 @@ impl Publish {
     }
 }
 
-impl Action<PostResource> for Publish {
-    type Input = PublishInput;
-
-    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
-        Self::shown(definition)
+impl Publish {
+    /// Offers [`SchedulePost`] in the modal, and opens it with Alt+Shift+P, on the list and the pages of the posts.
+    pub fn or_schedule(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+        definition
             .extra_footer_action::<SchedulePost>()
             .key_bindings([KeyBinding::new(Key::P).alt().shift()])
-    }
-
-    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
-        Ok(PostPolicy::publish(user, post))
-    }
-
-    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
-        Self::publish(post, user, input).await
-    }
-}
-
-impl Action<PostsRelationManager> for Publish {
-    type Input = PublishInput;
-
-    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
-        Self::shown(definition)
-    }
-
-    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
-        Ok(PostPolicy::publish(user, post))
-    }
-
-    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
-        Self::publish(post, user, input).await
     }
 }

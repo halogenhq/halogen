@@ -147,7 +147,7 @@ If a field takes a list, one cell holds all its items. Halogen splits the cell a
 
 ### Finding a related record
 
-A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ImportColumn::relationship`] looks up the category by its name:
+A spreadsheet has the name of a category, but the product stores its key. :rust[`ImportColumn::relationship`]:go[A pointer through the relationship, as in `imports.NewColumn(&p.Category.Name)`,]:php[`ImportColumn::relationship`] looks up the category by its name:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/importing/relationship]{meta='title="src/admin/resources/products.rs"'}
 
@@ -290,7 +290,7 @@ These methods map a file to your records and control how it's written.
 | Conversion | `cast_with`, `cast_with_options` | `CastFunc`, `CastOptionsFunc` | `castUsing` | Convert the text of a cell. |
 | Lists | `separator` | `Separator` | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | `IgnoreBlankState` | `ignoreBlankState` | Keep the stored value. |
-| Related record | `ImportColumn::relationship`, `fallback` | `NewRelationshipColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
+| Related record | `ImportColumn::relationship`, `fallback` | `NewColumn`, `Fallback` | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
 | Plugin's field | `ImportColumn::related_value` | `NewColumn`, `form.RelatedImporter` | `ImportsValue`, `input` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | `FillOnCreate`, `FillOnCreateFunc` | `fillOnCreate`, `fillOnCreateUsing` | Set a field on created records. |
 | Questions | `options` | `Options` | `options` | Add fields to the dialog. |

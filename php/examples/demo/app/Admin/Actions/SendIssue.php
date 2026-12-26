@@ -13,9 +13,7 @@ use App\Models\Subscriber;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Sends an issue to every subscribed reader of its title. The panel holds the issue's row while it runs, so of two sends
@@ -25,8 +23,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class SendIssue extends Action
 {
-    protected string $model = Issue::class;
-
     public function ability(): string
     {
         return 'send';
@@ -45,14 +41,14 @@ final class SendIssue extends Action
             ->queued();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Issue $issue): ActionResult
     {
         $readers = Subscriber::query()
-            ->where('publication_id', $record->publication_id)
+            ->where('publication_id', $issue->publication_id)
             ->where('status', SubscriberStatus::Subscribed)
             ->get('id');
-        $record->forceFill(['status' => IssueStatus::Sent, 'sent_at' => now(), 'readers' => $readers->count(), 'reached' => 0])->save();
-        $readers->each(fn (Subscriber $reader) => SendIssueEmail::dispatch($record->id, $reader->id)->afterCommit());
+        $issue->forceFill(['status' => IssueStatus::Sent, 'sent_at' => now(), 'readers' => $readers->count(), 'reached' => 0])->save();
+        $readers->each(fn (Subscriber $reader) => SendIssueEmail::dispatch($issue->id, $reader->id)->afterCommit());
 
         return ActionResult::success(Plural::of($readers->count(), 'Sent to 1 reader', 'Sent to :count readers'));
     }

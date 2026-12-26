@@ -550,6 +550,11 @@ export const columnIndex = (table: Locator, label: string) =>
             return (slots.at(-1) ?? []).findIndex((cell) => cell.innerText.split('\n')[0].trim() === label);
         }, label);
 
+// The day of the seed's next meetup, "WebAssembly beyond the browser", six days ahead at 18:00 in Hanoi, which is 11:00
+// UTC on the same day. In a month's last days it falls in the month after, whose agenda an address without a date
+// doesn't show.
+export const nextMeetup = () => new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
+
 /**
  * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table
  * has a columns layout.

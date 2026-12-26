@@ -132,6 +132,10 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `can't run there: it runs on` | Read the end of the message, which names the places for this action. |
+| `has no public handle()` | Add the method that the message shows. |
+| `has a handle()` … `doesn't take` | Change the type of the parameter to the one that the message names. |
+| `has a handle() that requires` | Remove the parameter, or give it a default. |
+| `returns something else than an ActionResult` | Return an `ActionResult`, or nothing. |
 | `two actions are` | Give one of them another `name`. |
 | `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
 | `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |
@@ -146,10 +150,12 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `isn't in kebab case` | Use small letters, digits and single dashes, as in `media-files`. |
-| `has the slug` | Return another `slug` from one of the two resources. |
+| `has the slug` | Give one of the two resources another `#[Slug]`. |
+| `answers in its place` | A parent class has the method, so the attribute on your class does nothing. Override the method instead. |
+| `has no group and no sort` | A page of a record only takes an `icon` in `#[Navigation]`. |
 | `has no policy, so the panel lets nobody reach it` | Write a [policy](../users/policies.md) with `php artisan make:policy`. |
 | `asks for the ability` … `lacks` | Add this method to the policy. |
-| `names no model` | Declare the model on the resource, as in `protected string $model = Product::class;`. |
+| `names no model` | The name of the resource leads to no model in `App\Models`. Rename the resource, or declare the model on it, as in `protected string $model = Product::class;`. |
 | `is a column of a relation` | Pass it to `relationship` instead of `make`. If the builder has no such method, it only takes columns of the model itself. |
 | `is a column of the model itself` | Pass it to `make` instead of `relationship`. |
 | `is a relation` | Name a column of the related model, as in `$order->customer->name`. |

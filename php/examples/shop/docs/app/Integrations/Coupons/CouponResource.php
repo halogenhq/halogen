@@ -15,8 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends ResourceWithoutPages<Coupon> */
 final class CouponResource extends ResourceWithoutPages
 {
-    protected string $model = Coupon::class;
-
     protected ?string $input = IssuedCoupon::class;
 
     public function represent(Model $coupon): CouponCode

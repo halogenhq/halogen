@@ -133,7 +133,7 @@ func Bind[Self any](f *Formatter[Self], shown reflect.Type, exempt bool, what st
 // Avatar shows the initials of the person that the value names before it,
 // in a tone that the name picks:
 //
-//	table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar()
+//	table.NewTextColumn(&p.User.Name).Label("Author").Avatar()
 func (f *Formatter[Self]) Avatar() Self {
 	f.format.Avatar = new(true)
 

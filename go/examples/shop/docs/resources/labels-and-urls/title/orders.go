@@ -26,7 +26,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			Delete:  policies.DeleteOrder,
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+		Scope(func(query *model.Builder[models.Order]) *model.Builder[models.Order] {
 			return query.With("customer")
 		}).
 		RecordTitleFunc(func(_ context.Context, o *models.Order) string {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class DatabaseNotification extends WireObject
 {
     public function __construct(

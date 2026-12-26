@@ -57,10 +57,11 @@ func NewCountProgressColumn[R any](relation *R) *ProgressColumn {
 // NewSumProgressColumn returns a column that shows the sum of column over
 // the records that relation relates to each record as a bar, as
 // [NewSumTextColumn] shows it as text.
-func NewSumProgressColumn[R any](relation *R, column string) *ProgressColumn {
+func NewSumProgressColumn[T, R, V any](relation *T, column func(record *R) *V) *ProgressColumn {
 	c := &ProgressColumn{}
 	c.column = newColumn(c, relation)
-	c.kind, c.relatedColumn = kindSum, column
+	c.kind = kindSum
+	c.relates(bind.RelatedBy(column))
 
 	return c
 }

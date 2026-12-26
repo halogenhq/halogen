@@ -263,7 +263,7 @@ abstract class ListField extends Field
         return is_scalar($held) ? $held : $value;
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [
             'array',

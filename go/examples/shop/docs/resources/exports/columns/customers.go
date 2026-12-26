@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/table"
 
@@ -16,8 +18,8 @@ func customersExport(c *models.Customer) *export.Exporter {
 	return export.New(
 		export.NewColumn(&c.Name),
 		export.NewCountColumn(&c.Orders).Label("Orders"),
-		export.NewSumColumn(&c.Orders, "total").Label("Spent"),
-		export.NewAvgColumn(&c.Orders, "total").Label("Average order"),
+		export.NewSumColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent"),
+		export.NewAvgColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Average order"),
 	)
 }
 
@@ -31,7 +33,7 @@ func productsExport(p *models.Product) *export.Exporter {
 		export.NewColumn(&p.Stock).
 			Label("To order").
 			StateFunc(func(_ context.Context, p *models.Product) any { return max(10-p.Stock, 0) }),
-		export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+		export.NewRelationshipColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").Separator("; "),
 	)
 }
 

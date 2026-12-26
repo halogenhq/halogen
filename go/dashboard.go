@@ -196,7 +196,7 @@ func (d *Dashboard[U, F]) Filters[S FormSchema](build func(f *F) S) *Dashboard[U
 	d.engine.filters = func() (bind.Form, error) {
 		probe, f := bind.NewProbe[F]()
 
-		return build(f).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(f).BindForm(probe) })
 	}
 
 	return d
@@ -459,6 +459,7 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	panel.enterPage(r, schema.PageComponentDashboard)
 	widgets := d.boundWidgets
 	data := inertia.Props{}
 	shown, err := panel.widgetProps(r, widgets, bind.WidgetRun{Filters: filters}, data)

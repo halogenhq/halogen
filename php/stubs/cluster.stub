@@ -2,13 +2,12 @@
 
 namespace {{ namespace }};
 
+use Halogen\Attributes\Navigation;
 use Halogen\Cluster;
 use Halogen\Schema\Icon;
 
+#[Navigation(icon: Icon::LayoutGrid)]
 class {{ class }} extends Cluster
 {
-    public function navigationIcon(): Icon
-    {
-        return Icon::LayoutGrid;
-    }
+    //
 }

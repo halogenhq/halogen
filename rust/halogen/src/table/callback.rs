@@ -16,42 +16,69 @@ pub(crate) enum Argument {
     Search(String),
 }
 
-type Run = dyn Fn(AnyQuery, ErasedUser<'_>, &Argument) -> Option<AnyQuery> + Send + Sync;
+type Run = dyn Fn(AnyQuery, Option<ErasedUser<'_>>, &Argument) -> Option<AnyQuery> + Send + Sync;
+
+// What a builder's `scope` and `query_with` do to its query: a step of each at most, in the order of their calls.
+#[derive(Debug, Clone)]
+pub(crate) struct QueryClosure {
+    steps: Vec<Step>,
+}
 
 #[derive(Clone)]
-pub(crate) struct QueryClosure {
-    user: TypeId,
-    user_type: &'static str,
+struct Step {
+    // The user that it takes, by its type's ID and name: none for a scope, which takes the query alone.
+    user: Option<(TypeId, &'static str)>,
     query_type: &'static str,
     run: Arc<Run>,
 }
 
-impl fmt::Debug for QueryClosure {
+impl fmt::Debug for Step {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("QueryClosure")
-            .field("user_type", &self.user_type)
+            .debug_struct("Step")
+            .field("user", &self.user)
             .finish_non_exhaustive()
     }
 }
 
 impl QueryClosure {
+    pub(crate) fn scope<Q: Send + 'static>(run: impl Fn(Q) -> Q + Send + Sync + 'static) -> Self {
+        Self::of(Step {
+            user: None,
+            query_type: type_name::<Q>(),
+            run: Arc::new(move |query, _, _| Some(Box::new(run(*query.downcast::<Q>().ok()?)))),
+        })
+    }
+
     pub(crate) fn new<Q, U>(run: impl Fn(Q, &U, &Argument) -> Q + Send + Sync + 'static) -> Self
     where
         Q: Send + 'static,
         U: Send + Sync + 'static,
     {
-        Self {
-            user: TypeId::of::<U>(),
-            user_type: type_name::<U>(),
+        Self::of(Step {
+            user: Some((TypeId::of::<U>(), type_name::<U>())),
             query_type: type_name::<Q>(),
             run: Arc::new(move |query, user, argument| {
-                let (Ok(query), Some(user)) = (query.downcast::<Q>(), user.downcast_ref::<U>()) else {
-                    return None;
-                };
+                let (query, user) = (query.downcast::<Q>().ok()?, user?.downcast_ref::<U>()?);
                 Some(Box::new(run(*query, user, argument)))
             }),
-        }
+        })
+    }
+
+    fn of(step: Step) -> Self {
+        Self { steps: vec![step] }
+    }
+
+    // The closure of a builder that has `earlier`, whose step of the same setter this one replaces.
+    pub(crate) fn after(mut self, earlier: Option<Self>) -> Self {
+        let mut steps = earlier.map(|earlier| earlier.steps).unwrap_or_default();
+        steps.retain(|step| self.steps.iter().all(|own| own.user.is_some() != step.user.is_some()));
+        steps.append(&mut self.steps);
+        Self { steps }
+    }
+
+    fn user(&self) -> Option<(TypeId, &'static str)> {
+        self.steps.iter().find_map(|step| step.user)
     }
 
     pub(crate) fn bind(&self, owner: &'static str, argument: Argument) -> QueryCallback {
@@ -63,10 +90,10 @@ impl QueryClosure {
     }
 
     pub(crate) fn user_problem<U: 'static>(&self, what: &str) -> Option<String> {
-        (self.user != TypeId::of::<U>()).then(|| {
+        let (user, user_type) = self.user()?;
+        (user != TypeId::of::<U>()).then(|| {
             format!(
-                "{what} takes a `{}`, but the panel's user is a `{}`",
-                self.user_type,
+                "{what} takes a `{user_type}`, but the panel's user is a `{}`",
                 type_name::<U>()
             )
         })
@@ -89,23 +116,31 @@ impl QueryCallback {
         self.owner
     }
 
+    // Whether the closure takes the user, so that a guest's list has nothing to run it with.
+    pub(crate) fn takes_user(&self) -> bool {
+        self.closure.user().is_some()
+    }
+
     // `query` as the closure narrows it for `user`. The panel refuses a closure of another user type at boot.
-    pub(crate) fn apply(&self, query: ModelQuery, user: ErasedUser<'_>) -> laravel::Result<ModelQuery> {
+    pub(crate) fn apply(&self, query: ModelQuery, user: Option<ErasedUser<'_>>) -> laravel::Result<ModelQuery> {
         let given = query.type_name();
         query.through(&|query| self.run(query, user)).ok_or_else(|| {
             laravel::Error::msg(format!(
                 "the `{}` query closure takes a `{}` and a `{}`, not a `{given}` and a `{}`",
                 self.owner,
-                self.closure.query_type,
-                self.closure.user_type,
-                user.type_name(),
+                self.closure.steps.first().map_or(given, |step| step.query_type),
+                self.closure.user().map_or("guest", |(_, user_type)| user_type),
+                user.map_or("guest", ErasedUser::type_name),
             ))
         })
     }
 
     // `None` for a query or a user of another type than the closure takes.
-    pub(crate) fn run(&self, query: AnyQuery, user: ErasedUser<'_>) -> Option<AnyQuery> {
-        (self.closure.run)(query, user, &self.argument)
+    pub(crate) fn run(&self, query: AnyQuery, user: Option<ErasedUser<'_>>) -> Option<AnyQuery> {
+        self.closure
+            .steps
+            .iter()
+            .try_fold(query, |query, step| (step.run)(query, user, &self.argument))
     }
 }
 
@@ -213,7 +248,7 @@ impl PartialEq for KeysCallback {
 
 type Order = dyn Fn(AnyQuery, Direction) -> Option<AnyQuery> + Send + Sync;
 
-/// A named sort's closure, as [`Sort::query_with`](super::Sort::query_with) gives it, which orders
+/// A named sort's closure, as [`Sort::order_with`](super::Sort::order_with) gives it, which orders
 /// its model's query in a direction.
 #[derive(Clone)]
 pub struct SortCallback {
@@ -271,7 +306,7 @@ impl PartialEq for SortCallback {
 #[cfg(test)]
 impl QueryCallback {
     pub(crate) fn queried(&self, user: &String) -> Vec<String> {
-        let query = self.run(Box::new(Vec::<String>::new()), ErasedUser::new(user));
+        let query = self.run(Box::new(Vec::<String>::new()), Some(ErasedUser::new(user)));
         *query
             .expect("the closure's query and user")
             .downcast()
@@ -302,13 +337,62 @@ mod tests {
         assert_eq!(callback.queried(&ann), ["ann: Choice(true)"]);
         assert!(
             callback
-                .run(Box::new(Vec::<String>::new()), ErasedUser::new(&7_u32))
+                .run(Box::new(Vec::<String>::new()), Some(ErasedUser::new(&7_u32)))
                 .is_none()
         );
-        assert!(callback.run(Box::new(0_u8), ErasedUser::new(&ann)).is_none());
+        assert!(callback.run(Box::new(0_u8), Some(ErasedUser::new(&ann))).is_none());
         assert_eq!(callback.owner(), "mine");
         assert_eq!(callback, closure.bind("mine", Argument::Choice(true)));
         assert_ne!(callback, closure.bind("mine", Argument::Choice(false)));
+    }
+
+    #[test]
+    fn a_scope_takes_the_query_alone_and_runs_for_a_guest() {
+        let closure = QueryClosure::scope(|mut query: Vec<String>| {
+            query.push("low".to_owned());
+            query
+        });
+        let callback = closure.bind("low", Argument::None);
+        assert!(!callback.takes_user());
+        assert_eq!(closure.user_problem::<u32>("Posts's `low` tab's `query_with`"), None);
+        let query = callback.run(Box::new(Vec::<String>::new()), None).expect("its query");
+        assert_eq!(*query.downcast::<Vec<String>>().unwrap(), ["low"]);
+        assert!(callback.run(Box::new(0_u8), None).is_none());
+
+        let of_the_user = QueryClosure::new(|query: Vec<String>, _: &String, _| query).bind("mine", Argument::None);
+        assert!(of_the_user.takes_user());
+        assert!(of_the_user.run(Box::new(Vec::<String>::new()), None).is_none());
+    }
+
+    #[test]
+    fn a_scope_and_a_closure_of_the_user_both_apply_in_the_order_of_their_calls() {
+        fn scope(clause: &'static str) -> QueryClosure {
+            QueryClosure::scope(move |mut query: Vec<String>| {
+                query.push(clause.to_owned());
+                query
+            })
+        }
+        fn of_the_user(clause: &'static str) -> QueryClosure {
+            QueryClosure::new(move |mut query: Vec<String>, user: &String, _| {
+                query.push(format!("{clause} of {user}"));
+                query
+            })
+        }
+        let ann = "ann".to_owned();
+        let queried = |closure: QueryClosure| closure.bind("mine", Argument::None).queried(&ann);
+        let both = of_the_user("posts").after(Some(scope("low")));
+        assert_eq!(queried(both.clone()), ["low", "posts of ann"]);
+        assert_eq!(
+            queried(scope("low").after(Some(of_the_user("posts")))),
+            ["posts of ann", "low"]
+        );
+        assert_eq!(
+            queried(scope("high").after(Some(both.clone()))),
+            ["posts of ann", "high"]
+        );
+        assert_eq!(queried(scope("high").after(Some(scope("low")))), ["high"]);
+        assert!(both.user_problem::<u32>("it").is_some());
+        assert!(both.bind("mine", Argument::None).takes_user());
     }
 
     #[test]

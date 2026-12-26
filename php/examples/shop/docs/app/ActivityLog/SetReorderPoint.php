@@ -10,17 +10,13 @@ use Halogen\Action\Action;
 use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /** @extends Action<Product, ReorderPointInput> */
 final class SetReorderPoint extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -33,11 +29,11 @@ final class SetReorderPoint extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product, ReorderPointInput $input): ActionResult
     {
         $points = DB::table('stock_alert_reorder_points');
-        $old = $points->clone()->where('product_id', $record->id)->value('reorder_below');
-        $points->updateOrInsert(['product_id' => $record->id], ['reorder_below' => $input->reorder_below]);
+        $old = $points->clone()->where('product_id', $product->id)->value('reorder_below');
+        $points->updateOrInsert(['product_id' => $product->id], ['reorder_below' => $input->reorder_below]);
         $this->changed(ActionChange::make('reorder_below', 'Reorder point', $old, $input->reorder_below));
 
         return ActionResult::success('Reorder point set.');

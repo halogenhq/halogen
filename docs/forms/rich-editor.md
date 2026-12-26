@@ -283,7 +283,7 @@ The page shows the HTML that the block returns, as your site does. It leaves out
 
 ## Mentioning records
 
-You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the column to show to the `Mentions` method. The editor searches that column, unless you list the columns to search after it:]:php[Pass the model and the column to show to the `mentions` method. The editor searches that column, unless you list the columns to search after it:]
+You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the `Mentions` method a function that returns the field to show, and one that returns the fields to search. With `nil` for the second, the editor searches the field that it shows:]:php[Pass the model and the column to show to the `mentions` method. The editor searches that column, unless you list the columns to search after it:]
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/12]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -296,10 +296,14 @@ The model needs a [resource](../resources/index.md) in the same panel. The edito
 The text stores the record's key and the name it had at that moment. If the record is renamed later, the mention keeps the old name.
 
 :::rust
-You may offer only some of the records using `query_with`. Your function receives the query and the user:
+You may offer only some of the records using `scope`. Your function receives the query:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/mentions-query]{meta='title="src/admin/resources/orders.rs"'}
+
+:::rust
+If the choice depends on the user, use `query_with`. Its function also receives the user.
+:::
 
 ## Inserting merge tags
 
@@ -397,7 +401,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Resizing | `resizable_images` | `ResizableImages` | `resizableImages` | Let the user resize images. |
 | Deleted records | `without_deleting_files_with_record` | `WithoutDeletingFilesWithRecord` | `withoutDeletingFilesWithRecord` | Keep images after their record. |
 | Custom blocks | `custom_block`, `CustomBlock` | `CustomBlock`, `NewCustomBlock`, `Icon`, `RenderFunc`, `PreviewFunc` | `customBlocks`, `CustomBlock` | Insert blocks of your own. |
-| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
+| Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `scope`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
 | Merge tags | `merge_tags` | `MergeTags` | `mergeTags` | Insert values to fill in later. |
 | Collaboration | `collaborative` | `Collaborative` | `collaborative` | Write together. |
 | Extension | `extension`, `RichEditorExtension` | `Extension` | `extensions`, `RichContentExtension::make` | Add a TipTap extension. |

@@ -67,6 +67,12 @@ func newTextEntry() *TextEntry {
 // of the probe:
 //
 //	entries.NewTextEntry(&p.Title)
+//
+// field may point into the record of a relationship to one, one level deep,
+// as in entries.NewTextEntry(&p.Author.Name): the entry shows the related
+// record's value and is named after both, author__name. The View page loads
+// the relationship with the record, so a form holds no such entry.
+// [NewRelationshipTextEntry] shows a column of a relationship to several.
 func NewTextEntry[V any](field *V) *TextEntry {
 	e := newTextEntry()
 	e.of(e, e.bindEntry, field)
@@ -103,18 +109,20 @@ func NewRelatedTextEntry[V any](field *V) *TextEntry {
 	return e
 }
 
-// NewRelationshipTextEntry returns an entry of column of the record that
-// relation, a pointer to a relationship's field of the probe, relates to the
-// record, or of each record it relates, as a list. Its name is the
-// relationship's and the column's, joined by two underscores, and the View
-// page loads the relationship with the record, so a form holds none. Its setters are checked
-// against the column's type, or a list of it for a relationship to several
-// records, so Bulleted needs one of those:
+// NewRelationshipTextEntry returns an entry of the list of the values of
+// column, a column of the records that relation, a pointer to the probe's
+// field of a relationship to several, relates to the record:
 //
-//	entries.NewRelationshipTextEntry(&p.Author, "name")
-func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
+//	entries.NewRelationshipTextEntry(&p.Tags, func(t *models.Tag) *string { return &t.Name })
+//
+// Its name is the relationship's and the column's, tags__name, and the View
+// page loads the relationship with the record, so a form holds none. Its
+// setters are checked against a list of the column's type. [NewTextEntry]
+// shows a column of a relationship to one record.
+func NewRelationshipTextEntry[R, V any](relation *[]R, column func(record *R) *V) *TextEntry {
 	e := newTextEntry()
-	e.ofRelationship(e, e.bindEntry, relation, column)
+	e.ofRelationship(e, e.bindEntry, relation)
+	e.relates(bind.RelatedBy(column))
 
 	return e
 }
@@ -128,7 +136,7 @@ func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
 // and the related model must have a resource with an infolist, which the
 // panel's boot checks. The entry shows on the View page, so a form holds none:
 //
-//	entries.NewRelationshipTextEntry(&p.Customer, "name").Peek()
+//	entries.NewTextEntry(&o.Customer.Name).Peek()
 func (e *TextEntry) Peek() *TextEntry {
 	e.peek = &bind.Peek{}
 
@@ -138,8 +146,8 @@ func (e *TextEntry) Peek() *TextEntry {
 // PeekFunc is Peek with the entries of the infolist that choose names over
 // the related model's probe, in its order:
 //
-//	entries.NewRelationshipTextEntry(&c.Post, "title").PeekFunc(func(p *models.Post) *entries.Peek {
-//		return entries.NewPeek(&p.Title, &p.Status).Relationship(&p.Author, "name")
+//	entries.NewTextEntry(&c.Post.Title).PeekFunc(func(p *models.Post) *entries.Peek {
+//		return entries.NewPeek(&p.Title, &p.Status, &p.Author.Name)
 //	})
 func (e *TextEntry) PeekFunc[M any](choose func(p *M) *Peek) *TextEntry {
 	e.peek = bind.PeekFuncOf(func(p *M) bind.PeekBinder { return choose(p) })
@@ -150,7 +158,7 @@ func (e *TextEntry) PeekFunc[M any](choose func(p *M) *Peek) *TextEntry {
 func (e *TextEntry) bindPeek(probe *bind.Probe, place bind.EntryPlace, b bound) (*bind.RelatedPeek, error) {
 	what := "the " + b.entry.Name + " entry"
 	if e.source != sourceRelationship {
-		return nil, fmt.Errorf("%s shows no related record that Peek can open: show one with NewRelationshipTextEntry, or drop Peek", what)
+		return nil, fmt.Errorf("%s shows no related record that Peek can open: name its column, as in NewTextEntry(&p.Author.Name), or drop Peek", what)
 	}
 	if !place.Infolist {
 		return nil, fmt.Errorf("%s's Peek applies on the View page: put it in the resource's Infolist, or drop Peek", what)
@@ -172,7 +180,7 @@ func (e *TextEntry) bindPeek(probe *bind.Probe, place bind.EntryPlace, b bound) 
 // resource doesn't let list them. An infolist alone holds it.
 func NewCountTextEntry[R any](relation *R) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e.bindEntry, relation, "count", "")
+	e.ofAggregate(e, e.bindEntry, relation, "count")
 
 	return e
 }
@@ -183,7 +191,7 @@ func NewCountTextEntry[R any](relation *R) *TextEntry {
 // them.
 func NewExistsTextEntry[R any](relation *R) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e.bindEntry, relation, "exists", "")
+	e.ofAggregate(e, e.bindEntry, relation, "exists")
 
 	return e
 }
@@ -192,9 +200,10 @@ func NewExistsTextEntry[R any](relation *R) *TextEntry {
 // that relation relates to the record, 0 when there are none, named after
 // the relationship, _sum_ and the column, held in the field tagged
 // model:"sum=meetups.price", as NewCountTextEntry counts them.
-func NewSumTextEntry[R any](relation *R, column string) *TextEntry {
+func NewSumTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e.bindEntry, relation, "sum", column)
+	e.ofAggregate(e, e.bindEntry, relation, "sum")
+	e.relates(bind.RelatedBy(column))
 
 	return e
 }
@@ -204,9 +213,10 @@ func NewSumTextEntry[R any](relation *R, column string) *TextEntry {
 // has a value, named after the relationship, _avg_ and the column, held in
 // the field tagged model:"avg=meetups.price", as NewCountTextEntry counts
 // them.
-func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
+func NewAvgTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e.bindEntry, relation, "avg", column)
+	e.ofAggregate(e, e.bindEntry, relation, "avg")
+	e.relates(bind.RelatedBy(column))
 
 	return e
 }
@@ -309,6 +319,9 @@ func (e *TextEntry) WithoutWrap() *TextEntry {
 }
 
 func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+	if err := e.relate(probe); err != nil {
+		return schema.Component{}, nil, err
+	}
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

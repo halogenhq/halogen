@@ -794,7 +794,7 @@ var scenes = map[string]func() resource{
 	"tables/editable-cells/select-column-7": func() resource {
 		return products().
 			Form(func(p *models.Product) *form.Form {
-				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 			}).
 			Table(func(p *models.Product) *table.Table { return table.New(selectcolumn.Category(p)) })
 	},
@@ -1423,7 +1423,7 @@ func saleForm(p *models.Product) *form.Form {
 
 // A board writes the category through the form's field.
 func boardForm(p *models.Product) *form.Form {
-	return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+	return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 }
 
 // A calendar whose orders move writes their date through the form's field.

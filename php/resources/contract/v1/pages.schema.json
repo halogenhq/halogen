@@ -186,7 +186,7 @@
             "type": "object"
         },
         "ActivityIndexProps": {
-            "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, searches them by record key, and\nexpands each to its changes.",
+            "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, leaves out the logins until a filter asks\nfor them, searches them by the record's title or key, and expands each to its changes.",
             "type": "object",
             "allOf": [
                 {
@@ -305,6 +305,10 @@
                         "$ref": "#/$defs/ActivityEntry"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the changes' fields name. Absent without one."
                 }
             },
             "required": [
@@ -322,6 +326,10 @@
                         "$ref": "#/$defs/ActivityChange"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the changes' fields name. Absent without one."
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",

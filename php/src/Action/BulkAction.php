@@ -9,10 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * An action that runs on each selected record that its policy allows, in a transaction of its own.
  *
+ * `handle()` names the types that it takes, and may leave out the input. `Skip` and `Fail` leave the record as it was.
+ *
  * @template TModel of Model
  * @template TInput of Input = NoInput
  *
  * @extends HasDefinition<TModel, TInput>
+ *
+ * @method void handle(TModel $record, TInput $input)
  */
 abstract class BulkAction extends HasDefinition
 {
@@ -20,12 +24,4 @@ abstract class BulkAction extends HasDefinition
 
     /** The method of the model's policy that says who may run the action. */
     abstract public function ability(): string;
-
-    /**
-     * `Skip` and `Fail` leave the record as it was.
-     *
-     * @param  TModel  $record
-     * @param  TInput  $input
-     */
-    abstract public function handle(Model $record, Input $input): void;
 }

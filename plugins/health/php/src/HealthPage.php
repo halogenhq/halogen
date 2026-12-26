@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Health;
 
 use Halogen\Action\NoInput;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\HasNavigationBadge;
@@ -18,16 +20,13 @@ use Halogen\Schema\NavigationBadge;
  *
  * @extends Page<NoInput>
  */
+#[Navigation(icon: Icon::HeartPulse)]
+#[Slug('health')]
 final class HealthPage extends Page implements HasNavigationBadge
 {
     protected string $data = NoInput::class;
 
     public function __construct(private readonly Health $plugin) {}
-
-    public function slug(): string
-    {
-        return 'health';
-    }
 
     public function title(): string
     {
@@ -37,11 +36,6 @@ final class HealthPage extends Page implements HasNavigationBadge
     public function ability(): string
     {
         return 'viewHealth';
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::HeartPulse;
     }
 
     public function navigationGroup(): ?string

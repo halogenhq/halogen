@@ -106,7 +106,7 @@ Your function receives each value as text. It doesn't receive the user or the re
 :::
 
 :::go
-Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
+Your function runs for each request and receives each value as text. You may read the user from its context, so you may disable an option for some people only.
 :::
 
 :::php

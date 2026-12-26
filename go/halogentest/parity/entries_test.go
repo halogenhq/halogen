@@ -148,7 +148,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 		return entries.New(
 			entries.NewTextEntry(&s.Title).
 				Copyable().
-				URLFunc(func(s *article) string { return "/blog/" + s.Slug }).
+				URLFunc(func(_ context.Context, s *article) (string, error) { return "/blog/" + s.Slug, nil }).
 				OpenURLInNewTab(),
 			entries.NewTextEntry(&s.Status).
 				Badge().
@@ -187,7 +187,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 		}))},
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
-				entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author").Avatar(),
+				entries.NewTextEntry(&s.Author.Name).Label("Author").Avatar(),
 				entries.NewComputedTextEntry("words", func(_ context.Context, s *article) any { return 1200 }).Numeric(0),
 			)
 		}))},
@@ -228,7 +228,7 @@ func sparklineEntry(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(p *post) *entries.Infolist {
 			return entries.New(
-				entries.NewSparklineEntry(&p.Comments, "created_at").Per(schema.IntervalWeek).Last(4).Label("Comments per week"),
+				entries.NewSparklineEntry(&p.Comments, func(c *comment) *time.Time { return &c.CreatedAt }).Per(schema.IntervalWeek).Last(4).Label("Comments per week"),
 				entries.NewLoadedSparklineEntry("views", func(p *post) int64 { return p.ID }, dailyViews).
 					Color(schema.ColorInfo).Placeholder("Not measured"),
 			)

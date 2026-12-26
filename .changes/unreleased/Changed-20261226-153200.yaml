@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** The data that a render hook above the page''s content loads in a function comes with the page, as the shared prop `pageHookProps`, so nothing moves when it arrives. The hooks are `contentBefore`, `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`. A function of any hook runs only on the pages that show the component.'
+time: 2026-12-26T15:32:00.000000+07:00

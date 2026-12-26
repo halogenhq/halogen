@@ -118,7 +118,7 @@ impl halogen::ResourceHooks for IssueResource {
                             MorphToSelectType::new(Post::title).label("Post").table_select(),
                             MorphToSelectType::new(Meetup::title)
                                 .label("Meetup")
-                                .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
+                                .scope(|meetups| meetups.filter(Meetup::cancelled_at.is_null()))
                                 .option_description_with(meetup_time),
                         ),
                     ),

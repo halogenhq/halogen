@@ -7,6 +7,7 @@ namespace Halogen\Assistant;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\ConversationPart;
+use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Proposal;
 use Halogen\Schema\ProposalInput;
@@ -71,6 +72,7 @@ final class StoredParts
             changes: isset($proposal->changes) ? array_map(self::change(...), self::objects($proposal->changes)) : Absent::Property,
             count: isset($proposal->count) && is_int($proposal->count) ? $proposal->count : Absent::Property,
             destructive: self::flagOr($proposal, 'destructive'),
+            iconNodes: self::objectOr($proposal, 'iconNodes', self::drawings(...)),
             input: isset($proposal->input) ? array_map(self::input(...), self::objects($proposal->input)) : Absent::Property,
             undoable: self::flagOr($proposal, 'undoable'),
         );
@@ -112,6 +114,25 @@ final class StoredParts
             value: $input->value ?? null,
             component: self::objectOr($input, 'component', fn (object $component): StoredJson => new StoredJson($component)),
         );
+    }
+
+    /** @return Map<list<IconElement>> */
+    private static function drawings(object $drawings): Map
+    {
+        /** @var array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', object}>> $stored */
+        $stored = get_object_vars($drawings);
+
+        return new Map(array_map(fn (array $elements): array => array_map(
+            fn (array $element): IconElement => new IconElement($element[0], new Map(self::attributes($element[1]))),
+            $elements,
+        ), $stored));
+    }
+
+    /** @return array<string, string> */
+    private static function attributes(object $attributes): array
+    {
+        /** @var array<string, string> */
+        return get_object_vars($attributes);
     }
 
     private static function text(object $values, string $name): string

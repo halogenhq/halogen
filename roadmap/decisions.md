@@ -258,7 +258,7 @@ An icon is a typed lucide icon name. The contract lists the 2,169 names of a luc
 
 The renderer draws them with its framework's lucide package (AGENTS.md, standard over custom). In the React renderer:
 - **An icon that a response names** renders through lucide-react's `<Icon>` with its nodes, as a host's `custom:` icon does, in the first render and with no request.
-- **An icon that only the browser names**, such as a host's component, renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each is a chunk of its own, named by its content hash and immutable (P41 T41.6). No built-in page loads the map.
+- **An icon that only the browser names**, such as a host's component, is the component's own import from its framework's Lucide package. `Icon` keeps the place of a name without a drawing and reports it once. Lucide advises against `DynamicIcon` for general use, and its map took a chunk for each icon: 18,255 files over the three renderers' bundles in the three languages.
 - **The renderer's own icons** are lucide-react static named imports. Those that a form draws go with the primitives that every page loads, and the bundler puts the rest in one chunk, `icons`, that the panel's pages share (P74 T74.6). A guest page loads none of the rest: the login gave back 8.3 kB of Brotli when `icons` stopped coming with it, and the other pages paid 0.4 kB each for the icons that moved.
 
 A page of The Forge fetched 47 to 50 icon files before its icons were complete, after the map that names them. A sprite of every icon would be a request of 99 kB or more for the few that a page shows. A generated map of the renderer's own would be build machinery for Halogen to keep.
@@ -1125,6 +1125,23 @@ Amends:
 - **D32 and D61:** an official plugin is still a package per language, developed here. Another author's plugin keeps a repository of its own, as `make:halogen-plugin` writes it.
 - **D81:** the official plugins take `main`'s development version with the workspace, and patch nothing from git.
 - **D97:** the plugins' jobs are steps of each language's, picked by the paths under `plugins/`, and `nightly.yml` runs them on the other engines.
+
+### D100: 0.8.0 takes the breaking changes that a review of every language found
+
+On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 1.0:
+- **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records. The compiler checks both. A string checked nothing.
+- **A function that narrows a query has two forms** in Rust and Go. `scope` and `Scope` take the query alone, so a model's scope fits as it is. `query_with` and `QueryFunc` also take the user, and Go's returns an error. A builder that has both applies both, since a narrowing must not go missing. PHP's `queryUsing` takes the parameters that the closure names.
+- **A Rust action names its model and its user,** and not a resource, so every resource of the model may use it.
+- **A PHP action's `handle` declares its own types,** which the panel checks at boot, and a field takes Laravel's rules as one list.
+- **PHP attributes hold fixed facts only,** such as `#[Navigation]` and `#[Slug]`. What depends on the request or the user stays a method.
+- **Host components read `props` everywhere,** and a component imports its own icons.
+- **A list is asked for by `tab` or `lens`,** in place of `read`, which held either.
+
+Not taken: one closure for a resource's form and table in Go, since named functions do the same without a second way to write it.
+
+Why together: each change alone is small, and each release that breaks a host costs its author an evening.
+
+It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halogen-components`.
 
 ## Frontend and tooling
 

@@ -3,7 +3,6 @@ use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::lang;
 
-use crate::admin::resources::StaffResource;
 use crate::models::{User, UserPolicy};
 
 /// Turns every second factor of a colleague off, for someone who lost their phone and their recovery
@@ -12,7 +11,9 @@ use crate::models::{User, UserPolicy};
 #[derive(Action)]
 pub struct ResetMultiFactorAuthentication;
 
-impl Action<StaffResource> for ResetMultiFactorAuthentication {
+impl Action for ResetMultiFactorAuthentication {
+    type Model = User;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {

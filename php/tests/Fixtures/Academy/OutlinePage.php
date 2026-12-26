@@ -12,7 +12,7 @@ use Halogen\RecordPage;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends RecordPage<Course, Invite> */
-final class OutlinePage extends RecordPage
+class OutlinePage extends RecordPage
 {
     protected string $data = Invite::class;
 

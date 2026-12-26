@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -110,7 +109,7 @@ func importerData(models map[string]modelStruct, model, dir string) (map[string]
 		}
 		code := fmt.Sprintf("imports.NewColumn(&p.%s)", field.name)
 		if field.relation != "" {
-			code = fmt.Sprintf("imports.NewRelationshipColumn(&p.%s, %q)", field.relation, field.title)
+			code = fmt.Sprintf("imports.NewColumn(&p.%s.%s)", field.relation, field.title)
 		}
 		if !column.hasDefault && !strings.HasPrefix(column.goType, "*") && !strings.HasPrefix(column.goType, "[]") && !strings.HasPrefix(column.goType, "map[") && !strings.Contains(column.goType, "JSON[") {
 			code += ".RequiredMapping()"
@@ -209,12 +208,10 @@ func fieldsOf(file *ast.File, model string) []formField {
 						return true
 					}
 					if selector.Sel.Name == "Relationship" && len(call.Args) == 2 {
-						if relation := probeField(call.Args[0], name.Name); relation != "" {
-							if title, err := strconv.Unquote(types.ExprString(call.Args[1])); err == nil {
-								if at := constructorOf(selector.X); at != nil {
-									related[at.Pos()] = formField{relation: relation, title: title}
-								}
-							}
+						relation := probeField(call.Args[0], name.Name)
+						title := probeField(call.Args[1], name.Name+"."+relation)
+						if at := constructorOf(selector.X); relation != "" && title != "" && at != nil {
+							related[at.Pos()] = formField{relation: relation, title: title}
 						}
 						return true
 					}
@@ -249,7 +246,7 @@ func probeField(argument ast.Expr, probe string) string {
 	if !ok {
 		return ""
 	}
-	if receiver, ok := selector.X.(*ast.Ident); !ok || receiver.Name != probe {
+	if types.ExprString(selector.X) != probe {
 		return ""
 	}
 

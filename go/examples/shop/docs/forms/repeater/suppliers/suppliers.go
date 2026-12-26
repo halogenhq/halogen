@@ -37,7 +37,7 @@ type Supply struct {
 func ProductsForm(s *Supplier) *form.Form {
 	return form.New(
 		//#region forms/repeater/join-rows
-		form.NewBelongsToManyRepeater(&s.Products, "name").
+		form.NewBelongsToManyRepeater(&s.Products, func(p *models.Product) *string { return &p.Name }).
 			RelatedLabel("Product").
 			Schema(func(supply *Supply) []form.Component {
 				return []form.Component{

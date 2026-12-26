@@ -9,15 +9,12 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Schema\Icon;
 
 /** @extends ResourceAction<Order> */
 final class CancelStaleOrders extends ResourceAction
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'cancelStale';
@@ -30,7 +27,7 @@ final class CancelStaleOrders extends ResourceAction
             ->modalDescription('Pending orders placed more than 30 days ago are cancelled.');
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $count = Order::query()
             ->where('status', OrderStatus::Pending)

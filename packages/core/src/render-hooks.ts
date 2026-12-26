@@ -17,6 +17,14 @@ export function renderHooksAt(hooks: RenderHookComponent[] | undefined, { compon
     );
 }
 
+// Whether every page that has the place shows it above its content, so that the props which each visit computes for it
+// come with the page, in `pageHookProps`. Any other place's load once it shows, in `renderHookProps`.
+export function isAboveContent(hook: RenderHook): boolean {
+    return ABOVE_CONTENT.includes(hook);
+}
+
+const ABOVE_CONTENT: RenderHook[] = ['contentBefore', 'pageHeaderHeadingBefore', 'pageHeaderHeadingAfter', 'formStart'];
+
 const BAR = 'flex items-center gap-2 *:contents';
 
 // A phone's top bar keeps its own buttons in view: the name of the page above gives way first, then the place at the

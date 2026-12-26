@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"context"
-
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
@@ -135,9 +133,9 @@ func Products() *Resource[models.Product] {
 						//#endregion reference/boot-errors/compile-errors-2
 					),
 					form.NewSection("Organization").Schema(
-						form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Label("Category").Required(),
+						form.NewTreeSelect(&p.CategoryID, &p.Category, &p.Category.Name, &p.Category.ParentID).Label("Category").Required(),
 						//#region forms/relationship-select/pivot-data
-						form.NewBelongsToManySelect(&p.Tags, "name").Preload().PivotData(models.ProductTag{Curated: true}),
+						form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Preload().PivotData(models.ProductTag{Curated: true}),
 						//#endregion forms/relationship-select/pivot-data
 					),
 				),
@@ -171,7 +169,7 @@ func Products() *Resource[models.Product] {
 				entries.NewIconEntry(&p.Featured).
 					Boolean().
 					Labels(table.ValueLabel(true, "On the home page"), table.ValueLabel(false, "Not featured")),
-				entries.NewRelationshipTextEntry(&p.Category, "name").Label("Category"),
+				entries.NewTextEntry(&p.Category.Name).Label("Category"),
 				entries.NewTextEntry(&p.SKU).Label("SKU").FontFamily(schema.FontFamilyMono).Copyable(),
 				entries.NewTextEntry(&p.Price).Money("USD"),
 				entries.NewTextEntry(&p.Cost).
@@ -235,9 +233,9 @@ func Products() *Resource[models.Product] {
 				table.NewColorColumn(&p.Colors).Label("Comes in").Copyable().Wrap(),
 				table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...).Sortable(),
 				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconStar).OnColor(schema.ColorWarning),
-			).Groups(table.NewRelationshipGroup(&p.Category, "name").Collapsible()).Filters(
+			).Groups(table.NewGroup(&p.Category.Name).Collapsible()).Filters(
 				table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
-				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
+				table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category"),
 				//#region forms/translatable-fields/filter
 				table.NewUntranslatedFilter(&p.Summary).Label("Summary not translated into"),
 				//#endregion forms/translatable-fields/filter
@@ -245,7 +243,7 @@ func Products() *Resource[models.Product] {
 				table.NewQueryFilter("low_stock").
 					Label("Low stock").
 					Toggle().
-					QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+					Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
 						return query.WhereLt("stock", 10)
 					}),
 			)

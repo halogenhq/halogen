@@ -11,6 +11,7 @@ use super::timeline::{self, Narrowing};
 use crate::events::{FieldChange, MASKED};
 use crate::form::passwords::Passwords;
 use crate::form::{Field, FieldStates, Operation, fields_of_page, format_states};
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
 use crate::resource::{PageReader, Seen};
@@ -280,8 +281,10 @@ impl<'a, U: PanelUser> Restore<'a, U> {
         let values = self.values(fields)?;
         let version = self.resource.reads().record_version(self.record.record()).await?;
         let changes = self.records().preview_update(self.key, version.clone(), values).await?;
+        let changes = self.narrowing.changes(&changes, &[]);
         Ok(schema::ActivityRestorePreview {
-            changes: self.narrowing.changes(&changes, &[]),
+            icon_nodes: icon_nodes::of(&changes),
+            changes,
             version,
         })
     }

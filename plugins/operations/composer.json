@@ -10,7 +10,7 @@
     },
     "require": {
         "php": "^8.4",
-        "halogen/halogen": "^0.7"
+        "halogen/halogen": "^0.8"
     },
     "suggest": {
         "spatie/laravel-schedule-monitor": "Records each run of a scheduled task, for the Schedule page."

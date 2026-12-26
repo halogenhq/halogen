@@ -3,8 +3,6 @@
 package admin
 
 import (
-	"context"
-
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/table"
@@ -18,7 +16,7 @@ import (
 func LowStock() *table.QueryFilter {
 	return table.NewQueryFilter("low_stock").
 		Label("Low stock").
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+		Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
 			return query.WhereLt("stock", 10)
 		})
 }
@@ -32,7 +30,7 @@ func LowStockToggle() *table.QueryFilter {
 	return table.NewQueryFilter("low_stock").
 		Label("Low stock").
 		Toggle().
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+		Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
 			return query.WhereLt("stock", 10)
 		})
 }

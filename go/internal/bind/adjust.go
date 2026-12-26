@@ -186,6 +186,9 @@ type TableAdjustment struct {
 	// Options, when set, return the labels of a select
 	// column's or a select filter's options, by their value.
 	Options map[string]func(ctx context.Context) string
+	// DisabledOptions, when set, returns the options of a select column that
+	// the user on ctx may not choose.
+	DisabledOptions func(ctx context.Context) []string
 	// Labels, when set, return the labels of a column's
 	// values, by the value's JSON.
 	Labels map[string]func(ctx context.Context) string
@@ -213,6 +216,7 @@ type AdjustedPart struct {
 	Constraints       map[string]string             `json:"constraints,omitempty"`
 	ConstraintOptions map[string]map[string]string  `json:"constraintOptions,omitempty"`
 	Options           map[string]string             `json:"options,omitempty"`
+	DisabledOptions   []string                      `json:"disabledOptions,omitempty"`
 	Labels            map[string]string             `json:"labels,omitempty"`
 	HostProps         jsontext.Value                `json:"hostProps,omitzero"`
 	Form              *Adjusted                     `json:"form,omitzero"`
@@ -237,6 +241,9 @@ func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedT
 		}
 		if adjustment.Label != nil {
 			part.Label = new(adjustment.Label(ctx))
+		}
+		if adjustment.DisabledOptions != nil {
+			part.DisabledOptions = adjustment.DisabledOptions(ctx)
 		}
 		if adjustment.HostProps != nil {
 			props, err := adjustment.HostProps(ctx)
@@ -377,6 +384,14 @@ func (p AdjustedPart) column(column *schema.Column) error {
 		}); err != nil {
 			return err
 		}
+	}
+	if len(p.DisabledOptions) > 0 {
+		encoded, err := json.Marshal(p.DisabledOptions)
+		if err != nil {
+			return err
+		}
+		column.Props = maps.Clone(column.Props)
+		column.Props["disabledOptions"] = encoded
 	}
 	if len(p.Labels) > 0 {
 		if column.Props, err = listProp(column.Props, "labels", func(labels []schema.ValueLabel) []schema.ValueLabel {

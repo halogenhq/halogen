@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
+use Halogen\Icons\IconDrawings;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
@@ -329,12 +330,13 @@ final class HttpCase
         }
         if (isset($expected->stream)) {
             preg_match_all('/^data: ({.*)$/m', $body, $events);
-            $problems = [...$problems, ...$this->matcher->problems($expected->stream, array_map(json_decode(...), $events[1]), 'stream')];
+            $chunks = array_map(json_decode(...), $events[1]);
+            $problems = [...$problems, ...self::undrawn($chunks, 'stream'), ...$this->matcher->problems($expected->stream, $chunks, 'stream')];
         }
         if (isset($expected->json)) {
             $json = json_decode($body);
             $problems = [...$problems, ...(json_last_error() === JSON_ERROR_NONE
-                ? $this->matcher->problems($expected->json, $json, 'json')
+                ? [...self::undrawn($json, 'json'), ...$this->matcher->problems($expected->json, $json, 'json')]
                 : ["the body isn't JSON: {$body}"])];
         }
         if (isset($expected->resetLink)) {
@@ -364,7 +366,7 @@ final class HttpCase
     /** @return list<string> */
     private function checkPage(HalogenPage $page, stdClass $expected, bool $isPartial): array
     {
-        $problems = ContractValidator::page($page, $isPartial);
+        $problems = [...ContractValidator::page($page, $isPartial), ...self::undrawn([$page->props, $page->flash], 'page')];
         if (isset($expected->component) && $page->component !== $expected->component) {
             $problems[] = "the component is {$page->component}, not ".$this->text($expected->component);
         }
@@ -379,6 +381,18 @@ final class HttpCase
         $this->page = $page;
 
         return $problems;
+    }
+
+    /**
+     * A renderer draws an icon from the drawing that comes with its name, and from nowhere else.
+     *
+     * @return list<string>
+     */
+    private static function undrawn(mixed $answer, string $what): array
+    {
+        $undrawn = IconDrawings::undrawn($answer);
+
+        return $undrawn === [] ? [] : ["the {$what} names icons without their drawings: ".implode(', ', $undrawn)];
     }
 
     private function absolute(string $path): string

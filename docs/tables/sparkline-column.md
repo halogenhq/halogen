@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A count tells you how many orders a customer has placed, but not whether they still buy from you. A sparkline column draws their orders over time as a small line. Pass :rust[the relationship and its date]:go[the relationship and its date]:php[the date of the related records] to :rust[`SparklineColumn::trend`]:go[`table.NewSparklineColumn`]:php[`SparklineColumn::trend`]:
+A count tells you how many orders a customer has placed, but not whether they still buy from you. A sparkline column draws their orders over time as a small line. Pass :rust[the relationship and its date]:go[the relationship and a function that returns its date]:php[the date of the related records] to :rust[`SparklineColumn::trend`]:go[`table.NewSparklineColumn`]:php[`SparklineColumn::trend`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/sparkline-column/1]{meta='title="src/admin/resources/customers.rs" preview="Customers beside a line of their orders per month: several peaks for Ethan Carter, and one at the end for Poppy Turner."'}
 

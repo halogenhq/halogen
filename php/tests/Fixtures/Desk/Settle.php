@@ -5,21 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Desk;
 
 use Halogen\Action\Action;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Tests\Fixtures\Models\Post;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post> */
 final class Settle extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -34,7 +29,7 @@ final class Settle extends Action
         ]));
     }
 
-    public function handle(Model $record, Input $input): ?ActionResult
+    public function handle(Post $record): null
     {
         return null;
     }

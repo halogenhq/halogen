@@ -16,9 +16,9 @@ final class Timezone
     public static function current(): string
     {
         $panel = app()->bound(PanelDefinition::class) ? app(PanelDefinition::class) : null;
-        $own = $panel?->timezoneUsing === null ? null : ($panel->timezoneUsing)(request());
+        $own = $panel?->languages->timezoneUsing === null ? null : ($panel->languages->timezoneUsing)(request());
 
-        return $own !== null && self::isKnown($own) ? $own : $panel->timezone ?? config()->string('app.timezone');
+        return $own !== null && self::isKnown($own) ? $own : $panel->languages->timezone ?? config()->string('app.timezone');
     }
 
     public static function isKnown(string $timezone): bool

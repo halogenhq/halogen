@@ -21,7 +21,8 @@ import (
 type listArguments struct {
 	Resource  string                    `json:"resource" jsonschema:"The resource slug from describe-resources."`
 	Parent    *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Read      *string                   `json:"read,omitzero" jsonschema:"A read named by describe-resources: one of the list's tabs or lenses."`
+	Tab       *string                   `json:"tab,omitzero" jsonschema:"A tab from describe-resources, by name."`
+	Lens      *string                   `json:"lens,omitzero" jsonschema:"A lens from describe-resources, by name, in place of a tab."`
 	Search    *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
 	Filters   map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
 	Sort      *string                   `json:"sort,omitzero" jsonschema:"Comma-separated columns. Prefix a column with - for descending order."`
@@ -44,7 +45,7 @@ type listOutput struct {
 // query is the list that the arguments ask for, as the query string of the list's page has it.
 func (a listArguments) query() url.Values {
 	asked := url.Values{}
-	for name, text := range map[string]*string{"read": a.Read, "search": a.Search, "sort": a.Sort, "group": a.Group} {
+	for name, text := range map[string]*string{"tab": a.Tab, "lens": a.Lens, "search": a.Search, "sort": a.Sort, "group": a.Group} {
 		if text != nil {
 			asked.Set(name, *text)
 		}

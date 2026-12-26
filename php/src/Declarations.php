@@ -126,7 +126,7 @@ final class Declarations
         }
         if ($storage->problem() !== null) {
             $check->problems[] = "The panel's filesDisk() [{$panel->filesDisk}], where an upload waits for its save, {$storage->problem()}";
-        } elseif ($storage->isPublic() && ! $panel->allowsPublicFilesDisk) {
+        } elseif ($storage->isPublic() && ! $panel->security->allowsPublicFilesDisk) {
             $check->problems[] = "The panel's uploads wait on [{$panel->filesDisk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
         }
     }

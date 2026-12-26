@@ -378,7 +378,7 @@ async fn a_batch_shows_its_progress_and_is_cancelled(app: Application) -> larave
         .equals("records.data.0.progress", 25);
     let cancel = || {
         app.halogen::<Member>()
-            .call_action::<BatchResource<Member>, CancelBatch>(id, ())
+            .call_action::<BatchResource<Member>, CancelBatch<Member>>(id, ())
     };
     cancel().acting_as(&bao()).await.assert_forbidden();
     cancel()
@@ -409,7 +409,7 @@ async fn a_failed_run_shows_its_step_and_is_retried(app: Application) -> laravel
         .equals("record.status", "failed")
         .equals("record.steps.0.values.name", "charge the card");
     app.halogen::<Member>()
-        .call_action::<WorkflowRunResource<Member>, RetryRun>(run, ())
+        .call_action::<WorkflowRunResource<Member>, RetryRun<Member>>(run, ())
         .acting_as(&ada())
         .from("/admin/workflow-runs")
         .follow_redirects()
@@ -438,7 +438,7 @@ async fn a_run_that_goes_on_is_cancelled_unless_it_is_a_panels_import(app: Appli
     .await?;
     let cancel = |run: RunId| {
         app.halogen::<Member>()
-            .call_action::<WorkflowRunResource<Member>, CancelRun>(run, ())
+            .call_action::<WorkflowRunResource<Member>, CancelRun<Member>>(run, ())
             .acting_as(&ada())
             .from("/admin/workflow-runs")
     };
@@ -480,12 +480,12 @@ async fn only_a_user_who_manages_the_work_retries_or_cancels_a_run(app: Applicat
     .await?;
     let panel = app.halogen::<Member>();
     panel
-        .call_action::<WorkflowRunResource<Member>, RetryRun>(failed, ())
+        .call_action::<WorkflowRunResource<Member>, RetryRun<Member>>(failed, ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
     panel
-        .call_action::<WorkflowRunResource<Member>, CancelRun>(waiting, ())
+        .call_action::<WorkflowRunResource<Member>, CancelRun<Member>>(waiting, ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
@@ -515,7 +515,7 @@ async fn a_failed_import_is_resumed_by_its_owner_and_not_retried_here(app: Appli
             "From the panel's notifications, which check that the import's file is still kept.",
         );
     app.halogen::<Member>()
-        .call_action::<WorkflowRunResource<Member>, RetryRun>(import, ())
+        .call_action::<WorkflowRunResource<Member>, RetryRun<Member>>(import, ())
         .acting_as(&ada())
         .await
         .assert_forbidden();

@@ -66,7 +66,7 @@ it('ships every processing order but one', function () {
     $staff = User::query()->where('role', Role::Staff)->firstOrFail();
     $orders = Order::query()->where('status', OrderStatus::Processing)->orderBy('id')->get();
     $held = $orders->firstOrFail();
-    $body = ['selection' => ['all' => true, 'read' => 'processing', 'except' => [$held->number]]];
+    $body = ['selection' => ['all' => true, 'tab' => 'processing', 'except' => [$held->number]]];
 
     withToken(scriptOf($staff, AiScope::Read))
         ->postJson('/admin/api/orders/actions/mark-selected-as-shipped', $body)

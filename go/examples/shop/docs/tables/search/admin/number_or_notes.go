@@ -19,8 +19,8 @@ func NumberOrNotes(o *models.Order) *table.Table {
 		SearchFunc(numberOrNotes)
 }
 
-func numberOrNotes(_ context.Context, query *model.Builder[models.Order], _ *models.User, search string) *model.Builder[models.Order] {
-	return query.WhereEq("number", search).OrWhereLike("notes", "%"+search+"%", false)
+func numberOrNotes(_ context.Context, query *model.Builder[models.Order], _ *models.User, search string) (*model.Builder[models.Order], error) {
+	return query.WhereEq("number", search).OrWhereLike("notes", "%"+search+"%", false), nil
 }
 
 //#endregion tables/search/13

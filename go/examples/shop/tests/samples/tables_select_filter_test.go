@@ -73,7 +73,7 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 		})
 		categories := reordering.Categories().Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).
-				Filters(table.NewRelationshipSelectFilter(&c.Parent, "name").EmptyOption())
+				Filters(table.NewRelationshipSelectFilter(&c.Parent, &c.Parent.Name).EmptyOption())
 		})
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, categories, shop.Tags())
 		options.Packages = []laravel.Package{panel}
@@ -89,12 +89,12 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {
 	options := bootstrap.Options()
 	products := shelvedProducts().Table(func(p *models.Product) *table.Table {
-		return table.New(table.NewTextColumn(&p.Name)).Filters(table.NewRelationshipSelectFilter(&p.Category, "email"))
+		return table.New(table.NewTextColumn(&p.Name)).Filters(table.NewRelationshipSelectFilter(&p.Category, &p.Name))
 	})
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Categories(), shop.Tags())
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by"
+	const want = "halogen: the admin panel's products resource: its table: a field of type string isn't a column of Category"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error %v doesn't say %q", err, want)
 	}

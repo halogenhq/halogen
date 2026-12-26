@@ -415,7 +415,7 @@ All four run in the same transaction as the save, so an error undoes everything.
 
 ## Editing a join table
 
-In a many-to-many relationship, the join table may have columns of its own. For example, a supplier has many products, with a delivery time for each. Pass the relationship and the column to show as the label to :rust[`Repeater::belongs_to_many`]:go[`form.NewBelongsToManyRepeater`]:php[`Repeater::belongsToMany`]:
+In a many-to-many relationship, the join table may have columns of its own. For example, a supplier has many products, with a delivery time for each. Pass the relationship and :rust[the column to show as the label]:go[a function that returns the field to show as the label]:php[the column to show as the label] to :rust[`Repeater::belongs_to_many`]:go[`form.NewBelongsToManyRepeater`]:php[`Repeater::belongsToMany`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/join-rows]{meta='title="src/admin/resources/suppliers.rs" preview="A Products field with a card for Aria Wireless Headphones, marked as preferred, with a lead time of 5 days."'}
 

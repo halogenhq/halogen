@@ -23,7 +23,6 @@ use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Action\HasDefinition;
-use Halogen\Action\NoInput;
 use Halogen\Events\AccountDeleted;
 use Halogen\Panel;
 use Halogen\Resource;
@@ -370,7 +369,7 @@ it('logs the staff in with the code of their fob, which they report as lost', fu
     post('/admin/multi-factor-authentication/challenge', ['provider' => 'key-fob', 'code' => '123456'])->assertRedirect('/admin');
     Http::assertSent(fn (Request $request): bool => $request['user'] === $staff->email && $request['code'] === '123456');
 
-    (new Factors\ReportLostFob)->handle(new NoInput);
+    (new Factors\ReportLostFob)->handle();
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://fobs.example.com/replace');
 });
 
@@ -379,7 +378,7 @@ it('logs a user who lost their phone in with their password alone', function () 
     $staff = member(Role::Staff);
     $staff->forceFill(['has_email_authentication' => true])->save();
 
-    (new Factors\ResetSecondFactors)->handle($staff, new NoInput);
+    (new Factors\ResetSecondFactors)->handle($staff);
 
     post('/admin/login', ['email' => $staff->email, 'password' => 'password'])->assertRedirect('/admin');
 });

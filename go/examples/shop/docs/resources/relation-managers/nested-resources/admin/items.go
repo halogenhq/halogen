@@ -24,7 +24,7 @@ func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Re
 		Form(func(i *models.OrderItem) *form.Form {
 			return form.New(
 				form.NewSelect(&i.ProductID).
-					Relationship(&i.Product, "name").
+					Relationship(&i.Product, &i.Product.Name).
 					Label("Product").
 					Searchable().
 					Required(),
@@ -34,7 +34,7 @@ func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Re
 		}).
 		Table(func(i *models.OrderItem) *table.Table {
 			return table.New(
-				table.NewRelationshipTextColumn(&i.Product, "name").Label("Product"),
+				table.NewTextColumn(&i.Product.Name).Label("Product"),
 				table.NewTextColumn(&i.Quantity).Numeric(0),
 				table.NewTextColumn(&i.UnitPrice).Label("Each").Money("USD"),
 			)

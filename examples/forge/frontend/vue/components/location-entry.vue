@@ -10,8 +10,8 @@ defineProps<CustomEntryProps<LocationProps, Location>>();
 <template>
     <PlaceLink
         :location="value"
-        :zoom="component.props.zoom"
-        :open-map="component.props.openMap"
-        :no-location="component.props.noLocation"
+        :zoom="props.zoom"
+        :open-map="props.openMap"
+        :no-location="props.noLocation"
     />
 </template>

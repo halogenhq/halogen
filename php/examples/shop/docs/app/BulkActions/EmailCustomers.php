@@ -10,7 +10,6 @@ use App\Models\Customer;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -22,8 +21,6 @@ use Illuminate\Support\Facades\Mail;
 /** @extends BulkCollectionAction<Customer, Message> */
 final class EmailCustomers extends BulkCollectionAction
 {
-    protected string $model = Customer::class;
-
     public function ability(): string
     {
         return 'update';
@@ -37,7 +34,8 @@ final class EmailCustomers extends BulkCollectionAction
         ]);
     }
 
-    public function handle(Collection $records, Input $input): ActionResult
+    /** @param Collection<int, Customer> $records */
+    public function handle(Collection $records, Message $input): ActionResult
     {
         Mail::to(Auth::user())
             ->bcc($records)

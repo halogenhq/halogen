@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A sparkline entry draws a small line of how something changes over time. For example, a customer's page may show whether they order more or less often than before. Pass :rust[the relationship and its date]:go[the relationship and its date]:php[the date of the related records] to :rust[`SparklineEntry::trend`]:go[`entries.NewSparklineEntry`]:php[`SparklineEntry::trend`]:
+A sparkline entry draws a small line of how something changes over time. For example, a customer's page may show whether they order more or less often than before. Pass :rust[the relationship and its date]:go[the relationship and a function that returns its date]:php[the date of the related records] to :rust[`SparklineEntry::trend`]:go[`entries.NewSparklineEntry`]:php[`SparklineEntry::trend`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/sparkline_entry.rs#infolists/sparkline-entry/1]{meta='title="src/admin/resources/customers.rs" preview="Orders per month above a line with several peaks."'}
 

@@ -391,7 +391,7 @@ async fn a_shared_list_reaches_the_provider_as_its_table_alone(app: Application)
 
     provider.assert_not_prompted("7f3a91c2");
     // What the shared context's tool returned, as a string in the step's JSON.
-    provider.assert_sent(|step| step.contains(r#"\"read\":\"pending\""#));
+    provider.assert_sent(|step| step.contains(r#"\"tab\":\"pending\""#));
     Ok(())
 }
 

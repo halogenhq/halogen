@@ -1,9 +1,13 @@
 // `@halogenhq/core/screens`: the data of each part of a screen that the assistant composed, which loads apart from the
 // screen, under the part's own query. The screens' writes are the panel's visits.
 import type { ScreenPartData } from './contract.gen';
+import { keepIconNodes } from './icon-nodes';
 import { requestJson } from './writes';
 
 // A part's data at the part's `dataUrl`, with what the viewer changed of its query, such as a table's page or sort.
-export function screenPartData(dataUrl: string, params?: Record<string, unknown>, signal?: AbortSignal) {
-    return requestJson<ScreenPartData>({ method: 'get', url: dataUrl, params, signal });
+// A table, a record and the figures hold their drawings themselves, as the props of a page do.
+export async function screenPartData(dataUrl: string, params?: Record<string, unknown>, signal?: AbortSignal) {
+    const part = await requestJson<ScreenPartData>({ method: 'get', url: dataUrl, params, signal });
+    Object.values(part).forEach(keepIconNodes);
+    return part;
 }

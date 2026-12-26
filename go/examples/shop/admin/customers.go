@@ -82,7 +82,7 @@ func Customers() *Resource[models.Customer] {
 					ColumnSpanFull(),
 				entries.NewTextEntry(&c.Email).
 					Icon(schema.IconMail).
-					URLFunc(func(c *models.Customer) string { return "mailto:" + c.Email }).
+					URLFunc(func(_ context.Context, c *models.Customer) (string, error) { return "mailto:" + c.Email, nil }).
 					Copyable(),
 				entries.NewTextEntry(&c.Phone).Icon(schema.IconPhone).Placeholder("No phone"),
 				entries.NewTextEntry(&c.Country),
@@ -144,10 +144,10 @@ func Customers() *Resource[models.Customer] {
 		})
 }
 
-func hasOrders(_ context.Context, query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
+func hasOrders(_ context.Context, query *model.Builder[models.Customer], _ *models.User, value bool) (*model.Builder[models.Customer], error) {
 	if value {
-		return query.Has("orders")
+		return query.Has("orders"), nil
 	}
 
-	return query.DoesntHave("orders")
+	return query.DoesntHave("orders"), nil
 }

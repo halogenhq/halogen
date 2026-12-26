@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\MediaLibrary;
 
 use Halogen\Action\DeleteAction;
+use Halogen\Attributes\Navigation;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -25,17 +27,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends \Halogen\Resource<Media>
  */
+#[Navigation(icon: Icon::Images)]
+// An application may have a resource of its own at `media`.
+#[Slug('media-library')]
 final class MediaResource extends Resource
 {
     public function __construct(private readonly MediaLibrary $plugin)
     {
         $this->model = Files::model();
-    }
-
-    /** An application may have a resource of its own at `media`. */
-    public function slug(): string
-    {
-        return 'media-library';
     }
 
     public function modelLabel(): string
@@ -51,11 +50,6 @@ final class MediaResource extends Resource
     public function navigationLabel(): string
     {
         return $this->plugin->navigationLabel ?? __('Media');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Images;
     }
 
     public function navigationGroup(): ?string

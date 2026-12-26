@@ -2,6 +2,8 @@ package admin
 
 //#region infolists/sparkline-entry/1
 import (
+	"time"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -29,7 +31,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		}).
 		Infolist(func(c *models.Customer) *entries.Infolist {
 			return entries.New(
-				entries.NewSparklineEntry(&c.Orders, "placed_at").
+				entries.NewSparklineEntry(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 					Per(schema.IntervalMonth).
 					Last(12).
 					Label("Orders per month"),

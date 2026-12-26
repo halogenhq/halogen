@@ -122,9 +122,10 @@ func generate(models map[string]modelStruct, model modelStruct, table tableInfo,
 		value, isJSON := field.json()
 		switch relation := relations[field.column]; {
 		case relation.name != "":
-			if title := titleColumn(models[relation.goType]); title != "" {
-				input = fmt.Sprintf("form.NewSelect(%s).Relationship(%s, %q).Searchable()", ptr, p.field(relation.name), title)
-				filter = fmt.Sprintf("table.NewRelationshipSelectFilter(%s, %q).Searchable()", p.field(relation.name), title)
+			if title, ok := models[relation.goType].titleField(); ok {
+				related := p.field(relation.name)
+				input = fmt.Sprintf("form.NewSelect(%s).Relationship(%s, %s.%s).Searchable()", ptr, related, related, title.name)
+				filter = fmt.Sprintf("table.NewRelationshipSelectFilter(%s, %s.%s).Searchable()", related, related, title.name)
 			} else {
 				input = fmt.Sprintf("form.NewTextInput(%s)", ptr)
 				column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", ptr)

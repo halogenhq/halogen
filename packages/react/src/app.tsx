@@ -1,4 +1,5 @@
 import {
+    isAboveContent,
     isObject,
     cspNonce,
     directionOf,
@@ -18,7 +19,7 @@ import {
 import { defineHalogenElement, loadAssetModules, modulesOf, registeredElement } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
+import { renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import { startChunks } from '@/lib/page-chunks';
 import { appOptions, loadPage } from '@/lib/panel-app';
@@ -86,12 +87,12 @@ void createInertiaApp({
         // The host's components and pages render in the panel's layout, whose pages wait for the asset modules that
         // they show, and in the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
-        // Heading hooks paint with the heading even when their props arrive on a partial reload.
+        // The components that the page paints with, and not those whose props it asks for later.
         const modules = hasModules
             ? loadAssetModules(page ? modulesOf(page) : []).then(() =>
                   Promise.all(
                       (page ? renderHooksOn(page) : [])
-                          .filter((item) => item.propsKey == null || needsHeadingProps(item))
+                          .filter((item) => item.propsKey == null || isAboveContent(item.hook))
                           .map((item) =>
                               registeredElement(item.component)
                                   ? defineHalogenElement(item.component)

@@ -1,6 +1,7 @@
 package form
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -35,11 +36,11 @@ type joinRows struct {
 // NewBelongsToManyRepeater returns a repeater of the links of relation, a
 // pointer to the probe's field of a belongs_to_many relationship whose join
 // table has columns of its own: each item chooses a related record, shown by
-// its titleColumn, in a select that heads it, beside the fields of the join
+// its column that title returns, in a select that heads it, beside the fields of the join
 // row that Schema lays out over a probe of the join row's struct. An item
 // holds its record's key under the related model's key column:
 //
-//	form.NewBelongsToManyRepeater(&u.Categories, "name").Schema(func(b *models.Beat) []form.Component {
+//	form.NewBelongsToManyRepeater(&u.Categories, func(c *models.Category) *string { return &c.Name }).Schema(func(b *models.Beat) []form.Component {
 //		return []form.Component{form.NewToggle(&b.LeadEditor), form.NewDatePicker(&b.Since)}
 //	})
 //
@@ -48,7 +49,8 @@ type joinRows struct {
 // the chosen records, inside its transaction, writing each item's fields into
 // its join row. A record appears once among the items, and each must be one
 // that the select offers, from the related model's resource in the panel.
-func NewBelongsToManyRepeater[R any](relation *[]R, titleColumn string) *Repeater {
+func NewBelongsToManyRepeater[R, V any](relation *[]R, title func(record *R) *V) *Repeater {
+	titleColumn, problem := bind.ColumnBy(title)
 	r := &Repeater{list: list{listCounts: listCounts{processing: maxItemsForProcessing}, withoutReordering: true}}
 	r.field = newField(r, relation)
 	links := &joinRows{
@@ -64,7 +66,7 @@ func NewBelongsToManyRepeater[R any](relation *[]R, titleColumn string) *Repeate
 		title:   titleColumn,
 	}
 	key, err := model.KeyField(reflect.TypeFor[R]())
-	if err != nil {
+	if err := errors.Join(problem, err); err != nil {
 		r.problems = append(r.problems, err)
 	}
 	links.key = key

@@ -6,6 +6,7 @@ namespace Halogen\Tags;
 
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Resource;
@@ -30,6 +31,7 @@ use Spatie\Tags\Tag;
  *
  * @extends \Halogen\Resource<Tag>
  */
+#[Navigation(icon: Icon::Tags)]
 abstract class TagResource extends Resource
 {
     /** Null for the tags without one. */
@@ -58,11 +60,6 @@ abstract class TagResource extends Resource
     public function navigationLabel(): string
     {
         return trans()->string(Str::headline(Str::pluralStudly($this->tagName())));
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Tags;
     }
 
     /** `query()` keeps the tenant's tags. */

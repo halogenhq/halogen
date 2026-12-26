@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -92,7 +94,7 @@ func SpentTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Name),
 		//#region tables/icon-column/progress-column-9
-		table.NewSumProgressColumn(&c.Orders, "total").Label("Spent").MaxValue(1_000),
+		table.NewSumProgressColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").MaxValue(1_000),
 		//#endregion tables/icon-column/progress-column-9
 	)
 }

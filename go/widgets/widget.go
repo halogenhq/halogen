@@ -43,12 +43,11 @@ type Content interface {
 //	func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error)
 //
 // A widget may also have a Heading(ctx context.Context, c *Context[U, F])
-// string method, its heading for the request, in its language, as
-// lang.Get gives it, a Description() string
-// method, and a
-// Name() string method, its name in place of its type's, which keeps its
-// prop and its query string when the type is renamed, or tells apart two
-// types of one name in other packages.
+// string method and a Description method of the same shape, its heading and
+// the line below it for the request, in its language, as lang.Get gives
+// them, and a Name() string method, its name in place of its type's, which
+// keeps its prop and its query string when the type is renamed, or tells
+// apart two types of one name in other packages.
 type Widget[U, F any, C Content] interface {
 	Content(ctx context.Context, c *Context[U, F]) (C, error)
 }
@@ -181,21 +180,25 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	}); ok {
 		item.bound.ColumnSpan = new(spanned.columnSpan())
 	}
-	if described, ok := w.(interface{ Description() string }); ok {
-		item.bound.Description = described.Description()
-	}
-	headed, _ := w.(interface {
+	item.bound.Heading = func(context.Context, bind.WidgetRun) string { return "" }
+	if headed, ok := w.(interface {
 		Heading(ctx context.Context, c *Context[U, F]) string
-	})
-	// A method of another shape, such as 0.4's without the request's context, compiles and would show no heading.
-	if _, ok := reflect.TypeOf(w).MethodByName("Heading"); ok && headed == nil {
-		item.problems = append(item.problems, fmt.Errorf("the %s widget has a Heading that its page can't call: declare it as Heading(ctx context.Context, c *widgets.Context[%s, %s]) string, which reads the request's locale", item.bound.Name, reflect.TypeFor[U](), reflect.TypeFor[F]()))
-	}
-	item.bound.Heading = func(ctx context.Context, run bind.WidgetRun) string {
-		if headed == nil {
-			return ""
+	}); ok {
+		item.bound.Heading = func(ctx context.Context, run bind.WidgetRun) string {
+			return headed.Heading(ctx, &Context[U, F]{ctx: ctx, run: run})
 		}
-		return headed.Heading(ctx, &Context[U, F]{ctx: ctx, run: run})
+	} else {
+		item.unlessCalled(w, "Heading")
+	}
+	item.bound.Description = func(context.Context, bind.WidgetRun) string { return "" }
+	if described, ok := w.(interface {
+		Description(ctx context.Context, c *Context[U, F]) string
+	}); ok {
+		item.bound.Description = func(ctx context.Context, run bind.WidgetRun) string {
+			return described.Description(ctx, &Context[U, F]{ctx: ctx, run: run})
+		}
+	} else {
+		item.unlessCalled(w, "Description")
 	}
 	item.bound.Content = func(ctx context.Context, run bind.WidgetRun) (any, error) {
 		content, err := w.Content(ctx, &Context[U, F]{ctx: ctx, run: run})
@@ -209,6 +212,13 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	}
 
 	return item
+}
+
+// A method of another shape, such as one without the request's context, compiles and would show nothing.
+func (i *Item) unlessCalled(w any, method string) {
+	if _, ok := reflect.TypeOf(w).MethodByName(method); ok {
+		i.problems = append(i.problems, fmt.Errorf("the %s widget has a %s that its page can't call: declare it as %[2]s(ctx context.Context, c *widgets.Context[%[3]s, %[4]s]) string, which reads the request's locale", i.bound.Name, method, i.user, i.filters))
+	}
 }
 
 // Page is a resource's page that shows a header or footer widget.

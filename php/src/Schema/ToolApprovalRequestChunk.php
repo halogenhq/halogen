@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ToolApprovalRequestChunk extends WireObject implements MessageChunk
 {
     protected const array TAGS = ['type' => 'tool-approval-request'];

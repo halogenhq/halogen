@@ -138,7 +138,7 @@ func TestAScriptCantSortFilterOrGroupPostsByTheirFees(t *testing.T) {
 	ctx := client.Context()
 	api := halogentest.NewAPI(t, client, "admin", forgeAPI, tests.Staff(t, ctx, models.RoleAdmin))
 
-	for _, query := range []string{"sort=fee", "filter%5Bfee%5D=100", "group=fee", "read=archive"} {
+	for _, query := range []string{"sort=fee", "filter%5Bfee%5D=100", "group=fee", "tab=archive", "lens=archive", "tab=drafts&lens=by-editors"} {
 		response := api.Request(http.MethodGet, "/posts?"+query, nil)
 		halogentest.AssertProblemStatus(t, response, http.StatusUnprocessableEntity)
 		// A query string's parameter has no JSON Pointer: the detail names it.

@@ -65,16 +65,17 @@ type globalSearch struct {
 	limit   *int
 	order   int
 	split   *bool
-	modify  func(query rows.Rows, text string) rows.Rows
+	modify  func(ctx context.Context, query rows.Rows, text string) rows.Rows
 	details func(ctx context.Context, record any) []GlobalSearchDetail
 	title   func(ctx context.Context, record any) string
-	url     func(record any) string
+	url     func(ctx context.Context, record any) (string, error)
 	actions func(ctx context.Context, record any) ([]GlobalSearchAction, error)
 	parent  bind.Relation
 }
 
 // GloballySearchableAttributes opts the resource into the palette. Each
-// pointer names a field of the probe, as in return []any{&p.Title, &p.Excerpt}.
+// pointer names a field of the probe, or a text field of a belongs-to
+// relationship's record, as in return []any{&p.Title, &p.Author.Name}.
 func (r *Resource[M, U]) GloballySearchableAttributes(fields func(*M) []any) *Resource[M, U] {
 	r.engine.search.fields = nil
 	if fields != nil {
@@ -83,33 +84,31 @@ func (r *Resource[M, U]) GloballySearchableAttributes(fields func(*M) []any) *Re
 	return r
 }
 
-type searchRelation func(*bind.Probe) (bind.RelatedColumn, error)
+// The related text column that ptr names through a belongs-to relationship, and whether it names one.
+func searchedRelation(probe *bind.Probe, ptr any) (bind.RelatedColumn, bool, error) {
+	named, name, err := probe.Related(ptr)
+	if named == nil || err != nil {
+		return bind.RelatedColumn{}, named != nil, err
+	}
+	relation, err := probe.Relation(named)
+	if err != nil {
+		return bind.RelatedColumn{}, true, err
+	}
+	if relation.Kind != "belongs_to" {
+		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks through a belongs_to relationship, but %s is a %s", relation.Name, relation.Kind)
+	}
+	column, err := bind.ColumnOf(relation.Related, name)
+	if err != nil {
+		return bind.RelatedColumn{}, true, err
+	}
+	if bind.ValueType(column.Type).Kind() != reflect.String {
+		return bind.RelatedColumn{}, true, fmt.Errorf("the global search looks in text, but the %s column of %s is a %s", name, relation.Name, column.Type)
+	}
 
-// GlobalSearchRelationship names a text column of a belongs-to relation
-// alongside the model's fields in GloballySearchableAttributes.
-func GlobalSearchRelationship[R, V any](relation **R, field func(*R) *V) any {
-	return searchRelation(func(probe *bind.Probe) (bind.RelatedColumn, error) {
-		rel, err := probe.Relation(relation)
-		if err != nil {
-			return bind.RelatedColumn{}, err
-		}
-		if rel.Kind != "belongs_to" {
-			return bind.RelatedColumn{}, fmt.Errorf("global search needs a belongs-to relation, got %s", rel.Name)
-		}
-		related, p := bind.NewProbe[R]()
-		col, err := related.Resolve(field(p))
-		if err != nil {
-			return bind.RelatedColumn{}, err
-		}
-		typ := col.Type
-		if typ.Kind() == reflect.Pointer {
-			typ = typ.Elem()
-		}
-		if typ.Kind() != reflect.String {
-			return bind.RelatedColumn{}, fmt.Errorf("global search needs a text column on %s", rel.Name)
-		}
-		return bind.RelatedColumn{Relation: rel.Name, Kind: rel.Kind, Table: related.Table(), Key: rel.OwnerKey, Owner: probe.Table(), ForeignKey: rel.ForeignKey, Column: col.Column, Text: true}, nil
-	})
+	return bind.RelatedColumn{
+		Relation: relation.Name, Kind: relation.Kind, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
+		Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: name, Text: true,
+	}, true, nil
 }
 
 // GlobalSearchResultsLimit sets the maximum number of matches, ten by
@@ -137,13 +136,14 @@ func (r *Resource[M, U]) WithoutSplitGlobalSearchTerms() *Resource[M, U] {
 	return r
 }
 
-// ModifyGlobalSearchQueryFunc tunes the scoped query, for example to load
-// the relations that a result's details read.
-func (r *Resource[M, U]) ModifyGlobalSearchQueryFunc(modify func(*model.Builder[M], string) *model.Builder[M]) *Resource[M, U] {
+// ModifyGlobalSearchQueryFunc tunes the scoped query for the request on ctx
+// and the text that it searches for, for example to load the relations that
+// a result's details read.
+func (r *Resource[M, U]) ModifyGlobalSearchQueryFunc(modify func(ctx context.Context, query *model.Builder[M], search string) (*model.Builder[M], error)) *Resource[M, U] {
 	r.engine.search.modify = nil
 	if modify != nil {
-		r.engine.search.modify = func(query rows.Rows, text string) rows.Rows {
-			return query.Scope(rows.Narrowed(func(b *model.Builder[M]) *model.Builder[M] { return modify(b, text) }))
+		r.engine.search.modify = func(ctx context.Context, query rows.Rows, text string) rows.Rows {
+			return query.Scope(rows.NarrowedOr(func(b *model.Builder[M]) (*model.Builder[M], error) { return modify(ctx, b, text) }))
 		}
 	}
 	return r
@@ -166,8 +166,8 @@ func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(context.Context,
 }
 
 // GlobalSearchResultURLFunc replaces a result's link when it returns a URL.
-func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(*M) string) *Resource[M, U] {
-	r.engine.search.url = valueOver(link)
+func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(ctx context.Context, record *M) (string, error)) *Resource[M, U] {
+	r.engine.search.url = readOver(link)
 	return r
 }
 
@@ -192,13 +192,17 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 	if s.limit != nil && *s.limit < 1 {
 		problems = append(problems, fmt.Errorf("GlobalSearchResultsLimit must be positive"))
 	}
-	for _, ptr := range s.fields(probe) {
-		if relation, ok := ptr.(searchRelation); ok {
-			col, err := relation(probe)
-			if err != nil {
-				problems = append(problems, callsite.Within("GloballySearchableAttributes", err))
-				continue
-			}
+	fields, err := bind.Declared(func() ([]any, error) { return s.fields(probe), nil })
+	if err != nil {
+		return append(problems, callsite.Within("GloballySearchableAttributes", err))
+	}
+	for _, ptr := range fields {
+		col, isRelated, err := searchedRelation(probe, ptr)
+		if err != nil {
+			problems = append(problems, callsite.Within("GloballySearchableAttributes", err))
+			continue
+		}
+		if isRelated {
 			if shown, ok := r.resolved.list.Related[col.Relation+"__"+col.Column]; ok {
 				col.Exact = shown.Exact
 			}
@@ -266,7 +270,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 		if s.modify == nil {
 			return b
 		}
-		return s.modify(b, text)
+		return s.modify(ctx, b, text)
 	}
 	limit := 10
 	if s.limit != nil {
@@ -318,7 +322,11 @@ func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchR
 	}
 	s := &r.search
 	if s.url != nil {
-		location = cmp.Or(s.url(record), location)
+		replaced, err := s.url(ctx, record)
+		if err != nil {
+			return nil, err
+		}
+		location = cmp.Or(replaced, location)
 	}
 	if !safeurl.IsSafe(location) {
 		laravel.Report(ctx, fmt.Errorf("halogen: %s returned an unsafe global search URL", r.labels.Slug))

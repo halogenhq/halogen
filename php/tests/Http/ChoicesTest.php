@@ -456,3 +456,15 @@ it('draws the icons that it finds, and the one that the form holds', function ()
     saves($forge->series, ['icon' => 'radio']);
     expect(data_get(seriesPage($forge->series), 'optionLabels.icon'))->toEqual(['radio' => $lucide['radio']]);
 })->skip(! is_file(IconDrawings::FILE), 'CI writes the copy of the drawings.');
+
+it('finds the icons that an answer names without their drawings', function () {
+    expect(IconDrawings::undrawn(json_decode(<<<'JSON'
+        {
+            "table": {"resource": {"icon": "users", "iconNodes": {"users": []}}, "recordIconNodes": {"pin": []}},
+            "cells": [{"icon": "pin"}, {"icon": "scan-eye"}],
+            "optionLabels": {"icon": {"mic": []}, "author": "Mia"},
+            "record": {"icon": "mic", "nextIcon": "a word"},
+            "icons": {"draft": "pencil"}
+        }
+        JSON)))->toBe(['pencil', 'scan-eye']);
+})->skip(! is_file(IconDrawings::FILE), 'CI writes the copy of the drawings.');

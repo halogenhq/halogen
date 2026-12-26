@@ -247,6 +247,10 @@ macro_rules! write_event {
             pub resource: String,
             /// The record's key, such as `42`.
             pub key: Value,
+            /// The record's title, which its resource gives it. None without one, and for a column whose type or
+            /// whose model keeps its value secret.
+            #[serde(default)]
+            pub title: Option<String>,
             /// The key of the user who wrote the record.
             pub actor: Value,
             /// Where the write comes from.
@@ -299,6 +303,10 @@ macro_rules! action_event {
             pub resource: String,
             /// The record's key, such as `42`.
             pub key: Value,
+            /// The record's title, which its resource gives it. None without one, and for a column whose type or
+            /// whose model keeps its value secret.
+            #[serde(default)]
+            pub title: Option<String>,
             /// The key of the user who ran the action.
             pub actor: Value,
             /// Where the run comes from.

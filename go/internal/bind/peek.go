@@ -18,8 +18,8 @@ type Peek struct {
 // PeekFuncOf returns the peek whose entries choose names over a probe of M.
 func PeekFuncOf[M any](choose func(p *M) PeekBinder) *Peek {
 	return &Peek{Model: reflect.TypeFor[M](), Choose: func() ([]string, error) {
-		p := new(M)
-		return choose(p).BindPeek(ProbeOf(p))
+		probe, p := NewProbe[M]()
+		return choose(p).BindPeek(probe)
 	}}
 }
 

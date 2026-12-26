@@ -2,12 +2,9 @@
 // its week and back, moves it and makes it longer from the keyboard, and selects a day to plan one. The meetup ends
 // each scenario where the seed put it.
 import type { Locator, Page } from '@playwright/test';
-import { audit, expect, signIn, staff, test } from './support';
+import { audit, expect, nextMeetup, signIn, staff, test } from './support';
 
 const TITLE = 'WebAssembly beyond the browser';
-
-// The seed plans the meetup six days ahead, at 18:00 in Hanoi, which is 11:00 UTC on the same day.
-const planned = () => new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
 
 // Another day of the meetup's week, whichever day the week starts on.
 function another(day: string): string {
@@ -51,7 +48,7 @@ test.describe('an organiser', () => {
     test.use({ storageState: staff('admin') });
 
     test('opens the calendar from the toolbar, drags a meetup to another day and back', async ({ page }) => {
-        const date = planned();
+        const date = nextMeetup();
         await page.goto('/admin/forge/meetups');
         await page.getByRole('button', { name: 'Calendar', exact: true }).click();
         await expect(page).toHaveURL(/layout=calendar/);
@@ -75,7 +72,7 @@ test.describe('an organiser', () => {
     });
 
     test('moves a meetup from the keyboard, where it keeps the focus', async ({ page }) => {
-        const date = planned();
+        const date = nextMeetup();
         await page.goto(`/admin/forge/meetups?layout=calendar&calendar=week&date=${date}`);
         await meetup(page).focus();
         await page.keyboard.press('Space');
@@ -98,7 +95,7 @@ test.describe('an organiser', () => {
     });
 
     test('selects a day to plan a meetup on it', async ({ page }) => {
-        const date = another(planned());
+        const date = another(nextMeetup());
         await page.goto(`/admin/forge/meetups?layout=calendar&date=${date}`);
         await expect(meetup(page)).toBeVisible();
         const { x, y } = await middle(day(page, date));

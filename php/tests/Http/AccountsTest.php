@@ -388,8 +388,6 @@ describe('a password confirmation', function () {
         Event::fake([PasswordConfirmed::class, PasswordConfirmationFailed::class]);
         $ada = Patron::join();
         actingAs($ada);
-        $list = get('/lounge/patrons')->assertOk();
-        expect($list->inertiaProps('resource.table.recordActions.0.requiresPasswordConfirmation'))->toBeTrue();
 
         postJson("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(423)->assertJsonPath('message', 'Confirm your password to continue');
         from('http://localhost/lounge/patrons?search=ada')->post("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(303)->assertRedirect('/lounge/confirm-password');

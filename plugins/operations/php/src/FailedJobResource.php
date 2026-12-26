@@ -7,6 +7,7 @@ namespace Halogen\Operations;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\ViewAction;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -22,6 +23,7 @@ use Halogen\Table\TextColumn;
 use SortDirection;
 
 /** @extends \Halogen\Resource<FailedJob> */
+#[Navigation(icon: Icon::CircleX, sort: 2)]
 final class FailedJobResource extends Resource implements HasNavigationBadge
 {
     use PlacedByPlugin;
@@ -43,16 +45,6 @@ final class FailedJobResource extends Resource implements HasNavigationBadge
     public function navigationLabel(): string
     {
         return __('Failed jobs');
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::CircleX;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function navigationBadge(): ?NavigationBadge

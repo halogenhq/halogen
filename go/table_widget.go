@@ -82,8 +82,8 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		}
 	}
 	scoped := resource.withinParents(r, resource.scoped(r))
-	if defaults.Narrow != nil {
-		scoped = defaults.Narrow(scoped)
+	if defaults.Scope != nil {
+		scoped = defaults.Scope.Apply(r, scoped)
 	}
 	listing, err := resource.index(r, scoped, query, limit)
 	if err != nil {

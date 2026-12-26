@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
@@ -26,15 +25,15 @@ func Orders() *Resource[models.Order] {
 		GloballySearchableAttributes(func(o *models.Order) []any {
 			return []any{
 				&o.Number,
-				halogen.GlobalSearchRelationship(&o.Customer, func(c *models.Customer) *string { return &c.Name }),
+				&o.Customer.Name,
 			}
 		}).
 		//#region resources/global-search/5
 		GlobalSearchResultTitleFunc(func(_ context.Context, o *models.Order) string {
 			return "Order #" + o.Number
 		}).
-		GlobalSearchResultURLFunc(func(o *models.Order) string {
-			return "/admin/orders?search=" + url.QueryEscape(o.Number)
+		GlobalSearchResultURLFunc(func(_ context.Context, o *models.Order) (string, error) {
+			return "/admin/orders?search=" + url.QueryEscape(o.Number), nil
 		}).
 		//#endregion resources/global-search/5
 		Form(func(o *models.Order) *form.Form {

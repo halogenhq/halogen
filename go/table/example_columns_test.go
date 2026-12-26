@@ -27,7 +27,7 @@ func ExampleNewRelationshipTextColumn() {
 	panel := Panel(func(p *Post) *table.Table {
 		return table.New(
 			table.NewTextColumn(&p.Title),
-			table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Searchable().Sortable(),
+			table.NewTextColumn(&p.Author.Name).Label("Author").Searchable().Sortable(),
 		)
 	})
 

@@ -39,7 +39,7 @@ final class SketchResource extends Resource
             ]),
             CustomField::make($post->status, 'StatusWheel')->default('draft'),
             CustomField::make($post->featured, 'Lamp')->visibleFor('feature'),
-            CustomField::make($post->fee, 'Dial')->rule('max:100'),
+            CustomField::make($post->fee, 'Dial')->rules(['max:100']),
         ]);
     }
 

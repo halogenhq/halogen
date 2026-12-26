@@ -84,8 +84,8 @@ func (r *Resource[M, U]) ImportWithExtra[E any, I ImportSchema](build func(p *M,
 		if r.engine.newExtra == nil || reflect.TypeOf(r.engine.newExtra()).Elem() != extra {
 			return bind.Importer{}, fmt.Errorf("it takes the extra input %s, which isn't the form's: give the form the same one with FormWithExtra", extra)
 		}
-		in := new(E)
-		probe.WithExtra(bind.ProbeOf(in))
+		beside, in := bind.NewProbe[E]()
+		probe.WithExtra(beside)
 		return build(p, in).BindImport(probe)
 	})
 

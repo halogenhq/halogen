@@ -113,7 +113,12 @@ func ItemProbeOf(t reflect.Type) *Probe {
 		}
 	}
 
-	return &Probe{value: reflect.New(t), model: t, fields: fields}
+	value := reflect.New(t)
+	if t.Kind() == reflect.Struct {
+		allocateRelated(value.Elem())
+	}
+
+	return &Probe{value: value, model: t, fields: fields}
 }
 
 // ProbeValue returns the value of probe, a probe of an I, which its fields

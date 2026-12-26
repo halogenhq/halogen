@@ -22,7 +22,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(
-				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).
 					Label("Customer").
 					Required(),
 			)

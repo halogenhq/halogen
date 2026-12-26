@@ -29,15 +29,15 @@ final class DoctorCommand extends Command
 
             return self::FAILURE;
         }
-        $report = $checkup->reports();
-        ['panels' => $panels, 'problems' => $problems] = $report;
+        ['panels' => $panels, 'problems' => $problems] = $checkup->reports();
+        // A release installs no development package, so only a developer's machine is asked for one.
+        $faults = $this->laravel->environment('local') ? $analysis->problems() : [];
+        $problems += count($faults);
         if ($this->option('json')) {
-            $this->line(json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $this->line(json_encode(['panels' => $panels, 'problems' => $problems, ...($faults === [] ? [] : ['analysis' => $faults])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
             array_map($this->print(...), $panels);
-            if ($this->laravel->environment('local')) {
-                array_map($this->components->warn(...), $analysis->advice());
-            }
+            array_map($this->components->warn(...), $faults);
             $problems === 0 ? $this->components->success('No problems found.') : $this->components->warn("{$problems} problems found.");
         }
 

@@ -39,7 +39,7 @@ contract-checks = []
 testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "=0.7.0" }
+halogen-macros = { path = "../halogen-macros", version = "=0.8.0-dev.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
@@ -55,7 +55,7 @@ jsonschema.workspace = true
 # rmcp's tools describe their inputs with.
 schemars.workspace = true
 percent-encoding = "2"
-# Reads the host's files for the generators: the models for `make:halogen-resource --generate`, and the places where
+# Reads the host's files for the generators: the models for `make:halogen-resource`, and the places where
 # the code they add goes.
 syn = { version = "3", features = ["full", "visit"], optional = true }
 # The byte ranges of those places, which syn's spans hold only with `span-locations`.

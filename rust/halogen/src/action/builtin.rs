@@ -8,7 +8,7 @@ use laravel::model::Column;
 use serde_json::{Map, Value};
 
 use super::definition::{ActionSpec, ForUser, default_label};
-use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
+use super::{ActionDefinition, ActionName, ActionOf, ActionResult, BulkActionOf};
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
@@ -349,7 +349,9 @@ impl ActionName for DissociateBulkAction {
     const NAME: &'static str = BuiltinActionName::Dissociate.as_str();
 }
 
-impl<R: ModelResource> Action<R> for EditAction {
+impl<R: ModelResource> ActionOf<R> for EditAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -367,7 +369,9 @@ impl<R: ModelResource> Action<R> for EditAction {
     }
 }
 
-impl<R: ModelResource> Action<R> for ViewAction {
+impl<R: ModelResource> ActionOf<R> for ViewAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -385,7 +389,9 @@ impl<R: ModelResource> Action<R> for ViewAction {
     }
 }
 
-impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
+impl<R: ModelResource<User: PanelUser>> ActionOf<R> for DeleteAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -411,7 +417,9 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
     }
 }
 
-impl<R: ModelResource> Action<R> for ReplicateAction {
+impl<R: ModelResource> ActionOf<R> for ReplicateAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -430,7 +438,9 @@ impl<R: ModelResource> Action<R> for ReplicateAction {
     }
 }
 
-impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
+impl<R: ModelResource> BulkActionOf<R> for DeleteBulkAction {
+    type Model = R::Model;
+    type User = R::User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -465,7 +475,9 @@ fn unlinks_through_its_manager() -> laravel::Error {
 macro_rules! unlink_actions {
     ($($action:ty, $bulk:ty;)*) => {
         $(
-            impl<R: ModelResource> Action<R> for $action {
+            impl<R: ModelResource> ActionOf<R> for $action {
+                type Model = R::Model;
+                type User = R::User;
                 type Input = ();
 
                 fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
@@ -486,7 +498,9 @@ macro_rules! unlink_actions {
                 }
             }
 
-            impl<R: ModelResource> BulkAction<R> for $bulk {
+            impl<R: ModelResource> BulkActionOf<R> for $bulk {
+                type Model = R::Model;
+                type User = R::User;
                 type Input = ();
 
                 fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {

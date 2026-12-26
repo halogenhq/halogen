@@ -30,7 +30,7 @@ func Bind[I any](transfer, label string, build func(in *I) []form.Component) (*b
 		return nil, fmt.Errorf("its options are a %s: take a struct that holds what the fields set", input)
 	}
 	probe, in := bind.NewProbe[I]()
-	bound, err := form.New(build(in)...).BindForm(probe)
+	bound, err := bind.Declared(func() (bind.Form, error) { return form.New(build(in)...).BindForm(probe) })
 	if err != nil {
 		return nil, fmt.Errorf("its options: %w", err)
 	}

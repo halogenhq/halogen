@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class HasDefinition
 {
-    /** @var class-string<TModel> */
+    /** @var class-string<TModel> Without one, the action runs on the model of whatever places it. */
     protected string $model;
 
     /**
@@ -40,11 +40,11 @@ abstract class HasDefinition
      *
      * @internal
      *
-     * @param  class-string<Model>  $model
+     * @param  class-string<Model|Input>  $model
      */
     final public function on(string $model): static
     {
-        if (! isset($this->model) || $this->model === $model || ! is_a($model, $this->model, true)) {
+        if (isset($this->model) && ($this->model === $model || ! is_a($model, $this->model, true))) {
             return $this;
         }
         $placed = clone $this;
@@ -54,7 +54,7 @@ abstract class HasDefinition
         return $placed;
     }
 
-    /** @return class-string<TModel> The model of the resource whose list or page has the action. */
+    /** @return class-string<TModel> The model of the resource whose list or page has the action, or the data of the page whose form does. */
     final public function model(): string
     {
         return $this->model;

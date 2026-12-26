@@ -2,7 +2,7 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use crate::Input;
-use crate::action::{Action, ActionName};
+use crate::action::{ActionName, ActionOf};
 use crate::model_column::IntoModelColumns;
 use crate::relation_manager::OwnedBy;
 use crate::resource::engine::managers::ManagesRelation;
@@ -89,7 +89,7 @@ impl<R: ModelResource> AiAccess<R> {
     #[must_use]
     pub fn action_with<A>(mut self, tool: impl FnOnce(ActionTool<A::Input>) -> ActionTool<A::Input>) -> Self
     where
-        A: Action<R>,
+        A: ActionOf<R, Model = R::Model, User = R::User>,
     {
         let tool = tool(ActionTool {
             description: None,

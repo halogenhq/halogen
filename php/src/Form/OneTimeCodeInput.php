@@ -55,7 +55,7 @@ final class OneTimeCodeInput extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return ['string', "digits:{$this->length}"];
     }

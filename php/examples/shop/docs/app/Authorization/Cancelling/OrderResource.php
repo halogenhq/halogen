@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Auth;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;
@@ -32,11 +30,11 @@ final class OrderResource extends Resource
         return Form::make([
             Select::enum($order->status)
                 ->required()
-                ->rule(function (string $attribute, mixed $value, Closure $fail): void {
+                ->rules([function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value === OrderStatus::Cancelled->value && ! Auth::user()?->isAdmin()) {
                         $fail('The selected status is invalid.');
                     }
-                }),
+                }]),
         ]);
     }
     // #endregion users-and-access/authorization/2

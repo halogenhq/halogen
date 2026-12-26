@@ -60,6 +60,7 @@ type entry[Self any] struct {
 	source    source
 	ptr       any
 	column    string
+	relatedBy bind.RelatedColumns
 	aggregate string
 	trend     *sparkline.Trend
 	name      string
@@ -87,7 +88,7 @@ type entry[Self any] struct {
 	// The labels of the entry's texts by their prop, which each request reads in its locale.
 	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
-	url             func(record any) string
+	url             func(ctx context.Context, record any) (string, error)
 	urlModel        reflect.Type
 	openURLInNewTab bool
 	columnSpan      *schema.Responsive[schema.ColumnSpan]
@@ -108,14 +109,32 @@ func (e *entry[Self]) ofRelated(self Self, binding binds, field any) {
 	e.Binds(binding)
 }
 
-func (e *entry[Self]) ofRelationship(self Self, binding binds, relation any, column string) {
-	e.self, e.source, e.ptr, e.column = self, sourceRelationship, relation, column
+func (e *entry[Self]) ofRelationship(self Self, binding binds, relation any) {
+	e.self, e.source, e.ptr = self, sourceRelationship, relation
 	e.Binds(binding)
 }
 
-func (e *entry[Self]) ofAggregate(self Self, binding binds, relation any, fn, column string) {
-	e.self, e.source, e.ptr, e.aggregate, e.column = self, sourceAggregate, relation, fn, column
+func (e *entry[Self]) ofAggregate(self Self, binding binds, relation any, fn string) {
+	e.self, e.source, e.ptr, e.aggregate = self, sourceAggregate, relation, fn
 	e.Binds(binding)
+}
+
+// The related model's column that the constructor's function names.
+func (e *entry[Self]) relates(column bind.RelatedColumns) {
+	e.column, e.relatedBy = column.Name(), column
+}
+
+// A pointer into a related record, such as &p.Author.Name, shows the relationship's column.
+func (e *entry[Self]) relate(probe *bind.Probe) error {
+	if e.source != sourceField {
+		return nil
+	}
+	relation, column, err := probe.Related(e.ptr)
+	if relation != nil {
+		e.source, e.ptr, e.column = sourceRelationship, relation, column
+	}
+
+	return err
 }
 
 func (e *entry[Self]) ofTrend(self Self, binding binds, trend *sparkline.Trend) {
@@ -249,10 +268,10 @@ func (e *entry[Self]) Alignment(alignment schema.Alignment) Self {
 
 // URLFunc links the value to the URL that url gives a record of M. A URL
 // that is empty, or isn't relative nor over the web, mail or the phone,
-// links nowhere.
-func (e *entry[Self]) URLFunc[M any](url func(record *M) string) Self {
+// links nowhere, and an error fails the page.
+func (e *entry[Self]) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) Self {
 	e.urlModel = reflect.TypeFor[M]()
-	e.url = func(record any) string { return url(rows.As[M](record)) }
+	e.url = func(ctx context.Context, record any) (string, error) { return url(ctx, rows.As[M](record)) }
 
 	return e.self
 }
@@ -354,6 +373,9 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 		if !place.Infolist {
 			return b, fmt.Errorf("the %s entry shows related records, which the View page loads with its record: put it in the resource's Infolist", relation.Name)
 		}
+		if err := e.relatedBy.Check(relation.Related); err != nil {
+			return b, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
+		}
 		// A repeatable entry repeats the related records themselves.
 		if e.column == "" {
 			b.entry.Name = relation.Name
@@ -374,10 +396,8 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 		if err != nil {
 			return b, err
 		}
-		if e.column != "" {
-			if _, err := bind.ColumnOf(relation.Related, e.column); err != nil {
-				return b, err
-			}
+		if err := e.relatedBy.Check(relation.Related); err != nil {
+			return b, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 		}
 		var field bind.Field
 		if e.aggregate == "count" {
@@ -462,11 +482,16 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
 		}
 		link := e.url
-		b.entry.URL = func(record any) string {
-			if location := link(record); location != "" && safeurl.IsSafe(location) {
-				return location
+		b.entry.URL = func(ctx context.Context, record any) (string, error) {
+			location, err := link(ctx, record)
+			if err != nil {
+				return "", fmt.Errorf("the %s entry's URL: %w", name, err)
 			}
-			return ""
+			if !safeurl.IsSafe(location) {
+				return "", nil
+			}
+
+			return location, nil
 		}
 	}
 	b.entry.SuffixAction = e.suffixAction

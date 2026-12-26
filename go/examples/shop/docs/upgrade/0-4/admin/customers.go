@@ -4,8 +4,6 @@ package admin
 
 //#region upgrade/0-4/relationship-filter
 import (
-	"context"
-
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/table"
@@ -15,7 +13,7 @@ import (
 
 // WaitingTab holds the customers with a paid order that hasn't shipped.
 func WaitingTab() *table.Tab {
-	return table.NewTab("waiting").QueryFunc(func(_ context.Context, query *model.Builder[models.Customer], _ *models.User) *model.Builder[models.Customer] {
+	return table.NewTab("waiting").Scope(func(query *model.Builder[models.Customer]) *model.Builder[models.Customer] {
 		return query.HasWhere("orders", func(orders *model.Builder[models.Order]) *model.Builder[models.Order] {
 			return orders.WhereEq("status", models.OrderStatusProcessing)
 		})

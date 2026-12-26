@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Component, PanelUser};
+use crate::{Component, IconNodes, PanelUser};
 
 /// What an entry of the activity log records.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +137,9 @@ pub struct ActivityRestorePreview {
     /// The fields that the restore changes, in the form's order: none when the record holds their old values
     /// already.
     pub changes: Vec<ActivityChange>,
+    /// The drawings of the icons that the changes' fields name.
+    #[serde(rename = "iconNodes", default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The record's version as the preview read it: none for a resource that checks no versions.
     pub version: Option<Value>,
 }
@@ -160,6 +163,9 @@ pub struct ActivityRestoreWrite {
 pub struct ActivityPage {
     /// The page's entries, newest first.
     pub data: Vec<ActivityEntry>,
+    /// The drawings of the icons that the changes' fields name.
+    #[serde(rename = "iconNodes", default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 #[cfg(test)]

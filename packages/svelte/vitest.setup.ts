@@ -1,4 +1,6 @@
-import { followPage, trackVisits } from '@halogenhq/core';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { followPage, keepIconNodes, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/svelte';
 import { overlays } from '@ui-sdk/core/overlays';
 import { flushSync } from 'svelte';
@@ -11,6 +13,10 @@ declare global {
 // What the app's entry starts before Inertia, which the components' writes and toasts read.
 trackVisits();
 followPage();
+
+// The server sends the drawing of each icon that it names, which the components' tests render without a page.
+const drawings = fileURLToPath(import.meta.resolve('lucide-static/icon-nodes.json'));
+keepIconNodes({ iconNodes: JSON.parse(readFileSync(drawings, 'utf8')) });
 
 // A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner. What an event
 // changes is drawn once it returns.
@@ -48,6 +54,7 @@ if (typeof window !== 'undefined') {
     HTMLElement.prototype.hidePopover = function () {};
     Element.prototype.getAnimations = () => [];
     Element.prototype.scrollIntoView = function () {};
+    Element.prototype.scrollTo = function () {};
     Element.prototype.checkVisibility = () => true;
     Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
     document.elementFromPoint = () => null;

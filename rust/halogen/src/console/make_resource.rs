@@ -37,7 +37,6 @@ pub(super) async fn make_resource(
 ) -> laravel::Result<u8> {
     let base = laravel::config().app.base_path.clone();
     let mut options = Options {
-        generate: flags.generate,
         record_title_attribute: record_title_attribute.as_deref(),
         view,
         simple,
@@ -55,12 +54,12 @@ pub(super) async fn make_resource(
             .into_iter()
             .filter(|model| !is_reserved(model))
             .collect();
-        let (mut tables, mut notes) = read_tables(&base, &models, None, flags.generate).await;
+        let (mut tables, mut notes) = read_tables(&base, &models, None).await;
         let related: Vec<String> = managed_models(&base, &models, None)
             .into_iter()
             .filter(|related| !models.contains(related))
             .collect();
-        let (related, related_notes) = read_tables(&base, &related, None, flags.generate).await;
+        let (related, related_notes) = read_tables(&base, &related, None).await;
         tables.extend(related);
         notes.extend(related_notes);
         options.tables = Some(&tables);
@@ -82,12 +81,12 @@ pub(super) async fn make_resource(
         }
         Err(error) => return Ok(report(console, Err(error))),
     };
-    let (mut tables, mut notes) = read_tables(&base, std::slice::from_ref(&model), options.path, flags.generate).await;
+    let (mut tables, mut notes) = read_tables(&base, std::slice::from_ref(&model), options.path).await;
     let related: Vec<String> = managed_models(&base, std::slice::from_ref(&model), options.path)
         .into_iter()
         .filter(|related| related.studly() != model.studly())
         .collect();
-    let (related, related_notes) = read_tables(&base, &related, None, flags.generate).await;
+    let (related, related_notes) = read_tables(&base, &related, None).await;
     tables.extend(related);
     notes.extend(related_notes);
     options.tables = Some(&tables);
@@ -98,24 +97,16 @@ pub(super) async fn make_resource(
     Ok(report(console, made))
 }
 
-/// What `--generate` reads of the models' tables, by model.
+/// The models' tables that the generators read, by model.
 pub(crate) type Tables = BTreeMap<String, Table>;
 
 /// Reads the table of each of `models` of the project at `base`, the one in `path` when it is
-/// given, when `generate` asks for the fields: a column's length, its unique index and whether it
-/// holds long text, which the model's Rust types don't say. A table that the database hasn't got, or
+/// given: a column's length, its unique index and whether it holds long text, which the model's Rust
+/// types don't say. A table that the database hasn't got, or
 /// that it can't read, is a note, and its model's fields go without them.
-pub(crate) async fn read_tables(
-    base: &Path,
-    models: &[String],
-    path: Option<&Path>,
-    generate: bool,
-) -> (Tables, Vec<Note>) {
+pub(crate) async fn read_tables(base: &Path, models: &[String], path: Option<&Path>) -> (Tables, Vec<Note>) {
     let mut tables = Tables::new();
     let mut notes = Vec::new();
-    if !generate {
-        return (tables, notes);
-    }
     let krate = Crate::read(base);
     for name in models {
         // `make` reports a model that it can't find.
@@ -139,7 +130,7 @@ pub(crate) async fn read_tables(
     (tables, notes)
 }
 
-/// The models that the relation managers of `models` relate to, which `--generate` writes beside
+/// The models that the relation managers of `models` relate to, which the command writes beside
 /// their resources, each once.
 fn managed_models(base: &Path, models: &[String], path: Option<&Path>) -> BTreeSet<String> {
     let krate = Crate::read(base);
@@ -175,9 +166,6 @@ fn without_resource(krate: &Crate) -> Vec<String> {
 /// How `make:halogen-resource` writes the resource.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Options<'a> {
-    /// Choose the form fields, table columns and relation managers from the model's fields, and test
-    /// the resource.
-    pub(crate) generate: bool,
     /// The column that labels the records, rather than the one the command picks.
     pub(crate) record_title_attribute: Option<&'a str>,
     /// Authorize the View page with the policy's `view`.
@@ -217,12 +205,11 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
     Ok(notes)
 }
 
-/// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it.
-/// With `generate`, it also writes a relation manager for each of the model's relations that list
+/// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it. It
+/// also writes a relation manager for each of the model's relations that list
 /// their records, and `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
-        generate,
         record_title_attribute,
         view,
         simple,
@@ -246,19 +233,11 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     let resource_file = format!("src/admin/resources/{module}.rs");
     let test_file = format!("tests/{module}_resource.rs");
     project.refuse_existing(&resource_file, force)?;
-    if generate {
-        project.refuse_existing(&test_file, force)?;
-    }
+    project.refuse_existing(&test_file, force)?;
 
     let mut notes = Vec::new();
-    let (relations, managers) = if generate {
-        (
-            project.relations(&krate, parsed, &mut notes)?,
-            project.managed_relations(&krate, parsed, force, &mut notes),
-        )
-    } else {
-        (Vec::new(), Vec::new())
-    };
+    let relations = project.relations(&krate, parsed, &mut notes)?;
+    let managers = project.managed_relations(&krate, parsed, force, &mut notes);
     let policy_module = project.policy(&krate, &found, view, &mut notes)?;
 
     let manager_names: Vec<String> = managers
@@ -269,7 +248,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         model: parsed,
         module: &found.module,
         policy_module: &policy_module,
-        generate,
         table: tables.and_then(|tables| tables.get(&parsed.name)),
         relations: &relations,
         record_title_attribute,
@@ -279,16 +257,13 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     .render(&project);
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
-    if generate {
-        for (field, why) in skipped(parsed) {
-            notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
-        }
+    for (field, why) in skipped(parsed) {
+        notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
     }
     project.export("src/admin/resources/mod.rs", &module, &[&resource], &mut notes)?;
     let call = format!(".resource::<resources::{resource}>()");
     project.add_to_panel(PANEL, "resources", "resource", &resource, &call, &mut notes)?;
     let flags = Flags {
-        generate: true,
         force,
         path: path.map(Path::to_path_buf),
         ..Flags::default()
@@ -296,9 +271,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     for relation in &managers {
         notes.extend(make_relation_manager::make(base, &name, relation, &flags, tables)?);
     }
-    if generate {
-        project.test(&krate, &found, &test_file, &mut notes)?;
-    }
+    project.test(&krate, &found, &test_file, &mut notes)?;
     Ok(notes)
 }
 
@@ -509,17 +482,7 @@ mod tests {
         ])
     }
 
-    const GENERATE: Options = Options {
-        generate: true,
-        record_title_attribute: None,
-        view: false,
-        simple: false,
-        force: false,
-        path: None,
-        tables: None,
-    };
     const FORCE: Options = Options {
-        generate: false,
         record_title_attribute: None,
         view: false,
         simple: false,
@@ -536,7 +499,7 @@ mod tests {
         let project = blog();
         project.write("src/models/tag.rs", TAG);
 
-        let notes = make(&project.0, "Tag", &GENERATE).unwrap();
+        let notes = make(&project.0, "Tag", &Options::default()).unwrap();
 
         let resource = project.read("src/admin/resources/tags.rs");
         assert!(
@@ -647,7 +610,7 @@ mod tests {
     #[test]
     fn a_missing_model_is_an_error() {
         let project = blog();
-        let error = make(&project.0, "Tag", &GENERATE).unwrap_err();
+        let error = make(&project.0, "Tag", &Options::default()).unwrap_err();
         assert!(error.starts_with("There's no `#[model] struct Tag`"), "{error}");
     }
 
@@ -752,7 +715,7 @@ mod tests {
         let tables = Tables::from([("Tag".to_owned(), table)]);
         let options = Options {
             tables: Some(&tables),
-            ..GENERATE
+            ..Options::default()
         };
 
         let notes = make(&project.0, "Tag", &options).unwrap();
@@ -805,7 +768,7 @@ mod tests {
             "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {}\n",
         );
 
-        let notes = make_all(&project.0, &GENERATE).unwrap();
+        let notes = make_all(&project.0, &Options::default()).unwrap();
         let posts = project.read("src/admin/resources/posts.rs");
         // As rustfmt wraps them, or not where it isn't installed.
         let unwrapped: String = posts.split_whitespace().collect();
@@ -838,6 +801,6 @@ mod tests {
         );
         assert!(notes.contains(&reserved), "{notes:?}");
         assert!(!project.exists("src/admin/resources/database_notifications.rs"));
-        assert_eq!(make_all(&project.0, &GENERATE).unwrap(), [reserved]);
+        assert_eq!(make_all(&project.0, &Options::default()).unwrap(), [reserved]);
     }
 }

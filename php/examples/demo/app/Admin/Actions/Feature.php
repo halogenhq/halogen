@@ -8,17 +8,13 @@ use App\Models\Post;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post, NoInput> */
 final class Feature extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'feature';
@@ -36,10 +32,10 @@ final class Feature extends Action
             ->visibleUsing(fn (Post $post): bool => $post->published || $post->featured);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $post): ActionResult
     {
-        $record->forceFill(['featured' => ! $record->featured])->save();
+        $post->forceFill(['featured' => ! $post->featured])->save();
 
-        return ActionResult::success($record->featured ? __('Featured on the home page') : __('Taken off the home page'));
+        return ActionResult::success($post->featured ? __('Featured on the home page') : __('Taken off the home page'));
     }
 }

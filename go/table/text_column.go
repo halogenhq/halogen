@@ -81,28 +81,35 @@ func newTextColumn(ptr any) *TextColumn {
 //	table.NewTextColumn(&p.Name)
 //
 // Its label derives from the column's name, "Name" for name.
+//
+// field may point into the record of a relationship to one, one level deep,
+// as in table.NewTextColumn(&p.Author.Name): the column shows the related
+// record's value, or nothing without a related record. It is named after the
+// relationship and the column, author__name. The list searches it, and sorts
+// it through a belongs_to relationship alone, with the records that relate
+// none last in both directions, unless it pages by cursor.
+// [NewRelationshipTextColumn] shows a column of a relationship to several.
 func NewTextColumn[V any](field *V) *TextColumn {
 	return newTextColumn(field)
 }
 
-// NewRelationshipTextColumn returns a column that shows column, a column of
-// the record that relation, a pointer to the probe's field of a
-// relationship, relates to each record, or nothing when it relates none:
+// NewRelationshipTextColumn returns a column that shows the list of the
+// values of column, a column of the records that relation, a pointer to the
+// probe's field of a relationship to several, relates to each record:
 //
-//	table.NewRelationshipTextColumn(&p.Author, "name")
+//	table.NewRelationshipTextColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })
 //
-// A relationship to many records, such as &p.Tags, shows the list of their
-// values, which List, Bulleted and LimitList format, without the records in
-// the trash of the related model's resource. Its setters are checked against
-// the column's type, or a list of it for a relationship to many.
+// List, Bulleted and LimitList format the list, which leaves out the records
+// in the trash of the related model's resource. The column's setters are
+// checked against a list of the column's type.
 //
-// The column is named after the relationship and the column, author__name.
-// The list sorts it through a belongs_to relationship alone, with the
-// records that relate none last in both directions, unless it pages by
-// cursor. It searches it through any relationship to one model.
-func NewRelationshipTextColumn[R any](relation *R, column string) *TextColumn {
+// The column is named after the relationship and the column, tags__name. The
+// list searches it, and can't sort by it. [NewTextColumn] shows a column of a
+// relationship to one record.
+func NewRelationshipTextColumn[R, V any](relation *[]R, column func(record *R) *V) *TextColumn {
 	c := newTextColumn(relation)
-	c.kind, c.relatedColumn = kindRelated, column
+	c.kind = kindRelated
+	c.relates(bind.RelatedBy(column))
 
 	return c
 }
@@ -150,9 +157,10 @@ func NewExistsTextColumn[R any](relation *R) *TextColumn {
 // which the model holds in its field tagged model:"sum=comments.votes":
 //
 //	CommentsSumVotes *int64 `json:"comments_sum_votes,omitzero" model:"sum=comments.votes"`
-func NewSumTextColumn[R any](relation *R, column string) *TextColumn {
+func NewSumTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
 	c := newTextColumn(relation)
-	c.kind, c.relatedColumn = kindSum, column
+	c.kind = kindSum
+	c.relates(bind.RelatedBy(column))
 
 	return c
 }
@@ -165,9 +173,10 @@ func NewSumTextColumn[R any](relation *R, column string) *TextColumn {
 // model:"avg=comments.rating":
 //
 //	CommentsAvgRating *float64 `json:"comments_avg_rating,omitzero" model:"avg=comments.rating"`
-func NewAvgTextColumn[R any](relation *R, column string) *TextColumn {
+func NewAvgTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
 	c := newTextColumn(relation)
-	c.kind, c.relatedColumn = kindAvg, column
+	c.kind = kindAvg
+	c.relates(bind.RelatedBy(column))
 
 	return c
 }
@@ -449,7 +458,7 @@ func (c *TextColumn) DescriptionFunc[M any](description func(ctx context.Context
 // of the related model, which its boot checks. One query reads the related
 // records of a page:
 //
-//	table.NewRelationshipTextColumn(&p.Customer, "name").URLToRelated()
+//	table.NewTextColumn(&o.Customer.Name).URLToRelated()
 func (c *TextColumn) URLToRelated() *TextColumn {
 	c.cells.url, c.toRelated = nil, true
 
@@ -465,7 +474,7 @@ func (c *TextColumn) URLToRelated() *TextColumn {
 // related model must have a resource with an infolist, which the panel's boot
 // checks. One query reads the related records of a page:
 //
-//	table.NewRelationshipTextColumn(&p.Customer, "name").Peek()
+//	table.NewTextColumn(&o.Customer.Name).Peek()
 func (c *TextColumn) Peek() *TextColumn {
 	c.peek = &bind.Peek{}
 
@@ -475,8 +484,8 @@ func (c *TextColumn) Peek() *TextColumn {
 // PeekFunc is Peek with the entries of the infolist that choose names over
 // the related model's probe, in its order:
 //
-//	table.NewRelationshipTextColumn(&c.Post, "title").PeekFunc(func(p *models.Post) *entries.Peek {
-//		return entries.NewPeek(&p.Title, &p.Status).Relationship(&p.Author, "name")
+//	table.NewTextColumn(&c.Post.Title).PeekFunc(func(p *models.Post) *entries.Peek {
+//		return entries.NewPeek(&p.Title, &p.Status, &p.Author.Name)
 //	})
 func (c *TextColumn) PeekFunc[M any](choose func(p *M) *entries.Peek) *TextColumn {
 	c.peek = bind.PeekFuncOf(func(p *M) bind.PeekBinder { return choose(p) })
@@ -488,10 +497,10 @@ func (c *TextColumn) PeekFunc[M any](choose func(p *M) *entries.Peek) *TextColum
 // place of the row's link, or to none for "" or a URL that isn't safe to
 // follow. The list runs it on the server, for each row. A URL into the
 // panel opens as a visit of the panel, and any other in place of it, unless
-// OpenURLInNewTab.
-func (c *TextColumn) URLFunc[M any](url func(record *M) string) *TextColumn {
+// OpenURLInNewTab. An error fails the list.
+func (c *TextColumn) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url, c.toRelated = func(record any) string { return url(rows.As[M](record)) }, false
+	c.cells.url, c.toRelated = urlOver(url), false
 
 	return c
 }
@@ -511,6 +520,9 @@ func (c *TextColumn) Default(value any) *TextColumn {
 }
 
 func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
+	if err := c.relate(probe); err != nil {
+		return bound{}, err
+	}
 	shown, base, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err

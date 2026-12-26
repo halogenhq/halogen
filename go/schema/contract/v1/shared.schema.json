@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, shared",
-    "description": "The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
+    "description": "The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `pageHookProps` comes with each page that has such a hook, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
     "$defs": {
         "AssetModule": {
             "additionalProperties": false,
@@ -485,10 +485,6 @@
                 "databaseNotifications": {
                     "$ref": "#/$defs/DatabaseNotifications",
                     "description": "The users' notifications, when the panel keeps them: the bell in the header shows the prop\n`unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite\nscroll prop `databaseNotifications`."
-                },
-                "defaultThemeMode": {
-                    "$ref": "#/$defs/ThemeMode",
-                    "description": "The theme of a user who hasn't chosen one, the system's unless set."
                 },
                 "density": {
                     "$ref": "#/$defs/Density",
@@ -1008,7 +1004,7 @@
                     "tsType": "unknown"
                 },
                 "propsKey": {
-                    "description": "The key of the component's props in the optional shared prop `renderHookProps`, which the\npage asks for once the component shows, when each visit computes them for the user on the page.",
+                    "description": "The key of the component's props when each visit computes them for the user on the page: in the shared\nprop `pageHookProps` for a hook above the page's content, which are `contentBefore`,\n`pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, and in the optional shared prop\n`renderHookProps` for any other, which the page asks for once the component shows.",
                     "type": "string"
                 },
                 "resources": {
@@ -1080,6 +1076,11 @@
                         "null"
                     ]
                 },
+                "pageHookProps": {
+                    "additionalProperties": true,
+                    "description": "The props of the render hooks' components above the page's content that each visit computes for the user on the\npage, with its resource and its record, by their `propsKey`. A component scoped to resources or pages has props on\nthose alone.",
+                    "type": "object"
+                },
                 "panel": {
                     "$ref": "#/$defs/Panel",
                     "description": "The panel, with the sidebar and the user menu of a member."
@@ -1096,7 +1097,7 @@
                 },
                 "renderHookProps": {
                     "additionalProperties": true,
-                    "description": "The props of the render hooks' components that each visit computes for the user on the page,\nwith its resource and its record, by their `propsKey`, once a page that shows one of them asks\nfor them. A component scoped to resources has props on those resources' pages alone.",
+                    "description": "The props of the other render hooks' components that each visit computes for the user on the\npage, by their `propsKey`, once a page that shows one of them asks for them. A component scoped to resources has props on those resources' pages alone.",
                     "type": [
                         "object",
                         "null"
@@ -1272,23 +1273,6 @@
             },
             "type": "object",
             "additionalProperties": false
-        },
-        "ThemeMode": {
-            "description": "The theme of the panel's pages, which the user menu's theme choice picks among.",
-            "oneOf": [
-                {
-                    "const": "light",
-                    "description": "Light."
-                },
-                {
-                    "const": "dark",
-                    "description": "Dark."
-                },
-                {
-                    "const": "system",
-                    "description": "The system's color scheme."
-                }
-            ]
         },
         "UserMenu": {
             "description": "The user menu of the logged-in user: where it shows, and its items in groups, which its theme\nchoice and logout follow.",

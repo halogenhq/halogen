@@ -19,8 +19,6 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
-    protected string $model = Order::class;
-
     public function recordTitle(Columns $order): Column
     {
         return $order->number;

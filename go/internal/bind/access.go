@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"slices"
 	"strings"
 
 	"halogenhq.dev/halogen/schema"
@@ -167,6 +168,12 @@ func itemsKey(column, block string) string {
 // its blocks of the type block.
 func (a Access) Items(column, block string) Access {
 	return a.items[itemsKey(column, block)]
+}
+
+// HidesAny reports whether the access hides a field, of the items of a list
+// too.
+func (a Access) HidesAny() bool {
+	return len(a.hidden) > 0 || slices.ContainsFunc(slices.Collect(maps.Values(a.items)), Access.HidesAny)
 }
 
 func (a Access) isRestricted() bool {

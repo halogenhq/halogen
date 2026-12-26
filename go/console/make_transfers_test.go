@@ -25,7 +25,7 @@ func Posts() *Resource[models.Post] {
 
 func publishing(p *models.Post) *form.Section {
 	return form.NewSection("Publishing").Schema(
-		form.NewSelect(&p.AuthorID).Relationship(&p.Author, "name").Searchable(),
+		form.NewSelect(&p.AuthorID).Relationship(&p.Author, &p.Author.Name).Searchable(),
 		form.NewDatePicker(&p.DueOn),
 		form.NewTextInput(&p.Title),
 	)
@@ -62,7 +62,7 @@ func TestTheImporterStubWritesAColumnForEachFieldOfTheForm(t *testing.T) {
 	// nothing.
 	want := "\treturn imports.New(\n" +
 		"\t\timports.NewColumn(&p.Title).RequiredMapping(),\n" +
-		"\t\timports.NewRelationshipColumn(&p.Author, \"name\"),\n" +
+		"\t\timports.NewColumn(&p.Author.Name),\n" +
 		"\t\timports.NewColumn(&p.DueOn),\n" +
 		"\t)\n"
 	if !strings.Contains(string(source), "func PostImport(p *models.Post) *imports.Importer {") || !strings.Contains(string(source), want) {

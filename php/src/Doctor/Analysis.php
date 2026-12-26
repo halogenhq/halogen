@@ -44,8 +44,8 @@ final readonly class Analysis
         return array_values(array_filter($paths, $this->files->exists(...)));
     }
 
-    /** @return list<string> What keeps PHPStan from checking a resource's columns, which stops no panel. */
-    public function advice(): array
+    /** @return list<string> What keeps PHPStan from checking a resource's columns, each with its fix. */
+    public function problems(): array
     {
         if (! $this->isInstalled()) {
             return ["PHPStan checks each column's name and type with Larastan: run `composer require --dev ".self::PACKAGE.'`.'];

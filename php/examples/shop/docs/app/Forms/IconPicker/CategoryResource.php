@@ -17,8 +17,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Category> */
 final class CategoryResource extends Resource
 {
-    protected string $model = Category::class;
-
     public function recordTitle(Columns $category): Column
     {
         return $category->name;

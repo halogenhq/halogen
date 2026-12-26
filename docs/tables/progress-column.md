@@ -128,7 +128,7 @@ You may measure how many related records there are using :rust[`ProgressColumn::
 The customer model holds the count in a field named `OrdersCount` and tagged `model:"count"`.
 :::
 
-If the reward depends on how much a customer spends, use :rust[`ProgressColumn::sum`]:go[`table.NewSumProgressColumn`]:php[`ProgressColumn::sum`]. Pass the relationship and the field to add up:
+If the reward depends on how much a customer spends, use :rust[`ProgressColumn::sum`]:go[`table.NewSumProgressColumn`]:php[`ProgressColumn::sum`]. Pass the relationship and :rust[the field to add up]:go[a function that returns the field to add up]:php[the field to add up]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]{meta='preview="Ethan Carter with a full bar for 1,149 of 1,000 and Poppy Turner with a short bar for 129 of 1,000."'}
 

@@ -13,7 +13,7 @@ export function CustomLayoutView({ component, slots }: { component: CustomLayout
         return (
             <HostComponent<CustomLayoutProps<unknown, ReactNode>>
                 name={component.component}
-                props={{ component, slots }}
+                props={{ component, props: component.props, slots }}
             />
         );
     }
@@ -31,7 +31,7 @@ function RegisteredLayout({ component, slots }: { component: CustomLayout; slots
         const slotNames = slots.map((_, index) => layoutSlot(index));
         return (
             <Suspense fallback={null}>
-                <HostElement name={component.component} props={{ component, slotNames }}>
+                <HostElement name={component.component} props={{ component, props: component.props, slotNames }}>
                     {slots.map((slot, index) => (
                         <div key={slotNames[index]} slot={slotNames[index]} className="min-w-0">
                             {slot}
@@ -42,6 +42,9 @@ function RegisteredLayout({ component, slots }: { component: CustomLayout; slots
         );
     }
     return (
-        <HostComponent<CustomLayoutProps<unknown, ReactNode>> name={component.component} props={{ component, slots }} />
+        <HostComponent<CustomLayoutProps<unknown, ReactNode>>
+            name={component.component}
+            props={{ component, props: component.props, slots }}
+        />
     );
 }

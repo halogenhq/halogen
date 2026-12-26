@@ -199,6 +199,14 @@ pub trait ResourceEngine: Send + Sync {
         Box::pin(async move { self.edit_form().current_version(record).await })
     }
 
+    /// The title of `record` as the events of the resource that a write dispatches carry it, which leaves out a secret
+    /// column's value.
+    ///
+    /// # Errors
+    ///
+    /// When the record isn't one of the resource's, or doesn't serialize.
+    fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
+
     /// What a run changed in `record` since `before`, as the events of the resource that it
     /// dispatches carry it.
     ///

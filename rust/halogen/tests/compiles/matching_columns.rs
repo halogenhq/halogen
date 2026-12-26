@@ -41,7 +41,7 @@ fn fields_take_columns_of_their_types() {
     ));
     let _ = Form::<Post>::new().components((
         Select::relationship(Post::id, Post::title)
-            .query_with(|mut query, _user: &String| {
+            .scope(|mut query| {
                 query.push("published");
                 query
             })

@@ -46,6 +46,12 @@ pub trait TypedResource<U>: Send + Sync {
     /// The title that the resource gives `record`, over its title column's.
     fn own_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
 
+    /// The title of `record` as its write events carry it.
+    fn reported_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
+
+    /// Whether the resource gives its records a title of its own.
+    fn has_own_title(&self) -> bool;
+
     /// The View page of the record of `key`.
     fn view_record<'a>(
         &'a self,

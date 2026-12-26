@@ -124,7 +124,7 @@ For the user who opened the page, use `Auth::user()`.
 
 ## Setting the heading
 
-You may show a heading above the widget. :rust[Implement `heading` to build it from the context, or set `HEADING` for a fixed one.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`description` method, or `DESCRIPTION` for a fixed text,]:go[`Description` method]:php[`description` method] adds a line below it:
+You may show a heading above the widget. :rust[Implement `heading` to build it from the context, or set `HEADING` for a fixed one.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`description` method, or `DESCRIPTION` for a fixed text,]:go[`Description` method, which receives the same,]:php[`description` method] adds a line below it:
 
 ::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-3]{meta='title="src/admin/widgets/orders_to_ship.rs" preview="A widget headed To ship, Olivia Brooks, with a line of text above two stat cards."'}
 
@@ -234,7 +234,7 @@ If none of the kinds fits, you may write the component yourself. :rust[Implement
 
 ::include[../../php/examples/shop/docs/app/Widgets/PackingLine.php#widgets/index/custom-widget]{meta='title="app/Admin/Widgets/PackingLine.php"'}
 
-The component receives this data as `data`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
+The component receives this data as `props`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
 
 ::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title="resources/js/halogen/components/packing-line.{ext}"'}
 

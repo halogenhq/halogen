@@ -23,21 +23,25 @@ type Trend struct {
 	calendar  rows.Calendar
 	last      int
 	related   rows.Model
+	computed  bind.RelatedColumns
+	problem   error
 }
 
 // Of returns the trend of the records of R that relation, a pointer to the
 // probe's field of a relationship to several, relates to each record, by
 // their date column.
-func Of[R any](relation *[]R, date string) *Trend {
+func Of[R, V any](relation *[]R, date func(record *R) *V) *Trend {
+	column, err := bind.ColumnBy(date)
+
 	return &Trend{
-		relation: relation, date: date, last: 30, related: rows.ModelOf[R](),
+		relation: relation, date: column, problem: err, last: 30, related: rows.ModelOf[R](),
 		calendar: rows.Calendar{Interval: schema.IntervalDay, WeekStart: time.Monday},
 	}
 }
 
-// Compute draws function over column, "" for a count.
-func (t *Trend) Compute(function rows.Function, column string) {
-	t.aggregate = rows.Aggregate{Function: function, Column: column}
+// Compute draws function over column, none for a count.
+func (t *Trend) Compute(function rows.Function, column bind.RelatedColumns) {
+	t.aggregate, t.computed = rows.Aggregate{Function: function, Column: column.Name()}, column
 }
 
 // Per buckets the related records per interval.
@@ -48,9 +52,15 @@ func (t *Trend) Last(count int) { t.last = max(count, 1) }
 
 // Bind resolves the trend against probe.
 func (t *Trend) Bind(probe *bind.Probe) (bind.Trend, error) {
+	if t.problem != nil {
+		return bind.Trend{}, t.problem
+	}
 	relation, err := probe.Relation(t.relation)
 	if err != nil {
 		return bind.Trend{}, err
+	}
+	if err := t.computed.Check(relation.Related); err != nil {
+		return bind.Trend{}, fmt.Errorf("the %s sparkline: %w", relation.Name, err)
 	}
 	name := relation.Name + "_trend_" + t.date
 	switch relation.Kind {

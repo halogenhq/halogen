@@ -18,6 +18,7 @@ use crate::form::passwords::Passwords;
 use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::i18n::{self, ACTIVITY_EVENT};
+use crate::icon_nodes;
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
 use crate::resource::unseen::Unseen;
@@ -99,7 +100,8 @@ const CURSOR: &str = "activity";
 
 #[derive(Serialize)]
 struct TimelinePage {
-    data: Vec<schema::ActivityEntry>,
+    #[serde(flatten)]
+    page: schema::ActivityPage,
     #[serde(skip)]
     scroll: ScrollMetadata,
 }
@@ -179,7 +181,10 @@ pub(crate) async fn record_props<U: PanelUser>(
             data.push(entry);
         }
         Ok::<_, laravel::Error>(TimelinePage {
-            data,
+            page: schema::ActivityPage {
+                icon_nodes: icon_nodes::of(&data),
+                data,
+            },
             scroll: page.scroll,
         })
     })
@@ -236,6 +241,7 @@ pub(crate) struct Narrowing {
     passwords: Passwords,
     // The panel's content locales, a translatable field's change showing for each.
     locales: Vec<schema::ContentLocale>,
+    shows_titles: bool,
 }
 
 /// What the log says of an action's runs: the label that the action gives them, or else what the catalogs call its event,
@@ -349,6 +355,14 @@ impl Narrowing {
                 }
             }
         }
+        // A title that the resource computes may read any field, so one that is hidden hides it.
+        let title = schema
+            .record_title_attribute
+            .filter(|_| !resource.identity().has_own_title());
+        let shows_titles = match &title {
+            Some(attribute) => !unseen.holds(attribute),
+            None => unseen.is_empty(),
+        };
         Ok(Self {
             model_label: schema.model_label,
             fields,
@@ -358,6 +372,7 @@ impl Narrowing {
             page_fields,
             passwords,
             locales: content_locales(),
+            shows_titles,
         })
     }
 
@@ -393,7 +408,13 @@ impl Narrowing {
             page_fields: Vec::new(),
             passwords: Passwords::default(),
             locales: content_locales(),
+            shows_titles: false,
         }
+    }
+
+    /// Whether the viewer may see the titles that the entries keep of the records.
+    pub(crate) fn shows_titles(&self) -> bool {
+        self.shows_titles
     }
 
     // `opened` names the pages of the record that the viewer may open, whose own fields show.
@@ -764,6 +785,7 @@ mod tests {
             page_fields: Vec::new(),
             passwords: Passwords::default(),
             locales: Vec::new(),
+            shows_titles: true,
         }
     }
 
@@ -948,6 +970,7 @@ mod tests {
             page_fields: Vec::new(),
             passwords: Passwords::default(),
             locales: Vec::new(),
+            shows_titles: true,
         };
         let changes = narrowing.changes(
             &[

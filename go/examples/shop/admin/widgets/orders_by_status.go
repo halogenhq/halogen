@@ -24,7 +24,7 @@ func (OrdersByStatus) Heading(context.Context, *widgets.Context[models.User, str
 }
 
 // Description says which orders count.
-func (OrdersByStatus) Description() string {
+func (OrdersByStatus) Description(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Placed in the last 30 days."
 }
 

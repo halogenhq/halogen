@@ -16,6 +16,7 @@ use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
 use Halogen\I18n\Translations;
+use Halogen\Icons\IconDrawings;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -58,7 +59,10 @@ final readonly class ActivityRestoreController
         $field = $request->query('field');
         $values = $restore->values($source, is_string($field) && $field !== '' ? [$field] : null);
 
-        return response()->json(new ActivityRestorePreview($this->changes($found, $values), RecordVersion::of($this->resource, $found) ?? Absent::Property))->header('Cache-Control', 'no-store');
+        $changes = $this->changes($found, $values);
+        $preview = new ActivityRestorePreview($changes, IconDrawings::in($changes) ?? Absent::Property, RecordVersion::of($this->resource, $found) ?? Absent::Property);
+
+        return response()->json($preview)->header('Cache-Control', 'no-store');
     }
 
     public function store(Request $request, RecordWriter $writer, string $record, string $entry): RedirectResponse

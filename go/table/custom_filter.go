@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
@@ -31,8 +30,7 @@ type CustomFilter[I any] struct {
 
 	component  string
 	hostProps  any
-	query      *bind.Callback
-	scope      func(ctx context.Context, query rows.Rows, input *I) rows.Rows
+	query      *bind.ValuedNarrowing[*I]
 	indicators func(ctx context.Context, input *I) []*Indicator
 	problems   []error
 }
@@ -100,11 +98,8 @@ func (f *CustomFilter[I]) Promoted() *CustomFilter[I] {
 // ?filter[name][key]= as I's field of that JSON name takes it.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) *model.Builder[M]) *CustomFilter[I] {
-	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
-		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), input))
-	}
+func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) (*model.Builder[M], error)) *CustomFilter[I] {
+	f.query = bind.ValuedQueryOf(narrow)
 
 	return f
 }
@@ -140,7 +135,7 @@ func (f *CustomFilter[I]) decode(value schema.FilterValue) (*I, bool) {
 
 func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	problems := slices.Clone(f.problems)
-	if f.scope == nil {
+	if f.query == nil {
 		problems = append(problems, fmt.Errorf("the %s filter has no query: give it one with QueryFunc", f.name))
 	}
 	encoded, _, err := messages.Props(f.hostProps)
@@ -163,15 +158,15 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 		err = json.Unmarshal(shown, &filter)
 	}
 	problems = append(problems, err)
-	scope := f.scope
-	result := bind.Filter{Name: f.name, Input: reflect.TypeFor[I](), Query: f.query, WithoutQuery: scope == nil}
+	narrow := f.query
+	result := bind.Filter{Name: f.name, Input: reflect.TypeFor[I](), Callbacks: narrow.Callbacks(), WithoutQuery: narrow == nil}
 	result.Constrain = func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 		input, ok := f.decode(value)
-		if scope == nil || !ok {
+		if narrow == nil || !ok {
 			return nil, nil
 		}
 		return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
-			return scope(ctx, query, input)
+			return narrow.Apply(ctx, query, input)
 		}}}, nil
 	}
 	if f.indicators != nil {

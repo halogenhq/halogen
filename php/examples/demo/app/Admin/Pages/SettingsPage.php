@@ -12,6 +12,7 @@ use App\Admin\Clusters\WebsiteCluster;
 use App\Models\PublicationSettings;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\Input;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CodeEditor;
 use Halogen\Form\Form;
@@ -24,6 +25,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Language;
 
 /** @extends FormPage<SettingsData> */
+#[Navigation(icon: Icon::Settings, sort: 1)]
 final class SettingsPage extends FormPage
 {
     protected string $data = SettingsData::class;
@@ -41,16 +43,6 @@ final class SettingsPage extends FormPage
     public function cluster(): string
     {
         return WebsiteCluster::class;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Settings;
-    }
-
-    public function navigationSort(): int
-    {
-        return 1;
     }
 
     public function headerActions(): array

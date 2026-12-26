@@ -51,7 +51,7 @@ pub(crate) fn lens_items<U: PanelUser>(
 ///                     .columns((TextColumn::new(Product::name), TextColumn::new(Product::stock).sortable()))
 ///                     .default_sort(Product::stock, SortDirection::Asc)
 ///             })
-///             .query_with(|query: Builder<Product>, _user: &User| query.filter(Product::stock.lt(10))),
+///             .scope(|query| query.filter(Product::stock.lt(10))),
 ///     ]
 /// }
 /// ```
@@ -113,17 +113,29 @@ impl<M> Lens<M> {
 }
 
 impl<M: HasQuery> Lens<M> {
-    /// Keeps the records that `query` keeps of those that the panel's user reaches through the
-    /// resource. Everything that the list reads starts from it: its rows, tabs, summaries, selections
-    /// and exports. Give the order to the table's `default_sort` or `default_sort_by`.
+    /// Keeps the records that `scope` keeps of those that the panel's user reaches through the
+    /// resource, as in `scope(|query| query.filter(Product::stock.lt(10)))`. Everything that the list
+    /// reads starts from it: its rows, tabs, summaries, selections and exports. Give the order to the
+    /// table's `default_sort` or `default_sort_by`.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(M::Query) -> M::Query + Send + Sync + 'static,
+    {
+        self.query = Some(QueryClosure::scope(scope).after(self.query.take()));
+        self
+    }
+
+    /// Keeps the records that `query` keeps for the panel's user, as [`scope`](Self::scope) does for
+    /// everyone, as in `query_with(|query, user: &User| query.filter(Order::user_id.eq(user.id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, query: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
     {
-        self.query = Some(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
-            query(builder, user)
-        }));
+        let closure = QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| query(builder, user));
+        self.query = Some(closure.after(self.query.take()));
         self
     }
 }

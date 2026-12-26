@@ -24,12 +24,12 @@ func OrderItems() *Resource[models.OrderItem] {
 		Form(func(i *models.OrderItem) *form.Form {
 			return form.New(
 				form.NewSelect(&i.OrderID).
-					Relationship(&i.Order, "number").
+					Relationship(&i.Order, &i.Order.Number).
 					Label("Order").
 					Searchable().
 					Required(),
 				form.NewSelect(&i.ProductID).
-					Relationship(&i.Product, "name").
+					Relationship(&i.Product, &i.Product.Name).
 					Label("Product").
 					Searchable().
 					Required(),
@@ -39,8 +39,8 @@ func OrderItems() *Resource[models.OrderItem] {
 		}).
 		Table(func(i *models.OrderItem) *table.Table {
 			return table.New(
-				table.NewRelationshipTextColumn(&i.Order, "number").Label("Order").Prefix("#"),
-				table.NewRelationshipTextColumn(&i.Product, "name").Label("Product"),
+				table.NewTextColumn(&i.Order.Number).Label("Order").Prefix("#"),
+				table.NewTextColumn(&i.Product.Name).Label("Product"),
 				table.NewTextColumn(&i.Quantity).Numeric(0).Summarize(table.NewSum(), table.NewAverage()),
 				table.NewTextColumn(&i.UnitPrice).Money("USD"),
 			)

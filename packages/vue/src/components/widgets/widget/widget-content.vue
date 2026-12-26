@@ -49,7 +49,7 @@ defineProps<{
         />
         <template #fallback><Loading :widget="widget" /></template>
     </PartSuspense>
-    <HostComponent v-else :name="widget.component" :props="{ widget, data }">
+    <HostComponent v-else :name="widget.component" :props="{ widget, props: data }">
         <template #fallback><Loading :widget="widget" /></template>
     </HostComponent>
 </template>

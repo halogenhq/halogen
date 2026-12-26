@@ -14,6 +14,7 @@ use Halogen\Schema\GlobalSearchResult;
 use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
+use Halogen\Schema\RenderHook;
 use Halogen\Screens\Fault;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Tenant;
@@ -177,8 +178,7 @@ final readonly class PanelTester
     }
 
     /**
-     * Checks what a render hook's `propsUsing()` gives its component on the page at a path, which the browser asks for once
-     * the component shows, against the `<name>.schema.json` beside it.
+     * Checks what a render hook's `propsUsing()` gives its component on the page at a path against the `<name>.schema.json` beside it.
      *
      * @return array<mixed>
      */
@@ -186,10 +186,20 @@ final readonly class PanelTester
     {
         $page = $this->get($path);
         $hooks = is_array($shown = $page->prop('panel.renderHooks')) ? $shown : [];
-        $keys = array_filter(array_map(fn (mixed $hook): mixed => data_get($hook, 'component') === $component ? data_get($hook, 'propsKey') : null, $hooks), is_string(...));
+        $keys = [];
+        foreach ($hooks as $hook) {
+            [$place, $key] = [data_get($hook, 'hook'), data_get($hook, 'propsKey')];
+            if (data_get($hook, 'component') === $component && is_string($place) && is_string($key)) {
+                $keys[$key] = RenderHook::from($place)->isAboveContent();
+            }
+        }
         Assert::assertNotSame([], $keys, "The page renders no hook of [{$component}] with propsUsing(). Check props() with assertCustomProps().");
-        $computed = $this->reload($path, $page, 'renderHookProps')->props->renderHookProps ?? null;
-        $props = array_values(array_filter(array_map(fn (string $key): mixed => data_get($computed, $key), $keys), fn (mixed $props): bool => $props !== null));
+        $asked = in_array(false, $keys, true) ? $this->reload($path, $page, 'renderHookProps') : null;
+        $props = [];
+        foreach ($keys as $key => $isAboveContent) {
+            $props[] = $isAboveContent ? data_get($page->props, "pageHookProps.{$key}") : data_get($asked?->props, "renderHookProps.{$key}");
+        }
+        $props = array_values(array_filter($props, fn (mixed $props): bool => $props !== null));
         Assert::assertNotSame([], $props, "The page isn't one of the resources() of [{$component}].");
         $problems = array_merge(...array_map(fn (mixed $props): array => ContractValidator::describes($schema, $props, "the props of [{$component}]"), $props));
         Assert::assertSame([], $problems, implode("\n", $problems));

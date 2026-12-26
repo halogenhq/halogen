@@ -119,7 +119,9 @@ pub struct RestockInput {
     pub quantity: i32,
 }
 
-impl Action<describe_action::ProductResource> for Restock {
+impl Action for Restock {
+    type Model = Product;
+    type User = User;
     type Input = RestockInput;
 
     fn definition(

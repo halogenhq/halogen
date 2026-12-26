@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 
@@ -26,7 +27,7 @@ func editableColumns(t testing.TB) []conformance.Parts {
 				table.NewCheckboxColumn(&p.Published).WithoutOptimistic(),
 				table.NewSelectColumn(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("published", "Published"), form.Option("archived", "Archived")).
-					DisabledOptionsFunc(func(value string) bool { return value == "archived" }).
+					DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "archived" }).
 					Placeholder("No status"),
 				table.NewSelectColumn(&p.AuthorID).
 					Label("Author").
@@ -46,7 +47,7 @@ func editableColumns(t testing.TB) []conformance.Parts {
 func relatedSelectColumn(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
-			return table.New(table.NewTextColumn(&p.Title), table.NewSelectColumn(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").SearchableOptions().
+			return table.New(table.NewTextColumn(&p.Title), table.NewSelectColumn(&p.AuthorID).Relationship(&p.Author, &p.Author.Name).Label("Author").SearchableOptions().
 				ColorFunc(func(*post) schema.Color { return "" }))
 		}))},
 	}

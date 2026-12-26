@@ -23,8 +23,6 @@ use Illuminate\Support\Facades\Http;
  */
 final class TestStream extends FormAction
 {
-    protected string $model = Meetup::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->label(__('Test stream'))->rateLimit(Limit::perMinute(10));

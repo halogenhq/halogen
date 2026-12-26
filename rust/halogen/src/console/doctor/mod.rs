@@ -659,7 +659,15 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>, depth: Depth) -> Vec<
     }
     if let Some(log) = &panel.features.activity_log {
         match log.store.has_table().await {
-            Ok(true) => {}
+            Ok(true) => match log.store.has_record_title().await {
+                Ok(true) => {}
+                Ok(false) => findings.push(Finding::Blocker(
+                    "The activity log's table has no `record_title` column, so the panel's writes fail: add it with a \
+                     migration, as the upgrade guide to 0.8 shows, and run it."
+                        .to_owned(),
+                )),
+                Err(error) => findings.push(failed("The activity log's columns can't be read", &error)),
+            },
             Ok(false) => findings.push(Finding::Blocker(
                 "The database has no activity log table, which the panel records its writes in: run its migration."
                     .to_owned(),

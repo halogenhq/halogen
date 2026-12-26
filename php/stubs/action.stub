@@ -7,8 +7,6 @@ namespace {{ namespace }};
 /** @extends {{ parent }}<{{ types }}> */
 class {{ class }} extends {{ parent }}
 {
-    protected string $model = {{ model }}::class;
-
     public function ability(): string
     {
         return 'update';
@@ -19,7 +17,7 @@ class {{ class }} extends {{ parent }}
         return $action{{ definition }};
     }
 
-    public function handle(Model $record, Input $input): {{ result }}
+    public function handle({{ parameters }}): {{ result }}
     {
         {{ handle }}
     }

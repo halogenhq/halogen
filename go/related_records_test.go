@@ -100,7 +100,7 @@ func TestAPanelRefusesALayoutThatCantEditItsRelatedRecord(t *testing.T) {
 		},
 		{
 			func(p *crate) []form.Component {
-				return []form.Component{form.NewGroup().Relationship(&p.Courier, named), form.NewSelect(&p.CourierID).Relationship(&p.Courier, "name").Required()}
+				return []form.Component{form.NewGroup().Relationship(&p.Courier, named), form.NewSelect(&p.CourierID).Relationship(&p.Courier, &p.Courier.Name).Required()}
 			},
 			"its form edits the courier relationship's record and writes its foreign key courier_id too, which would relate another record: keep the layout or the field",
 		},

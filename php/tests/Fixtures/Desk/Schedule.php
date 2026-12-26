@@ -19,8 +19,6 @@ use Illuminate\Support\Carbon;
 /** @extends Action<Post, PublishInput> */
 final class Schedule extends Action implements FooterAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -34,7 +32,7 @@ final class Schedule extends Action implements FooterAction
         ]);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $record, PublishInput $input): ActionResult
     {
         $record->forceFill(['published_at' => $input->published_at])->save();
 

@@ -75,14 +75,14 @@ func TestATableWidgetsLimitShowsTheFirstRecordsWithoutAPager(t *testing.T) {
 
 func TestATableWidgetNarrowsItsModelsQuery(t *testing.T) {
 	narrowed := false
-	defaults, err := tableDefaults(NewTableWidget[order]().QueryFunc(func(query *model.Builder[order]) *model.Builder[order] {
+	defaults, err := tableDefaults(NewTableWidget[order]().Scope(func(query *model.Builder[order]) *model.Builder[order] {
 		narrowed = true
 		return query
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaults.Narrow(rows.Of(model.Query[order]()))
+	defaults.Scope.Apply(t.Context(), rows.Of(model.Query[order]()))
 	if !narrowed {
 		t.Error("the widget doesn't narrow its model's query")
 	}

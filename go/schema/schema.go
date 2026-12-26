@@ -79,8 +79,9 @@ type Action struct {
 	// RequiresConfirmation is whether the action asks the user to confirm before it runs.
 	RequiresConfirmation bool `json:"requiresConfirmation"`
 	// RequiresPasswordConfirmation is whether a run needs the user's password, or their second factor,
-	// confirmed within the panel's timeout: a run without it leads to the confirm page first.
-	RequiresPasswordConfirmation *bool `json:"requiresPasswordConfirmation,omitzero"`
+	// confirmed within the panel's timeout: a run without it leads to the confirm page first. It stays
+	// on the server.
+	RequiresPasswordConfirmation *bool `json:"-"`
 	// RequiresVersion is whether a run carries the version of the record as the page or the row showed
 	// it, which the server compares with the record's current one before the action runs: a record
 	// action's in its state's `version`, a bulk action's per selected row in the list's
@@ -1709,8 +1710,8 @@ type Table struct {
 	// no column shows, or, empty, it searches through a method of the resource's.
 	SearchLabels []string `json:"searchLabels,omitzero"`
 	// SearchMode is how the search matches the searchable columns, when not by the text that they
-	// contain.
-	SearchMode SearchMode `json:"searchMode,omitzero"`
+	// contain. It stays on the server.
+	SearchMode SearchMode `json:"-"`
 	// SearchOnBlur is whether the search input searches only as it loses the focus or the user presses
 	// Enter, rather than as the user types.
 	SearchOnBlur *bool `json:"searchOnBlur,omitzero"`
@@ -1739,7 +1740,8 @@ type Table struct {
 	// once the user leaves it, rather than returning to them.
 	WithoutQueryPersistence *bool `json:"withoutQueryPersistence,omitzero"`
 	// WithoutSavedViews is whether the list offers no Views menu, though the panel keeps saved views.
-	WithoutSavedViews *bool `json:"withoutSavedViews,omitzero"`
+	// It stays on the server, whose `savedViews` prop is null.
+	WithoutSavedViews *bool `json:"-"`
 	// WithoutStackedOnMobile is whether a phone shows the table's rows as rows of cells, which scroll
 	// sideways, rather than as cards of label and value pairs.
 	WithoutStackedOnMobile *bool `json:"withoutStackedOnMobile,omitzero"`

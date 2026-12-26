@@ -130,7 +130,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 			schema.RichEditorToolGridDelete,
 		).
 		CustomBlock(meetupCard).
-		Mentions[models.User]("name", "name", "email").
+		Mentions(func(u *models.User) *string { return &u.Name }, func(u *models.User) []any { return []any{&u.Name, &u.Email} }).
 		MinHeight("20rem").
 		ResizableImages().
 		FileAttachmentsDisk("local").

@@ -47,8 +47,8 @@ func (p *Plugin[U]) roles() *halogen.Resource[Role, U] {
 		Placement(&p.placement).
 		WithoutTenantScope().
 		Policy(p.policy()).
-		QueryFunc(func(ctx context.Context, query *model.Builder[Role], _ *U) *model.Builder[Role] {
-			return query.WhereEq("guard_name", p.panel.ID()).WhereIn("team_id", teams(ctx))
+		QueryFunc(func(ctx context.Context, query *model.Builder[Role], _ *U) (*model.Builder[Role], error) {
+			return query.WhereEq("guard_name", p.panel.ID()).WhereIn("team_id", teams(ctx)), nil
 		}).
 		RecordTitleAttribute(func(r *Role) *string { return &r.Name }).
 		Form(func(r *Role) *form.Form {

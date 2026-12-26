@@ -40,7 +40,7 @@ func productTable(p *models.Product) *table.Table {
 }
 ```
 
-A field or a column points to a field of your model, so a wrong name doesn't compile. A column of a relationship is a name, as in `table.NewRelationshipTextColumn(&p.Category, "name")`, which the panel checks when it starts. The policy decides who can open the list and who can save. `panels`, `Resource` and `Policy` are the panel's own names for your user type, as in [Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/panel.go).
+A field or a column points to a field of your model, so a wrong name doesn't compile. A column of a related record is a pointer too, as in `table.NewTextColumn(&p.Category.Name)`. The policy decides who can open the list and who can save. `panels`, `Resource` and `Policy` are the panel's own names for your user type, as in [Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/panel.go).
 
 The [quickstart](https://halogenhq.dev/go/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/go/docs/0.x/forms) and [Tables](https://halogenhq.dev/go/docs/0.x/tables).
 

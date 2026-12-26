@@ -162,11 +162,16 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
+	title, err := r.reportedTitle(ctx, record)
+	if err != nil {
+		return nil, err
+	}
 
 	return record, dispatchWrite(ctx, RecordCreated{
 		Panel:    panelOf(ctx),
 		Resource: r.labels.Slug,
 		Key:      key,
+		Title:    title,
 		Actor:    auth.ID(ctx),
 		Changes:  append(changes, relatedChanges...),
 	})
@@ -371,8 +376,12 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err != nil {
 		return err
 	}
+	title, err := r.reportedTitle(ctx, record)
+	if err != nil {
+		return err
+	}
 
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // The save of the action that writes, if it has its own, comes before the resource's.

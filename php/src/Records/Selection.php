@@ -42,7 +42,7 @@ final readonly class Selection
                 'keys', 'except' => is_array($value) && count($value) <= ($name === 'keys' ? self::MOST_KEYS : self::MOST_EXCEPTED) && array_is_list($value) && array_all($value, fn (mixed $key): bool => is_int($key) || is_string($key)),
                 'all' => is_bool($value),
                 'filters' => is_array($value) && ($value === [] || ! array_is_list($value)),
-                'search', 'read' => is_string($value),
+                'search', 'tab', 'lens' => is_string($value),
                 default => null,
             };
             if ($isTaken !== true) {
@@ -56,16 +56,16 @@ final readonly class Selection
         if ($refused !== []) {
             throw ValidationException::withMessages($refused);
         }
-        /** @var array{keys?: list<int|string>, all?: bool, except?: list<int|string>, filters?: array<string, mixed>, search?: string, read?: string} $sent */
+        /** @var array{keys?: list<int|string>, all?: bool, except?: list<int|string>, filters?: array<string, mixed>, search?: string, tab?: string, lens?: string} $sent */
         $keys = self::texts($sent['keys'] ?? []);
         if ($sent['all'] ?? false) {
             if ($keys === []) {
-                return new self(matching: ['filter' => $sent['filters'] ?? [], 'search' => $sent['search'] ?? null, 'read' => $sent['read'] ?? null], except: self::texts($sent['except'] ?? []));
+                return new self(matching: ['filter' => $sent['filters'] ?? [], 'search' => $sent['search'] ?? null, 'tab' => $sent['tab'] ?? null, 'lens' => $sent['lens'] ?? null], except: self::texts($sent['except'] ?? []));
             }
         } elseif (array_diff_key($sent, ['keys' => true, 'all' => true]) === []) {
             return new self($keys);
         }
-        throw ValidationException::withMessages(['' => 'A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.']);
+        throw ValidationException::withMessages(['' => 'A selection is `keys`, or `all` with an optional `tab` or `lens`, `search`, `filters` and `except`.']);
     }
 
     public function isEmpty(): bool

@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Notifications\Invitation;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Repeater;
@@ -56,7 +55,7 @@ final class InviteStaff extends PageAction
             ->requiresPasswordConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(InviteStaffInput $input): ActionResult
     {
         $emails = array_map(fn (array $invitee): string => Str::lower($invitee['email']), $input->staff);
         $taken = User::query()->whereIn('email', $emails)->pluck('email')->all();

@@ -6,6 +6,7 @@ namespace Halogen\Schema;
 
 use JsonSerializable;
 
+/** @internal */
 final readonly class IconElement implements JsonSerializable
 {
     /**

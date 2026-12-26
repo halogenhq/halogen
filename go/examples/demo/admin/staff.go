@@ -59,11 +59,11 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		// An admin puts back a member's name or email that a mistaken edit changed.
 		Restorable().
-		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) (*model.Builder[models.User], error) {
 			if user.Role.IsWriter() {
-				return query.Where("id", "=", user.ID)
+				return query.Where("id", "=", user.ID), nil
 			}
-			return query
+			return query, nil
 		}).
 		Policy(Policy[models.User]{
 			Owner:   "UserPolicy",
@@ -136,10 +136,10 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().EnumLabels(roles...),
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
-				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
+				table.NewSumTextColumn(&u.Posts, func(p *models.Post) **int64 { return &p.Fee }).Label("Fees").Money("VND").
 					HeaderTooltip("What the magazine paid for their posts").
 					VisibleFor(policies.ViewFee),
-				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
+				table.NewAvgTextColumn(&u.Posts, func(p *models.Post) **int32 { return &p.ReadingTime }).Label("Average reading time").
 					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
 			).
 				Filters(
@@ -190,11 +190,11 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 				table.NewTextColumn(&u.Name).Searchable(),
 				table.NewTextColumn(&u.Role).Badge().EnumLabels(roles...),
 				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
-				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
+				table.NewSumTextColumn(&u.PostsThisQuarter, func(p *models.Post) **int64 { return &p.Fee }).Label("Fees this quarter").Money("VND").
 					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
-					QueryFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
+					OrderFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
 						if direction == table.SortDirectionDesc {
 							return query.OrderByCountDesc("posts_this_quarter")
 						}
@@ -202,7 +202,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					})).
 				EmptyStateHeading("No posts this quarter yet")
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+		Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
 		})
 }
@@ -305,8 +305,8 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 			return form.New(
 				form.NewTextInput(&p.Title).Required().MaxLength(255),
 				form.NewSelect(&p.Stage).EnumOptions(workflow...).Default(models.StagePitch),
-				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category"),
-				form.NewBelongsToManySelect(&p.Tags, "name"),
+				form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category"),
+				form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {
@@ -351,13 +351,13 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
 				// A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable(),
+				table.NewTextColumn(&p.User.Name).Label("Author").URLToRelated().Sortable(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review. An editor narrows the drafts by
 		// author, section and stage in the posts' own table as they hand them
 		// out.
-		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		HeaderActions(action.NewAssociateAction().PickFromTable().Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())

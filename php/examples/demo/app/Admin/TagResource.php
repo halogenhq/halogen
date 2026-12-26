@@ -19,8 +19,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Tag> */
 final class TagResource extends Resource
 {
-    protected string $model = Tag::class;
-
     public function recordTitle(Columns $tag): Column
     {
         return $tag->name;

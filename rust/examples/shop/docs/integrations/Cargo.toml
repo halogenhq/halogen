@@ -1,6 +1,6 @@
 [package]
 name = "halogen-shop-docs-integrations"
-version = "0.7.0"
+version = "0.8.0-dev.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -29,3 +29,4 @@ users-and-access = { package = "halogen-shop-docs-users-and-access", path = "../
 [dev-dependencies]
 halogen = { path = "../../../../halogen", features = ["contract-checks"] }
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
+serde_json.workspace = true

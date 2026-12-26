@@ -115,7 +115,7 @@ func (t *ToggleButtons) Tooltips[T i18n.Words](given map[string]T) *ToggleButton
 }
 
 func (t *ToggleButtons) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	return t.tooltips.requestOwnProps()
+	return disabling{t.values(), t.disabledFunc}.props(t.tooltips.requestOwnProps())
 }
 
 // HiddenButtonLabels shows the buttons' icons alone, each named by its
@@ -175,8 +175,9 @@ func (t *ToggleButtons) GridDirection(direction schema.GridDirection) *ToggleBut
 
 // DisabledOptionsFunc shows the buttons of the options whose values
 // disabled reports without letting the user press them, which the panel
-// refuses too.
-func (t *ToggleButtons) DisabledOptionsFunc(disabled func(value string) bool) *ToggleButtons {
+// refuses too. The panel asks it on each request, with the request's ctx,
+// which carries its user and locale.
+func (t *ToggleButtons) DisabledOptionsFunc(disabled func(ctx context.Context, value string) bool) *ToggleButtons {
 	t.disabledFunc = disabled
 
 	return t
@@ -219,12 +220,12 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 			}
 		}
 	}
-	own := []validation.Rule{in(t.allowed()...)}
+	own := []validation.Rule{t.rule()}
 	switch {
 	case t.boolean:
 		own = t.booleanRules()
 	case multiple:
-		own = []validation.Rule{rule.List, in(t.allowed()...)}
+		own = []validation.Rule{rule.List, t.rule()}
 	}
 	if multiple {
 		t.defaultUnlessSet([]string{})
@@ -237,20 +238,19 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
-	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.allowed()))
+	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.values()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	buttons := &schema.ToggleButtons{
-		FieldBase:       resolved.base,
-		Colors:          t.colors,
-		Columns:         t.columns,
-		DisabledOptions: t.disabledValues(),
-		GridDirection:   t.gridDirection,
-		Icons:           t.icons,
-		Options:         t.options,
-		Size:            t.size,
-		Tooltips:        t.tooltips.words,
+		FieldBase:     resolved.base,
+		Colors:        t.colors,
+		Columns:       t.columns,
+		GridDirection: t.gridDirection,
+		Icons:         t.icons,
+		Options:       t.options,
+		Size:          t.size,
+		Tooltips:      t.tooltips.words,
 	}
 	setFlags(map[**bool]bool{
 		&buttons.Boolean:            t.boolean,

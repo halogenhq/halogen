@@ -168,7 +168,7 @@ func (f *field[Self]) LiveDebounced(delay time.Duration) Self {
 // into the model that the form's function receives, and changes how the
 // page shows them:
 //
-//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").AfterStateUpdated(func(ctx context.Context, state *form.State) error {
+//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, &m.Venue.Name).AfterStateUpdated(func(ctx context.Context, state *form.State) error {
 //		venue, ok := state.Get(&m.VenueID)
 //		if !ok || venue == nil {
 //			return nil

@@ -65,8 +65,7 @@ const modules = (...paths: string[]) => new RegExp(paths.join('|').replaceAll('/
 // the manifest to preload it, and so does what loads on use: a control, an editor, a dialog. A module that no `test`
 // names goes to the first group that imports it, so a page can come to load a group that it has no other use for.
 const groups = [
-    // Changes with Svelte and Lucide alone. The icons' chunks import Lucide's runtime, so they keep their hashes, and the
-    // browser its copies, when the panel's code changes.
+    // Changes with Svelte and Lucide alone. The browser keeps its copy when the panel's code changes.
     {
         name: 'svelte',
         test: modules(
@@ -93,9 +92,7 @@ const groups = [
             '/svelte/src/lib/(clipboard|format|use-snapshot\\.svelte|writes)\\.ts$',
         ),
     },
-    // The other icons that the renderer imports by name, which a guest page never draws. Only the map of every icon
-    // imports the rest, each as a chunk of its own, which `DynamicIcon` loads for a name that no response carries the
-    // drawing of.
+    // The other icons that the renderer imports by name, which a guest page never draws.
     { name: 'icons', test: modules('/@lucide/svelte/dist/icons/'), minShareCount: 2 },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
@@ -164,8 +161,8 @@ export default defineConfig({
         svelte(),
         tailwindcss(),
         schemaVersion(),
-        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. An
-        // icon, under a kilobyte, gains nothing from one.
+        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. One
+        // under a kilobyte gains nothing from it.
         compression({ algorithms: ['brotliCompress'], include: /\.(js|css)$/, threshold: 1024 }),
     ],
     resolve: {

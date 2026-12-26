@@ -32,7 +32,7 @@ func PhoneOrders() *halogen.Resource[models.Order, models.User] {
 				}),
 				//#endregion forms/field-basics/hidden-1
 				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
-				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).Required(),
 				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
 				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
 				form.NewDateTimePicker(&o.PlacedAt).Required(),

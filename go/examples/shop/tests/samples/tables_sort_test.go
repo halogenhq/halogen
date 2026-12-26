@@ -43,7 +43,7 @@ func TestANamedSortNeedsItsFunction(t *testing.T) {
 		Resources(admin.Orders().NavigationGroup("").Table(sorting.Unordered))
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "halogen: the admin panel's orders resource: its table: the table's default sort orders by waiting_first, which has no function: give it one with QueryFunc"
+	const want = "halogen: the admin panel's orders resource: its table: the table's default sort orders by waiting_first, which has no function: give it one with OrderFunc"
 	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}

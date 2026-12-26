@@ -7,14 +7,10 @@ namespace Halogen\Tests\Fixtures\Kiosk;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Flyer> */
 final class ReprintSelected extends BulkAction
 {
-    protected string $model = Flyer::class;
-
     public function __construct(private readonly FlyerStore $flyers) {}
 
     public function ability(): string
@@ -27,7 +23,7 @@ final class ReprintSelected extends BulkAction
         return $action->requiresVersion();
     }
 
-    public function handle(Model $flyer, Input $input): void
+    public function handle(Flyer $flyer): void
     {
         $flyer->title !== 'Jammed' || throw new Fail('The press jammed.');
         $printed = clone $flyer;

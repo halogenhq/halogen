@@ -53,7 +53,7 @@ The table still searches its own searchable columns.
 
 ### Searching a related record's column [#search-a-related-records-column]
 
-You may also search a field of a related record by passing the relationship and the field:rust[ together]:go[ to `table.NewRelatedSearch`]:php[ together]. In this example, your team can find an order by its customer's email address:
+You may also search a field of a related record:rust[ by passing the relationship and the field together]:go[ by pointing at it through the relationship]:php[ by passing the relationship and the field together]. In this example, your team can find an order by its customer's email address:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/7]{meta='title="src/admin/resources/orders.rs"'}
 

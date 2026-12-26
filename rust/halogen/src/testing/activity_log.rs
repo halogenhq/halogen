@@ -76,6 +76,8 @@ pub struct LoggedActivity<U> {
     pub batch: Option<String>,
     /// The key of the tenant that the write ran under, as text, in a panel with tenancy.
     pub tenant: Option<String>,
+    /// The record's title when the entry was written.
+    pub record_title: Option<String>,
     /// The fields that the write changed, as its event carried them.
     pub changes: Vec<FieldChange>,
     /// The ID of the entry whose old values a restore put back.
@@ -190,6 +192,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
             origin: stored.origin,
             batch: stored.batch,
             tenant: stored.tenant,
+            record_title: stored.record_title,
             changes: stored.changes,
             restored_from: stored.restored_from,
             created_at: stored.created_at,

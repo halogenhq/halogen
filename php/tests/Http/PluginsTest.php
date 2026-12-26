@@ -117,7 +117,7 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
 it('lets a plugin set what the panel leaves, and the panel change its mind', function () {
     $definition = plugged([new Redirects(also: fn (Panel $panel) => $panel->brandName('Redirects'))], fn (Panel $panel) => $panel->locale('en')->locale('vi'));
 
-    expect($definition->brandName)->toBe('Redirects')->and($definition->locale)->toBe('vi');
+    expect($definition->brandName)->toBe('Redirects')->and($definition->languages->locale)->toBe('vi');
 });
 
 it('adds what a plugin extends to what the panel has', function () {
@@ -129,7 +129,7 @@ it('adds what a plugin extends to what the panel has', function () {
 });
 
 it("adds a plugin's sources to the panel's policy", function () {
-    $policy = plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://tiles.example.com']))], fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.example.com']))->contentSecurityPolicy;
+    $policy = plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://tiles.example.com']))], fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.example.com']))->security->contentSecurityPolicy;
 
     expect($policy->header('n'))->toContain("img-src 'self' data: blob: https://tiles.example.com https://cdn.example.com;");
 });

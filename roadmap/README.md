@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is its plugins, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,7 +14,7 @@ Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25; its plugins follow |
+| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | released 2026-12-25 |
 | 2 | [Halogen 0.8.0](#2-halogen-080-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
 | 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
@@ -24,10 +24,7 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-It came out on 2026-12-25. Left:
-
-- The eight official plugins' 0.3.0, on Halogen 0.7 with the PHP half of each (T78.45).
-- A green night of the browser suite under each renderer, against the three Forges. The release went out before one.
+It came out on 2026-12-25, and the eight official plugins' 0.3.0 on the day after, with the PHP half of each. Left: a green night of the browser suite under each renderer, against the three Forges.
 
 ### 2. Halogen 0.8.0, on Laravel 1.0
 
@@ -35,6 +32,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 
 1. The eight `spatie-laravel-*` crates, which Halogen's Rust plugins build on.
 2. Halogen, in every language, with its eight plugins.
+3. The breaking changes of the review of 2026-12-26 ([D100](decisions.md#d100-080-takes-the-breaking-changes-that-a-review-of-every-language-found)), which are on `main`.
 
 What Laravel has released by then, such as API resources, MCP or password confirmation, replaces Halogen's own where it covers it (T82.9).
 

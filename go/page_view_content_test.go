@@ -22,7 +22,7 @@ func TestAModalsContentSendsTheEntriesThatTheUserSeesOnTheRecord(t *testing.T) {
 		}
 	}
 	content := &bind.Infolist{Entries: []bind.Entry{
-		{Name: "body", State: column("body"), URL: func(record any) string { return "/reviews/" + record.(*review).Body }},
+		{Name: "body", State: column("body"), URL: func(_ context.Context, record any) (string, error) { return "/reviews/" + record.(*review).Body, nil }},
 		{Name: "rating", State: column("rating"), VisibleOn: func(record any) bool { return record.(*review).Rating > 0 }},
 		{Name: "notes", State: column("notes"), VisibleFor: deny},
 	}}

@@ -36,7 +36,7 @@ func NotesTable(o *models.Order) *table.Table {
 func FindByEmail(o *models.Order) *table.Table {
 	return table.New(
 		table.NewTextColumn(&o.Number).Searchable(),
-	).Searchable(&o.ID, table.NewRelatedSearch(&o.Customer, "email"))
+	).Searchable(&o.ID, &o.Customer.Email)
 }
 
 //#endregion tables/search/7

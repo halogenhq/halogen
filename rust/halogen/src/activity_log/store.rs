@@ -51,6 +51,20 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
         }
     }
 
+    /// Whether the table has its `record_title` column, which a table of Halogen 0.7 lacks and `halogen:doctor` checks.
+    fn has_record_title() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_column(table, "record_title")
+                .await
+        }
+    }
+
     /// Deletes `panel`'s entries written before `before`, in RFC 3339, which `halogen:prune` asks
     /// for past the panel's retention, and returns how many it deleted.
     fn prune(panel: &str, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
@@ -71,6 +85,9 @@ pub struct NewActivity {
     /// The record's primary key, as text: none for what concerns no record, such as a page's save or
     /// an action of a list's header.
     pub record_key: Option<String>,
+    /// The record's title when the entry is written, which outlives the record. Leave it out for what its readers may
+    /// not see: the log keeps it as it is.
+    pub record_title: Option<String>,
     /// `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security event's
     /// name.
     pub event: String,
@@ -110,8 +127,12 @@ pub struct ActivityQuery {
     pub actors: Vec<String>,
     /// The events that the query keeps: any when empty.
     pub events: Vec<String>,
+    /// The events that the query leaves out.
+    pub without_events: Vec<String>,
     /// The record key that the entries must have.
     pub record_key: Option<String>,
+    /// The text that the title of an entry's record contains, or that its key is.
+    pub search: Option<String>,
     /// The first moment that the query keeps, in RFC 3339.
     pub from: Option<String>,
     /// The last moment that the query keeps, in RFC 3339.
@@ -135,6 +156,8 @@ pub struct StoredActivity<U> {
     pub resource: Option<String>,
     /// The record's primary key, as text.
     pub record_key: Option<String>,
+    /// The record's title when the entry was written.
+    pub record_title: Option<String>,
     /// What happened.
     pub event: String,
     /// The bulk run of the entry.
@@ -181,6 +204,8 @@ pub(crate) trait UserActivity<U>: PruneActivity {
     fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>>;
 
     fn has_table(&self) -> BoxFuture<'static, bool>;
+
+    fn has_record_title(&self) -> BoxFuture<'static, bool>;
 }
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
@@ -219,6 +244,10 @@ impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActi
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
+    }
+
+    fn has_record_title(&self) -> BoxFuture<'static, bool> {
+        Box::pin(S::has_record_title())
     }
 }
 

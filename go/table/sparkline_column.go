@@ -28,13 +28,13 @@ type SparklineColumn struct {
 // a pointer to the probe's field of a relationship to several, relates to
 // each record, per bucket of date, their date column:
 //
-//	table.NewSparklineColumn(&p.Posts, "published_at").Per(schema.IntervalWeek).Last(12)
+//	table.NewSparklineColumn(&p.Posts, func(p *models.Post) **db.Timestamp { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(12)
 //
 // It draws how many there are, unless Sum, Avg, Min or Max computes a column
 // of theirs. One query reads the values of every record of the page. The
 // column is named after both, posts_trend_published_at, so a table has one
 // trend of a relationship by a date.
-func NewSparklineColumn[R any](relation *[]R, date string) *SparklineColumn {
+func NewSparklineColumn[R, V any](relation *[]R, date func(record *R) *V) *SparklineColumn {
 	c := &SparklineColumn{}
 	c.column = newColumn(c, relation)
 	c.kind, c.trend = kindTrend, sparkline.Of(relation, date)
@@ -61,29 +61,31 @@ func (c *TextColumn) forSparkline(self *SparklineColumn) column[*SparklineColumn
 
 // Count draws how many related records each bucket holds, which is the
 // default.
-func (c *SparklineColumn) Count() *SparklineColumn { return c.compute("Count", rows.FunctionCount, "") }
+func (c *SparklineColumn) Count() *SparklineColumn {
+	return c.compute("Count", rows.FunctionCount, bind.RelatedColumns{})
+}
 
 // Sum draws the sum of column, a column of the related model, over the
 // related records of each bucket.
-func (c *SparklineColumn) Sum(column string) *SparklineColumn {
-	return c.compute("Sum", rows.FunctionSum, column)
+func (c *SparklineColumn) Sum[R, V any](column func(record *R) *V) *SparklineColumn {
+	return c.compute("Sum", rows.FunctionSum, bind.RelatedBy(column))
 }
 
 // Avg draws the average of column over the related records of each bucket.
-func (c *SparklineColumn) Avg(column string) *SparklineColumn {
-	return c.compute("Avg", rows.FunctionAvg, column)
+func (c *SparklineColumn) Avg[R, V any](column func(record *R) *V) *SparklineColumn {
+	return c.compute("Avg", rows.FunctionAvg, bind.RelatedBy(column))
 }
 
 // Min draws the smallest value of column among the related records of each
 // bucket.
-func (c *SparklineColumn) Min(column string) *SparklineColumn {
-	return c.compute("Min", rows.FunctionMin, column)
+func (c *SparklineColumn) Min[R, V any](column func(record *R) *V) *SparklineColumn {
+	return c.compute("Min", rows.FunctionMin, bind.RelatedBy(column))
 }
 
 // Max draws the largest value of column among the related records of each
 // bucket.
-func (c *SparklineColumn) Max(column string) *SparklineColumn {
-	return c.compute("Max", rows.FunctionMax, column)
+func (c *SparklineColumn) Max[R, V any](column func(record *R) *V) *SparklineColumn {
+	return c.compute("Max", rows.FunctionMax, bind.RelatedBy(column))
 }
 
 // Per buckets the related records per interval, a day unless set. A week
@@ -99,7 +101,7 @@ func (c *SparklineColumn) Last(count int) *SparklineColumn {
 	return c.trended("Last", func(trend *sparkline.Trend) { trend.Last(count) })
 }
 
-func (c *SparklineColumn) compute(setter string, function rows.Function, column string) *SparklineColumn {
+func (c *SparklineColumn) compute(setter string, function rows.Function, column bind.RelatedColumns) *SparklineColumn {
 	return c.trended(setter, func(trend *sparkline.Trend) { trend.Compute(function, column) })
 }
 

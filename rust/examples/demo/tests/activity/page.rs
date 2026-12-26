@@ -129,15 +129,27 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
         ]
     );
 
-    // The search finds a record's entries by its key, as the link from its timeline does.
-    let posts = [
-        ("filter[resource][]", "posts".to_owned()),
-        ("search", post.id.to_string()),
-    ];
-    assert_eq!(
-        sorted(rows(&activity(&app, admin, &posts).await)),
-        [row("posts", "reindexed"), row("posts", "updated")]
-    );
+    // The search finds a record's entries by its key or by its title, and a timeline links to its record's alone.
+    for asked in [
+        [
+            ("filter[resource][]", "posts".to_owned()),
+            ("search", post.id.to_string()),
+        ],
+        [
+            ("filter[resource][]", "posts".to_owned()),
+            ("search", "IN+PRACTICE".to_owned()),
+        ],
+        [
+            ("filter[resource][]", "posts".to_owned()),
+            ("filter[record_key]", post.id.to_string()),
+        ],
+    ] {
+        assert_eq!(
+            sorted(rows(&activity(&app, admin, &asked).await)),
+            [row("posts", "reindexed"), row("posts", "updated")],
+            "{asked:?}"
+        );
+    }
     Ok(())
 }
 
@@ -323,6 +335,15 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
     keys.dedup();
     assert_eq!(keys, [ours.id.to_string()]);
     assert_eq!(sorted(rows(&page)), [row("posts", "delete"), row("posts", "deleted")]);
+    let titles = |page: &AssertableHalogenPage<()>| -> Vec<Value> {
+        let rows = page.prop("records.data").and_then(Value::as_array).expect("the rows");
+        rows.iter().map(|row| row["record"].clone()).collect()
+    };
+    assert_eq!(titles(&page), ["Ours", "Ours"]);
+    let found = activity(&app, &admin, &[("search", "ours".to_owned())]).await;
+    assert_eq!(titles(&found), ["Ours", "Ours"]);
+    let elsewhere = activity(&app, &admin, &[("search", "theirs".to_owned())]).await;
+    assert_eq!(titles(&elsewhere), Vec::<Value>::new());
     Ok(())
 }
 
@@ -397,6 +418,7 @@ async fn log_in(user: Option<&User>, times: usize) -> laravel::Result<()> {
             panel: "/admin".to_owned(),
             resource: None,
             record_key: None,
+            record_title: None,
             event: "logged_in".to_owned(),
             batch: None,
             tenant: None,
@@ -436,7 +458,7 @@ async fn a_titles_page_shows_the_logins_of_its_own_staff(app: Application) -> la
         for ((number, size), checks) in (1..).zip(sizes).zip(checks) {
             let asked = Queries::matching(|sql| names(sql, "publication_user"));
             let page = app
-                .get(format!("{path}?page={number}"))
+                .get(format!("{path}?filter%5Blogins%5D=1&page={number}"))
                 .acting_as_past_challenge(&admin)
                 .await
                 .assert_halogen();

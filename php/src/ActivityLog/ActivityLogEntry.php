@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $panel
  * @property string|null $resource The slug of the record's resource, or the path of a page.
  * @property string|null $record_key
+ * @property string|null $record_title What the resource called the record when the entry was written.
  * @property string $event
  * @property string|null $batch
  * @property string|null $tenant

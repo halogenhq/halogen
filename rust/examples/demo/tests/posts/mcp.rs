@@ -42,7 +42,7 @@ async fn needs_review_lists_only_posts_in_review_without_a_reviewer(app: Applica
         .tenant(&forge)
         .mcp(&editor)
         .scopes([Scope::Read, Scope::Actions]);
-    let arguments = json!({ "resource": "posts", "read": "needs_review", "per_page": 5 });
+    let arguments = json!({ "resource": "posts", "tab": "needs_review", "per_page": 5 });
     let seeded = mcp.tool(Tool::ListRecords, arguments.clone()).await;
     assert_eq!(seeded.assert_ok().structured()["records"], json!([]));
 
@@ -78,7 +78,7 @@ async fn an_editor_s_agent_lists_the_posts_that_have_waited_in_review_for_a_week
     let listed = mcp
         .tool(
             Tool::ListRecords,
-            json!({ "resource": "posts", "read": "needs_review", "filters": { "submitted_at": format!("..{week_ago}") } }),
+            json!({ "resource": "posts", "tab": "needs_review", "filters": { "submitted_at": format!("..{week_ago}") } }),
         )
         .await;
     listed.assert_ok().assert_structured(json!({

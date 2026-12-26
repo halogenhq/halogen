@@ -195,7 +195,7 @@ Your renderer must draw every built-in component in each of its states. The [tes
 
 A [render hook](../customization/render-hooks.md) puts a component of the application at a place of the panel. Each one may be limited to some pages or resources. Compare `pages` with the name of the Inertia page, and `resources` with the slug of its resource.
 
-If a hook has a `propsKey`, ask for `renderHookProps` when it shows, and give it the props under that key. If its component can't load, show a [notice](element-contract.md#failure-behavior) in its place.
+If a hook has a `propsKey`, give it the props under that key. For `contentBefore`, `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, they are in `pageHookProps`, which comes with the page. For any other hook, ask for `renderHookProps` when it shows. If its component can't load, show a [notice](element-contract.md#failure-behavior) in its place.
 
 ## Accessibility [#accessibility]
 
@@ -205,7 +205,7 @@ The panel aims for WCAG 2.2 at level AA. Many people use it all day, some with a
 
 Every control needs a name that a screen reader can read. A button with only an icon takes the name of its action. An image needs a text, unless it is only decoration.
 
-Connect the help text and the error to their control. Pass `id`, `ariaDescribedBy`, `error` and `disabled` to a component of the application, so that it can do the same. A custom element receives them as [other names](element-contract.md#properties).
+Connect the help text and the error to their control. Pass `controlId`, `describedBy`, `error` and `disabled` to a component of the application, so that it can do the same. A [custom element](element-contract.md#fields) receives them under the same names.
 
 Never use color alone to say something. Put a text beside it.
 

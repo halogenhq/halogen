@@ -5,7 +5,6 @@ use laravel::lang;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::models::{Meetup, MeetupPolicy, User};
 
 /// Calls off a meetup that hasn't started, from the list of a venue's meetups, when the venue falls
@@ -19,7 +18,9 @@ pub struct CancelMeetupInput {
     pub reason: String,
 }
 
-impl Action<MeetupsRelationManager> for CancelMeetup {
+impl Action for CancelMeetup {
+    type Model = Meetup;
+    type User = User;
     type Input = CancelMeetupInput;
 
     fn definition(

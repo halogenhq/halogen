@@ -7,7 +7,7 @@ pub mod list_low_stock {
     use halogen::{Icon, Lens};
     use laravel::db::Builder;
 
-    use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
+    use crate::models::{Category, Product, ProductPolicy, ProductStatus};
 
     #[halogen::resource(
         model = Product,
@@ -36,7 +36,7 @@ pub mod list_low_stock {
                             ))
                             .default_sort(Product::stock, SortDirection::Asc)
                     })
-                    .query_with(|query: Builder<Product>, _user: &User| {
+                    .scope(|query: Builder<Product>| {
                         query
                             .filter(Product::status.eq(ProductStatus::Active))
                             .filter(Product::stock.lt(10))

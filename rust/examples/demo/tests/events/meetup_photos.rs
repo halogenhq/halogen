@@ -118,12 +118,12 @@ async fn the_editors_keep_the_photos_page_which_the_community_team_reads(app: Ap
         name: "Lan Phan on stage".into(),
     };
     panel
-        .call_action::<PhotosPage, RenameMedia>(stage.id, rename())
+        .call_action::<PhotosPage, RenameMedia<User>>(stage.id, rename())
         .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_forbidden();
     panel
-        .call_action::<PhotosPage, RenameMedia>(stage.id, rename())
+        .call_action::<PhotosPage, RenameMedia<User>>(stage.id, rename())
         .acting_as_past_challenge(&masthead.editor)
         .await;
     let library = laravel::resolve::<MediaLibrary>().await?;

@@ -38,7 +38,7 @@ func PriceFilter() *table.FormQueryFilter[PriceRange] {
 	}).Label("Price").QueryFunc(price)
 }
 
-func price(_ context.Context, query *model.Builder[models.Product], _ *models.User, r *PriceRange) *model.Builder[models.Product] {
+func price(_ context.Context, query *model.Builder[models.Product], _ *models.User, r *PriceRange) (*model.Builder[models.Product], error) {
 	if r.Min != nil {
 		query = query.WhereGe("price", *r.Min)
 	}
@@ -46,7 +46,7 @@ func price(_ context.Context, query *model.Builder[models.Product], _ *models.Us
 		query = query.WhereLe("price", *r.Max)
 	}
 
-	return query
+	return query, nil
 }
 
 //#endregion tables/filters/query-filter-5

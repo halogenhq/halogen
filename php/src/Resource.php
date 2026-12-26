@@ -15,6 +15,8 @@ use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\ClassAttributes;
+use Halogen\Attributes\Slug;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -65,7 +67,7 @@ abstract class Resource
 
     use JoinsCluster;
 
-    /** @var class-string<TModel> */
+    /** @var class-string<TModel> Without one, `PostResource` manages the application's `Models\Post`. */
     protected string $model;
 
     /**
@@ -137,7 +139,7 @@ abstract class Resource
     /** The resource's place in the panel's URLs. */
     public function slug(): string
     {
-        return $this->name()->slug();
+        return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->slug();
     }
 
     public function modelLabel(): string
@@ -695,7 +697,22 @@ abstract class Resource
     /** @return class-string<TModel> */
     final public function model(): string
     {
-        return $this->model ?? throw new LogicException(static::class.' names no model. Declare it on the class, as in `protected string $model = '.(Str::beforeLast(class_basename(static::class), 'Resource') ?: 'Post').'::class;`.');
+        return $this->model ??= self::guessedModel();
+    }
+
+    /**
+     * The application's model that the class is named after, or the nearest parent that has one.
+     *
+     * @return class-string<TModel>
+     */
+    private static function guessedModel(): string
+    {
+        $names = array_map(fn (string $class): string => Str::beforeLast(class_basename($class), 'Resource'), array_filter([static::class, ...class_parents(static::class)], fn (string $class): bool => ! str_contains($class, '@anonymous')));
+        $guesses = array_map(fn (string $name): string => app()->getNamespace()."Models\\{$name}", array_values(array_filter($names)));
+        $model = array_find($guesses, fn (string $guess): bool => is_a($guess, Model::class, true));
+
+        /** @var class-string<TModel> */
+        return $model ?? throw new LogicException(static::class.' names no model'.($guesses === [] ? '' : ", and [{$guesses[0]}] is none").'. Declare it on the class, as in `protected string $model = Post::class;`.');
     }
 
     /**

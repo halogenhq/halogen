@@ -12,6 +12,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -46,6 +47,45 @@ func Of(values ...any) schema.IconNodes {
 	collect(&nodes, tree)
 
 	return nodes
+}
+
+// Undrawn returns the icons that response, a decoded one, names and draws
+// nowhere, though Lucide or a registered icon set has their drawings.
+func Undrawn(response any) []schema.Icon {
+	var nodes schema.IconNodes
+	collect(&nodes, response)
+	dropCarried(nodes, response)
+
+	return slices.Sorted(maps.Keys(nodes))
+}
+
+func dropCarried(nodes schema.IconNodes, value any) {
+	drop := func(carried any) {
+		carriedNodes, _ := carried.(map[string]any)
+		for name := range carriedNodes {
+			delete(nodes, schema.Icon(name))
+		}
+	}
+	switch value := value.(type) {
+	case []any:
+		for _, item := range value {
+			dropCarried(nodes, item)
+		}
+	case map[string]any:
+		for name, property := range value {
+			labels, object := property.(map[string]any)
+			switch {
+			case name == "iconNodes" || name == "recordIconNodes":
+				drop(property)
+			case name == "optionLabels" && object:
+				for _, label := range labels {
+					drop(label)
+				}
+			default:
+				dropCarried(nodes, property)
+			}
+		}
+	}
 }
 
 // Named returns the drawings of icons, or nil when neither Lucide nor a

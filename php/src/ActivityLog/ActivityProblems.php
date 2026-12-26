@@ -42,8 +42,12 @@ final readonly class ActivityProblems
         }
         $model = new ($panel->activityLog->model);
 
-        return Schema::connection($model->getConnectionName())->hasTable($model->getTable()) ? [] : [
-            "The activity log keeps its entries in [{$model->getTable()}], which the database lacks: run `php artisan vendor:publish --tag=halogen-migrations` and migrate.",
-        ];
+        $schema = Schema::connection($model->getConnectionName());
+
+        return match (true) {
+            ! $schema->hasTable($model->getTable()) => ["The activity log keeps its entries in [{$model->getTable()}], which the database lacks: run `php artisan vendor:publish --tag=halogen-migrations` and migrate."],
+            ! $schema->hasColumn($model->getTable(), 'record_title') => ["The table [{$model->getTable()}] of the activity log has no column [record_title], so the panel's writes fail: add it with a migration, as the upgrade guide to 0.8 shows, and migrate."],
+            default => [],
+        };
     }
 }

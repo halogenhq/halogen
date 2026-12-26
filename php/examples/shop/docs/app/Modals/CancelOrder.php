@@ -10,16 +10,12 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class CancelOrder extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -35,11 +31,11 @@ final class CancelOrder extends Action
             ->visibleUsing(fn (Order $order): bool => $order->status->isOpen());
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        $record->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $order->forceFill(['status' => OrderStatus::Cancelled])->save();
 
-        return ActionResult::success("Order #{$record->number} cancelled.");
+        return ActionResult::success("Order #{$order->number} cancelled.");
     }
 }
 // #endregion actions/modals/confirmation-1

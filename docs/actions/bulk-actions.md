@@ -18,7 +18,7 @@ api:
 
 A bulk action runs on the records that your team selects in a list. They can ship twenty orders at once instead of opening each one.
 
-:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.]:php[Extend `BulkAction` and name the resource's model.] For each selected order, Halogen asks :rust[`authorize`]:go[`Authorize`]:php[the policy's method that `ability` names], then calls :rust[`handle`]:go[`Handle`]:php[`handle`] if the user may ship it:
+:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.]:php[Extend `BulkAction`.] For each selected order, Halogen asks :rust[`authorize`]:go[`Authorize`]:php[the policy's method that `ability` names], then calls :rust[`handle`]:go[`Handle`]:php[`handle`] if the user may ship it:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 

@@ -24,7 +24,7 @@ Sam opens `/admin/orders/10263/edit`. Halogen asks these questions in order, and
 2. **May they use the panel?** The rule you gave the [panel](../users/index.md) decides. If it says no, the answer is `403`.
 3. **Is anything still missing?** A panel may ask for a verified email, a [second factor](../users/multi-factor-authentication.md) or the password once more.
 4. **Which tenant is this?** Only a panel with [tenants](../users/tenancy.md) asks. If Sam doesn't belong to the tenant, the answer is `404`.
-5. **Can this order be found?** Halogen looks for it with the resource's :rust[`query`]:go[`QueryFunc`]:php[`query`]. If the query leaves the order out, the answer is `404`.
+5. **Can this order be found?** Halogen looks for it with the resource's :rust[`query`]:go[`Scope` and `QueryFunc`]:php[`query`]. If the query leaves the order out, the answer is `404`.
 6. **May they edit it?** Halogen asks the [policy](../users/policies.md) about this one order. If it says no, the answer is `403`. A policy that hides the order with :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`] makes it a `404`.
 
 Then Halogen sends the form, the order's values and the actions that Sam may run. The menu lists only the resources whose :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] lets him in.

@@ -67,7 +67,9 @@ impl PublishInput {
     const NOTE: InputField<Self, String> = InputField::new("note");
 }
 
-impl Action<Notes> for Publish {
+impl Action for Publish {
+    type Model = Note;
+    type User = ();
     type Input = PublishInput;
 
     fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
@@ -97,7 +99,9 @@ impl ActionName for Archive {
     const NAME: &'static str = "archive";
 }
 
-impl Action<Notes> for Archive {
+impl Action for Archive {
+    type Model = Note;
+    type User = ();
     type Input = ();
 
     fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
@@ -157,6 +161,35 @@ fn an_actions_modal_opens_no_option_form() {
 
     let form = Form::<Post>::new().components((Select::relationship(Post::ID, User::NAME).create_option_form(),));
     super::run::check_modal("assign", Some(&form.spec));
+}
+
+#[test]
+fn an_action_of_a_model_fits_each_of_its_resources() {
+    struct Drafts;
+
+    impl ModelResource for Drafts {
+        type Model = Note;
+        type User = ();
+
+        async fn check(_user: &(), _note: &Note, _ability: RecordAbility) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn check_create(_user: &()) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        fn page_url(_page: ResourcePage<'_, Note>) -> laravel::Result<String> {
+            Ok("/drafts".into())
+        }
+
+        async fn delete(_user: &(), _note: &Note) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
+    let drafts: ActionsSpec<()> = Actions::<Drafts>::new().add::<Publish>().into();
+    assert_eq!(json!(drafts.to_schema())[0], json!(actions().to_schema())[0]);
 }
 
 #[test]
@@ -420,7 +453,9 @@ impl ActionName for Tally {
     const NAME: &'static str = "tally";
 }
 
-impl Action<Notes> for Tally {
+impl Action for Tally {
+    type Model = Note;
+    type User = ();
     type Input = ();
 
     fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
@@ -626,12 +661,10 @@ impl ActionName for Edit {
     const NAME: &'static str = "edit";
 }
 
-impl Action<Notes> for Edit {
+impl Action for Edit {
+    type Model = Note;
+    type User = ();
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
-        definition
-    }
 
     async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -791,7 +824,9 @@ impl RenameInput {
     const TITLE: InputField<Self, String> = InputField::new("title");
 }
 
-impl BulkAction<Notes> for RenameSelected {
+impl BulkAction for RenameSelected {
+    type Model = Note;
+    type User = ();
     type Input = RenameInput;
 
     fn definition(definition: ActionDefinition<Note, RenameInput>) -> ActionDefinition<Note, RenameInput> {
@@ -821,7 +856,9 @@ impl ActionName for ArchiveSelected {
     const NAME: &'static str = "archive-selected";
 }
 
-impl BulkAction<Notes> for ArchiveSelected {
+impl BulkAction for ArchiveSelected {
+    type Model = Note;
+    type User = ();
     type Input = ();
 
     fn definition(definition: ActionDefinition<Note, ()>) -> ActionDefinition<Note, ()> {
@@ -957,7 +994,9 @@ impl ActionName for Rename {
     const NAME: &'static str = "rename";
 }
 
-impl Action<Notes> for Rename {
+impl Action for Rename {
+    type Model = Note;
+    type User = ();
     type Input = PublishInput;
 
     fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
@@ -997,7 +1036,9 @@ impl DuplicateInput {
     const TITLE: InputField<Self, String> = InputField::new("title");
 }
 
-impl Action<Notes> for Duplicate {
+impl Action for Duplicate {
+    type Model = Note;
+    type User = ();
     type Input = DuplicateInput;
 
     fn definition(definition: ActionDefinition<Note, DuplicateInput>) -> ActionDefinition<Note, DuplicateInput> {
@@ -1018,8 +1059,6 @@ impl Action<Notes> for Duplicate {
 }
 
 impl FooterAction<PublishInput> for Duplicate {
-    type Resource = Notes;
-
     fn fill(note: &Note, _user: &(), rename: PublishInput) -> DuplicateInput {
         DuplicateInput {
             title: format!("{} of {}", rename.note, note.title),
@@ -1112,7 +1151,9 @@ fn steps_lay_the_modal_out_as_a_wizard_that_a_run_validates_whole() {
         const NAME: &'static str = "rewrite";
     }
 
-    impl Action<Notes> for Rewrite {
+    impl Action for Rewrite {
+        type Model = Note;
+        type User = ();
         type Input = PublishInput;
 
         fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
@@ -1144,6 +1185,59 @@ fn steps_lay_the_modal_out_as_a_wizard_that_a_run_validates_whole() {
 }
 
 #[test]
+#[should_panic(expected = "of `refer` runs for a `u8`, but its resource's user is a `()`")]
+fn a_footer_action_runs_for_its_parents_user() {
+    struct Refer;
+    struct Forward;
+
+    impl ActionName for Refer {
+        const NAME: &'static str = "refer";
+    }
+
+    impl ActionName for Forward {
+        const NAME: &'static str = "forward";
+    }
+
+    impl Action for Refer {
+        type Model = Note;
+        type User = ();
+        type Input = PublishInput;
+
+        fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+            definition.extra_footer_action::<Forward>()
+        }
+
+        async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_note: &mut Note, _user: &(), _input: PublishInput) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    impl Action for Forward {
+        type Model = Note;
+        type User = u8;
+        type Input = ();
+
+        async fn authorize(_user: &u8, _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_note: &mut Note, _user: &u8, _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    impl FooterAction<PublishInput> for Forward {
+        fn fill(_note: &Note, _user: &u8, _refer: PublishInput) {}
+    }
+
+    drop(Actions::<Notes>::new().add::<Refer>());
+}
+
+#[test]
 #[should_panic(expected = "the action `rename`'s `fill` takes a `u8`, but its resource's user is a `()`")]
 fn a_fill_takes_the_resources_user() {
     struct Misfilled;
@@ -1152,7 +1246,9 @@ fn a_fill_takes_the_resources_user() {
         const NAME: &'static str = "rename";
     }
 
-    impl Action<Notes> for Misfilled {
+    impl Action for Misfilled {
+        type Model = Note;
+        type User = ();
         type Input = PublishInput;
 
         fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
@@ -1181,12 +1277,10 @@ impl ActionName for Pin {
     const NAME: &'static str = "pin";
 }
 
-impl Action<Notes> for Pin {
+impl Action for Pin {
+    type Model = Note;
+    type User = ();
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
-        definition
-    }
 
     async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
         Ok(match note.title.as_str() {
@@ -1321,12 +1415,10 @@ impl ActionName for Republish {
     const NAME: &'static str = "publish";
 }
 
-impl Action<Notes> for Republish {
+impl Action for Republish {
+    type Model = Note;
+    type User = ();
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
-        definition
-    }
 
     async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -1343,12 +1435,10 @@ impl ActionName for RenameEach {
     const NAME: &'static str = "rename-selected";
 }
 
-impl BulkAction<Notes> for RenameEach {
+impl BulkAction for RenameEach {
+    type Model = Note;
+    type User = ();
     type Input = ();
-
-    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
-        definition
-    }
 
     async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
         Ok(Access::allow())

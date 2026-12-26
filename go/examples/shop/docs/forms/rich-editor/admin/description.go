@@ -162,7 +162,7 @@ func KeptImagesForm(p *models.Product) *form.Form {
 func MentionsForm(o *models.Order) *form.Form {
 	return form.New(
 		//#region forms/rich-editor/12
-		form.NewRichEditor(&o.Notes).Mentions[models.Product]("name", "name", "sku"),
+		form.NewRichEditor(&o.Notes).Mentions(func(p *models.Product) *string { return &p.Name }, func(p *models.Product) []any { return []any{&p.Name, &p.SKU} }),
 		//#endregion forms/rich-editor/12
 	)
 }

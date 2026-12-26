@@ -16,8 +16,6 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Tag> */
 final class TagResource extends Resource
 {
-    protected string $model = Tag::class;
-
     // #region resources/labels-and-urls/hidden
     public function hasNavigation(): bool
     {

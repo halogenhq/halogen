@@ -105,7 +105,7 @@ func shippedTo(ctx context.Context, _ *models.User) ([]schema.SelectOption, erro
 
 // CustomerFilter offers the customers by name.
 func CustomerFilter(o *models.Order) *table.SelectFilter {
-	return table.NewRelationshipSelectFilter(&o.Customer, "name")
+	return table.NewRelationshipSelectFilter(&o.Customer, &o.Customer.Name)
 }
 
 //#endregion tables/filters/select-filter-1
@@ -114,7 +114,7 @@ func CustomerFilter(o *models.Order) *table.SelectFilter {
 
 // PreloadedCustomers searches the customers, its first ones loaded with the list.
 func PreloadedCustomers(o *models.Order) *table.SelectFilter {
-	return table.NewRelationshipSelectFilter(&o.Customer, "name").Searchable().Preload()
+	return table.NewRelationshipSelectFilter(&o.Customer, &o.Customer.Name).Searchable().Preload()
 }
 
 //#endregion tables/filters/select-filter-7
@@ -123,8 +123,8 @@ func PreloadedCustomers(o *models.Order) *table.SelectFilter {
 
 // ShelfFilter offers the categories under another.
 func ShelfFilter(p *models.Product) *table.SelectFilter {
-	return table.NewRelationshipSelectFilter(&p.Category, "name").
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+	return table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).
+		Scope(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 			return query.WhereNotNull("parent_id")
 		})
 }
@@ -135,7 +135,7 @@ func ShelfFilter(p *models.Product) *table.SelectFilter {
 
 // LabelledCustomerFilter names each customer with their address.
 func LabelledCustomerFilter(o *models.Order) *table.SelectFilter {
-	return table.NewRelationshipSelectFilter(&o.Customer, "name").
+	return table.NewRelationshipSelectFilter(&o.Customer, &o.Customer.Name).
 		OptionLabelFunc(func(_ context.Context, customer *models.Customer) string {
 			return fmt.Sprintf("%s (%s)", customer.Name, customer.Email)
 		})
@@ -153,9 +153,9 @@ func CustomerCountryFilter() *table.QuerySelectFilter {
 		Multiple().
 		SearchResultsFunc(countriesMatching).
 		OptionLabelsFunc(countryLabels).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, countries []string) *model.Builder[models.Order] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, countries []string) (*model.Builder[models.Order], error) {
 			customers := model.Query[models.Customer]().WhereIn("country", countries).Select("id")
-			return query.WhereIn("customer_id", customers)
+			return query.WhereIn("customer_id", customers), nil
 		})
 }
 

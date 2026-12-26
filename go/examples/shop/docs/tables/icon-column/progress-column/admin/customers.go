@@ -2,6 +2,8 @@ package admin
 
 //#region tables/sparkline-column/1
 import (
+	"time"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -29,7 +31,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		Table(func(c *models.Customer) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name),
-				table.NewSparklineColumn(&c.Orders, "placed_at").
+				table.NewSparklineColumn(&c.Orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 					Per(schema.IntervalMonth).
 					Last(12).
 					Label("Orders per month"),

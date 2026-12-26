@@ -20,6 +20,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
 use Halogen\Api\ApiAccess;
+use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -63,10 +64,9 @@ use SortDirection;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Issue> */
+#[Navigation(icon: Icon::Send, group: Desk::Audience, sort: 2)]
 final class IssueResource extends Resource
 {
-    protected string $model = Issue::class;
-
     private const string TIMEZONE = 'Asia/Ho_Chi_Minh';
 
     public function recordTitle(Columns $issue): Column
@@ -83,21 +83,6 @@ final class IssueResource extends Resource
     public function tenantOwnershipRelationship(Columns $issue): Relation
     {
         return $issue->publication;
-    }
-
-    public function navigationGroup(): string
-    {
-        return Desk::Audience->value;
-    }
-
-    public function navigationIcon(): Icon
-    {
-        return Icon::Send;
-    }
-
-    public function navigationSort(): int
-    {
-        return 2;
     }
 
     public function formLocked(Model $issue): ?string

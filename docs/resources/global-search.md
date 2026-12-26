@@ -30,7 +30,7 @@ Users only find records they could reach from the list. They need permission to 
 
 ### Searching a related record
 
-Your team may know the customer's name but not the order number. To search a column of a related record, :rust[pair the relationship with the column]:go[use `GlobalSearchRelationship`]:php[name it through the relationship]:
+Your team may know the customer's name but not the order number. To search a column of a related record, :rust[pair the relationship with the column]:go[point at it through the relationship]:php[name it through the relationship]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/2]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -203,7 +203,7 @@ These methods decide what the palette finds and how it shows each result.
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Columns | `globally_searchable_attributes` | `GloballySearchableAttributes` | `globalSearch`, `GlobalSearch::make` | Choose the columns to search. |
-| Related columns | `(relationship, column)` | `GlobalSearchRelationship` | `$order->customer->name` | Search a column of a related record. |
+| Related columns | `(relationship, column)` | `&o.Customer.Name` | `$order->customer->name` | Search a column of a related record. |
 | Words | `split_global_search_terms` | `SplitGlobalSearchTerms`, `WithoutSplitGlobalSearchTerms` | `splitTerms`, `withoutSplitTerms`, `withoutSplitGlobalSearchTerms` | Match each word or the whole phrase. |
 | Query | `modify_global_search_query` | `ModifyGlobalSearchQueryFunc` | `queryUsing` | Load relationships or change the order. |
 | Title | `global_search_result_title` | `GlobalSearchResultTitleFunc` | `titleUsing` | Build the title of a result. |

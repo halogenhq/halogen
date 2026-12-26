@@ -94,7 +94,7 @@ type Select struct {
 	// options, which a query may leave empty.
 	fixed              bool
 	disabledOptions    []string
-	disabledFunc       func(value string) bool
+	disabledFunc       func(ctx context.Context, value string) bool
 	boolean            bool
 	multiple           bool
 	searchable         bool
@@ -114,8 +114,8 @@ type Select struct {
 	descriptions       optionTexts
 	icons              map[string]schema.Icon
 	decorators         []decorator
-	narrow             *narrowing
-	searchColumns      []string
+	narrowed           bind.Narrowed
+	searched           bind.RelatedColumns
 	optionLabel        *decorator
 	optionsLimit       int
 	reorderable        bool
@@ -150,11 +150,6 @@ type ownForm struct {
 type decorator struct {
 	related  reflect.Type
 	decorate func(ctx context.Context, record any, option *schema.SelectOption)
-}
-
-type narrowing struct {
-	related, user reflect.Type
-	narrow        func(ctx context.Context, query rows.Rows) rows.Rows
 }
 
 type selectSource struct {
@@ -292,8 +287,9 @@ func (s *Select) DisabledOptions(values ...string) *Select {
 }
 
 // DisabledOptionsFunc disables each fixed option whose value disabled
-// reports, when the panel registers.
-func (s *Select) DisabledOptionsFunc(disabled func(value string) bool) *Select {
+// reports, beside those of DisabledOptions. The panel asks it on each
+// request, with the request's ctx, which carries its user and locale.
+func (s *Select) DisabledOptionsFunc(disabled func(ctx context.Context, value string) bool) *Select {
 	s.disabledFunc = disabled
 
 	return s
@@ -370,7 +366,7 @@ func (s *Select) CreateOptionForm() *Select {
 // CreateOptionForm does, through the form that build returns over p, a probe
 // of the related model, in place of its resource's:
 //
-//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").
+//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, &m.Venue.Name).
 //		CreateOptionFormWith(func(v *models.Venue) *form.Form {
 //			return form.New(form.NewTextInput(&v.Name).Required())
 //		})
@@ -383,7 +379,7 @@ func (s *Select) CreateOptionFormWith[R any](build func(p *R) *Form) *Select {
 	s.createOptionForm = true
 	s.createForm = &ownForm{model: reflect.TypeFor[R](), bind: func() (bind.Form, error) {
 		probe, p := bind.NewProbe[R]()
-		return build(p).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(p).BindForm(probe) })
 	}}
 
 	return s
@@ -411,18 +407,22 @@ func (s *Select) TableSelect() *Select {
 }
 
 // Relationship chooses a record of the model that relation, a pointer to
-// the probe's field of a belongs-to relationship, points to, shown by its
-// titleColumn, and writes its key to the field's column, the relationship's
-// foreign key:
+// the probe's field of a belongs-to relationship, points to, shown by
+// title, a pointer to a column of it, and writes its key to the field's
+// column, the relationship's foreign key:
 //
-//	form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Searchable()
+//	form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Searchable()
 //
 // The options come from the field-options endpoint, which searches the
 // title column as the user types, within the scope of the related model's
 // resource in the panel, and a write chooses one of them, or keeps the
 // record's value.
-func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
+func (s *Select) Relationship[R, V any](relation **R, title *V) *Select {
+	titleColumn, problem := bind.ColumnIn(*relation, title)
 	s.relationship = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
+		if problem != nil {
+			return selectSource{}, problem
+		}
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return selectSource{}, err
@@ -468,21 +468,26 @@ func (s *Select) IgnoreRecord() *Select {
 
 // NewBelongsToManySelect returns a multiple select of the records that the
 // belongs-to-many relationship of relation links, a pointer to the probe's
-// field of it, shown by their titleColumn, whose join rows a write syncs:
+// field of it, shown by their column that title returns, whose join rows a
+// write syncs:
 //
-//	form.NewBelongsToManySelect(&p.Tags, "name").Searchable()
+//	form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Searchable()
 //
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
-func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
+func NewBelongsToManySelect[R, V any](relation *[]R, title func(record *R) *V) *Select {
+	titleColumn, problem := bind.ColumnBy(title)
 	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
+		if problem != nil {
+			return linked{}, problem
+		}
 		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return linked{}, err
 		}
-		link, err := linkTo(relation, titleColumn)(probe)
+		link, err := linkTo(relation, titleColumn, nil)(probe)
 		if err != nil {
 			return linked{}, err
 		}
@@ -502,7 +507,7 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 // each record that a NewBelongsToManySelect links, as model.SyncWith writes
 // them: on the rows that a save adds and on those that it keeps:
 //
-//	form.NewBelongsToManySelect(&p.Tags, "name").PivotData(models.PostTag{Pinned: false})
+//	form.NewBelongsToManySelect(&p.Tags, tagName).PivotData(models.PostTag{Pinned: false})
 //
 // The panel fails to boot when row isn't a struct with a column, or the
 // select links no records.
@@ -568,29 +573,50 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 	return s
 }
 
-// QueryFunc narrows the records that a relationship select offers, and that
-// a write may choose, to those of the query that narrow returns from the
-// related model's query, within its resource's scope in the panel, for the
-// user, such as the staff who verified their email:
+// Scope keeps the records that a relationship select offers, and that a
+// write may choose, to those that scope keeps of the related model's, within
+// its resource's scope in the panel, such as the staff who verified their
+// email:
 //
-//	s.QueryFunc(func(ctx context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+//	s.Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 //		return query.WhereNotNull("email_verified_at")
 //	})
 //
-// The options keep their order by title after any order that narrow gives.
-// The panel checks R against the relationship's model and U against its user
-// type when it boots.
-func (s *Select) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *Select {
-	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.ChoicesNarrowedFor(narrow)}
+// The options keep their order by title after any order that scope gives.
+// The panel checks R against the relationship's model when it boots.
+func (s *Select) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) *Select {
+	s.narrowed.Scope = bind.ScopeOf(scope)
 
 	return s
 }
 
-// SearchableColumns searches the related model's columns as the user types,
-// in place of a relationship select's title column, such as a person's name
-// and email.
-func (s *Select) SearchableColumns(columns ...string) *Select {
-	s.searchColumns = append(s.searchColumns, columns...)
+// QueryFunc narrows the records as Scope does, for the request on ctx and
+// its user:
+//
+//	s.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
+//	})
+//
+// A guest, who reads a public page's choices and makes none, is offered them
+// without it. The panel checks R against the relationship's model and U
+// against its user type when it boots.
+func (s *Select) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *Select {
+	s.narrowed.Query = queryOfChoices(narrow)
+
+	return s
+}
+
+func queryOfChoices[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *bind.Narrowing {
+	return bind.QueryOf(narrow).ForUsersAlone[U](func(query rows.Rows) rows.Rows { return query })
+}
+
+// SearchableColumns searches the related model's columns that columns
+// returns pointers to as the user types, in place of a relationship select's
+// title column:
+//
+//	s.SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} })
+func (s *Select) SearchableColumns[R any](columns func(record *R) []any) *Select {
+	s.searched = bind.RelatedAllBy(columns)
 
 	return s
 }
@@ -826,7 +852,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.pivot != nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData", column.Column))
 	}
-	if (len(s.decorators) > 0 || s.narrow != nil || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
+	if (len(s.decorators) > 0 || s.narrowed.IsSet() || s.searched.Model != nil || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	if s.codes != nil {
@@ -859,14 +885,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	described := choices{options: fixed}
 	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions.words), "icon": keysOf(s.icons)})...)
-	disabled := slices.Clone(s.disabledOptions)
-	if s.disabledFunc != nil {
-		for _, option := range fixed {
-			if s.disabledFunc(option.Value) && !slices.Contains(disabled, option.Value) {
-				disabled = append(disabled, option.Value)
-			}
-		}
-	}
 
 	if (s.createOptionForm || s.editOptionForm) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select has an option form, which creates or edits a related record: call Relationship", column.Column))
@@ -906,13 +924,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	case s.boolean:
 		own = append(own, sentBoolean)
 	}
-	var allowed []string
-	if s.fixed {
-		for _, option := range fixed {
-			if !slices.Contains(disabled, option.Value) {
-				allowed = append(allowed, option.Value)
-			}
-		}
+	offered := s.offered()
+	allowed := slices.DeleteFunc(slices.Clone(offered), func(value string) bool { return slices.Contains(s.disabledOptions, value) })
+	switch disabling := s.disabling(); {
+	case disabling.disabled != nil && (s.fixed || s.boolean):
+		own = append(own, disabling)
+	case s.fixed || s.boolean && len(allowed) < len(offered):
 		own = append(own, in(allowed...))
 	}
 	if s.codes != nil {
@@ -942,7 +959,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		PrefixIcon:      s.prefixIcon,
 		SuffixIcon:      s.suffixIcon,
 		OptionGroups:    s.groups,
-		DisabledOptions: disabled,
+		DisabledOptions: s.disabledOptions,
 		Relationship:    source.relationship,
 		OptionsFrom:     optionsFrom,
 	}
@@ -989,9 +1006,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	input := resolved.input
 	input.Choice = true
-	if s.narrow != nil {
-		input.NarrowsFor = s.narrow.user
-	}
+	input.NarrowsFor = s.narrowed.User()
 	input.Modals = bind.SelectModals{CreateOptionForm: s.createOptionForm, EditOptionForm: s.editOptionForm, TableSelect: s.tableSelect}
 	input.CreateForm = createForm
 	input.IgnoresRecord = s.ignoreRecord
@@ -1061,7 +1076,10 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 	if s.ignoreRecord && related.Type() != probe.Type() {
 		return bind.Choices{}, fmt.Errorf("the select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", related.Type())
 	}
-	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searchColumns, Limit: max(s.optionsLimit, 0), IgnoreRecord: s.ignoreRecord}
+	if err := s.searched.Check(related.Type()); err != nil {
+		return bind.Choices{}, fmt.Errorf("the select's SearchableColumns: %w", err)
+	}
+	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searched.Names, Limit: max(s.optionsLimit, 0), IgnoreRecord: s.ignoreRecord}
 	for _, decorator := range s.decorators {
 		if err := decorator.check(related); err != nil {
 			return bind.Choices{}, err
@@ -1078,11 +1096,11 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 			return option.Label
 		}
 	}
-	if narrow := s.narrow; narrow != nil {
-		if narrow.related != related.Type() {
-			return bind.Choices{}, fmt.Errorf("the select's QueryFunc narrows a query of %s, but the relationship's records are %s", narrow.related, related.Type())
-		}
-		choices.Narrow = narrow.narrow
+	if err := s.narrowed.CheckRelated("the select", "the relationship's", related.Type()); err != nil {
+		return bind.Choices{}, err
+	}
+	if s.narrowed.IsSet() {
+		choices.Narrow = s.narrowed.Apply
 	}
 
 	return choices, nil
@@ -1112,8 +1130,44 @@ func (s *Select) optionDescriptions() messages.Labels {
 	return s.descriptions.keys
 }
 
-// The groups' headings and options in a request's language.
 func (s *Select) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	return s.disabling().props(s.groupProps())
+}
+
+// offered returns the values of the options that the select has without a
+// request, those of its groups too.
+func (s *Select) offered() []string {
+	if s.boolean {
+		return []string{"true", "false"}
+	}
+	var values []string
+	for _, option := range s.options {
+		values = append(values, option.Value)
+	}
+	for _, group := range s.groups {
+		for _, option := range group.Options {
+			values = append(values, option.Value)
+		}
+	}
+
+	return values
+}
+
+// disabling returns the options that DisabledOptionsFunc disables, with
+// those that DisabledOptions disables for every request.
+func (s *Select) disabling() disabling {
+	if s.disabledFunc == nil {
+		return disabling{}
+	}
+	always, disabled := s.disabledOptions, s.disabledFunc
+
+	return disabling{s.offered(), func(ctx context.Context, value string) bool {
+		return slices.Contains(always, value) || disabled(ctx, value)
+	}}
+}
+
+// The groups' headings and options in a request's language.
+func (s *Select) groupProps() func(ctx context.Context) (map[string]any, error) {
 	if len(s.groups) == 0 || len(s.groupKeys) == 0 && len(s.optionKeys) == 0 {
 		return nil
 	}

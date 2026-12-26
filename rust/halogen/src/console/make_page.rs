@@ -122,15 +122,8 @@ pub(super) async fn make_page(
 /// The model of a tenant's page: the one that `--model` names, or else the page's name without its `Register` or
 /// `Edit` and its `Profile`, as `Publication` in `RegisterPublication` and `EditPublicationProfile`.
 fn tenant_model(flags: &Flags, name: &str) -> Result<String, String> {
-    let given: Vec<&str> = [(flags.path.is_some(), "--path"), (flags.generate, "--generate")]
-        .into_iter()
-        .filter_map(|(given, flag)| given.then_some(flag))
-        .collect();
-    if !given.is_empty() {
-        return Err(format!(
-            "A tenant's page reads no model's fields, so it takes no {}.",
-            given.join(" or ")
-        ));
+    if flags.path.is_some() {
+        return Err("A tenant's page reads no model's fields, so it takes no --path.".to_owned());
     }
     if let Some(model) = &flags.model {
         return Ok(model.studly());
@@ -859,6 +852,10 @@ mod tests {
             tenant_model(&Flags::default(), "EditProfile").unwrap_err(),
             "Name the tenant's model with --model, such as `--model Publication`."
         );
-        assert!(tenant_model(&Flags::with(true, false), "RegisterPublication").is_err());
+        let flags = Flags {
+            path: Some("src/models/publication.rs".into()),
+            ..Flags::default()
+        };
+        assert!(tenant_model(&flags, "RegisterPublication").is_err());
     }
 }

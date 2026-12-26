@@ -59,10 +59,11 @@ func (b *Board) Columns[E i18n.Labeled[T], T i18n.Words](values ...E) *Board {
 }
 
 // Relationship shows a column for each record of a belongs-to relationship,
-// headed by its title column: the first 50 by title of the related model's
-// resource in the panel, in its query scope, for a user whom it allows to
-// ViewAny.
-func (b *Board) Relationship[R any](relation **R, title string) *Board {
+// headed by title, a pointer to a column of it, as in
+// Relationship(&p.Stage, &p.Stage.Name): the first 50 by title of the related
+// model's resource in the panel, in its query scope, for a user whom it
+// allows to ViewAny.
+func (b *Board) Relationship[R, V any](relation **R, title *V) *Board {
 	b.choice.Relationship(relation, title)
 	b.hasOnes = true
 

@@ -277,7 +277,7 @@ func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
 			probe.AllowStepHooks()
 		}
 
-		return build(p).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(p).BindForm(probe) })
 	}
 
 	return pg
@@ -693,6 +693,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props.IconNodes = icons.Prop(props.Page, props.ActionStates, props.FormActions, props.MultiFactorAuthentication, props.SubNavigation)
+	p.enterPage(r, schema.PageComponentPagesShow)
 	return pages.Render(props, widgets)
 }
 

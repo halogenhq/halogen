@@ -43,10 +43,16 @@ describe('the drawings of a response', () => {
             },
             lazyEntries: { venue: { values: {}, iconNodes: { map: drawing('map') } } },
             recordModal: { optionLabels: { icon: { radio: drawing('radio') } } },
+            filterForms: { mood: { optionLabels: { icon: { smile: drawing('smile') } } } },
+            'relationManager:issues': {
+                filterForms: { mood: { optionLabels: { icon: { frown: drawing('frown') } } } },
+            },
         });
         keepIconNodes({ content: { optionLabels: { icon: { cat: drawing('cat') } } } });
         keepIconNodes({ states: { values: {}, iconNodes: { dog: drawing('dog') } } });
-        for (const name of ['mic', 'map', 'radio', 'cat', 'dog']) expect(iconNode(name), name).toEqual(drawing(name));
+        for (const name of ['mic', 'map', 'radio', 'smile', 'frown', 'cat', 'dog']) {
+            expect(iconNode(name), name).toEqual(drawing(name));
+        }
     });
 
     it("keep an icon set's drawing by its custom name", () => {

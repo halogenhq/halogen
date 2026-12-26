@@ -57,4 +57,10 @@ enum RenderHook: string
     case UserMenuItemsAfter = 'userMenuItemsAfter';
     case TenantMenuItemsBefore = 'tenantMenuItemsBefore';
     case TenantMenuItemsAfter = 'tenantMenuItemsAfter';
+
+    // Every page that has the place shows it, so the props that each visit computes for it come with the page.
+    public function isAboveContent(): bool
+    {
+        return in_array($this, [self::ContentBefore, self::PageHeaderHeadingBefore, self::PageHeaderHeadingAfter, self::FormStart], true);
+    }
 }

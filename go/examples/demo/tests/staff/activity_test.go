@@ -41,7 +41,7 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 		t.Fatalf("wrong actor or tenant: %+v", entry)
 	}
 	view := chief.Get(path).AssertOK().AssertProp("hasActivity", true).AssertPropMissing("activity").
-		AssertProp("activityUrl", "http://example.com/admin/forge/activity?filter[resource][]=posts&search=2")
+		AssertProp("activityUrl", "http://example.com/admin/forge/activity?filter[resource][]=posts&filter[record_key]=2")
 	timeline := view.ReloadOnly("activity").AssertOK()
 	timeline.AssertProp("activity.data.0.label", "Updated").AssertProp("activity.data.0.actor.id", 1)
 	changes := timeline.Prop[[]schema.ActivityChange]("activity.data.0.changes")
@@ -205,7 +205,7 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 		var actors []string
 		for i, size := range want.sizes {
 			asked.Store(0)
-			page := chief.Get(fmt.Sprintf("/admin/%s/activity?page=%d", title, i+1)).AssertOK()
+			page := chief.Get(fmt.Sprintf("/admin/%s/activity?filter[logins]=1&page=%d", title, i+1)).AssertOK()
 			if count := asked.Load(); count != want.checks[i] {
 				t.Errorf("page %d of %s asks for the titles of %d users, not %d", i+1, title, count, want.checks[i])
 			}
@@ -349,6 +349,11 @@ func TestADeletedPostLeavesItsHistoryOnlyWithItsOwnTitle(t *testing.T) {
 	const path = "/activity?filter[resource][]=posts&filter[event][]=deleted&search=5"
 	chief.Get("/admin/forge"+path).AssertOK().AssertProp("records.data.0.entry.kind", "deleted").AssertPropMissing("records.data.0.entry.recordUrl")
 	chief.Get("/admin/anvil"+path).AssertOK().AssertProp("records.data", []any{})
+	// The title outlives the record, and the search finds it.
+	title := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 5, func(e halogen.StoredActivity[models.User]) bool { return e.Event == "deleted" }).RecordTitle
+	named := "/activity?search=" + url.QueryEscape(strings.ToUpper(title))
+	chief.Get("/admin/forge"+named).AssertOK().AssertProp("records.data.0.record", title).AssertProp("records.data.0.record_kind", "Post")
+	chief.Get("/admin/anvil"+named).AssertOK().AssertProp("records.data", []any{})
 }
 
 // assertActedThrough checks how the admin reads actor's update of post: from

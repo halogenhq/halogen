@@ -7,10 +7,8 @@ namespace Halogen\Operations;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
 use Illuminate\Bus\BatchRepository;
-use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 /**
@@ -20,8 +18,6 @@ use Throwable;
  */
 final class RetryBatch extends Action
 {
-    protected string $model = Batch::class;
-
     public function __construct(private readonly BatchRepository $batches, private readonly Retries $retries) {}
 
     public function ability(): string
@@ -38,7 +34,7 @@ final class RetryBatch extends Action
             ->visibleUsing(fn (Batch $batch): bool => $batch->failed_jobs > 0);
     }
 
-    public function handle(Model $batch, Input $input): ActionResult
+    public function handle(Batch $batch): ActionResult
     {
         $queued = 0;
         try {

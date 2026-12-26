@@ -7,7 +7,6 @@ use laravel::db::Json;
 use laravel::lang;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, User};
 
 /// The decks that the speakers send after the meetup, with the names they had on their computers.
@@ -23,7 +22,9 @@ pub struct UploadSlidesInput {
 #[derive(Action)]
 pub struct UploadSlides;
 
-impl Action<MeetupResource> for UploadSlides {
+impl Action for UploadSlides {
+    type Model = Meetup;
+    type User = User;
     type Input = UploadSlidesInput;
 
     fn definition(

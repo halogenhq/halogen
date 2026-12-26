@@ -83,10 +83,10 @@ func Issues() *Resource[models.Issue] {
 						form.NewMorphToSelect(&i.Lead,
 							// The editor weighs the week's articles by section
 							// and date before one leads.
-							form.NewMorphToSelectType[models.Post]("title").Label("Post").TableSelect(),
-							form.NewMorphToSelectType[models.Meetup]("title").
+							form.NewMorphToSelectType(func(p *models.Post) *string { return &p.Title }).Label("Post").TableSelect(),
+							form.NewMorphToSelectType(func(m *models.Meetup) *string { return &m.Title }).
 								Label("Meetup").
-								QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+								Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 									return query.WhereNull("cancelled_at")
 								}).
 								OptionDescriptionFunc(meetupTime),
@@ -129,7 +129,7 @@ func Issues() *Resource[models.Issue] {
 						// choose it.
 						form.NewRadio(&i.Status).
 							Options(issueStatuses...).
-							DisabledOptionsFunc(func(status string) bool { return status == string(models.IssueStatusSent) }).
+							DisabledOptionsFunc(func(_ context.Context, status string) bool { return status == string(models.IssueStatusSent) }).
 							Inline().
 							Required().
 							Default(models.IssueStatusDraft),
@@ -491,7 +491,7 @@ func sections(i *models.Issue) *form.Builder {
 		}).Label("Heading").Icon(schema.IconHeading2)).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
-				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
+				form.NewSelect(&s.PostID).Relationship(&s.Post, &s.Post.Title).Label("Post").Searchable().
 					HelperText("Only if the magazine published it").
 					AfterStateUpdated(fillStory(s)),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),

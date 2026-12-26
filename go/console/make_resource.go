@@ -210,7 +210,8 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 
 func recordTitle(models map[string]modelStruct, name, column string) (string, bool) {
 	if column == "" {
-		column = titleColumn(models[name])
+		title, _ := models[name].titleField()
+		column = title.column
 	}
 	for _, field := range models[name].fields {
 		if field.column == column && column != "" && field.relation == "" {
