@@ -631,7 +631,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     options: &::halogen::macro_support::RecordOptions,
                 ) -> ::laravel::Result<::halogen::ModelQuery> {
                     let records = ::halogen::ModelQuery::new(ResourceModel::query());
-                    let records = self.typed.related.authorization().scope(::core::option::Option::Some(user), records);
+                    let records = reached(user, self.typed.current_scope(), records);
                     let related = (!action.allows_duplicates()).then(|| {
                         ::halogen::ModelQuery::new(related_query(&self.typed.owner))
                     });
@@ -1253,13 +1253,15 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             fn bind<'a>(
                 &'a self,
                 owner: &::halogen::ErasedRecord<'_>,
-                related: &'a dyn ::halogen::Resource<#user>,
+                ::halogen::macro_support::RelatedResource { resource: related, parent }:
+                    ::halogen::macro_support::RelatedResource<'a, #user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::BoundRelation<#user> + 'a>> {
                 let owner: &OwnerModel = owner.downcast_ref()?;
                 let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
                     owner: ::core::clone::Clone::clone(owner),
                     related,
+                    parent,
                     join_row: #join_row_value,
                 });
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
@@ -1282,6 +1284,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             manager: &'a #resource,
             owner: OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
+            /// The resource that the related one nests under.
+            parent: ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
             /// The join row that the manager's form edits beside each record, for a relation that has one.
             join_row: ::core::option::Option<::halogen::macro_support::JoinRowValue>,
         }
@@ -1292,6 +1296,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     manager: self.manager,
                     owner: &self.owner,
                     related: self.related,
+                    parent: self.parent,
                 }
             }
         }
@@ -1303,6 +1308,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             manager: &'a #resource,
             owner: &'a OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
+            parent: ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
         }
 
         impl ::core::clone::Clone for Scope<'_> {
@@ -1445,11 +1451,24 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             scope: Scope<'_>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            scope
-                .related
-                .authorization()
-                .scope(user.into(), ::halogen::ModelQuery::new(related_query(scope.owner)))
-                .downcast()
+            reached(user, scope, ::halogen::ModelQuery::new(related_query(scope.owner))).downcast()
+        }
+
+        /// Those of `query` that the related resource gives the user, under the owner or another parent
+        /// that they reach for a nested one.
+        fn reached<'u>(
+            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+            scope: Scope<'_>,
+            query: ::halogen::ModelQuery,
+        ) -> ::halogen::ModelQuery {
+            let related = scope.related.authorization();
+            match scope.parent {
+                ::core::option::Option::Some(parent) => {
+                    let owner = ::halogen::ErasedRecord::new(parent.identity().slug(), scope.owner);
+                    related.scope_under(user.into(), query, parent, &owner)
+                }
+                ::core::option::Option::None => related.scope(user.into(), query),
+            }
         }
 
         /// What the related resource's policy says of `ability` on `record`. A relation manager

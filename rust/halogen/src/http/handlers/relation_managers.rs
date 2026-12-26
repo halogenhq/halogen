@@ -63,13 +63,13 @@ pub(super) async fn manager_props<U: PanelUser>(
         .filter(|registered| !registered.is_page() && registered.is_shown_on(page))
     {
         let manager = registered.manager();
-        let Some(related) = panel.resource_of(manager.related_model()) else {
+        let Some(related) = panel.managed_resource_of(manager.related_model()) else {
             continue;
         };
-        if !related.authorization().can_view_any(Some(user)).await? {
+        if !related.resource.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() && !manager.bind(owner.record(), &**related)?.is_visible() {
+        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible() {
             continue;
         }
         combined |= registered.is_combined_with_form_tabs();

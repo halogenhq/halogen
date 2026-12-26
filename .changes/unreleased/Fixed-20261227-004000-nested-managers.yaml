@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust, a hand-written relation manager over a nested resource lists its owner''s records instead of none. On another model''s page, it lists those whose parent the user can reach.'
+time: 2026-12-27T00:40:00.000000+07:00

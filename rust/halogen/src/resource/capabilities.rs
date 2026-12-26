@@ -1219,6 +1219,20 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// a relation manager of the model reads its records.
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
 
+    /// As [`scope`](Self::scope), for a relation manager of `owner` over a nested resource, which no parent record
+    /// binds: the records under `owner`, which the user has reached, or under another parent that the user reaches
+    /// through `parent`, the resource that it nests under.
+    fn scope_under(
+        &self,
+        user: Option<&U>,
+        query: ModelQuery,
+        parent: &dyn Resource<U>,
+        owner: &ErasedRecord<'_>,
+    ) -> ModelQuery {
+        let _ = (parent, owner);
+        self.scope(user, query)
+    }
+
     /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
     /// manager of the model checks its records. A record of another model is a `500`.
     fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
