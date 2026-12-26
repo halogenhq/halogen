@@ -114,7 +114,7 @@ To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextC
 You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable).
 
 :::warning
-In a list, a count or a total includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the number is private, [restrict the column](columns.md#restricting-access-to-a-column).
+In a list, the columns of this section and the next include every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the value is private, [restrict the column](columns.md#restricting-access-to-a-column).
 :::
 
 :::go
@@ -126,6 +126,10 @@ Your model needs a field for the count. The other columns in this section and th
 | Exists | `OrderItemsExists *bool` | `order_items_exists,omitzero` | `model:"exists=order_items"` |
 | Sum | `OrdersSumTotal *float64` | `orders_sum_total,omitzero` | `model:"sum=orders.total"` |
 | Average | `OrdersAvgTotal *float64` | `orders_avg_total,omitzero` | `model:"avg=orders.total"` |
+| Largest | `OrdersMaxPlacedAt *time.Time` | `orders_max_placed_at,omitzero` | `model:"max=orders.placed_at"` |
+| Smallest | `OrdersMinPlacedAt *time.Time` | `orders_min_placed_at,omitzero` | `model:"min=orders.placed_at"` |
+
+A largest or smallest value has the type of its column. Use a pointer, so that a customer without orders has none.
 :::
 
 ### Checking for related records
@@ -166,7 +170,21 @@ For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]:php[`T
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/6]{meta='title="app/Admin/CustomerResource.php"'}
 
-Your team can't sort or search by an existence check, a sum or an average.
+### Showing the first or last value
+
+To see when each customer last ordered, show the largest value of a related column using :rust[`TextColumn::max`]:go[`table.NewMaxTextColumn`]:php[`TextColumn::max`]. For the smallest, use :rust[`TextColumn::min`]:go[`table.NewMinTextColumn`]:php[`TextColumn::min`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/max]{meta='title="src/admin/resources/customers.rs" preview="A First order and a Last order column: January 18 and November 14, 2026 for the first customer, and November 20, 2026 in both for the second."'}
+
+::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/max]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/max]{meta='title="app/Admin/CustomerResource.php"'}
+
+You may use them with dates, numbers and text, and format the result as you would the column itself. A customer without orders shows a dash.
+
+### Sorting by a total
+
+Your team can sort by a count. They can't sort or search by an existence check, a sum, an average, or a largest or smallest value.
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
@@ -260,6 +278,8 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | `IconColumn::exists` | Show whether there are any related records. |
 | Sum | `TextColumn::sum` | `NewSumTextColumn` | `TextColumn::sum` | Add up a related column. |
 | Average | `TextColumn::avg` | `NewAvgTextColumn` | `TextColumn::avg` | Average a related column. |
+| Largest | `TextColumn::max` | `NewMaxTextColumn` | `TextColumn::max` | Show the largest value of a related column, such as the last date. |
+| Smallest | `TextColumn::min` | `NewMinTextColumn` | `TextColumn::min` | Show the smallest value of a related column, such as the first date. |
 | Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `TextColumn::make`, `IconColumn::boolean` | Show a column of the row that links two records. |
 | Computed | `TextColumn::computed` | `NewComputedTextColumn` | `TextColumn::computed` | Show the result of your function. |
 | Sorting | `sortable_by` | `SortableBy` | `sortableBy` | Choose the columns behind a sort. |

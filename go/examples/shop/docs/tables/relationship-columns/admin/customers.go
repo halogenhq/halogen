@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/numeric"
 
@@ -56,6 +57,21 @@ func AverageOrderTable(c *models.Customer) *table.Table {
 }
 
 //#endregion tables/relationship-columns/6
+
+//#region tables/relationship-columns/max
+
+// OrderDatesTable lists the customers with the dates of their first and
+// their last order.
+func OrderDatesTable(c *models.Customer) *table.Table {
+	placedAt := func(o *models.Order) *time.Time { return &o.PlacedAt }
+
+	return table.New(
+		table.NewMinTextColumn(&c.Orders, placedAt).Label("First order").Date(),
+		table.NewMaxTextColumn(&c.Orders, placedAt).Label("Last order").Date(),
+	)
+}
+
+//#endregion tables/relationship-columns/max
 
 //#region tables/relationship-columns/7
 

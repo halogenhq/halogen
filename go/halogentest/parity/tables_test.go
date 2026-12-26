@@ -88,6 +88,7 @@ func textColumn(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Author.Name).Label("Author").Avatar().Sortable().Searchable(),
 				table.NewCountTextColumn(&p.Author).Label("Authors"),
 				table.NewSumTextColumn(&p.Author, func(s *staff) *int64 { return &s.ID }).Label("Author ids"),
+				table.NewMaxTextColumn(&p.Comments, func(c *comment) *time.Time { return &c.CreatedAt }).Label("Last comment").Date(),
 			)
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {

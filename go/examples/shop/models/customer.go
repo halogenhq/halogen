@@ -150,6 +150,10 @@ type Customer struct {
 	// OrdersAvgTotal what they spend on an order.
 	OrdersSumTotal *float64 `json:"orders_sum_total,omitzero" model:"sum=orders.total"`
 	OrdersAvgTotal *float64 `json:"orders_avg_total,omitzero" model:"avg=orders.total"`
+	// OrdersMinPlacedAt is when the customer placed their first order, and
+	// OrdersMaxPlacedAt their last.
+	OrdersMinPlacedAt *time.Time `json:"orders_min_placed_at,omitzero" model:"min=orders.placed_at"`
+	OrdersMaxPlacedAt *time.Time `json:"orders_max_placed_at,omitzero" model:"max=orders.placed_at"`
 	// OrdersExists is whether the customer has placed an order at all.
 	OrdersExists *bool `json:"orders_exists,omitzero" model:"exists=orders"`
 	// Items are what the customer bought: the items of their orders.

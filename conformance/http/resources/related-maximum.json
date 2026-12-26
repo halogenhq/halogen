@@ -1,0 +1,40 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A post's page shows when its last comment was written. The first published article has five comments, whose latest date stands there. In the trash they leave nothing, as a draft without comments has.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "comments_max_created_at": { "$capture": "last" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/comments/bulk-actions/delete",
+                "from": "/admin/forge/comments",
+                "json": { "keys": ["1", "31", "61", "91", "121"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "comments_max_created_at": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "comments_max_created_at": null, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

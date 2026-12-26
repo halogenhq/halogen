@@ -58,6 +58,12 @@ return [
         TextColumn::avg($customer->orders->total)->label('Average order')->money('USD'),
         // #endregion tables/relationship-columns/6
     ]),
+    'tables/relationship-columns/max' => Table::make([
+        // #region tables/relationship-columns/max
+        TextColumn::min($customer->orders->placed_at)->label('First order')->date(),
+        TextColumn::max($customer->orders->placed_at)->label('Last order')->date(),
+        // #endregion tables/relationship-columns/max
+    ]),
     'tables/relationship-columns/7' => Table::make([
         // #region tables/relationship-columns/7
         TextColumn::computed('contact', fn (Customer $customer): string => $customer->phone ?? $customer->email)
