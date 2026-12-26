@@ -39,7 +39,11 @@ final class DoctorCommand extends Command
         } else {
             array_map($this->print(...), $panels);
             array_map($this->components->warn(...), $faults);
-            $problems === 0 ? $this->components->success('No problems found.') : $this->components->warn("{$problems} problems found.");
+            match ($problems) {
+                0 => $this->components->success('No problems found.'),
+                1 => $this->components->warn('1 problem found.'),
+                default => $this->components->warn("{$problems} problems found."),
+            };
         }
 
         return $problems > 0 && $this->option('strict') ? self::FAILURE : self::SUCCESS;
