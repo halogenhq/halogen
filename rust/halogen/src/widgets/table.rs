@@ -14,7 +14,7 @@ use crate::panel::AnyPanel;
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{Abilities, IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
 use crate::resource_url::current_url;
-use crate::schema::props::{CalendarView, ListLayout, RecordAbility, SortLevel, TableSummaries};
+use crate::schema::props::{CalendarView, ColumnSummaries, ListLayout, RecordAbility, SortLevel, TableSummaries};
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, PanelUser, Resource, ResourcePage};
@@ -342,12 +342,7 @@ pub(crate) async fn page<U: PanelUser>(
         ..
     } = resource.reads().index(Some(user), query.clone(), narrowing).await?;
     schema.icon_nodes = icon_nodes::of(&schema);
-    let summaries = all_summaries
-        .filter(|_| summarizes(&schema.table))
-        .map(|all| TableSummaries {
-            page: page_summaries,
-            all: Some(all),
-        });
+    let summaries = summaries_of(page_summaries, all_summaries).filter(|_| summarizes(&schema.table));
     Ok(TablePage {
         resource: schema,
         records,
@@ -363,6 +358,11 @@ pub(crate) async fn page<U: PanelUser>(
         paginated: defaults.paginated,
         summaries,
     })
+}
+
+// A store that pages its records sums up the page alone.
+fn summaries_of(page: Option<ColumnSummaries>, all: Option<ColumnSummaries>) -> Option<TableSummaries> {
+    (page.is_some() || all.is_some()).then_some(TableSummaries { page, all })
 }
 
 // On a page that isn't the resource's, a row leads to the list that opens a simple resource's modal, and nowhere under a
@@ -416,6 +416,14 @@ mod tests {
         let filters = BTreeMap::from([("status".to_owned(), FilterValue::from("pending"))]);
         assert_eq!(unasked_filters(filters.clone(), "tab=spam&page=2"), filters);
         assert!(unasked_filters(filters, "filter[featured]=1").is_empty());
+    }
+
+    #[test]
+    fn a_page_of_a_store_keeps_its_summaries_without_those_of_every_record() {
+        let page = ColumnSummaries::from([("fee".to_owned(), BTreeMap::new())]);
+        let shown = summaries_of(Some(page.clone()), None).unwrap();
+        assert_eq!((shown.page, shown.all), (Some(page), None));
+        assert_eq!(summaries_of(None, None), None);
     }
 
     #[test]
