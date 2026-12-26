@@ -47,6 +47,7 @@ impl<M: Model, J: 'static> Repeater<M, J> {
         let mut repeater = Self::list(relation_name::<R>(), false);
         repeater.spec.links = Some(LinkedKey {
             select: key_select::<J, N>,
+            key: N::KEY_COLUMN,
             title: title.name(),
             label: None,
             laid_out: false,

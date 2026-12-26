@@ -392,6 +392,7 @@ where
                 label: None,
                 old,
                 new,
+                ..FieldChange::default()
             }))
         })
     }

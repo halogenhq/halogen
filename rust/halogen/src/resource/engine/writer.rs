@@ -7,6 +7,7 @@ use super::model::ModelFacts;
 use super::record_files::RecordFiles;
 use super::viewer::ErasedUser;
 use super::writes::EditForm;
+use crate::activity_log::runs::Written;
 use crate::events::Origin;
 use crate::form::{ChildPolicy, FormSpec, Operation};
 use crate::macro_support::{FormInput, written_by};
@@ -58,6 +59,9 @@ pub trait Writer: Send + Sync {
 
     /// The panel, the actor and the origin of the write, which its events carry.
     fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+
+    /// What the activity log reads of the write beside its events.
+    fn written(&self) -> Written;
 
     /// Whether the panel wraps the write in a database transaction, unless `declared`, the resource's
     /// own setting, decides.
@@ -156,6 +160,10 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
 
     fn written_by(&self) -> laravel::Result<(String, Value, Origin)> {
         written_by(self.user)
+    }
+
+    fn written(&self) -> Written {
+        Written::by(self.user)
     }
 
     fn database_transactions(&self, declared: Option<bool>) -> BoxFuture<'_, bool> {

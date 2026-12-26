@@ -1,17 +1,18 @@
 //! What a write's changes tell of a password: one in a column that the model serializes, in the items of a JSON list, in
 //! related records and in the one of a layout. The Forge has no use for such a field, so the resource is this test's.
 
-use app::models::{ActivityEntry, AgendaItem, Meetup, MeetupPolicy, Role, Speaker, User, Venue};
+use app::models::{ActivityEntry, AgendaItem, Meetup, MeetupPolicy, Role, Speaker, User, Venue, VenuePolicy};
 use halogen::action::{Actions, DeleteAction};
 use halogen::ai::{AiAccess, Tool};
-use halogen::events::FieldChange;
+use halogen::events::{FieldChange, RecordUpdated};
 use halogen::form::{Form, Group, Repeater, TextInput, TimePicker};
 use halogen::schema::{ActivityChange, ConversationPart};
 use halogen::table::{Table, TextColumn};
-use halogen::testing::Reply;
 use halogen::testing::prelude::*;
+use halogen::testing::{Reply, assert_write_event};
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
+use laravel::event;
 use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -78,6 +79,32 @@ impl halogen::ResourceHooks for KeyedMeetupResource {
     }
 }
 
+#[halogen::resource(
+    model = Venue,
+    policy = VenuePolicy,
+    without_tenant_scope,
+    record_title_attribute = Venue::name,
+    user = User,
+    slug = "streaming-venues"
+)]
+impl halogen::ResourceHooks for StreamingVenueResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((
+            TextInput::new(Venue::name).required(),
+            Repeater::has_many(Venue::meetups).schema(|meetup: Form<Meetup>| {
+                meetup.components((
+                    TextInput::new(Meetup::title).required(),
+                    TextInput::new(Meetup::stream_key),
+                ))
+            }),
+        ))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name),))
+    }
+}
+
 #[derive(Action)]
 struct Rekey;
 
@@ -121,7 +148,11 @@ fn with_keyed_meetups() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
             *providers = Providers::default();
-            providers.add(app::admin::panel().resource::<KeyedMeetupResource>());
+            providers.add(
+                app::admin::panel()
+                    .resource::<KeyedMeetupResource>()
+                    .resource::<StreamingVenueResource>(),
+            );
             providers.add(app::write::panel());
         })
         .create()
@@ -230,6 +261,7 @@ async fn an_entry_of_an_earlier_release_shows_and_restores_no_password(app: Appl
         label: None,
         old,
         new,
+        ..FieldChange::default()
     };
     let mut entry = ActivityEntry::query()
         .filter(ActivityEntry::event.eq("updated"))
@@ -491,5 +523,29 @@ async fn a_save_keeps_the_password_that_an_item_leaves_blank(app: Application) -
     }
     save(with(json!({ "email": null }))).await.assert_redirect();
     assert_eq!(passwords_left(&meetup).await?, "Mai none");
+    Ok(())
+}
+
+#[laravel::test(app = with_keyed_meetups)]
+async fn a_list_masks_a_column_that_its_records_do_not_serialize(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let venue = create!(Venue::factory() { name: "Toong" }).await?;
+    let mut meetup = meetup("Rust Hanoi").await?;
+    meetup.update().venue_id(Some(venue.id)).await?;
+    let events = event::fake();
+    let sent = json!([{ "id": meetup.id, "title": "Rust Hanoi", "stream_key": "s3cret-new" }]);
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<StreamingVenueResource>(venue.id, json!({ "name": "Toong", "meetups": sent }))
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    let saved = Meetup::find_or_fail(meetup.id).await?;
+    assert_eq!(saved.stream_key.as_deref(), Some("s3cret-new"));
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        let meetups = event.changes.iter().find(|change| change.field == "meetups");
+        meetups.is_some_and(|change| change.old == "[redacted]" && change.new == "[redacted]")
+    });
     Ok(())
 }

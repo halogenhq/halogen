@@ -675,7 +675,8 @@ impl<U: PanelUser> Toolbox<'_, U> {
         } else {
             Narrowing::of(self.panel, resource, self.user)
                 .await?
-                .changes(changes, &[])
+                .named_changes(self.panel, self.user, changes)
+                .await?
         };
         Ok(Writes {
             label,

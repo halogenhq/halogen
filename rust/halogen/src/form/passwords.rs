@@ -246,6 +246,7 @@ mod tests {
             field: field.into(),
             old,
             new,
+            ..FieldChange::default()
         }
     }
 

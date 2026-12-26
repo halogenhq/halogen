@@ -637,16 +637,19 @@ async fn store_or_preview(
             hook.await?;
         }
         let (panel, actor, origin) = writer.written_by()?;
-        dispatch_write(RecordCreated {
-            panel,
-            resource: engine.slug().to_owned(),
-            key: edit.record.key_of(&record)?,
-            title: engine.reported_title(&record)?,
-            actor,
-            origin,
-            changes,
-        })
-        .await?;
+        writer
+            .written()
+            .of(edit.record.json(&record)?)
+            .during(dispatch_write(RecordCreated {
+                panel,
+                resource: engine.slug().to_owned(),
+                key: edit.record.key_of(&record)?,
+                title: engine.reported_title(&record)?,
+                actor,
+                origin,
+                changes,
+            }))
+            .await?;
         saved(engine, &record, true).await
     })
     .await;
@@ -856,16 +859,19 @@ async fn update_or_preview(
         }
         if !changes.is_empty() {
             let (panel, actor, origin) = writer.written_by()?;
-            dispatch_write(RecordUpdated {
-                panel,
-                resource: engine.slug().to_owned(),
-                key: edit.record.key_of(&record)?,
-                title: engine.reported_title(&record)?,
-                actor,
-                origin,
-                changes,
-            })
-            .await?;
+            writer
+                .written()
+                .of(edit.record.json(&record)?)
+                .during(dispatch_write(RecordUpdated {
+                    panel,
+                    resource: engine.slug().to_owned(),
+                    key: edit.record.key_of(&record)?,
+                    title: engine.reported_title(&record)?,
+                    actor,
+                    origin,
+                    changes,
+                }))
+                .await?;
         }
         Ok(Update::Saved(saved(engine, &record, false).await?))
     })
@@ -919,6 +925,7 @@ pub(crate) fn field_changes(
             label: None,
             old: old.cloned().unwrap_or(Value::Null),
             new: new.cloned().unwrap_or(Value::Null),
+            ..FieldChange::default()
         });
     }
     Ok(Passwords::of(form.fields()).mask(changes))
@@ -1171,6 +1178,7 @@ pub fn changes(
             label: None,
             old: shown(&old, old_value),
             new: shown(&new, new_value),
+            ..FieldChange::default()
         });
     }
     Ok(passwords.mask(changes))
@@ -1201,6 +1209,7 @@ fn represented_changes(
             label: None,
             old: old_value.cloned().unwrap_or(Value::Null),
             new: new_value.cloned().unwrap_or(Value::Null),
+            ..FieldChange::default()
         });
     }
     Ok(changes)

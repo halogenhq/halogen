@@ -209,7 +209,7 @@ async fn deleted(
         changes,
     };
     files.delete_after_commit(&event).await?;
-    dispatch_write(event).await
+    writer.written().during(dispatch_write(event)).await
 }
 
 /// Takes `record` out of the trash, and dispatches [`RecordUpdated`].
@@ -276,7 +276,8 @@ pub async fn force_delete(
         changes,
     };
     files.delete_after_commit(&event).await?;
-    dispatch_as(BuiltinActionName::ForceDelete.as_str(), event).await
+    let dispatch = dispatch_as(BuiltinActionName::ForceDelete.as_str(), event);
+    writer.written().during(dispatch).await
 }
 
 fn no_trash(slug: &str) -> laravel::Error {

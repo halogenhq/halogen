@@ -152,6 +152,7 @@ where
                 label: None,
                 old: change.old,
                 new: change.new,
+                ..FieldChange::default()
             }))
         })
     }

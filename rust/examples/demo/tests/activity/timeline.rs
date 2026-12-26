@@ -184,6 +184,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
             label: None,
             old: json!(post.title),
             new: json!("Async traits, one year on"),
+            ..FieldChange::default()
         }],
         restored_from: None,
     })

@@ -60,6 +60,7 @@ pub(crate) fn linked_change<K: ToString>(
         label: None,
         old,
         new,
+        ..FieldChange::default()
     })
 }
 
