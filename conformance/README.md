@@ -25,6 +25,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `ability-names.json` | The names of the abilities that a panel checks |
 | `stored-names.json` | The names and keys that a backend stores in the framework's string columns |
 | `averages.json` | A decimal column's average |
+| `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
 | `stat-ranges.json` | The periods that a stat's range compares |
 | `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, and what such a select boots with, takes and refuses |

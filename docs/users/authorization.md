@@ -59,6 +59,8 @@ You may answer with a plain yes or no. To tell the user why, answer with :rust[`
 
 A refusal is a `403`. If the user shouldn't know that the record exists, use :rust[`Access::deny_as_not_found`]:go[`auth.DenyAsNotFound`]:php[`Response::denyAsNotFound`], which answers with a `404`.
 
+While `APP_DEBUG` is on, the error page of a resource also names the method to check, such as :rust[`OrderPolicy::view_any`]:go[`OrderPolicy::view_any`]:php[`OrderPolicy::viewAny()`]. A rule of the whole panel may have refused before the method ran. With `APP_DEBUG=false`, the browser gets no name.
+
 :::rust
 A policy method may be async, and it may return a `bool`, an `Access`, or a `Result` of either.
 :::

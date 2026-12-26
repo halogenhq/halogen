@@ -37,7 +37,6 @@ const table = computed(() => {
         name="posts"
         :owner="{ ...scene.resource, slug: 'staff' }"
         :record="{ id: 1, name: 'Ada Lovelace' }"
-        :read-only="false"
     />
     <DataTable v-else v-bind="table" />
 </template>

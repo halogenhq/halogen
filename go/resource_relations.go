@@ -126,6 +126,6 @@ func (pg *resourcePages) relatedPage(r *web.Request, manager *relationManager, k
 		IconNodes:           icons.Prop(tab, frame.items),
 	}
 	return pages.Render(page, inertia.Props{managerPrefix + tab.Name: inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {
-		return mp.table(namespaced(r, tab.Name), recordEdit)
+		return mp.table(namespaced(r, tab.Name))
 	})})
 }

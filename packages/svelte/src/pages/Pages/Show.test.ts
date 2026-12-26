@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import type { PagesShowProps } from '@halogenhq/core';
+import { screen, within } from '@testing-library/svelte';
+import { afterEach, expect, it } from 'vitest';
+import Show from '@/pages/Pages/Show.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
+
+afterEach(cleanup);
+
+const profile = {
+    page: {
+        slug: 'profile',
+        title: 'Profile',
+        submit: true,
+        form: { columns: {}, components: [{ component: 'TextInput', name: 'name', label: 'Name' }] },
+    },
+    record: { name: 'Linh Tran', version: 'v1' },
+    fileUrls: {},
+    downloadUrls: {},
+    entryUrls: {},
+    formActions: {},
+    isProfile: true,
+    headerWidgets: [],
+    footerWidgets: [],
+} as unknown as PagesShowProps;
+
+it("titles a profile's fields beside the panel's own sections, two of which need no links to them", async () => {
+    showPage('/admin/profile', { panel: { path: '/admin' } });
+    await render(() => part(Show, profile));
+    const details = screen.getByRole('group', { name: 'Your details' });
+    expect(within(details).getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    expect(within(details).getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(details.querySelectorAll('[data-halogen-card]')).toHaveLength(1);
+    const password = screen.getByRole('group', { name: 'Update password' });
+    expect(within(password).getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull();
+    cleanup();
+    const accountDeletion = { url: '/admin/profile' };
+    await render(() => part(Show, { ...profile, accountDeletion } as unknown as PagesShowProps));
+    const contents = await screen.findByRole('navigation', { name: 'Contents' });
+    expect([...contents.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'Your details',
+        'Update password',
+        'Delete account',
+    ]);
+});
+
+it('names no details in a profile that holds AI access alone', async () => {
+    const page = {
+        ...profile.page,
+        slug: 'profile',
+        form: { columns: {}, components: [{ component: 'AiAccess', name: 'ai_access' }] },
+    };
+    const aiAlone = {
+        ...profile,
+        page,
+        isProfile: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as PagesShowProps;
+    showPage('/admin/profile', { panel: { path: '/admin' } });
+    await render(() => part(Show, aiAlone));
+    expect(await screen.findByRole('group', { name: 'Update password' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Your details' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Your details' })).toBeNull();
+});

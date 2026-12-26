@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthLoginProps } from '@halogenhq/core';
-import { http, router } from '@inertiajs/vue3';
+import { http, router, type Page } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +46,24 @@ describe('the login page', () => {
         const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
         expect(password.value).toBe('secret');
         expect(document.activeElement).toBe(password);
+    });
+
+    it('takes the error of wrong details away as the user types the password again', async () => {
+        showPage('/admin/login', {
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' },
+        });
+        const wrong = 'Your login details are wrong. Check them and try again.';
+        vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+            options?.onError?.({ email: wrong }, {} as Page);
+        });
+        await render(() => h(Login, props));
+        await fireEvent.update(screen.getByLabelText(/^Email address/), 'ada@example.com');
+        await fireEvent.update(screen.getByLabelText(/^Password/), 'wrong');
+        await fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+        expect(await screen.findByText(wrong)).toBeTruthy();
+
+        await fireEvent.update(screen.getByLabelText(/^Password/), 'right');
+        expect(screen.queryByText(wrong)).toBeNull();
     });
 
     it("offers the user's passkeys in the login field's autofill, and a ceremony of its own on the button", async () => {

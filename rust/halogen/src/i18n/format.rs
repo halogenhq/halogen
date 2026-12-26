@@ -30,6 +30,12 @@ pub(crate) fn is_currency(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_alphabetic())
 }
 
+// None for a code that isn't three letters too, which `Intl.NumberFormat` fails on.
+pub(crate) fn currency_of(code: Option<String>) -> Option<String> {
+    code.filter(|code| is_currency(code))
+        .map(|code| code.to_ascii_uppercase())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

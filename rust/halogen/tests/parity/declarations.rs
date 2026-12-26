@@ -2299,6 +2299,34 @@ fn progress_column() -> Vec<Built> {
     )]
 }
 
+fn record_currency() -> Vec<Built> {
+    vec![
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::fee).money_with(|_: &Post| "JPY".to_owned()),
+                    TextColumn::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .money_with(|_: &Post| None::<String>),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    TextEntry::new(Post::fee).money_with(|_: &Post| "JPY".to_owned()),
+                    TextEntry::new(Post::reading_time)
+                        .label("Deposit")
+                        .money("EUR")
+                        .money_with(|_: &Post| None::<String>),
+                ))
+                .to_schema(),
+        ),
+    ]
+}
+
 fn sparkline_column() -> Vec<Built> {
     let trend = RelationValue::Trend("created_at");
     vec![Built::table(
@@ -3741,6 +3769,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
         ("progress-column", progress_column),
+        ("record-currency", record_currency),
         ("sparkline-column", sparkline_column),
         ("column-details", column_details),
         ("image-column", image_column),

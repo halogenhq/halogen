@@ -112,9 +112,25 @@ pub struct ErrorProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
+    /// What a refused page of a resource asked, for the developer: only on a `403`, and only while the application
+    /// runs in its framework's debug mode. Absent everywhere else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub denial: Option<ErrorDenial>,
     /// The failure.
     #[serde(default)]
     pub error: PageError,
+}
+
+/// What a refused page of a resource asked of the policy.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ErrorDenial {
+    /// What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.
+    pub label: Option<String>,
+    /// The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel
+    /// may have refused before it. Absent when the policy has no such method, which lets nobody in.
+    pub policy_method: Option<String>,
 }
 
 /// Why a visit failed, as the error page tells it.

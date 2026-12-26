@@ -96,6 +96,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./codes` | The codes of a standard by the names that `Intl` gives them, for a select of codes and for a value that shows one |
 | `./chart`, `./chart-shape`, `./chart-layout` | A chart's marks, height and formats, the rows and series that its drawing gives its library, and the scale and places of a drawing without one. The last two load with the drawing |
 | `./fit` | How many controls a row has room for |
+| `./error-page` | What the page of a failed visit says, and the page it leads on to |
 | `./formatted-value`, `./heading`, `./activity`, `./ai-access`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 

@@ -67,6 +67,6 @@ export function initials(name: string): string {
         .split(/\p{White_Space}+/u)
         .filter(Boolean)
         .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
+        .map((part) => String.fromCodePoint(part.codePointAt(0)!).toUpperCase())
         .join('');
 }

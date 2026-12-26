@@ -26,6 +26,8 @@ export function takenWidth(widths: number[], room: number, gap: number, more: nu
 
 // The share of the title's line that the actions keep beside a long title.
 const ACTIONS_SHARE = 0.3;
+// The most of the line that the header's grid gives them.
+const MOST_ACTIONS_SHARE = 0.7;
 
 // Keeps for the actions of a page's header only what their `toolbar` takes of their share, so that the title has the
 // rest. The share follows the row's width and never the title, so the links beside the toolbar keep their place.
@@ -41,4 +43,8 @@ export function fitActions(cell: HTMLElement, toolbar: HTMLElement, taken: (room
     // A pixel more, since the toolbar reads its room in whole pixels.
     row.style.setProperty('--actions-width', `${Math.ceil(beside + own) + 1}px`);
     row.style.setProperty('--toolbar-width', `${Math.ceil(own)}px`);
+    // The main action's label ends in an ellipsis before its button reaches the title.
+    const main = toolbar.querySelector(':scope > [data-toolbar-primary]')?.getBoundingClientRect().width ?? 0;
+    const others = beside + taken(-Infinity) - main;
+    row.style.setProperty('--primary-width', `${Math.floor(row.clientWidth * MOST_ACTIONS_SHARE - others)}px`);
 }

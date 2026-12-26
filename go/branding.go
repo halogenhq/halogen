@@ -1,13 +1,17 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"html"
 	"html/template"
 	"net/http"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -43,7 +47,7 @@ type panelLook struct {
 }
 
 // Favicon sets the icon of the panel's pages in the browser's tab, at url,
-// such as /favicon.svg.
+// such as /favicon.svg, in place of the brand name's initials.
 func (p *Panel[U]) Favicon(url string) *Panel[U] {
 	p.engine.checks.sets("Favicon")
 	p.engine.look.favicon = url
@@ -373,12 +377,10 @@ func (l *panelLook) css() string {
 }
 
 // These tags stay outside Inertia's head, whose updates in the browser would remove them.
-func (l *panelLook) head(ctx context.Context, path string, dark bool) template.HTML {
+func (l *panelLook) head(ctx context.Context, brandName, path string, dark bool) template.HTML {
 	var head strings.Builder
 	attribute := html.EscapeString
-	if l.favicon != "" {
-		head.WriteString(`<link rel="icon" href="` + attribute(l.favicon) + `">`)
-	}
+	head.WriteString(`<link rel="icon" href="` + attribute(cmp.Or(l.favicon, brandIcon(brandName))) + `">`)
 	if l.touchIcon != "" {
 		head.WriteString(`<link rel="apple-touch-icon" href="` + attribute(l.touchIcon) + `">`)
 	}
@@ -408,6 +410,19 @@ func (l *panelLook) head(ctx context.Context, path string, dark bool) template.H
 	}
 
 	return template.HTML(head.String()) //nolint:gosec // Every attribute is escaped, and the CSS's values were checked at boot.
+}
+
+// The tab's icon of a panel that sets none: the sidebar's mark of the brand name, whose initials core's `initials` gives.
+func brandIcon(brandName string) string {
+	var initials strings.Builder
+	words := strings.Fields(brandName)
+	for _, word := range words[:min(len(words), 2)] {
+		first, _ := utf8.DecodeRuneInString(word)
+		initials.WriteRune(unicode.ToUpper(first))
+	}
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#151713"/><text x="16" y="16" dy=".35em" fill="#ffffff" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="600" text-anchor="middle">` + html.EscapeString(initials.String()) + `</text></svg>`
+
+	return "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg))
 }
 
 type webManifest struct {
@@ -525,7 +540,7 @@ func (p *panel) rootViewData(r *web.Request) {
 		return rootHead{Modules: modules, Stylesheets: moduleLinks, MarksModuleStylesheets: hasOnDemand, OwnStylesheets: own}
 	})
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "branding", p.look.head(r, p.basePath(), dark))
+	inertia.ViewData(r, "branding", p.look.head(r, p.brandName, p.basePath(), dark))
 	links := func(files []string) []string {
 		links := make([]string, len(files))
 		for i, file := range files {

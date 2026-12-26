@@ -327,6 +327,9 @@ func (p *panel) admit(r *web.Request, next web.Next) *web.Response {
 	if res.Status == http.StatusForbidden || *noted {
 		denied()
 	}
+	if refused, ok := errors.AsType[*refusal](res.Cause()); ok && res.Status == http.StatusForbidden && config.From(r).App.Debug {
+		inertia.Share(r, "denial", refused.denial(r))
+	}
 
 	return res
 }

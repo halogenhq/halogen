@@ -3,6 +3,7 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"errors"
 
 	"go.laravel.com/auth"
 
@@ -10,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The record is nil for an ability that takes none, and the user for a guest.
@@ -101,10 +103,41 @@ func (r *resource) asksAnyone(ctx context.Context, name string, ability policyAb
 		return users.Granted(ctx, user, r.abilityName(name), record != nil, func() error { return ability(ctx, user, record) })
 	}
 	if record != nil {
-		return ask()
+		return r.refused(name, ask())
 	}
 
-	return decidedOnce(ctx, r.policy.declared, user, name, ask)
+	// Another resource may share the answer with the policy, and is the one that it then refuses.
+	return r.refused(name, decidedOnce(ctx, r.policy.declared, user, name, ask))
+}
+
+// A denial of a resource's ability, by its policy or by a hook of the panel's before that, which the error page names in
+// debug.
+type refusal struct {
+	error
+	resource *resource
+	ability  string
+}
+
+func (r *refusal) Unwrap() error { return r.error }
+
+func (r *refusal) denial(ctx context.Context) schema.ErrorDenial {
+	var denial schema.ErrorDenial
+	if r.ability == "view_any" {
+		denial.Label = new(r.resource.labels.In(ctx).NavigationLabel)
+	}
+	if method := r.resource.abilityName(r.ability); method != "" {
+		denial.PolicyMethod = new(method)
+	}
+
+	return denial
+}
+
+func (r *resource) refused(ability string, err error) error {
+	if _, ok := errors.AsType[*auth.Denial](err); !ok {
+		return err
+	}
+
+	return &refusal{error: err, resource: r, ability: ability}
 }
 
 // A resource's abilities are named for its Policy's Owner, as Rust's are for its policy type, whatever function decides

@@ -227,3 +227,21 @@ func TestAPartGivesBackTheCellsThatItWasWrittenFrom(t *testing.T) {
 		t.Errorf("a part cut short reads as %+v, %v", rows, err)
 	}
 }
+
+func TestAnAmountInItsRecordsCurrencyIsFollowedByItsCode(t *testing.T) {
+	table := &Table{Currencies: map[string]func(any) string{"fee": func(record any) string { return record.(*newsletter).Notes }}}
+	sheet := Sheet{textOf("fee", schema.TextColumn{TextFormat: schema.TextFormat{Numeric: &schema.NumberFormat{}}})}
+	reader := sheet.Reader(t.Context(), table, nil, time.UTC)
+	for _, c := range []struct {
+		record *newsletter
+		want   ExportCell
+	}{
+		{&newsletter{Fee: new(int64(500)), Notes: "JPY"}, ExportCell{"500 JPY", false}},
+		{&newsletter{Fee: new(int64(500))}, ExportCell{"500", true}},
+		{&newsletter{Notes: "JPY"}, ExportCell{"", false}},
+	} {
+		if got, err := reader.Cells(t.Context(), c.record); err != nil || got[0] != c.want {
+			t.Errorf("the cell is %+v, %v, not %+v", got, err, c.want)
+		}
+	}
+}

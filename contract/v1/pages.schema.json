@@ -1347,6 +1347,21 @@
             ],
             "type": "object"
         },
+        "ErrorDenial": {
+            "additionalProperties": false,
+            "description": "What a refused page of a resource asked of the policy.",
+            "properties": {
+                "label": {
+                    "description": "What the user may not open, such as `Products`. Absent unless the page is the resource's list, and so all of it.",
+                    "type": "string"
+                },
+                "policyMethod": {
+                    "description": "The policy's method to check, as the language writes it, such as `ProductPolicy::view_any`. A rule of the panel may\nhave refused before it. Absent when the policy has no such method, which lets nobody in.",
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
         "ErrorProps": {
             "description": "The props of the page of a visit that failed, `Halogen/Error`.",
             "type": "object",
@@ -1357,6 +1372,10 @@
                 {
                     "type": "object",
                     "properties": {
+                        "denial": {
+                            "$ref": "#/$defs/ErrorDenial",
+                            "description": "What a refused page of a resource asked, for the developer: only on a `403`, and only while the application runs in\nits framework's debug mode. Absent everywhere else."
+                        },
                         "error": {
                             "$ref": "#/$defs/PageError",
                             "description": "The failure."

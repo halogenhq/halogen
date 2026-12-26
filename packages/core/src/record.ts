@@ -5,6 +5,7 @@ import { isSafeUrl } from './url';
 import type {
     Breadcrumb,
     CellState,
+    NumberFormat,
     RecordAbilities,
     RecordAbility,
     RecordUrls,
@@ -43,6 +44,19 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
 // What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     return record.$cells?.[name];
+}
+
+// The ISO 4217 code of the currency of the record's own amount, which an infolist's entry states carry for the entry
+// `name`.
+export function ownCurrency(values: Readonly<Record<string, unknown>> | undefined, name: string): string | undefined {
+    const currencies = values?.$currencies;
+    const currency = isObject(currencies) ? currencies[name] : undefined;
+    return typeof currency === 'string' ? currency : undefined;
+}
+
+// A text column or entry whose amount shows in `currency`, or as declared where the record names none.
+export function inCurrency<T extends { numeric?: NumberFormat }>(format: T, currency: string | undefined): T {
+    return currency ? { ...format, numeric: { ...format.numeric, currency } } : format;
 }
 
 // The URL that answers the peek of the entry `name`, which an infolist's entry states carry.

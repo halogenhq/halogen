@@ -2,6 +2,7 @@
 import type { NavigationGroup } from '@halogenhq/core';
 import { cleanup, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import ContentPart from '@/components/content.svelte';
 import ErrorPage, { layout } from '@/pages/Error.svelte';
 import { english } from '@/test/catalog';
 import { page } from '@/test/page.svelte';
@@ -10,8 +11,11 @@ import { render } from '@/test/render';
 const drafts: NavigationGroup[] = [
     { items: [{ label: 'My drafts', url: '/write/forge/drafts', activePattern: '/write/forge/drafts*' }] },
 ];
+const products: NavigationGroup[] = [
+    { items: [{ label: 'Products', url: '/admin/products', activePattern: '/admin/products*' }] },
+];
 
-function renderError(panel: object, user: object | null, error = { status: 404, message: '' }) {
+function renderError(panel: object, user: object | null, error = { status: 404, message: '' }, denial?: object) {
     Object.assign(page.props, {
         panel: {
             path: '/admin',
@@ -22,15 +26,17 @@ function renderError(panel: object, user: object | null, error = { status: 404, 
             ...panel,
         },
         auth: { user },
+        error,
+        denial,
     });
-    return { ...render(ErrorPage, { error }), layout: layout({ ...page.props, error } as never) };
+    return { ...render(ErrorPage, { error, denial }), layout: layout({ ...page.props } as never) };
 }
 
 const linkTo = (name: string) => new URL(screen.getByRole<HTMLAnchorElement>('link', { name }).href).pathname;
 
 describe('the error page', () => {
     it("leads a logged-in user outside a tenant to the panel's home, in a new tab too", () => {
-        renderError({}, { id: 1, name: 'Ada' });
+        renderError({ tenant: null }, { id: 1, name: 'Ada' });
         expect(linkTo('Go to Dashboard')).toBe('/admin');
         expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
     });
@@ -41,7 +47,7 @@ describe('the error page', () => {
         expect(linkTo('Go to My drafts')).toBe('/write/forge/drafts');
         cleanup();
         // Outside a tenant the user has no home yet.
-        renderError({ path: '/write', homeUrl: null }, user);
+        renderError({ path: '/write', homeUrl: null, tenant: null }, user);
         expect(linkTo('Go to The Forge')).toBe('/write');
     });
 
@@ -54,13 +60,14 @@ describe('the error page', () => {
     });
 
     it('leads to the root of a host that the panel serves whole', () => {
-        renderError({ path: '' }, { id: 1, name: 'Ada' });
+        window.history.replaceState(null, '', '/missing');
+        renderError({ path: '', tenant: null }, { id: 1, name: 'Ada' });
         expect(linkTo('Go to Dashboard')).toBe('/');
     });
 
     it("says a member's message under the panel's title, with only the ways on in the page", () => {
         const error = { status: 403, message: 'Only editors publish posts.' };
-        const { container, layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error);
+        const { container, layout } = renderError({ navigation: products }, { id: 1, name: 'Ada' }, error);
         expect(layout).toMatchObject({ title: 'No access', description: 'Only editors publish posts.' });
         expect(container.textContent.trim()).toBe('Go to Dashboard');
     });
@@ -69,6 +76,24 @@ describe('the error page', () => {
         const { container } = renderError({ navigation: [] }, { id: 1, name: 'Ada' });
         expect(container.querySelector('main')).toBeNull();
         expect(linkTo('Go to Dashboard')).toBe('/admin');
+    });
+
+    it('sets the policy to check as code in the header, which the server names in debug', () => {
+        const error = { status: 403, message: 'This action is unauthorized.' };
+        const denial = { label: 'Products', policyMethod: 'ProductPolicy::view_any' };
+        const { layout } = renderError({ navigation: products }, { id: 1, name: 'Ada' }, error, denial);
+        const { container } = render(ContentPart, { of: layout.description });
+        expect(container.textContent.trim()).toBe('Products is hidden from you. Check ProductPolicy::view_any.');
+        expect(container.querySelector('code')?.textContent).toBe('ProductPolicy::view_any');
+    });
+
+    it('fills the button that leads to a page that works, and outlines the other', () => {
+        renderError({ navigation: products }, { id: 1, name: 'Ada' }, { status: 500, message: '' });
+        const ways = [screen.getByRole('link', { name: 'Go to Dashboard' }), screen.getByRole('button')];
+        expect(ways[1].textContent?.trim()).toBe('Try again');
+        expect(ways[0].compareDocumentPosition(ways[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(ways[0].className).toContain('bg-primary');
+        expect(ways[1].className).not.toContain('bg-primary');
     });
 
     it("says a guest's message on a page of its own, and offers the login", () => {
