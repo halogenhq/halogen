@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $title
  * @property string|null $programme
  * @property string|null $notes
+ * @property int|null $minutes
  * @property list<array<string, mixed>> $speakers
  * @property list<array{type: string, data: array<string, mixed>}> $sections
  * @property list<array<string, mixed>> $contracts

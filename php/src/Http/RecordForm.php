@@ -19,6 +19,7 @@ use Halogen\Form\FormState;
 use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
+use Halogen\Form\ItemForm;
 use Halogen\Form\Layout;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
@@ -306,6 +307,29 @@ final readonly class RecordForm
         }
 
         return $field->column->holder()->forceFill([$field->name() => $field->store($state)])->getAttribute($field->name());
+    }
+
+    /**
+     * The record that an item of a list would save, without what is blank or invalid. Whether a choice is one of its
+     * field's is left to the save.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function unsaved(ItemForm $form, array $values): Model
+    {
+        /** @var Model $record */
+        $record = new ($form->class);
+        foreach ($form->fields as $field) {
+            if ($field->isWriteOnly() || $field->isInput() || $field->related !== null || $field instanceof ListField) {
+                continue;
+            }
+            $state = $field->receive($values[$field->name()] ?? null);
+            if (! blank($state) && ! $this->validator->make([$field->name() => $state], [$field->name() => $field->validationRules()])->fails()) {
+                $record->forceFill([$field->name() => $field->store($state)]);
+            }
+        }
+
+        return $record;
     }
 
     /**

@@ -819,6 +819,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
+            "forms/expressions/running-total",
+            form_scene(forms::expressions::live_fields::add_up_a_repeater::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/fields/guidance",
             form_scene(forms::field_basics::guidance::form(Form::new())),
         ),

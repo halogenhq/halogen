@@ -397,6 +397,7 @@ var scenes = map[string]func() resource{
 	"forms/expressions/disabled-when":                           order(expressions.LockedMethodForm),
 	"forms/expressions/5":                                       product(expressions.StockForm),
 	"forms/expressions/live-fields-1":                           func() resource { return livefields.Orders() },
+	"forms/expressions/running-total":                           order(livefields.TotalForm),
 	"forms/fields/guidance":                                     product(fieldbasics.ShelfLabel),
 	"forms/fields/live-validation":                              customer(fieldbasics.ValidationTiming),
 	"forms/fields/gifts":                                        order(fieldbasics.GiftMessage),

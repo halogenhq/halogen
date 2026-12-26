@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -554,7 +555,45 @@ func agenda(m *models.Meetup) *form.Repeater {
 		AddActionLabel("Add slot").
 		OrderColumn(func(a *models.AgendaItem) *int32 { return &a.Position }).
 		MaxItems(12).
-		Cloneable()
+		Cloneable().
+		AfterStateUpdated(extendEnd(m))
+}
+
+// extendEnd moves the end of a meetup whose agenda runs past it, to the
+// quarter hour that the venue is booked by.
+func extendEnd(m *models.Meetup) func(ctx context.Context, state *form.State) error {
+	return func(_ context.Context, state *form.State) error {
+		startsAt, ok := state.Get(&m.StartsAt)
+		if !ok {
+			return nil
+		}
+		zone, err := time.LoadLocation(meetupZone)
+		if err != nil {
+			return err
+		}
+		const quarter = 15 * time.Minute
+		day := startsAt.In(zone).Format(time.DateOnly)
+		var last time.Time
+		for _, slot := range state.Items(&m.AgendaItems) {
+			hour, minute, _ := strings.Cut(slot.StartsAt, ":")
+			at, err := time.ParseInLocation("2006-01-02 15:04", day+" "+hour+":"+minute[:min(2, len(minute))], zone)
+			if err != nil {
+				continue
+			}
+			if slot.Minutes != nil {
+				at = at.Add(time.Duration(*slot.Minutes) * time.Minute)
+			}
+			if at = at.Add(quarter - 1).Truncate(quarter); at.After(last) {
+				last = at
+			}
+		}
+		endsAt, _ := state.Get(&m.EndsAt)
+		if !last.IsZero() && (endsAt == nil || last.After(*endsAt)) {
+			state.Set(&m.EndsAt, new(last.UTC()))
+		}
+
+		return nil
+	}
 }
 
 // byValue gives each of values what of says of it, keyed as a field's
