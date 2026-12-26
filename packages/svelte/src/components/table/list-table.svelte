@@ -39,6 +39,7 @@
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        isNarrowed,
         isSelecting,
         listsTableOrder,
         opensDefaultView,
@@ -431,10 +432,7 @@
         () => clearSelection(!!place?.contains(document.activeElement)),
     );
 
-    const narrowed = $derived(
-        toolbar &&
-            (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(query.filters).length > 0),
-    );
+    const narrowed = $derived(toolbar && isNarrowed(query, schema));
     const shown = $derived(shownTab(schema, query));
     const emptyTab = $derived(
         shown === shownTab(schema, { ...query, tab: null })

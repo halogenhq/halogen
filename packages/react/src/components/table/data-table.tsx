@@ -3,6 +3,7 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isNarrowed,
     isSelecting,
     listsTableOrder,
     opensDefaultView,
@@ -327,8 +328,7 @@ export function ListTable({
         else focusList(selected);
     };
     useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
-    const narrowed =
-        toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
+    const narrowed = toolbar && isNarrowed(query, resource.table);
     const { tabs } = resource.table;
     const shown = shownTab(resource.table, query);
     const emptyTab =

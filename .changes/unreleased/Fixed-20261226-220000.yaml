@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An empty list with only its default filters on says that it holds none, such as "No Activity". It used to say that nothing matched, over a button to clear the filters that changed nothing.'
+time: 2026-12-26T22:00:00.000000+07:00
