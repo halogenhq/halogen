@@ -1,0 +1,43 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "numeric": {},
+                "name": "total",
+                "label": "Total"
+            }
+        ]
+    },
+    "record": {
+        "id": 264,
+        "customer_id": 3,
+        "customer__name": "Poppy Turner",
+        "number": "10264",
+        "status": "processing",
+        "total": "129.00",
+        "shipping_country": "United Kingdom",
+        "notes": null,
+        "placed_at": "2026-11-20T14:12:00Z",
+        "shipped_at": null,
+        "shipping_method": "standard",
+        "gift_wrap": false,
+        "deliver_after": null,
+        "items": [
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ],
+        "items_count": 1,
+        "items_sum_quantity": 1,
+        "$currencies": {
+            "total": "GBP"
+        }
+    }
+}

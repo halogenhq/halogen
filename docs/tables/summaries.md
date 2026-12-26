@@ -46,6 +46,8 @@ error[E0277]: a stat or a trend can't add up a column of type `String`
 ```
 :::
 
+Amounts in several currencies don't add up either. If a column shows [each record's own currency](text-column.md#text-formatting), the panel won't start with a sum, an average or a range on it. Summarize a column that holds the amounts in one currency instead, or [write your own summary](#writing-your-own-summary).
+
 On a decimal column, such as a price, both are exact. The average has as many decimals as the prices, so 10.10 and 10.15 average 10.13.
 
 ## Showing a range or a count

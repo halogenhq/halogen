@@ -37,7 +37,6 @@ const {
     wait: boolean;
     resource: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
 }>();
 
 const id = useId();
@@ -54,7 +53,7 @@ const Title: FunctionalComponent = () =>
     <component :is="heading ? 'section' : Bare" v-bind="heading ? { 'aria-labelledby': id, class: 'min-w-0' } : {}">
         <WhenShown :prop="managerProp(tab.name)" :eager="eager && !wait" :wait="wait">
             <PartSuspense>
-                <RelationManagerTable :name="tab.name" :owner="resource" :record="record" :read-only="readOnly">
+                <RelationManagerTable :name="tab.name" :owner="resource" :record="record">
                     <template v-if="heading" #heading><Title /></template>
                 </RelationManagerTable>
                 <template #fallback>

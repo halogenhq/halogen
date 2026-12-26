@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -371,7 +372,7 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 	}
 
-	if err := bind.WriteEntryMaxValues(states.Values, shown, record, attributes); err != nil {
+	if err := errors.Join(bind.WriteEntryMaxValues(states.Values, shown, record, attributes), bind.WriteEntryCurrencies(states.Values, shown, record)); err != nil {
 		return states, err
 	}
 

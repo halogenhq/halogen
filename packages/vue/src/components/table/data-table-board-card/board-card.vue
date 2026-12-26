@@ -53,9 +53,11 @@ const lead = computed(() =>
 const image = computed(() => cardImage(columns, linkColumn));
 const facts = computed(() => {
     const { badge, meta } = places.value;
-    const kinds = columns.filter((column) => column.card === 'meta' && column !== lead.value).map(factKind);
+    const kinds = columns
+        .filter((column) => column.card === 'meta' && column !== lead.value)
+        .map((column) => factKind(column, record.value));
     const isLabelled = (column: Column) => {
-        const kind = factKind(column);
+        const kind = factKind(column, record.value);
         return (
             kind === null ||
             typeof record.value[column.name] === 'boolean' ||

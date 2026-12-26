@@ -500,6 +500,8 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .assert_forbidden();
     mail.assert_nothing_sent();
 
+    // It runs in no transaction, so it locks no row.
+    laravel::db::listen(|query| assert!(!query.sql.contains("for update"), "{}", query.sql));
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())

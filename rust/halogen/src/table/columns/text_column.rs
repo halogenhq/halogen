@@ -20,7 +20,7 @@ use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
-    TextSize, ValueColor, ValueIcon, ValueLabel,
+    SummaryKind, TextSize, ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
@@ -154,7 +154,8 @@ impl<M, V> TextColumn<M, V> {
     /// # Panics
     ///
     /// When the column summarizes its values twice the same way, as with two `Sum`s, or counts its
-    /// icons, which only an [`IconColumn`](crate::table::IconColumn) draws, so that the panel fails to boot.
+    /// icons, which only an [`IconColumn`](crate::table::IconColumn) draws, or adds up amounts whose currency
+    /// [`money_with`](Self::money_with) gives, so that the panel fails to boot.
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
         for summary in summaries.into_summaries() {
@@ -177,6 +178,7 @@ impl<M, V> TextColumn<M, V> {
             }
             self.spec.summaries.push(summary);
         }
+        self.spec.check_currencies();
         self
     }
 
@@ -812,6 +814,29 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
+    /// Shows the number as an amount of the currency that `currency` gives each record, an ISO 4217
+    /// code, as in `money_with(|order: &Order| order.currency.clone())`, in place of
+    /// [`money`](Self::money)'s, which shows for `None`. An amount without either, or of a code that
+    /// isn't three letters, shows as a plain number. The list runs it on the server, for each row.
+    ///
+    /// # Panics
+    ///
+    /// When the column has a `Sum`, an `Average` or a `Range`, since amounts of several currencies
+    /// don't add up, so that the panel fails to boot.
+    #[track_caller]
+    pub fn money_with<R: Into<Option<String>>>(mut self, currency: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default();
+        self.spec.cells.currency = Some(RecordFn::new(move |record: &M| {
+            crate::i18n::currency_of(currency(record).into())
+        }));
+        self.spec.check_currencies();
+        self
+    }
+
     /// Shows `prefix` before the value, such as a currency sign.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.spec.words.prefix = Some(prefix.into());
@@ -1232,6 +1257,24 @@ impl TextColumnSpec {
         self.builtin.labels.push(ValueLabel { value, label });
     }
 
+    #[track_caller]
+    fn check_currencies(&self) {
+        let summary = self.summaries.iter().find(|summary| {
+            matches!(
+                summary.kind(),
+                SummaryKind::Sum | SummaryKind::Average | SummaryKind::Range
+            )
+        });
+        if let (Some(_), Some(summary)) = (&self.cells.currency, summary) {
+            panic!(
+                "the `{}` column's `money_with` gives each record its own currency, and amounts of several currencies \
+                 have no {}: drop the summary, or summarize a column that holds the amounts in one currency",
+                self.column.name(),
+                summary.kind().as_str()
+            );
+        }
+    }
+
     fn to_builtin(&self) -> schema::TextColumn {
         let mut column = self.column.clone();
         if self.builtin.numeric.is_some() {
@@ -1272,6 +1315,10 @@ impl ColumnSpec for TextColumnSpec {
 
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         self.cells.of(record)
+    }
+
+    fn currency_of(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.cells.currency_of(record)
     }
 
     fn has_cell_icons(&self) -> bool {
@@ -1317,7 +1364,7 @@ mod tests {
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
-    use crate::table::{RelationKey, Table};
+    use crate::table::{Count, RelationKey, Sum, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.spec.to_schema()).unwrap()
@@ -1356,7 +1403,7 @@ mod tests {
 
     #[test]
     fn summaries_are_listed_in_the_order_the_column_adds_them() {
-        use crate::table::{Average, Count, Range, Sum};
+        use crate::table::{Average, Range};
 
         let price = schema(
             TextColumn::new(Post::PRICE)
@@ -1380,7 +1427,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "the `title` column counts its icons, which only an `IconColumn` draws")]
     fn a_text_column_counts_no_icons() {
-        let _ = TextColumn::new(Post::TITLE).summarize(crate::table::Count::new().icons());
+        let _ = TextColumn::new(Post::TITLE).summarize(Count::new().icons());
     }
 
     #[test]
@@ -1464,6 +1511,28 @@ mod tests {
         assert_eq!(rating["alignment"], json!("center"));
 
         assert!(schema(TextColumn::new(Post::TITLE)).get("alignment").is_none());
+    }
+
+    #[test]
+    fn a_columns_amount_takes_the_currency_of_its_record() {
+        let of = |code: &'static str| {
+            let column = TextColumn::new(Post::RATING).money_with(move |_: &Post| code.to_owned());
+            column.spec.cell_state(&record(&Post)).and_then(|state| state.currency)
+        };
+        assert_eq!(of("jpy").as_deref(), Some("JPY"));
+        assert_eq!([of(""), of("euros")], [None, None]);
+        let counted = TextColumn::new(Post::RATING)
+            .money_with(|_: &Post| None::<String>)
+            .summarize(Count::new());
+        assert_eq!(schema(counted)["numeric"], json!({}));
+    }
+
+    #[test]
+    #[should_panic(expected = "amounts of several currencies have no sum")]
+    fn amounts_of_several_currencies_have_no_sum() {
+        let _ = TextColumn::new(Post::RATING)
+            .summarize(Sum::new())
+            .money_with(|_: &Post| None::<String>);
     }
 
     #[test]

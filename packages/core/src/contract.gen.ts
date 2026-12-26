@@ -7203,6 +7203,12 @@ export interface ResourceRecord {
         [k: string]: CellState;
     };
     /**
+     * The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.
+     */
+    $currencies?: {
+        [k: string]: string;
+    };
+    /**
      * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
      */
     $locales?: {
@@ -12472,7 +12478,8 @@ export interface NumberFormat {
      */
     compact?: boolean;
     /**
-     * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
+     * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`. A currency of the record's
+     * own arrives in its cell's state, or for an entry in the record's `$currencies`, and wins.
      */
     currency?: string;
     /**
@@ -13008,8 +13015,9 @@ export interface EntryStates {
     /**
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
      * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
-     * entry that has the record's own, and under `$peeks` the peek of each entry that has one, as a record's
-     * `$locales`, `$maxValues` and `$peeks`.
+     * entry that has the record's own, under `$currencies` the currency of each amount that has the record's own,
+     * and under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,
+     * `$currencies` and `$peeks`.
      */
     values: {
         [k: string]: unknown;
@@ -13375,6 +13383,11 @@ export interface CellState {
      * The color of the cell's value.
      */
     color?: Color;
+    /**
+     * The ISO 4217 code of the currency of the record's own amount, as in `"JPY"`, which wins over
+     * the column's.
+     */
+    currency?: string;
     /**
      * The text shown, smaller, below the value.
      */

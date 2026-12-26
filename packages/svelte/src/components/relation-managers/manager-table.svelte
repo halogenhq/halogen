@@ -44,14 +44,12 @@
         name,
         owner,
         record,
-        readOnly,
         table,
         heading,
     }: {
         name: string;
         owner: Resource;
         record: ResourceRecord;
-        readOnly: boolean;
         table: RelationManagerTable;
         heading?: Snippet;
     } = $props();
@@ -122,7 +120,7 @@
         },
     });
 
-    const header = $derived(readOnly ? [] : resource.table.headerActions);
+    const header = $derived(resource.table.headerActions);
     const exchange = useResourceActions(() => ({ resource, runner, url }));
     const running = $derived(actionsOf(header).find(exchange.isRunning)?.name);
 

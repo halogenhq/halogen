@@ -11,14 +11,12 @@
         name,
         owner,
         record,
-        readOnly,
         heading,
     }: {
         // Names the manager's URLs and its table's query string keys.
         name: string;
         owner: Resource;
         record: ResourceRecord;
-        readOnly: boolean;
         // A section's heading, which shares the row of the header's actions.
         heading?: Snippet;
     } = $props();
@@ -28,5 +26,5 @@
 </script>
 
 {#if table}
-    <ManagerTable {name} {owner} {record} {readOnly} {table} {heading} />
+    <ManagerTable {name} {owner} {record} {table} {heading} />
 {/if}
