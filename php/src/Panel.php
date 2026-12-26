@@ -336,7 +336,7 @@ final class Panel
     /** Names the application's environment at the top of the panel, everywhere but in production. */
     public function environmentIndicator(): self
     {
-        return $this->environmentIndicatorUsing(fn (string $environment): ?EnvironmentIndicator => $environment === 'production' ? null : EnvironmentIndicator::of($environment));
+        return $this->environmentIndicatorUsing(static fn (string $environment): ?EnvironmentIndicator => $environment === 'production' ? null : EnvironmentIndicator::of($environment));
     }
 
     /** @param Closure(string): ?EnvironmentIndicator $indicator By the environment's name. Null shows none. */

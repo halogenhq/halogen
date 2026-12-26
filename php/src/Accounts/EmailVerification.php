@@ -15,7 +15,7 @@ use Illuminate\Contracts\Routing\UrlGenerator;
 /** @internal */
 final readonly class EmailVerification
 {
-    public function __construct(private PanelDefinition $panel, private Dispatcher $notifications, private UrlGenerator $url, private Application $app) {}
+    public function __construct(private PanelDefinition $panel, private UrlGenerator $url, private Application $app) {}
 
     /** @phpstan-assert-if-true MustVerifyEmail&Authenticatable $user */
     public function holds(?Authenticatable $user): bool
@@ -38,7 +38,7 @@ final readonly class EmailVerification
             ['hash' => $this->hash($user)],
             absolute: false,
         );
-        $this->notifications->send($user, (new VerifyEmailLink(url($link)))->locale($this->app->getLocale()));
+        $this->app->make(Dispatcher::class)->send($user, (new VerifyEmailLink(url($link)))->locale($this->app->getLocale()));
     }
 
     /** @return bool Whether the link was this panel's own to the user, for the address that they have. */
