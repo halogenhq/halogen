@@ -132,7 +132,9 @@
     const hasFooter = $derived(hasFormCard && (isProfile || !phone.current));
     // Beside the panel's own sections, which have a title each.
     const details = $derived(
-        isProfile && hasFormCard && !hasSections(components, operation) ? t('auth.profile.details') : undefined,
+        isProfile && hasFormCard && components.length > 0 && !hasSections(components, operation)
+            ? t('auth.profile.details')
+            : undefined,
     );
 
     // The links to the profile's sections, the form's and then the panel's own.

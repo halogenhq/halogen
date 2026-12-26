@@ -106,7 +106,9 @@ export default function Show({
     const hasFooter = hasFormCard && (isProfile || !phone);
     // Beside the panel's own sections, which have a title each.
     const details =
-        isProfile && hasFormCard && !hasSections(components, operation) ? t('auth.profile.details') : undefined;
+        isProfile && hasFormCard && components.length > 0 && !hasSections(components, operation)
+            ? t('auth.profile.details')
+            : undefined;
 
     const submit = (label?: string) =>
         endpoint && (

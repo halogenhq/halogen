@@ -157,7 +157,7 @@ const hasFormCard = computed(
 const hasFooter = computed(() => hasFormCard.value && (isProfile || !phone.value));
 // Beside the panel's own sections, which have a title each.
 const details = computed(() =>
-    isProfile && hasFormCard.value && !hasSections(components.value, operation.value)
+    isProfile && hasFormCard.value && components.value.length > 0 && !hasSections(components.value, operation.value)
         ? t('auth.profile.details')
         : undefined,
 );

@@ -150,3 +150,21 @@ it('says that a save the network dropped was not saved, and sends it again', asy
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
     expect(patch).toHaveBeenCalledTimes(2);
 });
+
+it('names no details in a profile that holds AI access alone', async () => {
+    const page = {
+        ...settings.page,
+        slug: 'profile',
+        form: { columns: {}, components: [{ component: 'AiAccess', name: 'ai_access' }] },
+    };
+    const profile = {
+        ...settings,
+        page,
+        isProfile: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as Props;
+    render(<Show {...profile} />);
+    expect(await screen.findByRole('group', { name: 'Update password' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Your details' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Your details' })).toBeNull();
+});

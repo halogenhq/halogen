@@ -45,3 +45,22 @@ it("titles a profile's fields beside the panel's own sections, two of which need
         'Delete account',
     ]);
 });
+
+it('names no details in a profile that holds AI access alone', async () => {
+    const page = {
+        ...profile.page,
+        slug: 'profile',
+        form: { columns: {}, components: [{ component: 'AiAccess', name: 'ai_access' }] },
+    };
+    const aiAlone = {
+        ...profile,
+        page,
+        isProfile: true,
+        accountDeletion: { url: '/admin/profile' },
+    } as unknown as PagesShowProps;
+    showPage('/admin/profile', { panel: { path: '/admin' } });
+    await render(() => part(Show, aiAlone));
+    expect(await screen.findByRole('group', { name: 'Update password' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Your details' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Your details' })).toBeNull();
+});
