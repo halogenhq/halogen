@@ -40,10 +40,11 @@ use halogen::schema::{
 };
 use halogen::table::{
     Average, Board, Calendar, CalendarView, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, Count,
-    CustomSummary, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize,
-    ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey,
-    RelationValue, SelectColumn, SelectConstraint, SelectFilter, SparklineColumn, Split, Stack, Sum, Table,
-    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    CustomSummary, DateConstraint, DateFilter, DateRange, DateStyle, FiltersGrid, FiltersSection, FontFamily,
+    FontWeight, IconColumn, IconSize, ImageColumn, ProgressColumn, QueryBuilder, QueryFilter, Range,
+    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
+    SparklineColumn, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
+    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -2593,6 +2594,21 @@ fn filter_layouts() -> Vec<Built> {
     ]
 }
 
+fn date_ranges() -> Vec<Built> {
+    vec![Built::table(
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .filters((
+                DateFilter::new(Post::published_at).default(DateRange::Last7Days),
+                QueryBuilder::new()
+                    .label("Segment")
+                    .constraints((DateConstraint::new(Post::published_at),)),
+            ))
+            .filters_layout(FiltersLayout::AboveContent)
+            .to_schema(),
+    )]
+}
+
 fn filter_forms() -> Vec<Built> {
     let status = || {
         SelectFilter::new(Post::status)
@@ -3807,6 +3823,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("filters", filters),
         ("filter-layouts", filter_layouts),
         ("filter-forms", filter_forms),
+        ("date-ranges", date_ranges),
         ("tables", tables),
         ("record-actions", record_actions),
         ("action-presentation", action_presentation),
