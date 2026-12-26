@@ -7,11 +7,12 @@ import { dirname, join } from 'node:path';
 import { frontmatter } from 'fumadocs-core/content/md/frontmatter';
 import { remarkInclude } from 'fumadocs-core/mdx-plugins/remark-include';
 import { remarkLLMs } from 'fumadocs-core/mdx-plugins/remark-llms';
+import { replaceSource } from 'fumadocs-core/mdx-plugins/stringifier';
 import { toString } from 'mdast-util-to-string';
 import { remark } from 'remark';
 import remarkDirective from 'remark-directive';
 
-import { languages, pages, parse, read, repository } from './docs-pages.mjs';
+import { languages, pages, parse, read, remarkPhpImports, repository } from './docs-pages.mjs';
 
 const copies = JSON.parse(await readFile(join(import.meta.dirname, 'copies.json'), 'utf8'));
 const { targets } = copies.find(({ source }) => source === 'docs');
@@ -19,6 +20,7 @@ const { targets } = copies.find(({ source }) => source === 'docs');
 const samples = remark()
     .use(remarkDirective)
     .use(remarkInclude)
+    .use(remarkPhpImports, { replaceSource })
     .use(remarkLLMs, { _data: true })
     .use(function () {
         this.compiler = (_tree, file) => file.data.markdown;
