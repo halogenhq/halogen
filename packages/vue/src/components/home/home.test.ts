@@ -49,12 +49,12 @@ describe('the home of an empty panel', () => {
             expect(writeText).toHaveBeenLastCalledWith(text);
         }
         expect(screen.getByRole('link', { name: 'Read the docs' }).getAttribute('href')).toBe(guide.docsUrl);
-        expect(screen.queryByText('Only local development is open now.')).toBeNull();
+        expect(screen.queryByText('Until you change it, only local development is open.')).toBeNull();
     });
 
     it('says that only local development is open while the server says so', async () => {
         await draw({ guide: { ...guide, isLocal: true } });
-        expect(screen.getByText('Only local development is open now.')).toBeTruthy();
+        expect(screen.getByText('Until you change it, only local development is open.')).toBeTruthy();
     });
 });
 
