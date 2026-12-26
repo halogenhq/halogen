@@ -8,6 +8,10 @@ export type ItemMove = { list: string; from: number[] };
 
 type Json = Record<string, unknown>;
 
+// The member of an item in a JSON column that names the stored item whose passwords the server left out. It is a hash
+// of what the item holds, so a save that changes the item changes it, and it tells of no identity.
+const ITEM_KEY = '_key';
+
 type Saved = {
     // The items as sent and as saved, by the path that the save sent each at.
     items: Map<string, { sent: Json; saved: Json }>;
@@ -15,8 +19,9 @@ type Saved = {
     files: Map<string, string>;
 };
 
-// The fields `names` of `kept`, whose values the user changed while their save ran, with what only the server knew: the
-// key of each item that the save created, on the item that `moves` leaves it at, and the stored files of the uploads.
+// The fields `names` of `kept`, whose values the user changed while their save ran. Each item starts over from the item
+// as saved, which `moves` leaves elsewhere, but for the fields that the user changed in it, and the uploads take their
+// stored files.
 export function withSavedItems({
     fields,
     names,
@@ -93,11 +98,12 @@ function formOf(field: FormField, item: Json): { fields: FormField[]; values: Js
 function keysOf(field: FormField, item: Json): Json {
     const names = new Set(formOf(field, item).fields.map(({ name }) => name));
     if (!isCustomField(field) && field.component === 'Builder') return {};
-    return Object.fromEntries(Object.entries(item).filter(([name]) => !names.has(name)));
+    return Object.fromEntries(Object.entries(item).filter(([name]) => name !== ITEM_KEY && !names.has(name)));
 }
 
-// The items sent with a key are the saved ones of that key, and the new ones the rest, a clone among them, which has the
-// key of the item it copies. A save that left one out, or added its own, pairs no new item.
+// The items sent with a record's key are the saved ones of that key, and the rest are new ones or a JSON column's: a
+// clone among them, which has the key of the item it copies. A save that left one of these out, or added its own, pairs
+// none of them.
 function pairItems(field: FormField, sent: unknown, saved: unknown): [number, { sent: Json; saved: Json }][] {
     if (!Array.isArray(sent) || !Array.isArray(saved)) return [];
     const left: unknown[] = [...saved];
@@ -227,14 +233,15 @@ function adopt(field: FormField, path: string, value: unknown, origins: Record<s
 
 function adoptItem(field: FormField, path: string, item: Json, origins: Record<string, string>, found: Saved): Json {
     const { fields, values, at } = formOf(field, item);
-    const next = { ...values };
-    for (const child of fields) {
-        if (child.name in next)
-            next[child.name] = adopt(child, `${path}${at}.${child.name}`, next[child.name], origins, found);
-    }
-    const whole = at ? { ...item, data: next } : next;
     const pair = found.items.get(origins[path]);
     // The item is another record's once the user chose one.
-    if (!pair || !sameJson(keysOf(field, item), keysOf(field, pair.sent))) return whole;
-    return { ...whole, ...keysOf(field, pair.saved) };
+    const isSaved = !!pair && sameJson(keysOf(field, item), keysOf(field, pair.sent));
+    const sent = isSaved ? formOf(field, pair.sent).values : {};
+    const next = { ...(isSaved ? formOf(field, pair.saved).values : values) };
+    for (const child of fields) {
+        const { name } = child;
+        if (!(name in values) || (name in next && name in sent && sameJson(values[name], sent[name]))) continue;
+        next[name] = adopt(child, `${path}${at}.${name}`, values[name], origins, found);
+    }
+    return at ? { ...item, data: next } : next;
 }
