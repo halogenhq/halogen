@@ -267,7 +267,6 @@
   },
   "modelLabel": "order",
   "navigationLabel": "Orders",
-  "openToAi": true,
   "pluralModelLabel": "orders",
   "recordRouteKeyName": "number",
   "recordTitleAttribute": "number",

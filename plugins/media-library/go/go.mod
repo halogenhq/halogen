@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/google/uuid v1.6.0
 	github.com/spatie/laravel-medialibrary-go v0.1.4
-	go.laravel.com v0.5.0
+	go.laravel.com v0.6.0
 	halogenhq.dev/halogen v0.7.0
 )
 
@@ -18,7 +18,6 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.4 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
-	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -51,6 +50,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/cors v1.11.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
 	github.com/spatie/temporary-directory-go v0.1.0 // indirect

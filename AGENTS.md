@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is "Filament, but type-safe and a real SPA". Every implementation shares one product design (D62, D85).
+Halogen is the admin panel framework for Laravel, in every language that Laravel ships. Its aim is a panel that a team can rely on from the first install: typed builders in the application's own language, a frontend that needs no build, and a choice of React, Vue or Svelte (D102). Every implementation shares one product design (D62, D85).
 
 - Declare a resource with fluent builders and bind it to a model's typed columns or fields.
 - Every language's builders produce the same versioned JSON schema. Inertia delivers it as props and a renderer draws the panel.
@@ -151,7 +151,7 @@ Backup, Health, Media library, Operations, Permissions, Settings, Tags and Trans
 - **The contract defines the wire.** When you change what a backend emits or a renderer reads, change `contract/v1` in the same commit (D31).
 - **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
 - **Stay out of framework internals.** Use only what the framework documents as public. Each language's guide names what that rules out.
-- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.7 on Laravel PHP 13.47 or later too. The minor after 0.7 moves to Laravel 1.0 (D98).
+- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.8 on Laravel 0.6. From 0.7 on, Halogen runs on Laravel PHP 13.47 or later too.
   - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, and `nightly.yml` the latest patch and `0.x`.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on, and so do the official plugins, whose releases for Halogen 0.7 are 0.3 (D99).
