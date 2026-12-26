@@ -9,6 +9,10 @@ set -euo pipefail
 
 url=http://localhost:${PORT:-8000}
 password='correct horse 7 battery'
+serve=(laravel dev)
+if [ "$APP_LANGUAGE" = php ]; then
+  serve=(php artisan serve --host localhost --port "${PORT:-8000}")
+fi
 scratch=$(mktemp -d)
 server=
 
@@ -16,7 +20,7 @@ finish() {
   local status=$?
   stop
   if [ "$status" != 0 ] && [ -f "$scratch/server.log" ]; then
-    echo '::group::The log of laravel dev'
+    echo "::group::The log of ${serve[*]}"
     cat "$scratch/server.log"
     echo '::endgroup::'
   fi
@@ -40,6 +44,13 @@ sample() {
     END { exit !any }'
 }
 
+# A sample with the first lines that the page leaves to the reader, in the namespace `$2` if it has one.
+php_sample() {
+  printf '<?php\n\n'
+  if [ -n "${2:-}" ]; then printf 'namespace %s;\n\n' "$2"; fi
+  sample "$1"
+}
+
 # Replaces with sed and fails when the file then lacks `$1`, which an edit that matched nothing leaves out.
 edit() {
   local expected=$1 file=${*: -1}
@@ -55,11 +66,11 @@ visit() {
 start() {
   # A process group of its own, which `stop` ends whole.
   set -m
-  LARAVEL_BYPASS_ENV_CHECK=1 laravel dev </dev/null >"$scratch/server.log" 2>&1 &
+  LARAVEL_BYPASS_ENV_CHECK=1 "${serve[@]}" </dev/null >"$scratch/server.log" 2>&1 &
   server=$!
   set +m
   for _ in {1..300}; do
-    kill -0 "$server" 2>/dev/null || fail 'laravel dev stopped.'
+    kill -0 "$server" 2>/dev/null || fail "${serve[*]} stopped."
     if curl -fs -o /dev/null "$url/admin/login"; then return; fi
     sleep 2
   done
@@ -161,6 +172,24 @@ after() {
       grep -qF 'Resources(Products())' admin/panel.go || edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
 		Resources(Products())|' admin/panel.go
       ;;
+    'php installation: php artisan halogen:install '*' --notifications --saved-views')
+      edit savedViews "s/^            ->accessFor('open-admin')\$/&\\
+            ->databaseNotifications()\\
+            ->savedViews()/" app/Providers/AdminPanelProvider.php
+      ;;
+    'php quickstart: php artisan make:model '*)
+      php_sample create_products_table.php > "$(ls database/migrations/*_create_products_table.php)"
+      ;;
+    'php quickstart: php artisan migrate')
+      php_sample app/Models/Product.php 'App\Models' > app/Models/Product.php
+      php_sample database/factories/ProductFactory.php 'Database\Factories' > database/factories/ProductFactory.php
+      ;;
+    'php quickstart: php artisan make:halogen-resource '*)
+      php_sample app/Policies/ProductPolicy.php 'App\Policies' > app/Policies/ProductPolicy.php
+      ;;
+    'php quickstart: php artisan make:test '*)
+      php_sample tests/Feature/ProductResourceTest.php > tests/Feature/ProductResourceTest.php
+      ;;
   esac
 }
 
@@ -169,7 +198,11 @@ follow() {
   mapfile -t commands < <(page "$1" | awk '/^```/ { shell = $0 == "```sh" || /^```sh tab="React"/; next } shell')
   [ "${#commands[@]}" != 0 ] || fail "$1 has no commands."
   if [ "$1" = installation ] && [[ "${commands[*]}" != *'git clone '* ]]; then
-    laravel new my-app "--$APP_LANGUAGE" </dev/null
+    if [ "$APP_LANGUAGE" = php ]; then
+      laravel new my-app --php --database sqlite --no-node </dev/null
+    else
+      laravel new my-app "--$APP_LANGUAGE" </dev/null
+    fi
     cd my-app
   fi
   for written in "${commands[@]}"; do
@@ -189,12 +222,19 @@ follow() {
           command="go mod edit -replace 'halogenhq.dev/halogen=$HALOGEN/go' && go get halogenhq.dev/halogen"
         fi
         ;;
-      'laravel make:halogen-user '*)
-        [[ "$written" =~ --name\ \"([^\"]+)\"\ --email\ ([^ ]+) ]] || fail "No name and email in: $written"
+      'composer require halogen/halogen')
+        if [ -n "$HALOGEN" ]; then
+          composer config repositories.halogen --json \
+            "$(jq -n --arg url "$HALOGEN/php" '{type: "path", $url, options: {reference: "none", versions: {"halogen/halogen": "dev-main"}}}')"
+          command='composer require halogen/halogen:dev-main'
+        fi
+        ;;
+      'laravel make:halogen-user '* | 'php artisan make:halogen-user '*)
+        [[ "$written" =~ --name[\ =]\"([^\"]+)\"\ --email[\ =]([^ ]+) ]] || fail "No name and email in: $written"
         name=${BASH_REMATCH[1]} email=${BASH_REMATCH[2]}
         command+=" --password '$password'"
         ;;
-      'laravel dev')
+      'laravel dev' | 'php artisan serve')
         command='start && sign_in'
         ;;
       'cargo test '* | 'go test '*)

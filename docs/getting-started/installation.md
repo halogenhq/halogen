@@ -209,7 +209,7 @@ laravel halogen:install --notifications --saved-views
 php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}' --notifications --saved-views
 ```
 
-Then run `php artisan migrate`. The installer never changes a panel that you already have. In that case, also turn the feature on in your provider, as its page shows.
+Then run `php artisan migrate`. If you already have the panel, leave out `--renderer`. The installer doesn't change your provider. It prints the line to add to it.
 :::
 
 :::rust
