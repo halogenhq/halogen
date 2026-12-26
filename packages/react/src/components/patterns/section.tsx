@@ -195,11 +195,13 @@ export function SectionCard({
 }
 
 // A card's body, which lays out what it holds by the card's own width. The cards inside it draw themselves.
-export function SectionBody({ children }: { children: ReactNode }) {
+export function SectionBody({ fills = false, children }: { fills?: boolean; children: ReactNode }) {
+    // As high as a card that its row stretches, which centres an empty state.
+    const filling = fills && 'flex flex-1 flex-col';
     return (
-        <CardContent className="min-w-0">
+        <CardContent className={cn('min-w-0', filling)}>
             <InCard value={false}>
-                <div className="@container min-w-0">{children}</div>
+                <div className={cn('@container min-w-0', filling)}>{children}</div>
             </InCard>
         </CardContent>
     );

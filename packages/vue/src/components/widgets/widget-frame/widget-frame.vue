@@ -3,7 +3,7 @@ import { SectionBody } from '@/components/patterns/section';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 
-// A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
+// A widget's card. Every widget's title is on one line and of one size, so that the cards of a row start level.
 const { headingAs = 'h2' } = defineProps<{
     heading?: string | null;
     headingAs?: 'h2' | 'h5';
@@ -11,7 +11,7 @@ const { headingAs = 'h2' } = defineProps<{
 }>();
 defineSlots<{
     default?: () => unknown;
-    // On a chart's title's line, which is one step smaller, as the chart's card is a part of a row.
+    // On a chart's title's line.
     tools?: () => unknown;
 }>();
 </script>
@@ -26,11 +26,11 @@ defineSlots<{
             <p v-if="description" class="basis-full text-sm text-muted-foreground">{{ description }}</p>
         </div>
         <CardHeader v-else-if="heading">
-            <CardTitle>
+            <CardTitle class="text-sm">
                 <component :is="headingAs">{{ heading }}</component>
             </CardTitle>
             <CardDescription v-if="description">{{ description }}</CardDescription>
         </CardHeader>
-        <SectionBody><slot /></SectionBody>
+        <SectionBody fills><slot /></SectionBody>
     </Card>
 </template>

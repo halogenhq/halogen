@@ -53,7 +53,7 @@ const lineColor = computed(
         data-halogen-stat=""
         :class="
             cn(
-                'flex h-full flex-col gap-1.5 px-3 pt-2.5 pb-3 @2xl:px-4 @2xl:pt-3 @2xl:pb-4',
+                'flex h-full flex-col gap-1.5 ps-4 pe-2 pt-3 pb-4 @md:pe-4',
                 stat.url && 'relative has-[a:hover]:bg-muted/50',
             )
         "

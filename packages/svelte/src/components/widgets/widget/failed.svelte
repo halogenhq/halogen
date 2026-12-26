@@ -11,7 +11,7 @@
 
 <div class="flex flex-col gap-4">
     {#if heading}
-        <h2 class="text-base font-medium">{heading}</h2>
+        <h2 class="text-sm font-medium">{heading}</h2>
     {/if}
     <Alert>
         <AlertDescription>{t('widgets.failed')}</AlertDescription>

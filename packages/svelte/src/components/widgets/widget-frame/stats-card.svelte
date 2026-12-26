@@ -13,8 +13,8 @@
 
 <Card class="gap-0 overflow-clip py-0" data-halogen-card="">
     {#if heading}
-        <CardHeader class="py-2.5">
-            <CardTitle><svelte:element this={headingAs}>{heading}</svelte:element></CardTitle>
+        <CardHeader class="py-4">
+            <CardTitle class="text-sm"><svelte:element this={headingAs}>{heading}</svelte:element></CardTitle>
             {#if description}
                 <CardDescription>{description}</CardDescription>
             {/if}
