@@ -14,6 +14,7 @@ func createActivityLogTable(ctx context.Context) error {
 		table.String("panel")
 		table.String("resource").Nullable()
 		table.String("record_key").Nullable()
+		table.Text("record_title").Nullable()
 		table.String("event")
 		table.String("batch").Nullable()
 		table.String("tenant").Nullable()

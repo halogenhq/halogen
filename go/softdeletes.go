@@ -230,7 +230,11 @@ func (r *resource) restore(ctx context.Context, record any) error {
 	if err = r.model.Update(ctx, record, db.Values{r.trash.column: nil}); err != nil {
 		return err
 	}
-	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)})
+	title, err := r.reportedTitle(ctx, record)
+	if err != nil {
+		return err
+	}
+	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Title: title, Actor: auth.ID(ctx)})
 }
 
 func (r *resource) forceDelete(ctx context.Context, record any) error {

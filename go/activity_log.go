@@ -45,6 +45,9 @@ type ActivityLogStore[U auth.Authenticatable] interface {
 	Prune(ctx context.Context, panel string, before time.Time) (int64, error)
 	// HasTable reports whether the database has the store's table.
 	HasTable(ctx context.Context) (bool, error)
+	// HasRecordTitle reports whether the store's table holds the titles of the
+	// entries' records.
+	HasRecordTitle(ctx context.Context) (bool, error)
 }
 
 // Activity is an entry to write: who did what to which record of which
@@ -62,6 +65,9 @@ type Activity struct {
 	Resource string
 	// RecordKey is the record's primary key as text, or "" without a record.
 	RecordKey string
+	// RecordTitle is the record's title as the resource gave it when the entry
+	// was written, or "" without one.
+	RecordTitle string
 	// Event is created, updated or deleted, an action's name, page_saved, or
 	// a security event's name.
 	Event string
@@ -120,8 +126,13 @@ type ActivityQuery struct {
 	Actors []string
 	// Events are the events that the query keeps, any when empty.
 	Events []string
+	// WithoutEvents are the events that the query leaves out.
+	WithoutEvents []string
 	// RecordKey is the record key that the entries have, or "" for any.
 	RecordKey string
+	// Search is what the entries' record key is or their record title
+	// contains, whatever the case of its letters, or "" for any.
+	Search string
 	// From is the first moment that the query keeps, or the zero time.
 	From time.Time
 	// Until is the last moment that the query keeps, or the zero time.
@@ -138,6 +149,7 @@ type activities interface {
 	Record(ctx context.Context, activity Activity) error
 	Prune(ctx context.Context, panel string, before time.Time) (int64, error)
 	HasTable(ctx context.Context) (bool, error)
+	HasRecordTitle(ctx context.Context) (bool, error)
 
 	timeline(ctx context.Context, record ActivityRecord, page pagination.Page) (*pagination.CursorPaginator[storedActivity], error)
 	list(ctx context.Context, query ActivityQuery) ([]storedActivity, error)
@@ -260,6 +272,13 @@ func (p *panel) activityFindings(ctx context.Context) []doctor.Finding {
 	if !exists {
 		return []doctor.Finding{doctor.Blocker("The activity log has no table: run its migration.")}
 	}
+	titled, err := p.activity.log.HasRecordTitle(ctx)
+	if err != nil {
+		return []doctor.Finding{doctor.Blocker("Cannot read the activity log: " + err.Error())}
+	}
+	if !titled {
+		return []doctor.Finding{doctor.Blocker("The activity log's table has no `record_title` column, so the panel's writes fail: add it with a migration, as the upgrade guide to 0.8 shows, and run it.")}
+	}
 	return nil
 }
 
@@ -322,7 +341,7 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 			if err != nil {
 				return web.Fail(err)
 			}
-			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(names.RegisteredSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
+			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(names.RegisteredSlug(res.Labels().Slug)) + "&filter[record_key]=" + url.QueryEscape(fmt.Sprint(key)))
 		}
 	}
 	return pages.Render(page, keyed)
