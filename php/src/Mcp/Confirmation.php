@@ -8,6 +8,7 @@ use Halogen\Ai\Tools\Proposal;
 use Halogen\Ai\Tools\Seals;
 use Halogen\Ai\Tools\Tool;
 use Halogen\Ai\Tools\ToolError;
+use Halogen\Support\JsonOrder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Transport\JsonRpcRequest;
@@ -33,7 +34,7 @@ final readonly class Confirmation
     /** @param array<mixed> $sent The call's arguments. */
     public function __construct(private JsonRpcRequest $request, private Seals $seals, private Tool $tool, private array $sent)
     {
-        $this->digest = hash('sha256', json_encode(self::sorted($sent), JSON_THROW_ON_ERROR));
+        $this->digest = hash('sha256', json_encode(JsonOrder::sorted($sent), JSON_THROW_ON_ERROR));
         $state = $request->get('requestState');
         $asked = is_string($state) ? $seals->open('confirmation', $state) : null;
         $this->asked = $asked !== null && $asked['tool'] === $tool->value && $asked['digest'] === $this->digest ? $asked : null;
@@ -110,18 +111,5 @@ final readonly class Confirmation
     private static function keyOf(string $id, string $part): string
     {
         return "halogen.mcp.confirmation:{$id}:{$part}";
-    }
-
-    /** The same for the same members in another order. */
-    private static function sorted(mixed $value): mixed
-    {
-        if (! is_array($value)) {
-            return $value;
-        }
-        if (! array_is_list($value)) {
-            ksort($value, SORT_STRING);
-        }
-
-        return array_map(self::sorted(...), $value);
     }
 }
