@@ -176,10 +176,10 @@ Use a token for each color, such as `var(--primary)`, instead of a fixed value. 
 
 You may put a picture behind the card of the login page. The `data-halogen-auth-page` attribute is on the whole page around the card:
 
-```css {title="resources/css/halogen/theme.css"}
+```css {title="public/brand/theme.css"}
 @media (min-width: 40rem) {
     [data-halogen-auth-page] {
-        background: url('/images/workshop.jpg') center / cover;
+        background: url('workshop.jpg') center / cover;
         color: white;
     }
 }
@@ -189,7 +189,7 @@ The other pages that a guest sees get the picture too, such as those for registr
 
 The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The text inside the card keeps its own color.
 
-Put the file in the `public` folder of your application. A picture from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
+Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
 
 ## Writing a theme to share [#write-a-theme-crate]
 
