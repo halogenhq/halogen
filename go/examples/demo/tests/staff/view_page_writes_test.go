@@ -66,13 +66,13 @@ func TestAManagerWithoutReadOnlyWritesFromTheViewPage(t *testing.T) {
 	member := tests.Hire(t, ctx, models.RoleEditor, "desks@forge.test")
 	post := draft(t, ctx, member, nil, "Before")
 	id, base := strconv.FormatInt(post.ID, 10), "/desks/desks/"+strconv.FormatInt(member.ID, 10)
-	client = tests.AsUser(client, member)
+	as := tests.AsUser(client, member)
 
-	client.Get(base+"?relation=posts").AssertOK().
+	as.Get(base+"?relation=posts").AssertOK().
 		AssertProp("relationManager:posts.resource.table.recordActions.0.name", "edit").
 		AssertProp("relationManager:posts.recordActions."+id+".edit", map[string]any{})
-	client.Get(base + "/edit?relation=posts").AssertForbidden()
-	client.From(base).PatchJSON(base+"/relations/posts/"+id, map[string]any{"title": "After"}).AssertRedirect(base)
+	as.Get(base + "/edit?relation=posts").AssertForbidden()
+	as.From(base).PatchJSON(base+"/relations/posts/"+id, map[string]any{"title": "After"}).AssertRedirect(base)
 
 	saved, err := model.Find[models.Post](ctx, post.ID)
 	if err != nil {

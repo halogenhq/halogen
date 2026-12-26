@@ -8,11 +8,13 @@ use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Events\ActionRan;
 use Halogen\Events\RecordCreated;
-use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
 use Halogen\Panel;
 use Halogen\RelationManager;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Series;
@@ -43,6 +45,11 @@ class OpenSeries extends RelationManager
     public function isReadOnly(): bool
     {
         return false;
+    }
+
+    public function form(Columns $columns): Form
+    {
+        return Form::make([TextInput::make($columns->title)->required()]);
     }
 
     public function table(Columns $columns): Table
