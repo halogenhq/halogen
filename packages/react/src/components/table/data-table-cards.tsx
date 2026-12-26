@@ -215,8 +215,8 @@ export const RecordCard = memo(
                     ) : (
                         <Placed columns={columns} linkColumn={linkColumn} state={state} isBrief={isBrief} />
                     )}
+                    {rows.expansion(state)}
                 </ItemContent>
-                {rows.expansion(state)}
             </>
         );
         return (

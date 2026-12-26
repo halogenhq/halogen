@@ -22,7 +22,11 @@ export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionP
     const { data: states, error } = useJson<EntryStates>(`${url}/${encodeURIComponent(recordKey)}/expansion`);
 
     return (
-        <div id={id} data-without-click="" className="px-3 py-4 whitespace-normal">
+        <div
+            id={id}
+            data-without-click=""
+            className="px-4 py-4 whitespace-normal group-data-[slot=item]/card:px-0 group-data-[slot=item]/card:pb-1"
+        >
             {states ? (
                 <InfolistRenderer infolist={infolist} record={states.values} entryUrls={states.urls} />
             ) : error !== undefined ? (
