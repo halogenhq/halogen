@@ -55,7 +55,7 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`]:php[`profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password, unless the panel is [without a password login](login.md#logging-in-without-a-password). [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
 
 If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`]:php[`AiAccess::make`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 
@@ -168,7 +168,7 @@ Halogen asks each user for the strongest proof they have:
 
 - A user with a [second factor](multi-factor-authentication.md) uses it.
 - A user without one enters their password.
-- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
+- A user with neither, such as one who came through [social login](social-login.md), needs a recent login. So does everyone without a second factor if the panel is [without a password login](login.md#logging-in-without-a-password).
 
 "Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
 

@@ -116,6 +116,25 @@ These attributes are called [CSS hooks](design-tokens.md#css-hooks), and they ke
 
 Use a token for each color, such as `var(--primary)`, instead of a fixed value. Your rule then works in dark mode and follows the panel's colors.
 
+### Adding a picture to the login page
+
+You may put a picture behind the card of the login page. The `data-halogen-auth-page` attribute is on the whole page around the card:
+
+```css {title="resources/css/halogen/theme.css"}
+@media (min-width: 40rem) {
+    [data-halogen-auth-page] {
+        background: url('/images/workshop.jpg') center / cover;
+        color: white;
+    }
+}
+```
+
+The other pages that a guest sees get the picture too, such as those for registration, for a password reset and for a login error. On a phone the card fills the screen, so the rule only applies from 40rem on.
+
+The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The text inside the card keeps its own color.
+
+Put the file in the `public` folder of your application. A picture from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
+
 ## Writing a theme to share [#write-a-theme-crate]
 
 To use your CSS in several applications, or share it with others, put it in a package. This command creates a repository for it under `packages/`:

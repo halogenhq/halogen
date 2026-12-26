@@ -4,6 +4,7 @@ description: Add GitHub, Google, Microsoft or another provider to your login pag
 type: how-to
 related:
   - users/login
+  - users/company-login
   - users/registration
   - users/multi-factor-authentication
   - reference/configuration
@@ -83,6 +84,8 @@ Only match an address that the provider has verified, using :rust[`verified_emai
 For GitHub and Google, `verifiedEmail` holds the address that the provider has verified. For any other provider it is `null`, unless the provider's answer has `email_verified` set to `true`. Match the provider and the user ID there.
 :::
 
+The provider may send more than the address, such as the groups of the user. You find everything it sent in :rust[`profile.raw`]:go[`profile.Raw`]:php[`$account->raw`]. [Company Login](company-login.md#giving-each-group-a-role) uses it to give each group a role.
+
 The rest works like any other login. Your [access rule](index.md#panel-access) and [second factors](multi-factor-authentication.md) apply, and refused logins count toward the [same limits](login.md#limit-failed-logins). They count for the account at the provider, such as `github:1234`, in place of a login name.
 
 ## Changing a button
@@ -106,9 +109,9 @@ If you need the name of a provider in your own code, call `name()` on it. `Provi
 :::
 
 :::go
-You may use a provider that isn't built into Laravel, such as GitLab in the sample above. Register it with `app.SocialProvider`, as the [Laravel docs](https://laravel.com/go/docs/0.x/social-login) explain, and pass the same name to `accounts.NewProvider`.
+You may use a provider that isn't built into Laravel, such as GitLab in the sample above. Register it with `app.SocialProvider`, as the [Laravel docs](https://laravel.com/go/docs/0.x/social-login) explain, and pass the same name to `accounts.NewProvider`. Its keys are `GITLAB_CLIENT_ID` and `GITLAB_CLIENT_SECRET`, and Halogen fills in the callback URL. For a name such as `my-company`, the variables start with `MY_COMPANY_`.
 
-Set its `RedirectURI` to the panel's callback URL, because Halogen can't fill it in for you. Its button always shows.
+If your application keeps the keys somewhere else, give them to `app.SocialProvider`. Then set its `RedirectURI` to the panel's callback URL too. The button of such a provider always shows, also without keys.
 :::
 
 :::php
@@ -132,4 +135,5 @@ If you don't set a label, the button shows the provider's name as you wrote it.
 | Icon | `icon` | `Icon` | `icon` | Add an icon to the button. |
 | Scopes | `scopes` | `Scopes` | `scopes` | Ask the provider for more. |
 | Provider name | `name` | | `$provider->name` | Read the name of a provider. |
+| Sent data | `profile.raw` | `profile.Raw` | `$account->raw` | Read everything that the provider sent. |
 | Matching user | `find_for_social_login` | `FindForSocialLogin` | `findForSocialLogin` | Find the user of an account. |

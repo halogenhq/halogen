@@ -126,6 +126,28 @@ final class Snippets
         // #endregion users-and-access/login/without-login
     }
 
+    public static function withoutPassword(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/login/without-password-login
+            ->socialLogin([SocialProvider::make('github')])
+            ->withoutPasswordLogin();
+        // #endregion users-and-access/login/without-password-login
+    }
+
+    public static function companyLogin(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/company-login/panel
+            ->socialLogin([SocialProvider::make('okta')->label('Acme')->scopes(['groups'])])
+            ->withoutPasswordLogin();
+        // #endregion users-and-access/company-login/panel
+    }
+
     public static function passwordReset(): Panel
     {
         return Panel::make('admin')

@@ -110,6 +110,7 @@ You turn on each account page with a method of the panel. Add the ones that your
 - [Password Reset](password-reset.md): email a link to someone who forgot their password.
 - [Profile](profile.md): let users edit their details, change their password and delete their account.
 - [Social Login](social-login.md): add buttons for GitHub, Google and other providers.
+- [Company Login](company-login.md): use the accounts and the groups of your company.
 - [Multi-Factor Authentication](multi-factor-authentication.md): ask for a code or a passkey as a second step.
 - [Impersonation](impersonation.md): let an admin see the panel as a colleague does.
 

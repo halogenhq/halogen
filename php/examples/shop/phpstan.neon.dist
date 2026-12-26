@@ -10,6 +10,7 @@ parameters:
         - docs/maintenance-banner/config
         - config
         - docs/app/Plugins/Services/config
+        - docs/app/Users/Company/config
     paths:
         - app
         - database

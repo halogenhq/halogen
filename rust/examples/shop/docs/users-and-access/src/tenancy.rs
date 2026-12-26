@@ -301,16 +301,20 @@ pub mod own_records_through_parent {
 }
 
 pub mod work_outside_request {
-    //#region users-and-access/tenancy/outside-a-request
-    use crate::models::{Coupon, Store};
+    use super::own_records_through_tenant::CouponResource;
 
-    /// Counts the coupons of each store, by the store's slug.
-    pub async fn coupon_counts() -> laravel::Result<Vec<(String, u64)>> {
+    //#region users-and-access/tenancy/outside-a-request
+    use crate::models::{Store, User};
+
+    /// Counts the coupons that `user` sees in each store, by the store's slug.
+    pub async fn coupon_counts(user: &User) -> laravel::Result<Vec<(String, u64)>> {
+        let panel = halogen::panel::<User>().await?;
         let mut counts = Vec::new();
         for store in Store::query().get().await? {
-            let coupons = Coupon::query()
-                .filter(Coupon::store_id.eq(store.id))
-                .count()
+            let coupons = panel
+                .in_tenant(&store, async || {
+                    CouponResource::scoped_query(user)?.count().await
+                })
                 .await?;
             counts.push((store.slug, coupons));
         }

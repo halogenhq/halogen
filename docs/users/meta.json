@@ -8,6 +8,7 @@
     "password-reset",
     "profile",
     "social-login",
+    "company-login",
     "multi-factor-authentication",
     "authorization",
     "policies",
