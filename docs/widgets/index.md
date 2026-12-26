@@ -62,22 +62,24 @@ php artisan make:halogen-widget OrdersToShip --model=Order
 ```
 :::
 
-By default, you get stats, as you do with `--stats`. Pass `--chart` for a chart instead, which counts the records of each day. You may only pass one kind.
+By default, you get stats, as you do with `--stats`. To count several models side by side, separate them with commas, as in :rust[`--model Order,Customer`]:go[`--model Order,Customer`]:php[`--model=Order,Customer`]. Pass `--chart` for a chart instead, which counts the records of each day. You may only pass one kind.
+
+If you leave out the model, the widget says "No data yet" until you give it your own figures.
 
 :::rust
-For a table, pass `--table --resource OrderResource`, and leave out `--model` and `--path`.
+For a table of the newest records, pass `--table --resource OrderResource`, and leave out `--model` and `--path`.
 
-The command adds the widget to your dashboard, unless you pass `--without-dashboard`. If it can't edit your dashboard, it prints the line for you to add. If it can't find your model, pass the file, such as `--path src/models/order.rs`. To replace a file that exists, add `--force`.
+If your panel has a [home of its own](dashboards.md), the command adds the widget there, unless you pass `--without-dashboard`. Otherwise, it prints the line for you to add. If it can't find your model, pass the file, such as `--path src/models/order.rs`. To replace a file that exists, add `--force`.
 :::
 
 :::go
-For a table, pass `--table --model Order`.
+For a table of the newest records, pass `--table --model Order`.
 
 The command writes `admin/widgets/orders_to_ship.go` and prints the line to add to your dashboard. If your panel is in another package, pass the name of that package with `--dir`.
 :::
 
 :::php
-For a table, pass `--table --resource=OrderResource`, and leave out `--model`.
+For a table of the newest records, pass `--table --resource=OrderResource`, and leave out `--model`.
 
 The command writes `app/Admin/Widgets/OrdersToShip.php` and tells you where to add it. In a panel with another ID, name it with `--panel`. To replace a file that exists, add `--force`.
 :::

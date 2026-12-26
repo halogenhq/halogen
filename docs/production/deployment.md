@@ -50,7 +50,9 @@ php artisan vendor:publish --tag=halogen-assets --force
 php artisan optimize
 ```
 
-The third command copies the panel's scripts and styles to `public/vendor`, where your web server sends them without starting PHP. You only need Node on the server for [server rendering](performance.md#server-rendering).
+The third command copies the panel's scripts and styles to `public/vendor`, where your web server sends them without starting PHP. The files are a build of the package, so you may keep them out of Git with a `/public/vendor/halogen-*` line in your `.gitignore`. Without them, for example while you develop, Halogen sends the same files from `vendor`.
+
+You only need Node on the server for [server rendering](performance.md#server-rendering).
 
 The last command caches your configuration, events, routes, views and panels. It checks every panel first, and fails if one has a problem, such as a missing policy. The message tells you what to fix.
 

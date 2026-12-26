@@ -162,13 +162,13 @@ laravel make:halogen-panel Warehouse
 
 :::go
 ```bash
-laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/{renderer}
+laravel make:halogen-panel Warehouse --renderer {renderer}
 ```
 :::
 
 :::php
 ```bash
-php artisan halogen:install warehouse --renderer='Halogen\{Renderer}\{Renderer}'
+php artisan halogen:install warehouse --renderer={renderer}
 ```
 :::
 
