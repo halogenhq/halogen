@@ -231,31 +231,31 @@ trait AssertsTable
     {
         $items = Arr::get($this->table(), $path);
 
-        return is_array($items) ? self::namesIn($items) : [];
+        return is_array($items) ? array_column(self::itemsIn($items), 'name') : [];
     }
 
     /**
      * @param  array<mixed>  $items
-     * @return list<string>
+     * @return list<array{name: string, ...}>
      */
-    private static function namesIn(array $items): array
+    private static function itemsIn(array $items): array
     {
-        $names = [];
+        $found = [];
         foreach ($items as $item) {
             if (! is_array($item)) {
                 continue;
             }
             if (is_string($item['name'] ?? null)) {
-                $names[] = $item['name'];
+                $found[] = $item;
             }
             foreach (['actions', 'columns'] as $nested) {
                 if (is_array($item[$nested] ?? null)) {
-                    $names = [...$names, ...self::namesIn($item[$nested])];
+                    $found = [...$found, ...self::itemsIn($item[$nested])];
                 }
             }
         }
 
-        return $names;
+        return $found;
     }
 
     /** @param array<mixed> $names */

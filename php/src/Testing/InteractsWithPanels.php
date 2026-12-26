@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\HasDefinition;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Appearance\Stylesheet;
@@ -37,8 +39,10 @@ use Halogen\Schema\IconAlias;
 use Halogen\Stores\RecordStore;
 use Halogen\Tenancy\Tenant;
 use Halogen\Theme;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -106,6 +110,50 @@ trait InteractsWithPanels
     public function withSecondFactorPassed(Authenticatable $user, ?string $guard = null): static
     {
         return $this->withSession(SecondFactorSession::passed($guard ?? Auth::getDefaultDriver(), $user));
+    }
+
+    /**
+     * Has the user whom `actingAs()` logs in confirm their password, or their second factor, just before.
+     *
+     * @return $this
+     */
+    public function withPasswordConfirmed(Authenticatable $user, ?string $guard = null): static
+    {
+        return $this->withSession(PasswordConfirmation::confirmed($guard ?? Auth::getDefaultDriver(), $user->getAuthIdentifier()));
+    }
+
+    /**
+     * Has another act as the user whom `actingAs()` logs in, in a panel with `impersonation()`.
+     *
+     * @return $this
+     */
+    public function impersonatedBy(Authenticatable $impersonator, string $panel = 'admin'): static
+    {
+        $definition = app(Panels::class)->get($panel);
+        $guard = Auth::guard($definition->guard);
+        $user = $guard->user() ?? throw new LogicException('impersonatedBy() needs the user whom the other acts as: log them in with `actingAs()` first.');
+        if (! $guard instanceof SessionGuard) {
+            throw new LogicException("The [{$panel}] panel needs a guard of the `session` driver.");
+        }
+
+        return $this->withSession(Impersonation::seeded($definition, $guard, $impersonator, $user));
+    }
+
+    /** Asserts that the user acts as the one logged in after the last request. */
+    public static function assertImpersonatedBy(Authenticatable $impersonator, string $panel = 'admin'): void
+    {
+        $id = $impersonator->getAuthIdentifier();
+        Assert::assertSame(is_scalar($id) ? (string) $id : '', self::impersonator($panel), "The user doesn't act as the one logged in to the [{$panel}] panel.");
+    }
+
+    public static function assertNotImpersonating(string $panel = 'admin'): void
+    {
+        Assert::assertNull(self::impersonator($panel), "A user acts as the one logged in to the [{$panel}] panel.");
+    }
+
+    private static function impersonator(string $panel): ?string
+    {
+        return Impersonation::by(app(Panels::class)->get($panel)->guard, app(Session::class));
     }
 
     /** The code that the user's authenticator app shows. */

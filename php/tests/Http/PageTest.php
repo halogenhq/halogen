@@ -167,6 +167,17 @@ it('reads the actions of a page through the test kit', function () {
     expect(fn () => $page->assertPageActionEnabled(PurgeCache::class))->toThrow(ExpectationFailedException::class, 'should enable the page action [purge-cache]');
 });
 
+it('runs the actions of a page through the test kit', function () {
+    /** @var StudioTestCase $this */
+    actingAs(user('admin'));
+    $studio = $this->panel('studio');
+    $studio->callPageFormAction(SettingsPage::class, 'shout', ['name' => 'Anvil'])->assertOk()->assertJsonPath('state.name', 'ANVIL');
+    $ran = $studio->callPageAction(SettingsPage::class, PurgeCache::class, ['store' => 'images'])->assertSaved()
+        ->assertNotification(Notification::make('Purged images'));
+    expect(fn () => $ran->assertNotification(Notification::make('Purged images')->body('All of them.')))->toThrow(ExpectationFailedException::class, 'All of them.')
+        ->and(fn () => $studio->callPageAction(StudioTestCase::class, PurgeCache::class))->toThrow(LogicException::class, 'has no page');
+});
+
 it('saves what the user changed of a page, and keeps the rest', function () {
     Event::fake([PageSaved::class]);
     actingAs(user('admin'));

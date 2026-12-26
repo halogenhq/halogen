@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Action\BuiltinAction;
+use Halogen\Action\HasDefinition;
+use Halogen\Action\UrlAction;
+use Halogen\Notification;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\Status;
@@ -122,6 +128,35 @@ final readonly class HalogenPage
         return $this;
     }
 
+    /**
+     * The words of an action's button, in a row, above the rows or in the header.
+     *
+     * @param  UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
+     */
+    public function assertActionHasLabel(UrlAction|string $action, string $label): self
+    {
+        return $this->assertShown($action, 'label', $label);
+    }
+
+    /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
+    public function assertActionHasColor(UrlAction|string $action, Color|CustomColor $color): self
+    {
+        return $this->assertShown($action, 'color', json_decode((string) json_encode($color), associative: true));
+    }
+
+    /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
+    private function assertShown(UrlAction|string $action, string $part, mixed $expected): self
+    {
+        $name = WireNames::action($action);
+        $places = ['resource.table.recordActions', 'resource.table.toolbarActions', 'resource.table.headerActions', 'headerActions', 'page.headerActions', 'dashboard.headerActions'];
+        $shown = array_merge([], ...array_map(fn (string $place): array => self::itemsIn(Arr::wrap($this->prop($place))), $places));
+        $found = array_find($shown, fn (array $item): bool => $item['name'] === $name)
+            ?? Assert::fail($this->told("should have the action [{$name}] and has {$this->listed(array_column($shown, 'name'))}"));
+        Assert::assertSame($expected, $found[$part] ?? null, $this->told("shows another {$part} of the action [{$name}]"));
+
+        return $this;
+    }
+
     /** The error of a field, whose message the page shows under it. */
     public function assertInvalid(string $field, ?string $message = null): self
     {
@@ -149,6 +184,20 @@ final readonly class HalogenPage
         Toasts::assertHas($this->arrayOf($this->flash), $status, $title, $this->cause());
 
         return $this;
+    }
+
+    /** The page shows the whole message: its status, title, text, color, icon and buttons. */
+    public function assertNotification(Notification $notification): self
+    {
+        Toasts::assertHolds($this->arrayOf($this->flash), $notification, $this->cause());
+
+        return $this;
+    }
+
+    /** The action stopped with a danger message, which keeps its modal open with what the user entered. */
+    public function assertActionHalted(): self
+    {
+        return $this->assertNotified(Status::Danger);
     }
 
     public function assertNotNotified(): self
