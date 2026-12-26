@@ -91,6 +91,10 @@ In your code, `settings.LoadTenant[PaymentSettings](ctx, publication.ID)` reads 
 
 `Store` keeps one set of values for the whole application, on a panel with tenants too. Open such a page only to your own staff, since a change there applies to every tenant.
 
+## Limits
+
+The page's data isn't in the panel's API or in its MCP server.
+
 ## Compatibility
 
 The plugin has the version of the Halogen that it needs. Its first releases have their own:

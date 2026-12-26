@@ -31,6 +31,14 @@ You may keep them in the `.env` file on your computer. After a change, :rust[res
 | `APP_BASE_PATH` | Gives your application's directory, if your server starts it from another one. |
 | :rust[`DATABASE_URL`]:go[`DATABASE_URL`]:php[`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`] | Connects to [your database](databases.md). |
 
+:::rust
+`MAIL_LOGO_URL` is the address of the [logo in your emails](../panels/appearance.md#setting-the-logo-of-emails). Without it, they show `APP_NAME`.
+:::
+
+:::go
+`MAIL_LOGO_URL` is the address of the [logo in your emails](../panels/appearance.md#setting-the-logo-of-emails). Without it, they show `APP_NAME`.
+:::
+
 :rust[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `ssr`, and the script from `halogen:ssr` has to run.]:go[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `SSR`, and the script from `halogen:ssr` has to run.]:php[If a panel [draws pages on the server](../production/performance.md#server-rendering), `INERTIA_SSR_ENABLED=false` turns that off, and `INERTIA_SSR_URL` says where Node answers.]
 
 `APP_URL` doesn't limit where the panel answers. To give the panel an address of its own, use the :rust[`domain`]:go[`Domain`]:php[`domain`] method.
