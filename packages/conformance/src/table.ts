@@ -205,7 +205,8 @@ export function runTable({ mount }: TableOptions): void {
                     entryUrls: {},
                 }));
                 const recordActions = [{ ...edit, name: 'view', label: 'View' }];
-                const resource = { ...posts, table: { ...posts.table, recordActions, headerActions: [] } };
+                const headerActions = [{ type: 'action', name: 'create', label: 'New', isBuiltin: true }];
+                const resource = { ...posts, table: { ...posts.table, recordActions, headerActions } };
                 await scene.show({ resource: resource as unknown as Resource, records, props: {} });
                 await click(within(await row('Async traits')).getByText('draft'));
                 const dialog = await get('dialog', 'View Async traits');
