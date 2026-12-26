@@ -3815,8 +3815,8 @@ export interface IconNodes {
 }
 /**
  * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
- * first, which filters them by actor, resource, event and date, searches them by record key, and
- * expands each to its changes.
+ * first, which filters them by actor, resource, event and date, leaves out the logins until a filter asks
+ * for them, searches them by the record's title or key, and expands each to its changes.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityIndexProps".

@@ -186,7 +186,7 @@
             "type": "object"
         },
         "ActivityIndexProps": {
-            "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, searches them by record key, and\nexpands each to its changes.",
+            "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, leaves out the logins until a filter asks\nfor them, searches them by the record's title or key, and expands each to its changes.",
             "type": "object",
             "allOf": [
                 {
