@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/names"
@@ -237,7 +238,7 @@ func restore(ctx context.Context, at origin, user auth.Authenticatable) (*panel,
 }
 
 // The panel must admit the user still, and they may have lost the tenant since.
-func resume(ctx context.Context, at origin, user auth.Authenticatable) (*panel, *resource, context.Context, error) {
+func resume(ctx context.Context, at origin, user auth.Authenticatable, transfer bind.Builtin) (*panel, *resource, context.Context, error) {
 	p, resource, req, err := restore(ctx, at, user)
 	if err != nil {
 		return nil, nil, nil, err
@@ -247,7 +248,7 @@ func resume(ctx context.Context, at origin, user auth.Authenticatable) (*panel, 
 	}
 	if at.Parent != "" || at.Relation != "" {
 		pages := &resourcePages{panel: p, resource: p.transferResource(at)}
-		if resource, err = pages.resolveTransfer(req.WithContext(ctx), at.Relation); err != nil {
+		if resource, err = pages.resolveTransfer(req.WithContext(ctx), at.Relation, transfer); err != nil {
 			return nil, nil, nil, err
 		}
 	}

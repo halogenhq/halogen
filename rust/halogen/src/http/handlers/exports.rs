@@ -11,11 +11,11 @@ use crate::export::{ExportRequest, owner};
 use crate::hash::sha256_hex;
 use crate::http::throttle;
 use crate::macro_support::boxed;
-use crate::relation_manager::bind;
+use crate::relation_manager::bind_for;
 use crate::relation_manager::{Managed, scoped_query};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::{ResourceAbility, RunsOn, TableQuery};
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -68,7 +68,14 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(
+        &panel,
+        &user,
+        &slug,
+        (&key, &relation),
+        BuiltinActionName::Export.as_str(),
+    )
+    .await?;
     let managed = Managed::new(&key, &relation);
     boxed(|| start(&panel, &user, &*manager, slug, Some(managed), request)).await
 }
@@ -176,6 +183,7 @@ pub(crate) mod streams {
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{owner, place};
     use crate::relation_manager::reach;
+    use crate::schema::BuiltinActionName;
 
     // The records are read again in the user's scope, and the panel's access rule checked, before the first byte.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
@@ -193,7 +201,14 @@ pub(crate) mod streams {
         if !cache::forget(&key).await? {
             return Err(laravel::abort(404));
         }
-        let resource = reach(&panel, &user, &slug, pending.manager.as_ref()).await?;
+        let resource = reach(
+            &panel,
+            &user,
+            &slug,
+            pending.manager.as_ref(),
+            BuiltinActionName::Export.as_str(),
+        )
+        .await?;
         let export = resource
             .exports()
             .ok_or_else(|| laravel::abort(404))?
@@ -230,10 +245,10 @@ pub(crate) mod files {
     use crate::export::{file_path, owner, place, workplace_owner};
     use crate::form::disk;
     use crate::relation_manager::Managed;
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::resource::ResourceAbility;
-    use crate::schema::PageComponent;
     use crate::schema::props::PageError;
+    use crate::schema::{BuiltinActionName, PageComponent};
     use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
@@ -255,7 +270,14 @@ pub(crate) mod files {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, file))): Params<Segments<(String, String, String, String)>>,
     ) -> laravel::Result<Response> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(
+            &panel,
+            &user,
+            &slug,
+            (&key, &relation),
+            BuiltinActionName::Export.as_str(),
+        )
+        .await?;
         let place = place(&slug, Some(&Managed::new(&key, &relation)));
         file_download(&panel, &user, &*manager, &place, &relation, file).await
     }

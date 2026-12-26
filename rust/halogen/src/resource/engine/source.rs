@@ -128,6 +128,8 @@ impl RecordSource for ModelSource<'_> {
                 return Ok(None);
             };
             let found = self.scoped().filter(model.route_key_column().eq(key));
+            // Outside a transaction a lock ends with its own statement, and still asks the database user for UPDATE.
+            let locked = locked && model.connection()?.in_transaction();
             let found = if locked { found.lock_for_update() } else { found };
             found.first(self.slug).await
         })

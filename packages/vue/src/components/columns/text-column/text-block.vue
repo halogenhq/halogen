@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cellState, type ResourceRecord, type TextColumn } from '@halogenhq/core';
+import { cellState, inCurrency, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { computed, ref, useSlots } from 'vue';
@@ -56,7 +56,7 @@ const tooltip = computed(() => own.value?.tooltip ?? column.tooltip ?? dateToolt
 
 const content = computed(() => {
     const format = (item: unknown): TextFormat => ({
-        ...column,
+        ...inCurrency(column, own.value?.currency),
         ...(own.value?.color && { colors: [], color: own.value.color }),
         linked: !!slots.link || !!tooltip.value,
         badgeIcon: iconOf(item),

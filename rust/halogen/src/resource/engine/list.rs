@@ -426,7 +426,7 @@ impl RowsOf<'_> {
         let answers = engine
             .answers(
                 records,
-                versions.record_actions || versions.toolbar_actions || writes_cells,
+                versions.record_actions || !versions.toolbar_actions.is_empty() || writes_cells,
             )
             .await?;
         let translated = table.translatable_columns();
@@ -453,8 +453,12 @@ impl RowsOf<'_> {
                 }
             }
             let is_selectable = !answers.bulk_actions.is_empty();
+            let runs_versioned = || {
+                let mut names = answers.bulk_actions.iter();
+                names.any(|name| versions.toolbar_actions.contains(name))
+            };
             if let Some(version) = answers.version
-                && (is_selectable && versions.toolbar_actions || writes_cells)
+                && (writes_cells || runs_versioned())
             {
                 page.record_versions.insert(key.clone(), version);
             }

@@ -92,7 +92,7 @@ final readonly class ManagerTables
             return null;
         }
 
-        return $this->managers->bind($resource, $registered, $owner, $registered->isPage || $page === Page::View ? 'view' : 'update', isReadOnly: $page === Page::View, related: $related);
+        return $this->managers->bind($resource, $registered, $owner, $registered->isPage || $page === Page::View ? 'view' : 'update', isReadOnly: $page === Page::View && $registered->manager->isReadOnly(), related: $related);
     }
 
     /** @return array<string, mixed> */

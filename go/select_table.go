@@ -32,7 +32,7 @@ func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) relationFieldTable(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -44,7 +44,7 @@ func (pg *resourcePages) relationLinkTable(r *web.Request) *web.Response {
 	if r.PathValue("field") != linkedField {
 		return web.Abort(http.StatusNotFound)
 	}
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindForms(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -29,7 +29,8 @@
 //! A manager's records are the owner's related records that the related model's resource in the
 //! panel gives the user: its `query` scope applies, and its policy authorizes every read and write.
 //! The owner itself is authorized as its page is: `update` on the edit page, `view` on the View
-//! page, where the managers are read-only. A create through a manager fills the owner's key in.
+//! page, whose managers leave out the built-in actions that write unless the resource gives them
+//! ([`RelationManager::without_read_only`]). A create through a manager fills the owner's key in.
 //!
 //! A manager's table loads when its tab first shows (D33): the page sends it as an optional prop,
 //! which the tab's `<WhenVisible>` asks for. [`RelationManager::eager`] sends it with the page, and
@@ -49,7 +50,7 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 
-use crate::action::RecordLessAction;
+use crate::action::{ActionName, RecordLessAction, ReplicateAction};
 use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
@@ -81,7 +82,7 @@ pub trait OwnedBy<M> {
 
 /// The relation manager of work that runs off the request, such as a queued action's run or a queued
 /// export: the relation, such as `posts`, of the owner record whose route key is `owner`, which the
-/// work binds the manager to again, as the owner's edit page does.
+/// work binds the manager to again, as the owner's page that offered it does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Managed {
     pub(crate) owner: String,
@@ -126,9 +127,12 @@ pub(crate) async fn reach<'a, U: PanelUser>(
     user: &U,
     slug: &str,
     manager: Option<&Managed>,
+    action: &str,
 ) -> laravel::Result<Reached<'a, U>> {
     Ok(match manager {
-        Some(managed) => Reached::Manager(bind(panel, user, slug, &managed.owner, &managed.relation).await?),
+        Some(managed) => {
+            Reached::Manager(bind_for(panel, user, slug, (&managed.owner, &managed.relation), action).await?)
+        }
         None => Reached::Resource(panel.list_at(user, slug).await?),
     })
 }
@@ -141,6 +145,55 @@ pub(crate) async fn bind<'a, U: PanelUser>(
     relation: &str,
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
     bind_on(panel, user, slug, key, relation, Operation::Edit).await
+}
+
+// The manager as the owner's edit page has it, or as its View page does where that page alone offers the user `action`.
+pub(crate) async fn bind_for<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    (key, relation): (&str, &str),
+    action: &str,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    let refusal = match bind_on(panel, user, slug, key, relation, Operation::Edit).await {
+        Ok(manager) => return Ok(manager),
+        Err(refusal) => refusal,
+    };
+    let owner = panel.registered(slug)?;
+    let is_offered = owner.authorization().has_view_page()
+        && owner.schema().relation_managers().iter().any(|registered| {
+            registered.manager().relationship() == relation
+                && !(registered.is_read_only_on(Operation::View) && is_write(action))
+        });
+    if !is_offered {
+        return Err(refusal);
+    }
+    bind_on(panel, user, slug, key, relation, Operation::View)
+        .await
+        .map_err(|_| refusal)
+}
+
+// The built-in actions that a read-only manager leaves out.
+pub(crate) fn is_write(action: &str) -> bool {
+    action == <ReplicateAction as ActionName>::NAME
+        || BuiltinActionName::ALL.iter().any(|builtin| {
+            builtin.as_str() == action && !matches!(builtin, BuiltinActionName::View | BuiltinActionName::Export)
+        })
+}
+
+pub(crate) fn without_writes(items: Vec<schema::ActionItem>) -> Vec<schema::ActionItem> {
+    items
+        .into_iter()
+        .filter_map(|item| match item {
+            schema::ActionItem::Action(action) => {
+                (!is_write(&action.name)).then_some(schema::ActionItem::Action(action))
+            }
+            schema::ActionItem::Group(mut group) => {
+                group.group = without_writes(group.group);
+                (!group.group.is_empty()).then_some(schema::ActionItem::Group(group))
+            }
+        })
+        .collect()
 }
 
 // A relation page needs the owner's `view` alone, since the related policy authorizes each of its writes.
@@ -217,6 +270,7 @@ pub struct RelationManager<U> {
     combined: bool,
     page: bool,
     hidden_on: Option<Operation>,
+    without_read_only: bool,
 }
 
 impl<U> std::fmt::Debug for RelationManager<U> {
@@ -227,6 +281,7 @@ impl<U> std::fmt::Debug for RelationManager<U> {
             .field("combined", &self.combined)
             .field("page", &self.page)
             .field("hidden_on", &self.hidden_on)
+            .field("without_read_only", &self.without_read_only)
             .finish_non_exhaustive()
     }
 }
@@ -251,6 +306,7 @@ impl<U> RelationManager<U> {
             combined: false,
             page: false,
             hidden_on: None,
+            without_read_only: false,
         }
     }
 
@@ -293,6 +349,18 @@ impl<U> RelationManager<U> {
         );
         self.hidden_on = Some(operation);
         self
+    }
+
+    /// Gives the owner's View page every action of the manager, as its edit page has them. Without it, that page leaves
+    /// out the built-in actions that write, such as Create, Edit, Delete and Attach, and Import. The application's own
+    /// actions, View and Export show there either way, and each asks for its own ability.
+    pub fn without_read_only(mut self) -> Self {
+        self.without_read_only = true;
+        self
+    }
+
+    pub(crate) fn is_read_only_on(&self, page: Operation) -> bool {
+        page == Operation::View && !self.page && !self.without_read_only
     }
 
     /// Whether the manager shows on the record's `page`, [`Operation::Edit`] or [`Operation::View`].
@@ -349,6 +417,7 @@ impl<U> Clone for RelationManager<U> {
             combined: self.combined,
             page: self.page,
             hidden_on: self.hidden_on,
+            without_read_only: self.without_read_only,
         }
     }
 }
@@ -1192,6 +1261,36 @@ mod tests {
             .into_vec();
         assert!(!managers[0].is_shown_on(Operation::Edit) && managers[0].is_shown_on(Operation::View));
         assert!(managers[1].is_shown_on(Operation::Edit) && managers[1].is_shown_on(Operation::View));
+    }
+
+    #[test]
+    fn a_manager_leaves_the_built_in_writes_out_of_the_view_page_until_it_is_told_not_to() {
+        let managers = RelationManagers::<Tags>::new()
+            .add::<Manager<0>>()
+            .add_with::<Manager<1>>(RelationManager::without_read_only)
+            .into_vec();
+        assert!(managers[0].is_read_only_on(Operation::View) && !managers[0].is_read_only_on(Operation::Edit));
+        assert!(!managers[1].is_read_only_on(Operation::View));
+        let action = |name: &str| {
+            schema::ActionItem::from(schema::Action {
+                name: name.into(),
+                ..Default::default()
+            })
+        };
+        let group = |names: &[&str]| {
+            schema::ActionItem::Group(schema::ActionGroup {
+                group: names.iter().map(|name| action(name)).collect(),
+                ..Default::default()
+            })
+        };
+        assert_eq!(
+            without_writes(vec![
+                group(&["view", "publish", "delete"]),
+                group(&["edit", "replicate"]),
+                action("restore")
+            ]),
+            [group(&["view", "publish"])]
+        );
     }
 
     #[test]

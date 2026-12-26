@@ -30,7 +30,6 @@ type Props = {
     name: string;
     owner: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
     // A section's heading, which shares the row of the header's actions.
     heading?: ReactNode;
 };
@@ -56,7 +55,7 @@ export function RelationManagerTable(props: Props) {
     return table ? <ManagerTable {...props} table={table} /> : null;
 }
 
-function ManagerTable({ name, owner, record, readOnly, heading, table }: Props & { table: Table }) {
+function ManagerTable({ name, owner, record, heading, table }: Props & { table: Table }) {
     const page = usePage();
     const { panel } = page.props;
     const t = useTranslator();
@@ -113,7 +112,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
         },
     });
 
-    const header = readOnly ? [] : resource.table.headerActions;
+    const header = resource.table.headerActions;
     const exchange = useResourceActions(resource, runner, url);
     const total = recordsTotal(table.records, resource.table.countLimit);
     const create = header.find((item): item is Action => !('group' in item) && builtinName(item) === 'create');

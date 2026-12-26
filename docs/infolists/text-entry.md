@@ -146,7 +146,17 @@ For money, pass a three-letter ISO 4217 currency code to :rust[`money`]:go[`Mone
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/25]{meta='title="app/Admin/OrderResource.php"'}
 
-By default, Halogen uses the currency's own decimal places. You may change them by adding :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
+If your records are in several currencies, pass a function to :rust[`money_with`]:go[`MoneyFunc`]:php[`moneyUsing`] and return the code for the record. If your model keeps the code in a column, return that column. Here, an order is charged in the currency of the country it ships to:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/money-with]{meta='title="src/admin/resources/orders.rs" preview="A total of £129.00 for an order to the United Kingdom."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/money-with]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/money-with]{meta='title="app/Admin/OrderResource.php"'}
+
+If the function returns :rust[`None`]:go[an empty string]:php[`null`], the amount uses the currency you passed to :rust[`money`]:go[`Money`]:php[`money`]. Without one, it shows as a plain number.
+
+By default, Halogen uses the currency's own decimal places. A price in yen or dong has none. You may change them by adding :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/whole-money]{meta='title="src/admin/resources/orders.rs" preview="A total of $378 without the cents."'}
 
@@ -621,7 +631,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon in each value's badge. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
-| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |
+| Numbers | `numeric`, `money`, `money_with`, `locale` | `Numeric`, `Money`, `MoneyFunc`, `Locale` | `numeric`, `money`, `moneyUsing`, `locale` | Set decimal places, one currency, a currency for each record or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show another format on hover and focus. |

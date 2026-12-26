@@ -51,6 +51,14 @@ func (m *ResourceRelationManager) Eager() *ResourceRelationManager {
 	return m
 }
 
+// WithoutReadOnly gives the owner's View page every action of the manager, as
+// RelationManager's does.
+func (m *ResourceRelationManager) WithoutReadOnly() *ResourceRelationManager {
+	m.engine.withoutReadOnly = true
+
+	return m
+}
+
 // HiddenOn leaves the manager off the record's page of operation,
 // schema.OperationEdit or schema.OperationView, as for records that the
 // edit form writes already: its endpoints answer that page with a 404.

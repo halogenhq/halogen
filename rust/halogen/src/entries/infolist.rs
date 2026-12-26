@@ -219,7 +219,9 @@ impl PeekedInfolist<'_> {
     ) {
         for (name, value) in values {
             match value {
-                Value::Object(mut beside) if [schema::RECORD_LOCALES, schema::MAX_VALUES].contains(&name.as_str()) => {
+                Value::Object(mut beside)
+                    if [schema::RECORD_LOCALES, schema::MAX_VALUES, schema::CURRENCIES].contains(&name.as_str()) =>
+                {
                     beside.retain(|entry, _| self.entries.contains(entry.as_str()));
                     if let Some(kept) = states.values.get_mut(&name).and_then(Value::as_object_mut) {
                         kept.extend(beside);

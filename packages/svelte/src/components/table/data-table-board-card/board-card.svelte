@@ -62,9 +62,9 @@
         const { badge, meta } = places;
         const kinds = columns
             .filter((column) => (column.card === 'meta' || meta.includes(column)) && column !== lead)
-            .map(factKind);
+            .map((column) => factKind(column, record));
         const isLabelled = (column: Column) => {
-            const kind = factKind(column);
+            const kind = factKind(column, record);
             return (
                 kind === null ||
                 typeof record[column.name] === 'boolean' ||

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Action;
 
+use Closure;
 use Halogen\Schema\DropdownPlacement;
 
 /** Actions behind one trigger. A group in a group is a section of its menu. */
@@ -16,7 +17,7 @@ final class ActionGroup extends Trigger implements Item
     public private(set) bool $isButtonGroup = false;
 
     /** @param list<Item|class-string<HasDefinition<*, *>>> $items */
-    private function __construct(public readonly array $items) {}
+    private function __construct(public private(set) array $items) {}
 
     /** @param list<Item|class-string<HasDefinition<*, *>>> $items */
     public static function make(array $items): self
@@ -42,6 +43,34 @@ final class ActionGroup extends Trigger implements Item
             $item instanceof $class => [$item],
             default => [],
         }, $items)));
+    }
+
+    /**
+     * The items that pass, each group with its own that do. A group that none of them passes goes too.
+     *
+     * @internal
+     *
+     * @template TItem of Item|class-string<HasDefinition<*, *>>
+     *
+     * @param  list<TItem>  $items
+     * @param  Closure(Item|class-string<HasDefinition<*, *>>): bool  $passes
+     * @return list<TItem>
+     */
+    public static function filter(array $items, Closure $passes): array
+    {
+        $kept = [];
+        foreach ($items as $item) {
+            if (! $item instanceof self) {
+                $passes($item) && $kept[] = $item;
+
+                continue;
+            }
+            $group = clone $item;
+            $group->items = self::filter($item->items, $passes);
+            $group->items === [] || $kept[] = $group;
+        }
+
+        return $kept;
     }
 
     public function dropdownPlacement(DropdownPlacement $placement): self

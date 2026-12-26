@@ -195,6 +195,7 @@ type cells struct {
 	model       reflect.Type
 	tooltip     func(ctx context.Context, record any) string
 	color       func(record any) schema.Color
+	currency    func(record any) string
 	icon        func(record any) schema.Icon
 	description func(ctx context.Context, record any) string
 	url         func(ctx context.Context, record any) (string, error)
@@ -232,6 +233,9 @@ func (c *cells) state(probe *bind.Probe, column string) (cellState, error) {
 		}
 		if c.color != nil {
 			state.Color = c.color(record)
+		}
+		if c.currency != nil {
+			state.Currency = c.currency(record)
 		}
 		if c.icon != nil {
 			state.Icon = c.icon(record)
@@ -642,6 +646,8 @@ type bound struct {
 	cell func(ctx context.Context, record any) (*schema.CellState, error)
 	// Whether a function gives the cells an icon.
 	cellIcon bool
+	// Gives each record's amount its currency.
+	currency func(record any) string
 	// What fills a progress column's bar, when it is the record's own.
 	maximum *bind.Maximum
 	// What links each record's cell to its related record.

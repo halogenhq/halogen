@@ -18,9 +18,9 @@ use crate::http::throttle;
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, retry_path, work_of};
 use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
-use crate::relation_manager::{Managed, bind, reach};
+use crate::relation_manager::{Managed, bind_for, reach};
 use crate::resource::ResourceAbility;
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::workplace::Workplace;
 use crate::{Notification, Panel, Resource};
@@ -74,7 +74,14 @@ impl<U: PanelUser, I: PanelId> Middleware for AuthorizeImport<U, I> {
                 None => (Segments::<String>::of(&request)?.0, None),
             };
             crate::macro_support::boxed(|| async {
-                let resource = reach(&panel, &user, &slug, manager.as_ref()).await?;
+                let resource = reach(
+                    &panel,
+                    &user,
+                    &slug,
+                    manager.as_ref(),
+                    BuiltinActionName::Import.as_str(),
+                )
+                .await?;
                 if resource.imports().and_then(|imports| imports.importer()).is_none() {
                     return Err(laravel::abort(404));
                 }
@@ -108,7 +115,14 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(
+        &panel,
+        &user,
+        &slug,
+        (&key, &relation),
+        BuiltinActionName::Import.as_str(),
+    )
+    .await?;
     let managed = Managed::new(&key, &relation);
     start(&panel, &user, &*manager, &slug, Some(managed), &request).await
 }
@@ -222,7 +236,14 @@ pub(crate) async fn retry_related<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, import))): Params<Segments<(String, String, String, String)>>,
 ) -> laravel::Result<Redirect> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(
+        &panel,
+        &user,
+        &slug,
+        (&key, &relation),
+        BuiltinActionName::Import.as_str(),
+    )
+    .await?;
     let place = place(&slug, Some(&Managed::new(&key, &relation)));
     resume(&panel, &user, &*manager, &place, &import).await
 }
@@ -308,8 +329,9 @@ pub(crate) mod example {
     use laravel::prelude::*;
 
     use crate::export::{Csv, ExportFormat};
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::resource::ResourceAbility;
+    use crate::schema::BuiltinActionName;
     use crate::{Panel, Resource};
 
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
@@ -326,7 +348,14 @@ pub(crate) mod example {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
     ) -> laravel::Result<Response> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(
+            &panel,
+            &user,
+            &slug,
+            (&key, &relation),
+            BuiltinActionName::Import.as_str(),
+        )
+        .await?;
         example(&*manager, &user, &relation).await
     }
 
@@ -358,8 +387,9 @@ pub(crate) mod failures {
     use crate::import::failures_name;
     use crate::panel::AnyPanel;
     use crate::relation_manager::Managed;
-    use crate::relation_manager::bind;
+    use crate::relation_manager::bind_for;
     use crate::resource::ResourceAbility;
+    use crate::schema::BuiltinActionName;
     use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
@@ -380,7 +410,14 @@ pub(crate) mod failures {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, import))): Params<Segments<(String, String, String, String)>>,
     ) -> laravel::Result<Response> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(
+            &panel,
+            &user,
+            &slug,
+            (&key, &relation),
+            BuiltinActionName::Import.as_str(),
+        )
+        .await?;
         let place = place(&slug, Some(&Managed::new(&key, &relation)));
         failures(&panel, &user, &*manager, &place, &relation, &import).await
     }

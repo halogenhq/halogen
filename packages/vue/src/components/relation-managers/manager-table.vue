@@ -40,11 +40,10 @@ type Opened = {
     trigger: HTMLElement | null;
 };
 
-const { name, owner, record, readOnly, table } = defineProps<{
+const { name, owner, record, table } = defineProps<{
     name: string;
     owner: Resource;
     record: ResourceRecord;
-    readOnly: boolean;
     table: RelationManagerTable;
 }>();
 defineSlots<{ heading?: () => unknown }>();
@@ -110,7 +109,7 @@ const runnerFor = (related: ResourceRecord): ActionRunner => ({
     },
 });
 
-const header = computed(() => (readOnly ? [] : resource.value.table.headerActions));
+const header = computed(() => resource.value.table.headerActions);
 const exchange = useResourceActions(resource, () => ({ run: runner.run, running: runner.running.value }), url);
 const running = computed(() => actionsOf(header.value).find(exchange.isRunning)?.name);
 

@@ -128,8 +128,8 @@ final readonly class Exports
                 yield array_map(fn (SheetColumn $column): Cell => match (true) {
                     $column->shown !== null && ! $this->shows($resource, $column->shown, $record) => new Cell(''),
                     $column->translated() !== null => $text->of($column, $translations->in($record, $column->translated(), (string) $column->locale)),
-                    $column->own?->state !== null => $text->of($column, $this->values->computed(($column->own->state)($record, $options))),
-                    default => $text->of($column, $values[$column->name] ?? null),
+                    $column->own?->state !== null => $text->of($column, $this->values->computed(($column->own->state)($record, $options)), $column->currencyOf($record)),
+                    default => $text->of($column, $values[$column->name] ?? null, $column->currencyOf($record)),
                 }, $sheet->columns);
             }
         }

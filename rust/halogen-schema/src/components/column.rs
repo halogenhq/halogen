@@ -81,6 +81,9 @@ pub struct CellState {
     pub tooltip: Option<String>,
     /// The color of the cell's value.
     pub color: Option<Color>,
+    /// The ISO 4217 code of the currency of the record's own amount, as in `"JPY"`, which wins over
+    /// the column's.
+    pub currency: Option<String>,
     /// The icon of the cell's value.
     pub icon: Option<Icon>,
     /// The text shown, smaller, below the value.

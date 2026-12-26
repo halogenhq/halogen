@@ -278,8 +278,9 @@ func handedOver(ctx context.Context, member *models.User) error {
 }
 
 // StaffPosts is a writer's work, under their staff record, whose modal files
-// and tags a post, and whose rows publish a draft as the posts list does. A
-// post created here is theirs. The tab counts the posts once the page shows,
+// and tags a post, and whose rows publish a draft as the posts list does. An
+// editor, who can't edit an admin's record, publishes the admin's drafts from
+// its View page. A post created here is theirs. The tab counts the posts once the page shows,
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
 // Posts tab. An editor finds what the writer has for a section, or for a

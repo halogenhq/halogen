@@ -1,0 +1,3 @@
+kind: Added
+body: '`without_read_only` in Rust, `WithoutReadOnly` in Go and `isReadOnly` in PHP let a relation manager create, edit and delete from the owner''s View page.'
+time: 2026-12-26T15:04:19.000000+07:00

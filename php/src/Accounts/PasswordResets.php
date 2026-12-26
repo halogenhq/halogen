@@ -30,7 +30,6 @@ final readonly class PasswordResets
         private PanelDefinition $panel,
         private PanelAccess $access,
         private PasswordBrokerFactory $brokers,
-        private Dispatcher $notifications,
         private Hasher $hasher,
         private Timebox $timebox,
         private Application $app,
@@ -45,7 +44,7 @@ final readonly class PasswordResets
                 if ($this->user($email) !== null) {
                     $this->broker()->sendResetLink(['email' => $email], function (CanResetPassword $user, #[SensitiveParameter] string $token): void {
                         $link = route("halogen.{$this->panel->id}.reset-password", ['token' => $token, 'email' => $user->getEmailForPasswordReset()]);
-                        $this->notifications->send($user, (new ResetPasswordLink($token, $link))->locale($this->app->getLocale()));
+                        $this->app->make(Dispatcher::class)->send($user, (new ResetPasswordLink($token, $link))->locale($this->app->getLocale()));
                         event(new PasswordResetLinkSent($user));
                     });
                 }

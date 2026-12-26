@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { breadcrumbItems, cellState, listUrl, recordTitle, rowTarget } from './record';
+import { breadcrumbItems, cellState, inCurrency, listUrl, ownCurrency, recordTitle, rowTarget } from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -52,6 +52,16 @@ describe('cellState', () => {
         expect(cellState(record, 'status')).toEqual({ tooltip: 'Waits for review' });
         expect(cellState(record, 'title')).toBeUndefined();
         expect(cellState({ id: 8 }, 'status')).toBeUndefined();
+    });
+});
+
+describe('inCurrency', () => {
+    it("shows an amount in the record's own currency, which wins over the declared one", () => {
+        const values = { fee: 500, $currencies: { fee: 'JPY' } };
+        const fee = { name: 'fee', numeric: { currency: 'EUR', divideBy: 100 } };
+        expect(inCurrency(fee, ownCurrency(values, 'fee')).numeric).toEqual({ currency: 'JPY', divideBy: 100 });
+        expect(inCurrency(fee, ownCurrency(values, 'deposit'))).toBe(fee);
+        expect(inCurrency(fee, ownCurrency(undefined, 'fee'))).toBe(fee);
     });
 });
 
