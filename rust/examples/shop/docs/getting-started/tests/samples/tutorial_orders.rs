@@ -23,9 +23,6 @@ mod seeded_sales_populate_workflow {
 }
 
 mod total_follows_items {
-    use app::admin::resources::{
-        CategoryResource, CustomerResource, ProductResource, TagResource,
-    };
     use app::models::{Order, OrderItem, OrderPolicy, Product, User};
     use app::policies::AdminPolicy;
     use getting_started::tutorial_orders::items_keep_their_order::OrderItemResource;
@@ -60,11 +57,7 @@ mod total_follows_items {
             Panel::new(AdminPolicy::view_panel)
                 .renderer::<React>()
                 .resource::<OrderResource>()
-                .resource::<OrderItemResource>()
-                .resource::<CustomerResource>()
-                .resource::<ProductResource>()
-                .resource::<CategoryResource>()
-                .resource::<TagResource>(),
+                .resource::<OrderItemResource>(),
         )
     }
 
