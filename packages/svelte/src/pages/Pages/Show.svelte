@@ -92,6 +92,7 @@
         optionLabels,
         formActions,
         isProfile,
+        withoutPasswordLogin,
         multiFactorAuthentication,
         accountDeletion,
         aiAccess,
@@ -260,7 +261,7 @@
                 {/if}
             </form>
         {/if}
-        {#if isProfile}<UpdatePasswordForm />{/if}
+        {#if isProfile && !withoutPasswordLogin}<UpdatePasswordForm />{/if}
         {#if multiFactorAuthentication}
             <Suspense><MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} /></Suspense>
         {/if}

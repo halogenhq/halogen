@@ -30,12 +30,11 @@ final readonly class LoginController
     {
         $accounts = $this->panel->accounts;
         $buttons = $social->buttons();
-        $form = $this->form->schema($this->form->page($accounts->login));
+        $form = $accounts->hasPasswordLogin ? $this->form->schema($this->form->page($accounts->login)) : null;
         $icons = IconDrawings::in($form, $buttons);
 
         return Inertia::render(PageComponent::AuthLogin->value, [
-            'form' => $form,
-            'url' => $this->panel->url('login'),
+            ...($form === null ? [] : ['form' => $form, 'url' => $this->panel->url('login')]),
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...($buttons === [] ? [] : ['socialProviders' => $buttons]),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),

@@ -46,6 +46,13 @@ it("titles a profile's fields beside the panel's own sections, two of which need
     ]);
 });
 
+it("leaves the password's form out of the profile on a panel without a password login", async () => {
+    showPage('/admin/profile', { panel: { path: '/admin' } });
+    await render(() => part(Show, { ...profile, withoutPasswordLogin: true }));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Update password' })).toBeNull();
+});
+
 it('names no details in a profile that holds AI access alone', async () => {
     const page = {
         ...profile.page,

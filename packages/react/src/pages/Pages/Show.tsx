@@ -69,6 +69,7 @@ export default function Show({
     optionLabels,
     formActions,
     isProfile,
+    withoutPasswordLogin,
     multiFactorAuthentication,
     accountDeletion,
     aiAccess,
@@ -223,7 +224,7 @@ export default function Show({
                     />
                 )}
                 {form}
-                {isProfile && <UpdatePasswordForm />}
+                {isProfile && !withoutPasswordLogin && <UpdatePasswordForm />}
                 {multiFactorAuthentication && (
                     <Suspense fallback={null}>
                         <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />

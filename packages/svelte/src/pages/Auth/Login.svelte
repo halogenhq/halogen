@@ -57,9 +57,10 @@
     const t = useTranslator();
     const panel = usePanel();
     const passkeyUrl = $derived(isPasskeySupported() ? passkeyLoginUrl : undefined);
+    const hasButtons = $derived(!!passkeyUrl || socialProviders.length > 0);
     // The login field's autofill offers the user's passkeys too.
     const components = $derived.by(() => {
-        const shown = withoutRequiredMarks(form.components);
+        const shown = withoutRequiredMarks(form?.components ?? []);
         if (!passkeyUrl) return shown;
         const { loginField } = panel.current;
         return shown.map((component) =>
@@ -68,7 +69,7 @@
                 : component,
         );
     });
-    const onLabel = $derived(form.components.some(hasRoomForLink));
+    const onLabel = $derived(!!form?.components.some(hasRoomForLink));
     const store = useFormStore(() => ({ components, operation: 'create' }));
     const processing = useFormSelector(store, (form) => form.processing);
     // Before the fields mount, whose autofocus would take the focus from the plain form's field.
@@ -92,7 +93,7 @@
 
     function submit(event: SubmitEvent) {
         event.preventDefault();
-        store.submit('post', url, { onSuccess: () => router.flushAll() });
+        if (url) store.submit('post', url, { onSuccess: () => router.flushAll() });
     }
 </script>
 
@@ -103,23 +104,27 @@
 {/snippet}
 
 <RenderHook hook="loginFormBefore" />
-<form novalidate onsubmit={submit}>
-    <FieldGroup>
-        <FormRenderer
-            {store}
-            resourceUrl={url}
-            columns={form.columns}
-            autofocus={focused}
-            labelLinks={onLabel && requestPasswordResetUrl ? { password: forgot } : undefined}
-        />
-        <SubmitButton pending={processing.current} class="w-full">{t('auth.login.actions.login')}</SubmitButton>
-        {#if !onLabel}{@render forgot()}{/if}
-    </FieldGroup>
-</form>
-{#if passkeyUrl || socialProviders.length > 0}
-    <FieldSeparator class={ON_CARD}>{t('auth.login.or')}</FieldSeparator>
+{#if form && url}
+    <form novalidate onsubmit={submit}>
+        <FieldGroup>
+            <FormRenderer
+                {store}
+                resourceUrl={url}
+                columns={form.columns}
+                autofocus={focused}
+                labelLinks={onLabel && requestPasswordResetUrl ? { password: forgot } : undefined}
+            />
+            <SubmitButton pending={processing.current} class="w-full">{t('auth.login.actions.login')}</SubmitButton>
+            {#if !onLabel}{@render forgot()}{/if}
+        </FieldGroup>
+    </form>
+{:else if !hasButtons}
+    <FieldDescription>{t('auth.login.unavailable')}</FieldDescription>
+{/if}
+{#if hasButtons}
+    {#if form}<FieldSeparator class={ON_CARD}>{t('auth.login.or')}</FieldSeparator>{/if}
     <div class="flex flex-col gap-2">
-        {#if passkeyUrl}<PasskeyLogin url={passkeyUrl} {store} />{/if}
+        {#if passkeyUrl}<PasskeyLogin url={passkeyUrl} {store} hasField={!!form} />{/if}
         {#each socialProviders as provider (provider.name)}
             <Button variant="outline" class={WRAPS}>
                 {#snippet render({ props })}

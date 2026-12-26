@@ -12,12 +12,13 @@ pub struct AuthLoginProps {
     #[serde(flatten)]
     pub shared: SharedProps,
     /// The login form: the panel's login page's, its login, password and "Remember me" unless the page
-    /// sets others.
-    #[serde(default)]
-    pub form: Form,
-    /// Where the form posts.
-    #[serde(default)]
-    pub url: String,
+    /// sets others. Absent with `url` on a panel without a password login, which shows its other buttons
+    /// alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
+    /// Where the form posts. Absent without `form`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(
         default,

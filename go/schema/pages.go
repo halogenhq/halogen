@@ -328,8 +328,9 @@ type AuthLoginProps struct {
 	SharedProps
 
 	// Form is the login form: the panel's login page's, its login, password and "Remember me" unless
-	// the page sets others.
-	Form Form `json:"form"`
+	// the page sets others. Absent with URL on a panel without a password login, which shows its other
+	// buttons alone.
+	Form *Form `json:"form,omitzero"`
 	// PasskeyLoginURL is where a passkey signs the user in, when the panel offers it: a `GET` answers
 	// the WebAuthn request options as JSON, `{"publicKey": ..}`, and a `POST` takes the assertion as
 	// `credential` with `remember`.
@@ -342,8 +343,8 @@ type AuthLoginProps struct {
 	// SocialProviders is the buttons of the providers that the social login offers and the application
 	// configured, in order.
 	SocialProviders []SocialLoginProvider `json:"socialProviders,omitzero"`
-	// URL is where the form posts.
-	URL string `json:"url"`
+	// URL is where the form posts. Absent without Form.
+	URL string `json:"url,omitzero"`
 }
 
 // AuthMultiFactorChallengeProps is the props of the second step of a login,
@@ -835,6 +836,9 @@ type PagesShowProps struct {
 	// Table is the page's table, under its form, whose state lives under `table` in the query string:
 	// none when the page has no table.
 	Table Nullable[TableWidgetData] `json:"table,omitzero"`
+	// WithoutPasswordLogin is whether the panel takes no password at its login, so the profile leaves out
+	// the form that changes the user's.
+	WithoutPasswordLogin bool `json:"withoutPasswordLogin,omitzero"`
 	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
 	Keyed map[string]jsontext.Value `json:",embed"`
 }

@@ -113,6 +113,7 @@ const {
     optionLabels,
     formActions,
     isProfile,
+    withoutPasswordLogin,
     multiFactorAuthentication,
     accountDeletion,
     aiAccess,
@@ -278,7 +279,7 @@ function submit() {
                     />
                 </PartSuspense>
             </form>
-            <UpdatePasswordForm v-if="isProfile" />
+            <UpdatePasswordForm v-if="isProfile && !withoutPasswordLogin" />
             <PartSuspense v-if="multiFactorAuthentication">
                 <MultiFactorAuthentication :state="multiFactorAuthentication" :aside="isProfile" />
             </PartSuspense>

@@ -151,6 +151,13 @@ it('says that a save the network dropped was not saved, and sends it again', asy
     expect(patch).toHaveBeenCalledTimes(2);
 });
 
+it("leaves the password's form out of the profile on a panel without a password login", () => {
+    const profile = { ...settings, isProfile: true, withoutPasswordLogin: true } as unknown as Props;
+    render(<Show {...profile} />);
+    expect(screen.getByRole('textbox', { name: 'Site name' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Update password' })).toBeNull();
+});
+
 it('names no details in a profile that holds AI access alone', async () => {
     const page = {
         ...settings.page,

@@ -113,6 +113,21 @@ describe('the login page', () => {
         expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('');
     });
 
+    it('shows the other ways to log in alone on a panel without a password login, and says so when it has none', async () => {
+        showPage('/admin/login', { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } });
+        await render(() =>
+            h(Login, { socialProviders: [{ name: 'okta', label: 'Okta', url: '/admin/auth/okta' }] } as AuthLoginProps),
+        );
+        expect(screen.queryByLabelText(/^Password/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
+        expect(screen.queryByText('Or')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Continue with Okta' }).getAttribute('href')).toBe('/admin/auth/okta');
+
+        cleanup();
+        await render(() => h(Login, {} as AuthLoginProps));
+        expect(screen.getByText('No login is set up for this browser. Ask an administrator.')).toBeTruthy();
+    });
+
     describe("the link to a forgotten password's page", () => {
         const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         const drawn = async (password: object = {}) => {

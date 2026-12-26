@@ -109,13 +109,14 @@ final readonly class FirstPaint
     }
 
     /**
-     * The login page's form, labeled as the page's own fields are, with the error of a refused login. Null on another page.
+     * The login page's form, labeled as the page's own fields are, with the error of a refused login. Null on a page without one.
      *
      * @return array{url: string, title: string, submit: string, field: string, type: string, value: string, error: string, password: string, isRemembered: bool, labels: array{login: string, password: string, remember: string}}|null
      */
     public function login(Request $request): ?array
     {
-        if ($this->component !== 'Halogen/Auth/Login') {
+        // A panel without a password login has no form.
+        if ($this->component !== 'Halogen/Auth/Login' || ! isset($this->props['form'])) {
             return null;
         }
         $page = self::decoded(array_intersect_key($this->props, ['url' => true, 'errors' => true, 'form' => true]));

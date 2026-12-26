@@ -273,7 +273,9 @@ final readonly class PanelRoutes
     {
         if ($panel->accounts->login !== null) {
             $router->get('login', [LoginController::class, 'show'])->name('login');
-            $router->post('login', [LoginController::class, 'store'])->name('login.store');
+            if ($panel->accounts->hasPasswordLogin) {
+                $router->post('login', [LoginController::class, 'store'])->name('login.store');
+            }
             if ($panel->accounts->socialProviders !== []) {
                 $router->get('auth/{provider}/redirect', [SocialLoginController::class, 'create'])->name('social-login');
                 $router->get('auth/{provider}/callback', [SocialLoginController::class, 'store'])->name('social-login.store');
@@ -419,7 +421,7 @@ final readonly class PanelRoutes
 
     private function pages(Router $router, PanelDefinition $panel): void
     {
-        if ($panel->accounts->profile !== null) {
+        if ($panel->accounts->profile !== null && $panel->accounts->hasPasswordLogin) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
         }
         if ($panel->programs->hasTokens) {
