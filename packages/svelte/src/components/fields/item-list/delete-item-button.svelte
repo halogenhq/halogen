@@ -9,6 +9,7 @@
         AlertDialogHeader,
         AlertDialogTitle,
     } from '@/components/ui/alert-dialog';
+    import { body } from '@/lib/body';
     import { useTranslator } from '@/lib/i18n';
 
     let { heading, confirm, onDelete }: { heading: string; confirm: boolean; onDelete: () => void } = $props();
@@ -24,7 +25,7 @@
 
 <ItemButton {label} onclick={() => (confirm ? (open = true) : onDelete())}><Trash2Icon /></ItemButton>
 {#if confirm}
-    <AlertDialog bind:open>
+    <AlertDialog bind:open container={body}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>{t('forms.fields.repeater.confirm_delete', { label: heading })}</AlertDialogTitle>
