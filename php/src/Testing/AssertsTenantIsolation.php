@@ -79,7 +79,8 @@ trait AssertsTenantIsolation
 
         foreach ($refused as $at => $form) {
             $count = $this->rows($model);
-            Assert::assertSame(422, $this->panel->post($this->path(), $form)->getStatusCode(), $this->told("should refuse the form [{$at}], which chooses a record of another tenant"));
+            $answer = $this->panel->post($this->path(), $form);
+            Assert::assertSame(422, $answer->getStatusCode(), $this->told("should refuse the form [{$at}], which chooses a record of another tenant").FailureCause::of($answer));
             Assert::assertSame($count, $this->rows($model), $this->told("saved the form [{$at}], which chooses a record of another tenant"));
         }
 
@@ -236,7 +237,7 @@ trait AssertsTenantIsolation
     /** @param TestResponse<Response> $answer */
     private function isMissing(string $what, TestResponse $answer): void
     {
-        Assert::assertContains($answer->getStatusCode(), [403, 404], $this->told("answers {$what} of another tenant's record with {$answer->getStatusCode()}, and not as one that it doesn't have"));
+        Assert::assertContains($answer->getStatusCode(), [403, 404], $this->told("answers {$what} of another tenant's record with {$answer->getStatusCode()}, and not as one that it doesn't have").FailureCause::of($answer));
     }
 
     private function titleOf(Model $other): string

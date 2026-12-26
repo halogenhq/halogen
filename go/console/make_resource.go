@@ -10,6 +10,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -129,7 +130,10 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		return err
 	}
 	if title, ok := recordTitle(models, modelName, m.recordTitleAttribute); ok {
-		data["Title"] = title
+		data["Title"] = fmt.Sprintf("func(p *models.%s) *%s { return &p.%s }", modelName, title.goType, title.name)
+		if strings.TrimPrefix(title.goType, "*") == "string" && !title.hidden {
+			data["Searched"] = title.name
+		}
 	} else if m.recordTitleAttribute != "" {
 		return console.Usagef("%s has no column %s to label its records by", modelName, m.recordTitleAttribute)
 	}
@@ -208,18 +212,18 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	return nil
 }
 
-func recordTitle(models map[string]modelStruct, name, column string) (string, bool) {
+func recordTitle(models map[string]modelStruct, name, column string) (modelField, bool) {
 	if column == "" {
 		title, _ := models[name].titleField()
 		column = title.column
 	}
 	for _, field := range models[name].fields {
 		if field.column == column && column != "" && field.relation == "" {
-			return fmt.Sprintf("func(p *models.%s) *%s { return &p.%s }", name, field.goType, field.name), true
+			return field, true
 		}
 	}
 
-	return "", false
+	return modelField{}, false
 }
 
 func declaresFunction(dir, name string) bool {

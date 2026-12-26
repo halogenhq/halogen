@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In PHP, a nested resource whose `hasCreatePage()` is `false` creates no record on its parent''s page either, as in Rust and Go.'
+time: 2026-12-26T18:34:52.000000+07:00

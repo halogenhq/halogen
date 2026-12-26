@@ -34,7 +34,7 @@ final class PanelResponse extends TestResponse
     /** The page that the write leads to holds a toast of the status, with the title where the test gives one. */
     public function assertNotified(Status $status, ?string $title = null): self
     {
-        Toasts::assertHas($this->flashed(), $status, $title);
+        Toasts::assertHas($this->flashed(), $status, $title, FailureCause::of($this));
 
         return $this;
     }
@@ -50,7 +50,7 @@ final class PanelResponse extends TestResponse
     public function toastActionUrl(string $action): string
     {
         $url = $this->toastActions()[$action] ?? null;
-        Assert::assertIsString($url, "No toast offers [{$action}] among ".json_encode(array_keys($this->toastActions())).'.');
+        Assert::assertIsString($url, "No toast offers [{$action}] among ".json_encode(array_keys($this->toastActions())).'.'.FailureCause::of($this));
 
         return $url;
     }
@@ -73,9 +73,9 @@ final class PanelResponse extends TestResponse
     {
         $toasts = Arr::wrap($this->flashed()['toasts'] ?? []);
         $refusals = array_filter($toasts, fn (mixed $toast): bool => is_array($toast) && ($toast['status'] ?? null) === Status::Danger->value);
-        Assert::assertSame([], array_column($refusals, 'title'), 'The panel refused the write.');
+        Assert::assertSame([], array_column($refusals, 'title'), 'The panel refused the write.'.FailureCause::of($this));
         $this->assertValid();
-        Assert::assertTrue($this->isRedirect() || $this->isSuccessful(), "The write got the status {$this->getStatusCode()}.");
+        Assert::assertTrue($this->isRedirect() || $this->isSuccessful(), "The write got the status {$this->getStatusCode()}.".FailureCause::of($this));
 
         return $this;
     }

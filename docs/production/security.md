@@ -128,6 +128,8 @@ It refuses `<object>`, `<embed>` and `<base>` elements.
 
 :::php
 If you serve your assets from another address with `ASSET_URL`, the policy allows it for stylesheets, fonts and images.
+
+While `APP_DEBUG` is on, an error shows Laravel's own page, whose script and style have no nonce. The panel sends that page without a policy. In the `local` environment, it may also open in a window over the page you are on, so the panel's other pages only report what they would refuse. Your browser's console lists it. Check the console before you deploy, since your server refuses what your own computer lets through.
 :::
 
 ### Allowing another address

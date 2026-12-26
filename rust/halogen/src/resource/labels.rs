@@ -107,19 +107,36 @@ mod tests {
     }
 
     #[test]
-    fn labels_follow_their_overrides() {
-        let labels = Labels::new("Post").model_label("article");
-        assert_eq!(labels.slug, "posts");
-        assert_eq!(labels.plural_model_label.text(), "articles");
-        assert_eq!(labels.navigation_label.text(), "Articles");
+    fn labels_follow_the_ones_that_a_resource_declares() {
+        let vectors: Value = serde_json::from_str(include_str!("../../../../conformance/vectors/names.json"))
+            .expect("the naming vectors are JSON");
+        let cases = vectors["declared"].as_array().expect("the cases of declared labels");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let declares = &case["declares"];
+            let mut labels = Labels::new("Post");
+            if let Some(label) = declares["modelLabel"].as_str() {
+                labels = labels.model_label(label);
+            }
+            if let Some(label) = declares["pluralModelLabel"].as_str() {
+                labels = labels.plural_model_label(label);
+            }
+            if let Some(label) = declares["navigationLabel"].as_str() {
+                labels = labels.navigation_label(label);
+            }
+            let derived = serde_json::json!({
+                "declares": declares,
+                "modelLabel": labels.model_label.text(),
+                "pluralModelLabel": labels.plural_model_label.text(),
+                "navigationLabel": labels.navigation_label.text(),
+            });
+            assert_eq!(&derived, case, "{declares}");
+            assert_eq!(labels.slug, "posts", "{declares}");
+        }
+    }
 
-        let labels = Labels::new("Person")
-            .slug("staff")
-            .plural_model_label("staff")
-            .navigation_label("Team");
-        assert_eq!(labels.slug, "staff");
-        assert_eq!(labels.model_label.text(), "person");
-        assert_eq!(labels.plural_model_label.text(), "staff");
-        assert_eq!(labels.navigation_label.text(), "Team");
+    #[test]
+    fn a_resource_sets_its_own_slug() {
+        assert_eq!(Labels::new("Person").slug("staff").slug, "staff");
     }
 }

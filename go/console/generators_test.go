@@ -390,6 +390,30 @@ func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 	)
 }
 
+func TestMakeResourceSearchesTheTitleInThePalette(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	source := "package models\n\ntype Tag struct {\n\tID    int64  `json:\"id\"`\n\tName  string `json:\"name\"`\n\tRank  int    `json:\"rank\"`\n\tToken string `json:\"-\"`\n}\n"
+	if err := os.WriteFile(filepath.Join(base, "models/tag.go"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("make:halogen-resource Tag").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/tags.go"),
+		"RecordTitleAttribute(func(p *models.Tag) *string { return &p.Name }).\n\t\tGloballySearchableAttributes(func(p *models.Tag) []any { return []any{&p.Name} }).\n",
+	)
+
+	for _, column := range []string{"rank", "token"} {
+		dir := "by" + column
+		client.Command("make:halogen-resource Tag --dir " + dir + " --record-title-attribute " + column).AssertSuccessful()
+		if written := read(t, base, dir+"/tags.go"); !strings.Contains(written, "RecordTitleAttribute(") || strings.Contains(written, "GloballySearchableAttributes") {
+			t.Errorf("the resource that the %s names is\n%s", column, written)
+		}
+	}
+}
+
 func TestMakeClusterWritesOneSharedClusterInThePanelPackage(t *testing.T) {
 	client, base := application(t)
 	client.Command("make:halogen-cluster SiteSettingsCluster --dir staff").AssertSuccessful().AssertErrorOutputContains(".Cluster(SiteSettingsCluster)")

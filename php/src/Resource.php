@@ -147,14 +147,18 @@ abstract class Resource
         return Words::text($this->name()->modelLabel());
     }
 
+    /** Follows `modelLabel()`. */
     public function pluralModelLabel(): string
     {
-        return Words::text($this->name()->pluralModelLabel());
+        return $this->declares('modelLabel') ? Words::plural($this->modelLabel()) : Words::text($this->name()->pluralModelLabel());
     }
 
+    /** Follows `pluralModelLabel()`. */
     public function navigationLabel(): string
     {
-        return Words::text($this->name()->navigationLabel());
+        return $this->declares('modelLabel') || $this->declares('pluralModelLabel')
+            ? Words::title($this->pluralModelLabel())
+            : Words::text($this->name()->navigationLabel());
     }
 
     /**
@@ -391,6 +395,12 @@ abstract class Resource
     {
         return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
+
+    /** @param list<TModel> $records Every record of the list in its new order, whose positions aren't written yet. */
+    public function beforeReorder(array $records): void {}
+
+    /** @param list<TModel> $records */
+    public function afterReorder(array $records): void {}
 
     /**
      * The records that the user reaches. The list, each page of a record and each write start from it.
@@ -1096,6 +1106,12 @@ abstract class Resource
     private function hasTab(Page $page): bool
     {
         return array_any($this->recordSubNavigation(), fn (SubNavigationPage $tab): bool => $tab->page === $page);
+    }
+
+    /** Whether the host has a method of its own in place of the one here. */
+    private function declares(string $method): bool
+    {
+        return (new ReflectionMethod($this, $method))->getDeclaringClass()->getName() !== self::class;
     }
 
     private function name(): Name

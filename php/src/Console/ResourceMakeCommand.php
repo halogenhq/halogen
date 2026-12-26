@@ -7,6 +7,7 @@ namespace Halogen\Console;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Console\GeneratorCommand;
@@ -116,7 +117,7 @@ final class ResourceMakeCommand extends GeneratorCommand
         $body = new ResourceBody($model, $variable);
         array_map($this->components->warn(...), $body->skipped);
 
-        $imports = [Columns::class, Form::class, Resource::class, Table::class, ...($body->title === null ? [] : [Column::class]), ...$body->imports()];
+        $imports = [Columns::class, Form::class, Resource::class, Table::class, ...($body->title === null ? [] : [Column::class]), ...($body->isTitleSearchable ? [GlobalSearch::class] : []), ...$body->imports()];
         [$type, $uses] = $this->importing($model, $imports);
         $lines = fn (string ...$calls): string => $calls === [] ? '            //' : implode("\n", array_map(fn (string $call): string => "            {$call},", $calls));
 
@@ -133,6 +134,14 @@ final class ResourceMakeCommand extends GeneratorCommand
                 public function recordTitle(Columns \${$variable}): Column
                 {
                     return \${$variable}->{$body->title};
+                }
+
+            PHP,
+            '{{ globalSearch }}' => ! $body->isTitleSearchable ? '' : <<<PHP
+
+                public function globalSearch(Columns \${$variable}): GlobalSearch
+                {
+                    return GlobalSearch::make([\${$variable}->{$body->title}]);
                 }
 
             PHP,

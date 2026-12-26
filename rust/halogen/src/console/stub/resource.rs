@@ -51,13 +51,26 @@ impl Resource<'_> {
         let mut body = Body::new(self.model, self.module, self.relations, &[], self.table);
         body.uses.add(self.policy_module, &policy);
 
-        let mut args = format!("model = {model}, policy = {policy}");
+        let mut args = vec![format!("model = {model}"), format!("policy = {policy}")];
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
-            args += &format!(", record_title_attribute = {model}::{title}");
+            args.push(format!("record_title_attribute = {model}::{title}"));
+            if self
+                .model
+                .fields
+                .iter()
+                .any(|f| f.name == title && f.kind == Kind::Text && !f.hidden)
+            {
+                args.push(format!("globally_searchable_attributes = [{model}::{title}]"));
+            }
         }
         if self.simple {
-            args += ", simple";
+            args.push("simple".to_owned());
         }
+        let args = if args.len() > 3 {
+            format!("\n    {}\n", args.join(",\n    "))
+        } else {
+            args.join(", ")
+        };
         let mut managers = String::new();
         if !self.managers.is_empty() {
             body.uses.add("halogen::relation_manager", "RelationManagers");
@@ -596,7 +609,12 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 use crate::admin::relation_managers::PostsRelationManager;
 use crate::models::{Tag, TagPolicy, User};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
+#[halogen::resource(
+    model = Tag,
+    policy = TagPolicy,
+    record_title_attribute = Tag::name,
+    globally_searchable_attributes = [Tag::name]
+)]
 impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -950,8 +968,9 @@ impl halogen::ResourceHooks for TagResource {
             managers: &[],
         };
         assert!(
-            render(&resource)
-                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code)]")
+            render(&resource).contains(
+                "    record_title_attribute = Tag::code,\n    globally_searchable_attributes = [Tag::code]\n)]"
+            )
         );
         assert!(
             policy(
