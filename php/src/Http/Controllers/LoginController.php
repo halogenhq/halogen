@@ -45,6 +45,8 @@ final readonly class LoginController
 
     public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): Redirect
     {
+        // Here, since cached routes outlive a change of the panel.
+        abort_unless($this->panel->accounts->hasPasswordLogin, 404);
         try {
             return $this->login($request, $guard, $throttle, $flow);
         } catch (ValidationException $refusal) {

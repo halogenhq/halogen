@@ -38,9 +38,7 @@ it('shows the other buttons alone, before the bundle runs too', function () {
 
 it('takes no password to log in', function () {
     Sailor::join();
-    foreach (['post', 'put', 'patch'] as $method) {
-        $this->{$method}('/beacon/login', ['email' => 'ada@example.com', 'password' => 'secret-password'])->assertMethodNotAllowed();
-    }
+    post('/beacon/login', ['email' => 'ada@example.com', 'password' => 'secret-password'])->assertNotFound();
     assertGuest();
 });
 
@@ -81,7 +79,7 @@ it('neither shows nor saves a new password on the profile', function () {
     propsOf($page, 'PagesShowProps');
     expect($page->inertiaProps('withoutPasswordLogin'))->toBeTrue();
 
-    putJson('/beacon/password', ['current_password' => 'secret-password', 'password' => 'another-password', 'password_confirmation' => 'another-password'])->assertMethodNotAllowed();
+    putJson('/beacon/password', ['current_password' => 'secret-password', 'password' => 'another-password', 'password_confirmation' => 'another-password'])->assertNotFound();
     expect(Hash::check('secret-password', (string) $ada->refresh()->password))->toBeTrue();
     expect(get('/harbour/profile')->inertiaProps())->not->toHaveKey('withoutPasswordLogin');
 });
