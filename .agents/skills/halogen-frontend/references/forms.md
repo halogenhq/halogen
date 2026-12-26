@@ -41,12 +41,12 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 - **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
 - **Back and forward** (`popstate`) drop the waiting write, since the browser already stands on the other page's entry.
 - **A running save** forgets the draft, and a failed one, or one that the CSRF check refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
-- **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change or, when the network dropped it, for the browser to be back online.
+- **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change or, when the network dropped it, for the browser to be back online. A save of the user's own takes the changes that wait for it, so it ends the wait.
 
 ## Saving
 
 - **What is sent** is `submitted`: never a locked or disabled field, nor one that a condition hides unless it has `dehydratedWhenHidden`. A field whose conditions never settle is left out and shows an error.
-- **What the user types while a save runs** stays, unsaved, over the record as saved (`keepLater`), after a save of the user's own and an autosave alike.
+- **What the user types while a save runs** stays, unsaved, over the record as saved (`keepLater`), after a save of the user's own and an autosave alike. An item of a list merges field by field (`withSavedItems`), so that a password in it starts blank again.
 - **A conflict** is the server's answer to a stale version (D24). The session merges, saves again when no field conflicts, and leaves the rest to the user's choice.
 - **Precognition** validates over the save's own endpoint with its `wrap`, for a wizard's step and as the user leaves a field.
 - **A save that failed** leaves its reason in `failure`: `offline`, `unreachable` or `refused`. `retry` sends the same save again with the latest values.

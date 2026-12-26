@@ -552,6 +552,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             resubmit = submission;
             return;
         }
+        // The save takes every change so far. A later one sets off a delay of its own.
+        if (!only) clearTimeout(autosaveTimer);
         last = submission;
         failedSave = null;
         autosaved = submission.isAutosave ? 'saving' : null;

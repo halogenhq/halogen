@@ -694,6 +694,27 @@ describe("a session's save", () => {
         expect(visits[1].data).toEqual({ title: 'Hello, World', excerpt: 'Short, and more', version: 2 });
     });
 
+    it("saves nothing again on its own that the user's save was refused, until the next change", async () => {
+        vi.useFakeTimers();
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+            autosave: { delay: 1000 },
+        });
+        session.setValue('title', '');
+        session.submit('patch', '/admin/posts/1');
+        visits[0].options.onStart?.({} as never);
+        visits[0].options.onError?.({ title: 'Required.' });
+        visits[0].options.onFinish?.({} as never);
+        vi.advanceTimersByTime(2000);
+        expect(visits).toHaveLength(1);
+        session.setValue('title', 'Hello, world');
+        vi.advanceTimersByTime(1000);
+        expect(visits.map(({ url }) => url)).toEqual(['/admin/posts/1', '/p/1?_autosave=1']);
+    });
+
     it('counts what the user typed while the save of a form without a record ran as changed', async () => {
         const { session, form } = open({ components: post });
         session.setValue('title', 'Hello');

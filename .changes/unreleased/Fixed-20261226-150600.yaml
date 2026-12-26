@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'With autosave on, a save that was refused is sent again only after the next change. The pending autosave sent the same values a second time.'
+time: 2026-12-26T15:06:00.000000+07:00
