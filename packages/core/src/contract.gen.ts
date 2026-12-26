@@ -3835,6 +3835,10 @@ export type ActivityIndexProps = SharedProps & {
      */
     query: TableQuery;
     /**
+     * The drawings of the icons that the fields of the entries' changes name.
+     */
+    recordIconNodes?: IconNodes;
+    /**
      * Where each entry's row leads: its record's View page, or nowhere.
      */
     recordUrls: RecordUrls;

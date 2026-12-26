@@ -149,7 +149,8 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	chief := tests.As(t, c, models.RoleAdmin)
 
 	var ids []string
-	for number, size := range map[string]int{"1": 100, "2": 30} {
+	// Below the 130 is the seed's week, 19 entries of it in The Forge.
+	for number, size := range map[string]int{"1": 100, "2": 49} {
 		page := chief.Get("/admin/forge/activity?per_page=100&page=" + number).AssertOK()
 		rows := page.Prop[[]map[string]any]("records.data")
 		if len(rows) != size {
@@ -160,8 +161,8 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 		}
 	}
 	slices.Sort(ids)
-	if distinct := len(slices.Compact(ids)); distinct != 130 {
-		t.Errorf("the pages list %d of the 130 entries", distinct)
+	if distinct := len(slices.Compact(ids)); distinct != 149 {
+		t.Errorf("the pages list %d of the 149 entries", distinct)
 	}
 }
 
@@ -177,6 +178,8 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 	ctx := c.Context()
 	// The editor serves both titles, and the author The Forge alone.
 	editor, author := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleAuthor)
+	// The two who serve both titles too, one of whose logins and one of whose logouts the seed holds.
+	linh, chi := tests.Staff(t, ctx, models.RoleAdmin).AuthIdentifier(), tests.Staff(t, ctx, models.RoleModerator).AuthIdentifier()
 	login := func(actor string, times int) {
 		// The entries' IDs hold the time to the millisecond, so a later login has a greater one.
 		time.Sleep(2 * time.Millisecond)
@@ -198,8 +201,8 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 		checks []int32
 		actors []string
 	}{
-		"forge": {[]int{25, 25, 6}, []int32{1, 2, 2}, []string{editor.AuthIdentifier(), author.AuthIdentifier()}},
-		"anvil": {[]int{25, 1, 0}, []int32{2, 2, 2}, []string{editor.AuthIdentifier()}},
+		"forge": {[]int{25, 25, 8}, []int32{1, 2, 3}, []string{linh, chi, editor.AuthIdentifier(), author.AuthIdentifier()}},
+		"anvil": {[]int{25, 3, 0}, []int32{2, 3, 3}, []string{linh, chi, editor.AuthIdentifier()}},
 	} {
 		slices.Sort(want.actors)
 		var actors []string
@@ -225,10 +228,11 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 			t.Errorf("%s shows the logins of %q, not %q", title, actors, want.actors)
 		}
 
+		chosen := slices.DeleteFunc([]string{editor.AuthIdentifier(), author.AuthIdentifier()}, func(actor string) bool { return !slices.Contains(want.actors, actor) })
 		path := "/admin/" + title + "/activity"
 		for query, offers := range map[string][]string{
 			"": want.actors, "search=nobody-has-this-name": nil,
-			"values[]=" + author.AuthIdentifier() + "&values[]=" + editor.AuthIdentifier(): want.actors,
+			"values[]=" + author.AuthIdentifier() + "&values[]=" + editor.AuthIdentifier(): chosen,
 		} {
 			var offered []string
 			for _, option := range chief.GetJSON(path + "/filters/user_id/options?" + query).AssertOK().JSON[[]schema.SelectOption]() {
@@ -304,7 +308,7 @@ func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 	c := tests.New(t)
 	chief := tests.As(t, c, models.RoleAdmin)
-	chief.Get("/admin/forge/activity").AssertOK().AssertProp("records.data", []any{})
+	chief.Get("/admin/forge/activity?filter[resource][]=agenda-items").AssertOK().AssertProp("records.data", []any{})
 	chief.WithoutRedirects().PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
 		"title": "Production observability", "starts_at": "20:30:00", "minutes": 20,
 	}).AssertFound()

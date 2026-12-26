@@ -93,11 +93,13 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         ..schema::Resource::default()
     };
     resource.icon_nodes = icon_nodes::of(&resource);
+    let record_icon_nodes = icon_nodes::of(&records);
     let props = Props::new()
         .with("resource", resource)
         .with("records", records)
         .with("can", Value::Object(Default::default()))
         .with("recordUrls", urls)
+        .with("recordIconNodes", record_icon_nodes)
         .with("query", query);
     Ok(inertia::render(PageComponent::ActivityIndex, props))
 }
