@@ -112,7 +112,7 @@ line. -->
         class={cn(
             ENTRY_LABEL,
             component.hiddenLabel && 'sr-only',
-            component.inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
+            component.inlineLabel && 'w-1/3 max-w-32 flex-none! pt-0.5 sm:max-w-40',
         )}
     >
         {component.label}

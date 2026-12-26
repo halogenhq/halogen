@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { formPageWidth, isOneCard, listCount, mainColumn, pageCards, sharedZone } from './page-cards';
-import type { Component, FieldBase, Form } from './contract.gen';
+import { formPageWidth, isOneCard, listCount, mainColumn, pageCards, sharedZone, viewPageWidth } from './page-cards';
+import type { Component, FieldBase, Form, Infolist } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 
 function field(component: FieldComponent['component'], props: Partial<FieldComponent> = {}): FieldComponent {
     return { ...base, ...props, component } as FieldComponent;
 }
+
+const section = (props = {}) =>
+    ({ component: 'Section', children: [field('TextInput')], ...props }) as unknown as Component;
 
 describe('formPageWidth', () => {
     const form = (components: Component[], props = {}) => ({ components, columns: 1, ...props }) as Form;
@@ -21,8 +24,36 @@ describe('formPageWidth', () => {
     });
 });
 
+describe('viewPageWidth', () => {
+    const fact = field('TextInput', { name: 'email' });
+    const entry = (component: string) => ({ component, name: 'fact', label: 'Fact' }) as unknown as Component;
+    const page = { relationManagers: [], headerWidgets: [], footerWidgets: [], subNavigation: [] };
+    const width = (infolist: Component[] | undefined, form = {}, beside = {}) =>
+        viewPageWidth({
+            resource: {
+                form: { components: [fact], columns: 1, ...form } as Form,
+                infolist: infolist && ({ components: infolist, columns: 2 } as Infolist),
+            },
+            ...page,
+            ...beside,
+        });
+
+    it('is the edit page’s for facts, with an infolist or without', () => {
+        expect(width(undefined)).toBe('3xl');
+        expect(width([entry('TextEntry'), entry('RepeatableEntry')])).toBe('3xl');
+        expect(width([entry('TextEntry')], { maxWidth: 'lg' })).toBe('lg');
+    });
+
+    it('is the panel’s for an aside, a list alone and what stands beside the facts', () => {
+        const row = { component: 'Flex', children: [section(), section()] } as Component;
+        expect(width([row], { maxWidth: 'lg' })).toBeUndefined();
+        expect(width([entry('RepeatableEntry')])).toBeUndefined();
+        expect(width([entry('TextEntry')], {}, { subNavigation: [{}] })).toBeUndefined();
+        expect(width([entry('TextEntry')], {}, { relationManagers: [{}] })).toBeUndefined();
+    });
+});
+
 describe('isOneCard', () => {
-    const section = (props = {}) => ({ component: 'Section', children: [field('TextInput')], ...props }) as Component;
     const is = (components: Component[], props = {}) => isOneCard({ components, columns: 1, ...props } as Form, 'edit');
 
     it('holds for fields alone and for one section', () => {

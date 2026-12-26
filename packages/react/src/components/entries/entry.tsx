@@ -143,7 +143,11 @@ export function EntryView({
         >
             <FieldTitle
                 id={labelId}
-                className={cn(ENTRY_LABEL, hiddenLabel && 'sr-only', inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40')}
+                className={cn(
+                    ENTRY_LABEL,
+                    hiddenLabel && 'sr-only',
+                    inlineLabel && 'w-1/3 max-w-32 flex-none! pt-0.5 sm:max-w-40',
+                )}
             >
                 {label}
             </FieldTitle>
