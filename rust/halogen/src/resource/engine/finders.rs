@@ -51,12 +51,11 @@ pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) 
     })
 }
 
-/// For each of `keys`, JSON values of the model's key, the URL of the page of its record that the viewer
-/// may open: its View page when `declares_view` and the policy's `view` allows the record, or else its edit
-/// page when `update` does. None for a record outside the viewer's scope, which one `in (..)` query reads.
+/// For each of `keys`, JSON values of the model's key, the URL of the page that the row of its record opens for the
+/// viewer in the resource's list: its edit page when the policy's `update` allows the record, or else its View page when
+/// `view` does. None for a record outside the viewer's scope, which one `in (..)` query reads.
 pub fn record_links<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
-    declares_view: bool,
     facts: &'a ResourceFacts,
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
@@ -73,7 +72,7 @@ pub fn record_links<'a, U: PanelUser>(
         if !wanted.is_empty() {
             let reached = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
             for record in reached.iter(slug) {
-                let Some(url) = link_of::<U>(&*engine, declares_view, facts, &record).await? else {
+                let Some(url) = link_of::<U>(&*engine, facts, &record).await? else {
                     continue;
                 };
                 if let Some(key) = records.key_text(&records.key_of(&record)?) {
@@ -90,16 +89,15 @@ pub fn record_links<'a, U: PanelUser>(
 
 async fn link_of<U: PanelUser>(
     engine: &dyn ResourceEngine,
-    declares_view: bool,
     facts: &ResourceFacts,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<Option<String>> {
     let pages = facts.record_pages;
     let route_key = engine.source().record().route_key_of(record)?;
-    let page = if pages.view && declares_view && engine.allows(record, RecordAbility::View).await?.allowed() {
-        ResourcePage::View(route_key.as_str())
-    } else if pages.edit && engine.allows(record, RecordAbility::Update).await?.allowed() {
+    let page = if pages.edit && engine.allows(record, RecordAbility::Update).await?.allowed() {
         ResourcePage::Edit(route_key.as_str())
+    } else if pages.view && engine.allows(record, RecordAbility::View).await?.allowed() {
+        ResourcePage::View(route_key.as_str())
     } else {
         return Ok(None);
     };
@@ -126,7 +124,7 @@ pub fn viewable_links<'a, U: PanelUser>(
             let link = RecordLink {
                 title,
                 model_label: model_label.clone(),
-                url: link_of::<U>(&*engine, declares_view, facts, &record).await?,
+                url: link_of::<U>(&*engine, facts, &record).await?,
             };
             if let Some(key) = records.key_text(&records.key_of(&record)?) {
                 links.insert(key, link);

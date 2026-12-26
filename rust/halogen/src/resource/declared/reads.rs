@@ -308,10 +308,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.parts.model.is_none() {
             return Box::pin(async move { Ok(vec![None; keys.len()]) });
         }
-        Box::pin(async move {
-            let declares_view = self.policy()?.declares_view;
-            record_links::<U>(self.engine(Some(user)), declares_view, &self.parts.facts, keys).await
-        })
+        record_links::<U>(self.engine(Some(user)), &self.parts.facts, keys)
     }
 
     fn viewable_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<RecordLink>>> {

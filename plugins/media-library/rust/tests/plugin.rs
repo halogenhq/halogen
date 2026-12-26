@@ -166,9 +166,9 @@ async fn the_media_page_names_and_links_the_owner_for_whoever_may_read_it(app: A
         .assert_halogen()
         .equals("records.data.0.owner", "Secret meetup")
         .equals("records.data.0.$cells.owner.description", "meetup")
-        .equals("records.data.0.$cells.owner.url", url(&secret))
+        .equals("records.data.0.$cells.owner.url", url(&secret) + "/edit")
         .equals("records.data.1.owner", "Rust meetup")
-        .equals("records.data.1.$cells.owner.url", url(&open));
+        .equals("records.data.1.$cells.owner.url", url(&open) + "/edit");
 
     app.halogen::<User>()
         .index::<MediaPage>()
@@ -178,7 +178,8 @@ async fn the_media_page_names_and_links_the_owner_for_whoever_may_read_it(app: A
         .equals("records.data.0.owner", "meetup")
         .equals("records.data.0.$cells.owner.description", secret.id.to_string())
         .missing("records.data.0.$cells.owner.url")
-        .equals("records.data.1.owner", "Rust meetup");
+        .equals("records.data.1.owner", "Rust meetup")
+        .equals("records.data.1.$cells.owner.url", url(&open));
     Ok(())
 }
 

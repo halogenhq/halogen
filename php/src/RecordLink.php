@@ -10,7 +10,7 @@ final readonly class RecordLink
     /**
      * @param  string  $title  The record's title, or its route key without one.
      * @param  string  $modelLabel  The name of one record of its resource, as in "blog post".
-     * @param  string|null  $url  Of its View page, or else of its edit page, where the user may open one.
+     * @param  string|null  $url  Of its edit page, or else of its View page, where the user may open one.
      */
     public function __construct(public string $title, public string $modelLabel, public ?string $url) {}
 }

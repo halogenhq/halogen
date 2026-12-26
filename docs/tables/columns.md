@@ -213,7 +213,7 @@ If the text comes from a [related record](relationship-columns.md), you may link
 
 The relationship must point to one record, and its model must have a resource in the panel. For a belongs-to relationship, the foreign key must hold the related record's primary key.
 
-The link opens the view page if the user may view the record, or the edit page if they may only edit it. If the scope or policy rules out both, the user sees the text alone. Halogen looks up the related records of a page together, so a long page doesn't mean a query for each row.
+The link opens the page that [the row of the record's own list](layout.md#choosing-what-a-click-does) opens: the edit page, or the view page if the user may only view the record. If the scope or policy rules out both, the user sees the text alone. Halogen looks up the related records of a page together, so a long page doesn't mean a query for each row.
 
 ## Available methods
 

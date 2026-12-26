@@ -29,11 +29,7 @@ func TestThePaletteScopesPostsAndOpensThePageTheReaderMayUse(t *testing.T) {
 			halogentest.AssertGlobalSearchResultMissing(t, groups, post)
 			halogentest.AssertGlobalSearchResultMissing(t, groups, post+"/edit")
 		case models.RoleEditor, models.RoleContributor:
-			location := post
-			if role == models.RoleContributor {
-				location += "/edit"
-			}
-			result := halogentest.AssertGlobalSearchResultURL(t, groups, "posts", location)
+			result := halogentest.AssertGlobalSearchResultURL(t, groups, "posts", post+"/edit")
 			if len(result.Details) != 2 || result.Details[0].Label != "Tác giả" || result.Details[0].Value != "Bao Le" || result.Details[1].Label != "Chuyên mục" {
 				t.Errorf("the Vietnamese details are %+v", result.Details)
 			}
@@ -50,7 +46,7 @@ func TestThePaletteScopesPostsAndOpensThePageTheReaderMayUse(t *testing.T) {
 	}
 	halogentest.AssertGlobalSearchGroupMissing(t, halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(admin, "/admin/forge", "ESP32-C6")), "posts")
 	groups = halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(admin, "/admin/anvil", "ESP32-C6"))
-	halogentest.AssertGlobalSearchResultURL(t, groups, "posts", "http://example.com/admin/anvil/posts/61")
+	halogentest.AssertGlobalSearchResultURL(t, groups, "posts", "http://example.com/admin/anvil/posts/61/edit")
 }
 
 func TestThePaletteOpensAnAgendaItemUnderItsMeetup(t *testing.T) {
@@ -124,12 +120,12 @@ func TestThePaletteShowsEventDetailsAndKeepsReadersWithTheCommunityTeam(t *testi
 	if len(meetup.Details) != 2 || meetup.Details[0].Value != "The Forge Loft" || meetup.Details[1].Label != "Date" {
 		t.Errorf("the meetup details are %+v", meetup.Details)
 	}
-	halogentest.AssertGlobalSearchResultURL(t, search("Hanoi"), "venues", base+"venues/1")
+	halogentest.AssertGlobalSearchResultURL(t, search("Hanoi"), "venues", base+"venues/1/edit")
 	for _, role := range []models.Role{models.RoleModerator, models.RoleViewer} {
 		browser := tests.As(t, c, role)
 		groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(browser, "/admin/forge", "anh.nguyen@example.net"))
 		if role == models.RoleModerator {
-			halogentest.AssertGlobalSearchResultURL(t, groups, "subscribers", base+"subscribers/1")
+			halogentest.AssertGlobalSearchResultURL(t, groups, "subscribers", base+"subscribers/1/edit")
 		} else {
 			halogentest.AssertGlobalSearchGroupMissing(t, groups, "subscribers")
 		}

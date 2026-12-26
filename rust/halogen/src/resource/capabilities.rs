@@ -901,8 +901,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
     /// For each of `keys`, JSON values of the model's key, the URL of the page of its record that
     /// `user` may open, as a [`url_to_related`](crate::table::TextColumn::url_to_related) cell links
-    /// it: its View page when the policy's `view` allows the record, or else its edit page when
-    /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
+    /// it: its edit page when the policy's `update` allows the record, or else its View page when
+    /// `view` does, which one `in (..)` query reads. None for a record outside the user's scope,
     /// and by default.
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
         let _ = user;
@@ -1559,7 +1559,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// each term in one of the searchable columns that `user` may see, then the resource's
     /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
     /// search first and then those of the highest keys, and keeps each record that the policy
-    /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
+    /// lets `user` `view` or `update`, linked to its Edit page, or else its View page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).
     fn search<'a>(

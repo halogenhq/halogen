@@ -20,8 +20,8 @@ use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * What a cell shows of a related record: its page, which is its View page where the user may open it or else its edit page,
- * its card, and the title of the one that a select chose.
+ * What a cell shows of a related record: the page that its own list opens for the user, its card, and the title of the one
+ * that a select chose.
  *
  * @internal
  */
@@ -59,7 +59,7 @@ final readonly class RelatedCells
             $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
             $shown = array_map(fn (Model $one): CellState => new CellState(
                 peek: ($column->peeks ? $this->peeks->of($resource, $one, $column->peeked) : null) ?? Absent::Property,
-                url: ($column->linksToRelated && ! $resource->isSimple() ? $this->page($resource, $one) : null) ?? Absent::Property,
+                url: ($column->linksToRelated ? $this->page($resource, $one) : null) ?? Absent::Property,
             ), $this->reached($resource, $keys));
             foreach ($keys as $at => $key) {
                 if (isset($shown[$key]) && $shown[$key] != new CellState) {
@@ -102,8 +102,8 @@ final readonly class RelatedCells
     }
 
     /**
-     * Where the user opens the record: its page, or else the form that they may save. A nested resource's is under its
-     * parent's, whose policy answers first.
+     * Where the user opens the record, as a row of its resource's list does: its edit page, or else its View page. A
+     * nested resource's is under its parent's, whose policy answers first.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -111,8 +111,8 @@ final readonly class RelatedCells
     {
         return match (true) {
             $this->panel->renderer === null || ! $resource->hasPages() || ! $this->access->reachesParent($resource, $record) => null,
-            ! $resource->isSimple() && $this->access->opens($resource, Page::View, $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
             $this->access->opens($resource, Page::Edit, $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
+            $this->access->opens($resource, Page::View, $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
             default => null,
         };
     }

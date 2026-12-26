@@ -395,9 +395,9 @@ impl<M, V> TextColumn<M, V, Related> {
 
     /// Links each record's cell to the page of its related record, in place of
     /// [`url_with`](Self::url_with)'s URL, through the related model's resource in the panel: its
-    /// View page when the policy's `view` lets the user see that record, or else its edit page when
-    /// `update` lets them edit it, or no page, as for a record outside the resource's `query`. The
-    /// URL names the record by the resource's route key. The relation must relate one record, and
+    /// edit page when the policy's `update` lets the user edit that record, or else its View page
+    /// when `view` lets them see it, as a row of the resource's list does, or no page, as for a
+    /// record outside the resource's `query`. The URL names the record by the resource's route key. The relation must relate one record, and
     /// the panel must have a resource of the related model, which it checks at boot. A
     /// `#[belongs_to]` relation's foreign key must hold the related record's primary key. One
     /// `in (..)` query reads a page's related records.

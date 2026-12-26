@@ -18,7 +18,7 @@ type RecordLink struct {
 	// ModelLabel is the name of one record of its resource, as in "blog
 	// post", in the request's locale.
 	ModelLabel string
-	// URL is that of its View page, or else of its edit page, or "" when the
+	// URL is that of its edit page, or else of its View page, or "" when the
 	// user may open neither.
 	URL string
 }

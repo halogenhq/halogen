@@ -54,10 +54,10 @@ final class MediaPageTest extends TestCase
         [$boat, $crew] = [$this->photo($open, 'Boat'), $this->photo($secret, 'Crew')];
         $row = fn (Media $photo): array => (array) collect((array) $this->get('/admin/media-library')->assertOk()->inertiaProps('records.data'))->firstWhere('id', $photo->id);
 
-        $this->assertSame(['Secret night', ['description' => 'meetup', 'url' => url("/admin/meetups/{$secret->id}")]], [$row($crew)['owner'], $row($crew)['$cells']['owner']]);
+        $this->assertSame(['Secret night', ['description' => 'meetup', 'url' => url("/admin/meetups/{$secret->id}/edit")]], [$row($crew)['owner'], $row($crew)['$cells']['owner']]);
         $this->flushSession();
         $this->actingAs(Member::named('Chi'));
-        $this->assertSame('Harbour night', $row($boat)['owner']);
+        $this->assertSame(['Harbour night', ['description' => 'meetup', 'url' => url("/admin/meetups/{$open->id}")]], [$row($boat)['owner'], $row($boat)['$cells']['owner']]);
         $this->assertSame([Meetup::class, ['description' => (string) $secret->id]], [$row($crew)['owner'], $row($crew)['$cells']['owner']]);
     }
 

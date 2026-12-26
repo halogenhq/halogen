@@ -9,7 +9,7 @@ pub struct RecordLink {
     pub title: String,
     /// The name of one record of its resource, as in "blog post", in the request's locale.
     pub model_label: String,
-    /// The URL of its View page, or else of its edit page, when `user` may open one.
+    /// The URL of its edit page, or else of its View page, when `user` may open one.
     pub url: Option<String>,
 }
 

@@ -499,10 +499,10 @@ func (c *TextColumn) DescriptionFunc[M any](description func(ctx context.Context
 
 // URLToRelated links each record's value, in place of URLFunc's URL, to the
 // page of the record that its relationship relates to it, through the
-// related model's resource in the panel: its View page when the policy's
-// View lets the user see that record, or else its edit page when Update
-// lets them edit it, or none, as for a record outside the resource's query
-// or for a guest. The URL names the record by the resource's route key. The
+// related model's resource in the panel: its edit page when the policy's
+// Update lets the user edit that record, or else its View page when View
+// lets them see it, as a row of the resource's list does, or none, as for a
+// record outside the resource's query or for a guest. The URL names the record by the resource's route key. The
 // relationship must relate one record, and the panel must have a resource
 // of the related model, which its boot checks. One query reads the related
 // records of a page:

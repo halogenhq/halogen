@@ -161,15 +161,16 @@ func TestTheMediaPageNamesAndLinksTheOwnerForWhoeverMayReadIt(t *testing.T) {
 	halogentest.LoadTable(t, browser(client, &bao).Get("/admin/media-library").AssertOK()).
 		AssertProp("records.data.0.owner", "Secret meetup").
 		AssertProp("records.data.0.$cells.owner.description", "meetup").
-		AssertProp("records.data.0.$cells.owner.url", page(secret)).
+		AssertProp("records.data.0.$cells.owner.url", page(secret)+"/edit").
 		AssertProp("records.data.1.owner", "Rust meetup").
-		AssertProp("records.data.1.$cells.owner.url", page(open))
+		AssertProp("records.data.1.$cells.owner.url", page(open)+"/edit")
 
 	halogentest.LoadTable(t, browser(client, &cam).Get("/admin/media-library").AssertOK()).
 		AssertProp("records.data.0.owner", "meetup").
 		AssertProp("records.data.0.$cells.owner.description", strconv.FormatInt(secret.ID, 10)).
 		AssertPropMissing("records.data.0.$cells.owner.url").
-		AssertProp("records.data.1.owner", "Rust meetup")
+		AssertProp("records.data.1.owner", "Rust meetup").
+		AssertProp("records.data.1.$cells.owner.url", page(open))
 }
 
 // poster adds a poster to a meetup, in a collection of its own.

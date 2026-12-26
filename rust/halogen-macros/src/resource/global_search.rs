@@ -227,14 +227,12 @@ pub(super) fn global_search(
             let mut results = ::std::vec::Vec::new();
             for record in &records {
                 #parent_check
-                let can_view = pages.view
-                    && #policy.declares_view
-                    && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
-                let page = if can_view {
-                    ::halogen::ResourcePage::View(record)
-                } else if pages.edit
+                let page = if pages.edit
                     && allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
                     ::halogen::ResourcePage::Edit(record)
+                } else if pages.view
+                    && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed() {
+                    ::halogen::ResourcePage::View(record)
                 } else {
                     continue;
                 };

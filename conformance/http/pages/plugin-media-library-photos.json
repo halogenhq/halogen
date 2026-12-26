@@ -32,7 +32,7 @@
                                     "$cells": {
                                         "owner": {
                                             "description": "buổi gặp mặt",
-                                            "url": "http://localhost/admin/forge/meetups/1"
+                                            "url": "http://localhost/admin/forge/meetups/1/edit"
                                         },
                                         "$etc": true
                                     },
@@ -46,7 +46,7 @@
                                     "$cells": {
                                         "owner": {
                                             "description": "buổi gặp mặt",
-                                            "url": "http://localhost/admin/forge/meetups/1"
+                                            "url": "http://localhost/admin/forge/meetups/1/edit"
                                         },
                                         "$etc": true
                                     },
@@ -60,7 +60,7 @@
                                     "$cells": {
                                         "owner": {
                                             "description": "buổi gặp mặt",
-                                            "url": "http://localhost/admin/forge/meetups/2"
+                                            "url": "http://localhost/admin/forge/meetups/2/edit"
                                         },
                                         "$etc": true
                                     },
