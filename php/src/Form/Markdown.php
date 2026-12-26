@@ -24,21 +24,19 @@ final readonly class Markdown
     /** @internal A single paragraph reads as a line, without its `<p>`. */
     public function toHtml(): string
     {
-        $html = trim(self::converter()->convert($this->source)->getContent());
+        $html = trim((new MarkdownConverter(self::environment()))->convert($this->source)->getContent());
         $html = preg_match('#^<p>((?:(?!<p>).)*)</p>$#sD', $html, $line) === 1 ? $line[1] : $html;
 
         // The sanitizer keeps what a rich editor may write, of the HTML in the source too.
         return (new ContentHtml(new ContentRules))->sanitize($html);
     }
 
-    // One for the process: an environment's parsers hold it, so PHP would keep each text's own until it looks for cycles.
-    private static function converter(): MarkdownConverter
+    // One for the process: its parsers hold it, so PHP would keep each text's own until it looks for cycles. A converter holds its last text.
+    private static function environment(): Environment
     {
-        /** @var MarkdownConverter $converter */
-        static $converter = new MarkdownConverter(
-            (new Environment(['max_nesting_level' => 100]))->addExtension(new CommonMarkCoreExtension)->addExtension(new StrikethroughExtension),
-        );
+        /** @var Environment $environment */
+        static $environment = (new Environment(['max_nesting_level' => 100]))->addExtension(new CommonMarkCoreExtension)->addExtension(new StrikethroughExtension);
 
-        return $converter;
+        return $environment;
     }
 }
