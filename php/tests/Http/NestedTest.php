@@ -470,3 +470,38 @@ it('creates no nested record on the page of its parent where the nested resource
     teach("courses/{$course->id}/relations/exercises", ['title' => 'Scales']);
     expect(Exercise::query()->count())->toBe(0);
 });
+
+it('edits no nested record on the page of its parent where the nested resource edits none', function () {
+    $course = course(academy('chief'));
+    $exercise = Exercise::query()->create(['course_id' => $course->id, 'title' => 'Scales']);
+    app()->instance(ExerciseResource::class, new class extends ExerciseResource
+    {
+        public function hasEditPage(): bool
+        {
+            return false;
+        }
+
+        public function table(Columns $exercise): Table
+        {
+            return Table::make([TextColumn::make($exercise->title)]);
+        }
+    });
+    app()->instance(CourseResource::class, new class extends CourseResource
+    {
+        public function relationManagers(): array
+        {
+            return [ResourceRelationManager::make(ExerciseResource::class)->eager()];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    });
+
+    $exercises = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/edit"), 'ResourcesEditProps')), 'relationManager:exercises');
+    expect(data_get($exercises, 'resource.table.recordActions.0.group.*.name'))->toBe(['delete']);
+    get("/academy/forge/courses/{$course->id}/relations/exercises/{$exercise->getKey()}")->assertForbidden();
+    teach("courses/{$course->id}/relations/exercises/{$exercise->getKey()}", ['title' => 'Chords'], 'patch');
+    expect($exercise->refresh()->title)->toBe('Scales');
+});
