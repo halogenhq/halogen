@@ -18,6 +18,7 @@ use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,19 +37,23 @@ final readonly class ConfirmPasswordController
 
     public function __construct(private PanelDefinition $panel, private PasswordConfirmation $confirmation, private SecondFactors $factors, private SecondFactorSession $session) {}
 
-    public function show(Request $request): Response
+    public function show(Request $request): Response|JsonResponse
     {
         $user = Auth::user() ?? throw new AuthorizationException;
 
-        return Inertia::render(PageComponent::AuthConfirmPassword->value, [
+        $props = [
             ...$this->factors->ask($request, $user)->props($this->confirmation->url()),
             'cancelUrl' => $this->confirmation->returnUrl($request),
             'hasPassword' => (string) $user->getAuthPassword() !== '',
             'hasRecovery' => $this->factors->hasRecovery($user),
-        ]);
+        ];
+
+        return $request->expectsJson()
+            ? new JsonResponse($props, headers: ['Cache-Control' => 'no-store'])
+            : Inertia::render(PageComponent::AuthConfirmPassword->value, $props);
     }
 
-    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher): RedirectResponse
+    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher): RedirectResponse|JsonResponse
     {
         $user = Auth::user() ?? throw new AuthorizationException;
         $id = Auth::id();
@@ -77,14 +82,14 @@ final readonly class ConfirmPasswordController
         $page = $this->confirmation->returnUrl($request);
         $this->confirmation->forget($request);
 
-        return redirect($page);
+        return $request->expectsJson() ? new JsonResponse('', 201) : redirect($page);
     }
 
-    public function resend(Request $request): RedirectResponse
+    public function resend(Request $request): RedirectResponse|JsonResponse
     {
         $this->factors->resend($request, Auth::user() ?? throw new AuthorizationException);
 
-        return redirect()->back(fallback: $this->confirmation->url());
+        return $request->expectsJson() ? new JsonResponse('', 202) : redirect()->back(fallback: $this->confirmation->url());
     }
 
     private static function isPassword(#[SensitiveParameter] mixed $password, Authenticatable $user, Hasher $hasher): bool

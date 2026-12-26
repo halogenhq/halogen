@@ -5,7 +5,7 @@
     "steps": [
         {
             "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
-            "response": { "status": 302 }
+            "response": { "status": 201 }
         },
         {
             "request": {
@@ -17,7 +17,7 @@
         },
         {
             "request": { "method": "POST", "path": "/write/confirm-password", "json": { "password": "password" } },
-            "response": { "status": 302 }
+            "response": { "status": 201 }
         },
         {
             "request": {

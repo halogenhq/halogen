@@ -6,6 +6,7 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::Value;
 
+use crate::accounts::confirmation;
 use crate::accounts::impersonation::Impersonation;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
@@ -196,6 +197,10 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         }
         if let Some(broadcasting) = broadcasting {
             panel = panel.with("broadcasting", broadcasting);
+        }
+        // A session on a tenant's domain doesn't reach the confirm page's, so a run there leads to it.
+        if member.is_some() && self.0.tenancy.domain.is_none() {
+            panel = panel.with("passwordConfirmationUrl", self.0.root_url(confirmation::PATH));
         }
         if let Some(global_search) = global_search {
             panel = panel.with("globalSearch", global_search);

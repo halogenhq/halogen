@@ -13,8 +13,7 @@
                 }
             },
             "response": {
-                "status": 302,
-                "redirect": "/admin"
+                "status": 201
             }
         },
         {

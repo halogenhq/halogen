@@ -405,6 +405,8 @@ fn checked() -> Vec<Checked> {
         props::OptionLabels,
         props::PageError,
         props::PagesShowProps,
+        props::PasswordConfirmation,
+        props::PasswordConfirmationStatus,
         props::PresenceMember,
         props::QueuedRun,
         props::RecordAbilities,

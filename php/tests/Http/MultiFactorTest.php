@@ -333,7 +333,7 @@ describe('a confirmation', function () {
         expect($props)->toMatchArray(['provider' => 'app', 'hasPassword' => true, 'hasRecovery' => true]);
         answers('confirm-password', ['password' => 'secret-password'])->assertJsonValidationErrors('code')->assertJsonMissingValidationErrors('password');
         deleteJson('/vault/multi-factor-authentication/app')->assertStatus(423);
-        answers('confirm-password', ['code' => appCode($ada)])->assertRedirect('/vault');
+        answers('confirm-password', ['code' => appCode($ada)])->assertCreated();
         deleteJson('/vault/multi-factor-authentication/app')->assertRedirect();
     });
 
@@ -429,7 +429,7 @@ describe('a provider of the application\'s own', function () {
         actingAs($ada);
         $state = data_get(wire(propsOf(get('/vault/profile'), 'PagesShowProps')), 'multiFactorAuthentication.providers.0');
         expect($state)->toMatchArray(['id' => 'riddle', 'label' => 'Riddle', 'isEnabled' => false])
-            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle']);
+            ->and(data_get($state, 'actions.0'))->toMatchArray(['name' => 'learn-riddle', 'requiresPasswordConfirmation' => true]);
         postJson('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertStatus(423);
         confirmed($ada);
         from('/vault/profile')->post('/vault/multi-factor-authentication/riddle/actions/learn-riddle')->assertRedirect('/vault/profile');

@@ -218,13 +218,13 @@ func (a *Accounts) enabled(user auth.Authenticatable) []string {
 func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 	returns, _ := r.Session().Value[string](confirmationReturnKey)
 	user := a.users.Current(r)
-	props := pages.AuthConfirmPassword{
+	props := schema.PasswordConfirmation{
 		HasPassword: user.AuthPassword() != "",
 		URL:         urls.To(r, a.services.url("/confirm-password")), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
 		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
 	}
 	if a.services.Factors == nil {
-		return pages.RenderInBrowser(r, props)
+		return answerConfirmation(r, props)
 	}
 	asked, err := a.services.Factors.Ask(r, a.services.Path, user, a.services.Trans)
 	if err != nil {
@@ -238,7 +238,20 @@ func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
 
-	return pages.RenderInBrowser(r, props)
+	return answerConfirmation(r, props)
+}
+
+// The dialog over an action asks for the page's props alone.
+func answerConfirmation(r *web.Request, props schema.PasswordConfirmation) *web.Response {
+	if isFetch(r) {
+		return web.JSON(props).WithHeader("Cache-Control", "no-store")
+	}
+
+	return pages.RenderInBrowser(r, pages.AuthConfirmPassword{PasswordConfirmation: props})
+}
+
+func (a *Accounts) confirmationStatus(r *web.Request) *web.Response {
+	return web.JSON(schema.PasswordConfirmationStatus{Confirmed: isPasswordConfirmed(r)}).WithHeader("Cache-Control", "no-store")
 }
 
 func (a *Accounts) resend(r *web.Request) *web.Response {
@@ -261,6 +274,9 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 	}
 	if !sent {
 		return web.Abort(404)
+	}
+	if isFetch(r) {
+		return web.NoContent().WithStatus(http.StatusAccepted)
 	}
 	a.notify(r, a.services.Trans(r, "auth.multi_factor.challenge.code_sent", nil), schema.StatusSuccess, false)
 
@@ -341,6 +357,9 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 
 	returns, _ := r.Session().Pull[string](confirmationReturnKey)
+	if isFetch(r) {
+		return web.NoContent().WithStatus(http.StatusCreated)
+	}
 
 	return web.Redirect(cmp.Or(returns, urls.To(r, panel)))
 }

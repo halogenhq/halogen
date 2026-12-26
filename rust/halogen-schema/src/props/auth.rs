@@ -194,6 +194,18 @@ pub struct AuthConfirmPasswordProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
+    /// How the user confirms it's them.
+    #[serde(flatten)]
+    pub confirmation: PasswordConfirmation,
+}
+
+/// How a user confirms it's them: with their password, or with their second factor when they turned
+/// one on. The confirm page has it among its props, and answers it alone to a request that expects
+/// JSON, which the dialog over an action that asks for a confirmation makes.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordConfirmation {
     /// Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
     /// second factor.
     #[serde(default)]
@@ -229,6 +241,16 @@ pub struct AuthConfirmPasswordProps {
     pub has_password: bool,
     /// Whether the user may answer with one of their recovery codes instead.
     pub has_recovery: bool,
+}
+
+/// Whether the user confirmed it's them within the panel's timeout, from
+/// `GET {passwordConfirmationUrl}/status`. The renderer asks before it runs an action that requires
+/// it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PasswordConfirmationStatus {
+    /// Whether an action that requires a confirmation runs without another.
+    pub confirmed: bool,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.

@@ -434,12 +434,10 @@ async fn a_right_confirmation_counts_against_neither_limit(app: Application) {
             .acting_as(&member)
     };
     for id in 0..6 {
-        confirm(Member::new(100 + id, "staff"))
-            .await
-            .assert_redirect_to("/admin");
+        confirm(Member::new(100 + id, "staff")).await.assert_status(201);
     }
     for _ in 0..6 {
-        confirm(Member::new(1, "ada")).await.assert_redirect_to("/admin");
+        confirm(Member::new(1, "ada")).await.assert_status(201);
     }
     events.assert_dispatched_times::<PasswordConfirmed>(12);
 }

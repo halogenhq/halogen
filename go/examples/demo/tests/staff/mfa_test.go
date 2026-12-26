@@ -205,7 +205,7 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	const app = "/admin/forge/multi-factor-authentication/app"
 	// The panel requires no factor of a writer, so their login doesn't stand for the confirmation.
 	browser.From(profile).GetJSON(app + "/create").AssertStatus(http.StatusLocked)
-	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect(profile)
+	halogentest.ConfirmPassword(browser, "/admin", "password").AssertCreated()
 	key := browser.GetJSON(app+"/create").AssertOK().AssertHeader("Cache-Control", "no-store").JSON[map[string]string]()
 	if !strings.HasPrefix(key["url"], "otpauth://totp/") {
 		t.Fatal("missing authenticator URL")
@@ -240,7 +240,7 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	other.DeleteJSON(app, nil).AssertStatus(http.StatusLocked)
 	other.Get(confirm).AssertOK().AssertProp("hasRecovery", true)
 	other.PostJSON(confirm, map[string]string{"recovery_code": codes[1]}).AssertUnprocessable().AssertInvalid("recovery_code")
-	other.PostJSON(confirm, map[string]string{"recovery_code": fresh[0]}).AssertRedirect(profile)
+	other.PostJSON(confirm, map[string]string{"recovery_code": fresh[0]}).AssertCreated()
 	other.DeleteJSON(app, nil).AssertRedirect(profile)
 	changed("app", false)
 	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.app.isEnabled", false)
@@ -473,7 +473,7 @@ func TestAPasskeyConfirmsThePasswordOncePerCeremony(t *testing.T) {
 	laptop, author := withPasskey(t, client, models.RoleAuthor)
 	browser := tests.AsUser(client.NewBrowser(), author).WithoutRedirects()
 	answer := map[string]string{"provider": "passkey", "code": laptop.Get(t, client.Context(), passkeyOptions(browser, confirm), 1)}
-	browser.PostJSON(confirm, answer).AssertRedirect("/admin")
+	browser.PostJSON(confirm, answer).AssertCreated()
 	browser.PostJSON(confirm, answer).AssertUnprocessable().AssertInvalid("code")
 	browser.PostJSON(confirm+"/codes", map[string]string{"provider": "passkey"}).AssertNotFound()
 }

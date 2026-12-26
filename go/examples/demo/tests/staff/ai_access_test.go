@@ -80,7 +80,7 @@ func TestANewTokenWaitsForARecentConfirmationAndOpensAgainAfterIt(t *testing.T) 
 
 	author.From(profile).PostJSON(tokensURL, readToken("Claude Code")).AssertStatus(423)
 	assertHasNoToken(t, client, models.RoleAuthor)
-	halogentest.ConfirmPassword(author, "/admin", "password").AssertRedirect(profile + "?new_token=1")
+	halogentest.ConfirmPassword(author, "/admin", "password").AssertCreated()
 	author.From(profile).PostJSON(tokensURL, readToken("Claude Code")).AssertOK()
 }
 

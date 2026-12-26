@@ -67,7 +67,7 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
         .post(CONFIRM)
         .acting_as(&admin)
         .with_cookies_from(&run)
-        .json(json!({ "provider": "app", "code": app_authentication_code(&admin) }))
+        .form([("provider", "app"), ("code", &app_authentication_code(&admin))])
         .await;
     confirmed.assert_redirect_to(&resumed);
     assert_security_event::<PasswordConfirmed>(&events, |event| event.actor == json!(admin.id));
