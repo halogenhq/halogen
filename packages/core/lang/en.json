@@ -443,7 +443,7 @@
     "errors.descriptions.module_failed": "This part didn't load. Reload the page.",
     "errors.hidden.resource": ":label is hidden from you.",
     "errors.hidden.page": "This page is hidden from you.",
-    "errors.hidden.by_policy": ":policy refuses it.",
+    "errors.hidden.check": "Check :policy.",
     "errors.hidden.no_policy": "No policy allows it.",
     "errors.actions.back": "Go back",
     "errors.actions.go_to": "Go to :label",
