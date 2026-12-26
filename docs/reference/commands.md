@@ -562,8 +562,9 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 | `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
 | `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
+| `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 
-If your panel has a home in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
+If your panel has a home of your own, as in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
 :::
 
 :::go
