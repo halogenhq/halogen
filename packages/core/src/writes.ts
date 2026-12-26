@@ -89,6 +89,7 @@ export function trackVisits(): () => void {
 // A link to a place on this page brings no state, and leaves the page as it is. Inertia restores the scroll in the frame
 // after it draws the page that the user came back to.
 function followReturns(): () => void {
+    if (typeof window === 'undefined') return () => {};
     let frame = 0;
     const onPopState = (event: PopStateEvent) => {
         cancelAnimationFrame(frame);
