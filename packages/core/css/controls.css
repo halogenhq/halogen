@@ -225,6 +225,12 @@
     opacity: 1;
 }
 
+/* A press may select a page of rows, so each row and its checkbox take their colours at once. */
+[data-halogen-table-row],
+[data-halogen-table] [data-slot='checkbox'] {
+    transition-property: none;
+}
+
 /* A disabled input group fades itself and, in the registry, its control once more, which leaves the value at a quarter. */
 [data-slot='input-group'] [data-slot='input-group-control']:disabled {
     opacity: 1;
