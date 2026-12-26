@@ -1,10 +1,10 @@
-error[E0599]: no method named `sortable` found for struct `halogen::table::TextColumn<Post, bool, Aggregated>` in the current scope
+error[E0599]: no method named `sortable` found for struct `halogen::table::TextColumn<Post, bool, Existence>` in the current scope
  --> tests/ui/aggregate_column_sortable.rs:8:74
   |
 8 |     let _ = Table::<Post>::new().columns((TextColumn::exists(Post::user).sortable(),));
-  |                                                                          ^^^^^^^^ method not found in `halogen::table::TextColumn<Post, bool, Aggregated>`
+  |                                                                          ^^^^^^^^ method not found in `halogen::table::TextColumn<Post, bool, Existence>`
   |
   = note: the method was found for
+          - `halogen::table::TextColumn<M, V, Aggregated>`
           - `halogen::table::TextColumn<M, V, halogen::table::Related>`
           - `halogen::table::TextColumn<M, V>`
-          - `halogen::table::TextColumn<M, i64, Counted>`

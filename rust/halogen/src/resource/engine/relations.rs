@@ -1,7 +1,7 @@
 use std::any::TypeId;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Decode, Expr};
+use laravel::db::{self, Builder, Condition, Decode, Expr, raw};
 use laravel::model::{
     BelongsTo, Column, HasOne, HasOneThrough, IntoAggregate, IntoCount, IntoEager, Model, MorphOne, Numeric, Ordered,
     Relation,
@@ -106,7 +106,38 @@ impl RelationFact {
     pub(crate) fn count(&self, untrashed: Option<Condition>) -> Expr {
         (self.count)(untrashed)
     }
+
+    // The total that `value` names over the related records that meet `condition`. The framework's own totals take none,
+    // so the rows are those that a relation limited to them holds.
+    fn total(&self, value: RelationValue, condition: Condition) -> Option<Expr> {
+        let (RelationValue::Sum(column)
+        | RelationValue::Avg(column)
+        | RelationValue::Max(column)
+        | RelationValue::Min(column)) = value
+        else {
+            return None;
+        };
+        let column = db::col(format!("{TOTALLED}.{column}"));
+        let total = match value {
+            RelationValue::Sum(_) => {
+                let sum = column.sum();
+                db::expr(raw!("coalesce({sum}, 0)"))
+            }
+            RelationValue::Avg(_) => column.avg(),
+            RelationValue::Max(_) => column.max(),
+            _ => column.min(),
+        };
+        let is_related = self.relates(condition & self.key().eq(db::col(format!("{TOTALLED}.{}", self.related_key))));
+        Some(db::expr(
+            db::table(format!("{} as {TOTALLED}", self.related_table))
+                .filter(is_related)
+                .select([total]),
+        ))
+    }
 }
+
+// The alias of the related rows that a total adds up, apart from those that tell whether they relate.
+const TOTALLED: &str = "halogen_totalled";
 
 impl fmt::Debug for RelationFact {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -125,6 +156,9 @@ pub struct RelationColumn {
     // The table doesn't show it, so it neither sorts by it nor searches in it.
     pub(super) only_exported: bool,
     load: Box<dyn Fn(ModelQuery, Option<Condition>) -> ModelQuery + Send + Sync>,
+    // A sum, average, maximum or minimum of the related records, by which the list sorts.
+    total: Option<Box<dyn Fn() -> Expr + Send + Sync>>,
+    is_text: bool,
     read: RecordFn<laravel::Result<Value>>,
     // The loaded related record's key, of a relation to one record.
     related_key: Option<RecordFn<laravel::Result<Value>>>,
@@ -160,6 +194,8 @@ impl RelationColumn {
             column: Some(column),
             described: None,
             only_exported: false,
+            total: None,
+            is_text: false,
             load: Box::new(move |query, untrashed| {
                 let query = query.downcast::<M>();
                 ModelQuery::new(match (&load_alone, untrashed) {
@@ -247,6 +283,7 @@ impl RelationColumn {
                 None => query.with_sum(relation, column),
             },
         )
+        .sorted_by(move || db::expr(relation.sum(column)))
     }
 
     /// The average of `column` over the records that `relation` relates, under `key`.
@@ -276,6 +313,7 @@ impl RelationColumn {
                 None => query.with_avg(relation, column),
             },
         )
+        .sorted_by(move || db::expr(relation.avg(column)))
     }
 
     /// The largest value of `column` over the records that `relation` relates, under `key`, with the JSON Schema of the
@@ -307,7 +345,11 @@ impl RelationColumn {
                 None => query.with_max(relation, column),
             },
         );
-        Self { described, ..aggregate }
+        Self {
+            described,
+            is_text: is_text::<T>(),
+            ..aggregate.sorted_by(move || db::expr(relation.max(column)))
+        }
     }
 
     /// The smallest value of `column` over the records that `relation` relates, under `key`, with the JSON Schema of the
@@ -339,7 +381,11 @@ impl RelationColumn {
                 None => query.with_min(relation, column),
             },
         );
-        Self { described, ..aggregate }
+        Self {
+            described,
+            is_text: is_text::<T>(),
+            ..aggregate.sorted_by(move || db::expr(relation.min(column)))
+        }
     }
 
     fn aggregate<M: Model>(
@@ -356,10 +402,17 @@ impl RelationColumn {
             column: None,
             described: None,
             only_exported: false,
+            total: None,
+            is_text: false,
             load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
             read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
             related_key: None,
         }
+    }
+
+    fn sorted_by(mut self, total: impl Fn() -> Expr + Send + Sync + 'static) -> Self {
+        self.total = Some(Box::new(total));
+        self
     }
 
     /// Of the export alone.
@@ -389,6 +442,29 @@ impl RelationColumn {
         self.related_key.is_some()
     }
 
+    // The value of a total of `relation`'s records that meet `untrashed`, as a sort reads it.
+    pub(super) fn total(&self, relation: &RelationFact, untrashed: Option<Condition>) -> Option<Expr> {
+        let total = self.total.as_ref()?;
+        match untrashed {
+            Some(untrashed) => relation.total(self.value, untrashed),
+            None => Some(total()),
+        }
+    }
+
+    // Whether the column counts, adds up or compares related records.
+    pub(super) const fn is_total(&self) -> bool {
+        self.total.is_some() || matches!(self.value, RelationValue::Count)
+    }
+
+    // Whether the total has no value for a record that relates none, unlike a count and a sum, which are 0.
+    pub(super) const fn is_total_nullable(&self) -> bool {
+        self.total.is_some() && !matches!(self.value, RelationValue::Sum(_))
+    }
+
+    pub(super) const fn is_total_text(&self) -> bool {
+        self.is_text
+    }
+
     // The key of the related record that the relation loaded into `record`, or `null`.
     pub(crate) fn related_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         self.related_key
@@ -401,6 +477,10 @@ impl fmt::Debug for RelationColumn {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_tuple("RelationColumn").field(&self.key).finish()
     }
+}
+
+fn is_text<T: 'static>() -> bool {
+    [TypeId::of::<String>(), TypeId::of::<Option<String>>()].contains(&TypeId::of::<T>())
 }
 
 /// The columns of `table` that link to their one related record, each with the related model, whose

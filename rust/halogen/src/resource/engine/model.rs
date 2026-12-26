@@ -724,12 +724,13 @@ impl ModelFacts {
         if let Some(column) = self.declared(name) {
             return column.is_nullable;
         }
-        self.related_column(name).is_some_and(|(_, relation, column)| {
-            column.is_nullable
-                || self
-                    .foreign_key(relation.name())
-                    .is_none_or(|foreign| !foreign.required)
-        })
+        self.table_column(name).is_some_and(RelationColumn::is_total_nullable)
+            || self.related_column(name).is_some_and(|(_, relation, column)| {
+                column.is_nullable
+                    || self
+                        .foreign_key(relation.name())
+                        .is_none_or(|foreign| !foreign.required)
+            })
     }
 
     // Whether `name` is a foreign key that can hold NULL and that the declarations don't name as a column.

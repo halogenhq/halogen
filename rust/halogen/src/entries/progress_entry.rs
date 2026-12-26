@@ -9,7 +9,7 @@ use crate::model_column::{HasRelation, Marker, ModelColumn, Numeric, RelationVal
 use crate::progress::{Bar, bar};
 use crate::resource::ErasedRecord;
 use crate::schema;
-use crate::table::{Aggregated, Counted, Stored};
+use crate::table::{Aggregated, Stored};
 
 /// Shows the record's number as a bar that fills as it nears a maximum, beside both as text, as a
 /// [`ProgressColumn`](crate::table::ProgressColumn) does: a column's value, or on the View page a
@@ -45,7 +45,7 @@ impl<M, V: Numeric> ProgressEntry<M, V> {
     }
 }
 
-impl<M> ProgressEntry<M, i64, Counted> {
+impl<M> ProgressEntry<M, i64, Aggregated> {
     /// A bar of how many records `relation` relates to the record, as
     /// [`TextEntry::count`](super::TextEntry::count) counts them on the View page.
     pub fn count<R, Q>(_relation: R) -> Self

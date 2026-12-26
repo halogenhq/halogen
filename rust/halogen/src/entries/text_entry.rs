@@ -25,7 +25,7 @@ use crate::schema::{
     self, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, PhoneFormat, TextSize,
     ValueColor, ValueIcon, ValueLabel,
 };
-use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
+use crate::table::{Aggregated, Computed, Existence, Loaded, Related, Stored};
 use laravel::model::Ordered;
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
@@ -47,8 +47,8 @@ use laravel::model::Ordered;
 /// `V` is the value's type, which decides whether the entry can show as a date, a number or a list,
 /// and what its [`colors`](Self::colors) and [`labels`](Self::labels) are keyed by. `S` is where the
 /// value comes from: a model column ([`Stored`]), the record ([`Computed`]), a relation
-/// ([`Related`]), or the count ([`Counted`]) or another aggregate ([`Aggregated`]) of a relation's
-/// records.
+/// ([`Related`]), a total of a relation's records ([`Aggregated`]), or whether it relates any
+/// ([`Existence`]).
 ///
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
 pub struct TextEntry<M, V, S = Stored> {
@@ -220,7 +220,7 @@ impl<M, V> TextEntry<M, V, Related> {
     }
 }
 
-impl<M> TextEntry<M, i64, Counted> {
+impl<M> TextEntry<M, i64, Aggregated> {
     /// Shows how many records `relation` relates to the record, as in
     /// `TextEntry::count(Venue::meetups)`. The View page's query counts them with the record, as a
     /// [`TextColumn::count`](crate::table::TextColumn::count) does.
@@ -237,7 +237,7 @@ impl<M> TextEntry<M, i64, Counted> {
     }
 }
 
-impl<M> TextEntry<M, bool, Aggregated> {
+impl<M> TextEntry<M, bool, Existence> {
     /// Shows whether `relation` relates any record to the record, as in
     /// `TextEntry::exists(Post::comments)`, which the View page's query checks with the record.
     pub fn exists<R, Q>(_relation: R) -> Self

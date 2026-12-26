@@ -262,12 +262,14 @@ impl halogen::ResourceHooks for StaffResource {
                     .label("Fees")
                     .money("VND")
                     .header_tooltip("What the magazine paid for their posts")
+                    .sortable()
                     .visible_for(ability!(PostPolicy::view_fee)),
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
                     .wrap_header()
                     .numeric(1)
                     .suffix(" min")
+                    .sortable()
                     .toggleable(),
             ))
             .filters((
