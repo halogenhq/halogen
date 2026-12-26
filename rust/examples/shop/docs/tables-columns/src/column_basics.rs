@@ -3,7 +3,7 @@
 pub mod usage {
     //#region tables/column-basics/1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{Alignment, ContainerSize, Table, TextColumn};
+    use halogen::table::{ContainerSize, Table, TextColumn};
     use laravel::auth::policy;
 
     use crate::models::{Customer, CustomerPolicy, Order, User};
