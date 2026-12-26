@@ -66,7 +66,6 @@ func TestEachMismatchIsFound(t *testing.T) {
 		doctor.Advice("`posts.published_at` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails."),
 		doctor.Advice("`posts.title` is unique with no unique index on it alone or on `(publication_id, title)`, so two saves at once can both pass the check."),
 		doctor.Advice("`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."),
-		doctor.Advice("`posts.title` sorts the list with no index on it after `publication_id`, so each sort reads the whole table."),
 	}
 	if findings := inspection.Findings(); !slices.Equal(findings, want) {
 		t.Fatalf("the findings are\n%+v", findings)
@@ -76,7 +75,9 @@ func TestEachMismatchIsFound(t *testing.T) {
 func TestWhatManyRowsMakeSlowIsAdvice(t *testing.T) {
 	inspection := posts()
 	inspection.OrderIndex = "publication_id, published_at desc, id desc"
+	inspection.Sorted = append(inspection.Sorted, "slug", "featured")
 	want := []string{
+		"`posts.featured` sorts the list with no index on it after `publication_id`, so each sort reads the whole table.",
 		"`posts` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `(publication_id, published_at desc, id desc)`.",
 		"`posts.title` is searched in 100,000 rows or more, each of which a search reads: choose a SearchMode that reads an index.",
 		"`posts` holds 100,000 rows or more, which each page of the list counts: CountLimit bounds the count, and SimplePaginate and CursorPaginate skip it.",

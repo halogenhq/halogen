@@ -236,6 +236,32 @@ func NewAvgTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextE
 	return e
 }
 
+// NewMaxTextEntry returns an entry of the largest value of column over the
+// records that relation relates to the record, or the placeholder when none
+// has a value, named after the relationship, _max_ and the column, held in
+// the field tagged model:"max=meetups.starts_at", as NewCountTextEntry counts
+// them.
+func NewMaxTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
+	e := newTextEntry()
+	e.ofAggregate(e, e.bindEntry, relation, "max")
+	e.relates(bind.RelatedBy(column))
+
+	return e
+}
+
+// NewMinTextEntry returns an entry of the smallest value of column over the
+// records that relation relates to the record, or the placeholder when none
+// has a value, named after the relationship, _min_ and the column, held in
+// the field tagged model:"min=meetups.starts_at", as NewCountTextEntry counts
+// them.
+func NewMinTextEntry[T, R, V any](relation *T, column func(record *R) *V) *TextEntry {
+	e := newTextEntry()
+	e.ofAggregate(e, e.bindEntry, relation, "min")
+	e.relates(bind.RelatedBy(column))
+
+	return e
+}
+
 // NewComputedTextEntry returns an entry named name, which also gives its
 // default label, of what state computes from a record of M for the request
 // on ctx. Name it apart from the form's fields. Its setters are checked

@@ -181,6 +181,38 @@ func NewAvgTextColumn[T, R, V any](relation *T, column func(record *R) *V) *Text
 	return c
 }
 
+// NewMaxTextColumn returns a column that shows the largest value of column
+// over the records that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when none has a value.
+// The column is named after the relationship, _max_ and the column,
+// comments_max_created_at, which the model holds in its field tagged
+// model:"max=comments.created_at", a pointer to the column's type:
+//
+//	CommentsMaxCreatedAt *time.Time `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
+func NewMaxTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
+	c := newTextColumn(relation)
+	c.kind = kindMax
+	c.relates(bind.RelatedBy(column))
+
+	return c
+}
+
+// NewMinTextColumn returns a column that shows the smallest value of column
+// over the records that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when none has a value.
+// The column is named after the relationship, _min_ and the column,
+// comments_min_created_at, which the model holds in its field tagged
+// model:"min=comments.created_at", a pointer to the column's type:
+//
+//	CommentsMinCreatedAt *time.Time `json:"comments_min_created_at,omitzero" model:"min=comments.created_at"`
+func NewMinTextColumn[T, R, V any](relation *T, column func(record *R) *V) *TextColumn {
+	c := newTextColumn(relation)
+	c.kind = kindMin
+	c.relates(bind.RelatedBy(column))
+
+	return c
+}
+
 // NewComputedTextColumn returns a column named name that shows what state
 // computes from each record for the request on ctx, which the list sorts by
 // the columns that SortableBy names and searches through those that

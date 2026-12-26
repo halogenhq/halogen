@@ -554,11 +554,13 @@ A peek needs a relationship to one record, whose model has a resource with an in
 
 ### Counting and adding up records
 
-You may also show a summary of the related records. :rust[Each method takes the relationship, and a sum or an average also takes the field to use:]:go[Each method takes the relationship, and a sum or an average also takes a function that returns the field to use:]:php[A count takes the relationship, and a sum or an average takes the field to use:]
+You may also show a summary of the related records. :rust[Each method takes the relationship. All but the count and the check also take the field to use:]:go[Each method takes the relationship. All but the count and the check also take a function that returns the field to use:]:php[The count and the check take the relationship, and the others take the field to use:]
 
 - :rust[`TextEntry::count`]:go[`entries.NewCountTextEntry`]:php[`TextEntry::count`] shows how many records there are.
 - :rust[`TextEntry::sum`]:go[`entries.NewSumTextEntry`]:php[`TextEntry::sum`] adds up a field.
 - :rust[`TextEntry::avg`]:go[`entries.NewAvgTextEntry`]:php[`TextEntry::avg`] shows the average of a field.
+- :rust[`TextEntry::max`]:go[`entries.NewMaxTextEntry`]:php[`TextEntry::max`] shows the largest value of a field, such as the last date.
+- :rust[`TextEntry::min`]:go[`entries.NewMinTextEntry`]:php[`TextEntry::min`] shows the smallest.
 - :rust[`TextEntry::exists`]:go[`entries.NewExistsTextEntry`]:php[`TextEntry::exists`] shows whether there are any records.
 
 Here, an order shows a summary of its lines:
@@ -569,7 +571,7 @@ Here, an order shows a summary of its lines:
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/36]{meta='title="app/Admin/OrderResource.php"'}
 
-If there are no records, the sum is zero and the average shows its placeholder.
+If there are no records, the sum is zero, and the average, the largest and the smallest value show their placeholder.
 
 :::go
 The model needs a field for each result. Name it after the relationship, the calculation and the field, then add the tag that Halogen fills it from:
@@ -579,6 +581,8 @@ The model needs a field for each result. Name it after the relationship, the cal
 | `ItemsCount` | `*int64` | `model:"count"` |
 | `ItemsSumQuantity` | `*int64` | `model:"sum=items.quantity"` |
 | `ItemsAvgUnitPrice` | `*float64` | `model:"avg=items.unit_price"` |
+| `ItemsMaxUnitPrice` | A pointer to the field's type | `model:"max=items.unit_price"` |
+| `ItemsMinUnitPrice` | A pointer to the field's type | `model:"min=items.unit_price"` |
 | `ItemsExists` | `*bool` | `model:"exists=items"` |
 :::
 
@@ -649,6 +653,6 @@ A text entry also has the [methods that entries share](entries.md).
 | Translation | `translatable` | `Translatable` | `translatable` | Follow the content language. |
 | Related field | `TextEntry::relationship` | `NewTextEntry`, `NewRelationshipTextEntry` | `TextEntry::relationship` | Read a field from related records. |
 | Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
-| Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | Count, add up, average or check related records. |
+| Summary | `TextEntry::count`, `sum`, `avg`, `max`, `min`, `exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewMaxTextEntry`, `NewMinTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `sum`, `avg`, `max`, `min`, `exists` | Count, add up, average or check related records, or show their largest or smallest value. |
 | Calculation | `TextEntry::computed` | `NewComputedTextEntry` | `TextEntry::computed` | Work out a value from the record. |
 | Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | `TextEntry::loaded` | Load a value by key or from a plugin's table. |
