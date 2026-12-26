@@ -236,11 +236,10 @@ func (p *Probe) Count(relation Relation) (Field, error) {
 // Aggregate returns the attribute that holds fn, an aggregate of the
 // records that relation relates to each record, of the related model's
 // column, which Laravel Go's WithExists, WithSum, WithAvg, WithMax and
-// WithMin load into
-// the model's field tagged model:"fn=relation.column", or model:"exists=
-// relation" for exists. Its name is the relationship's, then fn, then the
-// column: author_exists, comments_sum_votes. It fails when the model has no
-// such field, naming the field to add.
+// WithMin load into the model's field tagged model:"fn=relation.column", or
+// model:"exists=relation" for exists. Its name is the relationship's, then
+// fn, then the column: author_exists, comments_sum_votes. It fails when the
+// model has no such field, naming the field to add.
 func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
 	model := p.value.Elem().Type()
 	tag, name := fn+"="+relation.Name, relation.Name+"_"+fn
