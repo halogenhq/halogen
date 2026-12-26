@@ -201,12 +201,14 @@ final class StaffResource extends Resource
                 ->label(__('Fees'))
                 ->money('VND')
                 ->headerTooltip(__('What the magazine paid for their posts'))
+                ->sortable()
                 ->visibleFor('viewFees'),
             TextColumn::avg($user->posts->reading_time)
                 ->label(__('Average reading time'))
                 ->wrapHeader()
                 ->numeric(1)
                 ->suffix(' '.__('min'))
+                ->sortable()
                 ->toggleable(),
         ])->filters([
             TernaryFilter::nullable($user->email_verified_at)->name('verified')->label(__('Email verified')),

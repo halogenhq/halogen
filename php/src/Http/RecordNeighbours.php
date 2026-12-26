@@ -88,7 +88,7 @@ final readonly class RecordNeighbours
         $columns = array_column($levels, 0);
         $listed = self::keyed($resource, $matching, $columns);
         $own = self::keyed($resource, $record->newQueryWithoutScopes()->whereKey($record->getKey()), $columns);
-        $order = array_map(fn (array $level, int $at): array => [self::name($level[0], $at), $level[1], $level[2]], $levels, array_keys($levels));
+        $order = array_map(fn (array $level, int $at): array => ["halogen_sort_{$at}", $level[1], $level[2]], $levels, array_keys($levels));
         $order[] = ['halogen_key', ListRecords::lastDirection($asked->sort, $asked) === 'desc', new Ordering];
         $isText = $table->declared->pagination !== Pagination::Cursor;
         $beside = fn (bool $isNext): Query => $this->beside($matching, $listed, $own, $order, $isNext, $isText);
@@ -143,17 +143,10 @@ final readonly class RecordNeighbours
     {
         $query = $query->clone()->select("{$query->getModel()->getQualifiedKeyName()} as halogen_key");
         foreach ($columns as $at => $column) {
-            ListRecords::select($resource, $query, $column, self::name($column, $at));
+            ListRecords::select($resource, $query, $column, "halogen_sort_{$at}");
         }
 
         return $query->toBase();
-    }
-
-    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate $column */
-    private static function name(ModelColumn|RelatedColumn|Aggregate $column, int $at): string
-    {
-        // Laravel names a count itself.
-        return $column instanceof Aggregate ? $column->name() : "halogen_sort_{$at}";
     }
 
     /**

@@ -271,29 +271,12 @@ final class Dialect
      * @param  Builder<TModel>  $query
      * @param  list<mixed>  $bindings
      */
-    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering): void
+    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering, bool $isNullable = true): void
     {
-        self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
-        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
-    }
-
-    /**
-     * Orders by what the query selects under a name, which PostgreSQL takes in no expression.
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
-    public static function orderByName(Builder $query, string $name, SortDirection $direction): void
-    {
-        $sql = $query->getQuery()->getGrammar()->wrap($name);
-        if (self::engine($query) === 'pgsql') {
-            // The builder writes a direction and no place for the nulls, so the level that has one comes before its own.
-            $isDescending = $direction === SortDirection::Descending;
-            $query->orderBy(new Sql($isDescending ? "{$sql} desc nulls last, {$sql}" : $sql, hasDirection: $isDescending), $direction);
-        } else {
-            self::orderByValue($query, $sql, $direction);
+        if ($isNullable) {
+            self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
         }
+        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
     }
 
     /**

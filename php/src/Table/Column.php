@@ -191,7 +191,7 @@ abstract class Column implements Laid
             'has sortNulls() or sortCollation() without a sort: call sortable().' => ! $this->isSortable && ! $this->ordering()->isDefault(),
             'summarizes values that aren\'t of a column of the model\'s own.' => $this->summarizers !== [] && ! $this->column instanceof ModelColumn,
             'has two summaries of one kind or name: keep one.' => count($this->summarizers) !== count(array_unique(array_map(fn (Summarizer $one): string => $one->key(), $this->summarizers))),
-            "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
+            "can't be sortable(), since it only tells whether there are related records. Sort by a count of them." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function === AggregateFunction::Exists,
         ]));
     }
 

@@ -200,7 +200,7 @@ final class ListRecords
         }
         $query->select($query->getModel()->getQualifiedKeyName());
 
-        return self::sorted($resource, self::load($resource, $query, array_filter($columns, fn (mixed $column): bool => $column instanceof Aggregate)), $table, $asked);
+        return self::sorted($resource, $query, $table, $asked);
     }
 
     /** @return list<SortLevel> */
@@ -341,7 +341,8 @@ final class ListRecords
             return;
         }
         if ($column instanceof Aggregate) {
-            Dialect::orderByName($query, $column->name(), $direction);
+            $value = self::total($resource, $query, $column);
+            Dialect::orderByValue($query, "({$value->toSql()})", $direction, $value->getBindings(), $column->isText() ? $ordering : new Ordering($ordering->nulls), $column->isNullable());
 
             return;
         }
@@ -376,7 +377,7 @@ final class ListRecords
     public static function select(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate $column, string $name): void
     {
         match (true) {
-            $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
+            $column instanceof Aggregate => $query->selectSub(self::total($resource, $query, $column), $name),
             $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column->relation(), $column->name()), $name),
             // A comparison reads the text of a translated value as the order does.
             str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::comparable($query, $column->name())." as {$name}")),
@@ -399,6 +400,23 @@ final class ListRecords
             ->mergeConstraintsFrom($relation->getQuery()));
 
         return $related->select($related->qualifyColumn($column))->toBase()->reorder()->limit(1);
+    }
+
+    /**
+     * What the database computes of the records that a row of the query relates, those that its cell reads.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     */
+    private static function total(Resource $resource, Builder $query, Aggregate $total): Query
+    {
+        $relation = $query->getRelation($total->relation());
+        $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
+            ->mergeConstraintsFrom($relation->getQuery()));
+
+        return $related->select($total->over($related))->toBase()->reorder();
     }
 
     /**

@@ -79,7 +79,7 @@ final readonly class TableProblems
             } elseif (! $level->column instanceof Aggregate) {
                 $this->named($resource, "{$at}: defaultSort()", $level->column);
             } elseif (! array_any($table->columns, fn (Column $column): bool => $column->column instanceof Aggregate && $column->name() === $level->column->name())) {
-                $this->check->problems[] = "{$at}: defaultSort() counts [{$level->column->relation()}], which no column of the list shows. Add a TextColumn::count().";
+                $this->check->problems[] = "{$at}: defaultSort() orders by [{$level->column->name()}], which no column of the list shows. Add a TextColumn::{$level->column->function->value}().";
             }
         }
         foreach ($table->filters as $filter) {
