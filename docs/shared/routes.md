@@ -241,6 +241,8 @@ A toast has a `title` and a `status`, which is `success`, `warning`, `danger` or
 
 If someone else saved the record while the user was typing, nothing is written. `conflict.theirs` holds the current values, and `conflict.version` the current version. Show the user both, and send that version when they save again.
 
+The conflict comes first. If a value was refused too, its error comes with the next save.
+
 ## Errors
 
 These are the answers that you may receive in place of the usual one:
