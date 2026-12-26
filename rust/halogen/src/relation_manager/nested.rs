@@ -43,7 +43,7 @@ where
     U: PanelUser,
 {
     fn relationship(&self) -> &'static str {
-        N::RELATION
+        N::relation()
     }
 
     fn owner_model(&self) -> TypeId {
@@ -105,7 +105,7 @@ where
         if related.identity().parent_model() != Some(self.owner_model()) {
             return Err(laravel::Error::msg(format!(
                 "the relation manager of `{}` binds the resource `{}`, which isn't nested under `{}`",
-                N::RELATION,
+                N::relation(),
                 related.identity().slug(),
                 owner.resource(),
             )));

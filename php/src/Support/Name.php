@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Support;
 
+use Doctrine\Inflector\Inflector;
+use Doctrine\Inflector\InflectorFactory;
+
 /**
  * What the wire and the panel call something, from the name that the code declares or the label that a host gives.
  *
@@ -11,6 +14,8 @@ namespace Halogen\Support;
  */
 final class Name
 {
+    private static ?Inflector $inflector = null;
+
     /** @var list<string> */
     private readonly array $words;
 
@@ -59,12 +64,18 @@ final class Name
     /** An English text with its last word in the plural. A word ends at a space or a dash. */
     public static function plural(string $text): string
     {
-        return (string) preg_replace_callback('/[^ -]+$/D', fn (array $word): string => Plurals::of($word[0]), $text);
+        return (string) preg_replace_callback('/[^ -]+$/D', fn (array $word): string => self::inflector()->pluralize($word[0]), $text);
     }
 
     /** A text with a capital at the start of each word. */
     public static function capitalized(string $text): string
     {
         return (string) preg_replace_callback("/(?<![\\p{L}\\p{N}'’])\\p{L}/u", fn (array $letter): string => mb_ucfirst($letter[0]), $text);
+    }
+
+    // English, whatever language a host gives `Pluralizer::useLanguage()`, since a slug is part of a URL.
+    private static function inflector(): Inflector
+    {
+        return self::$inflector ??= InflectorFactory::create()->build();
     }
 }
