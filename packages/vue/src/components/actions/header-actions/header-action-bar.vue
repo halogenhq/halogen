@@ -34,7 +34,7 @@ const emit = defineEmits<{
 defineSlots<{
     // The page's own primary control, such as a list's New button, in place of an action's.
     primary?: () => unknown;
-    // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
+    // The page's own controls, such as its Discussion button, which sit before the menu and never leave the row.
     controls?: () => unknown;
 }>();
 
@@ -80,16 +80,21 @@ const itemOf = (action: Action) => ({
     running: running === action.name,
     onRun: () => fromMenu(action),
 });
-const filled = computed(
+const main = computed(
     () =>
         slotted.value.primary &&
-        triggerOf(slotted.value.primary, { color: slotted.value.primary.color ?? 'primary', outlined: false }),
+        triggerOf(
+            slotted.value.primary,
+            choice === 'outlined'
+                ? { outlined: true }
+                : { color: slotted.value.primary.color ?? 'primary', outlined: false },
+        ),
 );
 </script>
 
 <template>
     <Toolbar
-        v-if="items.length > 0 || $slots.primary || filled || $slots.controls || hasMenuEnd"
+        v-if="items.length > 0 || $slots.primary || main || $slots.controls || hasMenuEnd"
         ref="toolbar"
         :items="items"
         :label="label ?? t('layout.page_actions')"
@@ -117,13 +122,9 @@ const filled = computed(
             </DropdownMenuGroup>
             <ActionMenuItem v-else v-bind="itemOf(item)" />
         </template>
-        <template v-if="$slots.controls || $slots.primary || filled" #primary>
-            <!-- The toolbar's own gap, so that the page's controls sit as its actions do. -->
-            <div v-if="$slots.controls" class="flex items-center gap-2">
-                <slot name="controls" />
-                <slot name="primary"><ActionTrigger v-if="filled" v-bind="filled" /></slot>
-            </div>
-            <slot v-else name="primary"><ActionTrigger v-if="filled" v-bind="filled" /></slot>
+        <template v-if="$slots.controls" #controls><slot name="controls" /></template>
+        <template v-if="$slots.primary || main" #primary>
+            <slot name="primary"><ActionTrigger v-if="main" v-bind="main" /></slot>
         </template>
         <template v-if="hasMenuEnd" #menuEnd>
             <template v-for="(group, index) in slotted.folded" :key="groupKey(group)">
