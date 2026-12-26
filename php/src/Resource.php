@@ -150,20 +150,15 @@ abstract class Resource
     /** Follows `modelLabel()`. */
     public function pluralModelLabel(): string
     {
-        $label = $this->modelLabel();
-        $name = $this->name();
-
-        // The model's own words have a translation each, as "post", "posts" and "Posts" do.
-        return $label === Words::text($name->modelLabel()) ? Words::text($name->pluralModelLabel()) : Words::plural($label);
+        return $this->declares('modelLabel') ? Words::plural($this->modelLabel()) : Words::text($this->name()->pluralModelLabel());
     }
 
     /** Follows `pluralModelLabel()`. */
     public function navigationLabel(): string
     {
-        $label = $this->pluralModelLabel();
-        $name = $this->name();
-
-        return $label === Words::text($name->pluralModelLabel()) ? Words::text($name->navigationLabel()) : Words::title($label);
+        return $this->declares('modelLabel') || $this->declares('pluralModelLabel')
+            ? Words::title($this->pluralModelLabel())
+            : Words::text($this->name()->navigationLabel());
     }
 
     /**
@@ -1088,6 +1083,12 @@ abstract class Resource
     private function hasTab(Page $page): bool
     {
         return array_any($this->recordSubNavigation(), fn (SubNavigationPage $tab): bool => $tab->page === $page);
+    }
+
+    /** Whether the host has a method of its own in place of the one here. */
+    private function declares(string $method): bool
+    {
+        return (new ReflectionMethod($this, $method))->getDeclaringClass()->getName() !== self::class;
     }
 
     private function name(): Name

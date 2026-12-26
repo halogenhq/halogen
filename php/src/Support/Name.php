@@ -70,7 +70,7 @@ final class Name
     /** A text with a capital at the start of each word. */
     public static function capitalized(string $text): string
     {
-        return (string) preg_replace_callback("/(?<![\\p{L}\\p{N}'’])\\p{L}/u", fn (array $letter): string => mb_strtoupper($letter[0]), $text);
+        return (string) preg_replace_callback("/(?<![\\p{L}\\p{N}'’])\\p{L}/u", fn (array $letter): string => mb_ucfirst($letter[0]), $text);
     }
 
     // English, whatever language a host gives `Pluralizer::useLanguage()`, since a slug is part of a URL.
