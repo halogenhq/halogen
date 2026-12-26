@@ -298,7 +298,7 @@ pub(super) async fn option_labels<U: Send + Sync + 'static>(
         return Ok(OptionLabels::default());
     };
     let panel = relating_panel::<U>(form).await?;
-    form_option_labels(panel.as_deref(), user, form, values).await
+    form_option_labels(panel.as_deref(), user, form, values, Operation::Create).await
 }
 
 // A run that takes no uploads fails here: its files can't be ones that the user uploaded.

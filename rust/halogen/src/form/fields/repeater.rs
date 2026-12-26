@@ -1273,18 +1273,37 @@ pub(crate) fn item_fields<'a>(
     values: &'a Map<String, Value>,
 ) -> Vec<ItemField<'a>> {
     let mut found = Vec::new();
-    collect_item_fields(fields, values, "", "", &mut found);
+    collect_item_fields(fields, values, &|_| true, "", "", &mut found);
+    found
+}
+
+/// Those that `operation`'s page shows, of the lists that it shows.
+pub(crate) fn shown_item_fields<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+    operation: Operation,
+) -> Vec<ItemField<'a>> {
+    let mut found = Vec::new();
+    collect_item_fields(
+        fields,
+        values,
+        &|field| !field.is_hidden_on(operation),
+        "",
+        "",
+        &mut found,
+    );
     found
 }
 
 fn collect_item_fields<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    keeps: &dyn Fn(&Field) -> bool,
     path: &str,
     item: &str,
     found: &mut Vec<ItemField<'a>>,
 ) {
-    for field in fields {
+    for field in fields.into_iter().filter(|field| keeps(field)) {
         let (Some(items), Some(list)) = (field.items(), values.get(field.name())) else {
             continue;
         };
@@ -1298,7 +1317,7 @@ fn collect_item_fields<'a>(
                 None => format!("{list_path}."),
             };
             let item_path = items.item_path(&format!("{item}{}", field.name()), index);
-            for item_field in kind.form.fields() {
+            for item_field in kind.form.fields().filter(|field| keeps(field)) {
                 found.push(ItemField {
                     field: item_field,
                     path: format!("{kind_path}{}", item_field.name()),
@@ -1309,6 +1328,7 @@ fn collect_item_fields<'a>(
             collect_item_fields(
                 kind.form.fields(),
                 item_values,
+                keeps,
                 &kind_path,
                 &format!("{item_path}."),
                 found,
@@ -1867,7 +1887,7 @@ mod tests {
             { "name": "Bob", "role": "member" },
         ] }));
         assert_eq!(
-            ready(item_search_result_labels(form.fields(), &members)).unwrap(),
+            ready(item_search_result_labels(form.fields(), &members, Operation::Edit)).unwrap(),
             [(
                 "members.role".to_owned(),
                 json!([{ "value": "owner", "label": "OWNER" }, { "value": "member", "label": "MEMBER" }]),

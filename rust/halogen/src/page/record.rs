@@ -301,7 +301,7 @@ where
             entry_urls,
         } = mounted_record(&self.form, operation, data, &access).await?;
         let option_labels = if has_option_labels(&self.form) {
-            Some(form_option_labels(Some(panel), user, &self.form, &shown).await?)
+            Some(form_option_labels(Some(panel), user, &self.form, &shown, operation).await?)
         } else {
             None
         };

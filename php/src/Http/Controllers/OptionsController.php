@@ -49,7 +49,7 @@ final readonly class OptionsController
 
     public function field(Request $request, FormChoices $choices, FieldOptions $options, RecordForm $form, string $field): JsonResponse
     {
-        $operation = FormChoices::operation($request);
+        $operation = FormChoices::operation($this->resource, $request);
         [$offered] = FormChoices::chain($this->resource, $field, $operation) ?: [null];
         if ($offered?->related instanceof OffersOptions) {
             return $this->offered($request, $form, $offered->related, $field);

@@ -2,14 +2,23 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
+use Halogen\FormPage;
+use Halogen\Notification;
+use Halogen\Schema\Operation;
 use Halogen\Testing\HalogenPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
 use Halogen\Tests\Fixtures\Studio\SettingsData;
 use Halogen\Tests\Fixtures\Studio\SettingsPage;
+use Halogen\Tests\Fixtures\Studio\SiteCluster;
 use Halogen\Tests\StudioTestCase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -20,6 +29,7 @@ use PHPUnit\Framework\ExpectationFailedException;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
@@ -40,6 +50,57 @@ it('shows widgets around the form to those who may see them', function () {
     expect($page->inertiaProps('headerWidgets'))->toBe([])->and($page->inertiaProps('footerWidgets'))->toBe([])
         ->and((array) $page->inertiaProps())->not->toHaveKey('widget:release-figures');
 });
+
+it('searches the field that a page shows, of two on one column, by whether it mounts something', function (?SettingsData $mounted, string $label) {
+    app()->bind(SettingsPage::class, fn () => new /** @extends FormPage<SettingsData> */ class($mounted) extends FormPage
+    {
+        protected string $data = SettingsData::class;
+
+        public function __construct(private readonly ?SettingsData $mounted) {}
+
+        public function ability(): string
+        {
+            return 'open-settings';
+        }
+
+        public function slug(): string
+        {
+            return 'settings';
+        }
+
+        public function cluster(): string
+        {
+            return SiteCluster::class;
+        }
+
+        public function form(Columns $settings): Form
+        {
+            $tagline = fn (string $label): Select => Select::make($settings->tagline)->searchResultsUsing(fn (string $search): array => ['iron' => $label])->optionLabelsUsing(fn (array $taglines): array => ['iron' => $label]);
+
+            return Form::make([
+                TextInput::make($settings->name)->required(),
+                $tagline('Iron, at first')->hiddenOn(Operation::Edit),
+                $tagline('Iron, since')->hiddenOn(Operation::Create),
+            ]);
+        }
+
+        public function mount(): ?SettingsData
+        {
+            return $this->mounted;
+        }
+
+        public function submit(Input $data): ?Notification
+        {
+            return null;
+        }
+    });
+    actingAs(user('admin'));
+
+    getJson('/studio/site/settings/fields/tagline/options')->assertOk()->assertExactJson([['label' => $label, 'value' => 'iron']]);
+})->with([
+    'nothing' => [null, 'Iron, at first'],
+    'its data' => [new SettingsData('The Forge', 'iron'), 'Iron, since'],
+]);
 
 it('shows what a page mounts to those who may read it, and why they can\'t save it', function () {
     actingAs(user('admin'));

@@ -41,10 +41,11 @@ final class OptionSave implements ValidatesWhenResolved
 
     public function validateResolved(): void
     {
+        $resource = $this->resources->get($this->resource);
         [$this->offered, $this->related] = $this->choices->opened(
-            $this->resources->get($this->resource),
+            $resource,
             $this->field,
-            FormChoices::operation($this->request),
+            FormChoices::operation($resource, $this->request),
             $this->key === null ? 'createOptionForm' : 'editOptionForm',
             ListQuery::text($this->request->query('parent')),
         );

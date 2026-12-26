@@ -1084,7 +1084,7 @@ mod tests {
             unreachable!()
         };
         assert_eq!(
-            ready(item_search_result_labels(form.fields(), &content)).unwrap(),
+            ready(item_search_result_labels(form.fields(), &content, Operation::Edit)).unwrap(),
             [(
                 "content.heading.level".to_owned(),
                 json!([{ "value": "h3", "label": "Heading 3" }]),

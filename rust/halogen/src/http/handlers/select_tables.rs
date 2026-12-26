@@ -33,7 +33,7 @@ async fn of_field<U: PanelUser>(
     let kind = query.parent.as_str().unwrap_or_default();
     let (related, mut options) = match morph_type(resource, field, kind, query.operation()) {
         Some(options) => {
-            if !access.type_modals(field, kind).table_select {
+            if !access.type_modals(field, kind).declared_by(&options).table_select {
                 return Err(laravel::abort(403));
             }
             let related = options
@@ -43,16 +43,14 @@ async fn of_field<U: PanelUser>(
             (&**related, options)
         }
         None => {
-            if !access.select_modals(field).table_select {
-                return Err(laravel::abort(403));
-            }
+            let options = relationship(resource, field, query.operation())
+                .filter(|options| access.select_modals(field).declared_by(options).table_select)
+                .cloned()
+                .ok_or_else(|| laravel::abort(403))?;
             let related = panel
                 .related(Some(user), resource, field)
                 .await?
                 .ok_or_else(|| laravel::abort(403))?;
-            let options = relationship(resource, field, query.operation())
-                .cloned()
-                .ok_or_else(|| laravel::abort(404))?;
             (related, options)
         }
     };

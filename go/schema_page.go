@@ -636,14 +636,15 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		labels, err := formLabels(r, pg.inputs, record)
+		operation := pg.operation(true, denial == nil)
+		labels, err := formLabels(r, pg.inputs, operation, record)
 		if err != nil {
 			return web.Fail(err)
 		}
 		if len(labels) > 0 {
 			props.OptionLabels = schema.NewNullable(labels)
 		}
-		if err := pg.showEntries(r, data, access, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+		if err := pg.showEntries(r, data, access, record, props.EntryURLs, operation); err != nil {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {

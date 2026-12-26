@@ -97,7 +97,7 @@ final readonly class EditorController
      */
     private function editor(Request $request, string $field): RichEditor
     {
-        $editor = $this->choices->field($this->resource, $field, FormChoices::operation($request));
+        $editor = $this->choices->field($this->resource, $field, FormChoices::operation($this->resource, $request));
         if (! $this->access->allows($this->resource, 'viewAny') && ! $this->access->allows($this->resource, 'create')) {
             throw new AuthorizationException;
         }

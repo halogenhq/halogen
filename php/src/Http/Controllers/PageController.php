@@ -59,6 +59,7 @@ use Halogen\Schema\Dashboard as DashboardSchema;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\Page as Schema;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
@@ -148,7 +149,7 @@ final readonly class PageController
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
             ...($record === null ? [] : ['record' => $record]),
-            'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null) : $form->labels($fields, $data->stored($fields, $mounted)),
+            'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null, Operation::Create) : $form->labels($fields, $data->stored($fields, $mounted), Operation::Edit),
             ...($source === null ? [] : ['table' => fn (): array => $tables->ofSource($source, $request)]),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
@@ -199,7 +200,7 @@ final readonly class PageController
             'dashboard' => $dashboard,
             'filters' => new Map($values),
             'filterErrors' => new Map($errors),
-            'optionLabels' => fn (): Map => $form->labels(array_values(array_filter($fields, fn (Field $field): bool => ! isset($errors[$field->name()]))), $values),
+            'optionLabels' => fn (): Map => $form->labels(array_values(array_filter($fields, fn (Field $field): bool => ! isset($errors[$field->name()]))), $values, Operation::Create),
             ...$header,
             ...$data,
             ...$addedData,

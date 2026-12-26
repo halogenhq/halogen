@@ -309,7 +309,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
                 props.insert(
                     "optionLabels",
-                    form_option_labels(Some(panel), user, &self.filters, &filters.values).await?,
+                    form_option_labels(Some(panel), user, &self.filters, &filters.values, Operation::Create).await?,
                 );
             }
             let header = self.actions.header_for(user).await?;

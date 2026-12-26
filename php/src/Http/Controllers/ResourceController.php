@@ -232,7 +232,7 @@ final readonly class ResourceController
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...$this->heading(Page::Create),
             'formActions' => $this->formActions(null),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null, Operation::Create),
         ]);
     }
 
@@ -330,7 +330,7 @@ final readonly class ResourceController
 
         $fields = $this->form->fields($this->resource, null);
 
-        return new RecordModal(...$this->files->ofForm($this->resource, null, $fields, []), optionLabels: $this->form->optionLabels($fields, null));
+        return new RecordModal(...$this->files->ofForm($this->resource, null, $fields, []), optionLabels: $this->form->optionLabels($fields, null, Operation::Create));
     }
 
     private function editModal(string $key): RecordModal
@@ -345,7 +345,7 @@ final readonly class ResourceController
 
         return new RecordModal(
             ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
-            optionLabels: $this->form->optionLabels($fields, $record),
+            optionLabels: $this->form->optionLabels($fields, $record, Operation::Edit),
             lockedForm: $shown->isLocked ? $this->resource->resolveForm()->toSchema($shown) : Absent::Property,
             record: $values,
         );
@@ -419,7 +419,7 @@ final readonly class ResourceController
 
         return [
             'resource' => fn (): OnceProp => $this->resource($record, $this->tables->of($this->resource), $page),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record, $page === Page::View ? Operation::View : Operation::Edit),
             ...$this->pageProps($request, $record, $page, $isShown ? $this->shown($record, $fields, $page) : []),
         ];
     }

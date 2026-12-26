@@ -312,7 +312,7 @@ async fn option_form<'p, U: PanelUser>(
     let resource = panel.resource_at(user, slug).await?;
     let access = resource.schema().form_access(user).await?;
     if let Some(options) = morph_type(&*resource, field, of.kind(), of.operation()) {
-        if !granted(access.type_modals(field, of.kind())) {
+        if !granted(access.type_modals(field, of.kind()).declared_by(&options)) {
             return Err(laravel::abort(403));
         }
         return options
@@ -321,9 +321,9 @@ async fn option_form<'p, U: PanelUser>(
             .map(|related| &**related)
             .ok_or_else(|| laravel::abort(403));
     }
-    if !granted(access.select_modals(field)) {
-        return Err(laravel::abort(403));
-    }
+    relationship(&*resource, field, of.operation())
+        .filter(|options| granted(access.select_modals(field).declared_by(options)))
+        .ok_or_else(|| laravel::abort(403))?;
     panel
         .related(Some(user), &*resource, field)
         .await?

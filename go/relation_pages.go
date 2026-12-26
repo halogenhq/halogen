@@ -532,9 +532,9 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 
 func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	viewing := r.URL.Query().Get("operation") == string(schema.OperationView)
-	page, name := recordEdit, bind.BuiltinEdit
+	page, name, operation := recordEdit, bind.BuiltinEdit, schema.OperationEdit
 	if viewing {
-		page, name = recordView, bind.BuiltinView
+		page, name, operation = recordView, bind.BuiltinView, schema.OperationView
 	}
 	mp, err := pg.bindManager(r, page)
 	if err != nil {
@@ -560,7 +560,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	labels, err := mp.optionLabels(r, record)
+	labels, err := mp.resource.optionLabels(r, operation, record)
 	if err != nil {
 		return web.Fail(err)
 	}

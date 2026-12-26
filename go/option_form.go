@@ -33,18 +33,6 @@ type selectModals struct {
 	records *bind.Records
 }
 
-// modalsKey is the key of the modals of the select field that r names, or
-// of the type that its parent names for a polymorphic relationship's record
-// select.
-func modalsKey(r *web.Request) string {
-	field := r.PathValue("field")
-	if kind := strings.TrimSpace(r.URL.Query().Get("parent")); kind != "" {
-		return bind.TypeModalsKey(field, kind)
-	}
-
-	return field
-}
-
 func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, r := range p.resources {
@@ -122,10 +110,6 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 	return &creates, nil
 }
 
-func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, error) {
-	return r.selectModalsOf(ctx, r.resolved.inputs)
-}
-
 // selectAsked returns the relationship select that q names, on the page that it names.
 func (r *resource) selectAsked(q *web.Request) (bind.Input, bool) {
 	chooses := func(input bind.Input) bool { return input.Related != nil || input.Morph != nil }
@@ -139,68 +123,55 @@ func (r *resource) selectModalsAsked(q *web.Request) (selectModals, error) {
 	if !ok {
 		return selectModals{}, nil
 	}
-	offered, err := r.selectModalsOf(q, []bind.Input{input})
+	access, err := r.fieldAccess(q)
+	if err != nil {
+		return selectModals{}, err
+	}
+	offered, err := r.selectModals(q, access, input)
 
-	return offered[modalsKey(q)], err
+	return offered[strings.TrimSpace(q.URL.Query().Get("parent"))], err
 }
 
-func (r *resource) selectModalsOf(ctx context.Context, inputs []bind.Input) (map[string]selectModals, error) {
-	access, err := r.fieldAccess(ctx)
-	if err != nil {
-		return nil, err
-	}
+// selectModals returns the modals that field, a relationship select, opens for the user on ctx as its related resource
+// allows them: its own under "", and those of a polymorphic relationship's record select under each type's name.
+func (r *resource) selectModals(ctx context.Context, access bind.Access, field bind.Input) (map[string]selectModals, error) {
 	modals := map[string]selectModals{}
 	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok {
+	if !ok || access.IsLocked(field.Field.Column) {
 		return modals, nil
 	}
-	for _, field := range inputs {
-		if access.IsLocked(field.Field.Column) {
+	for i, input := range field.Selects() {
+		if !input.Modals.Any() || input.Related == nil {
 			continue
 		}
-		for _, input := range field.Selects() {
-			if err := r.grantSelectModals(ctx, panel, field, input, modals); err != nil {
+		related, ok := panel.resourceOf(input.Related)
+		if !ok {
+			continue
+		}
+		canList, err := isAllowed(related.authorizeViewAny(ctx))
+		if err != nil {
+			return nil, err
+		}
+		if !canList {
+			continue
+		}
+		grant := input.Modals
+		if grant.CreateOptionForm {
+			if grant.CreateOptionForm, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
 				return nil, err
 			}
 		}
+		if !grant.Any() {
+			continue
+		}
+		var kind string
+		if field.Morph != nil {
+			kind = field.Morph.Types[i].Name
+		}
+		modals[kind] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[input.CreateForm], related), records: input.Records}
 	}
 
 	return modals, nil
-}
-
-// grantSelectModals grants the modals of input, a relationship select or a
-// type of field's polymorphic one, as its related resource allows them.
-func (r *resource) grantSelectModals(ctx context.Context, panel *panel, field, input bind.Input, modals map[string]selectModals) error {
-	offered, column := input.Modals, input.Field.Column
-	if !offered.Any() || input.Related == nil {
-		return nil
-	}
-	if field.Morph != nil {
-		for _, of := range field.Morph.Types {
-			if of.Related == input.Related {
-				column = bind.TypeModalsKey(column, of.Name)
-			}
-		}
-	}
-	related, ok := panel.resourceOf(input.Related)
-	if !ok {
-		return nil
-	}
-	canList, err := isAllowed(related.authorizeViewAny(ctx))
-	if err != nil || !canList {
-		return err
-	}
-	grant := offered
-	if offered.CreateOptionForm {
-		if grant.CreateOptionForm, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
-			return err
-		}
-	}
-	if grant.Any() {
-		modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[input.CreateForm], related), records: input.Records}
-	}
-
-	return nil
 }
 
 func (r *resource) findKey(ctx context.Context, key string) (any, error) {
@@ -310,7 +281,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	optionLabels, err := related.optionLabels(r, record)
+	optionLabels, err := related.resource.optionLabels(r, schema.OperationEdit, record)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -18,7 +18,7 @@ use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
     Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation, RuleKind,
-    SchemaError, field, item_fields,
+    SchemaError, field, item_fields, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -1145,9 +1145,10 @@ pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> larave
 pub(crate) async fn item_search_result_labels<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<Vec<(String, Value)>> {
     let mut chosen: BTreeMap<String, (&Field, Vec<Value>)> = BTreeMap::new();
-    for item in item_fields(fields, values) {
+    for item in shown_item_fields(fields, values, operation) {
         let (Some(_), Some(value)) = (item.field.search_options(), item.values.get(item.field.name())) else {
             continue;
         };

@@ -33,10 +33,18 @@ final readonly class FormChoices
 {
     public function __construct(private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
 
-    /** The page whose field the request asks about, which names the record that it edits. */
-    public static function operation(Request $request): Operation
+    /**
+     * The page whose field the request asks about, which names the record that it edits. A page of its own form has one.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function operation(Resource $resource, Request $request): Operation
     {
-        return ListQuery::text($request->query('record')) === null ? Operation::Create : Operation::Edit;
+        return match (true) {
+            $resource instanceof PageResource => $resource->operation(),
+            ListQuery::text($request->query('record')) === null => Operation::Create,
+            default => Operation::Edit,
+        };
     }
 
     /**
@@ -137,7 +145,7 @@ final readonly class FormChoices
 
     private static function answers(Field $field): bool
     {
-        return $field instanceof ChoosesRecords || $field instanceof RichEditor || $field instanceof ListField
+        return $field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof RichEditor || $field instanceof ListField
             || $field->related instanceof OffersOptions || FieldOptions::offers($field);
     }
 

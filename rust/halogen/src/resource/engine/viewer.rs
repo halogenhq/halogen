@@ -187,7 +187,7 @@ impl<U: PanelUser> Viewer for Option<&U> {
             form.access(user).await?.unseen().leave_out_of(&mut values);
             let option_labels = if has_option_labels(form) {
                 let panel = crate::panel::current::<U>().await?;
-                form_option_labels(Some(&panel), user, form, &values).await?
+                form_option_labels(Some(&panel), user, form, &values, schema::Operation::Create).await?
             } else {
                 OptionLabels::default()
             };

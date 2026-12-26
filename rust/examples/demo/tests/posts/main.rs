@@ -28,6 +28,7 @@ mod mcp;
 mod notifications;
 mod option_forms;
 mod page_actions;
+mod page_fields;
 mod policy_calls;
 mod query_counts;
 mod read_only;

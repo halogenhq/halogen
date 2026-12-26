@@ -55,7 +55,7 @@ pub use fields::relation::OPTIONS_LIMIT;
 pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
-pub(crate) use fields::repeater::{Items, format_items, item_fields, item_form_fields, located};
+pub(crate) use fields::repeater::{Items, format_items, item_fields, item_form_fields, located, shown_item_fields};
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
     ChildPolicy, ChildWrite, ChildWrites, Children, RecordValues, item_values, kept_children_error,
@@ -116,8 +116,8 @@ use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::form::field::FieldAbility;
-use crate::resource::DeclarationId;
 use crate::resource::unseen::Unseen;
+use crate::resource::{DeclarationId, RecordOptions};
 use crate::schema;
 pub use crate::schema::{
     ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
@@ -298,6 +298,25 @@ pub struct SelectModals {
     pub table_select: bool,
 }
 
+impl SelectModals {
+    fn or(self, other: Self) -> Self {
+        Self {
+            create_option_form: self.create_option_form || other.create_option_form,
+            edit_option_form: self.edit_option_form || other.edit_option_form,
+            table_select: self.table_select || other.table_select,
+        }
+    }
+
+    /// Those of them that a select of `options` declares: another one on its column may declare others.
+    pub(crate) fn declared_by(self, options: &RecordOptions) -> Self {
+        Self {
+            create_option_form: self.create_option_form && options.has_create_option_form(),
+            edit_option_form: self.edit_option_form && options.has_edit_option_form(),
+            table_select: self.table_select && options.has_table_select(),
+        }
+    }
+}
+
 pub(crate) fn positions<C, S: Serializer>(checks: &[(usize, C)], serializer: S) -> Result<S::Ok, S::Error> {
     serializer.collect_seq(checks.iter().map(|(position, _)| position))
 }
@@ -363,16 +382,17 @@ impl FieldAccess {
         }
     }
 
-    /// The modals that the relationship select `field` opens for the user.
+    /// The modals that the relationship selects on `field` open for the user.
     pub(crate) fn select_modals(&self, field: &str) -> SelectModals {
         self.select_modals.get(field).copied().unwrap_or_default()
     }
 
     pub(crate) fn grant_select_modals(&mut self, field: &'static str, modals: SelectModals) {
-        self.select_modals.insert(field, modals);
+        let granted = self.select_modals.entry(field).or_default();
+        *granted = granted.or(modals);
     }
 
-    /// The modals that the record select `field` of a polymorphic relation opens for the user while its type is
+    /// The modals that the record selects `field` of a polymorphic relation open for the user while the type is
     /// `kind`, the type's morph name.
     pub fn type_modals(&self, field: &str, kind: &str) -> SelectModals {
         self.type_modals
@@ -383,15 +403,17 @@ impl FieldAccess {
     }
 
     pub(crate) fn grant_type_modals(&mut self, field: &'static str, kind: &'static str, modals: SelectModals) {
-        self.type_modals.entry(field).or_default().insert(kind, modals);
+        let granted = self.type_modals.entry(field).or_default().entry(kind).or_default();
+        *granted = granted.or(modals);
     }
 
-    pub(crate) fn show_type_modals(&self, field: &str, props: &mut Map<String, Value>) {
-        let Some(types) = self.type_modals.get(field) else {
+    pub(crate) fn show_type_modals(&self, field: &Field, props: &mut Map<String, Value>) {
+        let Some(morph) = field.morph() else {
             return;
         };
         let mut shown = Map::new();
-        for (kind, modals) in types {
+        for (kind, options) in &morph.types {
+            let modals = self.type_modals(field.name(), kind).declared_by(options);
             let mut granted = Map::new();
             for (key, open) in [
                 ("createOptionForm", modals.create_option_form),
@@ -411,8 +433,11 @@ impl FieldAccess {
         }
     }
 
-    pub(crate) fn show_select_modals(&self, field: &str, props: &mut Map<String, Value>) {
-        let modals = self.select_modals(field);
+    pub(crate) fn show_select_modals(&self, field: &Field, props: &mut Map<String, Value>) {
+        let Some(options) = field.relationship() else {
+            return;
+        };
+        let modals = self.select_modals(field.name()).declared_by(options);
         for (key, granted) in [
             ("createOptionForm", modals.create_option_form),
             ("editOptionForm", modals.edit_option_form),

@@ -656,7 +656,7 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 		}
 		view.Resource.Breadcrumbs = slices.Concat(pg.crumbs(r), view.Resource.Breadcrumbs)
 	}
-	if view.OptionLabels, err = pg.optionLabels(r, record); err != nil {
+	if view.OptionLabels, err = pg.resource.optionLabels(r, schema.OperationView, record); err != nil {
 		return view, err
 	}
 	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {

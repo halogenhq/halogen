@@ -7,8 +7,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::form::{
-    Field, FieldAccess, FormSpec, item_fields, item_form_fields, item_search_result_labels, located,
-    search_result_labels, search_results,
+    Field, FieldAccess, FormSpec, item_form_fields, item_search_result_labels, located, search_result_labels,
+    search_results, shown_item_fields,
 };
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -151,12 +151,13 @@ pub(crate) fn icon_options<U: PanelUser>(panel: &AnyPanel<U>, only: &[Icon], que
 pub(crate) fn icon_labels<'a>(
     fields: impl IntoIterator<Item = &'a Field> + Clone,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> BTreeMap<String, IconNodes> {
     let own = fields
         .clone()
         .into_iter()
         .map(|field| (field.name().to_owned(), field, values.get(field.name())));
-    let items = item_fields(fields, values)
+    let items = shown_item_fields(fields, values, operation)
         .into_iter()
         .map(|item| (item.path, item.field, item.values.get(item.field.name())));
     let mut labels: BTreeMap<String, IconNodes> = BTreeMap::new();
@@ -202,9 +203,11 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
     user: &U,
     form: &FormSpec,
     values: &Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<OptionLabels> {
     let mut labels = OptionLabels::default();
-    for field in form.fields() {
+    let shown: Vec<&Field> = form.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+    for field in &shown {
         let (Some(options), Some(value)) = (
             field.record_options_in(values),
             values.get(field.name()).filter(|value| !value.is_null()),
@@ -234,20 +237,20 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
         };
         labels.0.insert(field.name().to_owned(), label);
     }
-    for field in form.fields() {
+    for field in &shown {
         if let Some(value) = values.get(field.name())
             && let Some(label) = search_result_labels(field, value).await?
         {
             labels.0.insert(field.name().to_owned(), serde_json::from_value(label)?);
         }
     }
-    for (path, label) in item_search_result_labels(form.fields(), values).await? {
+    for (path, label) in item_search_result_labels(shown.iter().copied(), values, operation).await? {
         labels.0.insert(path, serde_json::from_value(label)?);
     }
-    for (path, options) in item_option_labels(panel, Some(user), form.fields(), values).await? {
+    for (path, options) in item_option_labels(panel, Some(user), shown.iter().copied(), values, operation).await? {
         labels.0.insert(path, OptionLabel::Options(options));
     }
-    let icons = icon_labels(form.fields().collect::<Vec<_>>(), values);
+    let icons = icon_labels(shown, values, operation);
     labels
         .0
         .extend(icons.into_iter().map(|(path, nodes)| (path, OptionLabel::Icons(nodes))));
@@ -260,11 +263,12 @@ pub(crate) async fn item_option_labels<'a, U: Send + Sync + 'static>(
     user: Option<&U>,
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
+    operation: Operation,
 ) -> laravel::Result<BTreeMap<String, Vec<SelectOption>>> {
     // The keys chosen at each path, and at a polymorphic relation's, of each type.
     type Chosen<'o> = BTreeMap<(String, Option<String>), (&'o RecordOptions, Vec<Value>)>;
     let mut chosen = Chosen::new();
-    for item in item_fields(fields, values) {
+    for item in shown_item_fields(fields, values, operation) {
         let name = item.field.name();
         let (Some(options), Some(value)) = (
             item.field.record_options_in(item.values),

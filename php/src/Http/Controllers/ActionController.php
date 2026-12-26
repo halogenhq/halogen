@@ -191,7 +191,7 @@ final readonly class ActionController
             footerActions: $footers ?? Absent::Property,
             heading: $own?->modalHeadingOf === null ? Absent::Property : ($own->modalHeadingOf)($found),
             iconNodes: IconDrawings::in($footers) ?? Absent::Property,
-            optionLabels: ($labels = $this->records->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
+            optionLabels: ($labels = $this->records->labels($fields, $values, Operation::Create))->entries === [] ? Absent::Property : $labels,
         ))->header('Cache-Control', 'no-store');
     }
 

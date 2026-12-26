@@ -459,6 +459,25 @@ func ShownOn(operation schema.Operation) func(Input) bool {
 	return func(input Input) bool { return !slices.Contains(input.HiddenOn, operation) }
 }
 
+// On returns the fields of inputs that operation's page shows, with those of
+// each list's items.
+func On(inputs []Input, operation schema.Operation) []Input {
+	shown := slices.DeleteFunc(slices.Clone(inputs), func(input Input) bool { return !ShownOn(operation)(input) })
+	for i, input := range shown {
+		if input.Items == nil {
+			continue
+		}
+		items := *input.Items
+		items.Kinds = slices.Clone(items.Kinds)
+		for at, kind := range items.Kinds {
+			items.Kinds[at].Inputs = On(kind.Inputs, operation)
+		}
+		shown[i].Items = &items
+	}
+
+	return shown
+}
+
 // Writes reports whether the input writes its column on operation.
 func (i Input) Writes(operation schema.Operation) bool {
 	return !slices.Contains(i.Unwritten, operation)
