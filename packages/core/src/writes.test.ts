@@ -17,6 +17,7 @@ import {
     fieldErrors,
     isConfirmationRequired,
     isUnauthenticated,
+    isReturning,
     isVisiting,
     isWriting,
     requestJson,
@@ -176,6 +177,26 @@ describe('yieldToWrites', () => {
         fire('start', 'patch');
         expect(cancel).not.toHaveBeenCalled();
         fire('finish', 'patch');
+    });
+});
+
+describe('isReturning', () => {
+    const popTo = (state: object | null) => window.dispatchEvent(new PopStateEvent('popstate', { state }));
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+    it('holds from the way back to a page until its scroll is restored', async () => {
+        expect(isReturning()).toBe(false);
+        popTo({ page: {} });
+        expect(isReturning()).toBe(true);
+        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'history' } }));
+        expect(isReturning(), 'the scroll is restored in the next frame').toBe(true);
+        await frame();
+        expect(isReturning()).toBe(false);
+    });
+
+    it('ignores a link to a place on the page', () => {
+        popTo(null);
+        expect(isReturning()).toBe(false);
     });
 });
 

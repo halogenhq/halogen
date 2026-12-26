@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import type {
-    Action,
-    Column,
-    RecordActionState,
-    ResourceRecord,
-    Resource,
-    TableQuery,
-    TableWidgetData,
+import {
+    trackVisits,
+    type Action,
+    type Column,
+    type RecordActionState,
+    type ResourceRecord,
+    type Resource,
+    type TableQuery,
+    type TableWidgetData,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -225,6 +226,16 @@ describe("a list's renders", () => {
         render(on(reload(pageWith(), recordProps(long))));
         expect(rowBoxes()).toHaveLength(21);
         expect(takeListRenders()).toBe(2);
+    });
+
+    it('are one as the user comes back to a long page, whose scroll needs the height of every row', async () => {
+        const stop = trackVisits();
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+        const long = Array.from({ length: 21 }, (_, index) => ({ ...posts[0], id: index + 1 }));
+        render(on(reload(pageWith(), recordProps(long))));
+        expect(rowBoxes()).toHaveLength(21);
+        expect(takeListRenders()).toBe(1);
+        stop();
     });
 
     it("are none as the tabs' counts arrive, which the tabs show", async () => {
