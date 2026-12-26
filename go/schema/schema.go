@@ -488,7 +488,9 @@ const (
 	// The time without the date, as in "2:30 PM": a timestamp's in the viewer's
 	// time zone, and a time of day, as "18:30:00", as it is.
 	DateFormatTime DateFormat = "time"
-	// How long ago the moment was, or how far ahead it is, as in "3 days ago".
+	// How long ago the moment was, or how far ahead it is, as in "3 days ago". More
+	// than 30 days away, it is the day, as in "Mar 4", with its year when it isn't
+	// this one.
 	DateFormatSince DateFormat = "since"
 )
 

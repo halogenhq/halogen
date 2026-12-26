@@ -6,6 +6,7 @@ import { resourceCacheTag } from './cache-tags';
 import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
 import { keepPageOnRefusal } from './errors';
 import type { Translator } from './i18n';
+import { resetFailedParts } from './part-load-error';
 import { afterVisits, failed, isVisiting } from './writes';
 
 export { type ActionModalOptions, type LoadedModal, createActionModal } from './action-modal';
@@ -65,6 +66,9 @@ type OpenedAction = { action: Action; url: string; options: RunOptions };
 type ActionRunSnapshot = {
     // The action whose modal the user opened, which stays as the modal closes.
     opened: OpenedAction | null;
+    // Which opening it is. A renderer draws each modal anew, so that nothing of the last one stays, such as the failure
+    // of its code to load.
+    opening: number;
     open: boolean;
     // The endpoint of the action that is running without a modal, whose trigger spins.
     running: string | null;
@@ -96,7 +100,7 @@ type ActionRun = {
 export function createActionRun(initial: ActionRunOptions): ActionRun {
     const listeners = new Set<() => void>();
     let options = initial;
-    let snapshot: ActionRunSnapshot = { opened: null, open: false, running: null };
+    let snapshot: ActionRunSnapshot = { opened: null, opening: 0, open: false, running: null };
     let origin = NOWHERE;
 
     const show = (changes: Partial<ActionRunSnapshot>) => {
@@ -104,8 +108,9 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
         listeners.forEach((listener) => listener());
     };
     const openModal = (opened: OpenedAction) => {
+        resetFailedParts();
         options.onOpen?.(opened.action);
-        show({ opened, open: true });
+        show({ opened, opening: snapshot.opening + 1, open: true });
     };
 
     return {

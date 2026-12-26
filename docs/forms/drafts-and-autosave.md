@@ -87,6 +87,8 @@ The form shows one status beside its buttons, the first of these that applies:
 | Unsaved changes | The form has changes that aren't saved. |
 | Saved | The last automatic save succeeded. |
 
+Your team may go on typing while a save runs. If the save returns to the same form, what they changed stays there as an unsaved change. If it opens another page, those later changes are lost.
+
 If the connection drops during a save, the status says so. The form keeps its values and saves again once the browser is back online.
 
 If a save finds a wrong value, the form goes to the first one. It opens the [tab](sections.md#tabs), the section or the item that holds the field.

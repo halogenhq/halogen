@@ -472,6 +472,22 @@ export function runForms({ mount }: FormsOptions): void {
             });
         });
 
+        it('keeps what the user types while it saves, as an unsaved change', async () => {
+            const fields = [text('title', 'Title'), text('excerpt', 'Excerpt')];
+            await form.show(fields, { record: { title: 'Async', excerpt: 'Short', version: 1 } });
+            await write('Title', 'Async traits');
+            const { options } = await form.save();
+            options.onStart?.({} as never);
+            await write('Title', 'Async traits, explained');
+            const record = { id: 1, title: 'Async traits', excerpt: 'Short', version: 2 };
+            await options.onSuccess?.({ props: { record }, flash: {} } as never, {} as never);
+            options.onFinish?.({} as never);
+            await settle();
+            expect(await value('Title')).toBe('Async traits, explained');
+            await find({ text: 'Unsaved changes' });
+            expect(await form.saved()).toMatchObject({ title: 'Async traits, explained', version: 2 });
+        });
+
         describe('with live validation', () => {
             it('asks the server to validate a field alone once the user leaves it, and leaves others to the save', async () => {
                 await form.show([

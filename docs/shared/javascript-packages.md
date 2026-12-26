@@ -196,7 +196,7 @@ formatDate(order.placed_at, {
 })?.text // 2 hours ago
 ```
 
-`format` is `date`, `dateTime`, `time` or `since`. You may set `dateStyle` and `timeStyle` to `short`, `medium`, `long` or `full`. The default date is `medium` and the default time `short`. For `since`, `now` sets the moment to count from.
+`format` is `date`, `dateTime`, `time` or `since`. You may set `dateStyle` and `timeStyle` to `short`, `medium`, `long` or `full`. The default date is `medium` and the default time `short`. For `since`, `now` sets the moment to count from. A moment more than 30 days away gives its day instead, such as `Nov 11`.
 
 The answer also has `machine`, for the `dateTime` attribute of a `<time>` element, and `full`, for its title. If the text isn't a date, you receive `null`.
 

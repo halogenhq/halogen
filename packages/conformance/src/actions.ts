@@ -477,6 +477,47 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(dialog.getByRole('button', { name: 'Schedule' })).toHaveProperty('disabled', false);
             });
 
+            it('goes on from its heading once the record has loaded, after a modal that read none', async () => {
+                const held = holds();
+                const field = (name: string, label: string) => ({
+                    component: 'TextInput',
+                    name,
+                    label,
+                    required: false,
+                });
+                const schema = [field('title', 'Title'), field('note', 'Note')] as Action['schema'];
+                const extraFooterActions = [{ ...archive, name: 'preview', label: 'Preview' }];
+                await onRow(
+                    [
+                        handOver,
+                        { ...schedule, modalHeading: undefined, schema },
+                        { ...review, recordModal: true, extraFooterActions },
+                    ],
+                    { 'hand-over': {}, schedule: {}, publish: {} },
+                );
+                const focuses = (dialog: HTMLElement, role: string, name: string) =>
+                    waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole(role, { name })));
+                const cancels = async (dialog: HTMLElement) => {
+                    await click(within(dialog).getByRole('button', { name: 'Cancel' }));
+                    await waitFor(() => expect(dialog.isConnected).toBe(false));
+                };
+                await push('Change author');
+                await cancels(await get('dialog', 'Hand the post over'));
+
+                await pick('Schedule');
+                const form = await get('dialog', 'Schedule “Rust in production”');
+                await focuses(form, 'heading', 'Schedule “Rust in production”');
+                await held[0].answer({ fill: { title: 'Rust night', note: null } });
+                await focuses(form, 'textbox', 'Note');
+                await cancels(form);
+
+                await pick('Publish');
+                const confirmation = await get('dialog', 'Publish “Rust in production”');
+                await focuses(confirmation, 'heading', 'Publish “Rust in production”');
+                await held[1].answer({});
+                await focuses(confirmation, 'button', 'Publish');
+            });
+
             it("is described by the record's own words once they arrive, or by its heading without any", async () => {
                 const held = holds();
                 const asking = [{ ...review, recordModal: true }];

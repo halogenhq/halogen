@@ -682,6 +682,51 @@ describe("a session's save", () => {
         expect(visits[1].data).toMatchObject({ version: 2 });
     });
 
+    it('starts over from the record as saved, and keeps what the user typed while the save ran', async () => {
+        const { session, form } = open({ components: post, operation: 'edit', record });
+        session.setValue('title', 'Hello, world');
+        session.submit('patch', '/admin/posts/1');
+        session.setValue('excerpt', 'Short, and more');
+        await land(visits[0], page({ record: { title: 'Hello, World', excerpt: 'Short', version: 2 } }));
+        expect(form().values).toEqual({ title: 'Hello, World', excerpt: 'Short, and more' });
+        expect(form().isDirty).toBe(true);
+        session.submit('patch', '/admin/posts/1');
+        expect(visits[1].data).toEqual({ title: 'Hello, World', excerpt: 'Short, and more', version: 2 });
+    });
+
+    it("saves nothing again on its own that the user's save was refused, until the next change", async () => {
+        vi.useFakeTimers();
+        const { session } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+            autosave: { delay: 1000 },
+        });
+        session.setValue('title', '');
+        session.submit('patch', '/admin/posts/1');
+        visits[0].options.onStart?.({} as never);
+        visits[0].options.onError?.({ title: 'Required.' });
+        visits[0].options.onFinish?.({} as never);
+        vi.advanceTimersByTime(2000);
+        expect(visits).toHaveLength(1);
+        session.setValue('title', 'Hello, world');
+        vi.advanceTimersByTime(1000);
+        expect(visits.map(({ url }) => url)).toEqual(['/admin/posts/1', '/p/1?_autosave=1']);
+    });
+
+    it('counts what the user typed while the save of a form without a record ran as changed', async () => {
+        const { session, form } = open({ components: post });
+        session.setValue('title', 'Hello');
+        session.submit('patch', '/admin/settings');
+        session.setValue('title', 'Hello, world');
+        await land(visits[0], page({}));
+        expect(form().values.title).toBe('Hello, world');
+        expect(form().isDirty).toBe(true);
+        session.setValue('title', 'Hello');
+        expect(form().isDirty).toBe(false);
+    });
+
     it("saves a section's fields alone and keeps the user's changes to the others", async () => {
         const fields = [text('name'), text('password', { type: 'password' })];
         const { session, form } = open({
