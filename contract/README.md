@@ -187,6 +187,19 @@ A select filter finds its options at `GET {list}/filters/{filter}/options`, wher
 
 A select in a filter's form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
 
+## Ask about a field of a form
+
+A field asks the server while the user types: for its options, its table, its option form, the people to mention, and the form and preview of a block. Every such request, under `{form}/fields/{field}/`, names the page that it comes from with one key of the query string:
+
+| `record` | The page |
+|---|---|
+| The route key of a record | The Edit page, or a modal that edits that record |
+| Absent or empty | The Create page, or a modal that creates a record |
+
+A form may have two fields on one column, one for each page. The field that the named page shows answers. If only one of the two can answer, it answers for both pages. The form of an action, of a filter or of a dashboard names no record.
+
+An upload names its page the same way.
+
 ## Carry a list to its records
 
 A link from a list to a record's Edit or View page has the list's query under one key. The page's previous and next records follow that list.

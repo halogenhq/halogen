@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-    import { type FieldProps, type TreeSelect } from '@halogenhq/core';
+    import { fieldUrl, type FieldProps, type TreeSelect } from '@halogenhq/core';
     import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { Tree } from '@ui-sdk/svelte/tree';
@@ -39,17 +39,14 @@
         // The URL of the form's owner, under which the tree loads its records.
         optionsUrl: string;
         optionLabel?: string;
-        // Goes with the load of a tree that ignores the record being edited.
+        // The record that the form edits.
         recordKey?: string;
     } = $props();
     const t = useTranslator();
     let box: HTMLElement;
     let open = $state(false);
 
-    const loaded = useJson<unknown>(() => `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options`, {
-        params: () =>
-            component.relationship.ignoreRecord && recordKey !== undefined ? { record: recordKey } : undefined,
-    });
+    const loaded = useJson<unknown>(() => fieldUrl(optionsUrl, component.name, 'options', recordKey));
     const options = $derived(Array.isArray(loaded.data) ? (loaded.data as SelectOption[]) : []);
     const failed = $derived(loaded.error !== undefined || (!loaded.loading && !Array.isArray(loaded.data)));
     const items = $derived(nestOptions(options));

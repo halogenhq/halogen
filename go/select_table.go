@@ -16,11 +16,10 @@ import (
 
 // The user must see the select, be allowed to change it and list the related records, or it is a 403.
 func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
-	offered, err := pg.resource.selectModals(r)
+	modals, err := pg.resource.selectModalsAsked(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	modals := offered[modalsKey(r)]
 	if !modals.grant.TableSelect || modals.records == nil {
 		return web.Abort(http.StatusForbidden)
 	}

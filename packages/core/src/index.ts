@@ -55,6 +55,7 @@ export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
 export { fieldOptions } from './custom';
+export { fieldQuery, fieldUrl } from './field-url';
 export { hostForm } from './host-form';
 export {
     isObject,

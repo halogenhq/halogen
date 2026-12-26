@@ -173,7 +173,7 @@ describe('SelectField', () => {
         controlled(null, (props) => <SelectField component={component} optionsUrl={url} recordKey="4" {...props} />);
         await waitFor(() =>
             expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '4', page: 1 } }),
+                expect.objectContaining({ url: `${url}/fields/parent_id/options?record=4`, params: { page: 1 } }),
             ),
         );
         vi.restoreAllMocks();

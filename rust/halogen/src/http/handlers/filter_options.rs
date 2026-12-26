@@ -147,7 +147,8 @@ async fn field_options<U: PanelUser>(
         return Err(laravel::abort(404));
     };
     let access = form.access(user).await?;
-    form_options(panel, user, form, &access, field, OptionsQuery::of(request))
+    let query = OptionsQuery::of(request);
+    form_options(panel, user, form, (&access, Operation::Create), field, query)
         .await
         .map(Json)
 }

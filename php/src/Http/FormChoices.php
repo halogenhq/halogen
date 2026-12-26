@@ -8,16 +8,20 @@ use Closure;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
+use Halogen\Form\ListField;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
+use Halogen\RelatedValues\OffersOptions;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Operation;
 use Halogen\Schema\OptionModals;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -29,6 +33,27 @@ final readonly class FormChoices
 {
     public function __construct(private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
 
+    /** The page whose field the request asks about, which names the record that it edits. */
+    public static function operation(Request $request): Operation
+    {
+        return ListQuery::text($request->query('record')) === null ? Operation::Create : Operation::Edit;
+    }
+
+    /**
+     * The field at a place after the lists that hold it: of two on one column that answer, the one that the operation's
+     * page shows.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Field>
+     */
+    public static function chain(Resource $resource, string $name, Operation $operation): array
+    {
+        $fields = $resource->resolveForm()->fields;
+        $answering = array_values(array_filter($fields, self::answers(...)));
+
+        return FormTree::chain($answering, $name, shownOn: $operation) ?: FormTree::chain($answering, $name) ?: FormTree::chain($fields, $name);
+    }
+
     /**
      * A field that the user may choose in. One that shows its value alone offers nothing.
      *
@@ -36,10 +61,10 @@ final readonly class FormChoices
      *
      * @throws AuthorizationException
      */
-    public function field(Resource $resource, string $name): Field
+    public function field(Resource $resource, string $name, Operation $operation): Field
     {
         // A field of an item is at `sections.story.post_id`, whatever the item.
-        $chain = FormTree::chain($resource->resolveForm()->fields, $name) ?: throw new NotFoundHttpException;
+        $chain = self::chain($resource, $name, $operation) ?: throw new NotFoundHttpException;
         foreach ($chain as $field) {
             // A field that the policy decides on each record is on some record's page.
             if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
@@ -79,9 +104,9 @@ final readonly class FormChoices
      *
      * @throws AuthorizationException
      */
-    public function opened(Resource $resource, string $name, string $modal, ?string $type): array
+    public function opened(Resource $resource, string $name, Operation $operation, string $modal, ?string $type): array
     {
-        $field = $this->field($resource, $name);
+        $field = $this->field($resource, $name, $operation);
         $offered = $field instanceof ChoosesRecords ? $field->relatedRecords($type) : null;
         // A field of one model has no type, and a URL that names one asks for another field's records.
         if ($offered === null || $type !== null && ! $field instanceof MorphKey) {
@@ -108,6 +133,12 @@ final readonly class FormChoices
         $this->access->authorize($related, 'update', $record);
 
         return $record;
+    }
+
+    private static function answers(Field $field): bool
+    {
+        return $field instanceof ChoosesRecords || $field instanceof RichEditor || $field instanceof ListField
+            || $field->related instanceof OffersOptions || FieldOptions::offers($field);
     }
 
     private static function isOpen(Field $field): bool

@@ -248,7 +248,7 @@ func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
 	}
 	field := r.PathValue("field")
 	owner, _, _ := strings.Cut(field, ".")
-	input, ok := fieldAt(pg.inputs, field)
+	input, ok := fieldAt(pg.inputs, field, operation)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}

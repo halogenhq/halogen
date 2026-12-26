@@ -147,7 +147,7 @@ describe('CheckboxListField', () => {
         expect(onChange).toHaveBeenLastCalledWith(['PostPolicy::update']);
         expect(request).toHaveBeenCalledTimes(1);
         expect(request.mock.calls[0][0]).toEqual(
-            expect.objectContaining({ url: '/admin/roles/fields/permissions/options', params: { record: '7' } }),
+            expect.objectContaining({ url: '/admin/roles/fields/permissions/options?record=7' }),
         );
     });
 });

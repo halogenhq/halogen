@@ -6,7 +6,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 | Bug | Who meets it and how |
 |---|---|
-| The options route takes the first of two fields that sit on one column | A form with one `Select` for the create page and another for the edit page on the same column: a search in the second offers the options of the first. The request needs to name its operation, which changes the contract and the three renderers |
 | Rust and Go refuse `soft_deletes` on a nested resource | A host whose child model has a trash. PHP allows it |
 
 ## Features

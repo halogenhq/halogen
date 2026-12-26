@@ -107,12 +107,14 @@
         value,
         optionLabel,
         resourceUrl,
+        recordKey,
     }: {
         component: PresentedField;
         value: unknown;
         optionLabel?: OptionLabel;
         // Of the resource whose form holds the field, which previews an editor's custom blocks.
         resourceUrl?: string;
+        recordKey?: string;
     } = $props();
 
     const shown = $derived(entryOf(component, value, optionLabel));
@@ -123,7 +125,7 @@
             markdown: component.component === 'MarkdownEditor',
             blocksUrl:
                 resourceUrl && 'customBlocks' in component && component.customBlocks?.length
-                    ? editorUrl(resourceUrl, component.name)
+                    ? editorUrl(resourceUrl, component.name, recordKey)
                     : undefined,
         };
     });

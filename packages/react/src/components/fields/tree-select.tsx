@@ -1,4 +1,4 @@
-import { type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
+import { fieldUrl, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
@@ -11,8 +11,8 @@ import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-// `optionsUrl` is the URL of the form's owner, under which the tree loads its records. `recordKey` goes with the load of a tree
-// that ignores the record being edited.
+// `optionsUrl` is the URL of the form's owner, under which the tree loads its records. `recordKey` names the
+// record that the form edits.
 type Props = FieldProps<TreeSelect> & {
     optionsUrl: string;
     optionLabel?: string;
@@ -32,14 +32,11 @@ export function TreeSelectField({
     disabled,
     ...props
 }: Props) {
-    const { name, relationship, nullable, required, placeholder, expanded } = component;
+    const { name, nullable, required, placeholder, expanded } = component;
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
-    const options = useTreeOptions(
-        `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`,
-        relationship.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
-    );
+    const options = useTreeOptions(fieldUrl(props.optionsUrl, name, 'options', props.recordKey));
     const items = useMemo(() => nestOptions(options.items), [options.items]);
     const chosen = toKey(value);
     const label =
@@ -142,8 +139,8 @@ function branches(items: TreeItemData[]): string[] {
     return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
 }
 
-function useTreeOptions(url: string, params: Record<string, string>) {
-    const { data, error, loading } = useJson<unknown>(url, { params });
+function useTreeOptions(url: string) {
+    const { data, error, loading } = useJson<unknown>(url);
     const items = Array.isArray(data) ? (data as SelectOption[]) : [];
     return { items, loading, failed: error !== undefined || (!loading && !Array.isArray(data)) };
 }

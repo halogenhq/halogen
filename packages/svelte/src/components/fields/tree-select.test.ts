@@ -54,7 +54,7 @@ describe('TreeSelectField', () => {
         );
         await waitFor(() =>
             expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '9' } }),
+                expect.objectContaining({ url: `${url}/fields/parent_id/options?record=9` }),
             ),
         );
         const trigger = screen.getByRole('button', { name: 'Parent' });

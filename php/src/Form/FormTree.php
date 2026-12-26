@@ -93,12 +93,13 @@ final class FormTree
      *
      * @param  list<Field>  $fields
      * @param  Operation|null  $writtenOn  Leaves out the fields that this operation doesn't write.
+     * @param  Operation|null  $shownOn  Leaves out the fields that this operation's page doesn't show.
      * @return list<Field>
      */
-    public static function chain(array $fields, string $place, ?Operation $writtenOn = null): array
+    public static function chain(array $fields, string $place, ?Operation $writtenOn = null, ?Operation $shownOn = null): array
     {
         foreach ($fields as $field) {
-            if ($writtenOn !== null && ! $field->writesOn($writtenOn)) {
+            if ($writtenOn !== null && ! $field->writesOn($writtenOn) || $shownOn !== null && ! $field->showsOn($shownOn)) {
                 continue;
             }
             $name = $field->name();
@@ -107,7 +108,7 @@ final class FormTree
             }
             foreach ($field instanceof ListField ? $field->itemForms() : [] as $form) {
                 $prefix = $form->schemaPath($name);
-                $inner = str_starts_with($place, $prefix) ? self::chain($form->fields, substr($place, strlen($prefix)), $writtenOn) : [];
+                $inner = str_starts_with($place, $prefix) ? self::chain($form->fields, substr($place, strlen($prefix)), $writtenOn, $shownOn) : [];
                 if ($inner !== []) {
                     return [$field, ...$inner];
                 }

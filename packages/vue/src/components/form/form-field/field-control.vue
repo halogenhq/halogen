@@ -82,7 +82,7 @@ const own = computed(() => {
         case 'CheckboxList':
             return { optionsUrl, recordKey };
         case 'IconPicker':
-            return { optionsUrl, path: path.value };
+            return { optionsUrl, path: path.value, recordKey };
         case 'RichEditor':
             return {
                 target: files?.target,
@@ -90,6 +90,7 @@ const own = computed(() => {
                 urls: files?.urls?.[path.value],
                 trackUpload: store.trackUpload,
                 resourceUrl,
+                recordKey,
             };
         case 'MarkdownEditor':
             return { target: files?.target, path: path.value, trackUpload: store.trackUpload };
@@ -107,6 +108,7 @@ const own = computed(() => {
         :value="field.value"
         :option-label="optionLabel"
         :resource-url="context.resourceUrl"
+        :record-key="context.recordKey"
     />
     <component :is="CONTROLS[component.component]" v-else :component="component" v-bind="{ ...shared, ...own }" />
 </template>

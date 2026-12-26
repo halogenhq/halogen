@@ -163,6 +163,8 @@ A field of a form may need the server while the user types. These paths start wi
 | `GET`, `POST blocks/{block}` | Shows the form of a block in a rich text, and draws its preview. |
 | `POST blocks/{block}/preview` | Draws a block that is already in the text. |
 
+On an edit page, add the key of the record to the query, as in `fields/customer_id/options?record=42`. The panel then answers for the field that the edit page shows. Without `record`, it answers for the create page.
+
 `POST form-state` works out the whole form after a change, for fields that depend on each other.
 
 ### Related records

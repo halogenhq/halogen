@@ -36,7 +36,7 @@ import (
 // operation's page: a 404 when path names no such field, and a 403 when the
 // user may not change it, or a list that holds it.
 func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation schema.Operation) (bind.Input, error) {
-	owner, field, ok := locateField(inputs, path, operation)
+	owner, field, ok := bind.Find(inputs, path, writtenOn(operation))
 	if _, takes := field.UploadRules(); !ok || !takes {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -51,48 +51,14 @@ func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation sc
 	return field, nil
 }
 
-func locateField(inputs []bind.Input, path string, operation schema.Operation) (owner, field bind.Input, found bool) {
-	head, rest, nested := strings.Cut(path, ".")
-	owner, found = InputAt(inputs, head, operation)
-	field = owner
-	for found && nested {
-		if field.Items == nil {
-			return owner, field, false
-		}
-		block := ""
-		if field.Items.Blocks {
-			if block, rest, nested = strings.Cut(rest, "."); !nested {
-				return owner, field, false
-			}
-		}
-		kind, ok := field.Items.Kind(block)
-		if !ok {
-			return owner, field, false
-		}
-		head, rest, nested = strings.Cut(rest, ".")
-		field, found = InputAt(kind.Inputs, head, operation)
-	}
-
-	return owner, field, found
-}
-
 // InputAt returns the field of inputs whose column is column, the one that
 // operation writes when two share it.
 func InputAt(inputs []bind.Input, column string, operation schema.Operation) (bind.Input, bool) {
-	found, ok := bind.Input{}, false
-	for _, input := range inputs {
-		if input.Field.Column != column {
-			continue
-		}
-		if input.Writes(operation) {
-			return input, true
-		}
-		if !ok {
-			found, ok = input, true
-		}
-	}
+	return bind.InputAt(inputs, column, writtenOn(operation))
+}
 
-	return found, ok
+func writtenOn(operation schema.Operation) func(bind.Input) bool {
+	return func(input bind.Input) bool { return input.Writes(operation) }
 }
 
 // TakesUploads reports whether input takes uploads, or a field of its

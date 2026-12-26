@@ -392,6 +392,18 @@ pub(crate) fn fields_of_page<'a>(fields: impl IntoIterator<Item = &'a Field>, op
     chosen
 }
 
+/// The first field of `fields` on the column `name`: of two, the one that `operation`'s page shows.
+pub(crate) fn field_of_page<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    name: &str,
+    operation: Operation,
+) -> Option<&'a Field> {
+    fields
+        .into_iter()
+        .filter(|field| field.name() == name)
+        .min_by_key(|field| field.is_hidden_on(operation))
+}
+
 pub(crate) fn fields_json_schema<'a>(
     fields: impl Iterator<Item = &'a Field>,
     operation: Operation,

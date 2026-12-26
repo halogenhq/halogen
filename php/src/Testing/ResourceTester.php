@@ -206,11 +206,14 @@ final class ResourceTester
      * The options of a select of the form.
      *
      * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $field
+     * @param  Model|int|string|null  $record  The record that the form edits, or none for the create form.
      * @return TestResponse<Response>
      */
-    public function options(Column|RelatedColumn|string $field, string $search = ''): TestResponse
+    public function options(Column|RelatedColumn|string $field, string $search = '', Model|int|string|null $record = null): TestResponse
     {
-        return $this->panel->fetch($this->path('fields/'.WireNames::column($field).'/options?'.http_build_query(['search' => $search])));
+        $query = http_build_query(['search' => $search, 'record' => $record === null ? null : WireNames::key($record)]);
+
+        return $this->panel->fetch($this->path('fields/'.WireNames::column($field).'/options?'.$query));
     }
 
     /**

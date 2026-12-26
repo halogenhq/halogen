@@ -51,14 +51,14 @@ final readonly class EditorController
 
     public function mentions(Request $request, RelatedRecords $related, string $field): JsonResponse
     {
-        $mentioned = $this->editor($field)->mentioned ?? abort(404);
+        $mentioned = $this->editor($request, $field)->mentioned ?? abort(404);
 
         return response()->json($related->options($mentioned, Str::trim(ListQuery::text($request->query('search')) ?? '')));
     }
 
-    public function form(string $field, string $block): JsonResponse
+    public function form(Request $request, string $field, string $block): JsonResponse
     {
-        $class = $this->block($field, $block);
+        $class = $this->block($request, $field, $block);
         $form = $class::form(new Columns($class));
         $schema = $form->toSchema(new ShownForm($form->fields, fn (): bool => true));
 
@@ -67,7 +67,7 @@ final readonly class EditorController
 
     public function preview(Request $request, string $field, string $block): JsonResponse
     {
-        $class = $this->block($field, $block);
+        $class = $this->block($request, $field, $block);
         $values = $this->form->input($this->resource, $class::form(new Columns($class))->fields, $request->request->all());
 
         return $this->answer(InputClass::make($class, $values));
@@ -76,7 +76,7 @@ final readonly class EditorController
     /** The form's rules don't run: a block that the content holds keeps its look once its meetup has started. */
     public function storedPreview(Request $request, string $field, string $block): JsonResponse
     {
-        return $this->answer(InputClass::decode($this->block($field, $block), $request->request->all()) ?? abort(422));
+        return $this->answer(InputClass::decode($this->block($request, $field, $block), $request->request->all()) ?? abort(422));
     }
 
     private function answer(CustomBlock $block): JsonResponse
@@ -85,9 +85,9 @@ final readonly class EditorController
     }
 
     /** @return class-string<CustomBlock> */
-    private function block(string $field, string $id): string
+    private function block(Request $request, string $field, string $id): string
     {
-        return $this->editor($field)->contentRules()->blocks[$id] ?? abort(404);
+        return $this->editor($request, $field)->contentRules()->blocks[$id] ?? abort(404);
     }
 
     /**
@@ -95,9 +95,9 @@ final readonly class EditorController
      *
      * @throws AuthorizationException
      */
-    private function editor(string $field): RichEditor
+    private function editor(Request $request, string $field): RichEditor
     {
-        $editor = $this->choices->field($this->resource, $field);
+        $editor = $this->choices->field($this->resource, $field, FormChoices::operation($request));
         if (! $this->access->allows($this->resource, 'viewAny') && ! $this->access->allows($this->resource, 'create')) {
             throw new AuthorizationException;
         }

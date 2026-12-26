@@ -100,12 +100,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 // A View page without an infolist shows its form's fields this way, with no control, hint, placeholder or toolbar.
 // `optionLabel` names what a relationship field chose.
-const { component, value, optionLabel, resourceUrl } = defineProps<{
+const { component, value, optionLabel, resourceUrl, recordKey } = defineProps<{
     component: PresentedField;
     value: unknown;
     optionLabel?: OptionLabel;
     // Of the resource whose form holds the field, which previews an editor's custom blocks.
     resourceUrl?: string;
+    recordKey?: string;
 }>();
 
 const shown = computed(() => entryOf(component, value, optionLabel));
@@ -116,7 +117,7 @@ const editor = computed(() => {
         markdown: component.component === 'MarkdownEditor',
         blocksUrl:
             resourceUrl && 'customBlocks' in component && component.customBlocks?.length
-                ? editorUrl(resourceUrl, component.name)
+                ? editorUrl(resourceUrl, component.name, recordKey)
                 : undefined,
     };
 });
