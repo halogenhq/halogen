@@ -8,6 +8,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use LogicException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class TenantOwnership
 {
     public function __construct(private CurrentTenant $current, private Container $container) {}

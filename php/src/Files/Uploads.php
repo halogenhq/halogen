@@ -9,6 +9,7 @@ use Halogen\Collaboration\Document;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Schema\UploadToken;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
@@ -30,6 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @internal
  */
+#[Scoped]
 final readonly class Uploads
 {
     public const string DIRECTORY = 'halogen-tmp';

@@ -18,6 +18,7 @@ use Halogen\Schema\SelectOption;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,7 @@ use SortDirection;
  *
  * @internal
  */
+#[Scoped]
 final readonly class RelatedRecords
 {
     public const int LIMIT = 50;

@@ -8,6 +8,7 @@ use Halogen\PanelDefinition;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FileDetails;
 use Halogen\Schema\FileViewer;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\URL;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\PathTraversalDetected;
@@ -18,6 +19,7 @@ use Throwable;
  *
  * @internal
  */
+#[Scoped]
 final readonly class FileLinks
 {
     public const int LIFETIME_MINUTES = 30;

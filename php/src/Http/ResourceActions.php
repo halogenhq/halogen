@@ -28,6 +28,7 @@ use Halogen\Page as PanelPage;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Lens;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -37,6 +38,7 @@ use LogicException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class ResourceActions
 {
     public function __construct(private Container $container, private ResourceAccess $access) {}

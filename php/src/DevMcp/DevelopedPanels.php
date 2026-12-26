@@ -11,8 +11,8 @@ use Halogen\Form\Field;
 use Halogen\Http\PanelAccess;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelDefinition;
-use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\PanelServices;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Halogen\Transfers\PanelSession;
@@ -49,11 +49,13 @@ final readonly class DevelopedPanels
     public function describe(string $id, string $slug): array
     {
         return $this->in($this->panel($id), function () use ($slug): array {
+            // The services made here hold the access that no policy limits.
+            PanelServices::forget($this->app);
             $this->app->instance(ResourceAccess::class, ResourceAccess::open($this->app->make(Gate::class)));
             try {
                 return $this->app->make(DevelopedPanel::class)->describe($slug);
             } finally {
-                $this->app->forgetInstance(ResourceAccess::class);
+                PanelServices::forget($this->app);
             }
         });
     }
@@ -71,7 +73,7 @@ final readonly class DevelopedPanels
             }
             $this->enter($panel, $key);
             // The resources are the user's own, as a request makes them.
-            $this->app->forgetInstance(PanelResources::class);
+            PanelServices::forget($this->app);
 
             return $this->app->make(DevelopedPanel::class)->pageSchema($slug, $page, $key);
         });

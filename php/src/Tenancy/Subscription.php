@@ -9,6 +9,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\Middleware\RequireTenantSubscription;
 use Halogen\PanelDefinition;
 use Halogen\Resource;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  *
  * @internal
  */
+#[Scoped]
 final readonly class Subscription
 {
     public function __construct(private CurrentTenant $current, private Container $container, private Answers $answers) {}

@@ -48,7 +48,7 @@ final readonly class Imports
     {
         $name = self::name($column);
 
-        return array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name && ($field->open()->writesOn(Operation::Create) || $field->writesOn(Operation::Edit)));
+        return array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name && ((clone $field)->open()->writesOn(Operation::Create) || $field->writesOn(Operation::Edit)));
     }
 
     /** The column of the record that it writes, or null for a relation whose key another table holds. */

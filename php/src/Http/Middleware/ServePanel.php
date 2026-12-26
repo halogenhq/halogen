@@ -8,10 +8,11 @@ use Closure;
 use Halogen\CurrentPanel;
 use Halogen\Http\Answers;
 use Halogen\PanelDefinition;
-use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\PanelServices;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,8 +32,12 @@ final readonly class ServePanel
         app()->instance(PanelDefinition::class, $panel);
         Auth::shouldUse($panel->guard);
         CurrentPanel::carry($panel->id);
-        // A test sends many requests to one application, and to more than one panel.
-        app()->forgetInstance(PanelResources::class);
+        // A test sends many requests to one application, and to more than one panel. A route keeps its controller, with the services of the request before.
+        PanelServices::forget(app());
+        $route = $request->route();
+        if ($route instanceof Route) {
+            $route->flushController();
+        }
         $this->tenant->set(null);
         $this->answers->begin($request->isMethodSafe());
 
