@@ -106,6 +106,8 @@ type ActivityIndexProps struct {
 	Can RecordAbilities `json:"can"`
 	// Query is the table's search, sort, filters and page.
 	Query TableQuery `json:"query"`
+	// RecordIconNodes is the drawings of the icons that the fields of the entries' changes name.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
 	// RecordURLs is where each entry's row leads: its record's View page, or nowhere.
 	RecordURLs RecordURLs `json:"recordUrls"`
 	// Records is the page of entries that the query asks for, each an `ActivityEntry` under `entry`

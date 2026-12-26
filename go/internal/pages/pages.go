@@ -67,11 +67,12 @@ func Null() *inertia.Prop {
 // ActivityIndex is the props of the panel's activity log,
 // Halogen/Activity/Index.
 type ActivityIndex struct {
-	Can        schema.RecordAbilities `json:"can"`
-	Query      schema.TableQuery      `json:"query"`
-	RecordURLs schema.RecordURLs      `json:"recordUrls"`
-	Records    schema.Records         `json:"records"`
-	Resource   schema.Resource        `json:"resource"`
+	Can             schema.RecordAbilities `json:"can"`
+	Query           schema.TableQuery      `json:"query"`
+	RecordIconNodes schema.IconNodes       `json:"recordIconNodes,omitzero"`
+	RecordURLs      schema.RecordURLs      `json:"recordUrls"`
+	Records         schema.Records         `json:"records"`
+	Resource        schema.Resource        `json:"resource"`
 }
 
 // Component returns the page's Inertia component.
