@@ -25,7 +25,8 @@ import (
 // its filters from the model's fields and its table's columns and unique
 // indexes in the database, with a relation manager of each relation whose
 // records it lists, and otherwise an empty form and the key's column.
-// Beside it, it writes the resource's smoke and snapshot tests.
+// Beside it, it writes the functions of the model's policy that the policies
+// package lacks, and the resource's smoke and snapshot tests.
 type makeResourceCommand struct {
 	dir                  string
 	generate             bool
@@ -179,7 +180,9 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		return err
 	}
 	c.Successf("Resource created at `%s`.", display)
-	c.Warnf("Its policy lets every panel user view, create, edit and delete every %s: narrow it to the application's rules before you deploy.", data["Label"])
+	if err := writePolicy(c, base, module, modelName, policyAbilities(modelName, m.view), false); err != nil {
+		return err
+	}
 	test := filepath.Join(m.dir, str.Snake(function)+"_test.go")
 	err = write(base, test, "resource_test.go.stub", data)
 	switch {

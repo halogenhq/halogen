@@ -18,7 +18,8 @@ import (
 // action on the records selected in a table, which the policy's Update
 // authorizes, or with --page an action in a page's header, which the panel's
 // access authorizes, with --input the modal that asks for its input, and
-// the test that runs it.
+// the test that runs it. A record's action asks the policies package's
+// Update of the model, which it writes to deny everyone when there is none.
 type makeActionCommand struct {
 	dir   string
 	model string
@@ -106,6 +107,12 @@ func (m *makeActionCommand) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	c.Successf("Action created at `%s`.", filepath.ToSlash(file))
+	if m.page == "" {
+		update := []policyAbility{{Name: "Update" + m.model, Verb: "change", Record: true}}
+		if err := writePolicy(c, base, module, m.model, update, true); err != nil {
+			return err
+		}
+	}
 	if err := write(base, test, "action_test.go.stub", data); err != nil {
 		return err
 	}

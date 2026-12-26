@@ -391,28 +391,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 // A renamed call of the model package may keep its text valid and stop compiling in the host.
 func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 	client, base := application(t)
-	write := func(path, source string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(base, path), []byte(source), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	requireHalogen(t, base, "app")
-	write("models/user.go", `package models
-
-import "strconv"
-
-type User struct {
-	ID int64
-}
-
-func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
-func (User) AuthPassword() string      { return "" }
-func (User) AuthRememberToken() string { return "" }
-`)
+	write := hostOf(t, base)
 	write("models/team.go", `package models
 
 type Team struct {
@@ -443,6 +422,57 @@ func UpdateTeam(*models.Team) auth.Ability[models.User] {
 
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful()
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
+
+	compiles(t, base)
+}
+
+// hostOf makes a module of base with the users' model, and returns what writes another file of it.
+func hostOf(t *testing.T, base string) func(path, source string) {
+	t.Helper()
+	write := func(path, source string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, path), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	requireHalogen(t, base, "app")
+	write("models/user.go", `package models
+
+import "strconv"
+
+type User struct {
+	ID int64
+}
+
+func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
+func (User) AuthPassword() string      { return "" }
+func (User) AuthRememberToken() string { return "" }
+`)
+
+	return write
+}
+
+func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
+	client, base := application(t)
+	write := hostOf(t, base)
+	for file, name := range map[string]string{"blog_post": "BlogPost", "tag": "Tag"} {
+		write("models/"+file+".go", "package models\n\ntype "+name+" struct {\n\tID uint64\n\tTitle string\n}\n")
+	}
+
+	client.Command("halogen:install --renderer react").AssertSuccessful()
+	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
+		AssertErrorOutputContains("`UpdateBlogPost` lets nobody in yet: write its rule.")
+	assertHolds(t, read(t, base, "policies/blog_post.go"), `return auth.Deny("Nobody may change blog posts yet.")`)
+	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk --input").AssertSuccessful().
+		AssertErrorOutputMissing("policies/")
+	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful()
+	client.Command("make:halogen-resource BlogPost --view").AssertSuccessful().
+		AssertErrorOutputContains("`ViewAnyBlogPost`, `CreateBlogPost`, `DeleteBlogPost`, `ViewBlogPost` let every panel user in")
+	client.Command("make:halogen-resource Tag").AssertSuccessful().
+		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
 
 	compiles(t, base)
 }
