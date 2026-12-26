@@ -26,6 +26,14 @@ describe('formatDate', () => {
         );
     });
 
+    it('counts a wall time from the offset that its zone has then, across a daylight saving change', () => {
+        const now = Date.parse('2026-04-07T08:00:00Z');
+        const since = (value: string) =>
+            formatDate(value, { format: 'since', locale: 'en', timeZone: 'America/New_York', now })?.text;
+        expect(since('2026-03-08T03:30:00')).toBe('Mar 8');
+        expect(since('2026-03-08T04:30:00')).toBe('4 weeks ago');
+    });
+
     it('shows the day of a moment more than 30 days away, with its year when it isn’t this one', () => {
         const now = Date.parse('2026-12-26T12:00:00Z');
         const since = (value: string) =>
