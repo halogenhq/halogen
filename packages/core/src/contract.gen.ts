@@ -16943,7 +16943,7 @@ export type UploadRequest = UploadTarget & {
     field: string;
 };
 /**
- * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
+ * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; the form of a relation manager, which is a `resource` by its path, with the related `record` that it edits; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadTarget".
@@ -16951,7 +16951,7 @@ export type UploadRequest = UploadTarget & {
 export type UploadTarget =
     | {
           /**
-           * The resource's slug.
+           * The resource's slug, or a relation manager's path under the panel, as `customers/12/relations/documents`.
            */
           resource: string;
           /**

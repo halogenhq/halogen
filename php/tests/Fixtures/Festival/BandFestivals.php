@@ -21,9 +21,6 @@ use Halogen\Table\TextColumn;
 /** @extends RelationManager<Band, Festival> */
 final class BandFestivals extends RelationManager
 {
-    /** Whether the form takes files, which the boot check refuses. */
-    public static bool $attaches = false;
-
     public function relationship(Columns $owner): Relation
     {
         return $owner->festivals;
@@ -34,12 +31,12 @@ final class BandFestivals extends RelationManager
         return Form::make([
             TextInput::make($columns->title)->required(),
             RichEditor::make($columns->programme)
-                ->toolbarButtons([[Tool::Bold, Tool::CustomBlocks, ...(self::$attaches ? [Tool::AttachFiles] : [])]])
+                ->toolbarButtons([[Tool::Bold, Tool::CustomBlocks, Tool::AttachFiles]])
                 ->customBlocks(BandCard::class)
                 ->mentions(Band::class, fn (Columns $band) => $band->name),
             Repeater::hasMany($columns->slots, fn (Columns $slot): array => [
                 TextInput::make($slot->title)->required(),
-                ...(self::$attaches ? [FileUpload::make($slot->poster)->disk('local')] : []),
+                FileUpload::make($slot->poster)->disk('local'),
             ]),
         ]);
     }

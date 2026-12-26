@@ -5,6 +5,8 @@
         recordKey,
         recordUrl,
         type Action,
+        type FileDetailsByPath,
+        type FileUrls,
         type Form,
         type OptionLabels,
         type RelationManagerTable,
@@ -35,6 +37,10 @@
         readOnly?: boolean;
         // The read-only form of a record that the manager locks.
         lockedForm?: Form;
+        // Of the record's files.
+        fileUrls?: FileUrls;
+        downloadUrls?: FileUrls;
+        fileDetails?: FileDetailsByPath;
         // Until the server answers the record, `record` is the table's row.
         status?: 'loading' | 'failed';
         trigger: HTMLElement | null;
@@ -95,10 +101,13 @@
         reading = controller;
         opened = opening;
         try {
-            const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
-                params: viewing ? { operation: 'view' } : {},
-                signal: controller.signal,
-            });
+            const form = await getJson<Omit<Opened, 'action' | 'readOnly' | 'status' | 'trigger'>>(
+                relatedUrl(related),
+                {
+                    params: viewing ? { operation: 'view' } : {},
+                    signal: controller.signal,
+                },
+            );
             opened = { ...opening, ...form, status: undefined };
         } catch {
             if (controller.signal.aborted) return;
@@ -201,6 +210,9 @@
         action={opened.action}
         readOnly={opened.readOnly}
         lockedForm={opened.lockedForm}
+        fileUrls={opened.fileUrls}
+        downloadUrls={opened.downloadUrls}
+        fileDetails={opened.fileDetails}
         status={opened.status}
         {finalFocus}
         onClosed={closed}

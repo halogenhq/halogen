@@ -20,7 +20,7 @@ beforeEach(() => {
         disconnect() {}
     } as unknown as typeof IntersectionObserver;
     showPage('/admin/staff/1/edit', {
-        panel: { locale: 'en', catalogUrl: english },
+        panel: { path: '/admin', locale: 'en', catalogUrl: english },
         auth: { user: null },
         relationManagerBadges: {
             posts: { label: '12' },

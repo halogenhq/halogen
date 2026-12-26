@@ -249,9 +249,12 @@ func (p *panel) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, fi
 
 		return field, files.PageTarget(path), err
 	}
-	resource := p.resourceBySlug(sent.Resource)
-	if resource == nil {
-		return bind.Input{}, "", notFound
+	if owner, relation, ok := cutManagerPath(sent.Resource); ok {
+		return p.managerUpload(r, owner, relation, sent)
+	}
+	resource, err := p.resourceAt(r, sent.Resource)
+	if err != nil {
+		return bind.Input{}, "", err
 	}
 	slug := resource.Labels().Slug
 	if sent.Action != "" {
@@ -323,6 +326,11 @@ func (r *resource) uploadInputs() []bind.Input {
 	for _, items := range r.resolved.actions.bound {
 		for _, action := range bind.Actions(items) {
 			inputs = append(inputs, action.Inputs...)
+		}
+	}
+	for _, entry := range r.relationManagers() {
+		for _, bound := range entry.manager.bound {
+			inputs = append(inputs, bound.resolved.inputs...)
 		}
 	}
 

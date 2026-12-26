@@ -1085,7 +1085,6 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'It: two relation managers are of [articles]. Keep one.',
         'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         'Relates::form(): TextInput [titel]: the table [articles] has no column [titel]. Did you mean [title]?',
-        'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
         'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
         'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
         'Relates::table() recordActions: [dissociate] empties [issue_id], which holds no null.',
@@ -1158,20 +1157,6 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
         ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
         ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
         ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
-});
-
-it('refuses a file anywhere in the form of a relation manager', function () {
-    Festival\BandFestivals::$attaches = true;
-    try {
-        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
-    } finally {
-        Festival\BandFestivals::$attaches = false;
-    }
-
-    expect($problems)->toBe([
-        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): RichEditor [programme] attaches images, which a relation manager doesn\'t take. Leave the attachFiles tool out of its toolbarButtons().',
-        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): Repeater [slots]: FileUpload [poster] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
-    ]);
 });
 
 it('lists what no bar fills, no sparkline draws and no card shows', function () {

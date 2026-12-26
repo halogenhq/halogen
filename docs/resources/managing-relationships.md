@@ -95,7 +95,19 @@ The names in buttons and messages come from the related resource. If the form ha
 The names in buttons and messages come from the related resource. So does the check for [stale saves](editing-records.md#stale-saves).
 :::
 
-A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.:php[ A manager's form can't take uploads either.]
+A relationship select in the form may [choose from a table](../forms/relationship-select.md#choosing-a-record-from-a-table). It can't create or edit an option there. Only a resource's own form can.
+
+### Taking files
+
+The form may take [files](../forms/file-upload.md). The manager keeps and deletes them the way the resource's own form does:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/files]{meta='title="src/admin/relation_managers/products.rs" preview="The form of a product under its supplier, with the name Aria Wireless Headphones and a manual, aria-manual.pdf."'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/admin/suppliers.go#resources/managing-relationships/files]{meta='title="admin/suppliers.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Files/SupplierProducts.php#resources/managing-relationships/files]{meta='title="app/Admin/RelationManagers/SupplierProducts.php"'}
+
+The modals of the manager's own actions take no file. If you need one there, or a select that creates its options, use a nested resource and [show its list on the parent's page](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## Deciding who can use a manager
 

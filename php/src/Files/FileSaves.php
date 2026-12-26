@@ -286,8 +286,12 @@ final readonly class FileSaves
      */
     public function delete(Resource $resource, Model $record): void
     {
-        // A relation manager's form may leave out the fields that hold the record's files.
+        // A relation manager's form and the related resource's may each hold files that the other leaves out.
         $fields = ($resource instanceof ManagedResource ? $resource->related : $resource)->resolveForm()->fields;
+        if ($resource instanceof ManagedResource) {
+            $names = array_map(fn (Field $field): string => $field->name(), $fields);
+            $fields = [...$fields, ...array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! in_array($field->name(), $names, true))];
+        }
         $held = $this->held($fields, $record);
         StoredRecord::connection($resource, $record)->afterCommit(function () use ($resource, $record, $fields, $held): void {
             $left = [];
