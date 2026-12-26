@@ -1143,6 +1143,17 @@ Why together: each change alone is small, and each release that breaks a host co
 
 It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halogen-components`.
 
+### D101: The first page of a panel goes by the panel's state
+
+On 2026-12-26 the maintainer chose what a panel without a dashboard of the host's shows on its home:
+
+- **With no resource registered, a guide** to the first one, in every environment. It goes by the panel and never by the reader's menu, so a user who may see nothing of a panel with resources never reads a command. It can't be dismissed, stores nothing and has no setting.
+- **With resources, what the reader may open:** the records opened last, from the command palette's store in the browser, then the menu's pages. It counts no records and runs no query of its own.
+- **In the framework's debug mode, the policies that hide a resource from the reader.** The server decides, and sends nothing otherwise.
+- **Nothing advertises Halogen** in a panel, neither its version nor a link to its repository.
+
+Why: a guide that goes by state is right on every visit and has nothing to switch off. A count is a query for each resource on the page that opens most, and a figure that nobody asked for. The panel belongs to the host and its team.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
