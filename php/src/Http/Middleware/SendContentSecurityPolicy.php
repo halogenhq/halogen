@@ -22,10 +22,6 @@ final readonly class SendContentSecurityPolicy
     {
         $nonce = Vite::useCspNonce();
         $response = $next($request);
-        // Laravel draws its page of an exception with styles and scripts that carry no nonce.
-        if (config()->boolean('app.debug') && $response->isServerError() && isset($response->exception)) {
-            return $response;
-        }
         $policy = $this->panel->security->contentSecurityPolicy;
         $reportUrl = $policy->reportUrl($this->panel->url('csp-reports'));
         // Beside the one of a page that forbids more, whose browser follows both.
