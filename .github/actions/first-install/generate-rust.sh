@@ -43,6 +43,8 @@ make:halogen-page Usage --read-only
 make:halogen-cluster Website
 make:halogen-plugin Notices --element
 make:halogen-panel Write
+make:halogen-resource User --panel Write
+make:halogen-dashboard Desk --home --panel Write
 COMMANDS
 
 # The first run writes the snapshot for review. The second checks it, as in docs/getting-started/quickstart.md.

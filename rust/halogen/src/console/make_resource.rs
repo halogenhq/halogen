@@ -6,7 +6,7 @@ use laravel::str::Str;
 
 use super::make_relation_manager::{self, LISTED};
 use super::model::{self, Crate, Found, Kind, Model, PROSE, Table};
-use super::project::{Flags, Note, PANEL, Project, report};
+use super::project::{Flags, Note, PanelModule, Project, report};
 use super::stub::Uses;
 use super::stub::resource::{MANAGED, Relation, RelationManager, Resource, policy, view_method};
 use crate::http::routes::PANEL_SEGMENTS;
@@ -32,6 +32,10 @@ pub(super) async fn make_resource(
     /// Create a resource for each model of the crate that has none yet.
     #[arg(long)]
     all: bool,
+    /// The panel that the resource joins, by its ID type, such as `Write`: the resource goes in its
+    /// module, `src/write/resources/`. The admin panel by default.
+    #[arg(long, value_name = "PANEL")]
+    panel: Option<String>,
     #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> laravel::Result<u8> {
@@ -43,6 +47,7 @@ pub(super) async fn make_resource(
         force: flags.force,
         path: flags.path.as_deref(),
         tables: None,
+        panel: panel.as_deref(),
     };
     if all {
         if (&name, &flags.model, &flags.path, &record_title_attribute) != (&None, &None, &None, &None) {
@@ -178,6 +183,8 @@ pub(crate) struct Options<'a> {
     pub(crate) path: Option<&'a Path>,
     /// The models' tables that [`read_tables`] read, which size and check the generated fields.
     pub(crate) tables: Option<&'a Tables>,
+    /// The panel's ID type, such as `Write`, or else the admin panel.
+    pub(crate) panel: Option<&'a str>,
 }
 
 /// Writes a resource for each model of the project at `base` that has none, as [`make`] does, and
@@ -205,9 +212,10 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
     Ok(notes)
 }
 
-/// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it. It
-/// also writes a relation manager for each of the model's relations that list
-/// their records, and `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests.
+/// Writes `resources/<plural>.rs` of the panel's module for `model` under the project at `base`, and registers
+/// it. It also writes a relation manager for each of the model's relations that list their records, and
+/// `tests/<plural>_resource.rs`, the resource's smoke and snapshot tests, or for a panel beside the admin
+/// panel, `tests/<panel>_<plural>_resource.rs`, which lists a record.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
         record_title_attribute,
@@ -216,7 +224,9 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         force,
         path,
         tables,
+        panel,
     } = *options;
+    let panel = PanelModule::of(panel);
     let name = model.studly();
     let module = name.plural().snake();
     let resource = format!("{name}Resource");
@@ -230,14 +240,17 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     {
         return Err(format!("{name} has no `{title}` column to label its records."));
     }
-    let resource_file = format!("src/admin/resources/{module}.rs");
-    let test_file = format!("tests/{module}_resource.rs");
+    let resource_file = panel.file(&format!("resources/{module}.rs"));
+    let test_file = match &panel.id {
+        None => format!("tests/{module}_resource.rs"),
+        Some(_) => format!("tests/{}_{module}_resource.rs", panel.name),
+    };
     project.refuse_existing(&resource_file, force)?;
     project.refuse_existing(&test_file, force)?;
 
     let mut notes = Vec::new();
     let relations = project.relations(&krate, parsed, &mut notes)?;
-    let managers = project.managed_relations(&krate, parsed, force, &mut notes);
+    let managers = project.managed_relations(&krate, &panel, parsed, force, &mut notes);
     let policy_module = project.policy(&krate, &found, view, &mut notes)?;
 
     let manager_names: Vec<String> = managers
@@ -252,6 +265,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         relations: &relations,
         record_title_attribute,
         simple,
+        manager_module: &panel.path("relation_managers"),
         managers: &manager_names,
     }
     .render(&project);
@@ -260,18 +274,27 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     for (field, why) in skipped(parsed) {
         notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
     }
-    project.export("src/admin/resources/mod.rs", &module, &[&resource], &mut notes)?;
+    project.export(&panel.file("resources/mod.rs"), &module, &[&resource], &mut notes)?;
     let call = format!(".resource::<resources::{resource}>()");
-    project.add_to_panel(PANEL, "resources", "resource", &resource, &call, &mut notes)?;
+    project.add_to_panel(
+        &panel.file("mod.rs"),
+        "resources",
+        "resource",
+        &resource,
+        &call,
+        &mut notes,
+    )?;
     let flags = Flags {
         force,
         path: path.map(Path::to_path_buf),
         ..Flags::default()
     };
     for relation in &managers {
-        notes.extend(make_relation_manager::make(base, &name, relation, &flags, tables)?);
+        notes.extend(make_relation_manager::make(
+            base, &panel, &name, relation, &flags, tables,
+        )?);
     }
-    project.test(&krate, &found, &test_file, &mut notes)?;
+    project.test(&krate, &panel, &found, &test_file, &mut notes)?;
     Ok(notes)
 }
 
@@ -322,7 +345,14 @@ impl Project<'_> {
     /// The model's relations to models of the crate that list their records, which a relation manager
     /// of the resource manages, other than those whose manager's file exists, unless
     /// `force` overwrites it.
-    fn managed_relations(&self, krate: &Crate, model: &Model, force: bool, notes: &mut Vec<Note>) -> Vec<String> {
+    fn managed_relations(
+        &self,
+        krate: &Crate,
+        panel: &PanelModule,
+        model: &Model,
+        force: bool,
+        notes: &mut Vec<Note>,
+    ) -> Vec<String> {
         let mut managed = Vec::new();
         for field in &model.fields {
             let Some(relation) = &field.relation else {
@@ -334,7 +364,7 @@ impl Project<'_> {
             {
                 continue;
             }
-            let file = format!("src/admin/relation_managers/{}.rs", field.name);
+            let file = panel.file(&format!("relation_managers/{}.rs", field.name));
             if self.exists(&file) && !force {
                 notes.push(Note::Warn(format!(
                     "No relation manager for `{}::{}`: {file} exists already.",
@@ -348,20 +378,35 @@ impl Project<'_> {
     }
 
     /// Writes `file`, the smoke and snapshot tests of the model's resource, as a user whom the factory
-    /// of the crate's `User` makes, and says which factories it still needs.
-    fn test(&self, krate: &Crate, found: &Found, file: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+    /// of the crate's `User` makes, and says which factories it still needs. Those tests run in the admin
+    /// panel, so a resource of another panel gets one that lists a record instead.
+    fn test(
+        &self,
+        krate: &Crate,
+        panel: &PanelModule,
+        found: &Found,
+        file: &str,
+        notes: &mut Vec<Note>,
+    ) -> Result<(), String> {
         let model = &found.model.name;
         let resource = format!("{model}Resource");
         let records = model.plural().snake();
         let mut uses = Uses::default();
-        uses.add("app::admin::resources", &resource);
+        uses.add(&format!("app::{}::resources", panel.name), &resource);
         uses.add(&found.module.replacen("crate::", "app::", 1), model);
         uses.add(&krate.user_module().replacen("crate::", "app::", 1), "User");
-        uses.add("halogen::testing", "assert_resource_smoke");
-        uses.add("halogen::testing", "assert_schema_snapshot");
+        let stub = if let Some(id) = &panel.id {
+            uses.add(&format!("app::{}", panel.name), id);
+            uses.add("halogen::testing::prelude", "*");
+            "resource.panel.test.rs.stub"
+        } else {
+            uses.add("halogen::testing", "assert_resource_smoke");
+            uses.add("halogen::testing", "assert_schema_snapshot");
+            "resource.test.rs.stub"
+        };
         uses.add("laravel::testing::prelude", "*");
         let code = self.render(
-            "resource.test.rs.stub",
+            stub,
             &[
                 ("uses", &uses.lines()),
                 ("resource", &resource),
@@ -370,12 +415,16 @@ impl Project<'_> {
                 ("records", &records),
                 ("words", &records.replace('_', " ")),
                 ("slug", &records.replace('_', "-")),
+                ("panel", panel.id.as_deref().unwrap_or("Admin")),
             ],
         );
         self.write(file, &code)?;
-        notes.push(Note::Done(format!(
-            "Created {file}, whose first run writes the schema's snapshot for you to review and commit."
-        )));
+        notes.push(Note::Done(match panel.id {
+            None => {
+                format!("Created {file}, whose first run writes the schema's snapshot for you to review and commit.")
+            }
+            Some(_) => format!("Created {file}."),
+        }));
         self.check_factories(krate, file, BTreeSet::from(["User", model]), notes);
         Ok(())
     }
@@ -454,6 +503,7 @@ fn skipped(model: &Model) -> Vec<(&str, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::console::project::PANEL;
     use crate::console::scratch::Scratch;
 
     /// The demo's layout, whose panel has the users' resource.
@@ -489,10 +539,75 @@ mod tests {
         force: true,
         path: None,
         tables: None,
+        panel: None,
     };
 
     const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    \
                        pub rank: Json<i64>,\n\n    #[belongs_to]\n    pub user: BelongsTo<Option<User>>,\n}\n";
+
+    #[test]
+    fn a_resource_joins_the_panel_that_it_names() {
+        let project = blog();
+        project.write("src/models/tag.rs", TAG);
+        project.write(
+            "src/back_office/mod.rs",
+            "use halogen::Panel;\n\npub struct BackOffice;\n\npub fn panel() -> Panel<User> {\n    \
+             Panel::new(AdminPolicy::view_panel).id::<BackOffice>()\n}\n",
+        );
+        project.write("tests/tags_resource.rs", "// the admin panel's\n");
+        let admin = project.read(PANEL);
+
+        let options = Options {
+            panel: Some("back-office"),
+            ..Options::default()
+        };
+        make(&project.0, "Tag", &options).unwrap();
+
+        assert!(project.exists("src/back_office/resources/tags.rs"));
+        assert_eq!(
+            project.read("src/back_office/resources/mod.rs"),
+            "mod tags;\n\npub use tags::TagResource;\n"
+        );
+        let panel = project.read("src/back_office/mod.rs");
+        assert!(panel.contains("pub mod resources;"), "{panel}");
+        assert!(panel.contains(".resource::<resources::TagResource>()"), "{panel}");
+        assert_eq!(project.read(PANEL), admin);
+        let test = project.read("tests/back_office_tags_resource.rs");
+        assert!(
+            test.contains("use app::back_office::BackOffice;\nuse app::back_office::resources::TagResource;\n"),
+            "{test}"
+        );
+        assert!(
+            test.contains(".panel::<BackOffice>()\n        .index::<TagResource>()"),
+            "{test}"
+        );
+    }
+
+    #[test]
+    fn a_resource_keeps_its_relation_managers_in_its_panel() {
+        let project = blog();
+        project.write(
+            "src/models/post.rs",
+            "#[model]\npub struct Post {\n    pub id: i64,\n    pub title: String,\n\n    #[has_many]\n    \
+             pub tags: HasMany<Tag>,\n}\n",
+        );
+        project.write("src/models/tag.rs", TAG);
+        project.write("src/write/mod.rs", "use halogen::Panel;\n");
+
+        let options = Options {
+            panel: Some("Write"),
+            ..Options::default()
+        };
+        make(&project.0, "Post", &options).unwrap();
+
+        let posts = project.read("src/write/resources/posts.rs");
+        assert!(
+            posts.contains("use crate::write::relation_managers::TagsRelationManager;"),
+            "{posts}"
+        );
+        assert!(project.exists("src/write/relation_managers/tags.rs"));
+        assert!(!project.exists("src/admin/relation_managers/tags.rs"));
+    }
 
     #[test]
     fn generates_and_registers_a_resource() {

@@ -1,5 +1,6 @@
 use laravel::config::app::Environment;
 use laravel::inertia::Props;
+use laravel::str::Str;
 
 use crate::PanelUser;
 use crate::http::policy_method;
@@ -32,9 +33,14 @@ fn is_empty<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
 }
 
 fn guide(panel: &str, is_local: bool) -> HomeGuide {
+    let option = if panel == "admin" {
+        String::new()
+    } else {
+        format!(" --panel {}", panel.studly())
+    };
     HomeGuide {
-        resource_command: "laravel make:halogen-resource Product".to_owned(),
-        dashboard_command: "laravel make:halogen-dashboard Overview --home".to_owned(),
+        resource_command: format!("laravel make:halogen-resource Product{option}"),
+        dashboard_command: format!("laravel make:halogen-dashboard Overview --home{option}"),
         // `halogen:install` writes the admin panel's rule, and `make:halogen-panel` leaves another's to its own module.
         access_file: if panel == "admin" {
             "src/policies/admin.rs".to_owned()
@@ -75,5 +81,22 @@ mod tests {
     fn the_guide_names_the_file_that_the_panels_own_generator_wrote() {
         assert_eq!(guide("admin", false).access_file, "src/policies/admin.rs");
         assert_eq!(guide("back-office", false).access_file, "src/back_office/mod.rs");
+    }
+
+    #[test]
+    fn the_guide_names_a_panel_beside_the_admin_panel_in_its_commands() {
+        assert_eq!(
+            guide("admin", false).resource_command,
+            "laravel make:halogen-resource Product"
+        );
+        let guide = guide("back-office", false);
+        assert_eq!(
+            guide.resource_command,
+            "laravel make:halogen-resource Product --panel BackOffice"
+        );
+        assert_eq!(
+            guide.dashboard_command,
+            "laravel make:halogen-dashboard Overview --home --panel BackOffice"
+        );
     }
 }

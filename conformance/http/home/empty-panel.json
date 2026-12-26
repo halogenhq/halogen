@@ -11,8 +11,8 @@
                 "component": "Halogen/Dashboard",
                 "props": {
                     "guide": {
-                        "resourceCommand": "laravel make:halogen-resource Product",
-                        "dashboardCommand": "laravel make:halogen-dashboard Overview --home",
+                        "resourceCommand": "laravel make:halogen-resource Product --panel Empty",
+                        "dashboardCommand": "laravel make:halogen-dashboard Overview --home --panel Empty",
                         "accessFile": "src/empty/mod.rs",
                         "docsUrl": "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
                     },
