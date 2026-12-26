@@ -667,7 +667,7 @@ Data that you load in a function is only known during a request, so check it wit
 ::include[../../php/examples/shop/tests/Samples/StockAlertsTest.php#extending/build-a-plugin/7]{meta='title="tests/Feature/StockAlertsPluginTest.php"'}
 
 :::rust
-The comparison with the JSON Schema needs the `contract-checks` feature of `halogen` in your [test dependencies](../testing/index.md). A component without a schema file isn't compared.
+A component without a schema file isn't compared.
 
 The test creates a panel for the plugin, with the renderer that you name. If the plugin has modules for more than one renderer, run the test once for each. If yours needs tenants, resources or another ID, build the panel yourself and pass it to `assert_plugin_conforms_in::<StockAlerts, React, _, _>`.
 

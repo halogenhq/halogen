@@ -322,7 +322,7 @@ Write a test that reads a record as one of your users. This one proves that staf
 ::include[../../php/examples/shop/tests/Samples/ReadOrderApiTest.php#integrations/http-api/9]{meta='title="tests/Feature/ApiTest.php"'}
 
 :::rust
-With Halogen's `contract-checks` feature, your tests also check the format of a list, a search, an action's answer and a run. The record above isn't checked, because each resource has fields of its own.
+These helpers also check the format of a list, a search, an action's answer and a run. The record above isn't checked, because each resource has fields of its own.
 :::
 
 You may read more about :rust[these helpers]:go[these helpers]:php[such tests] on the [testing page](../testing/plugins-and-apis.md).

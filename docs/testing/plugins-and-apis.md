@@ -25,7 +25,7 @@ For a plugin, start with one check. It tells you whether the plugin fits the pan
 The helper starts :rust[a panel]:go[a panel]:php[your `admin` panel] with the plugin, and checks that the plugin's files were built for your version of Halogen. It also compares the values of the plugin's components with their schema files.
 
 :::rust
-The values are compared only if you turn on the [`contract-checks` feature](index.md#adding-the-helpers). The helper skips a component without a schema file.
+The helper skips a component without a schema file.
 :::
 
 :::go
@@ -100,7 +100,7 @@ Each [custom component](../customization/custom-components.md) has a schema file
 
 ::include[../../php/examples/shop/tests/Samples/StockStepperTest.php#test-and-deploy/test-extensions/4]{meta='title="tests/Feature/StockStepperTest.php"'}
 
-:rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers). It doesn't cover a value that you compute on each request. To check such a value, open the page that shows the component.]:go[This check doesn't cover a value that you compute on each request. To check such a value, open the page that shows the component.]:php[The test opens the page, so it also covers a value that you compute on each request.]
+:rust[This check doesn't cover a value that you compute on each request. To check such a value, open the page that shows the component.]:go[This check doesn't cover a value that you compute on each request. To check such a value, open the page that shows the component.]:php[The test opens the page, so it also covers a value that you compute on each request.]
 
 ### Testing records of your own
 

@@ -86,12 +86,6 @@ laravel halogen:install
 ```
 
 It writes the panel, its policy and a test in `src/admin`, `src/policies` and `tests`. It also writes the [`make:halogen-user`](#makehalogen-user) command and adds the panel to `src/app.rs`.
-
-Your tests also check each response against the format that the frontend expects. The installer turns this on with the `contract-checks` feature, under your dev-dependencies. If it can't change your `Cargo.toml`, it prints this command to run:
-
-```sh
-cargo add --dev halogen --features contract-checks
-```
 :::
 
 :::go
