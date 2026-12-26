@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Doctor;
 
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Dialect;
 use Halogen\Form\Field;
 use Halogen\Form\RuleKind;
 use Halogen\Resource;
@@ -175,8 +176,8 @@ final readonly class TableInspection
         $advice = [];
         $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => ! $column->isSortable || $column->name() !== $level->name || $column->ordering()->isDefault()));
         $order = $isPlain ? $this->defaultOrder($table->defaultSort) : null;
-        if ($order !== null && ! $this->leadsAnIndex(array_keys($order))) {
-            $index = implode(', ', array_map(fn (string $column, string $direction): string => $column.$direction, array_keys($order), $order));
+        if ($order !== null && ! OrderIndexes::of($this->model)->hold($this->owner, $order)) {
+            $index = implode(', ', array_filter([$this->owner, ...$order]));
             $advice[] = "[{$name}] holds {$rows} rows or more with no index in the list's default order, so each page sorts the rows it matches: index ({$index}).";
         }
         if ($table->searchMode === SearchMode::Contains) {
@@ -194,22 +195,32 @@ final readonly class TableInspection
     }
 
     /**
-     * The columns that the list opens in, with ` desc` after those that descend. Null for an order that no index holds.
+     * What the list opens in, as an index writes it. Null for an order that no index holds.
      *
      * @param  list<Sort>  $levels
-     * @return array<string, string>|null
+     * @return list<string>|null
      */
     private function defaultOrder(array $levels): ?array
     {
-        $order = $this->owner === null ? [] : [$this->owner => ''];
+        $order = [];
+        $direction = '';
         foreach ($levels as $level) {
             if (! $level->column instanceof ModelColumn) {
                 return null;
             }
-            $order[$level->column->name()] = $level->direction === SortDirection::Descending ? ' desc' : '';
+            $name = $level->column->name();
+            if (Dialect::placesNulls($this->model, $name, $level->direction)) {
+                if (Dialect::engine($this->model->newQuery()) === 'mariadb') {
+                    return null;
+                }
+                $order["{$name} is null"] ??= "({$name} is null)";
+            }
+            $direction = $level->direction === SortDirection::Descending ? ' desc' : '';
+            $order[$name] ??= $name.$direction;
         }
+        $key = $this->model->getKeyName();
 
-        return $order + [$this->model->getKeyName() => array_last($order) ?? ''];
+        return array_values($order + [$key => $key.$direction]);
     }
 
     /**

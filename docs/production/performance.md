@@ -63,7 +63,7 @@ An index lets the database find rows without reading the whole table. Add one fo
 
 The index on `placed_at` serves the whole list. The one on `status` and then `placed_at` serves a tab such as **Pending**.
 
-Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`.
+Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`. If a column of the order may be empty, take the index from [this table](../reference/databases.md#adding-an-index-for-a-column-that-may-be-empty), or the database can't use it.
 
 The [health checks](health-checks.md#indexes) tell you when a column your list sorts by has no index.
 

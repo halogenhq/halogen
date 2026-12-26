@@ -426,6 +426,12 @@ final class Dialect
         }
     }
 
+    /** Whether `orderBy()` orders the rows without a value apart from the others, which an index holds as an expression. */
+    public static function placesNulls(Model $model, string $column, SortDirection $direction): bool
+    {
+        return TableColumns::takesNull($model, $column) && self::putsNullsFirst($model->newQuery(), $direction);
+    }
+
     private static function escaped(string $term): string
     {
         return strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']);
@@ -448,7 +454,7 @@ final class Dialect
      *
      * @param  Builder<TModel>  $query
      */
-    private static function engine(Builder $query): string
+    public static function engine(Builder $query): string
     {
         $connection = $query->getModel()->getConnection();
 

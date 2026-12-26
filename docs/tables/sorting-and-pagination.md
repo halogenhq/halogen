@@ -59,6 +59,8 @@ Use `Sort::ascending` for A to Z or oldest first, and `Sort::descending` for the
 
 Most visits to the table use its default order, so give it an index in your database. List the columns in the order that they sort, then add the primary key. Halogen always sorts by the key last, so records with equal values stay in the same place on every page.
 
+A column that may be empty needs an index of its own shape, which depends on your database. [This table](../reference/databases.md#adding-an-index-for-a-column-that-may-be-empty) shows each one.
+
 ## Sorting by something that isn't a column [#sort-by-an-order-that-no-column-holds]
 
 You may also write the order yourself. :rust[Give it a name using `Sort::named`, then sort the query in the `order_with` method.]:go[Give it a name using `table.NewNamedSort`, then sort the query in the `OrderFunc` method.]:php[Pass a name to `Sort::using` with a function that sorts the query.] In this example, orders that haven't shipped come first:

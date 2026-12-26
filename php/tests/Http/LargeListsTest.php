@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\TableInspection;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Board;
@@ -16,6 +17,7 @@ use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Mechanic;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Database\Eloquent\Builder;
@@ -270,6 +272,25 @@ it('searches a select\'s records through the indexes of their table', function (
     mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()])->searchMode(SearchMode::Trigram));
     expect($search())->toContain('immutable_unaccent("mechanics"."name") ilike');
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
+
+it('advises the index that the database reads for an order with empty values', function () {
+    MigratedTables::$paths = [];
+    $digits = '(select 0 as n'.implode(array_map(fn (int $digit): string => " union all select {$digit}", range(1, 9))).')';
+    DB::insert('insert into repairs (title) select \'Kettle\' from '.implode(', ', array_map(fn (string $name): string => "{$digits} as {$name}", range('a', 'e'))));
+    $advice = function (string $index): array {
+        Schema::table('repairs', fn (Blueprint $table) => $table->rawIndex($index, 'by_'.hash('crc32b', $index)));
+
+        return array_values(array_filter((new TableInspection(new RepairResource, null))->growth(), fn (string $text): bool => str_contains($text, 'default order')));
+    };
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSortBy([Sort::ascending($repair->position), Sort::descending($repair->due_at)]));
+    $index = DB::getDriverName() === 'pgsql' ? 'position, (due_at is null), due_at desc, id desc' : 'position, due_at desc, id desc';
+
+    expect($advice('position, due_at, id'))->toBe(["[repairs] holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index ({$index})."])
+        ->and($advice($index))->toBe([]);
+
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)]));
+    expect($advice('code'))->toBe([]);
+});
 
 it('puts what a full-text search finds best first, until the user sorts', function () {
     if (DB::getDriverName() === 'sqlite') {
