@@ -132,7 +132,7 @@ final class AdminPanelProvider extends PanelProvider
             // script answers its few questions, so local runs and CI need no key.
             ->assistant(Assistant::make()
                 ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
-                ->suggestionsUsing(fn (User $user): array => Script::read()->suggestions($user->role))
+                ->suggestionsUsing(fn (User $user): array => array_map(__(...), Script::read()->suggestions($user->role)))
                 ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
                 ->widget(PostsPerWeek::class)
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
