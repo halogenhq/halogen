@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'The assistant and MCP clients can count a list that loads more as you scroll, and get as many records as `per_page` asks for.'
-time: 2026-12-27T01:20:02.000000+07:00

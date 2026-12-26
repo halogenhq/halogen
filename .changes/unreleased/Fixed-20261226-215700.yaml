@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Rust and Go, a page that mounts nothing shows the labels of the records and options that its fields start with, rather than their keys.'
-time: 2026-12-26T21:57:00.000000+07:00

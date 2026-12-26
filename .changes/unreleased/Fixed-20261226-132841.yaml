@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Rust and Go, the activity log names a nested resource and a resource in a cluster by the whole slug, as in `orders/order-items`. Each has its own entries on the Activity page, and leaving one out of the log works for it alone. Read about [the old entries](https://halogenhq.dev/docs/prologue/upgrade/0-8#renaming-old-entries).'
-time: 2026-12-26T13:28:41.000000+07:00

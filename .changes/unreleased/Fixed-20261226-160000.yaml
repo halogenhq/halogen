@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'In Go, the `QueryFunc` of a tab, a filter or a relationship select, and the `SearchFunc` of a table, don''t run for a guest, who gets no records from them. Give what everyone may see to `Scope`.'
-time: 2026-12-26T16:00:00.000000+07:00
