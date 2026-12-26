@@ -23,13 +23,13 @@ import (
 // records that the user may list the overview counts, and the chart per day
 // of the last 30 by their created_at, or else their first time field; or
 // with --table the newest records of the --model's resource. The overview
-// counts several models, as in --model Order,Customer.
+// counts each model of a repeated --model.
 type makeWidgetCommand struct {
-	dir   string
-	model string
-	stats bool
-	chart bool
-	table bool
+	dir    string
+	models []string
+	stats  bool
+	chart  bool
+	table  bool
 }
 
 // Name returns the command's name.
@@ -51,7 +51,11 @@ func (m *makeWidgetCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.stats, "stats", false, "Write a stats overview, the default")
 	flags.BoolVar(&m.chart, "chart", false, "Write a chart")
 	flags.BoolVar(&m.table, "table", false, "Write a table of the records of the --model's resource")
-	flags.StringVar(&m.model, "model", "", "The model's type in the models package whose records the widget counts or lists, such as Order. The figures count several, as in Order,Customer")
+	flags.Func("model", "The `type` in the models package whose records the widget counts or lists, such as Order. The figures count several: repeat it for each", func(name string) error {
+		m.models = append(m.models, name)
+
+		return nil
+	})
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
@@ -62,10 +66,7 @@ func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 		return console.Usagef("%q isn't an exported Go type: name the widget, such as OrdersOverview", name)
 	}
 	var models []string
-	for model := range strings.SplitSeq(m.model, ",") {
-		if model = strings.TrimSpace(model); model == "" && m.model == "" {
-			break
-		}
+	for _, model := range m.models {
 		if !token.IsExported(model) || !token.IsIdentifier(model) {
 			return console.Usagef("--model %q isn't an exported Go type, such as Order", model)
 		}
@@ -85,7 +86,7 @@ func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 	if len(models) > 1 && (m.chart || m.table) {
 		return console.Usagef("a chart and a table read one model's records: pass one --model")
 	}
-	if m.table && m.model == "" {
+	if m.table && len(models) == 0 {
 		return console.Usagef("a table widget lists a model's records: name it with --model")
 	}
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
@@ -96,29 +97,33 @@ func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
+	model := ""
+	if len(models) > 0 {
+		model = models[0]
+	}
 	data := map[string]any{
 		"Module": module,
 		"Widget": name,
 		"Label":  str.UpperFirst(names.LabelsOf(name).Model),
 		"Chart":  m.chart,
-		"Model":  m.model,
+		"Model":  model,
 	}
 	stub := "widget.go.stub"
 	switch {
 	case m.table:
 		stub = "widget.table.go.stub"
-		field, goType, err := newestField(filepath.Join(base, "models"), m.model)
+		field, goType, err := newestField(filepath.Join(base, "models"), model)
 		if err != nil {
 			return err
 		}
 		data["Sort"], data["Date"] = field, goType
-	case m.chart && m.model != "":
-		field, goType, err := dateField(filepath.Join(base, "models"), m.model)
+	case m.chart && model != "":
+		field, goType, err := dateField(filepath.Join(base, "models"), model)
 		if err != nil {
 			return err
 		}
 		data["DateField"], data["Date"] = field, goType
-		data["Headline"] = str.UpperFirst(names.LabelsOf(m.model).Plural)
+		data["Headline"] = str.UpperFirst(names.LabelsOf(model).Plural)
 	}
 	data["Plural"], data["Counts"] = countsOf(models)
 	file := filepath.Join(m.dir, "widgets", str.Snake(name)+".go")

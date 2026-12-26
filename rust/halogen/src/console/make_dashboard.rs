@@ -93,7 +93,7 @@ fn write_stats(project: &Project<'_>, widget: &str, notes: &mut Vec<Note>) -> Re
         }
         let options = Options {
             kind: Kind::Stats,
-            model: (!models.is_empty()).then(|| models.join(",")),
+            models: models.into_iter().map(Into::into).collect(),
             path: None,
             dashboard: true,
             force: false,

@@ -34,7 +34,7 @@ final class WidgetMakeCommand extends GeneratorCommand
     {--chart : Draw a chart}
     {--table : List the records of the resource that --resource names}
     {--element : Write a custom element of your own that draws the widget}
-    {--model= : The model whose records the figures or the chart count, such as Post. The figures count several, as in Post,Comment}
+    {--model=* : The model whose records the figures or the chart count, such as Post. The figures count several: repeat it for each}
     {--resource= : The resource of a table, such as PostResource}
     {--panel=admin : The ID of the panel whose directory the widget goes to}
     {--f|force : Replace the widget if it exists}';
@@ -59,21 +59,21 @@ final class WidgetMakeCommand extends GeneratorCommand
         }
         // Artisan keeps the command for its next call.
         [$this->models, $this->resource] = [[], null];
-        $model = $this->textOption('model');
-        if ($model !== null && ! $this->isOf('table', 'element')) {
-            foreach (explode(',', $model) as $name) {
-                $found = $this->modelOf(trim($name));
-                if ($found === null) {
-                    return false;
-                }
-                $this->models[] = $found;
+        $names = $this->isOf('table', 'element') ? [] : array_unique(array_filter((array) $this->option('model'), is_string(...)));
+        foreach ($names as $name) {
+            $found = $this->modelOf($name);
+            if ($found === null) {
+                return false;
             }
-            if ($this->isOf('chart') && count($this->models) > 1) {
+            $this->models[] = $found;
+        }
+        if ($this->isOf('chart')) {
+            if (count($this->models) > 1) {
                 $this->components->error('A chart counts the records of one model.');
 
                 return false;
             }
-            if ($this->isOf('chart') && $this->newest($this->models[0]) === null) {
+            if ($this->models !== [] && $this->newest($this->models[0]) === null) {
                 $this->components->error('['.$this->models[0]::class.'] keeps no time of creation to chart its records by.');
 
                 return false;

@@ -474,11 +474,11 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 		AssertErrorOutputContains("Policy written to `policies/tag.go`.")
 	client.Command("make:halogen-dashboard Home --home").AssertSuccessful()
 	client.Command("make:halogen-dashboard Reports").AssertSuccessful()
-	for _, widget := range []string{"Figures", "Counted --model BlogPost,Tag", "Trend --chart", "Latest --table --model BlogPost", "NewestTags --table --model Tag"} {
+	for _, widget := range []string{"Figures", "Counted --model BlogPost --model Tag", "Trend --chart", "Latest --table --model BlogPost", "NewestTags --table --model Tag"} {
 		client.Command("make:halogen-widget " + widget).AssertSuccessful()
 	}
 	client.Command("make:halogen-widget PostsPerDay --chart --model BlogPost").AssertSuccessful()
-	client.Command("make:halogen-widget Both --chart --model BlogPost,Tag").AssertFailed()
+	client.Command("make:halogen-widget Both --chart --model BlogPost --model Tag").AssertFailed()
 
 	compiles(t, base)
 }

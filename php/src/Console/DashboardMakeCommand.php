@@ -34,8 +34,7 @@ final class DashboardMakeCommand extends GeneratorCommand
         }
         $dashboard = $this->qualifyClass($this->getNameInput());
         if ($this->option('home') && ! $this->files->exists($this->getPath($this->stats()))) {
-            $counted = $this->counted();
-            $this->callSilently('make:halogen-widget', ['name' => class_basename($this->stats()), '--panel' => $this->panelId(), ...($counted === [] ? [] : ['--model' => implode(',', $counted)])]);
+            $this->callSilently('make:halogen-widget', ['name' => class_basename($this->stats()), '--panel' => $this->panelId(), '--model' => $this->counted()]);
             $this->components->info("Widget [{$this->stats()}] created successfully.");
         }
         $this->components->bulletList([

@@ -62,7 +62,7 @@ php artisan make:halogen-widget OrdersToShip --model=Order
 ```
 :::
 
-By default, you get stats, as you do with `--stats`. To count several models side by side, separate them with commas, as in :rust[`--model Order,Customer`]:go[`--model Order,Customer`]:php[`--model=Order,Customer`]. Pass `--chart` for a chart instead, which counts the records of each day. You may only pass one kind.
+By default, you get stats, as you do with `--stats`. To count several models side by side, repeat the option, as in :rust[`--model Order --model Customer`]:go[`--model Order --model Customer`]:php[`--model=Order --model=Customer`]. Pass `--chart` for a chart instead, which counts the records of each day. You may only pass one kind.
 
 If you leave out the model, the widget says "No data yet" until you give it your own figures.
 

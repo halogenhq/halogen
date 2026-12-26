@@ -353,7 +353,7 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take, and
 /// with each option that writes other templates.
-const GENERATORS: [&str; 37] = [
+const GENERATORS: [&str; 38] = [
     "make:halogen-resource --model User --view --simple -F",
     "make:halogen-resource --model User -F",
     "make:halogen-exporter --model User -F",
@@ -371,6 +371,7 @@ const GENERATORS: [&str; 37] = [
     "make:halogen-widget SalesOverview -F",
     "make:halogen-widget SalesChart --chart -F",
     "make:halogen-widget UsersOverview --model User -F",
+    "make:halogen-widget Totals --model User --model User -F",
     "make:halogen-widget UsersChart --chart --model User -F",
     "make:halogen-widget RecentUsers --table --resource UserResource -F",
     "make:halogen-component MapPicker -F",

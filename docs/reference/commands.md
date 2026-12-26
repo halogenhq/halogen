@@ -564,7 +564,7 @@ laravel make:halogen-widget RecentOrders --table --resource OrderResource
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
 | `--table` | List the five newest records of the resource that you name with `--resource`. It takes no model. |
-| `--model` | Count the records of this model, for figures and charts. Figures take several, as in `--model Order,Customer`. |
+| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
 
 If your panel has a home in `src/admin/dashboard.rs`, the command adds the widget there. Otherwise, it prints the line for you to add.
@@ -580,7 +580,7 @@ laravel make:halogen-widget RecentOrders --table --model Order
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
 | `--table` | List the five newest records of the model that you name with `--model`. |
-| `--model` | Use the records of this model. Figures take several, as in `--model Order,Customer`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
 
 The command prints the line that adds the widget to a dashboard.
 :::
@@ -596,7 +596,7 @@ php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
 | `--chart` | Write a chart. |
 | `--table` | List the five newest records of the resource that you name with `--resource`. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
-| `--model` | Count the records of this model, for figures and charts. Figures take several, as in `--model=Order,Customer`. |
+| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
 
 The command prints the line that adds the widget to a dashboard.
 :::

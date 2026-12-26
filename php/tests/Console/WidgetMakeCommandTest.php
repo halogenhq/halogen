@@ -17,8 +17,8 @@ uses(ScratchTestCase::class);
 it('writes figures, a chart and a table over a model of the application', function () {
     File::ensureDirectoryExists(app_path('Admin'));
     File::copy(__DIR__.'/../Fixtures/Scratch/ArticleResource.stub', app_path('Admin/ArticleResource.php'));
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'NewsroomOverview', '--model' => 'Article'])->expectsOutputToContain('Add [App\Admin\Widgets\NewsroomOverview::make()->columnSpan(1)] to the widgets()')->assertSuccessful();
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'ArticlesPerDay', '--chart' => true, '--model' => 'Article'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'NewsroomOverview', '--model' => ['Article']])->expectsOutputToContain('Add [App\Admin\Widgets\NewsroomOverview::make()->columnSpan(1)] to the widgets()')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'ArticlesPerDay', '--chart' => true, '--model' => ['Article']])->assertSuccessful();
     ScratchTestCase::command('make:halogen-widget', ['name' => 'LatestArticles', '--table' => true, '--resource' => 'ArticleResource'])->assertSuccessful();
 
     expect(File::get(app_path('Admin/Widgets/NewsroomOverview.php')))->toBe(<<<'PHP'
@@ -51,13 +51,13 @@ it('writes figures, a chart and a table over a model of the application', functi
 });
 
 it('counts several models side by side', function () {
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'Totals', '--model' => 'Article, User'])->expectsOutputToContain('Add [App\Admin\Widgets\Totals::class]')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Totals', '--model' => ['Article', 'User', 'Article']])->expectsOutputToContain('Add [App\Admin\Widgets\Totals::class]')->assertSuccessful();
 
     expect(File::get(app_path('Admin/Widgets/Totals.php')))->toContain(
         "use App\Models\Article;\nuse App\Models\User;\nuse Halogen\Widgets\Context;",
         "Stat::count(__('Articles'), \$context->scope(Article::query())),\n            Stat::count(__('Users'), \$context->scope(User::query())),",
     );
-    ScratchTestCase::command('make:halogen-widget', ['name' => 'Both', '--chart' => true, '--model' => 'Article,User'])->expectsOutputToContain('one model');
+    ScratchTestCase::command('make:halogen-widget', ['name' => 'Both', '--chart' => true, '--model' => ['Article', 'User']])->expectsOutputToContain('one model');
     expect(File::exists(app_path('Admin/Widgets/Both.php')))->toBeFalse();
 });
 

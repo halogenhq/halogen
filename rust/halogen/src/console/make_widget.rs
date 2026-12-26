@@ -5,7 +5,7 @@ use laravel::str::Str;
 
 use super::edit;
 use super::model::{self, Crate, Found, Kind as FieldKind};
-use super::project::{Edit, Flags, Note, PANEL, Project, report};
+use super::project::{Edit, Note, PANEL, Project, report};
 use super::stub::Uses;
 
 /// The panel's home, which shows the widgets.
@@ -18,8 +18,7 @@ pub(super) const DASHBOARD: &str = "src/admin/dashboard.rs";
 pub(super) async fn make_widget(
     /// The widget, such as `PostsOverview` or `LatestOrders`.
     name: String,
-    /// A stats overview, the default: figures side by side, and with `--model`, the count of each model
-    /// that it names, as in `--model Post,Comment`.
+    /// A stats overview, the default: figures side by side, and with `--model`, the model's count.
     #[arg(long)]
     stats: bool,
     /// A line chart, and with `--model`, of the records created each day. `ChartWidget::bar()`,
@@ -35,13 +34,31 @@ pub(super) async fn make_widget(
     /// Leave the widget off the dashboard, for a resource's page.
     #[arg(long)]
     without_dashboard: bool,
-    #[command(flatten)] flags: Flags,
+    /// The model whose records the figures or the chart count, such as `Post`. The figures count
+    /// several: repeat it for each.
+    #[arg(long)]
+    model: Vec<String>,
+    /// The model's file, relative to the application, when the modules of `src/lib.rs` don't lead to it.
+    #[arg(long, value_name = "FILE")]
+    path: Option<PathBuf>,
+    /// Overwrite the widget, when it exists.
+    #[arg(short = 'F', long)]
+    force: bool,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
     let made = kind(stats, chart, table, resource.as_deref())
-        .and_then(|kind| options(kind, &flags, !without_dashboard))
-        .and_then(|options| make(&base, &name, &options));
+        .map(|kind| Options {
+            kind,
+            models: model,
+            path,
+            dashboard: !without_dashboard,
+            force,
+        })
+        .and_then(|options| {
+            check(&options)?;
+            make(&base, &name, &options)
+        });
     report(console, made)
 }
 
@@ -54,13 +71,13 @@ pub(crate) enum Kind<'a> {
     Table(&'a str),
 }
 
-/// What `make:halogen-widget` writes: the widget's kind, the model that a chart counts or the models,
-/// with commas, that a stats overview does, the model's file when the modules of `src/lib.rs` don't lead to
-/// it, and whether the dashboard shows the widget.
+/// What `make:halogen-widget` writes: the widget's kind, the models that a stats overview counts or the
+/// one that a chart does, the model's file when the modules of `src/lib.rs` don't lead to it, and whether
+/// the dashboard shows the widget.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Options<'a> {
     pub(crate) kind: Kind<'a>,
-    pub(crate) model: Option<String>,
+    pub(crate) models: Vec<String>,
     pub(crate) path: Option<PathBuf>,
     pub(crate) dashboard: bool,
     pub(crate) force: bool,
@@ -72,7 +89,7 @@ impl<'a> Options<'a> {
     fn of(kind: Kind<'a>) -> Self {
         Self {
             kind,
-            model: None,
+            models: Vec::new(),
             path: None,
             dashboard: true,
             force: false,
@@ -91,28 +108,16 @@ fn kind<'a>(stats: bool, chart: bool, table: bool, resource: Option<&'a str>) ->
     }
 }
 
-/// The options of a widget of `kind`: a stats overview or a chart reads the model that `--model`
-/// names, and a table reads its resource's.
-fn options<'a>(kind: Kind<'a>, flags: &Flags, dashboard: bool) -> Result<Options<'a>, String> {
-    let model = flags.model_or(None)?;
-    match (kind, &model, &flags.path) {
-        (Kind::Table(_), Some(_), _) | (Kind::Table(_), _, Some(_)) => {
+/// A stats overview or a chart reads what `--model` names, and a table its resource's model.
+fn check(options: &Options<'_>) -> Result<(), String> {
+    match (options.kind, options.models.as_slice(), &options.path) {
+        (Kind::Table(_), [_, ..], _) | (Kind::Table(_), _, Some(_)) => {
             Err("A table widget reads its resource's model, so it takes no --model or --path.".into())
         }
-        (_, None, Some(_)) => Err("Name the model in --path with --model.".into()),
-        (Kind::Chart, Some(models), _) if models.contains(',') => {
-            Err("A chart counts the records of one model.".into())
-        }
-        (_, Some(models), Some(_)) if models.contains(',') => {
-            Err("--path is the file of one model: leave it out to count several.".into())
-        }
-        _ => Ok(Options {
-            kind,
-            model,
-            path: flags.path.clone(),
-            dashboard,
-            force: flags.force,
-        }),
+        (_, [], Some(_)) => Err("Name the model in --path with --model.".into()),
+        (Kind::Chart, [_, _, ..], _) => Err("A chart counts the records of one model.".into()),
+        (_, [_, _, ..], Some(_)) => Err("--path is the file of one model: leave it out to count several.".into()),
+        _ => Ok(()),
     }
 }
 
@@ -125,7 +130,7 @@ pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec
     // A table and an overview take the whole row, which one figure and five records leave mostly blank.
     let narrow = match options.kind {
         Kind::Table(_) => true,
-        Kind::Stats => options.model.as_ref().is_some_and(|models| !models.contains(',')),
+        Kind::Stats => options.models.len() == 1,
         Kind::Chart => false,
     };
     let added = if options.dashboard {
@@ -156,20 +161,20 @@ pub(super) fn write(project: &Project<'_>, widget: &str, options: &Options<'_>) 
     let krate = Crate::read(project.base);
     let label = widget.headline().to_lowercase().upper_first();
     let values = [("widget", widget), ("label", label.as_str())];
-    let code = match (options.kind, &options.model) {
-        (Kind::Stats, None) => project.render("widget.stats.rs.stub", &values),
-        (Kind::Chart, None) => project.render("widget.chart.rs.stub", &values),
-        (Kind::Stats, Some(models)) => {
+    let code = match (options.kind, options.models.as_slice()) {
+        (Kind::Stats, []) => project.render("widget.stats.rs.stub", &values),
+        (Kind::Chart, []) => project.render("widget.chart.rs.stub", &values),
+        (Kind::Stats, models) => {
             let mut found: Vec<Found> = Vec::new();
-            for name in models.split(',') {
-                let model = model::find(project.base, &krate, &name.trim().studly(), options.path.as_deref())?;
+            for name in models {
+                let model = model::find(project.base, &krate, &name.studly(), options.path.as_deref())?;
                 if !found.iter().any(|known| known.model.name == model.model.name) {
                     found.push(model);
                 }
             }
             stats_of(project, &found, &values)
         }
-        (Kind::Chart, Some(model)) => {
+        (Kind::Chart, [model, ..]) => {
             let found = model::find(project.base, &krate, &model.studly(), options.path.as_deref())?;
             chart_of(project, &found, &values)?
         }
@@ -418,7 +423,7 @@ mod tests {
              pub published_at: Option<Timestamp>,\n    pub created_at: Timestamp,\n}\n",
         );
         let of = |kind| Options {
-            model: Some("Post".into()),
+            models: vec!["Post".into()],
             ..Options::of(kind)
         };
 
@@ -432,7 +437,7 @@ mod tests {
             "{stats}"
         );
         let both = Options {
-            model: Some("Post, tag,Post".into()),
+            models: vec!["Post".into(), "tag".into(), "Post".into()],
             ..Options::of(Kind::Stats)
         };
         make(&project.0, "Totals", &both).unwrap();
@@ -497,21 +502,17 @@ mod tests {
 
     #[test]
     fn a_table_takes_no_model_and_a_path_needs_one() {
-        let flags = |model: Option<&str>, path: Option<&str>| Flags {
-            model: model.map(Into::into),
+        let of = |kind, models: &[&str], path: Option<&str>| Options {
+            models: models.iter().map(|model| (*model).to_owned()).collect(),
             path: path.map(Into::into),
-            ..Flags::default()
+            ..Options::of(kind)
         };
-        assert!(options(Kind::Table("PostResource"), &flags(Some("Post"), None), true).is_err());
-        assert!(options(Kind::Stats, &flags(None, Some("src/models/post.rs")), true).is_err());
-        assert!(options(Kind::Chart, &flags(Some("Post,Tag"), None), true).is_err());
-        assert!(options(Kind::Stats, &flags(Some("Post,Tag"), Some("src/models/post.rs")), true).is_err());
-        assert_eq!(
-            options(Kind::Chart, &flags(Some("Post"), None), false)
-                .unwrap()
-                .model
-                .as_deref(),
-            Some("Post")
-        );
+        let file = Some("src/models/post.rs");
+        assert!(check(&of(Kind::Table("PostResource"), &["Post"], None)).is_err());
+        assert!(check(&of(Kind::Stats, &[], file)).is_err());
+        assert!(check(&of(Kind::Chart, &["Post", "Tag"], None)).is_err());
+        assert!(check(&of(Kind::Stats, &["Post", "Tag"], file)).is_err());
+        assert_eq!(check(&of(Kind::Stats, &["Post", "Tag"], None)), Ok(()));
+        assert_eq!(check(&of(Kind::Chart, &["Post"], file)), Ok(()));
     }
 }

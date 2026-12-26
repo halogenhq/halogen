@@ -47,8 +47,9 @@ pub(super) fn report(console: &mut Console, made: Result<Vec<Note>, String>) -> 
     }
 }
 
-/// The flags that every `make:halogen-*` command takes, each meaning the same in all of them. A
-/// command that writes no model's code refuses the model flags rather than ignoring them.
+/// The flags that the `make:halogen-*` commands take, each meaning the same in all of them.
+/// `make:halogen-widget` alone repeats `--model`, so it declares its own. A command that writes no
+/// model's code refuses the model flags rather than ignoring them.
 #[derive(Debug, Default, Clone, clap::Args)]
 pub(crate) struct Flags {
     /// The model that the generated code is for, such as `Post`.
