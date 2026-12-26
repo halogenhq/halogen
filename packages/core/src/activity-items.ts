@@ -81,7 +81,7 @@ function choiceName({ options = [], optionGroups = [] }: Options, change: Activi
 
 function itemChanges(list: ListField, change: ActivityChange, old: Item[], current: Item[], t: Translator) {
     const key = change.itemKeys?.[change.field];
-    const pairs = key === undefined ? pairedByValue(list, old, current) : pairedByKey(key, old, current);
+    const pairs = paired(list, key, old, current);
     const items = pairs.flatMap((pair): ItemChange[] => {
         const kind = pair.old && pair.new ? 'changed' : pair.new ? 'added' : 'removed';
         const form = formOf(list, change.field, (pair.new ?? pair.old) as Item);
@@ -107,28 +107,14 @@ function itemChanges(list: ListField, change: ActivityChange, old: Item[], curre
     return { items, reordered: kept.some(({ oldAt }, index) => index > 0 && oldAt < kept[index - 1].oldAt) };
 }
 
-// Those of the new list in its order, then the removed ones.
-function pairedByKey(key: string, old: Item[], current: Item[]): Pair[] {
-    const places = new Map(old.map((item, at) => [String(item[key]), at]));
-    const pairs = current.map((item, newAt): Pair => {
-        const name = String(item[key]);
-        const oldAt = places.get(name) ?? -1;
-        places.delete(name);
-        return { old: old[oldAt], new: item, oldAt, newAt };
-    });
-    return [...pairs, ...removed(old, pairs)];
-}
-
-// No item of a JSON list has a key. The equal ones are one item each, then those of one label, and the others pair in
-// their order, a block with one of its type.
-function pairedByValue(list: ListField, old: Item[], current: Item[]): Pair[] {
+// Those of the new list in its order, then the removed ones. The equal items are one each, then those of one key. No item
+// of a JSON list has one, so there it's those of one label, and the others pair in their order, a block with one of its
+// type.
+function paired(list: ListField, key: string | undefined, old: Item[], current: Item[]): Pair[] {
     const pairs = current.map((item, newAt): Pair => ({ new: item, oldAt: -1, newAt }));
     const label = list.component === 'Repeater' ? list.itemLabel : undefined;
-    const alike = [
-        canonical,
-        ...(label ? [(item: Item) => canonical(item[label])] : []),
-        (item: Item) => blockOf(list, item),
-    ];
+    const byValue = [...(label ? [(item: Item) => canonical(item[label])] : []), (item: Item) => blockOf(list, item)];
+    const alike = [canonical, ...(key === undefined ? byValue : [(item: Item) => String(item[key])])];
     for (const textOf of alike) {
         const left = new Map<string, Pair[]>();
         for (const pair of removed(old, pairs)) {
@@ -164,7 +150,7 @@ function fieldChanges(
         if (!isCustomField(field) && field.component === 'RelatedRecord') {
             const inside = { path: `${place}.`, heading: `${label}: ` };
             const [one, other] = [was, is].map((value) => (isObject(value) ? value : undefined));
-            return fieldChanges(shownFields(field.children), inside, { itemKeys, optionLabels }, one, other, t);
+            return fieldChanges(fieldsOf(field.children), inside, { itemKeys, optionLabels }, one, other, t);
         }
         const change: ActivityChange = {
             field: place,
@@ -198,14 +184,20 @@ function titlesOf(
     return { ...labels, [place]: titles.filter(isNamed) };
 }
 
+// Of two fields that write one column, each on a page of its own, the edit page's tells of its changes.
+function fieldsOf(components: Component[]): FormField[] {
+    const fields = [...shownFields(components), ...shownFields(components, 'edit')];
+    return [...new Map(fields.map((field) => [field.name, field])).values()];
+}
+
 // An item of a builder holds its block's values under `data`.
 function formOf(list: ListField, place: string, item: Item) {
     if (list.component === 'Repeater')
-        return { fields: shownFields(list.children), values: item, path: `${place}.`, block: '' };
+        return { fields: fieldsOf(list.children), values: item, path: `${place}.`, block: '' };
     const type = blockOf(list, item);
     const block = list.blocks.find(({ name }) => name === type);
     return {
-        fields: block ? shownFields(block.children) : [],
+        fields: block ? fieldsOf(block.children) : [],
         values: isObject(item.data) ? item.data : {},
         path: `${place}.${type}.`,
         block: block?.label ?? type,

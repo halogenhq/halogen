@@ -80,6 +80,27 @@ describe('the items of related records', () => {
         ]);
     });
 
+    it('pairs items whose key two of them share by what they hold, then in their order', () => {
+        const fee = (id: unknown, title?: string) => ({ id, ...(title === undefined ? {} : { title }) });
+        const read = (old: object[], current: object[]) => told(change(slots(), old, current, keyed));
+        expect(read([fee(1, 'A'), fee('1', 'B')], [fee(1, 'C'), fee('1', 'B')])).toEqual(['changed Item 1: title A>C']);
+        expect(read([fee(1, 'A'), fee(1, 'B')], [fee(1, 'A'), fee(1, 'C')])).toEqual(['changed Item 2: title B>C']);
+        expect(read([fee(1, 'A'), fee(1, 'B')], [fee(1, 'B')])).toEqual(['removed Item 1: title A>null']);
+        expect(read([{ title: 'A' }, { title: 'B' }], [{ title: 'A' }, { title: 'C' }])).toEqual([
+            'changed Item 2: title B>C',
+        ]);
+        expect(read([fee(5, 'A')], [fee('5', 'B')])).toEqual(['changed Item 1: title A>B']);
+    });
+
+    it('tells a field that the create and the edit page each declare once, as the edit page does', () => {
+        const minutes = (label: string, hiddenOn: string[]) => field('TextInput', 'minutes', { label, hiddenOn });
+        const children = [minutes('Planned', ['edit']), field('TextInput', 'title'), minutes('Played', ['create'])];
+        const old = [{ id: 1, minutes: 30 }];
+        expect(told(change(slots({ children }), old, [{ id: 1, minutes: 45 }], keyed))).toEqual([
+            'changed Item 1: Played 30>45',
+        ]);
+    });
+
     it('tells a new order once, and not when an added or a removed item alone moved the others', () => {
         const items = (...ids: number[]) => ids.map((id) => ({ id }));
         const order = (old: object[], current: object[]) => {
