@@ -9,6 +9,7 @@ use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
 use Halogen\Panels;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 /**
  * @phpstan-import-type PanelReport from Checkup
@@ -53,7 +54,7 @@ final class DoctorCommand extends Command
         $this->rows('Themes', array_map(fn (array $theme): array => [$theme['id'], "contract {$theme['contract']}"], $report['themes']));
         $this->rows('Icon sets', array_map(fn (array $set): array => [$set['id'], ''], $report['iconSets']));
         foreach ($report['resources'] as $resource) {
-            $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], $policy['method']], $resource['policy']));
+            $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], self::method($policy['method'])], $resource['policy']));
             $this->findings($resource['findings']);
             if (isset($resource['growth'])) {
                 $this->components->info("As [{$resource['slug']}] grows");
@@ -64,6 +65,12 @@ final class DoctorCommand extends Command
             $this->components->info("Words without a translation in [lang/{$untranslated['locale']}.json]");
             $this->components->bulletList($untranslated['words']);
         }
+    }
+
+    // A role keeps `OrderPolicy::view_any`, and the class spells it `viewAny`.
+    private static function method(string $name): string
+    {
+        return Str::beforeLast($name, '::').'::'.Str::camel(Str::afterLast($name, '::'));
     }
 
     /**

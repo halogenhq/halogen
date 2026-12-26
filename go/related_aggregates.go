@@ -46,8 +46,8 @@ func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Q
 	switch a.Fn {
 	case "sum":
 		q = q.SelectRaw("coalesce(sum(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + "), 0)")
-	case "avg":
-		q = q.SelectRaw("avg(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + ")")
+	case "avg", "max", "min":
+		q = q.SelectRaw(a.Fn + "(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + ")")
 	case "exists":
 		q = q.SelectRaw("count(*) > 0")
 	case "count":

@@ -950,6 +950,7 @@ fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, Value>)
     }
 }
 
+// Adapted from Filament's conformance tests, under the license in LICENSE-filament.
 pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}

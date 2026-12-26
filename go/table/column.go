@@ -99,6 +99,10 @@ const (
 	kindSum
 	// Their average.
 	kindAvg
+	// Their largest value.
+	kindMax
+	// Their smallest value.
+	kindMin
 	// What a function computes from it.
 	kindComputed
 	// A column of the join row that links it to a relation manager's owner.
@@ -108,7 +112,7 @@ const (
 )
 
 // As Laravel Go's model tags name them.
-var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
+var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg", kindMax: "max", kindMin: "min"}
 
 func newColumn[Self any](self Self, ptr any) column[Self] {
 	return column[Self]{self: self, site: callsite.Here(), ptr: ptr}

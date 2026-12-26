@@ -45,6 +45,8 @@ pub(crate) enum RelationValue {
     Exists,
     Sum(RelatedColumn),
     Avg(RelatedColumn),
+    Max(RelatedColumn),
+    Min(RelatedColumn),
     Trend(RelatedColumn),
 }
 
@@ -62,6 +64,8 @@ impl RelationValue {
             Self::Exists => format!("{relation}_exists"),
             Self::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
             Self::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
+            Self::Max(related) => format!("{relation}_max_{}", related.column.unraw()),
+            Self::Min(related) => format!("{relation}_min_{}", related.column.unraw()),
             Self::Trend(related) => format!("{relation}_trend_{}", related.column.unraw()),
         }
     }
@@ -190,6 +194,8 @@ impl EntryRelations<'_> {
             "exists" => Some(RelationValue::Exists),
             "sum" => Some(RelationValue::Sum(related()?)),
             "avg" => Some(RelationValue::Avg(related()?)),
+            "max" => Some(RelationValue::Max(related()?)),
+            "min" => Some(RelationValue::Min(related()?)),
             "trend" => Some(RelationValue::Trend(related()?)),
             _ => return None,
         };
@@ -236,6 +242,8 @@ impl<'a> Finder<'a> {
             "count" => RelationValue::Count,
             "exists" => RelationValue::Exists,
             "sum" => RelationValue::Sum(related()?),
+            "max" => RelationValue::Max(related()?),
+            "min" => RelationValue::Min(related()?),
             "trend" => RelationValue::Trend(related()?),
             _ => RelationValue::Avg(related()?),
         };
@@ -252,7 +260,7 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
         [.., component, constructor]
             if component.ident.to_string().ends_with("Column")
                 && component.ident != "SelectColumn"
-                && ["relationship", "count", "exists", "sum", "avg", "trend"]
+                && ["relationship", "count", "exists", "sum", "avg", "max", "min", "trend"]
                     .contains(&constructor.ident.to_string().as_str()) =>
         {
             Some(constructor.ident.to_string())

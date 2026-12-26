@@ -714,6 +714,8 @@ type desk struct {
 	PostsCount  *int64 `json:"posts_count,omitzero" model:"count"`
 	PostsSumID  *int64 `json:"posts_sum_id,omitzero" model:"sum=posts.id"`
 	PostsExists *bool  `json:"posts_exists,omitzero" model:"exists=posts"`
+	PostsMaxID  *int64 `json:"posts_max_id,omitzero" model:"max=posts.id"`
+	PostsMinID  *int64 `json:"posts_min_id,omitzero" model:"min=posts.id"`
 }
 
 // A ledger sums its invoices' totals, decimals, into no field of its own.
@@ -728,11 +730,16 @@ type ledger struct {
 	Invoices []invoice `json:"invoices,omitzero" model:"has_many"`
 }
 
-func TestAMissingSumsFieldTakesTheTypeOfItsColumn(t *testing.T) {
+func TestAMissingAggregatesFieldTakesTheTypeOfItsColumn(t *testing.T) {
 	probe, l := bind.NewProbe[ledger]()
 	_, err := entries.New(entries.NewSumTextEntry(&l.Invoices, func(i *invoice) *numeric.Decimal { return &i.Total })).BindInfolist(probe)
 
 	wantProblem(t, err, "add InvoicesSumTotal *numeric.Decimal `json:\"invoices_sum_total,omitzero\" model:\"sum=invoices.total\"`")
+
+	probe, l = bind.NewProbe[ledger]()
+	_, err = entries.New(entries.NewMaxTextEntry(&l.Invoices, func(i *invoice) *numeric.Decimal { return &i.Total })).BindInfolist(probe)
+
+	wantProblem(t, err, "add InvoicesMaxTotal *numeric.Decimal `json:\"invoices_max_total,omitzero\" model:\"max=invoices.total\"`")
 }
 
 func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
@@ -741,11 +748,13 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 		entries.NewCountTextEntry(&d.Posts).Label("Posts"),
 		entries.NewSumTextEntry(&d.Posts, func(p *post) *int64 { return &p.ID }),
 		entries.NewExistsTextEntry(&d.Posts),
+		entries.NewMaxTextEntry(&d.Posts, func(p *post) *int64 { return &p.ID }),
+		entries.NewMinTextEntry(&d.Posts, func(p *post) *int64 { return &p.ID }),
 	).BindInfolist(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{"posts_count", "posts_sum_id", "posts_exists"} {
+	for i, want := range []string{"posts_count", "posts_sum_id", "posts_exists", "posts_max_id", "posts_min_id"} {
 		entry := bound.Entries[i]
 		if entry.Name != want || entry.Aggregate == nil || entry.Aggregate.Relation.Name != "posts" {
 			t.Errorf("entry %d is %+v", i, entry)
