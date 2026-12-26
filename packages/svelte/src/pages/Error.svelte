@@ -52,7 +52,7 @@
         <div class="flex max-w-md flex-col items-center gap-1">
             {#if !loadFailed}<p class="text-sm font-medium text-muted-foreground">{error.status}</p>{/if}
             <h1 class="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p class="mt-1 text-sm text-pretty text-muted-foreground"><ErrorText {failed} /></p>
+            <p class="mt-1 text-sm text-pretty text-muted-foreground"><ErrorText parts={errorParts(t, failed)} /></p>
         </div>
         <ErrorActions {ways} class="justify-center" />
     </main>

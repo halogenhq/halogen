@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '../lang/en.json';
 import { wordsOf } from '../test/words';
 import type { SharedProps } from './contract.gen';
-import { errorParts, waysOn } from './error-page';
+import { denialParts, errorParts, waysOn } from './error-page';
 
 const t = wordsOf(translations);
 
@@ -82,5 +82,13 @@ describe('errorParts', () => {
         expect(said('Only editors publish', { policyMethod: 'PostPolicy::publish' })).toBe(
             'Only editors publish. `PostPolicy::publish` refuses it.',
         );
+    });
+
+    it('says of a resource outside its page what hides it', () => {
+        expect(denialParts(t, { label: 'Products', policyMethod: 'ProductPolicy::view_any' })).toEqual([
+            { text: 'Products is hidden from you. ', isCode: false },
+            { text: 'ProductPolicy::view_any', isCode: true },
+            { text: ' refuses it.', isCode: false },
+        ]);
     });
 });

@@ -22,15 +22,18 @@ export function errorTitle(t: Translator, { error, loadFailed }: FailedPage): st
 
 export type ErrorPart = { text: string; isCode: boolean };
 
-// In parts, as the name of the policy's method is set as code. The server names it in debug alone.
 export function errorParts(t: Translator, { error, denial, description }: FailedPage): ErrorPart[] {
     if (description !== undefined || !denial) {
         return [{ text: description ?? errorDescription(t, error), isCode: false }];
     }
-    const own = error.message === UNEXPLAINED_DENIAL ? '' : error.message;
-    const hidden = denial.label ? t('errors.hidden.resource', { label: denial.label }) : t('errors.hidden.page');
-    const said = own ? own.replace(/[^.!?…]$/, '$&.') : hidden;
-    const { policyMethod } = denial;
+    return denialParts(t, denial, error.message === UNEXPLAINED_DENIAL ? '' : error.message);
+}
+
+// What the policy hides, or the policy's own message, and the method that refused, which is set as code. The server
+// names the method in debug alone.
+export function denialParts(t: Translator, { label, policyMethod }: ErrorDenial, message = ''): ErrorPart[] {
+    const hidden = label ? t('errors.hidden.resource', { label }) : t('errors.hidden.page');
+    const said = message ? message.replace(/[^.!?…]$/, '$&.') : hidden;
     if (!policyMethod) return [{ text: `${said} ${t('errors.hidden.no_policy')}`, isCode: false }];
     const [before = '', after = ''] = t('errors.hidden.by_policy', { policy: '\0' }).split('\0');
     return [

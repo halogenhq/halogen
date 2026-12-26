@@ -1,7 +1,7 @@
 import { isMember, translator, type ErrorProps, type SharedProps } from '@halogenhq/core';
 import { errorParts, errorTitle, parentItem, waysOn, type FailedPage, type WayOn } from '@halogenhq/core/error-page';
 import { Head, usePage } from '@inertiajs/react';
-import { Fragment } from 'react';
+import { ErrorText } from '@/components/error-text';
 import { PanelLink } from '@/components/panel-link';
 import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
@@ -53,7 +53,9 @@ function ErrorContent(failed: Props) {
                     <p className="text-sm font-medium text-muted-foreground">{failed.error.status}</p>
                 )}
                 <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                <p className="mt-1 text-sm text-pretty text-muted-foreground">{said(errorParts(t, failed))}</p>
+                <p className="mt-1 text-sm text-pretty text-muted-foreground">
+                    <ErrorText parts={errorParts(t, failed)} />
+                </p>
             </div>
             {actions}
         </main>
@@ -66,17 +68,6 @@ function leads(way: WayOn) {
     return { onClick: () => (way.to === 'back' ? window.history.back() : window.location.reload()) };
 }
 
-const said = (parts: ReturnType<typeof errorParts>) =>
-    parts.map(({ text, isCode }) =>
-        isCode ? (
-            <code key={text} className="font-mono wrap-anywhere">
-                {text}
-            </code>
-        ) : (
-            <Fragment key={text}>{text}</Fragment>
-        ),
-    );
-
 Error.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     const title = errorTitle(t, props);
@@ -84,7 +75,7 @@ Error.layout = (props: Props & SharedProps): LayoutProps => {
     const parts = errorParts(t, props);
     return {
         title,
-        description: parts.length === 1 ? parts[0].text : said(parts),
+        description: parts.length === 1 ? parts[0].text : <ErrorText parts={parts} />,
         breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }],
     };
 };
