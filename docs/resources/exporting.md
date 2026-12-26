@@ -100,7 +100,7 @@ To only change the text of a value, use :rust[`format_with`]:go[`FormatFunc`]:ph
 
 ### Counting and adding up related records
 
-A column may also sum up a relationship. :rust[`ExportColumn::count`]:go[`NewCountColumn`]:php[`ExportColumn::count`] writes the number of related records. :rust[`ExportColumn::sum`]:go[`NewSumColumn`]:php[`ExportColumn::sum`] and :rust[`ExportColumn::avg`]:go[`NewAvgColumn`]:php[`ExportColumn::avg`] write the total or the average of one of their columns:
+A column may also sum up a relationship. :rust[`ExportColumn::count`]:go[`NewCountColumn`]:php[`ExportColumn::count`] writes the number of related records. :rust[`ExportColumn::sum`]:go[`NewSumColumn`]:php[`ExportColumn::sum`] and :rust[`ExportColumn::avg`]:go[`NewAvgColumn`]:php[`ExportColumn::avg`] write the total or the average of one of their columns. :rust[`ExportColumn::max`]:go[`NewMaxColumn`]:php[`ExportColumn::max`] and :rust[`ExportColumn::min`]:go[`NewMinColumn`]:php[`ExportColumn::min`] write its largest and its smallest value:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/aggregates]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -109,7 +109,7 @@ A column may also sum up a relationship. :rust[`ExportColumn::count`]:go[`NewCou
 ::include[../../php/examples/shop/docs/app/Exports/CustomerResource.php#resources/exporting/aggregates]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::go
-The model needs a field for each result, tagged `model:"count"`, `model:"sum=orders.total"` or `model:"avg=orders.total"`.
+The model needs a field for each result, tagged `model:"count"`, `model:"sum=orders.total"`, `model:"avg=orders.total"`, `model:"max=orders.total"` or `model:"min=orders.total"`.
 :::
 
 ### Starting with no columns checked
@@ -319,7 +319,7 @@ These methods choose what a file holds and how your team gets it.
 | Header button | `add_export`, `add_export_with` | `NewExportAction` | `ExportAction` | Keep the button in a header of your own, with [your own words](../actions/built-in-actions.md#customizing-a-built-in-action). |
 | Columns | `columns`, `ExportColumn::new` | `export.New`, `NewColumn` | `Exporter::make`, `ExportColumn::make` | Add columns, or replace those of the table. |
 | Related value | `ExportColumn::relationship` | `NewColumn`, `NewRelationshipColumn` | `ExportColumn::relationship` | Write a column of a related record. |
-| Totals | `ExportColumn::count`, `sum`, `avg` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn` | `ExportColumn::count`, `sum`, `avg` | Count or add up related records. |
+| Totals | `ExportColumn::count`, `sum`, `avg`, `max`, `min` | `NewCountColumn`, `NewSumColumn`, `NewAvgColumn`, `NewMaxColumn`, `NewMinColumn` | `ExportColumn::count`, `sum`, `avg`, `max`, `min` | Count or add up related records, or write their largest or smallest value. |
 | Header | `label` | `Label` | `label` | Change the column's header. |
 | Value | `state_with`, `state_with_options` | `StateFunc`, `StateOptionsFunc` | `stateUsing`, `ExportColumn::computed` | Calculate the value from the record. |
 | Text | `format_with`, `format_with_options` | `FormatFunc`, `FormatOptionsFunc` | `formatUsing` | Change the text of the value. |
