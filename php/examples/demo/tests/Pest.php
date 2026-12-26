@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use App\Models\Meetup;
 use App\Models\Publication;
 use App\Models\User;
 use Halogen\Testing\PanelTester;
@@ -56,4 +57,16 @@ function lazyStates(string $path): mixed
     $version = get($path)->assertOk()->inertiaPage()['version'] ?? null;
 
     return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
+}
+
+/** @return array<string, mixed> */
+function meetupForm(Meetup $meetup): array
+{
+    return [
+        'title' => $meetup->title,
+        'starts_at' => $meetup->starts_at->toIso8601ZuluString(),
+        'ends_at' => $meetup->ends_at?->toIso8601ZuluString(),
+        'capacity' => $meetup->capacity,
+        'reserved_seats' => $meetup->reserved_seats,
+    ];
 }
