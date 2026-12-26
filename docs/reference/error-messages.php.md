@@ -223,6 +223,10 @@ A field or a table that shows records of another model needs a resource for that
 | `has a rule that reads` | Add the field that the rule compares with. |
 | `which the form has no field of` | A select depends on another field. Add that field to the form. |
 | `asks the server as the user fills it in` | Remove `afterStateUpdated`. A filter has no form to change. |
+| `the save button` … `sets nothing` | Give the [save button](../resources/drafts-and-publishing.md) a field with `set`. |
+| `the save button` … `which the form has no field for` | Add the field to the form. If your team shouldn't see it, use `Hidden`. |
+| `two save buttons are` | Rename one of the two buttons. |
+| `saveButtons() save a record` | Remove them. Only the form of a resource or a relation manager saves a record. |
 
 ## Infolists
 

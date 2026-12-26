@@ -210,6 +210,7 @@ These methods control the Edit page and its saves.
 | Header | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | Replace View and Delete. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Explain why the form is read-only and refuse updates. |
 | Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | `footerActions`, `SaveSectionAction` | Save one section on Edit. |
+| Own buttons | `save_buttons` on a form | `SaveButtons` on a form | `saveButtons` on a form | Save the record with some fields set. |
 | Width | `max_width` | `MaxWidth` | `maxWidth` | Set the form's width. |
 | Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | `editPageRedirect`, `resourceEditPageRedirect` | Choose a page for this resource or the panel. |
 | Confirmation | `saved_notification` | `SavedNotificationFunc` | `savedNotification` | Change or omit the notification. |
