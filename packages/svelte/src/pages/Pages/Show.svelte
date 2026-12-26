@@ -46,7 +46,7 @@
 
 <script lang="ts">
     import { isBuiltin, type FormEndpoint, type Operation } from '@halogenhq/core';
-    import { sectionHeadings } from '@halogenhq/core/form-layout';
+    import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
     import { cardsWidth, isOneCard } from '@halogenhq/core/page-cards';
     import LockIcon from '@lucide/svelte/icons/lock';
     import { setContext } from 'svelte';
@@ -57,8 +57,9 @@
     import FormStatus from '@/components/form/form-status.svelte';
     import TableOfContents from '@/components/layouts/table-of-contents.svelte';
     import { hasWizard, WIZARD_ACTIONS } from '@/components/layouts/wizard-actions';
+    import { sectionId } from '@/components/fields/section.svelte';
     import FormCard from '@/components/patterns/form-card.svelte';
-    import { ASIDE_COLUMN } from '@/components/patterns/section';
+    import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
     import { RenderHook } from '@/components/render-hook';
     import SubNavigation from '@/components/sub-navigation.svelte';
     import SubmitButton from '@/components/submit-button.svelte';
@@ -129,17 +130,22 @@
     const phone = useIsBelow(() => 'sm');
     const hasFormCard = $derived(!!endpoint && !wizard && (isProfile ? !hasAside : isOneCard(page.form, operation)));
     const hasFooter = $derived(hasFormCard && (isProfile || !phone.current));
+    // Beside the panel's own sections, which have a title each.
+    const details = $derived(
+        isProfile && hasFormCard && !hasSections(components, operation) ? t('auth.profile.details') : undefined,
+    );
 
     // The links to the profile's sections, the form's and then the panel's own.
     const formHeadings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
     const headings = $derived(
-        [
+        linkedHeadings([
+            details,
             ...formHeadings.current,
             t('auth.profile.password.title'),
             multiFactorAuthentication && t('auth.multi_factor.title'),
             hasAiAccess && aiAccess && t('ai.title'),
             accountDeletion && t('auth.account_deletion.title'),
-        ].filter((heading): heading is string => !!heading),
+        ]),
     );
 
     let save: HTMLElement | null = null;
@@ -222,7 +228,11 @@
                         </Alert>
                     {/if}
                     <RenderHook hook="formStart" />
-                    {#if hasFormCard}
+                    {#if details}
+                        <Section id={sectionId(details)} aside title={details} {footer}>
+                            <InCard value children={fields} />
+                        </Section>
+                    {:else if hasFormCard}
                         <div class={isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)}>
                             <FormCard footer={hasFooter ? footer : undefined}>{@render fields()}</FormCard>
                         </div>

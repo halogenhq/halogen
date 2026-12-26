@@ -20,7 +20,7 @@ import {
     type PagesShowProps,
     type SharedProps,
 } from '@halogenhq/core';
-import { sectionHeadings } from '@halogenhq/core/form-layout';
+import { hasSections, linkedHeadings, sectionHeadings } from '@halogenhq/core/form-layout';
 import { cardsWidth, formPageWidth, isOneCard } from '@halogenhq/core/page-cards';
 import { LockIcon } from '@lucide/vue';
 import { computed, h, provide, shallowRef, type FunctionalComponent } from 'vue';
@@ -31,8 +31,9 @@ import FormRenderer from '@/components/form/form-renderer.vue';
 import FormStatus from '@/components/form/form-status.vue';
 import TableOfContents from '@/components/layouts/table-of-contents.vue';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { sectionId } from '@/components/fields/section.vue';
 import FormCard from '@/components/patterns/form-card.vue';
-import { ASIDE_COLUMN } from '@/components/patterns/section';
+import { ASIDE_COLUMN, InCard, Section } from '@/components/patterns/section';
 import { RenderHook } from '@/components/render-hook';
 import SubNavigation from '@/components/sub-navigation.vue';
 import SubmitButton from '@/components/submit-button.vue';
@@ -154,6 +155,12 @@ const hasFormCard = computed(
     () => !!endpoint.value && !wizard.value && (isProfile ? !hasAside.value : isOneCard(page.form, operation.value)),
 );
 const hasFooter = computed(() => hasFormCard.value && (isProfile || !phone.value));
+// Beside the panel's own sections, which have a title each.
+const details = computed(() =>
+    isProfile && hasFormCard.value && !hasSections(components.value, operation.value)
+        ? t('auth.profile.details')
+        : undefined,
+);
 
 const save = shallowRef<HTMLElement | null>(null);
 const Submit: FunctionalComponent<{ label?: string }> = ({ label }) =>
@@ -206,13 +213,14 @@ const Fields = () =>
 // The links to the profile's sections, the form's and then the panel's own.
 const formHeadings = useFormSelector(store, (form, shown) => sectionHeadings(form.components, shown, form.operation));
 const headings = computed(() =>
-    [
+    linkedHeadings([
+        details.value,
         ...formHeadings.value,
         t('auth.profile.password.title'),
         multiFactorAuthentication && t('auth.multi_factor.title'),
         hasAiAccess.value && aiAccess && t('ai.title'),
         accountDeletion && t('auth.account_deletion.title'),
-    ].filter((heading): heading is string => !!heading),
+    ]),
 );
 
 function submit() {
@@ -235,7 +243,14 @@ function submit() {
                         <AlertDescription>{{ page.submitDenial }}</AlertDescription>
                     </Alert>
                     <RenderHook hook="formStart" />
-                    <div v-if="hasFormCard" :class="isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)">
+                    <Section v-if="details" :id="sectionId(details)" aside :title="details">
+                        <InCard :value="true"><Fields /></InCard>
+                        <template #footer>
+                            <Submit />
+                            <Status />
+                        </template>
+                    </Section>
+                    <div v-else-if="hasFormCard" :class="isProfile ? ASIDE_COLUMN : cardsWidth(components, operation)">
                         <FormCard>
                             <Fields />
                             <template v-if="hasFooter" #footer>
