@@ -79,6 +79,8 @@ The `relationship` method receives the columns of the owner and returns one of i
 
 By default, the header has a create button, and each row has **Edit** and **Delete**. The forms open over the page. Clicking a row opens the same form as its **Edit** button, or as its **View** button if there's no **Edit**. Without either, it does nothing. An order created here belongs to the customer, so the form needs no customer field.
 
+**View** shows the related record as its own View page does, so an order opens with the [infolist](../infolists/index.md) of the orders' resource. If that resource has no infolist, **View** shows the manager's form with every field read-only. A form that also writes [a join row](#show-the-join-rows-columns) always shows, since the infolist can't hold those fields.
+
 You must also register a resource for the related model in the panel. The manager uses that resource's scope and policy, so your team sees the same orders here as on the Orders list. It doesn't run that resource's lifecycle hooks. It has [its own](#running-code-around-a-write).
 
 ### Changing the names and inputs

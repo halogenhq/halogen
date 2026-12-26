@@ -298,6 +298,23 @@ final class ManagedResource extends Resource
         return $this->registered->isNested();
     }
 
+    /**
+     * The resource whose View page the manager's View shows: one with an infolist, or any for a manager without a form.
+     * The fields of a join row are in the manager's form alone, and the URLs of a resource nested under another name a
+     * parent that the manager doesn't know.
+     *
+     * @return \Halogen\Resource<Model>|null
+     */
+    public function viewedResource(): ?Resource
+    {
+        if ($this->related->parentResource() !== null && $this->related->parentRecord() === null) {
+            return null;
+        }
+        $hasInfolist = $this->related->resolveInfolist() !== null && $this->registered->manager->joinRowForm() === null;
+
+        return $hasInfolist || $this->resolveForm()->fields === [] ? $this->related : null;
+    }
+
     /** @return EloquentRelation<Model, Model, *> */
     public function relation(): EloquentRelation
     {

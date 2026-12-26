@@ -6347,7 +6347,7 @@ export interface RecordPeek {
     states: EntryStates;
 }
 /**
- * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
+ * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows. The View of a relation manager's row, `GET {owner}/{key}/relations/{relation}/{related}?operation=view`, reads it too where the related resource has an infolist or the manager has no form, and else the manager's form's `record` and `optionLabels`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "RecordView".

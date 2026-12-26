@@ -7,6 +7,7 @@ import {
     type Action,
     type Form,
     type OptionLabels,
+    type RecordView,
     type RelationManagerTable,
     type Resource,
     type ResourceRecord,
@@ -35,6 +36,8 @@ type Opened = {
     readOnly?: boolean;
     // The read-only form of a record that the manager locks.
     lockedForm?: Form;
+    // The related record as its View page shows it, in place of the manager's form.
+    view?: RecordView;
     // Until the server answers the record, `record` is the table's row.
     status?: 'loading' | 'failed';
     trigger: HTMLElement | null;
@@ -86,11 +89,14 @@ async function open(action: Action, related: ResourceRecord, viewing: boolean, t
     reading = controller;
     opened.value = opening;
     try {
-        const form = await getJson<Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(relatedUrl(related), {
-            params: viewing ? { operation: 'view' } : {},
-            signal: controller.signal,
-        });
-        opened.value = { ...opening, ...form, status: undefined };
+        const answer = await getJson<RecordView | Pick<Opened, 'record' | 'optionLabels' | 'lockedForm'>>(
+            relatedUrl(related),
+            {
+                params: viewing ? { operation: 'view' } : {},
+                signal: controller.signal,
+            },
+        );
+        opened.value = { ...opening, ...('resource' in answer ? { view: answer } : answer), status: undefined };
     } catch {
         if (controller.signal.aborted) return;
         opened.value = { ...opening, status: 'failed' };
@@ -191,6 +197,7 @@ function closed() {
         :action="opened.action"
         :read-only="opened.readOnly"
         :locked-form="opened.lockedForm"
+        :view="opened.view"
         :status="opened.status"
         :final-focus="finalFocus"
         @closed="closed"

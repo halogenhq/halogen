@@ -4,6 +4,7 @@ import type {
     FileUrls,
     Form,
     OptionLabels,
+    RecordView,
     Resource,
     ResourceRecord,
 } from '@halogenhq/core';
@@ -33,6 +34,8 @@ export type ManagerFormProps = {
 export type ManagerModalProps = ManagerFormProps & {
     // Create or a row's Edit or View, whose slide-over and width the modal takes.
     action?: Action;
+    // The related record as its View page shows it, in place of the form.
+    view?: RecordView;
     // Where the focus returns, or `null` for UI SDK's own return.
     finalFocus?: () => HTMLElement | null;
     // Once the modal's closing animation has ended.
