@@ -64,12 +64,11 @@ import {
     type ListComponent,
 } from '@/components/form/form-field';
 import { UnknownComponent } from '@/components/host-component';
-import * as callout from '@/components/layouts/callout';
-import * as content from '@/components/layouts/content';
 import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import * as fieldset from '@/components/layouts/fieldset';
 import { FlexLayout } from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
+import { StaticContentView } from '@/components/layouts/static-content';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { InCard, SectionBody, SectionCard } from '@/components/patterns/section';
 import { Separator } from '@/components/ui/separator';
@@ -744,20 +743,8 @@ function useParts<Part extends TabComponent | StepComponent>(
 
 function Content({ component }: { component: ContentComponent }) {
     switch (component.component) {
-        case 'Callout':
-            return <callout.CalloutView component={component} />;
         case 'Actions':
             return <ActionsRow actions={component.actions} />;
-        case 'EmptyState':
-            return <content.EmptyStateView component={component} />;
-        case 'Text':
-            return <content.TextView component={component} />;
-        case 'Icon':
-            return <content.IconView component={component} />;
-        case 'Image':
-            return <content.ImageView component={component} />;
-        case 'UnorderedList':
-            return <content.UnorderedListView component={component} />;
         case 'AiAccess':
             return (
                 <Suspense fallback={null}>
@@ -765,7 +752,7 @@ function Content({ component }: { component: ContentComponent }) {
                 </Suspense>
             );
         default:
-            return unreachable(component);
+            return <StaticContentView component={component} />;
     }
 }
 

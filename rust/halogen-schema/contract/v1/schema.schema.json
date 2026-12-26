@@ -6354,14 +6354,14 @@
             "additionalProperties": false
         },
         "Infolist": {
-            "description": "What the View page shows of a record: entries, and layouts that hold them.",
+            "description": "What the View page shows of a record: entries, the layouts that hold them, and content between them.",
             "properties": {
                 "columns": {
                     "$ref": "#/$defs/ResponsiveCount",
                     "description": "The columns that the infolist lays its components out in, its sections and tabs without columns of\ntheir own included. Unless it sets its `columnSpan`, a `TextEntry`, an `IconEntry`, a `ColorEntry`,\nan `ImageEntry`, a `ProgressEntry` and a `SparklineEntry` span one of them, and every other component\nall of them. So does a `TextEntry` with `html`, `list`, `bulleted` or `lineClamp`, whose text is long."
                 },
                 "components": {
-                    "description": "The infolist's entries and layouts, in order.",
+                    "description": "The infolist's entries, layouts and content, such as a callout, in order. A condition of theirs reads the\nrecord, so the backend answers it and leaves out what it hides.",
                     "items": {
                         "$ref": "#/$defs/Component"
                     },

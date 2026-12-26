@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use super::content;
+use super::{content, infolist_content};
 use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
@@ -83,6 +83,7 @@ impl EmptyStateSpec {
 }
 
 content!(EmptyState, EmptyStateSpec, "placeholder");
+infolist_content!(EmptyState);
 
 #[cfg(test)]
 mod tests {

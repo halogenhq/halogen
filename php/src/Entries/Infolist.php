@@ -34,6 +34,9 @@ final class Infolist
             $component->hideWithin(new Shown);
         }
         $this->entries = Entry::within($components);
+        foreach ([...$this->layouts(), ...$this->entries] as $component) {
+            $component->shown->askRecord();
+        }
     }
 
     /** @param list<FormComponent> $components */

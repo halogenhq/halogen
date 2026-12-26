@@ -11761,7 +11761,7 @@ export interface NavigationBadge {
     tooltip?: string;
 }
 /**
- * What the View page shows of a record: entries, and layouts that hold them.
+ * What the View page shows of a record: entries, the layouts that hold them, and content between them.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Infolist".
@@ -11775,7 +11775,8 @@ export interface Infolist {
      */
     columns: ResponsiveCount;
     /**
-     * The infolist's entries and layouts, in order.
+     * The infolist's entries, layouts and content, such as a callout, in order. A condition of theirs reads the
+     * record, so the backend answers it and leaves out what it hides.
      */
     components: Component[];
     /**
