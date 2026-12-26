@@ -6,6 +6,7 @@ namespace Docs\Tables\EmptyList;
 
 // #region tables/layout/empty-state-2
 use App\Models\Product;
+use App\Services\SupplierCatalog;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\NoInput;
