@@ -59,6 +59,7 @@ use Halogen\Form\ToggleButtons;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
 use Halogen\I18n\Timezone;
+use Halogen\MediaLibrary\MediaCollection;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\ResourceRelationManager;
@@ -86,6 +87,7 @@ use Halogen\Table\QueryFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tags\Tags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Lang;
 use SortDirection;
@@ -220,6 +222,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->openable()
                             ->columnSpanFull(),
                         Hidden::make($meetup->slide_names),
+                        self::photos()->maxFiles(12)->reorderable()->imageEditor()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
                     ]),
                 ]),
                 Group::make()->withoutGrow()->schema([
@@ -270,6 +273,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->bulkToggleable(),
                     ]),
                     Section::make(__('Discovery'))->schema([
+                        self::topics()->createsTagsFor('create')->input($meetup->input('topics'))->label(__('Topics')),
                         TagsInput::make($meetup->hashtags)
                             ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
                             ->tagPrefix('#')
@@ -297,8 +301,10 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             IconEntry::boolean($meetup->online)->labels([true => __('Streamed'), false => __('In the room only')]),
             TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
             ProgressEntry::make($meetup->reserved_seats)->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),
+            self::topics()->entry('topic_names')->label(__('Topics'))->placeholder(__('No topics')),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
+            self::photos()->entry('photos')->label(__('Photos'))->columnSpanFull(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::make($meetup->slides)->disk('public')->fileNames($meetup->slide_names)->placeholder(__('No slides'))->columnSpanFull(),
             // The guest speakers in the order that they take the stage.
@@ -323,6 +329,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function table(Columns $meetup): Table
     {
         return Table::make([
+            self::photos()->column('thumbnails', limit: 3)->label(__('Photos'))->toggleable(),
             TextColumn::make($meetup->title)->sortable()->searchable()->cardTitle(),
             TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors())->cardBadge(),
             TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable()->cardMeta(),
@@ -364,11 +371,13 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ])
                 ->size(IconSize::Sm)
                 ->toggleableHiddenByDefault(),
+            self::topics()->column('topic_names')->label(__('Topics'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->hashtags)->bulleted()->limitList(2)->expandableLimitedList()->toggleableHiddenByDefault(),
             TextColumn::make($meetup->keywords)->separator(',')->badge()->toggleableHiddenByDefault(),
         ])
             ->filters([
                 QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
+                self::topics()->filter('topics')->label(__('Topics')),
                 // Two nights in one city share its readers, so an organiser looks around a place before booking it.
                 FormFilter::make('near', Near::class, fn (Columns $near): array => [
                     MapPicker::make($near->place, center: [21.0285, 105.8542], zoom: 10)->required(),
@@ -504,12 +513,23 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         return ReplicateAction::make()
             ->label(__("Duplicate as next month's meetup"))
             ->modalDescription(__("Slides, photos and agenda aren't copied"))
+            ->excludedAttributes([(new Columns(Meetup::class))->input('photos')])
             ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
                 ...$values,
                 'starts_at' => $meetup->starts_at->addMonthNoOverflow(),
                 'ends_at' => $meetup->ends_at?->addMonthNoOverflow(),
                 'registration_closes_at' => $meetup->registration_closes_at?->addMonthNoOverflow(),
             ]);
+    }
+
+    private static function topics(): Tags
+    {
+        return Tags::ofType('topic');
+    }
+
+    private static function photos(): MediaCollection
+    {
+        return MediaCollection::make('photos')->preview('thumb');
     }
 
     /** @return array<string, string> The levels' labels, by value. */

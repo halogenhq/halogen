@@ -3,9 +3,6 @@
     "missing": [
         { "case": "lists/lens", "phase": "T78.45" },
         { "case": "mcp/tools-run-under-a-title", "phase": "T78.45" },
-        { "case": "pages/plugin-media-library-photos", "phase": "T78.45" },
-        { "case": "pages/plugin-operations-seeded-work", "phase": "T78.45" },
-        { "case": "pages/plugin-tags-topics", "phase": "T78.45" },
         { "case": "pages/sidebar-order", "phase": "T78.45" },
         { "case": "resources/access", "phase": "T78.45" }
     ]

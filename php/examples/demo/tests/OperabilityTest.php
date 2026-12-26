@@ -84,8 +84,9 @@ it('asks a policy once for each answer of a page that only reads', function () {
     });
     get('/admin/forge/posts')->assertOk();
 
-    // The posts' policy asks the categories' and the staff's own by itself, and the panel's access is asked again in the tenant.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class)]);
+    // The posts' policy asks the categories' and the staff's own by itself, the failed jobs' and the batches' asks for the Operations
+    // plugin's, and the panel's access is asked again in the tenant.
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewOperations null', 'viewOperations null']);
 });
 
 it('finds nothing wrong with The Forge', function () {
@@ -94,7 +95,8 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
+        ->and(array_column((array) data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'health', 'backup', 'operations', 'media-library', 'tags'])
+        ->and(data_get($admin, 'plugins.0'))->toBe(['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
         ->and($admin)->not->toHaveKey('untranslated');
