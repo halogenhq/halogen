@@ -91,10 +91,8 @@ pub(crate) async fn form_options<U: PanelUser>(
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    let (found, locked) = located(form.fields(), access, field, operation).ok_or_else(|| laravel::abort(404))?;
-    if !found.loads_options() {
-        return Err(laravel::abort(404));
-    }
+    let (found, locked) =
+        located(form.fields(), access, field, operation, &Field::loads_options).ok_or_else(|| laravel::abort(404))?;
     // A read-only select shows its choice from the page's option labels and never searches.
     if locked {
         return Err(laravel::abort(403));

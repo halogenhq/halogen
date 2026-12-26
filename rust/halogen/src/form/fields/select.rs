@@ -18,7 +18,7 @@ use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
     Field, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation, RuleKind,
-    SchemaError, field, item_fields, shown_item_fields,
+    SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn, StandardCode};
@@ -1202,7 +1202,8 @@ impl FormSpec {
     ) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
         // A related value checks its own value, whose new items no search finds yet.
-        for field in self.fields().filter(|field| field.related_value().is_none()) {
+        let fields = fields_of_page(self.fields(), operation).into_iter();
+        for field in fields.filter(|field| field.related_value().is_none()) {
             let (Some(options), Some(value)) = (field.search_options(), input.get(field.name())) else {
                 continue;
             };
@@ -1227,7 +1228,7 @@ impl FormSpec {
             (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
             _ => Vec::new(),
         };
-        for item in item_fields(self.fields(), input) {
+        for item in item_fields_of_page(self.fields(), input, operation) {
             let field = item.field;
             let (Some(options), Some(value)) = (field.search_options(), item.values.get(field.name())) else {
                 continue;
@@ -1270,7 +1271,7 @@ impl FormSpec {
         let stored = |name: &str| record.and_then(|record| record.get(name));
         let kept = |name: &str, value: &Value| stored(name).is_some_and(|stored| texts(stored) == texts(value));
         let mut errors = InvalidInput::new();
-        for field in self.fields() {
+        for field in fields_of_page(self.fields(), operation) {
             let Some(options) = field.options_from() else {
                 continue;
             };
@@ -1313,7 +1314,7 @@ impl FormSpec {
         let held = record
             .map(|record| item_fields(self.fields(), record))
             .unwrap_or_default();
-        for item in item_fields(self.fields(), input) {
+        for item in item_fields_of_page(self.fields(), input, operation) {
             let field = item.field;
             let (Some(options), Some(value)) = (field.options_from(), item.values.get(field.name())) else {
                 continue;
@@ -2093,7 +2094,7 @@ mod tests {
 
     fn options(form: &Form<Post>, field: &str, parent: Value) -> Option<Vec<(String, String)>> {
         let access = FieldAccess::default();
-        let (select, _) = located(form.fields(), &access, field, Operation::Create)?;
+        let (select, _) = located(form.fields(), &access, field, Operation::Create, &Field::loads_options)?;
         let options = ready(select.options_from()?.options(parent)).unwrap();
         Some(options.into_iter().map(|option| (option.value, option.label)).collect())
     }

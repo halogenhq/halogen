@@ -1079,7 +1079,7 @@ fn validate<'a>(
             return Err(errors.into());
         }
         writer
-            .check_relationships(&input, form, stored.as_ref(), except.as_deref())
+            .check_relationships(&input, form, stored.as_ref(), except.as_deref(), operation)
             .await?;
         // A Precognition request decodes the values as the write takes them, and stops before it.
         let mut decode = |form: &mut FormInput| {

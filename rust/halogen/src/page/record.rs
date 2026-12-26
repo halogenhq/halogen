@@ -419,7 +419,7 @@ where
         .await?;
         let related = related_resources(panel, &self.form);
         validated
-            .check_relationships(&self.form, user, &related, Some(&mounted), None)
+            .check_relationships(&self.form, user, &related, Some(&mounted), None, Operation::Edit)
             .await?;
         Precognition::stop(validated.check())?;
         let mut values = validated.into_values();

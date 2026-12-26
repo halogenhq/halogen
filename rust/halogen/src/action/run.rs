@@ -275,7 +275,17 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     )?;
     Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
     if let Some(panel) = relating_panel::<U>(form).await? {
-        check_relationships(form, user, &values, &related_resources(&panel, form), None, None, check).await?;
+        check_relationships(
+            form,
+            user,
+            &values,
+            &related_resources(&panel, form),
+            None,
+            None,
+            check,
+            Operation::Create,
+        )
+        .await?;
     }
     stop_precognition_after_step(form, Operation::Create, user, &values, check).await?;
     Ok(values)

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'When a form has one select for the create page and another for the edit page on the same column, a save in Rust checks the choice against the select of its own page. In Go, the items of a list do too. In PHP, an action''s modal and a filter''s form search the options of the select that they show.'
+time: 2026-12-26T17:29:00.000000+07:00

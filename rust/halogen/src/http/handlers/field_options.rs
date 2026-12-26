@@ -75,11 +75,8 @@ pub(crate) async fn options<U: PanelUser>(
         return offered(&**related, options).await;
     }
     let item = if field.contains('.') {
-        let (item, locked) =
-            located(fields.iter().copied(), &access, field, operation).ok_or_else(|| laravel::abort(404))?;
-        if !item.loads_options() {
-            return Err(laravel::abort(404));
-        }
+        let (item, locked) = located(fields.iter().copied(), &access, field, operation, &Field::loads_options)
+            .ok_or_else(|| laravel::abort(404))?;
         if locked {
             return Err(laravel::abort(403));
         }

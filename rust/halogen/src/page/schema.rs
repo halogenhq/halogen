@@ -425,7 +425,7 @@ impl<P: Page> Registered<P> {
         .await?;
         let related = related_resources(panel, &self.form);
         validated
-            .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
+            .check_relationships(&self.form, user, &related, mounted.as_ref(), None, operation)
             .await?;
         validated
             .stop_precognition_after_step(&self.form, operation, user)

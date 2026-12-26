@@ -163,7 +163,7 @@ impl<U: PanelUser> Viewer for Option<&U> {
             };
             let panel = crate::panel::current::<U>().await?;
             let related = related_resources(&panel, form);
-            match check_relationships(form, user, values, &related, None, None, None).await {
+            match check_relationships(form, user, values, &related, None, None, None, Operation::Create).await {
                 Ok(()) => Ok(true),
                 Err(error) if error.downcast_ref::<InvalidInput>().is_some() => Ok(false),
                 Err(error) => Err(error),
