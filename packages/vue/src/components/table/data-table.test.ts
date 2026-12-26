@@ -758,6 +758,21 @@ describe('the toolbar', () => {
         expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
     });
 
+    it('takes no room for the live updates that show no button', async () => {
+        const isHidden = async (live: Resource['table']['live'], broadcasting?: object) => {
+            showPage('/admin/posts', { panel: { path: '/admin', navigation: [], broadcasting } });
+            await renderTable(undefined, { live });
+            await vi.dynamicImportSettled();
+            await nextTick();
+            const hidden = document.querySelector('.group\\/toolbar')!.classList.contains('hidden');
+            cleanup();
+            return hidden;
+        };
+        expect(await isHidden({ auto: true }, { key: 'forge' })).toBe(true);
+        expect(await isHidden({ auto: false })).toBe(true);
+        expect(await isHidden({ auto: false }, { key: 'forge' })).toBe(false);
+    });
+
     it('keeps the search and a Display button on one row, which holds the sort, the group and the columns', async () => {
         await renderTable(undefined, {
             searchable: true,
