@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The home of a panel that registers no resource guides its reader to the first one, in every environment. It is the panel's state, so what the reader may do doesn't matter.",
+    "description": "The home of a panel that registers no resource and no page guides its reader to the first resource, in every environment. The profile, which this panel has, is no page of its own. It is the panel's state, so what the reader may do doesn't matter.",
     "persona": "staff",
     "env": { "APP_DEBUG": "false" },
     "steps": [

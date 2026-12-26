@@ -63,8 +63,9 @@ pub struct DashboardProps {
     /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
     /// none when no member of the cluster has a badge.
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
-    /// The first steps in a panel that registers no resource. Absent once it registers one, whoever
-    /// reads the page, and on the page of a dashboard.
+    /// The first steps in a panel that registers no resource and no page, beside the profile and a
+    /// tenant's own. Absent once it registers one, whoever reads the page, and on the page of a
+    /// dashboard.
     pub guide: Option<HomeGuide>,
     /// The resources that the menu leaves out because their policies refuse the user, only while the
     /// application runs in its framework's debug mode. Absent when no policy does, and on the page of a
@@ -76,7 +77,7 @@ pub struct DashboardProps {
     pub widgets: WidgetData,
 }
 
-/// The first steps in a panel without a resource, in the words of the backend's language.
+/// The first steps in an empty panel, in the words of the backend's language.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HomeGuide {

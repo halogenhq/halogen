@@ -1115,7 +1115,7 @@
                         },
                         "guide": {
                             "$ref": "#/$defs/HomeGuide",
-                            "description": "The first steps in a panel that registers no resource. Absent once it registers one, whoever reads the page, and on\nthe page of a dashboard."
+                            "description": "The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once\nit registers one, whoever reads the page, and on the page of a dashboard."
                         },
                         "hiddenResources": {
                             "description": "The resources that the menu leaves out because their policies refuse the user, only while the application runs in\nits framework's debug mode. Absent when no policy does, and on the page of a dashboard.",
@@ -1500,7 +1500,7 @@
         },
         "HomeGuide": {
             "additionalProperties": false,
-            "description": "The first steps in a panel without a resource, in the words of the backend's language.",
+            "description": "The first steps in an empty panel, in the words of the backend's language.",
             "properties": {
                 "accessFile": {
                     "description": "The file that holds the rule of who may use the panel, from the application's root.",

@@ -38,7 +38,7 @@ const menu = {
     creatableResources: [{ modelLabel: 'order', url: '/admin/orders/create' }],
 };
 
-describe('the home of a panel without a resource', () => {
+describe('the home of an empty panel', () => {
     const guide = {
         resourceCommand: 'make resource Product',
         dashboardCommand: 'make dashboard Overview',

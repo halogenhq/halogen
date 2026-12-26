@@ -1,6 +1,6 @@
 //! The cases of a panel's own home, `conformance/http/home`, which every language's Shop answers the
-//! same, on two panels beside Shop's: one that registers no resource, and the catalog's, whose tags
-//! only an admin may list.
+//! same, on three panels beside Shop's: an empty one, the floor's, which has a page alone, and the
+//! catalog's, whose tags only an admin may list.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use app::admin::resources::{CategoryResource, TagResource};
 use app::models::{Role, User};
 use app::policies::AdminPolicy;
+use halogen::form::Form;
 use halogen::testing::HttpCases;
 use halogen::{Panel, PanelId, PolicyAbility};
 use halogen_react::React;
@@ -18,10 +19,23 @@ impl PanelId for Empty {
     const ID: &'static str = "empty";
 }
 
+struct Floor;
+
+impl PanelId for Floor {
+    const ID: &'static str = "floor";
+}
+
 struct Catalog;
 
 impl PanelId for Catalog {
     const ID: &'static str = "catalog";
+}
+
+#[halogen::page(user = User, policy = AdminPolicy::view_panel)]
+impl halogen::Page for StocktakingPage {
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
 }
 
 fn empty() -> Panel<User, Empty> {
@@ -29,6 +43,15 @@ fn empty() -> Panel<User, Empty> {
         .id::<Empty>()
         .path("/empty")
         .renderer::<React>()
+        .profile::<StocktakingPage>()
+}
+
+fn floor() -> Panel<User, Floor> {
+    Panel::new(AdminPolicy::view_panel)
+        .id::<Floor>()
+        .path("/floor")
+        .renderer::<React>()
+        .page::<StocktakingPage>()
 }
 
 fn catalog() -> Panel<User, Catalog> {
@@ -59,6 +82,7 @@ fn main() -> ExitCode {
     .run(|| {
         app::testing::configure(app::configure()).with_providers(|providers| {
             providers.add(empty());
+            providers.add(floor());
             providers.add(catalog());
         })
     })

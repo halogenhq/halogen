@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"go.laravel.com/config"
@@ -13,7 +14,7 @@ import (
 
 // What the home of a panel without a dashboard says beside the menu that every page has.
 func (p *panel) defaultHome(r *web.Request) (pages.Dashboard, error) {
-	if len(p.resources) == 0 {
+	if p.isEmpty() {
 		return pages.Dashboard{Guide: p.homeGuide(r)}, nil
 	}
 	if !config.From(r).App.Debug {
@@ -22,6 +23,11 @@ func (p *panel) defaultHome(r *web.Request) (pages.Dashboard, error) {
 	hidden, err := p.hiddenResources(r)
 
 	return pages.Dashboard{HiddenResources: hidden}, err
+}
+
+// The profile and a tenant's pages belong to an account, so a panel that has them alone is empty.
+func (p *panel) isEmpty() bool {
+	return len(p.resources)+len(p.dashboards)+len(p.customPages) == 0 && !slices.ContainsFunc(p.pages, p.inSidebar)
 }
 
 func (p *panel) homeGuide(r *web.Request) *schema.HomeGuide {

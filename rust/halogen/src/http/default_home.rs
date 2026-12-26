@@ -8,7 +8,7 @@ use crate::{PanelUser, ResourceAbility};
 /// What the home of a panel without a dashboard says beside the menu that every page has.
 pub(super) async fn props<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Props> {
     let app = &laravel::config().app;
-    if panel.resources.is_empty() {
+    if is_empty(panel) {
         return Ok(Props::new().with("guide", guide(panel.id(), matches!(app.env, Environment::Local))));
     }
     let hidden = if app.debug {
@@ -21,6 +21,12 @@ pub(super) async fn props<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> larave
     } else {
         Props::new().with("hiddenResources", hidden)
     })
+}
+
+// The profile and a tenant's pages belong to an account, so a panel that has them alone is empty.
+fn is_empty<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
+    let belongs_to_account = |page| panel.is_profile(page) || panel.tenancy.is_tenant_page(page);
+    panel.resources.is_empty() && panel.pages.iter().all(|page| belongs_to_account(page.page_type()))
 }
 
 fn guide(panel: &str, is_local: bool) -> HomeGuide {

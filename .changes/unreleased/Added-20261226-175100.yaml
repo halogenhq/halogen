@@ -1,3 +1,3 @@
 kind: Added
-body: 'A panel without a resource shows how to add the first one: the command that writes it, the command that writes a dashboard, and the file that decides who can log in.'
+body: 'A panel without a resource or a page of its own shows how to add the first one: the command that writes it, the command that writes a dashboard, and the file that decides who can log in.'
 time: 2026-12-26T17:51:00.000000+07:00

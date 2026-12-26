@@ -450,8 +450,9 @@ type DashboardProps struct {
 	FilterErrors Nullable[map[string]string] `json:"filterErrors,omitzero"`
 	// Filters is the values of the dashboard's filters that the query string sets, by field.
 	Filters Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
-	// Guide is the first steps in a panel that registers no resource. Absent once it registers one,
-	// whoever reads the page, and on the page of a dashboard.
+	// Guide is the first steps in a panel that registers no resource and no page, beside the profile
+	// and a tenant's own. Absent once it registers one, whoever reads the page, and on the page of a
+	// dashboard.
 	Guide *HomeGuide `json:"guide,omitzero"`
 	// HiddenResources is the resources that the menu leaves out because their policies refuse the
 	// user, only while the application runs in its framework's debug mode. Absent when no policy does,
@@ -581,8 +582,7 @@ type HiddenResource struct {
 	PolicyMethod string `json:"policyMethod"`
 }
 
-// HomeGuide is the first steps in a panel without a resource, in the words of the backend's
-// language.
+// HomeGuide is the first steps in an empty panel, in the words of the backend's language.
 type HomeGuide struct {
 	// AccessFile is the file that holds the rule of who may use the panel, from the application's
 	// root.

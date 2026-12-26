@@ -32,7 +32,7 @@ final readonly class DefaultHome
     /** @return array{guide?: HomeGuide, hiddenResources?: non-empty-list<HiddenResource>} */
     public function props(): array
     {
-        if ($this->panel->resources === []) {
+        if ($this->panel->members === []) {
             return ['guide' => $this->guide()];
         }
         $hidden = $this->app->hasDebugModeEnabled() ? $this->hidden() : [];

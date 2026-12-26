@@ -175,7 +175,7 @@ function HiddenResources({ resources }: { resources: HiddenResource[] }) {
     );
 }
 
-// What a panel without a resource needs first.
+// What an empty panel needs first.
 function Guide({ guide }: { guide: HomeGuide }) {
     const t = useTranslator();
     return (

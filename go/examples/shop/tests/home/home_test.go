@@ -1,6 +1,6 @@
 // Package home runs the cases of a panel's own home, conformance/http/home,
-// against Go Shop with two panels beside its own: one that registers no
-// resource, and the catalog's, whose tags only an admin may list.
+// against Go Shop with three panels beside its own: an empty one, the floor's,
+// which has a page alone, and the catalog's, whose tags only an admin may list.
 package home
 
 import (
@@ -25,8 +25,16 @@ import (
 // Read where they live.
 var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 
+func stocktaking() *halogen.Page[struct{}, models.User] {
+	return halogen.NewPage[struct{}]("Stocktaking", policies.ViewPanel)
+}
+
 func empty() *halogen.Panel[models.User] {
-	return halogen.NewPanel("empty", policies.ViewPanel).Renderer(react.New())
+	return halogen.NewPanel("empty", policies.ViewPanel).Renderer(react.New()).Profile(stocktaking())
+}
+
+func floor() *halogen.Panel[models.User] {
+	return halogen.NewPanel("floor", policies.ViewPanel).Renderer(react.New()).Pages(stocktaking())
 }
 
 func catalog() *halogen.Panel[models.User] {
@@ -46,7 +54,7 @@ func TestShopPassesTheHomeCases(t *testing.T) {
 	home := slices.DeleteFunc(all.Names(), func(name string) bool { return !strings.HasPrefix(name, "home/") })
 	all.RunEach(t, home, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {
 		client := tests.New(t, laraveltest.Env(env), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-			options.Packages = append(options.Packages, empty(), catalog())
+			options.Packages = append(options.Packages, empty(), floor(), catalog())
 		}))
 		return client, conformance.ActAsFirst[models.User](t, client.Context(), "role")
 	})

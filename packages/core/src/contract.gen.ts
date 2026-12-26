@@ -4153,8 +4153,8 @@ export type DashboardProps = SharedProps & {
         [k: string]: unknown;
     } | null;
     /**
-     * The first steps in a panel that registers no resource. Absent once it registers one, whoever reads the page, and on
-     * the page of a dashboard.
+     * The first steps in a panel that registers no resource and no page, beside the profile and a tenant's own. Absent once
+     * it registers one, whoever reads the page, and on the page of a dashboard.
      */
     guide?: HomeGuide;
     /**
@@ -5825,7 +5825,7 @@ export interface CreatedAccessToken {
     token: AccessTokenItem;
 }
 /**
- * The first steps in a panel without a resource, in the words of the backend's language.
+ * The first steps in an empty panel, in the words of the backend's language.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "HomeGuide".

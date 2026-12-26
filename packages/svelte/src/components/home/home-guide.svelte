@@ -7,7 +7,7 @@
     import CopyButton from './copy-button.svelte';
     import GuideRow from './guide-row.svelte';
 
-    // What a panel without a resource needs first.
+    // What an empty panel needs first.
     let { guide }: { guide: HomeGuide } = $props();
     const t = useTranslator();
 </script>

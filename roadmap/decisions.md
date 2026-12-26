@@ -1147,8 +1147,8 @@ It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halog
 
 On 2026-12-26 the maintainer chose what a panel without a dashboard of the host's shows on its home:
 
-- **With no resource registered, a guide** to the first one, in every environment. It goes by the panel and never by the reader's menu, so a user who may see nothing of a panel with resources never reads a command. It can't be dismissed, stores nothing and has no setting.
-- **With resources, what the reader may open:** the records opened last, from the command palette's store in the browser, then the menu's pages. It counts no records and runs no query of its own.
+- **With no resource and no page registered, a guide** to the first resource, in every environment. A panel of the host's own pages alone is finished, so its users never read a command. The profile and a tenant's own pages don't count. It goes by the panel and never by the reader's menu, so a user who may open nothing gets no guide either. It can't be dismissed, stores nothing and has no setting.
+- **With either, what the reader may open:** the records opened last, from the command palette's store in the browser, then the menu's pages. It counts no records and runs no query of its own.
 - **In the framework's debug mode, the policies that hide a resource from the reader.** The server decides, and sends nothing otherwise.
 - **Nothing advertises Halogen** in a panel, neither its version nor a link to its repository.
 

@@ -7,7 +7,7 @@ import { useTranslator } from '@/lib/i18n';
 import CopyButton from './copy-button.vue';
 import GuideRow from './guide-row.vue';
 
-// What a panel without a resource needs first.
+// What an empty panel needs first.
 const { guide } = defineProps<{ guide: HomeGuide }>();
 const t = useTranslator();
 </script>
