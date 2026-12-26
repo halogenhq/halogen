@@ -45,7 +45,7 @@ A long heading can take up more room than the values below it. To let it continu
 
 To let your team sort the table by clicking a heading, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a Display button above the list."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/5]{meta='title="admin/orders.go"'}
 

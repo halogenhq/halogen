@@ -79,6 +79,14 @@ export function promotedFilters(table: Pick<Table, 'filters' | 'filtersLayout'>)
     return opensFilters(table.filtersLayout) ? table.filters.filter((filter) => filter.promoted === true) : [];
 }
 
+// The list's region width from which every filter shows without the button that opens them all.
+export function filtersInlineFrom(
+    table: Pick<Table, 'filters' | 'filtersLayout'>,
+    beside: '3xl' | '4xl' | null,
+): '3xl' | '4xl' | null {
+    return beside ?? (promotedFilters(table).length === table.filters.length ? '3xl' : null);
+}
+
 function isAlwaysOn(filter: Filter): boolean {
     return filter.alwaysOn === true;
 }

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A table whose toolbar would only hold the Display button for its sort has no toolbar, since its headings sort it.'
+time: 2026-12-26T14:15:48.000000+07:00
