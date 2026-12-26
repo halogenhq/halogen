@@ -92,18 +92,20 @@ pub(crate) async fn default_labels<U: PanelUser>(
     resource: &dyn Resource<U>,
     access: &FieldAccess,
 ) -> laravel::Result<Map<String, Value>> {
-    let start = Value::Object(starting_values(resource.schema().form_fields(), access));
+    let fields = resource.schema().form_fields();
+    let start = Value::Object(starting_values(fields, Operation::Create, access));
     option_labels(panel, Some(user), resource, &start, Operation::Create).await
 }
 
-/// What the create page's `fields` start with for the user of `access`.
+/// What `fields` start with on the page of `operation` for the user of `access`.
 pub(crate) fn starting_values<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
+    operation: Operation,
     access: &FieldAccess,
 ) -> Map<String, Value> {
     fields
         .into_iter()
-        .filter(|field| !field.is_hidden_on(Operation::Create) && !access.is_hidden(field.name()))
+        .filter(|field| !field.is_hidden_on(operation) && !access.is_hidden(field.name()))
         .filter_map(|field| {
             let start = access.default_of(field.name()).or(field.default_value())?;
             Some((field.name().to_owned(), start.clone()))
