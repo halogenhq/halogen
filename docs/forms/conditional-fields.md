@@ -296,7 +296,7 @@ If a field of the item has a function of its own, that one runs first. The total
 
 The total isn't saved with the form, since the field is read-only. Add up the stored items in the :rust[`after_create` and `after_save`]:go[`AfterCreate` and `AfterSave`]:php[`afterCreate` and `afterSave`] [hooks](../resources/lifecycle-hooks.md) and save it there. If the column can't be empty, set it to zero in :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`].
 
-:rust[`items`]:go[`Items`]:php[`items`] reads the items of a [related-records repeater](repeater.md#related-records). For a list in a JSON column, use :rust[`get`]:go[`Get`]:php[`get`] with the column.
+:rust[`items`]:go[`Items`]:php[`items`] reads the items of a [related-records repeater](repeater.md#editing-related-records). For a list in a JSON column, use :rust[`get`]:go[`Get`]:php[`get`] with the column.
 
 ### Filling a field in an action
 
