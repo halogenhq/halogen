@@ -96,6 +96,6 @@
         {:else}
             <CardPlaces {places} state={row} {isBrief} />
         {/if}
+        <RowExpansionPanel />
     </ItemContent>
-    <RowExpansionPanel />
 </CardBox>
