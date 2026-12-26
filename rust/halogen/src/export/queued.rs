@@ -19,7 +19,7 @@ use crate::page::parse_record_page_path;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ErasedRecord;
 use crate::resource::engine::records::Records;
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{Notification, NotificationAction, PanelUser};
 
@@ -111,7 +111,14 @@ impl QueuedExport {
     /// [`ResourceExports::queue_export`]: crate::resource::ResourceExports::queue_export
     pub async fn plan<U: PanelUser>(self, user: &U) -> laravel::Result<()> {
         let panel = self.workplace.authorize(user).await?;
-        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let resource = reach(
+            &panel,
+            user,
+            &self.resource,
+            self.manager.as_ref(),
+            BuiltinActionName::Export.as_str(),
+        )
+        .await?;
         let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
         exports.queue_export_batch(user, self).await
     }
@@ -120,7 +127,14 @@ impl QueuedExport {
     /// resource or relation manager.
     pub async fn write_chunk<U: PanelUser>(&self, user: &U, chunk: u64) -> laravel::Result<()> {
         let panel = self.workplace.authorize(user).await?;
-        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let resource = reach(
+            &panel,
+            user,
+            &self.resource,
+            self.manager.as_ref(),
+            BuiltinActionName::Export.as_str(),
+        )
+        .await?;
         let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
         exports.export_chunk(user, self, chunk).await
     }

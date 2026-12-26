@@ -76,7 +76,6 @@ async function renderManager(heading?: string) {
                 name: 'tags',
                 owner: { slug: 'posts', recordRouteKeyName: 'id' } as Resource,
                 record: { id: 1 } as ResourceRecord,
-                readOnly: false,
             },
             heading ? { heading: () => h('h2', [heading]) } : {},
         ),

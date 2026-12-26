@@ -604,7 +604,7 @@ async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
-async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Result<()> {
+async fn the_view_pages_managers_leave_out_the_built_in_writes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let writer = staff(Role::Author).await?;
@@ -616,8 +616,10 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
-        .equals("relationManager:posts.resource.table.headerActions", json!([]))
-        .equals("relationManager:posts.resource.table.recordActions", json!([]));
+        .equals("relationManager:posts.resource.table.headerActions.0.name", "export")
+        .missing("relationManager:posts.resource.table.headerActions.1")
+        .equals("relationManager:posts.resource.table.recordActions.0.name", "publish")
+        .missing("relationManager:posts.resource.table.recordActions.1");
     assert_eq!(titles(&view, "relationManager:posts"), ["Read only"]);
 
     // The viewer may view the staff member but not update them, so the manager's writes are forbidden.

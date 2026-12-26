@@ -7,6 +7,7 @@ namespace Halogen\Table;
 use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\BulkAction;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\DeleteAction;
@@ -641,6 +642,17 @@ final class Table
         $table->toolbarActions = [];
         $table->hasOwnRecordActions = $table->hasOwnToolbarActions = true;
         $table->isReadOnly = true;
+
+        return $table;
+    }
+
+    /** @internal The table without the built-in actions that write, as a relation manager has it on its owner's View page. */
+    public function withoutBuiltinWrites(): self
+    {
+        $table = clone $this;
+        $table->recordActions = ActionGroup::filter($this->recordActions, BuiltinAction::isOnReadOnly(...));
+        $table->toolbarActions = ActionGroup::filter($this->toolbarActions, BuiltinAction::isOnReadOnly(...));
+        $table->hasOwnRecordActions = $table->hasOwnToolbarActions = true;
 
         return $table;
     }

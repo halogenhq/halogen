@@ -25,6 +25,7 @@ use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
 use Halogen\Page as PanelPage;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Lens;
@@ -130,7 +131,7 @@ final readonly class ResourceActions
     public function onRecord(Resource $resource, string $name): BoundAction
     {
         // The toast of a delete offers it, wherever the resource places it.
-        $restore = $name === 'restore' && $resource->hasTrash() ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
+        $restore = $name === 'restore' && $resource->hasTrash() && ! ($resource instanceof ManagedResource && $resource->isReadOnly) ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
 
         return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...)), ...$restore]);
     }

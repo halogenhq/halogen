@@ -1,4 +1,5 @@
-// Each request binds the manager as the edit page does, so that every one checks the owner's scope and `update` again.
+// Each request binds the manager as the page that offers what it runs does, so that every one checks the owner's scope,
+// and its `update` or its `view`, again.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -21,7 +22,8 @@ use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
-    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name, scoped_query,
+    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind_for, bind_on, is_write, prop_name, scoped_query,
+    without_writes,
 };
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
@@ -86,7 +88,8 @@ pub(super) async fn manager_props<U: PanelUser>(
             let manager = registered.manager();
             let related = crate::relation_manager::related_for(&panel, &user, manager.related_model()).await?;
             let bound = manager.bind(owner.record(), related)?;
-            manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
+            let read_only = registered.is_read_only_on(page);
+            manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), read_only).await
         });
         let table = if eager { table } else { table.optional() };
         props.insert(prop_name(name), table);
@@ -127,8 +130,8 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation, record))): Params<Segments<(String, String, String, String)>>,
     Query(query): Query<ModalQuery>,
 ) -> laravel::Result<Response> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     let (action, input) = query.into_parts()?;
+    let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
     let modal = manager.actions().action_modal(&user, &record, &action, input).await?;
     Ok(super::uncached(modal))
 }
@@ -162,7 +165,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     user: &U,
     manager: &dyn BoundRelation<U>,
     query_string: &str,
-    page: Operation,
+    read_only: bool,
 ) -> laravel::Result<ManagerPage> {
     let access = manager.schema().form_access(user).await?;
     let answer = manager.schema().schema_answer(Some(user)).await?;
@@ -171,25 +174,20 @@ pub(super) async fn manager_page<U: PanelUser>(
         ..manager.schema().schema_for(&answer)
     };
     offer_related(panel, user, manager, &mut schema.table).await?;
-    let read_only = page == Operation::View;
     let option_labels = if read_only {
         Map::new()
     } else {
         default_labels(panel, user, manager, &access).await?
     };
-    schema.table.header_actions = if read_only {
-        Vec::new()
-    } else {
-        manager.header_actions_for(user).await?
-    };
+    schema.table.header_actions = manager.header_actions_for(user).await?;
     let query = list_query(manager, Some(user), &schema.table, query_string).await?;
     let IndexRecords {
         mut records,
         can,
-        record_actions,
+        mut record_actions,
         record_icon_nodes,
-        bulk_actions,
-        record_versions,
+        mut bulk_actions,
+        mut record_versions,
         groups,
         page_summaries,
         filter_forms,
@@ -206,15 +204,27 @@ pub(super) async fn manager_page<U: PanelUser>(
         None
     };
     if read_only {
-        schema.table.record_actions = schema
-            .table
-            .record_actions
-            .into_iter()
-            .flat_map(|item| item.actions().into_iter().cloned().collect::<Vec<_>>())
-            .filter(|action| action.name == BuiltinActionName::View.as_str())
-            .map(schema::ActionItem::from)
-            .collect();
-        schema.table.toolbar_actions.clear();
+        let table = &mut schema.table;
+        for actions in [
+            &mut table.header_actions,
+            &mut table.record_actions,
+            &mut table.toolbar_actions,
+        ] {
+            *actions = without_writes(std::mem::take(actions));
+        }
+        for states in record_actions.values_mut() {
+            states.retain(|name, _| !is_write(name));
+        }
+        bulk_actions.retain(|_, names| {
+            names.retain(|name| !is_write(name));
+            !names.is_empty()
+        });
+        let sends_versions = table
+            .toolbar_actions
+            .iter()
+            .flat_map(schema::ActionItem::actions)
+            .any(|action| action.requires_version);
+        record_versions.retain(|key, _| sends_versions && bulk_actions.contains_key(key));
     }
     schema.icon_nodes = icon_nodes::of(&schema);
     Ok(ManagerPage {
@@ -222,21 +232,10 @@ pub(super) async fn manager_page<U: PanelUser>(
         option_labels,
         records,
         can,
-        record_actions: if read_only {
-            record_actions
-                .into_iter()
-                .map(|(key, mut states)| {
-                    states.retain(|name, _| name == BuiltinActionName::View.as_str());
-                    (key, states)
-                })
-                .filter(|(_, states)| !states.is_empty())
-                .collect()
-        } else {
-            record_actions
-        },
+        record_actions,
         record_icon_nodes,
-        bulk_actions: if read_only { BTreeMap::new() } else { bulk_actions },
-        record_versions: if read_only { BTreeMap::new() } else { record_versions },
+        bulk_actions,
+        record_versions,
         groups,
         summaries: all_summaries.map(|all| TableSummaries {
             page: page_summaries,
@@ -254,7 +253,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(&panel, &user, &slug, (&key, &relation), ManagerAction::Create.name()).await?;
     if !offers(&manager.header_actions_for(&user).await?, ManagerAction::Create.name()) {
         return Err(laravel::abort(403));
     }
@@ -308,11 +307,15 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Json<Value>> {
     let viewing = query_value(&request, "operation").as_deref() == Some(Operation::View.as_str());
     let page = if viewing { Operation::View } else { Operation::Edit };
-    let manager = bind_on(&panel, &user, &slug, &key, &relation, page).await?;
     let action = if viewing {
         BuiltinActionName::View
     } else {
         BuiltinActionName::Edit
+    };
+    let manager = if viewing {
+        bind_on(&panel, &user, &slug, &key, &relation, page).await?
+    } else {
+        bind_for(&panel, &user, &slug, (&key, &relation), action.as_str()).await?
     };
     check_row_action(&*manager, &user, &related_key, action).await?;
     let mut seen = match page {
@@ -334,7 +337,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(
+        &panel,
+        &user,
+        &slug,
+        (&key, &relation),
+        BuiltinActionName::Edit.as_str(),
+    )
+    .await?;
     check_row_action(&*manager, &user, &related_key, BuiltinActionName::Edit).await?;
     let related = panel.related_resources(&*manager);
     let check = Precognition::current();
@@ -375,7 +385,7 @@ pub(crate) mod actions {
         request: Request,
     ) -> laravel::Result<Response> {
         let input: Map<String, Value> = request.json()?;
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let related = panel.related_resources(&*manager);
         let version = sent_version(&request);
         let input = RunInput::sent(input, Precognition::current());
@@ -481,7 +491,7 @@ pub(crate) mod bulk_actions {
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
         input: ValidRequest<BulkActionRun>,
     ) -> laravel::Result<Response> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let (run, request) = input.into_parts();
         if let Some(check) = Precognition::current() {
             let validated = manager
@@ -570,7 +580,7 @@ pub(crate) mod links {
         if field != LINKED {
             return Err(laravel::abort(404));
         }
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let search = query_value(&request, "search");
         Ok(Json(manager.linkable(&user, &action, search.as_deref()).await?))
     }
@@ -581,7 +591,7 @@ pub(crate) mod links {
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
         Json(input): Json<Map<String, Value>>,
     ) -> laravel::Result<Response> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let message = match action.as_str() {
             name if name == ManagerAction::Attach.name() => "relation_managers.attached",
             name if name == ManagerAction::Associate.name() => "relation_managers.associated",
@@ -612,7 +622,14 @@ pub(crate) mod form_states {
         Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
         input: ValidRequest<FormStateUpdate>,
     ) -> laravel::Result<Json<schema::FormStatePatch>> {
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let manager = bind_for(
+            &panel,
+            &user,
+            &slug,
+            (&key, &relation),
+            BuiltinActionName::Edit.as_str(),
+        )
+        .await?;
         let (update, _) = input.into_parts();
         let operation = match (update.action, update.key.as_deref()) {
             (Save::Create, _) => {
@@ -663,6 +680,13 @@ pub(crate) async fn field_options<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = bind_for(
+        &panel,
+        &user,
+        &slug,
+        (&key, &relation),
+        BuiltinActionName::Edit.as_str(),
+    )
+    .await?;
     options(&panel, &user, &*manager, &field, &request).await
 }

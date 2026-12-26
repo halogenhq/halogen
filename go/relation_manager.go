@@ -35,7 +35,8 @@ import (
 // its policy authorizes each read and write, and its scope, tenant and
 // QueryFunc included, narrows the records, so a manager reaches no record
 // that the related resource doesn't. The owner's edit page needs its own
-// policy's Update, and its View page its View, whose managers only read.
+// policy's Update, and its View page its View, whose managers leave out
+// the built-in actions that write unless WithoutReadOnly keeps them.
 //
 // Go infers O and R from the relation's field, so a manager names its users
 // alone:
@@ -68,9 +69,11 @@ type relationManager struct {
 	// The nested resource that NewResourceRelationManager lists, nil for a manager of a relation.
 	nested *resource
 	// The record's page that HiddenOn leaves it off, once hides is set.
-	hidden   ownerPage
-	hides    bool
-	problems []error
+	hidden ownerPage
+	hides  bool
+	// Whether the owner's View page has the manager's built-in writes too.
+	withoutReadOnly bool
+	problems        []error
 
 	// What the panel resolves, once for each resource of R it binds to.
 	booted   bool
@@ -150,6 +153,17 @@ func (m *RelationManager[O, R, U]) Icon(icon schema.Icon) *RelationManager[O, R,
 // shows it.
 func (m *RelationManager[O, R, U]) Eager() *RelationManager[O, R, U] {
 	m.engine.eager = true
+
+	return m
+}
+
+// WithoutReadOnly gives the owner's View page every action of the manager, as
+// its Edit page has them. Without it, that page leaves out the built-in
+// actions that write, such as Create, Edit, Delete and Attach, and Import. The
+// application's own actions, View and Export show there either way, and each
+// asks for its own ability.
+func (m *RelationManager[O, R, U]) WithoutReadOnly() *RelationManager[O, R, U] {
+	m.engine.withoutReadOnly = true
 
 	return m
 }

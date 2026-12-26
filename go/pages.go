@@ -36,6 +36,8 @@ type resourcePages struct {
 	resource *resource
 	// Nil for a resource's own pages.
 	manager *relationManager
+	// Whether the manager shows on its owner's View page, which its built-in writes leave alone.
+	readOnly bool
 	// Nil but while a page is read.
 	decisions *recordDecisions
 	// Whether a run's outcomes name only the records that the user may view, as what a program reads does.
@@ -407,7 +409,7 @@ func (pg *resourcePages) modalOn(r *web.Request, key string) *web.Response {
 }
 
 func (pg *resourcePages) relationModal(r *web.Request) *web.Response {
-	mp, err := pg.bindManager(r, recordEdit)
+	mp, err := pg.bindOffering(r, r.PathValue("relation"), offersRecordAction(r.URL.Query().Get("action")))
 	if err != nil {
 		return web.Fail(err)
 	}

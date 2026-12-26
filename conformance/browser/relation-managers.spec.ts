@@ -1,7 +1,7 @@
 // Relation managers: a staff member's Posts and Reviews tabs, and a post's Tags, a page of its own behind a tab of the
 // post's sub-navigation. A tab's table loads when it first shows and the Tags page's comes with the page; each keeps its
 // state in the page's query string under the relation's name, creates and edits in a modal, and links and unlinks
-// records.
+// records. A View page's tab keeps the application's own actions alone.
 // It creates a post of An Pham, the seeded author, named for the run; has Minh Nguyen, the seeded editor, review it and
 // then not; attaches the "Rust" tag to it and detaches it; and deletes it.
 import type { Page } from '@playwright/test';
@@ -76,6 +76,13 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await toast(page, 'Saved').first().waitFor();
     // The cut title's tooltip, which the focus back on the row opens, repeats it.
     await expect(panel(page).getByText(renamed).first(), 'the edit saves and the row shows it').toBeVisible();
+
+    // The writer's View page: the row keeps the application's own action, and the built-in writes stay on the edit page.
+    await page.goto(`${page.url().split('/edit')[0]}?relation=posts&posts[search]=${encodeURIComponent(run)}`);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first().getByRole('button', { name: 'Publish' }), 'a draft publishes here').toBeVisible();
+    await expect(rows(page).first().getByRole('button', { name: 'Edit' }), 'and has no Edit').toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'New' }), 'nor a New button above').toHaveCount(0);
 
     // An editor's Reviews: the tab loads when it opens, and assigns and releases the writer's post.
     const editor = await editStaff(page, 'editor@example.com');

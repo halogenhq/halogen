@@ -396,7 +396,7 @@ final class RecordList
         }
 
         return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
-            || ! $this->table->declared->isReadOnly && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
+            || ! $this->table->declared->isReadOnly && ! ($this->resource instanceof ManagedResource && $this->resource->isReadOnly) && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
             ? $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record))
             : null;
     }

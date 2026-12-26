@@ -110,6 +110,9 @@ func (pg *resourcePages) placed(place actionPlace) []bind.ActionItem {
 	if added := pg.panel.addedTo(pg.resource); added != nil && pg.manager == nil {
 		placed = slices.Concat(placed, added.actions[place])
 	}
+	if pg.readOnly {
+		return withoutWrites(placed)
+	}
 
 	return placed
 }
@@ -121,7 +124,7 @@ func (pg *resourcePages) recordAction(name string) (*bind.Action, bool) {
 		}
 	}
 
-	if pg.resource != nil && pg.resource.hasSoftDeletes() && name == "restore" {
+	if pg.resource != nil && pg.resource.hasSoftDeletes() && !pg.readOnly && name == "restore" {
 		return bind.NewBuiltinAction(bind.BuiltinRestore, bind.ActionRecord), true
 	}
 	return nil, false

@@ -2,10 +2,19 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\CreateAction;
+use Halogen\Action\EditAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Events\ActionRan;
 use Halogen\Events\RecordCreated;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Panel;
+use Halogen\RelationManager;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
@@ -15,12 +24,50 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withHeaders;
 
 uses(NewsroomTestCase::class);
+
+/** @extends RelationManager<Issue, Series> */
+class OpenSeries extends RelationManager
+{
+    public function relationship(Columns $owner): Relation
+    {
+        return $owner->series;
+    }
+
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
+    public function table(Columns $columns): Table
+    {
+        return Table::make([TextColumn::make($columns->title)])->recordActions([EditAction::make()]);
+    }
+
+    public function headerActions(Columns $columns): array
+    {
+        return [CreateAction::make()];
+    }
+}
+
+class OpenIssueResource extends IssueResource
+{
+    public function slug(): string
+    {
+        return 'open-issues';
+    }
+
+    public function relationManagers(): array
+    {
+        return [OpenSeries::class];
+    }
+}
 
 it('shows the related records on the pages of their owner', function () {
     [$issue, $theirs] = twoIssues();
@@ -47,6 +94,23 @@ it('shows the related records on the pages of their owner', function () {
     $view = manager("/newsroom/forge/issues/{$issue->id}?relation=series", 'series', 'View');
     expect(data_get($view, 'resource.table.headerActions'))->toBe([])->and(data_get($view, 'resource.table.toolbarActions'))->toBe([])
         ->and(data_get($view, 'resource.table.recordActions.*.name'))->toBe(['view']);
+});
+
+it('writes from the View page of an owner that the user may only view, once a manager says that it does more than read', function () {
+    tenantPanel(fn (Panel $panel) => $panel->resources([OpenIssueResource::class]));
+    [$issue] = twoIssues('proofreader');
+    $one = series($issue, 'Alpha');
+    $url = "/desk/forge/open-issues/{$issue->id}";
+
+    $table = manager("{$url}?relation=series", 'series', 'View');
+    expect(data_get($table, 'resource.table.headerActions.*.name'))->toBe(['create'])
+        ->and(array_keys((array) data_get($table, "recordActions.{$one->id}")))->toBe(['edit']);
+
+    from($url)->patchJson("{$url}/relations/series/{$one->id}", ['title' => 'Omega'], ['Accept' => 'text/html'])->assertRedirect($url);
+    from($url)->postJson("{$url}/relations/series", ['title' => 'Beta'], ['Accept' => 'text/html'])->assertRedirect($url);
+    expect($issue->series()->orderBy('id')->pluck('title')->all())->toBe(['Omega', 'Beta']);
+
+    get("{$url}/edit")->assertForbidden();
 });
 
 it('counts the badges apart from the page', function () {
