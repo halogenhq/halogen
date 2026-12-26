@@ -29,7 +29,7 @@ export function navigationItems(groups: NavigationGroup[] = []): NavigationItem[
 
 // The one item that is current. Of several that match, such as a list and a link to its create page, the longest pattern
 // is the closest to the page.
-export function activeItem(groups: NavigationGroup[], url: string): NavigationItem | undefined {
+export function activeItem(groups: NavigationGroup[] | undefined, url: string): NavigationItem | undefined {
     return navigationItems(groups)
         .filter((item) => matches(item.activePattern, url))
         .reduce<NavigationItem | undefined>(

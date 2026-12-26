@@ -21,7 +21,7 @@ func TestTheErrorPageNamesThePolicyToCheckInDebugAlone(t *testing.T) {
 	panel := func(viewAny func() auth.Ability[staffer]) *halogen.Panel[staffer] {
 		posts := halogen.For[staffer]().NewResource[post]().
 			Policy(halogen.Policy[post, staffer]{ViewAny: viewAny, Create: writePosts, Update: editPost, Delete: editPost}).
-			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
+			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 
 		return halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).Resources(posts)
@@ -56,13 +56,11 @@ func TestARefusalNamesTheResourceOfItsPage(t *testing.T) {
 		},
 		Update: editPost, Delete: editPost,
 	}
-	resource := func() *halogen.Resource[post, staffer] {
-		return halogen.For[staffer]().NewResource[post]().Policy(policy).
-			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
-			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
-	}
+	posts := halogen.For[staffer]().NewResource[post]().Policy(policy).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).
-		Resources(resource(), resource().Slug("drafts").NavigationLabel("Drafts"))
+		Resources(posts, posts.Clone().Slug("drafts").NavigationLabel("Drafts"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(map[string]string{"APP_DEBUG": "true"})).
 		ActingAs(&staffer{ID: 1})
 

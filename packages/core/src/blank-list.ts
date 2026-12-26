@@ -50,7 +50,7 @@ export function withoutTools(resource: Resource): Resource {
 // The table's own, or else the one that the menu shows the resource with.
 export function blankListIcon(
     { table }: Pick<Resource, 'table'>,
-    navigation: NavigationGroup[],
+    navigation: NavigationGroup[] | undefined,
     url: string,
 ): Icon | undefined {
     return table.emptyStateIcon ?? activeItem(navigation, url)?.icon;
