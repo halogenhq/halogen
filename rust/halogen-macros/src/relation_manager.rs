@@ -631,7 +631,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     options: &::halogen::macro_support::RecordOptions,
                 ) -> ::laravel::Result<::halogen::ModelQuery> {
                     let records = ::halogen::ModelQuery::new(ResourceModel::query());
-                    let records = reached(user, self.typed.current_scope(), records);
+                    let records = in_reach(user, self.typed.current_scope(), records);
                     let related = (!action.allows_duplicates()).then(|| {
                         ::halogen::ModelQuery::new(related_query(&self.typed.owner))
                     });
@@ -1451,12 +1451,12 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             scope: Scope<'_>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            reached(user, scope, ::halogen::ModelQuery::new(related_query(scope.owner))).downcast()
+            in_reach(user, scope, ::halogen::ModelQuery::new(related_query(scope.owner))).downcast()
         }
 
         /// Those of `query` that the related resource gives the user, under the owner or another parent
         /// that they reach for a nested one.
-        fn reached<'u>(
+        fn in_reach<'u>(
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             scope: Scope<'_>,
             query: ::halogen::ModelQuery,
