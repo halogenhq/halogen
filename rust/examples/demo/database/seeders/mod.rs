@@ -2,6 +2,7 @@
 //! from the run's date but for the readers of The Forge's launch year, so that every run gives the
 //! same records, keys and order, and the HTTP cases and the E2E scenarios need nothing else.
 
+mod activity;
 mod audience;
 mod events;
 mod health;
@@ -15,6 +16,7 @@ use laravel::db::seeder;
 use laravel::str::Ulid;
 use laravel::time::{Dates, Timestamp, ToSpan, today};
 
+pub use activity::activity;
 pub use audience::audience;
 pub use events::events;
 pub use health::health;
@@ -34,6 +36,7 @@ pub async fn database() -> laravel::Result<()> {
     audience().await?;
     health().await?;
     operations().await?;
+    activity().await?;
 
     Ok(())
 }

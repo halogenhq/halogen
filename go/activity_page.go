@@ -238,7 +238,7 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 	resource := schema.Resource{Slug: activitySlug, NavigationLabel: title, PluralModelLabel: title, ModelLabel: p.trans(r, "activity.entry", nil), RecordRouteKeyName: "id", Table: list.Schema}
 	resource.IconNodes = icons.Of(resource)
 
-	return pages.Render(pages.ActivityIndex{Resource: resource, Records: records, RecordURLs: links, Query: query}, nil)
+	return pages.Render(pages.ActivityIndex{Resource: resource, Records: records, RecordURLs: links, RecordIconNodes: icons.Of(records), Query: query}, nil)
 }
 
 // recordKey is the key that the query filters by, as a record's timeline links here, which the table then offers as its

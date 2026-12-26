@@ -26,6 +26,7 @@ import { PageFailed } from '@/components/page-failed';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { CommandPalette } from '@/components/shell/command-palette';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
@@ -57,7 +58,6 @@ import { chunks } from '@/lib/page-chunks';
 import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
-const CommandPalette = lazyExport(chunks.commandPalette, 'CommandPalette');
 const ShortcutSheet = lazyExport(chunks.shortcutSheet, 'ShortcutSheet');
 
 // Field ids are column names, so the skip link's target is prefixed.
@@ -118,16 +118,12 @@ function Shell({
         },
         [watchHeading],
     );
-    const [palette, setPalette] = useState({ open: false, loaded: false });
+    const [isPaletteOpen, setPaletteOpen] = useState(false);
     const [sheet, setSheet] = useState({ open: false, loaded: false });
-    const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
     // A boundary that suspends even for code that is there reveals it 300 ms later, so `loadParts` keeps it.
-    useEffect(
-        () => void loadParts((name) => name === 'CommandPalette' || name === 'ShortcutSheet').catch(() => {}),
-        [],
-    );
-    const search = useCallback(() => openPalette(true), [openPalette]);
+    useEffect(() => void loadParts((name) => name === 'ShortcutSheet').catch(() => {}), []);
+    const openPalette = useCallback(() => setPaletteOpen(true), [setPaletteOpen]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     const slowUrl = useSlowVisit();
@@ -230,7 +226,7 @@ function Shell({
                             tabs={tabs}
                             place={place}
                             isHeadingPast={isHeadingPast}
-                            onSearch={search}
+                            onSearch={openPalette}
                         />
                     )}
                     <ImpersonationBanner />
@@ -262,15 +258,12 @@ function Shell({
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />
-                {palette.loaded && (
-                    <Suspense>
-                        <CommandPalette
-                            open={palette.open}
-                            onOpenChange={openPalette}
-                            onShowShortcuts={() => openSheet(true)}
-                        />
-                    </Suspense>
-                )}
+                {/* In the layout's own code: a letter typed after the shortcut has no field until the palette draws. */}
+                <CommandPalette
+                    open={isPaletteOpen}
+                    onOpenChange={setPaletteOpen}
+                    onShowShortcuts={() => openSheet(true)}
+                />
                 {sheet.loaded && (
                     <Suspense>
                         <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
@@ -350,7 +343,7 @@ const KeyboardShortcuts = memo(function KeyboardShortcuts({
     openPalette,
     openSheet,
 }: {
-    openPalette: (open: boolean) => void;
+    openPalette: () => void;
     openSheet: (open: boolean) => void;
 }) {
     const t = useTranslator();
@@ -361,7 +354,7 @@ const KeyboardShortcuts = memo(function KeyboardShortcuts({
             label: t('shortcuts.open_palette'),
             keys: paletteKeys(panel),
             isPanel: true,
-            run: () => openPalette(true),
+            run: openPalette,
         },
         {
             id: 'halogen:shortcuts',

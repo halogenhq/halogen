@@ -2,6 +2,7 @@
 import type { BreadcrumbItem, NavigationGroup, Panel, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router } from '@inertiajs/vue3';
+import { setPlatform } from '@ui-sdk/core/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, type SetupContext, type VNode } from 'vue';
@@ -390,6 +391,13 @@ describe('the topbar (U9)', () => {
             .querySelector('[data-slot="avatar"]');
         expect(avatar?.className).toContain('after:rounded-full');
         expect(avatar?.className).not.toContain('rounded-lg');
+    });
+
+    it("has the focus in the palette's field as soon as the shortcut has run, for the letter typed next", async () => {
+        setPlatform('other');
+        await renderLayout('/admin/posts', { userMenu: {} }, member);
+        await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+        expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('combobox'));
     });
 
     it('opens the command palette from its search field', async () => {

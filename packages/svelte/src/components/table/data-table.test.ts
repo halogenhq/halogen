@@ -1505,6 +1505,14 @@ describe('the empty state', () => {
         expect(await screen.findByText('No posts')).toBeTruthy();
     });
 
+    it('says that the list holds none with its filters at their defaults', async () => {
+        const none = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        const status = { component: 'SelectFilter', name: 'status', label: 'Status', options: { ready: 'Ready' } };
+        const filters = [{ ...status, default: 'ready' }] as Resource['table']['filters'];
+        await renderTable(undefined, { filters }, { records: none, query: { ...query, filters: { status: 'ready' } } });
+        expect(await screen.findByText('No posts')).toBeTruthy();
+    });
+
     it('stands under the columns’ header after a search that found nothing, and offers to clear it', async () => {
         const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
         await renderTable(
