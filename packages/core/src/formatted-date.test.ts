@@ -26,6 +26,23 @@ describe('formatDate', () => {
         );
     });
 
+    it('shows the day of a moment more than 30 days away, with its year when it isn’t this one', () => {
+        const now = Date.parse('2026-12-26T12:00:00Z');
+        const since = (value: string) =>
+            formatDate(value, { format: 'since', locale: 'en', timeZone: 'Asia/Ho_Chi_Minh', now })?.text;
+        expect(since('2026-11-26T12:00:00Z')).toBe('4 weeks ago');
+        expect(since('2026-11-26T11:59:59Z')).toBe('Nov 26');
+        expect(since('2026-11-11T20:00:00Z'), 'on the panel’s day').toBe('Nov 12');
+        expect(since('2026-11-11')).toBe('Nov 11');
+        expect(since('2026-11-11T23:30:00')).toBe('Nov 11');
+        expect(since('2025-12-01T12:00:00Z')).toBe('Dec 1, 2025');
+        expect(since('2027-01-25T12:00:00Z')).toBe('in 4 weeks');
+        expect(since('2027-03-01T12:00:00Z')).toBe('Mar 1, 2027');
+        expect(
+            formatDate('2026-11-11T20:00:00Z', { format: 'since', locale: 'vi', timeZone: 'UTC', now }),
+        ).toMatchObject({ text: '11 thg 11', machine: '2026-11-11T20:00:00.000Z' });
+    });
+
     it('shows a moment in the time zone it is given, whatever the browser’s', () => {
         const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } as const;
         const date = formatDate('2026-03-04T20:00:00Z', { format: 'dateTime', timeZone: 'Asia/Ho_Chi_Minh' });

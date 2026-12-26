@@ -324,9 +324,9 @@ To include seconds, pass the medium style to :rust[`time_style`]:go[`TimeStyle`]
 
 ### Showing how long ago something happened
 
-When your team checks a queue, the age of an order may matter more than the date. To show a relative time such as **3 days ago**, use :rust[`since`]:go[`Since`]:php[`since`]:
+When your team checks a queue, the age of an order may matter more than the date. To show a relative time such as **3 days ago**, use :rust[`since`]:go[`Since`]:php[`since`]. If the moment is more than 30 days away, the column shows its day, such as **Nov 11**, and adds the year if it isn't this one:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that says how long ago each of three orders was placed."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that tells when each of three orders was placed."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-5]{meta='title="admin/orders.go"'}
 

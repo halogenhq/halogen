@@ -1,8 +1,9 @@
 import type { DateFormat, DateStyle } from './contract.gen';
 
+// Past it, `since` writes the day: a month says too little, and two moments of one day may round to different ones.
+const SINCE_LIMIT = 30 * 24 * 60 * 60 * 1000;
+
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 365 * 24 * 60 * 60],
-    ['month', 30 * 24 * 60 * 60],
     ['week', 7 * 24 * 60 * 60],
     ['day', 24 * 60 * 60],
     ['hour', 60 * 60],
@@ -55,7 +56,11 @@ export function formatDate(
         ...zone,
     });
     const machine = calendar || wall ? value : date.toISOString();
-    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now, locale), machine, full };
+    if (format === 'since') {
+        const at = wall ? inZone(date, timeZone) : date;
+        const day = Math.abs(at.getTime() - now) > SINCE_LIMIT ? formatDay(value, { locale, timeZone, now }) : null;
+        return { text: day?.text ?? since(at, now, locale), machine, full };
+    }
     return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
 }
 

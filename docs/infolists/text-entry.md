@@ -242,9 +242,9 @@ To include the seconds, pass the medium style to :rust[`time_style`]:go[`TimeSty
 
 ### Showing how long ago something happened
 
-If the age of an order matters more than its date, use :rust[`since`]:go[`Since`]:php[`since`]:
+If the age of an order matters more than its date, use :rust[`since`]:go[`Since`]:php[`since`]. It shows a relative time such as **3 days ago**. If the moment is more than 30 days away, it shows the day, such as **Nov 11**, and adds the year if it isn't this one:
 
-::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/since]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing how long ago the order came in."'}
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/since]{meta='title="src/admin/resources/orders.rs" preview="Placed at showing when the order came in."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/since]{meta='title="admin/orders.go"'}
 
