@@ -29,7 +29,7 @@ final readonly class EmailFactor implements BuiltinFactor
 
     private EmailAuthentication $settings;
 
-    public function __construct(private PanelDefinition $panel, private AccountThrottle $throttle, private Dispatcher $notifications, private Catalogs $catalogs)
+    public function __construct(private PanelDefinition $panel, private AccountThrottle $throttle, private Catalogs $catalogs)
     {
         $this->settings = $panel->accounts->multiFactor->email ?? EmailAuthentication::make();
     }
@@ -74,7 +74,7 @@ final readonly class EmailFactor implements BuiltinFactor
         $locale = ($challenge->user instanceof HasLocalePreference ? $challenge->user->preferredLocale() : null) ?? app()->getLocale();
         $catalog = $this->catalogs->of($this->panel, $locale);
         $minutes = (int) ceil($this->settings->codeExpiry / 60);
-        $this->notifications->send($challenge->user, (new EmailAuthenticationCode($code, $minutes, $catalog->message('mail.sign_in_code.subject'), [
+        app(Dispatcher::class)->send($challenge->user, (new EmailAuthenticationCode($code, $minutes, $catalog->message('mail.sign_in_code.subject'), [
             $catalog->message('mail.sign_in_code.intro', ['app' => $this->panel->brandName ?? config()->string('app.name')]),
             $catalog->choice('mail.sign_in_code.expiry', $minutes),
             $catalog->message('mail.sign_in_code.unexpected'),
