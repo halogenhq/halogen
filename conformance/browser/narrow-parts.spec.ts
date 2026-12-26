@@ -112,6 +112,8 @@ test.describe("a host's wide buttons", () => {
             await page.goto('/admin/forge/issues');
             const buttons = page.getByRole('button', { name: LABEL, exact: true });
             await expect(buttons).toHaveCount(4);
+            // The font narrows the title as it arrives, and moves the actions after it.
+            await page.evaluate(() => document.fonts.ready);
             const title = page.getByRole('heading', { level: 1, name: 'Issues', exact: true });
             const { x, width: room, height } = (await title.boundingBox())!;
             expect(height, 'the title is one line').toBeLessThan(50);
