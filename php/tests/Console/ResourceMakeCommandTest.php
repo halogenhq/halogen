@@ -131,9 +131,10 @@ it('writes a resource that the panel serves', function () {
     $user = User::query()->forceCreate(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password']);
     actingAs($user);
     postJson('/admin/articles', [
-        'author_id' => $user->getKey(), 'title' => 'Rust in production', 'slug' => 'rust', 'body' => 'It runs.', 'status' => 'draft', 'words' => 2,
+        'author_id' => $user->getKey(), 'editor_id' => '', 'form_id' => '', 'title' => 'Rust in production', 'slug' => 'rust', 'body' => 'It runs.', 'status' => 'draft', 'words' => 2,
     ])->assertRedirect('/admin/articles/1/edit');
-    get('/admin/articles/1/edit')->assertOk();
+    $fields = array_column((array) $this->panel('admin')->get('articles/1/edit')->prop('resource.form.components'), null, 'name');
+    expect($fields['editor_id'])->toMatchArray(['required' => false, 'nullable' => true])->and($fields['author_id'])->toMatchArray(['required' => true]);
     get('/admin/articles?'.http_build_query(['search' => 'rust', 'sort' => '-title', 'filter' => ['featured' => 1, 'author' => $user->getKey()]]))->assertOk()->assertSee('Rust in production');
     get('/admin/articles?filter[featured]=0')->assertOk()->assertDontSee('Rust in production');
     expect(Article::query()->sole()->getAttributes())->toMatchArray(['editor_id' => null, 'form_id' => null, 'subtitle' => null, 'featured' => 1, 'words' => 2]);
@@ -144,6 +145,12 @@ it('keeps a model\'s name apart from a builder\'s', function () {
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Form', '--no-interaction' => true])->assertSuccessful();
 
     expect(File::get(app_path('Admin/FormResource.php')))->toContain('extends \Halogen\Resource<\App\Models\Form>')->not()->toContain('use App\Models\Form;', '$model', 'globalSearch');
+});
+
+it('searches a title that the database holds as text alone', function () {
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'Chapter', '--no-interaction' => true])->assertSuccessful();
+
+    expect(ScratchTestCase::source('Admin/ChapterResource.php'))->toContain('return $chapter->title;')->not()->toContain('globalSearch');
 });
 
 it('leaves a resource that exists alone, unless forced', function () {

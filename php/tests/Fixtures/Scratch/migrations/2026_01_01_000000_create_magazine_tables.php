@@ -52,5 +52,9 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('question');
         });
+        Schema::create('chapters', function (Blueprint $table) {
+            $table->id();
+            $table->integer('title');
+        });
     }
 };
