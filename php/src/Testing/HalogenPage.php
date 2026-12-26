@@ -12,6 +12,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /** A page of the panel, as a test reads it. */
 final readonly class HalogenPage
@@ -31,6 +32,7 @@ final readonly class HalogenPage
         public array $onceProps,
         public string $url,
         public int $status,
+        private ?Throwable $exception = null,
     ) {}
 
     /**
@@ -40,15 +42,15 @@ final readonly class HalogenPage
      */
     public static function from(TestResponse $response): self
     {
-        $page = self::read((string) $response->getContent(), $response->getStatusCode());
-        Assert::assertNotNull($page, 'The response is no page of a Halogen panel: it has the status '.self::answered($response).'.');
+        $page = self::read((string) $response->getContent(), $response->getStatusCode(), FailureCause::in($response));
+        Assert::assertNotNull($page, 'The response is no page of a Halogen panel: it has the status '.self::answered($response).'.'.FailureCause::of($response));
         Assert::assertSame([], ContractValidator::page($page, $response->baseRequest?->hasHeader('X-Inertia-Partial-Component') ?? false), "The page {$page->component} breaks the contract.");
 
         return $page;
     }
 
     /** @internal */
-    public static function read(string $body, int $status = 200): ?self
+    public static function read(string $body, int $status = 200, ?Throwable $exception = null): ?self
     {
         if (preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', $body, $found) === 1) {
             $body = $found[1];
@@ -66,6 +68,7 @@ final readonly class HalogenPage
             array_map(strval(...), array_keys((array) ($page->onceProps ?? []))),
             is_string($page->url ?? null) ? $page->url : '',
             $status,
+            $exception,
         );
     }
 
@@ -76,7 +79,7 @@ final readonly class HalogenPage
      */
     public function with(self $reload): self
     {
-        return new self($this->component, $this->version, (object) [...(array) $this->props, ...(array) $reload->props], $this->flash, $this->onceProps, $this->url, $this->status);
+        return new self($this->component, $this->version, (object) [...(array) $this->props, ...(array) $reload->props], $this->flash, $this->onceProps, $this->url, $this->status, $reload->exception);
     }
 
     /** @param TestResponse<Response> $response */
@@ -87,7 +90,6 @@ final readonly class HalogenPage
 
         return match (true) {
             $to !== null => "{$status} and leads to {$to}",
-            $response->exception !== null => "{$status}: {$response->exception->getMessage()}",
             default => (string) $status,
         };
     }
@@ -236,10 +238,19 @@ final readonly class HalogenPage
         return new ReadForm($this->components(), $operation->value, is_array($record) ? $record : null);
     }
 
+    /** @internal What a failing assertion says of the exception behind the page, or behind a prop that it left out. */
+    public function cause(): string
+    {
+        return FailureCause::told($this->exception);
+    }
+
     /** With what an error page says, and never the props, which may hold what a log shouldn't. */
     protected function describe(): string
     {
         $message = $this->component === PageComponent::Error->value ? $this->prop('error.message') : null;
+        if (is_string($message) && $this->status >= 500 && $this->exception !== null) {
+            $message = $this->exception::class.": {$this->exception->getMessage()} in {$this->exception->getFile()}:{$this->exception->getLine()}";
+        }
 
         return "The page {$this->component} at {$this->url}".(is_string($message) ? " ({$this->status}: {$message})" : '');
     }
