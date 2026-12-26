@@ -26,6 +26,7 @@ import (
 	"go.laravel.com/webtest"
 	"halogenhq.dev/halogen/internal/authenticator"
 	"halogenhq.dev/halogen/internal/contract"
+	"halogenhq.dev/halogen/internal/icons"
 )
 
 // The name under which a case accepts a difference of Go's on purpose.
@@ -610,6 +611,13 @@ func (e expected) expected() (expected, error) {
 	return replaced, nil
 }
 
+// A renderer draws an icon from the drawing that comes with its name, and from nowhere else.
+func checkDrawings(answer any, what string, problems *[]string) {
+	if undrawn := icons.Undrawn(answer); len(undrawn) > 0 {
+		*problems = append(*problems, fmt.Sprintf("the %s names icons without their drawings: %v", what, undrawn))
+	}
+}
+
 func (e expected) check(r *request, response *webtest.Response, captured map[string]any) ([]string, *contract.Page) {
 	var problems []string
 	if response.Status != e.Status {
@@ -652,6 +660,7 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("the body isn't JSON: %s", response.Body))
 		} else {
+			checkDrawings(body, "json", &problems)
 			match(want, body, "json", &problems)
 			capture(want, body, captured)
 		}
@@ -671,6 +680,9 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 		problems = append(problems, fmt.Sprintf("the component is %s, not %s", p.Component, *e.Component))
 	}
 	problems = append(problems, contract.CheckPage(p, r.Partial != nil)...)
+	if shown, err := contract.Decode([]byte(contract.Encode([]any{p.Props, p.Flash}))); err == nil {
+		checkDrawings(shown, "page", &problems)
+	}
 	errors := p.Props["errors"]
 	delete(p.Props, "errors")
 	if errors == nil {

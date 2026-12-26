@@ -66,6 +66,22 @@ func TestOfFindsEachPropertyThatNamesAnIconOnce(t *testing.T) {
 	}
 }
 
+func TestAnAnswerDrawsTheIconsThatItNames(t *testing.T) {
+	var answer any
+	if err := json.Unmarshal([]byte(`{
+		"table": {"resource": {"icon": "users", "iconNodes": {"users": []}}, "recordIconNodes": {"pin": []}},
+		"cells": [{"icon": "pin"}, {"icon": "scan-eye"}],
+		"optionLabels": {"icon": {"mic": []}, "author": "Mia"},
+		"record": {"icon": "mic", "nextIcon": "a word"},
+		"icons": {"draft": "pencil"}
+	}`), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := icons.Undrawn(answer), []schema.Icon{"pencil", "scan-eye"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestAnIconThatTheHostRegistersHasNoDrawing(t *testing.T) {
 	if nodes := icons.Named(schema.CustomIcon("forge-anvil"), "no-such-icon", ""); nodes != nil {
 		t.Errorf("got %v", names(nodes))

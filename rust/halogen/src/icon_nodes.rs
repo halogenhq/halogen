@@ -3,8 +3,8 @@ use std::sync::LazyLock;
 
 use laravel::inertia::{self, Prop};
 use serde::Serialize;
-use serde_json::Value;
 use serde_json::value::RawValue;
+use serde_json::{Map, Value};
 
 use crate::icon_set;
 use crate::schema::{Icon, IconNodes, IconOptions, RecordActionState};
@@ -84,6 +84,34 @@ fn collect(value: &Value, nodes: &mut IconNodes) {
                             .for_each(|icon| add(icon, nodes));
                     }
                     _ => collect(value, nodes),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The icons that a response names and draws nowhere, though lucide or an icon set has their drawings.
+pub(crate) fn undrawn(response: &Value) -> Vec<String> {
+    let mut nodes = of(response);
+    drop_carried(response, &mut nodes);
+    nodes.into_keys().collect()
+}
+
+fn drop_carried(value: &Value, nodes: &mut IconNodes) {
+    let drop = |drawings: &Value, nodes: &mut IconNodes| {
+        for name in drawings.as_object().into_iter().flat_map(Map::keys) {
+            nodes.remove(name);
+        }
+    };
+    match value {
+        Value::Array(values) => values.iter().for_each(|value| drop_carried(value, nodes)),
+        Value::Object(properties) => {
+            for (name, value) in properties {
+                match (name.as_str(), value) {
+                    ("iconNodes" | "recordIconNodes", _) => drop(value, nodes),
+                    ("optionLabels", Value::Object(labels)) => labels.values().for_each(|label| drop(label, nodes)),
+                    _ => drop_carried(value, nodes),
                 }
             }
         }
@@ -216,6 +244,19 @@ mod tests {
             serde_json::to_value(of_icons([Icon::ChevronDown])).unwrap(),
             json!({ "chevron-down": [["path", { "d": "m6 9 6 6 6-6" }]] })
         );
+    }
+
+    #[test]
+    fn an_answer_draws_the_icons_that_it_names() {
+        let drawn = json!([["path", { "d": "M0 0" }]]);
+        let answer = json!({
+            "table": { "resource": { "icon": "users", "iconNodes": { "users": drawn } }, "recordIconNodes": { "pin": drawn } },
+            "cells": [{ "icon": "pin" }, { "icon": "scan-eye" }],
+            "optionLabels": { "icon": { "mic": drawn }, "author": "Mia" },
+            "record": { "icon": "mic", "nextIcon": "a word" },
+            "icons": { "draft": "pencil" },
+        });
+        assert_eq!(undrawn(&answer), ["pencil", "scan-eye"]);
     }
 
     #[test]
