@@ -257,6 +257,13 @@ func creatable(r *web.Request, base string, resources []*resource) ([]schema.Cre
 		if err != nil {
 			return nil, err
 		}
+		if creates && resource.isSimple() {
+			// The list draws the modal that a simple resource creates in.
+			creates, err = isAllowed(resource.authorizeViewAny(r))
+			if err != nil {
+				return nil, err
+			}
+		}
 		if !creates {
 			continue
 		}

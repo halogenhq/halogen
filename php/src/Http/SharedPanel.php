@@ -274,7 +274,8 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $creatable = [];
         foreach ($this->resources->all() as $resource) {
-            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create')) {
+            // The list draws the modal that a simple resource creates in.
+            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create') && (! $resource->isSimple() || $this->resourceAccess->allows($resource, 'viewAny'))) {
                 $creatable[] = new CreatableResource($resource->modelLabel(), $this->resources->url($resource, 'create'));
             }
         }

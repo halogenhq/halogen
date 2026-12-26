@@ -259,6 +259,8 @@ pub(super) async fn creatable_resources<U: PanelUser>(
         if resource.identity().parent_model().is_some()
             || !(simple || resource.authorization().has_create_page())
             || !resource.authorization().can_create(user).await?
+            // The list draws the modal that a simple resource creates in.
+            || (simple && !resource.authorization().can_view_any(Some(user)).await?)
         {
             continue;
         }
