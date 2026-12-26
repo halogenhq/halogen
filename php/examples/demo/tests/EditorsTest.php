@@ -20,18 +20,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
 
-/** @return array<string, mixed> */
-function meetupForm(Meetup $meetup): array
-{
-    return [
-        'title' => $meetup->title,
-        'starts_at' => $meetup->starts_at->toIso8601ZuluString(),
-        'ends_at' => $meetup->ends_at?->toIso8601ZuluString(),
-        'capacity' => $meetup->capacity,
-        'reserved_seats' => $meetup->reserved_seats,
-    ];
-}
-
 /** @return array{name: string, topic: string, minutes: int} */
 function guest(string $name): array
 {

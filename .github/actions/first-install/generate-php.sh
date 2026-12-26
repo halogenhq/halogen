@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run in the application of follow.sh: generates a User resource and the other generators' output beside it, and checks
+# them all with PHPStan and the tests that they come with.
+set -euo pipefail
+
+# PHPStan, whose settings `halogen:install` then writes, and the packages that the assistant, access tokens and a workbook
+# need.
+composer require --dev larastan/larastan </dev/null
+composer require laravel/ai laravel/sanctum openspout/openspout </dev/null
+while read -r command; do
+  # shellcheck disable=SC2086
+  php artisan $command </dev/null
+done <<'COMMANDS'
+halogen:install --activity-log --discussions --collaboration --ai --assistant
+make:halogen-resource User
+make:halogen-exporter User --generate --xlsx
+make:halogen-importer User
+vendor:publish --tag=halogen-migrations
+migrate
+make:halogen-action Welcome --model=User --test
+make:halogen-widget SalesOverview
+make:halogen-widget SalesChart --chart
+make:halogen-widget UsersOverview --model=User
+make:halogen-widget UsersChart --chart --model=User
+make:halogen-widget RecentUsers --table --resource=UserResource
+make:halogen-dashboard Sales
+make:halogen-page Reports
+make:halogen-page Newsletter --form
+make:halogen-page Usage --read-only
+make:halogen-cluster Website
+make:halogen-component MapPicker
+make:halogen-plugin Notices --element
+halogen:install write --renderer=Halogen\React\React
+COMMANDS
+
+# What the commands print to add, for the tests that they write, and a policy that lets the action run.
+sed -i \
+  -e "s/^            ->savedViews()\$/&\\
+            ->activityLog()->discussions()->collaborationDrafts()->accessTokens()\\
+            ->assistant(\\\\Halogen\\\\Assistant\\\\Assistant::make()->provider(config()->string('ai.default')))->screens()\\
+            ->plugins([\\\\App\\\\Admin\\\\Plugins\\\\Notices::make()])/" \
+  app/Providers/AdminPanelProvider.php
+grep 'Plugins\\Notices::make()' app/Providers/AdminPanelProvider.php
+sed -i '/function table(/,/^    }/s/^        \]);$/        ])->recordActions([Actions\\Welcome::class]);/' app/Admin/UserResource.php
+grep 'recordActions(\[Actions\\Welcome::class\])' app/Admin/UserResource.php
+sed -i 's/return false;/return true;/' app/Policies/UserPolicy.php
+
+test -s phpstan.neon
+vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+php artisan test
