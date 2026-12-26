@@ -83,7 +83,7 @@ func decode(raw jsontext.Value, into any) bool {
 // A field that is blank, or that holds what its column doesn't take, is
 // zero. The items are read only: an item's own hook sets its fields. There
 // are none where the user may not see the repeater.
-func (s *State) Items[R any](relation *[]R) []R {
+func (s *State) Items[R any](relation *[]R) []*R {
 	found, err := s.probe.Relation(relation)
 	if err == nil && found.Kind != "has_many" {
 		err = fmt.Errorf("the %s relationship is a %s: Items reads the items of a NewHasManyRepeater", found.Name, found.Kind)
@@ -96,9 +96,10 @@ func (s *State) Items[R any](relation *[]R) []R {
 	if raw := s.values[found.Name]; len(raw) == 0 || json.Unmarshal(raw, &listed) != nil {
 		return nil
 	}
-	items := make([]R, len(listed))
+	items := make([]*R, len(listed))
 	for i, values := range listed {
-		probe, record := bind.ProbeOf(&items[i]), reflect.ValueOf(&items[i]).Elem()
+		items[i] = new(R)
+		probe, record := bind.ProbeOf(items[i]), reflect.ValueOf(items[i]).Elem()
 		for name, raw := range values {
 			column, ok := probe.Column(name)
 			if !ok {

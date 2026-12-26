@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A resource without a slug takes the plural of Laravel''s string helpers, so `Feedback` is at `feedback` and `Medium` at `media`. The upgrade guide lists the names that change and how to keep an address.'
+time: 2026-12-25T18:00:00.000000+07:00

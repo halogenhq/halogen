@@ -136,8 +136,7 @@ const ImpersonatorKey = "halogen.impersonator"
 // Target, from the panel at the path Panel.
 type Impersonation struct {
 	Panel, Actor, Target string
-	// Fingerprint signs the actor's password hash, and is empty for an
-	// impersonation that Halogen 0.5.0 started.
+	// Fingerprint signs the actor's password hash.
 	Fingerprint string
 	// Passed is whether the actor had passed their own second factor.
 	Passed bool

@@ -165,13 +165,21 @@ func (p *panel) afterPassword(r *web.Request, user auth.Authenticatable, remembe
 			return web.Redirect(urls.To(r, p.basePath()+challengePath))
 		}
 	}
-	return p.finishLogin(r, user, remember)
+	if elsewhere := p.accounts.LogIn(r, user, remember); elsewhere != nil {
+		return elsewhere
+	}
+	return p.loggedIn(r, user)
 }
 
+// A passkey and the panel's own challenge ask for all that a user has to prove.
 func (p *panel) finishLogin(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
 	if err := p.users.Login(r, user, remember); err != nil {
 		return web.Fail(err)
 	}
+	return p.loggedIn(r, user)
+}
+
+func (p *panel) loggedIn(r *web.Request, user auth.Authenticatable) *web.Response {
 	accounts.RecordLogin(r, user)
 	if p.factors != nil && p.factors.IsEnabled(user) {
 		accountflows.Pass(r, user)

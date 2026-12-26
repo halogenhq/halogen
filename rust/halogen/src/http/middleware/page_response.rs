@@ -1,3 +1,4 @@
+use laravel::auth::TwoFactorRequired;
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
@@ -24,10 +25,18 @@ impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
             let impersonated = request
                 .session()
                 .is_ok_and(crate::accounts::impersonation::is_impersonating);
+            let is_visit = request.header("x-inertia").is_some();
             let response = match maintenance_page(&self.0, &request) {
                 Some(page) => page,
                 None => rendered(check_forgery(&self.0, request, next).await),
             };
+            // The challenge page of Laravel's own second factor is the application's.
+            if is_visit
+                && response.error().is_some_and(|error| error.is::<TwoFactorRequired>())
+                && let Some(page) = response.headers().get("location").and_then(|url| url.to_str().ok())
+            {
+                return Ok(laravel::inertia::location(page)?.into_response());
+            }
             // Inertia's middleware shares its props before `IdentifyTenant` runs, and a once prop's key is read before the
             // prop is computed. So the navigation, whose items and key follow the tenant, is shared once the route has
             // answered.

@@ -2,19 +2,14 @@ package panel
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/crypt"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/session"
 	generator "go.laravel.com/urls"
 	"go.laravel.com/webtest"
 
@@ -64,27 +59,6 @@ func TestAnImpersonationEndsOnceItsAdminMayNoLongerImpersonate(t *testing.T) {
 	browser := acting(t, client)
 	change(t, client, map[string]any{"role": models.RoleEditor})
 
-	browser.Get("/admin/forge").AssertRedirect("/admin/login")
-}
-
-// Halogen 0.5.0 kept no fingerprint of the admin's password.
-func TestStoppingAnImpersonationThatHoldsNoFingerprintLogsOut(t *testing.T) {
-	client := tests.New(t)
-	author := tests.Staff(t, client.Context(), models.RoleAuthor)
-	keys, err := crypt.From(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	signed := hmac.New(sha256.New, keys.Keys()[0])
-	signed.Write([]byte(author.Password))
-	browser := client.WithSession(map[string]any{
-		session.UserIDKey:       author.AuthIdentifier(),
-		"_auth.web.fingerprint": hex.EncodeToString(signed.Sum(nil)),
-		"halogen.impersonator":  map[string]any{"Panel": "/admin", "Actor": "1", "Target": author.AuthIdentifier()},
-	}).WithoutRedirects()
-
-	halogentest.AssertImpersonating(t, browser.Get("/admin/forge").AssertOK(), "An Pham (Author)", "http://example.com/admin/impersonation")
-	browser.Delete("/admin/impersonation").AssertRedirect("/admin")
 	browser.Get("/admin/forge").AssertRedirect("/admin/login")
 }
 

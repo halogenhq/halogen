@@ -199,7 +199,7 @@ func TestThePluginConforms(t *testing.T) {
 }
 
 // The abilities that a roles plugin grants: the Rust crate's names and answers, and the
-// retries that only Go has.
+// retry of a batch, which only Go has.
 func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothLanguages(t *testing.T) {
 	admin := panel(operations.New[user]().ScheduleMonitor())
 	laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}, Packages: []laravel.Package{admin}})
@@ -229,6 +229,8 @@ func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothLanguages(t *testing
 		"failed-jobs · OperationsPolicy::update: depends on the record",
 		"failed-jobs · OperationsPolicy::view: depends on the record",
 		"failed-jobs · OperationsPolicy::view_any: allowed",
+		"failed-jobs · RetryJob::authorize: depends on the record",
+		"failed-jobs · RetryJobs::authorize: depends on the record",
 		"queues · OperationsPolicy::view_any: allowed",
 		"schedule · OperationsPolicy::view_any: allowed",
 		"workflow-runs · CancelRun::authorize: depends on the record",
@@ -238,10 +240,8 @@ func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothLanguages(t *testing
 		"workflow-runs · OperationsPolicy::view: depends on the record",
 		"workflow-runs · OperationsPolicy::view_any: allowed",
 		"workflow-runs · RetryRun::authorize: depends on the record",
-		// Go alone retries a failed job, a selection of them and a batch's.
+		// Go alone retries a batch's failed jobs.
 		"batches · RetryBatch::authorize: depends on the record",
-		"failed-jobs · RetryJob::authorize: depends on the record",
-		"failed-jobs · RetryJobs::authorize: depends on the record",
 	}))
 	if !slices.Equal(listed, want) {
 		t.Errorf("the panel lists\n%s\nnot\n%s", strings.Join(listed, "\n"), strings.Join(want, "\n"))
