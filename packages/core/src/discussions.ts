@@ -3,12 +3,15 @@
 // starts after. Only the discussion's button and sheet import it, so it is an entry of its own, which the panel's
 // shell leaves out.
 import type {
+    DiscussionAnswer,
+    DiscussionAssistant,
     DiscussionMessage,
     DiscussionMessageWrite,
     DiscussionPosted,
     DiscussionThread,
     DiscussionUser,
 } from './contract.gen';
+import type { Translator } from './i18n';
 import { readJson, type StorageOwner, userStorageKey, writeJson } from './user-storage';
 import { requestJson } from './writes';
 
@@ -52,6 +55,11 @@ export function editMessage(
 // The message keeps its place among its replies.
 export async function deleteMessage(url: string, id: string): Promise<void> {
     await requestJson<undefined>({ method: 'delete', url: messageUrl(url, id) });
+}
+
+// The assistant answers the same question again, as another message.
+export function askAgain(url: string, id: string): Promise<DiscussionPosted> {
+    return requestJson<DiscussionPosted>({ method: 'post', url: `${messageUrl(url, id)}/answer` });
 }
 
 // `search` is what the user typed after `@`. Only the users who may read the discussion match.
@@ -108,6 +116,39 @@ export function mergeMessages(
     return [...byId.values()].sort((a, b) => compareIds(a.id, b.id));
 }
 
+// An answer that runs or failed is the asker's to stop or to remove, and leaves nothing.
+export function isUnfinished({ answer }: DiscussionMessage): boolean {
+    return answer !== undefined && answer.status !== 'completed';
+}
+
+// The messages of a reload, which reads back to the oldest one shown, without an answer that was stopped since.
+export function reloadMessages(
+    current: readonly DiscussionMessage[],
+    incoming: readonly DiscussionMessage[],
+): DiscussionMessage[] {
+    const ids = new Set(incoming.map((message) => message.id));
+    return mergeMessages(
+        current.filter((message) => !isUnfinished(message) || ids.has(message.id)),
+        incoming,
+    );
+}
+
+// What a reload has to say of the assistant, by the newest answer that changed.
+export function answerNews(
+    current: readonly DiscussionMessage[],
+    incoming: readonly DiscussionMessage[],
+): DiscussionAnswer['status'] | undefined {
+    const before = new Map(current.map((message) => [message.id, message.answer?.status]));
+    return incoming.filter(({ id, answer, deleted }) => answer && !deleted && before.get(id) !== answer.status).at(-1)
+        ?.answer?.status;
+}
+
+// The newest message that the user has seen whole. An answer that still runs counts as unread once it comes.
+export function newestSeen(messages: readonly DiscussionMessage[]): string | undefined {
+    const running = messages.findIndex(({ answer }) => answer?.status === 'running');
+    return messages.filter((message, at) => (running < 0 || at < running) && !isUnfinished(message)).at(-1)?.id;
+}
+
 // Messages' IDs are ULIDs, whose text sorts by the time that they were posted.
 function compareIds(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
@@ -139,4 +180,36 @@ export function mentionedKeys(text: string, picked: readonly DiscussionUser[]): 
         if (text.includes(`@${user.name}`) && !keys.includes(user.id)) keys.push(user.id);
     }
     return keys;
+}
+
+// Whether the text mentions the assistant, by the name that the picker writes, and not a user whose name starts so.
+export function mentionsAssistant(text: string, name: string, picked: readonly DiscussionUser[]): boolean {
+    return picked
+        .filter((user) => user.name.startsWith(name))
+        .reduce((rest, user) => rest.replaceAll(`@${user.name}`, ''), text)
+        .includes(`@${name}`);
+}
+
+export function withAssistant(text: string, name: string): string {
+    return `@${name} ${text}`;
+}
+
+export function withoutAssistant(text: string, name: string): string {
+    return text.replaceAll(`@${name} `, '').replaceAll(`@${name}`, '');
+}
+
+// What the assistant is about to read, as the composer says it before the question posts.
+export function assistantReads({ reads }: DiscussionAssistant, locale: string, t: Translator): string {
+    return t('discussions.assistant.reads', { list: listOf([t('discussions.assistant.thread'), ...reads], locale) });
+}
+
+// What an answer was made of.
+export function answerReads({ messages, reads }: DiscussionAnswer, locale: string, t: Translator): string {
+    return t('discussions.assistant.read', {
+        list: listOf([t('discussions.assistant.messages', { count: messages }), ...reads], locale),
+    });
+}
+
+function listOf(items: string[], locale: string): string {
+    return new Intl.ListFormat(locale).format(items);
 }

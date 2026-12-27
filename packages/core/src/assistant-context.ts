@@ -81,6 +81,25 @@ export function subscribeToContextOffers(listener: () => void): () => void {
     return () => listeners.delete(listener);
 }
 
+let question: string | undefined;
+let composer: ((text: string) => void) | undefined;
+
+// Puts a question into the assistant's composer, which may still be on its way.
+export function draftQuestion(text: string): void {
+    if (composer) composer(text);
+    else question = text;
+}
+
+// The composer that shows takes the questions, until the function that this returns runs.
+export function takeQuestions(take: (text: string) => void): () => void {
+    composer = take;
+    if (question !== undefined) take(question);
+    question = undefined;
+    return () => {
+        if (composer === take) composer = undefined;
+    };
+}
+
 const suggested = new Set<string>();
 
 // Gives the suggestions of the call `call` to the form of their record, while it shows. A stream replays its message

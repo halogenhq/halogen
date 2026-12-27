@@ -1,14 +1,25 @@
 import { http } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import english from '../lang/en.json';
+import vietnamese from '../lang/vi.json';
+import { wordsOf } from '../test/words';
 import type { DiscussionMessage } from './contract.gen';
 import {
+    answerNews,
+    answerReads,
+    assistantReads,
     discussionDraftKey,
     fetchLoaded,
     lastSeenKey,
     mentionedKeys,
+    mentionsAssistant,
     mergeMessages,
+    newestSeen,
     readLastSeen,
+    reloadMessages,
     threads,
+    withAssistant,
+    withoutAssistant,
     writeLastSeen,
 } from './discussions';
 
@@ -109,5 +120,55 @@ describe('mentions', () => {
             { id: 2, name: 'Minh Nguyen' },
         ];
         expect(mentionedKeys('Thanks @Minh Nguyen!', picked)).toEqual([2]);
+    });
+});
+
+describe("the assistant's answers", () => {
+    const answer = (id: string, status: 'running' | 'completed' | 'failed', props = {}): DiscussionMessage => ({
+        ...message(id, '01A', ''),
+        answer: { status, reads: ['Title'], messages: 2 },
+        ...props,
+    });
+
+    it('drops one that was stopped since the last reload, and keeps what an older page brought', () => {
+        const shown = [message('01A'), answer('01B', 'running'), answer('01C', 'completed')];
+        expect(reloadMessages(shown, [message('01D')]).map(({ id }) => id)).toEqual(['01A', '01C', '01D']);
+        expect(reloadMessages(shown, [answer('01B', 'completed')])[1].answer?.status).toBe('completed');
+    });
+
+    it('tells of one that starts, comes or fails, once', () => {
+        const running = [message('01A'), answer('01B', 'running')];
+        expect(answerNews([message('01A')], running)).toBe('running');
+        expect(answerNews(running, running)).toBeUndefined();
+        expect(answerNews(running, [message('01A'), answer('01B', 'completed')])).toBe('completed');
+        expect(answerNews(running, [message('01A'), answer('01B', 'failed')])).toBe('failed');
+        expect(answerNews(running, [message('01A'), answer('01B', 'completed', { deleted: true })])).toBeUndefined();
+    });
+
+    it('leaves one that runs unread until it comes, and skips one that failed', () => {
+        expect(newestSeen([message('01A'), answer('01B', 'running'), message('01C')])).toBe('01A');
+        expect(newestSeen([message('01A'), answer('01B', 'completed')])).toBe('01B');
+        expect(newestSeen([message('01A'), answer('01B', 'failed')])).toBe('01A');
+        expect(newestSeen([message('01A'), answer('01B', 'failed'), message('01C')])).toBe('01C');
+    });
+
+    it('is asked by a mention of its name alone', () => {
+        const editor = { id: 4, name: 'Assistant Editor' };
+        expect(mentionsAssistant('@Assistant what is open?', 'Assistant', [])).toBe(true);
+        expect(mentionsAssistant('Ask the Assistant', 'Assistant', [])).toBe(false);
+        expect(mentionsAssistant('@Assistant Editor, is it ready?', 'Assistant', [editor])).toBe(false);
+        expect(mentionsAssistant('@Assistant Editor asked, @Assistant?', 'Assistant', [editor])).toBe(true);
+        expect(withoutAssistant(withAssistant('Is it ready?', 'Assistant'), 'Assistant')).toBe('Is it ready?');
+    });
+
+    it('says what it reads, in the language of the panel', () => {
+        const [inEnglish, inVietnamese] = [wordsOf(english), wordsOf(vietnamese, 'vi')];
+        expect(assistantReads({ reads: ['Title', 'Stage'] }, 'en', inEnglish)).toBe(
+            'It reads this discussion, Title, and Stage.',
+        );
+        expect(answerReads({ status: 'completed', reads: [], messages: 1 }, 'en', inEnglish)).toBe('Read 1 message.');
+        expect(answerReads({ status: 'completed', reads: ['Tiêu đề'], messages: 7 }, 'vi', inVietnamese)).toBe(
+            'Đã đọc 7 tin nhắn và Tiêu đề.',
+        );
     });
 });
