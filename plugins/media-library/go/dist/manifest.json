@@ -1,0 +1,39 @@
+{
+  "src/crop-editor.js": {
+    "file": "crop-editor.js",
+    "name": "crop-editor",
+    "src": "src/crop-editor.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/media-upload.js"
+    ]
+  },
+  "src/existing-files.js": {
+    "file": "existing-files.js",
+    "name": "existing-files",
+    "src": "src/existing-files.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/media-upload.js"
+    ]
+  },
+  "src/media-library.js": {
+    "file": "media-library.js",
+    "name": "media-library",
+    "src": "src/media-library.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/media-upload.js"
+    ]
+  },
+  "src/media-upload.js": {
+    "file": "media-upload.js",
+    "name": "media-upload",
+    "src": "src/media-upload.js",
+    "isDynamicEntry": true,
+    "dynamicImports": [
+      "src/existing-files.js",
+      "src/crop-editor.js"
+    ]
+  }
+}

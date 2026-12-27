@@ -200,11 +200,19 @@
             "type": "object",
             "properties": {
                 "drop": {
-                    "description": "The drop zone's words, such as \"Drop files here, or choose them.\", or a single file's for a collection of one.",
+                    "description": "The drop zone's words before `browse`, such as \"Drop files here, or\", or a single file's for a collection of one.",
+                    "type": "string"
+                },
+                "browse": {
+                    "description": "The words that open the file picker, after `drop`.",
                     "type": "string"
                 },
                 "maxSize": {
-                    "description": "The largest file, such as \"Up to :size each.\"",
+                    "description": "The largest file, such as \"up to :size each\".",
+                    "type": "string"
+                },
+                "maxFiles": {
+                    "description": "How many media the collection holds at most, such as \"up to :count files\".",
                     "type": "string"
                 },
                 "rename": {
@@ -350,7 +358,9 @@
             },
             "required": [
                 "drop",
+                "browse",
                 "maxSize",
+                "maxFiles",
                 "rename",
                 "uploading",
                 "remove",
