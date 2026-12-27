@@ -967,6 +967,16 @@ async fn a_member_whom_a_test_acts_as_is_never_idle(app: Application) {
         .with_cookies_from(&page)
         .await
         .assert_ok();
+
+    // Nor over the session of another, whose time stays their own.
+    let sam = app.get("/sso/callback").await;
+    app.travel(10.minutes());
+    app.get("/admin")
+        .acting_as(&ada)
+        .with_cookies_from(&sam)
+        .await
+        .assert_ok();
+    app.get("/admin").with_cookies_from(&sam).await.assert_ok();
 }
 
 #[laravel::test(app = create)]

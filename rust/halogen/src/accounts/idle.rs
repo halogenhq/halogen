@@ -24,9 +24,25 @@ const ENDED: &str = "halogen.idle_logout";
 // Where Laravel's session guard keeps its user.
 const GUARD: &str = "_auth.web";
 
-// One whom the application logs in for each request, as a test does. They aren't in the session, and are never idle.
+// One whom the application logs in for each request, as a test does, with whom the session held. They aren't in it, though
+// another user may be, and are never idle.
 #[derive(Clone)]
-struct Acting(Value);
+pub(crate) struct Acting {
+    id: Value,
+    held: Held,
+}
+
+// The user that the session logs in, with their password's fingerprint, and the one who acts as them.
+type Held = [Option<Value>; 2];
+
+fn held(session: &Session) -> Held {
+    [session.get(GUARD), session.get(IMPERSONATOR)]
+}
+
+fn is_held<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<bool> {
+    let id = serde_json::to_value(user.auth_id())?;
+    Ok(session.get::<Value>(GUARD).is_some_and(|held| held["id"] == id))
+}
 
 #[derive(Clone)]
 struct HasEnded;
@@ -56,8 +72,9 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
     };
     let session = request.session()?.clone();
     let id = at_the_keyboard(&session, &user)?;
-    if !session.has(GUARD) {
-        request.extensions_mut().insert(Acting(id));
+    if !is_held(&session, &user)? {
+        let held = held(&session);
+        request.extensions_mut().insert(Acting { id, held });
         return Ok(request);
     }
     let active_at = active_at::<U>(&session, &id);
@@ -89,14 +106,14 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
     Ok(request)
 }
 
-pub(crate) fn acting(request: &Request) -> Option<Value> {
-    request.extension::<Acting>().map(|acting| acting.0.clone())
+pub(crate) fn acting(request: &Request) -> Option<Acting> {
+    request.extension().cloned()
 }
 
 // An impersonation and a change of password put one who acts in the session, whose time counts from there.
-pub(crate) fn start<U: PanelUser>(session: &Session, acting: Option<Value>) {
-    if let Some(id) = acting.filter(|_| session.has(GUARD)) {
-        put_active::<U>(session, id);
+pub(crate) fn start<U: PanelUser>(session: &Session, acting: Option<Acting>) {
+    if let Some(acting) = acting.filter(|acting| session.has(GUARD) && held(session) != acting.held) {
+        put_active::<U>(session, acting.id);
     }
 }
 

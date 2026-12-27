@@ -55,7 +55,7 @@ final readonly class IdleLogin
         return false;
     }
 
-    /** The user whom the application logs in for each request, as a test does. They aren't in the session, and are never idle. */
+    /** The user whom the application logs in for each request, as a test does. They aren't in the session, though another user may be, and are never idle. */
     public function acting(Request $request): ?string
     {
         return Auth::user() === null || $this->isHeld($request) || ! $this->isCounted() ? null : $this->user($request);
@@ -76,7 +76,9 @@ final readonly class IdleLogin
 
     private function isHeld(Request $request): bool
     {
-        return $request->session()->has($this->guard->guard()->getName());
+        $id = $request->session()->get($this->guard->guard()->getName());
+
+        return $id !== null && (string) $id === (string) $this->guard->guard()->id();
     }
 
     /** Of a login that `check()` let through. */

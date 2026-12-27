@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertAuthenticated;
+use function Pest\Laravel\assertAuthenticatedAs;
 use function Pest\Laravel\assertGuest;
 use function Pest\Laravel\freezeSecond;
 use function Pest\Laravel\get;
@@ -130,4 +131,17 @@ it('never logs out a user whom a test acts as', function () {
     travel(3)->hours();
     get('/lounge/patrons')->assertOk();
     assertAuthenticated();
+});
+
+it('leaves the time of the one in the session alone while a test acts as another', function () {
+    $ada = opensLounge();
+    travel(10)->minutes();
+    // Laravel ends a session whose password isn't that of the user acted as.
+    $bob = Patron::join('bob@example.com');
+    $bob->forceFill(['password' => $ada->password])->save();
+    actingAs($bob);
+    get('/lounge/patrons')->assertOk();
+    Auth::forgetGuards();
+    get('/lounge/patrons')->assertOk();
+    assertAuthenticatedAs($ada);
 });

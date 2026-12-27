@@ -86,11 +86,11 @@ func (p *panel) endIdleLogin(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 	limit, now, actor := p.account.idleTimeout, date.Now(r), accountflows.AtTheKeyboard(r)
-	// One whom the application logs in for each request, as a test does, isn't in the session, and is never idle. An
-	// impersonation and a change of password put them there, and their time counts from it.
-	if !r.Session().Has(session.UserIDKey) {
+	// One whom the application logs in for each request, as a test does, isn't in the session, though another user may
+	// be, and is never idle. An impersonation and a change of password put them there, and their time counts from it.
+	if !isInSession(r) {
 		response := next(r)
-		if r.Session().Has(session.UserIDKey) {
+		if isInSession(r) {
 			accountsession.PutActive(r.Session(), user, actor, now)
 		}
 		return response
@@ -122,6 +122,12 @@ func (p *panel) endIdleLogin(r *web.Request, next web.Next) *web.Response {
 	r.Session().Forget(p.intendedKey(), "url.intended")
 
 	return response
+}
+
+func isInSession(r *web.Request) bool {
+	id, ok := r.Session().Value[string](session.UserIDKey)
+
+	return ok && id == auth.ID(r)
 }
 
 func (p *panel) idleRoutes(route *routing.Router) {

@@ -74,11 +74,17 @@ func TestAnIdleTimeoutCountsFromALoginThatTheApplicationRecords(t *testing.T) {
 }
 
 func TestAColleagueWhomATestActsAsIsNeverIdle(t *testing.T) {
-	client := bootDevices(t, afterFifteenMinutes, false)
+	client := twoPanels(t, afterFifteenMinutes)
 	ada := client.ActingAs(newColleague(1, "ada"))
 	ada.Get("/admin").AssertOK()
 	client.Travel(20 * time.Minute)
 	ada.Get("/admin").AssertOK()
+
+	// Nor over the session of another, whose time stays their own.
+	client.Get("/sso/callback")
+	client.Travel(10 * time.Minute)
+	ada.Get("/admin").AssertOK().AssertProp("auth.user.name", "ada")
+	client.Get("/admin").AssertOK().AssertProp("auth.user.name", "sam")
 }
 
 func TestAnIdleTimeoutThatCannotHoldFailsTheBoot(t *testing.T) {
