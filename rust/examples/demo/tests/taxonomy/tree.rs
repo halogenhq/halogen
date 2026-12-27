@@ -381,13 +381,15 @@ async fn more_sections_than_a_page_holds_have_no_tree(app: Application) -> larav
     section("releases", Some(&news), 1).await?;
     let menu = app.halogen().panel::<Menu>().tenant(&forge);
 
-    for parents in [json!({ "releases": "news" }), json!(null)] {
+    for (added, parents) in [(None, json!({ "releases": "news" })), (Some("opinion"), json!(null))] {
+        if let Some(slug) = added {
+            section(slug, None, 2).await?;
+        }
         menu.index::<ShortPageResource>()
             .acting_as(&editor)
             .await
             .assert_halogen()
             .equals("recordParents", parents);
-        section("opinion", None, 2).await?;
     }
     Ok(())
 }
