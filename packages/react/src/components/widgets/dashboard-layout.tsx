@@ -2,16 +2,20 @@ import { keepPageOnRefusal, type Dashboard, type Widget } from '@halogenhq/core'
 import {
     addWidget,
     arrangeDashboard,
+    customizedSpans,
+    gridWidth,
+    menuBeside,
     moveWidget,
     orderWidgets,
     removeWidget,
     resetDashboard,
     resizeWidget,
+    showLastWidget,
     widgetLabel,
     widthChoices,
     type LayoutChange,
 } from '@halogenhq/core/dashboard-layout';
-import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
+import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { announce } from '@ui-sdk/core';
 import { MoreHorizontalIcon, PlusIcon, RotateCcwIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement } from 'react';
@@ -63,13 +67,7 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
     useShowAdded(root, widgets);
     if (widgets.length === 0) return <NoWidgets />;
     const tracks = gridColumns(dashboard.columns);
-    // The widths stay as they are while a widget is up, as a row that its last widget fills would move the others under
-    // the pointer.
-    const spans = fillingSpans(
-        tracks,
-        widgets.map((widget) => ({ ...widget, visibleFrom: undefined })),
-        1,
-    );
+    const spans = customizedSpans(tracks, widgets);
     const byName = new Map(widgets.map((widget, index) => [widget.name, { widget, columnSpan: spans[index] }]));
     const move = (widget: Widget, by: 1 | -1) => {
         arrange(moveWidget(widget.name, by));
@@ -138,14 +136,12 @@ export function CustomizedWidgets({ dashboard }: { dashboard: Dashboard }) {
     );
 }
 
-// Scrolls to a widget that the user added, which goes last.
 function useShowAdded(root: { current: HTMLElement | null }, widgets: Widget[]) {
     const count = useRef(widgets.length);
     useEffect(() => {
         const added = widgets.length === count.current + 1;
         count.current = widgets.length;
-        if (added)
-            root.current?.querySelector('[data-slot=grid]')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+        if (added) showLastWidget(root.current);
     }, [root, widgets]);
 }
 
@@ -168,7 +164,7 @@ function WidgetMenu({ dashboard, widget, isFirst, isLast, arrange, onMove }: Men
     const [room, setRoom] = useState(0);
     const { choices, value } = widthChoices(dashboard.columns, widget, room, t);
     const remove = () => {
-        next.current = neighbour(trigger.current);
+        next.current = menuBeside(trigger.current);
         arrange(removeWidget(widget.name));
         announce(t('widgets.layout.removed', { label }));
     };
@@ -176,7 +172,7 @@ function WidgetMenu({ dashboard, widget, isFirst, isLast, arrange, onMove }: Men
         <DropdownMenu
             presentation={phone ? 'sheet' : 'popover'}
             onOpenChange={(open) => {
-                if (open) setRoom(roomOf(trigger.current));
+                if (open) setRoom(gridWidth(trigger.current));
             }}
         >
             <NameTip
@@ -228,20 +224,6 @@ function WidgetMenu({ dashboard, widget, isFirst, isLast, arrange, onMove }: Men
             </DropdownMenuContent>
         </DropdownMenu>
     );
-}
-
-// The width of the grid around the widget, in rem.
-function roomOf(element: HTMLElement | null): number {
-    const grid = element?.closest('[data-slot=grid]');
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    return (grid?.clientWidth ?? 0) / rem;
-}
-
-// The next widget's menu, or the one before it, or else the button that ends the customizing.
-function neighbour(trigger: HTMLElement | null): HTMLElement | null {
-    const menus = [...document.querySelectorAll<HTMLElement>('[data-widget-menu]')];
-    const index = trigger ? menus.indexOf(trigger) : -1;
-    return menus[index + 1] ?? menus[index - 1] ?? document.querySelector<HTMLElement>('[data-customize-dashboard]');
 }
 
 export function LayoutTools({

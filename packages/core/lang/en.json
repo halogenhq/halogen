@@ -1254,7 +1254,7 @@
     "widgets.layout.add": "Add",
     "widgets.layout.reset": "Reset",
     "widgets.layout.reset_title": "Reset this dashboard?",
-    "widgets.layout.reset_description": "Its widgets go back to where they started, for you alone.",
+    "widgets.layout.reset_description": "Every widget goes back to where it started. Only your own dashboard changes.",
     "widgets.layout.menu": "Options for :label",
     "widgets.layout.width": "Width",
     "widgets.layout.half": "Half",

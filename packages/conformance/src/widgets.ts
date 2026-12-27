@@ -20,8 +20,8 @@ export type WidgetsOptions = {
 };
 
 // Registers a Vitest test for what a dashboard's figures and charts say, how the user narrows, folds and hides them, and
-// how they arrange the dashboard. The suite reads the reloads that the panel asks Inertia's router for, and fails as `runCorpus` does, on a
-// console error or an axe violation.
+// how they arrange the dashboard. The suite reads the reloads that the panel asks Inertia's router for, and fails as
+// `runCorpus` does, on a console error or an axe violation.
 export function runWidgets({ mount }: WidgetsOptions): void {
     describe('a widget', { timeout: 20_000 }, () => {
         const scene = stage(mount);
@@ -335,6 +335,8 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             expect(shown(removed)).toEqual(['orders', 'writers']);
             expect(removed.options.only).toEqual(['dashboard']);
             await waitFor(() => expect(announced()).toContain('Removed The revenue'));
+            const beside = await get('button', 'Options for The orders');
+            await waitFor(() => expect(document.activeElement).toBe(beside));
         });
 
         it('offers what it hides, and asks for its data alone', async () => {

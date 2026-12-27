@@ -1,6 +1,6 @@
 import { router, type VisitOptions } from '@inertiajs/core';
 import type { ColumnSpan, Dashboard, DashboardLayoutWrite, ResponsiveCount, Widget } from './contract.gen';
-import { spanAt } from './grid';
+import { fillingSpans, spanAt, type PerSize } from './grid';
 import type { Translator } from './i18n';
 import { afterVisits } from './writes';
 
@@ -161,4 +161,33 @@ export function widthChoices(
         choices: [...choices, { value: 'full', span: 'full', label: t('widgets.layout.full') }],
         value: String(span),
     };
+}
+
+// How wide each widget is while the user customizes them, as the page draws them. The widths follow the saved order, since
+// a row that its last widget fills would otherwise move the others under a pointer that drags one.
+export function customizedSpans(tracks: PerSize<number>, widgets: Widget[]) {
+    return fillingSpans(
+        tracks,
+        widgets.map((widget) => ({ ...widget, visibleFrom: undefined })),
+        1,
+    );
+}
+
+// The width of the grid around a widget's menu, in rem.
+export function gridWidth(trigger: Element | null): number {
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return (trigger?.closest('[data-slot=grid]')?.clientWidth ?? 0) / rem;
+}
+
+// What takes the focus once a widget leaves with its menu: the next widget's menu, or the one before it, or else the
+// button that ends the customizing. The renderers mark them `data-widget-menu` and `data-customize-dashboard`.
+export function menuBeside(trigger: Element | null): HTMLElement | null {
+    const menus = [...document.querySelectorAll<HTMLElement>('[data-widget-menu]')];
+    const index = menus.findIndex((menu) => menu === trigger);
+    return menus[index + 1] ?? menus[index - 1] ?? document.querySelector<HTMLElement>('[data-customize-dashboard]');
+}
+
+// Shows a widget that the user added, which goes last.
+export function showLastWidget(root: Element | null): void {
+    root?.querySelector('[data-slot=grid]')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
 }

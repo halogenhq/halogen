@@ -1214,7 +1214,7 @@
     "widgets.layout.add": "Thêm",
     "widgets.layout.reset": "Đặt lại",
     "widgets.layout.reset_title": "Đặt lại trang tổng quan này?",
-    "widgets.layout.reset_description": "Các khối trở về như ban đầu, chỉ với riêng bạn.",
+    "widgets.layout.reset_description": "Mọi khối trở về vị trí ban đầu. Chỉ trang tổng quan của riêng bạn thay đổi.",
     "widgets.layout.menu": "Tùy chọn của :label",
     "widgets.layout.width": "Độ rộng",
     "widgets.layout.half": "Một nửa",
