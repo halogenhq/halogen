@@ -95,7 +95,7 @@ fn signs(filesystems: &Filesystems, disk: &str) -> bool {
         Some(DiskConfig::Local(local)) => local.mount.is_some(),
         Some(DiskConfig::S3(_) | DiskConfig::LaravelCloud(_)) => true,
         Some(DiskConfig::ReadThrough(disks)) => signs(filesystems, &disks.primary),
-        None => false,
+        _ => false,
     }
 }
 

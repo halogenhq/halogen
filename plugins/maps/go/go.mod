@@ -3,7 +3,7 @@ module github.com/halogenhq/halogen-maps/go
 go 1.27
 
 require (
-	go.laravel.com v0.7.0
+	go.laravel.com v0.7.1-0.20261227160338-321e1f7cf8a5
 	halogenhq.dev/halogen v0.8.0
 )
 

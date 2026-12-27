@@ -141,14 +141,14 @@ func (p *panel) login(r *web.Request) *web.Response {
 			return nil
 		}
 		found, err := p.users.Validate(r, input.Login, input.Password)
-		// Laravel's own limit, which failures on the application's login page count against too. It has dispatched
-		// its event, and its message has the seconds.
-		if throttled, ok := errors.AsType[*web.InputError](err); ok {
-			dispatch(r, Lockout{Panel: p.path, Login: input.Login, IP: r.IP()})
-			lockedOut = web.Fail(throttled)
-			return nil
-		}
-		if err != nil {
+		if err != nil && !errors.Is(err, auth.ErrInvalidCredentials) {
+			// Laravel's own limit, which failures on the application's login page count against too. It has
+			// dispatched its event, and its message has the seconds.
+			if throttled, ok := errors.AsType[*web.InputError](err); ok {
+				dispatch(r, Lockout{Panel: p.path, Login: input.Login, IP: r.IP()})
+				lockedOut = web.Fail(throttled)
+				return nil
+			}
 			return err
 		}
 		// A user whom the panel's access ability refuses fails as a wrong

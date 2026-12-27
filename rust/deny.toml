@@ -36,6 +36,8 @@ exceptions = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Laravel 1.0 until its tag.
+allow-git = ["https://github.com/laravel/rust-framework"]
 
 [bans]
 multiple-versions = "warn"
