@@ -20,7 +20,7 @@ const notDrawn = [
     'components/shell/shortcut-sheet',
     'components/table/(?:client-data-table|saved-views-menu|tab-counts)',
     'components/table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|polling|reorder|tabs|tree-reorder)',
-    'components/widgets/(?:chart|chart-drawing|table|widget-select)',
+    'components/widgets/(?:chart|chart-drawing|dashboard-layout|table|widget-select)',
 ];
 
 // `dist/mcp/screen.html`, the card that the panel's MCP server gives an AI client: one document with its scripts and

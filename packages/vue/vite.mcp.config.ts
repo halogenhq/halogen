@@ -18,7 +18,7 @@ const notDrawn = [
     'form/(?:conflict-dialog|content-locale-switcher|form-chunks|locale-switcher|suggestions/field-suggestion)',
     'table/(?:client-data-table|list-layout-switch|(?:saved-views-menu|tab-counts)/.+)',
     'table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|polling|reorder|tabs|tree-reorder)(?:/.+)?',
-    'widgets/chart/.+',
+    'widgets/(?:chart|dashboard-layout)/.+',
 ];
 
 // `dist/mcp/screen.html`, the card that the panel's MCP server gives an AI client: one document with its scripts and
