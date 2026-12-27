@@ -3,7 +3,6 @@ use halogen::action::{
     ReplicateAction,
 };
 use halogen::ai::AiAccess;
-use halogen::custom::CustomField;
 use halogen::entries::{FileEntry, IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, FileUpload, FileVisibility, Flex, Form, FormActions,

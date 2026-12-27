@@ -18,13 +18,14 @@ use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::accounts::social::Provider;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
-use halogen::custom::{CustomField, CustomPage};
+use halogen::custom::CustomPage;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
+use halogen::widgets::CustomWidget;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, PanelId,
     PanelPage, any_user,

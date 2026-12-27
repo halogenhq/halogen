@@ -23,11 +23,6 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 /// The countries where the magazine runs its meetups.
 const COUNTRIES: [&str; 3] = ["VN", "SG", "TH"];
 
-/// A venue's place, whose map starts at Hanoi, where most of the venues are.
-fn place() -> Coordinates<Venue, Option<f64>> {
-    Coordinates::new(Venue::latitude, Venue::longitude).center(21.0285, 105.8542)
-}
-
 /// The places where the magazine holds its meetups, whose View page tells organisers the logistics
 /// of the night.
 #[halogen::resource(
@@ -127,7 +122,11 @@ impl halogen::ResourceHooks for VenueResource {
                 .panel_layout(PanelLayout::Grid)
                 .append_files()
                 .column_span_full(),
-            place().picker().column_span_full(),
+            // Most of the venues are in Hanoi.
+            Coordinates::new(Venue::latitude, Venue::longitude)
+                .center(21.0285, 105.8542)
+                .picker()
+                .column_span_full(),
         ))
     }
 
@@ -162,7 +161,9 @@ impl halogen::ResourceHooks for VenueResource {
                 .key_label("Detail")
                 .value_label("Value")
                 .column_span_full(),
-            place().entry("place").column_span_full(),
+            Coordinates::new(Venue::latitude, Venue::longitude)
+                .entry("place")
+                .column_span_full(),
             TextEntry::count(Venue::meetups).label("Meetups booked").numeric(0),
             // The months when it is busy, which an organizer plans around.
             SparklineEntry::trend(Venue::meetups, Meetup::starts_at)
@@ -216,7 +217,8 @@ impl halogen::ResourceHooks for VenueResource {
                         .summarize(Sum::new()),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new([place().column("place")]).collapsed(),
+                CollapsiblePanel::new([Coordinates::new(Venue::latitude, Venue::longitude).column("place")])
+                    .collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)

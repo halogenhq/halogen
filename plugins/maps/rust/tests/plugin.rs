@@ -95,14 +95,6 @@ pub struct Near {
 
 fn place() -> Coordinates<Venue, Option<f64>> {
     Coordinates::new(Venue::latitude, Venue::longitude)
-        .center(21.0285, 105.8542)
-        .zoom(12)
-}
-
-fn gate() -> Coordinates<Venue, Option<Decimal>> {
-    Coordinates::new(Venue::gate_latitude, Venue::gate_longitude)
-        .label("Gate")
-        .editable_for(VenuePolicy::move_gate)
 }
 
 fn near(query: Builder<Venue>, _user: &Organizer, near: &Near) -> Builder<Venue> {
@@ -111,13 +103,19 @@ fn near(query: Builder<Venue>, _user: &Organizer, near: &Near) -> Builder<Venue>
         .filter(Venue::latitude.lt(near.latitude + 1.0))
 }
 
-#[halogen::resource(model = Venue, policy = VenuePolicy)]
+#[halogen::resource(model = Venue, policy = VenuePolicy, user = Organizer)]
 impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((
             TextInput::new(Venue::name).required(),
-            place().picker(),
-            gate().picker(),
+            Coordinates::new(Venue::latitude, Venue::longitude)
+                .center(21.0285, 105.8542)
+                .zoom(12)
+                .picker(),
+            Coordinates::new(Venue::gate_latitude, Venue::gate_longitude)
+                .label("Gate")
+                .editable_for(VenuePolicy::move_gate)
+                .picker(),
         ))
     }
 
@@ -126,7 +124,7 @@ impl halogen::ResourceHooks for VenueResource {
             .columns((
                 TextColumn::new(Venue::name),
                 place().column("place"),
-                gate().column("gate"),
+                Coordinates::new(Venue::gate_latitude, Venue::gate_longitude).column("gate"),
             ))
             .filters([QueryFilter::new("near")
                 .schema(|form: Form<Near>| {
@@ -310,16 +308,14 @@ async fn a_panel_reads_its_own_tiles_and_allows_their_host_alone(app: Applicatio
 /// The sources of images and the resource of a venue's View page.
 async fn shown(app: &Application) -> laravel::Result<(String, String)> {
     let loft = venue("Loft", Some((21.0245, 105.8532))).await?;
-    let page = app
-        .get(format!("/admin/venues/{}", loft.id))
-        .acting_as(&ADA)
-        .await
-        .assert_ok();
+    let page = app.get(format!("/admin/venues/{}", loft.id)).acting_as(&ADA).await;
+    page.assert_ok();
     let policy = page.header("content-security-policy").unwrap_or_default().to_owned();
     let images = policy
         .split(';')
         .find(|directive| directive.trim().starts_with("img-src"));
-    Ok((images.unwrap_or_default().to_owned(), page.text()))
+    // The page's JSON escapes each slash.
+    Ok((images.unwrap_or_default().to_owned(), page.text().replace("\\/", "/")))
 }
 
 #[test]

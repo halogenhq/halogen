@@ -46,30 +46,34 @@ Both have the same type. `Option<Decimal>` works too. A model whose every record
 
 ## Use a place in a resource
 
-Name the place once, then use it in the form, the table and the record page:
+Name the two columns in the form, the table and the record page:
 
 ```rust
 use halogen_maps::Coordinates;
 
-fn place() -> Coordinates<Venue, Option<f64>> {
-    Coordinates::new(Venue::latitude, Venue::longitude).center(21.0285, 105.8542)
-}
-
 #[halogen::resource(model = Venue, policy = VenuePolicy)]
 impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
-        form.components((TextInput::new(Venue::name).required(), place().picker()))
+        form.components((
+            TextInput::new(Venue::name).required(),
+            Coordinates::new(Venue::latitude, Venue::longitude).center(21.0285, 105.8542).picker(),
+        ))
     }
 
     fn table(table: Table<Venue>) -> Table<Venue> {
-        table.columns((TextColumn::new(Venue::name), place().column("place")))
+        table.columns((
+            TextColumn::new(Venue::name),
+            Coordinates::new(Venue::latitude, Venue::longitude).column("place"),
+        ))
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
-        infolist.components((place().entry("place"),))
+        infolist.components([Coordinates::new(Venue::latitude, Venue::longitude).entry("place")])
     }
 }
 ```
+
+Halogen saves the columns that `form()` itself names, so keep them there and out of a function that it calls.
 
 | Method | What you get |
 |---|---|

@@ -163,7 +163,7 @@ async fn a_venues_place_round_trips(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .tenant(&forge)
-        .view::<VenueResource>(hall.id)
+        .show::<VenueResource>(hall.id)
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
