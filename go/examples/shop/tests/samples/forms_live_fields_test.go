@@ -5,6 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/table"
 
 	shop "shop/admin"
 	"shop/database/factories"
@@ -39,7 +40,10 @@ func TestALinesProductFillsItsPriceAlone(t *testing.T) {
 }
 
 func TestTheCustomersCountryFillsTheAddressesWithoutOne(t *testing.T) {
-	client := serve(t, shop.Customers().Form(live.AddressesForm))
+	customers := panels.NewResource[models.Customer]().Policy(allowed[models.Customer]()).
+		Form(live.AddressesForm).
+		Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
+	client := serve(t, customers)
 	staff := client.Create(factories.User.State(factories.Staff))
 	addresses := []map[string]any{
 		{"label": "Home", "street": "Unter den Linden 1", "city": "Berlin", "country": "Austria"},
