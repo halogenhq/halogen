@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides stay with the first meetup, and so does its agenda. A viewer, who creates no meetup, is refused a copy, and so is the moderator of a meetup that they called off.",
+    "description": "A moderator plans next month's meetup from this one: the copy is a record of its own with the same title and capacity, and a toast names it. Its slides stay with the first meetup. So does its agenda, whose slots only an editor creates, and the toast says so in the moderator's Vietnamese. A viewer, who creates no meetup, is refused a copy, and so is the moderator of a meetup that they called off.",
     "persona": "moderator",
     "steps": [
         {
@@ -22,7 +22,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "toasts": [{ "status": "success", "body": "Rust in production: the first year", "$etc": true }] },
+                "flash": { "toasts": [{ "status": "success", "body": "Rust in production: the first year (không chép: Chương trình)", "$etc": true }] },
                 "props": {
                     "record": {
                         "id": 9,

@@ -1,0 +1,63 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor plans next month's meetup from this one, and its agenda comes along: the copy has each slot as a new one, in the same order, and the first meetup keeps its own.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/1/actions/replicate",
+                "inertia": true,
+                "from": "/admin/forge/meetups",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/9/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/9/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "toasts": [{ "status": "success", "body": "Rust in production: the first year", "$etc": true }] },
+                "props": {
+                    "record": {
+                        "id": 9,
+                        "slides": [],
+                        "agenda_items": [
+                            { "id": 28, "title": "Doors open", "starts_at": "18:00:00", "minutes": 30 },
+                            { "id": 29, "title": "Shipping Rust to production", "starts_at": "18:30:00", "minutes": 30 },
+                            { "id": 30, "title": "Observability without a GC", "starts_at": "19:00:00", "minutes": 25 },
+                            { "id": 31, "title": "Questions and drinks", "starts_at": "19:30:00", "minutes": 45 }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "agenda_items": [
+                            { "id": 1, "title": "Doors open", "$etc": true },
+                            { "id": 2, "title": "Shipping Rust to production", "$etc": true },
+                            { "id": 3, "title": "Observability without a GC", "$etc": true },
+                            { "id": 4, "title": "Questions and drinks", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

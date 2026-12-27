@@ -15,6 +15,8 @@ use Halogen\Action\ResourceAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
+use Halogen\Form\Repeater;
+use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -58,7 +60,9 @@ final class ActionSampleResource extends Resource
 
     public function form(Columns $record): Form
     {
-        return Form::make([]);
+        return Form::make($this->model !== Order::class ? [] : [
+            Repeater::hasMany(new Columns(Order::class)->items, fn (Columns $item): array => [TextInput::make($item->quantity)->required()]),
+        ]);
     }
 
     public function table(Columns $record): Table

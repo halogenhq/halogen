@@ -123,6 +123,39 @@ final readonly class RelatedItems
         return $this->rows($record, $field, $isLocked)[0] ?? null;
     }
 
+    /**
+     * The values with the items of another record as new ones, without those that the user may not create.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @param  list<string>  $left  Takes the labels of the repeaters whose items stay behind.
+     * @return array<string, mixed>
+     */
+    public function copied(array $fields, array $values, array &$left): array
+    {
+        foreach (self::of($fields) as $name => $list) {
+            $items = $values[$name] ?? null;
+            if (! $list instanceof Repeater || ! is_array($items) || $items === []) {
+                continue;
+            }
+            if (! $list->writesOn(Operation::Create) || ! $list->isJoinTable && ! $this->access->allows($this->resourceOf($list), 'create')) {
+                $left[] = $list->resolvedLabel();
+                $values[$name] = [];
+
+                continue;
+            }
+            $form = $list->itemForms()[0];
+            foreach ($items as $index => $item) {
+                /** @var array<string, mixed> $item */
+                unset($item[(string) $form->key]);
+                $items[$index] = $this->copied($form->fields, $item, $left);
+            }
+            $values[$name] = $items;
+        }
+
+        return $values;
+    }
+
     /** Whether the record has a related one, be it in the trash or out of the user's reach. */
     public static function hasOne(Model $record, RelatedRecord $field): bool
     {
